@@ -59,9 +59,8 @@ type PreCheckRequest struct {
 type PreCheckResult struct {
 	// Cluster is the referenced CamundaCluster.
 	Cluster *v1.CamundaCluster
-	// Storage names the storage contract of the cluster. The pre-checks read
-	// the contract and nothing behind it, so a caller that needs the chain
-	// resolves it from this reference.
+	// Storage is the storage contract of the cluster, without the chain
+	// behind it. A caller that needs the chain calls Storage.Resolve.
 	Storage clusterstorage.Ref
 	// Bucket is the backup bucket contract of the cluster.
 	Bucket *v1.ObjectStorageConfig

@@ -33,8 +33,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// The pre-check reads each object of the storage chain once, so the pods
-// hash the same objects as before.
+// The pre-check reads each object of the storage chain once.
 func TestPreCheckReadsEachStorageObjectOnce(t *testing.T) {
 	for storageRef, want := range map[string]map[string]int{"orders-search": searchReads, "orders-storage": databaseReads} {
 		t.Run(storageRef, func(t *testing.T) {
@@ -148,8 +147,6 @@ func clusterOn(storageRef string) *v1.CamundaCluster {
 	}
 }
 
-// The reads of the storage as each one was before the storage of a cluster
-// moved into one package.
 var (
 	searchReads   = map[string]int{"SecondaryStorageConfig": 1}
 	databaseReads = map[string]int{"SecondaryStorageConfig": 1, "DatabaseConfig": 1, "DatabaseServerConfig": 1}

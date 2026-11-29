@@ -163,13 +163,10 @@ func (r *LogicalBackupRDBMSReconciler) parkPending(
 	return hold{after: r.opts.RetryInterval}
 }
 
-// resolveDump resolves everything that the dump Job renders from, one concern
-// per helper. The concerns are the database chain, the backup user and the
-// server version that the chain holds, where the credentials are reachable,
-// and the pod settings. The whole chain is read first, so a missing object of
-// it reports InvalidReference before any check of what the chain holds. Each
-// helper reports a failure that the user must see or an error to retry.
-// resolveDump composes them.
+// resolveDump resolves everything that the dump Job renders from. A missing
+// object of the database chain reports InvalidReference before any check of
+// what the chain holds. It returns a failure that the user must see, or an
+// error to retry.
 func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,

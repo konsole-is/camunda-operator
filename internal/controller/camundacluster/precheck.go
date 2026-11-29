@@ -212,12 +212,9 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 	return nil
 }
 
-// resolveStorage resolves the storage of the cluster into in.Storage and
-// records the generation of each object that the read returned as a hash
-// input. Then it checks the Secrets that the pods read: the credentials and
-// the CA of a search engine, or the credentials of a database. The backup
-// user of a database is checked with checkDumpCredentials, which is no hash
-// input.
+// resolveStorage resolves the storage of the cluster into in.Storage, records
+// each object that it read as a hash input, and checks the Secrets that the
+// pods read.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
 	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
 	if err != nil {

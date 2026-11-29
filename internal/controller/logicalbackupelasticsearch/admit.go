@@ -193,8 +193,8 @@ func (r *Reconciler) admitBinding(
 // when every broker runs its pod template, the workload runs the Camunda
 // version that the cluster publishes, and the template names the backup
 // store of res, and the snapshot repository and the Elasticsearch endpoint
-// of storage. Zeebe not yet running them
-// returns a failure with reason Progressing. A read error returns an error.
+// of storage. Zeebe not yet running them returns a failure with reason
+// Progressing. A read error returns an error.
 func (r *Reconciler) zeebeRunsDestination(
 	ctx context.Context,
 	res *logicalbackup.PreCheckResult,
@@ -497,9 +497,10 @@ func (r *Reconciler) backfillStorageSizes(
 	logicalbackup.RecordStorageSizes(sizes, computed)
 }
 
-// resolveStorage resolves the search contract that the cluster names. A
-// contract that is gone wraps errNoStorage. A contract with no elasticsearch
-// block comes back with no Search. Any other error is a transient read.
+// resolveStorage resolves the search contract that the cluster names. An
+// unset reference or a contract that is gone wraps errNoStorage. A contract
+// of another kind, or with no elasticsearch block, comes back with no Search.
+// Any other error is a transient read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,

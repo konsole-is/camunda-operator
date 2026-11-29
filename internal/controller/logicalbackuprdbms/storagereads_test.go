@@ -140,8 +140,6 @@ func clusterOn(storageRef string) *v1.CamundaCluster {
 	}
 }
 
-// The reads of the storage as each one was before the storage of a cluster
-// moved into one package.
 var (
 	chainReads = map[string]int{"DatabaseConfig": 1, "DatabaseServerConfig": 1}
 )

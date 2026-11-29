@@ -135,8 +135,6 @@ func clusterOn(storageRef string) *v1.CamundaCluster {
 	}
 }
 
-// The reads of the storage as each one was before the storage of a cluster
-// moved into one package.
 var (
 	searchReads   = map[string]int{"SecondaryStorageConfig": 1}
 	databaseReads = map[string]int{"SecondaryStorageConfig": 1, "DatabaseConfig": 1, "DatabaseServerConfig": 1}

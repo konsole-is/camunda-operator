@@ -94,8 +94,8 @@ func databaseContract() *v1.SecondaryStorageConfig {
 }
 
 // A running step fails on a destination that moved, and the failure says how
-// it moved: to another contract, or to a contract that no longer describes
-// the pinned Elasticsearch.
+// it moved: to another contract, or to a contract that an edit made
+// relational.
 func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 	cases := map[string]struct {
 		storageRef string
@@ -131,7 +131,7 @@ func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 }
 
 // The sweep of a deleted cluster does not delete through a pinned contract
-// that no longer describes the pinned Elasticsearch, and says so.
+// that an edit made relational, and says so.
 func TestSweepPinnedSnapshotsRefusesAPinnedContractOfAnotherKind(t *testing.T) {
 	r, reader, _, backup := storageWorld(t, "orders-search", databaseContract())
 
@@ -159,8 +159,7 @@ func TestFinalizerReleasesAnUnpinnedBackupOnAContractWithNoElasticsearchBlock(t 
 }
 
 // The storage of a running step and the pinned storage of the finalizer each
-// read the search contract once, as before the storage moved into one
-// package.
+// read the search contract once.
 func TestStorageReadsTheSearchContractOnce(t *testing.T) {
 	r, reader, cluster, backup := storageWorld(t, "orders-search", searchContract("orders-search"))
 

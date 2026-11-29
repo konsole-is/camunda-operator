@@ -230,7 +230,7 @@ func TestDatabaseClaimKeyIsTheKeyThatTheRestorePins(t *testing.T) {
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 }
 
-// A restore whose target now resolves to another backend than the one it
+// A restore whose target resolves to another backend than the one that it
 // pinned names both, so a user can tell which move stopped it.
 func TestMovedBackendNamesBothBackends(t *testing.T) {
 	pinned := resolveBackend(t, backendClient(t, backendObjects()...), backendTarget("storage"))

@@ -49,7 +49,8 @@ type BackendCheck struct {
 
 // CheckBackend reports why a restore must not write check.Backend. It returns
 // nil when the target holds the storage claim of that backend and nothing but
-// the restore writes it. reader must read the API server directly.
+// the restore writes it. An error is a transient read. reader must read the
+// API server directly.
 func CheckBackend(
 	ctx context.Context,
 	c client.Client,
@@ -102,8 +103,9 @@ func CheckBackend(
 	return nil, nil
 }
 
-// MovedBackend returns a failure when key, the backend that cluster resolves
-// to now, is not pinned. It returns nil when they match.
+// MovedBackend returns an InvalidReference failure that names both backends
+// when key, the backend that cluster resolves to, is not pinned, the backend
+// that the restore started against. It returns nil when they match.
 func MovedBackend(cluster *v1.CamundaCluster, key, pinned string) *conditions.PreCheckFailure {
 	if key == pinned {
 		return nil

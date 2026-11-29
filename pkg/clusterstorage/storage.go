@@ -145,13 +145,13 @@ type Storage struct {
 	Search *v1.ElasticsearchStorage
 	// Database is set for KindDatabase.
 	Database *Database
-	// Read holds the chain behind a database contract. A caller takes a UID,
-	// a generation, or the backup credentials from it.
+	// Read is the chain behind a database contract, for the fields that
+	// Database leaves out.
 	Read Objects
 }
 
-// ReadObjects returns each object that the reads of s returned once: the
-// contract first, then the chain behind it.
+// ReadObjects returns the objects that the reads of s returned, each once:
+// the contract first, then the chain behind it.
 func (s Storage) ReadObjects() []client.Object {
 	var all []client.Object
 	if s.Object != nil {

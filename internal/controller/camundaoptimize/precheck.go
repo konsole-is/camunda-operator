@@ -230,11 +230,9 @@ func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize)
 	return out, nil
 }
 
-// resolveStorage resolves the storage of the cluster and makes sure that it is
-// a search engine. Optimize reads the exported records out of Elasticsearch,
-// so a cluster on a relational database has nothing for it to import. The
-// kind is checked on the contract that the cluster names, before anything
-// behind it, so such a cluster reports StorageTypeMismatch whatever its chain.
+// resolveStorage resolves the storage of the cluster and requires a search
+// engine, because Optimize imports the exported records from Elasticsearch.
+// A cluster on another kind reports StorageTypeMismatch whatever its chain.
 // Each object that the read returned is a hash input.
 func (res *resolver) resolveStorage(
 	ctx context.Context,

@@ -29,12 +29,9 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/secretref"
 )
 
-// ElasticsearchAdmin builds the Elasticsearch admin client of the search
-// storage s: the endpoint, the Camunda user from the credentials Secret, and
-// the CA bundle from the CA Secret when the contract names one. The Secrets
-// are read in the namespace of the contract. Every consumer that talks to
-// Elasticsearch builds its client here, so one missing Secret reports the
-// same reason on all of them.
+// ElasticsearchAdmin returns the Elasticsearch admin client of the search
+// storage s. It reads the credentials Secret, and the CA Secret when the
+// contract names one, in the namespace of the contract.
 //
 // A state that the user must correct comes back as a
 // *conditions.PreCheckFailure. ReasonInvalidReference means that s holds no

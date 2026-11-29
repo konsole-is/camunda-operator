@@ -63,7 +63,8 @@ func Lookup(ctx context.Context, reader client.Reader, cluster *v1.CamundaCluste
 
 // ResolveContract is Resolve from the name of a contract, with no cluster.
 // A contract that is not of kind returns CauseWrongKind before anything
-// behind it is read. The other failures and the errors are those of Resolve.
+// behind it is read. Its other failures are CauseNotFound and CauseNoAddress,
+// and its errors are those of Resolve.
 func ResolveContract(
 	ctx context.Context,
 	reader client.Reader,

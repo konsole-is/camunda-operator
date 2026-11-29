@@ -33,14 +33,10 @@ import (
 // claim. Two contracts that name one address give one key, and a contract
 // that is edited to another address gives another key.
 //
-// A search key is "elasticsearch|", then the scheme and the host of the
-// endpoint, and its port as a number (80 for http, 443 for https when the URL
-// names none). The path of the endpoint is left out: Optimize connects to the
-// host and the port, so two endpoints that differ in the path reach one
-// Elasticsearch for at least one writer. A database key is "rdbms|", then the
-// host, the port, and the database name. Every host goes through
-// hostfold.FoldHost, and a bare Service name takes the namespace of the
-// contract.
+// A search key is "elasticsearch|" and the scheme, the host, and the port of
+// the endpoint, without its path. A database key is "rdbms|" and the host,
+// the port, and the database name. A bare Service name takes the namespace
+// of the contract.
 //
 // A value that names no address, or an endpoint that is no URL, returns a
 // CauseNoAddress failure that names the contract.
@@ -96,9 +92,9 @@ func DatabaseClaimKey(namespace, host string, port int32, databaseName string) s
 	return camundaTypeRDBMS + "|" + address + "/" + databaseName
 }
 
-// normalizeEndpoint renders the address of an Elasticsearch endpoint the way
-// ClaimKey documents it: the scheme, the host, and the port, and nothing of
-// the path.
+// normalizeEndpoint returns the scheme, the host, and the port of an
+// Elasticsearch endpoint, without the path. Optimize connects to the host and
+// the port, so two endpoints that differ in the path reach one Elasticsearch.
 func normalizeEndpoint(endpoint, namespace string) (string, error) {
 	parsed, err := url.Parse(endpoint)
 	if err != nil {
@@ -144,10 +140,10 @@ func qualifyHost(host, namespace string) string {
 }
 
 // Contract returns the contract that holds the address of the backend of s,
-// or the empty string when the value names none. A search contract is the
-// contract that the cluster names, and a database contract is the
-// DatabaseServerConfig and the database name. Each stays one value when the
-// address moves. See storagewriter.Writer.Contract.
+// or the empty string when the value names none. For search it is the
+// SecondaryStorageConfig, and for a database the DatabaseServerConfig and the
+// database name. Each stays one value when the address moves. See
+// storagewriter.Writer.Contract.
 func (s Storage) Contract() string {
 	switch {
 	case s.Kind == KindSearch && s.Key.Name != "":
