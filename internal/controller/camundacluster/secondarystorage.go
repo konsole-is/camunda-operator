@@ -27,7 +27,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -55,9 +54,9 @@ const StorageClaimFinalizer = "core.camunda.io/storage-claim"
 //
 // It never gives a claim back, see releaseLeftBackends.
 func (res *resolver) claimStorage(ctx context.Context, in *components.Input) error {
-	key, err := components.StorageClaimKey(in.Storage)
-	if err != nil {
-		return components.StorageClaimKeyFailure(client.ObjectKeyFromObject(res.storage), err)
+	key, failure := in.Storage.ClaimKey()
+	if failure != nil {
+		return failure.PreCheck(v1.ReasonInvalidReference)
 	}
 	in.Storage.Claim = res.claims.LeaseName(key)
 
@@ -131,9 +130,10 @@ func (res *resolver) claimStorage(ctx context.Context, in *components.Input) err
 			corev1.EventTypeNormal,
 			eventReasonStorageClaimed,
 			eventActionReconcile,
-			"Claimed the backend %q through SecondaryStorageConfig %q",
+			"Claimed the backend %q through %s %q",
 			key,
-			res.storage.Name,
+			res.objectKind(in.Storage.Read.Named),
+			in.Storage.Key.Name,
 		)
 	}
 
@@ -212,7 +212,7 @@ func (res *resolver) writersOnTheBackend(
 		res.claimNamespace,
 		key,
 		storage.Claim,
-		components.StorageContract(storage),
+		storage.Contract(),
 		res.cluster.UID,
 	)
 	if err != nil {

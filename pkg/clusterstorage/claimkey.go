@@ -44,7 +44,7 @@ import (
 //
 // A value that names no address, or an endpoint that is no URL, returns a
 // CauseNoAddress failure that names the contract.
-func (s *Storage) ClaimKey() (string, *Failure) {
+func (s Storage) ClaimKey() (string, *Failure) {
 	key, err := s.claimKey()
 	if err != nil {
 		return "", &Failure{
@@ -58,7 +58,7 @@ func (s *Storage) ClaimKey() (string, *Failure) {
 	return key, nil
 }
 
-func (s *Storage) claimKey() (string, error) {
+func (s Storage) claimKey() (string, error) {
 	switch s.Kind {
 	case KindSearch:
 		if s.Search == nil {
@@ -148,7 +148,7 @@ func qualifyHost(host, namespace string) string {
 // contract that the cluster names, and a database contract is the
 // DatabaseServerConfig and the database name. Each stays one value when the
 // address moves. See storagewriter.Writer.Contract.
-func (s *Storage) Contract() string {
+func (s Storage) Contract() string {
 	switch {
 	case s.Kind == KindSearch && s.Key.Name != "":
 		return camundaTypeElasticsearch + "|" + s.Key.Namespace + "/" + s.Key.Name
@@ -166,6 +166,6 @@ func DatabaseContract(server types.NamespacedName, databaseName string) string {
 }
 
 // CamundaType returns the Camunda name of the kind of s, see Kind.CamundaType.
-func (s *Storage) CamundaType() string {
+func (s Storage) CamundaType() string {
 	return s.Kind.CamundaType()
 }

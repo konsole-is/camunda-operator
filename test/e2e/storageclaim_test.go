@@ -30,8 +30,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/selection"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -70,12 +72,14 @@ func itHandsTheStorageBackendOver() {
 		By("reading the published contract and the backend it addresses")
 		var published v1.SecondaryStorageConfig
 		Expect(utils.Get(sscResource, esStorageConfig, esNamespace, &published)).To(Succeed())
-		backend, err := components.StorageClaimKey(components.Storage{
-			Type:          published.Spec.Type,
-			Namespace:     published.Namespace,
-			Elasticsearch: published.Spec.Elasticsearch,
-		})
-		Expect(err).NotTo(HaveOccurred())
+		backend, unaddressed := (clusterstorage.Storage{
+			Ref: clusterstorage.Ref{
+				Kind: clusterstorage.KindSearch,
+				Key:  types.NamespacedName{Namespace: published.Namespace, Name: published.Name},
+			},
+			Search: published.Spec.Elasticsearch,
+		}).ClaimKey()
+		Expect(unaddressed).To(BeNil())
 		claim := components.StorageClaimSchema().LeaseName(backend)
 
 		By("creating the platform config of both clusters")

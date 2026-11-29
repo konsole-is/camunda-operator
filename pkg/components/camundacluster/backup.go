@@ -24,6 +24,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
@@ -132,14 +133,14 @@ func backupEnv(in Input, p Process) rendered {
 		return r
 	}
 
-	if in.Storage.Type == v1.SecondaryStorageTypeElasticsearch && in.Storage.Elasticsearch != nil {
+	if in.Storage.Kind == clusterstorage.KindSearch && in.Storage.Search != nil {
 		r.env = append(r.env, camundaconfig.Var(
 			camundaconfig.KeyBackupRepositoryName,
-			in.Storage.Elasticsearch.SnapshotRepository,
+			in.Storage.Search.SnapshotRepository,
 		))
 	}
 
-	relational := in.Storage.Type == v1.SecondaryStorageTypeRDBMS
+	relational := in.Storage.Kind == clusterstorage.KindDatabase
 
 	if p.Component != ComponentZeebe {
 		// The process that answers the management API decides on its own

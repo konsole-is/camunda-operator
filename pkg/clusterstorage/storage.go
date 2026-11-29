@@ -56,13 +56,16 @@ func (k Kind) Noun() string {
 
 // CamundaType returns "elasticsearch" for KindSearch and "rdbms" for
 // KindDatabase: the value of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE and the
-// prefix of the claim key.
+// prefix of the claim key. Any other kind returns the empty string.
 func (k Kind) CamundaType() string {
-	if k == KindSearch {
+	switch k {
+	case KindSearch:
 		return camundaTypeElasticsearch
+	case KindDatabase:
+		return camundaTypeRDBMS
+	default:
+		return ""
 	}
-
-	return camundaTypeRDBMS
 }
 
 // Ref names the storage contract of a cluster.

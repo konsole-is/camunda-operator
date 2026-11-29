@@ -38,6 +38,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -136,12 +137,11 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 		},
 	}
 
-	key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-		Type:          binding.Spec.Type,
-		Namespace:     binding.Namespace,
-		Elasticsearch: binding.Spec.Elasticsearch,
-	})
-	require.NoError(t, err)
+	key, unaddressed := (clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(binding)},
+		Search: binding.Spec.Elasticsearch,
+	}).ClaimKey()
+	require.Nil(t, unaddressed)
 	lease := clustercomponents.StorageClaimSchema().NewLease(harnessClaimNamespace, key, cluster)
 
 	h := &reconcileHarness{

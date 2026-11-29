@@ -261,9 +261,9 @@ func (r *Reconciler) zeebeRunsDestination(
 }
 
 // runsSnapshotRepository requires the binding that cluster publishes and the
-// Zeebe template to name the snapshot repository that storage declares. start pins the repository of the binding. The web applications
-// write to the one of the template. A mismatch is a wait with reason
-// Progressing.
+// Zeebe template to name the snapshot repository that storage declares. start
+// pins the repository of the binding. The web applications write to the one
+// of the template. A mismatch is a wait with reason Progressing.
 func runsSnapshotRepository(
 	workload *appsv1.StatefulSet,
 	cluster *v1.CamundaCluster,

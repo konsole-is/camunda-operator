@@ -246,4 +246,5 @@ func TestCamundaType(t *testing.T) {
 	assert.Equal(t, "rdbms", onDatabase("apps", "pg").CamundaType())
 	assert.Equal(t, "elasticsearch", clusterstorage.KindSearch.CamundaType())
 	assert.Equal(t, "rdbms", clusterstorage.KindDatabase.CamundaType())
+	assert.Empty(t, clusterstorage.Kind("").CamundaType(), "a value with no storage names no type")
 }

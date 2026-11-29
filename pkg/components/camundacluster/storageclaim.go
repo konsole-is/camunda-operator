@@ -19,11 +19,7 @@ package camundacluster
 import (
 	"context"
 	"fmt"
-	"net"
-	"net/url"
 	"slices"
-	"strconv"
-	"strings"
 
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
@@ -34,8 +30,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/conditions"
-	"github.com/konsole-is/camunda-operator/pkg/hostfold"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/leaseclaim"
 )
@@ -377,126 +371,4 @@ func RolloutClaims(
 	}
 
 	return carried, updating, nil
-}
-
-// StorageClaimKey returns the backend that storage addresses, as the key of
-// its storage claim. Two contracts that name one address give one key, and a
-// contract that is edited to another address gives another key.
-//
-// An Elasticsearch key is the type, then the scheme and the host of the
-// endpoint, and its port as a number (80 for http, 443 for https when the URL
-// names none). The path of the endpoint is left out: Optimize connects to the
-// host and the port, so two endpoints that differ in the path reach one
-// Elasticsearch for at least one writer. An rdbms key is the type, then the
-// host, the port, and the database name. Every host goes through
-// hostfold.FoldHost, and a bare Service name takes the namespace of the
-// contract, see qualifyHost. A chain that names no address, or an endpoint
-// that is no URL, is an error.
-func StorageClaimKey(storage Storage) (string, error) {
-	switch storage.Type {
-	case v1.SecondaryStorageTypeElasticsearch:
-		if storage.Elasticsearch == nil {
-			return "", fmt.Errorf("storage of type %s has no elasticsearch block", storage.Type)
-		}
-		endpoint, err := normalizeEndpoint(storage.Elasticsearch.Endpoint, storage.Namespace)
-		if err != nil {
-			return "", err
-		}
-
-		return string(storage.Type) + "|" + endpoint, nil
-	case v1.SecondaryStorageTypeRDBMS:
-		if storage.RDBMS == nil {
-			return "", fmt.Errorf("storage of type %s has no rdbms block", storage.Type)
-		}
-
-		// The host of a DatabaseServerConfig is written by hand, so an IPv6
-		// literal arrives with or without the brackets of a URL authority.
-		// Both name one server, and JoinHostPort writes the one spelling that
-		// a reader of the key can take apart again.
-		host := strings.TrimSuffix(strings.TrimPrefix(storage.RDBMS.Host, "["), "]")
-		host = qualifyHost(hostfold.FoldHost(host), storage.Namespace)
-		address := net.JoinHostPort(host, strconv.Itoa(int(storage.RDBMS.Port)))
-
-		return fmt.Sprintf("%s|%s/%s", storage.Type, address, storage.RDBMS.Database), nil
-	default:
-		return "", fmt.Errorf("unknown secondary storage type %q", storage.Type)
-	}
-}
-
-// StorageContract returns the contract that holds the address of the backend
-// that storage addresses, or the empty string when the chain names none. An
-// Elasticsearch contract is the SecondaryStorageConfig, and an rdbms contract
-// is the DatabaseServerConfig and the database name. Each stays one value when
-// the address moves. See storagewriter.Writer.Contract.
-func StorageContract(storage Storage) string {
-	switch {
-	case storage.Type == v1.SecondaryStorageTypeElasticsearch && storage.Name != "":
-		return fmt.Sprintf("%s|%s/%s", storage.Type, storage.Namespace, storage.Name)
-	case storage.Type == v1.SecondaryStorageTypeRDBMS && storage.RDBMS != nil && storage.RDBMS.Server.Name != "":
-		server := storage.RDBMS.Server
-
-		return fmt.Sprintf("%s|%s/%s/%s", storage.Type, server.Namespace, server.Name, storage.RDBMS.Database)
-	default:
-		return ""
-	}
-}
-
-// StorageClaimKeyFailure is the Ready failure that a contract earns when
-// StorageClaimKey cannot name its backend. Both the cluster and its Optimize
-// report it, so a chain that resolves to no address reads the same on either.
-func StorageClaimKeyFailure(contract client.ObjectKey, err error) *conditions.PreCheckFailure {
-	return &conditions.PreCheckFailure{
-		Reason:  v1.ReasonInvalidReference,
-		Message: fmt.Sprintf("SecondaryStorageConfig %q: %s", contract.Namespace+"/"+contract.Name, err),
-	}
-}
-
-// normalizeEndpoint renders the address of an Elasticsearch endpoint the way
-// StorageClaimKey documents it: the scheme, the host, and the port, and
-// nothing of the path.
-//
-// Optimize connects to the host and the port of the endpoint, so two endpoints
-// that differ only in the path reach one Elasticsearch for its importer.
-func normalizeEndpoint(endpoint, namespace string) (string, error) {
-	parsed, err := url.Parse(endpoint)
-	if err != nil {
-		return "", fmt.Errorf("parsing the Elasticsearch endpoint %q: %w", endpoint, err)
-	}
-	if parsed.Scheme == "" || parsed.Hostname() == "" {
-		return "", fmt.Errorf("the Elasticsearch endpoint %q names no scheme or no host", endpoint)
-	}
-
-	scheme := strings.ToLower(parsed.Scheme)
-	port := 80
-	if scheme == "https" {
-		port = 443
-	}
-	// The number renders one spelling for ":09200" and ":9200", so one address
-	// gives one key.
-	if written := parsed.Port(); written != "" {
-		port, err = strconv.Atoi(written)
-		if err != nil {
-			return "", fmt.Errorf("the Elasticsearch endpoint %q has no numeric port: %w", endpoint, err)
-		}
-	}
-
-	// Hostname strips the brackets of an IPv6 literal, and JoinHostPort puts
-	// them back. Without them the address reads as another host and another
-	// port.
-	host := qualifyHost(hostfold.FoldHost(parsed.Hostname()), namespace)
-
-	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port)), nil
-}
-
-// qualifyHost returns a folded host with the Service namespace a bare name
-// resolves in. A name with no dot is a Service of the namespace the pods run
-// in, which is the namespace of the contract, so "es" in two namespaces is two
-// backends and "es" beside "es.<namespace>.svc" is one. A qualified name, an
-// IP literal, and a host with no namespace to take stay as they are.
-func qualifyHost(host, namespace string) string {
-	if namespace == "" || strings.Contains(host, ".") || net.ParseIP(strings.Trim(host, "[]")) != nil {
-		return host
-	}
-
-	return host + "." + namespace + ".svc"
 }

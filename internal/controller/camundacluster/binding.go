@@ -18,6 +18,7 @@ package camundacluster
 
 import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 )
 
@@ -45,9 +46,8 @@ func managementBinding(cluster *v1.CamundaCluster, in components.Input) *v1.Mana
 	// The repository is published only when the cluster takes backups: the
 	// binding names what the components are wired to, and without a bucket
 	// they are wired to nothing.
-	if in.Backup != nil && in.Storage.Type == v1.SecondaryStorageTypeElasticsearch &&
-		in.Storage.Elasticsearch != nil {
-		binding.BackupRepository = in.Storage.Elasticsearch.SnapshotRepository
+	if in.Backup != nil && in.Storage.Kind == clusterstorage.KindSearch && in.Storage.Search != nil {
+		binding.BackupRepository = in.Storage.Search.SnapshotRepository
 	}
 
 	return binding

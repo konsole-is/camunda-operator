@@ -20,6 +20,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 )
 
@@ -28,8 +29,8 @@ import (
 const eventReasonIndexReplicasExceedNodes = "IndexReplicasExceedNodes"
 
 func (r *CamundaClusterReconciler) recordUnplaceableReplicas(cluster *v1.CamundaCluster, in components.Input) {
-	es := in.Storage.Elasticsearch
-	if in.Storage.Type != v1.SecondaryStorageTypeElasticsearch || es == nil {
+	es := in.Storage.Search
+	if in.Storage.Kind != clusterstorage.KindSearch || es == nil {
 		return
 	}
 

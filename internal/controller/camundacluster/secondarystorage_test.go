@@ -42,6 +42,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -343,12 +344,9 @@ func TestClaimStorageWaitsUnderThePodsOnAFreeBackend(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	storage := components.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es.data.svc:9200"},
-	}
-	key, err := components.StorageClaimKey(storage)
-	require.NoError(t, err)
+	storage := components.Storage{Storage: searchStorage("https://es.data.svc:9200")}
+	key, unaddressed := (storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	claim := components.StorageClaimSchema().LeaseName(key)
 	self := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "parked", UID: "uid-parked"},
@@ -385,12 +383,10 @@ func TestClaimStorageWaitsUnderThePodsOnAFreeBackend(t *testing.T) {
 			in.Effective = components.NewEffective(v1.CamundaClusterSpec{Suspend: tc.suspended})
 			c := storageClaimPodClient(t, scheme, tc.pods...)
 			res := &resolver{
-				reader:  c,
-				claims:  components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
-				cluster: self,
-				storage: &v1.SecondaryStorageConfig{
-					ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
-				},
+				reader:   c,
+				claims:   components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
+				cluster:  self,
+				scheme:   scheme,
 				recorder: events.NewFakeRecorder(10),
 			}
 
@@ -434,12 +430,9 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	storage := components.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es.data.svc:9200"},
-	}
-	key, err := components.StorageClaimKey(storage)
-	require.NoError(t, err)
+	storage := components.Storage{Storage: searchStorage("https://es.data.svc:9200")}
+	key, unaddressed := (storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	self := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "next", UID: "uid-next"},
 	}
@@ -512,10 +505,8 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 				claims:         components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
 				claimNamespace: "camunda-system",
 				cluster:        self,
-				storage: &v1.SecondaryStorageConfig{
-					ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
-				},
-				recorder: events.NewFakeRecorder(10),
+				scheme:         scheme,
+				recorder:       events.NewFakeRecorder(10),
 			}
 
 			require.NoError(t, res.claimStorage(context.Background(), in))
@@ -620,12 +611,9 @@ func TestClaimStorageReportsAForeignLeaseAsUnwatched(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	in := &components.Input{Storage: components.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es.data.svc:9200"},
-	}}
-	key, err := components.StorageClaimKey(in.Storage)
-	require.NoError(t, err)
+	in := &components.Input{Storage: components.Storage{Storage: searchStorage("https://es.data.svc:9200")}}
+	key, unaddressed := (in.Storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	foreign := &coordinationv1.Lease{ObjectMeta: metav1.ObjectMeta{
 		Namespace: "camunda-system",
 		Name:      components.StorageClaimSchema().LeaseName(key),
@@ -636,12 +624,10 @@ func TestClaimStorageReportsAForeignLeaseAsUnwatched(t *testing.T) {
 		reader:  c,
 		claims:  components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
 		cluster: &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "uid-1"}},
-		storage: &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
-		},
+		scheme:  scheme,
 	}
 
-	err = res.claimStorage(context.Background(), in)
+	err := res.claimStorage(context.Background(), in)
 
 	var unwatched *conditions.UnwatchedPreCheckFailure
 	require.ErrorAs(t, err, &unwatched)
@@ -745,6 +731,20 @@ func TestStorageHandover(t *testing.T) {
 	})
 }
 
+// searchStorage is the resolved storage of the search contract apps/storage
+// at endpoint, with the contract as its read returned it.
+func searchStorage(endpoint string) clusterstorage.Storage {
+	key := types.NamespacedName{Namespace: "apps", Name: "storage"}
+
+	return clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: key},
+		Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
+		Read: clusterstorage.Objects{Named: &v1.SecondaryStorageConfig{
+			ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name},
+		}},
+	}
+}
+
 // storageClaimPodClient builds a fake client for the handover gate. The fake
 // client refuses a "!=" field selector, which the API server serves, so the
 // interceptor asserts that the phase selector reached it and then drops it. An
@@ -819,11 +819,11 @@ func expectClaimedBy(binding *v1.SecondaryStorageConfig, cluster *v1.CamundaClus
 // test bindings are Elasticsearch ones.
 func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
 	GinkgoHelper()
-	key, err := components.StorageClaimKey(components.Storage{
-		Type:          binding.Spec.Type,
-		Elasticsearch: binding.Spec.Elasticsearch,
-	})
-	Expect(err).NotTo(HaveOccurred())
+	key, unaddressed := (clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+		Search: binding.Spec.Elasticsearch,
+	}).ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }
@@ -1723,8 +1723,8 @@ func createDatabaseBinding(namespace string) (*v1.SecondaryStorageConfig, *v1.Da
 // that server names.
 func databaseKeyOf(server *v1.DatabaseServerConfig) string {
 	GinkgoHelper()
-	key, err := components.StorageClaimKey(databaseOf(server))
-	Expect(err).NotTo(HaveOccurred())
+	key, unaddressed := (databaseOf(server)).ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }
@@ -1732,18 +1732,22 @@ func databaseKeyOf(server *v1.DatabaseServerConfig) string {
 // databaseContractOf returns the contract of the database camunda behind
 // server.
 func databaseContractOf(server *v1.DatabaseServerConfig) string {
-	return components.StorageContract(databaseOf(server))
+	return (databaseOf(server)).Contract()
 }
 
 func databaseOf(server *v1.DatabaseServerConfig) components.Storage {
 	return components.Storage{
-		Type:      v1.SecondaryStorageTypeRDBMS,
-		Namespace: server.Namespace,
-		RDBMS: &components.RDBMSStorage{
-			Server:   client.ObjectKeyFromObject(server),
-			Host:     server.Spec.Host,
-			Port:     server.Spec.Port,
-			Database: "camunda",
+		Storage: clusterstorage.Storage{
+			Ref: clusterstorage.Ref{
+				Kind: clusterstorage.KindDatabase,
+				Key:  types.NamespacedName{Namespace: server.Namespace},
+			},
+			Database: &clusterstorage.Database{
+				Server:       client.ObjectKeyFromObject(server),
+				Host:         server.Spec.Host,
+				Port:         server.Spec.Port,
+				DatabaseName: "camunda",
+			},
 		},
 	}
 }
@@ -1870,11 +1874,10 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 // elasticsearchContractOf returns the contract of the Elasticsearch that
 // binding names.
 func elasticsearchContractOf(binding *v1.SecondaryStorageConfig) string {
-	return components.StorageContract(components.Storage{
-		Type:      binding.Spec.Type,
-		Namespace: binding.Namespace,
-		Name:      binding.Name,
-	})
+	return (clusterstorage.Storage{Ref: clusterstorage.Ref{
+		Kind: clusterstorage.KindSearch,
+		Key:  client.ObjectKeyFromObject(binding),
+	}}).Contract()
 }
 
 // moveEndpoint points binding at endpoint and returns the claim key there.

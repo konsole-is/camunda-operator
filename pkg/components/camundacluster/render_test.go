@@ -27,6 +27,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // newInput returns the doc's minimal cluster (my-cluster in my-cluster-ns,
@@ -51,13 +52,15 @@ func newInput(t *testing.T, mutate func(*Input)) Input {
 		Cluster:   cluster,
 		Effective: NewEffective(MergeSpec(cluster.Spec, nil, nil)),
 		Storage: Storage{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: "https://es-http.my-cluster-ns.svc:9200",
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name:        "es-user",
-					UsernameKey: "username",
-					PasswordKey: "password",
+			Storage: clusterstorage.Storage{
+				Ref: clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.ElasticsearchStorage{
+					Endpoint: "https://es-http.my-cluster-ns.svc:9200",
+					CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+						Name:        "es-user",
+						UsernameKey: "username",
+						PasswordKey: "password",
+					},
 				},
 			},
 		},
@@ -69,8 +72,8 @@ func newInput(t *testing.T, mutate func(*Input)) Input {
 	// The controller sets the claim after it took it, so every rendered pod
 	// carries a real Lease name. A fixture that replaces Storage is covered
 	// because this runs after mutate.
-	key, err := StorageClaimKey(in.Storage)
-	require.NoError(t, err)
+	key, unaddressed := (in.Storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	in.Storage.Claim = StorageClaimSchema().LeaseName(key)
 
 	return in
@@ -235,7 +238,7 @@ func TestRenderElasticsearchWithCA(t *testing.T) {
 	t.Parallel()
 
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-http-certs-public", Key: "ca.crt",
 		}
 	})
@@ -282,7 +285,7 @@ func TestRenderElasticsearchIndexReplicas(t *testing.T) {
 			t.Parallel()
 
 			in := newInput(t, func(in *Input) {
-				in.Storage.Elasticsearch.NodeCount = tc.nodeCount
+				in.Storage.Search.NodeCount = tc.nodeCount
 				in.Effective.IndexReplicas = tc.requested
 			})
 			r := render(in, process(t, in, ComponentZeebe))
@@ -341,7 +344,7 @@ func TestRenderElasticsearchIndexReplicasBesideLegacyKey(t *testing.T) {
 			t.Parallel()
 
 			in := newInput(t, func(in *Input) {
-				in.Storage.Elasticsearch.NodeCount = new(int32(1))
+				in.Storage.Search.NodeCount = new(int32(1))
 				tc.mutate(in)
 			})
 			r := render(in, process(t, in, tc.component))
@@ -360,12 +363,16 @@ func TestRenderRDBMSIgnoresIndexReplicas(t *testing.T) {
 
 	in := newInput(t, func(in *Input) {
 		in.Storage = Storage{
-			Type: v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &RDBMSStorage{
-				Host:        "pg.ns.svc",
-				Port:        5432,
-				Database:    "camunda",
-				Credentials: v1.LocalCredentialsSecretRef{Name: "camunda-db", UsernameKey: "user", PasswordKey: "pass"},
+			Storage: clusterstorage.Storage{
+				Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase},
+				Database: &clusterstorage.Database{
+					Host:         "pg.ns.svc",
+					Port:         5432,
+					DatabaseName: "camunda",
+					Credentials: v1.LocalCredentialsSecretRef{
+						Name: "camunda-db", UsernameKey: "user", PasswordKey: "pass",
+					},
+				},
 			},
 		}
 		in.Effective.IndexReplicas = new(int32(1))
@@ -380,13 +387,15 @@ func TestRenderRDBMS(t *testing.T) {
 
 	in := newInput(t, func(in *Input) {
 		in.Storage = Storage{
-			Type: v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &RDBMSStorage{
-				Host:     "pg.ns.svc",
-				Port:     5432,
-				Database: "camunda",
-				Credentials: v1.LocalCredentialsSecretRef{
-					Name: "camunda-db", UsernameKey: "user", PasswordKey: "pass",
+			Storage: clusterstorage.Storage{
+				Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase},
+				Database: &clusterstorage.Database{
+					Host:         "pg.ns.svc",
+					Port:         5432,
+					DatabaseName: "camunda",
+					Credentials: v1.LocalCredentialsSecretRef{
+						Name: "camunda-db", UsernameKey: "user", PasswordKey: "pass",
+					},
 				},
 			},
 		}

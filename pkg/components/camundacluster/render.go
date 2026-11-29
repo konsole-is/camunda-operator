@@ -26,6 +26,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // The literal values the renderer sets. Each one comes from the source named
@@ -236,11 +237,11 @@ func userEnvFrom(in Input, p Process) []corev1.EnvFromSource {
 // of the Elasticsearch CA when the binding names one.
 func storageEnv(in Input, p Process) rendered {
 	var r rendered
-	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, string(in.Storage.Type)))
+	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, in.Storage.CamundaType()))
 
 	switch {
-	case in.Storage.Type == v1.SecondaryStorageTypeElasticsearch && in.Storage.Elasticsearch != nil:
-		es := in.Storage.Elasticsearch
+	case in.Storage.Kind == clusterstorage.KindSearch && in.Storage.Search != nil:
+		es := in.Storage.Search
 		r.env = append(
 			r.env,
 			camundaconfig.Var(camundaconfig.KeyElasticsearchURL, es.Endpoint),
@@ -279,11 +280,11 @@ func storageEnv(in Input, p Process) rendered {
 			}}
 			r.mounts = []corev1.VolumeMount{{Name: caVolumeName, MountPath: CAMountPath, ReadOnly: true}}
 		}
-	case in.Storage.Type == v1.SecondaryStorageTypeRDBMS && in.Storage.RDBMS != nil:
-		db := in.Storage.RDBMS
+	case in.Storage.Kind == clusterstorage.KindDatabase && in.Storage.Database != nil:
+		db := in.Storage.Database
 		r.env = append(
 			r.env,
-			camundaconfig.Var(camundaconfig.KeyRDBMSURL, RDBMSURL(db.Host, db.Port, db.Database)),
+			camundaconfig.Var(camundaconfig.KeyRDBMSURL, RDBMSURL(db.Host, db.Port, db.DatabaseName)),
 			camundaconfig.VarFrom(
 				camundaconfig.KeyRDBMSUsername,
 				secretSource(db.Credentials.Name, db.Credentials.UsernameKey),
@@ -307,7 +308,7 @@ func indexReplicas(in Input, p Process) *int32 {
 		return nil
 	}
 
-	return in.Storage.Elasticsearch.IndexReplicas(in.Effective.IndexReplicas)
+	return in.Storage.Search.IndexReplicas(in.Effective.IndexReplicas)
 }
 
 func isLegacyReplicas(e corev1.EnvVar) bool {

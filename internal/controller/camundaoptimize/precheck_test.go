@@ -35,6 +35,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -66,11 +67,11 @@ func TestPreCheckSuspendsWhileTheClusterDoesNotHoldItsBackend(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
 			holder := cluster.DeepCopy()
 			holder.UID = tc.holderUID
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, holder))
 
 			c := storageClaimPodClient(t, scheme, objects...)
@@ -122,11 +123,11 @@ func TestPreCheckSuspendsWhileAWriterForAnotherClusterWritesTheBackend(t *testin
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, cluster))
 
 			c := storageClaimPodClient(t, scheme, objects...)
@@ -171,11 +172,11 @@ func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testin
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: gateEndpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.ElasticsearchStorage{Endpoint: gateEndpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, cluster))
 
 			c := storageClaimPodClient(t, scheme, objects...)
@@ -186,11 +187,12 @@ func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testin
 				Name:       "restore",
 				UID:        "restore-uid",
 				ClusterUID: "other-uid",
-				Contract: clustercomponents.StorageContract(clustercomponents.Storage{
-					Type:      v1.SecondaryStorageTypeElasticsearch,
-					Namespace: gateNamespace,
-					Name:      tc.contractName,
-				}),
+				Contract: (clusterstorage.Storage{
+					Ref: clusterstorage.Ref{
+						Kind: clusterstorage.KindSearch,
+						Key:  types.NamespacedName{Namespace: gateNamespace, Name: tc.contractName},
+					},
+				}).Contract(),
 			}
 			claim := clustercomponents.StorageClaimSchema().LeaseName(old)
 			require.NoError(t, storagewriter.Register(context.Background(), c, c, claimSpace, old, claim, writer))
@@ -258,11 +260,11 @@ func TestPreCheckSuspendsWhileAnotherClusterWritesTheBackend(t *testing.T) {
 	for name, tc := range fastPath {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			claim := clustercomponents.StorageClaimSchema().LeaseName(key)
 			objects = append(
 				objects,
@@ -304,11 +306,11 @@ func TestPreCheckSuspendsWhileAnotherClusterWritesTheBackend(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			claim := clustercomponents.StorageClaimSchema().LeaseName(key)
 			objects = append(
 				objects,

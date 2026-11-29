@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/leaseclaim"
@@ -69,15 +70,12 @@ type resolver struct {
 	recorder       events.EventRecorder
 	inputs         []string
 	mirrors        mirroredSecrets
-	// storage is the SecondaryStorageConfig that spec.storageRef names, set
-	// by resolveStorage for the steps after it.
-	storage *v1.SecondaryStorageConfig
 }
 
 // preCheck resolves every reference of cluster into the render input, in
 // the documented order: the preset, the release and the merged spec, the
-// platform config and its Secrets, the storage binding and its chain, the
-// claim on the binding, the object storage references. Every Secret is
+// platform config and its Secrets, the storage and its chain, the object
+// storage references, the claim on the backend of the storage. Every Secret is
 // checked for its keys through the uncached reader. A Secret outside the
 // cluster namespace is copied into the returned mirrors, and the input
 // references the copy, so the renderer only ever names Secrets of the
@@ -214,104 +212,49 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 	return nil
 }
 
-// resolveStorage reads the SecondaryStorageConfig of the cluster namespace
-// that spec.storageRef names and resolves its backend into in.Storage.
+// resolveStorage resolves the storage of the cluster into in.Storage and
+// records the generation of each object that the read returned as a hash
+// input. Then it checks the Secrets that the pods read: the credentials and
+// the CA of a search engine, or the credentials of a database. The backup
+// user of a database is checked with checkDumpCredentials, which is no hash
+// input.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
-	var binding v1.SecondaryStorageConfig
-	key := client.ObjectKey{Namespace: res.cluster.Namespace, Name: res.cluster.Spec.StorageRef}
-	if err := res.get(ctx, key, &binding); err != nil {
+	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
+	if err != nil {
 		return err
 	}
-	in.Storage.Type = binding.Spec.Type
-	in.Storage.Namespace = binding.Namespace
-	in.Storage.Name = binding.Name
-	res.storage = &binding
-
-	switch binding.Spec.Type {
-	case v1.SecondaryStorageTypeElasticsearch:
-		return res.resolveElasticsearchStorage(ctx, in, &binding)
-	case v1.SecondaryStorageTypeRDBMS:
-		return res.resolveRDBMSStorage(ctx, in, &binding)
-	default:
-		return fmt.Errorf("SecondaryStorageConfig %q has unsupported type %q", key, binding.Spec.Type)
+	if failure != nil {
+		return failure.PreCheck(v1.ReasonInvalidReference)
 	}
-}
-
-// resolveElasticsearchStorage sets in.Storage.Elasticsearch from the
-// elasticsearch block of binding, after checking the Secrets it names.
-func (res *resolver) resolveElasticsearchStorage(
-	ctx context.Context,
-	in *components.Input,
-	binding *v1.SecondaryStorageConfig,
-) error {
-	if binding.Spec.Elasticsearch == nil {
-		return fmt.Errorf(
-			"SecondaryStorageConfig %q has type elasticsearch and no elasticsearch block",
-			client.ObjectKeyFromObject(binding),
+	for _, obj := range storage.Read.All() {
+		res.inputs = append(
+			res.inputs,
+			res.objectKind(obj)+"/"+objectPath(client.ObjectKeyFromObject(obj))+"="+
+				strconv.FormatInt(obj.GetGeneration(), 10),
 		)
 	}
-	es := binding.Spec.Elasticsearch.DeepCopy()
+	in.Storage.Storage = *storage
 
-	credentials := es.CredentialsSecretRef
-	if err := res.checkLocalSecret(
-		ctx, credentials.Name, credentials.UsernameKey, credentials.PasswordKey,
-	); err != nil {
-		return err
-	}
-	if ca := es.CASecretRef; ca != nil {
-		if err := res.checkLocalSecret(ctx, ca.Name, ca.Key); err != nil {
+	if es := storage.Search; es != nil {
+		credentials := es.CredentialsSecretRef
+		if err := res.checkLocalSecret(
+			ctx, credentials.Name, credentials.UsernameKey, credentials.PasswordKey,
+		); err != nil {
 			return err
 		}
-	}
-	in.Storage.Elasticsearch = es
+		if ca := es.CASecretRef; ca != nil {
+			return res.checkLocalSecret(ctx, ca.Name, ca.Key)
+		}
 
-	return nil
-}
-
-// resolveRDBMSStorage follows the rdbms block of binding through its
-// DatabaseConfig (same namespace as the binding) to the DatabaseServerConfig
-// and sets in.Storage.RDBMS, after checking the credentials Secret.
-func (res *resolver) resolveRDBMSStorage(
-	ctx context.Context,
-	in *components.Input,
-	binding *v1.SecondaryStorageConfig,
-) error {
-	if binding.Spec.RDBMS == nil {
-		return fmt.Errorf(
-			"SecondaryStorageConfig %q has type rdbms and no rdbms block",
-			client.ObjectKeyFromObject(binding),
-		)
+		return nil
 	}
 
-	var dbConfig v1.DatabaseConfig
-	dbKey := client.ObjectKey{Namespace: binding.Namespace, Name: binding.Spec.RDBMS.DatabaseConfigRef}
-	if err := res.get(ctx, dbKey, &dbConfig); err != nil {
-		return err
-	}
-
-	var server v1.DatabaseServerConfig
-	serverKey := client.ObjectKey{Namespace: dbConfig.Namespace, Name: dbConfig.Spec.ServerRef}
-	if err := res.get(ctx, serverKey, &server); err != nil {
-		return err
-	}
-
-	creds := dbConfig.Spec.CredentialsSecretRef
+	creds := storage.Database.Credentials
 	if err := res.checkLocalSecret(ctx, creds.Name, creds.UsernameKey, creds.PasswordKey); err != nil {
 		return err
 	}
 
-	if err := res.checkDumpCredentials(ctx, dbConfig.Spec.BackupCredentialsSecretRef); err != nil {
-		return err
-	}
-	in.Storage.RDBMS = &components.RDBMSStorage{
-		Server:      serverKey,
-		Host:        server.Spec.Host,
-		Port:        server.Spec.Port,
-		Database:    dbConfig.Spec.DatabaseName,
-		Credentials: creds,
-	}
-
-	return nil
+	return res.checkDumpCredentials(ctx, storage.Read.DatabaseConfig.Spec.BackupCredentialsSecretRef)
 }
 
 // checkDumpCredentials reports the backup user of the database as a Warning

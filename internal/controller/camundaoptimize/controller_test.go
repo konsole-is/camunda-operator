@@ -36,6 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -86,11 +87,11 @@ func createSecret(namespace, name string, data map[string]string) {
 // test bindings are Elasticsearch ones.
 func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
 	GinkgoHelper()
-	key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-		Type:          binding.Spec.Type,
-		Elasticsearch: binding.Spec.Elasticsearch,
-	})
-	Expect(err).NotTo(HaveOccurred())
+	key, unaddressed := (clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+		Search: binding.Spec.Elasticsearch,
+	}).ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }
