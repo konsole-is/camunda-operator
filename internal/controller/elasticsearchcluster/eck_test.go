@@ -53,7 +53,7 @@ func TestReconcileWithoutECKReportsECKNotInstalled(t *testing.T) {
 
 	cluster := &v1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", Generation: 3},
-		Spec:       v1.ElasticsearchClusterSpec{SecondaryStorageConfig: "storage"},
+		Spec:       v1.ElasticsearchClusterSpec{SearchConfig: "storage"},
 	}
 	c := fake.NewClientBuilder().WithScheme(s).WithObjects(cluster).
 		WithStatusSubresource(&v1.ElasticsearchCluster{}).Build()
@@ -80,7 +80,7 @@ func TestReconcileWithoutECKReportsECKNotInstalled(t *testing.T) {
 	assert.Contains(t, ready.Message, "restart the operator")
 	assert.Equal(t, int64(3), got.Status.ObservedGeneration)
 
-	var secondary v1.SecondaryStorageConfig
-	err = c.Get(t.Context(), types.NamespacedName{Namespace: "ns", Name: "storage"}, &secondary)
+	var search v1.SearchConfig
+	err = c.Get(t.Context(), types.NamespacedName{Namespace: "ns", Name: "storage"}, &search)
 	assert.True(t, apierrors.IsNotFound(err), "no contract is published without ECK")
 }

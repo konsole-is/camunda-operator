@@ -371,7 +371,7 @@ func dumpDiagnostics(testNamespace string) {
 		"resources": {
 			"get",
 			"all,pvc,secrets,elasticsearchclusters,databaseservers,databaseserverconfigs," +
-				"databases,databaseconfigs,searchconfigs,secondarystorageconfigs," +
+				"databases,databaseconfigs,searchconfigs," +
 				"camundaclusters,camundamanagementclusters,camundaoptimizes," +
 				"logicalbackupelasticsearches,logicalbackuprdbmses,backupschedules," +
 				"logicalrestoreelasticsearches,logicalrestorerdbmses,pointintimerestores",
@@ -581,7 +581,6 @@ var customResourceKinds = []string{
 	"databaseservers",
 	"databaseserverconfigs",
 	"searchconfigs",
-	"secondarystorageconfigs",
 	"databaseconfigs",
 	"camundaclusters",
 	"camundamanagementclusters",

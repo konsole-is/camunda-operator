@@ -26,14 +26,14 @@ type ElasticsearchClusterPresetSpec struct {
 	// Cluster is the complete configuration baseline that the clusters that
 	// reference the preset get. It uses the ElasticsearchCluster spec type. A
 	// preset must not set the fields that belong to one cluster only:
-	// presetRef, releaseRef, secondaryStorageConfig, and suspend. It must
+	// presetRef, releaseRef, searchConfig, and suspend. It must
 	// also not set the version, which belongs to a CamundaRelease. An explicit
 	// zero value, such as an empty presetRef or suspend: false, counts as
 	// unset. Templated YAML often renders unset fields in this way. A preset
 	// can set monitoring like any other field. Thus it can enable scraping
 	// and set the exporter image and resources for every cluster that
 	// references it.
-	// +kubebuilder:validation:XValidation:rule="(!has(self.presetRef) || self.presetRef == '') && (!has(self.releaseRef) || self.releaseRef == '') && (!has(self.secondaryStorageConfig) || self.secondaryStorageConfig == '') && (!has(self.suspend) || !self.suspend)",message="instance-bound fields (presetRef, releaseRef, secondaryStorageConfig, suspend) must not be set in a preset"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.presetRef) || self.presetRef == '') && (!has(self.releaseRef) || self.releaseRef == '') && (!has(self.searchConfig) || self.searchConfig == '') && (!has(self.suspend) || !self.suspend)",message="instance-bound fields (presetRef, releaseRef, searchConfig, suspend) must not be set in a preset"
 	// +kubebuilder:validation:XValidation:rule="!has(self.version) || self.version == ''",message="version belongs to a CamundaRelease and must not be set in a preset"
 	// +required
 	Cluster ElasticsearchClusterSpec `json:"cluster"`

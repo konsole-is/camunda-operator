@@ -95,9 +95,9 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 				StorageSize: new(resource.MustParse(esStorageSize)),
 				// This flow runs Elasticsearch alone, and it indexes one
 				// document, so the limit stays at the request.
-				Resources:              capped("500m", "1Gi", "1Gi"),
-				ExtraEnv:               esHeapEnv(),
-				SecondaryStorageConfig: esStorageConfig,
+				Resources:    capped("500m", "1Gi", "1Gi"),
+				ExtraEnv:     esHeapEnv(),
+				SearchConfig: esStorageConfig,
 				Monitoring: &v1.MonitoringSpec{
 					ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
 				},

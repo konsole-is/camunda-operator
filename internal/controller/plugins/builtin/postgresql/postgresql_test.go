@@ -99,10 +99,9 @@ func TestPostgreSQLWritesTheServerAndTheDatabaseOfTheClaim(t *testing.T) {
 	assert.Equal(t, request.Namespace, db.Namespace)
 	assert.Equal(
 		t, v1.DatabaseSpec{
-			ServerRef:              "orders-pg",
-			DatabaseName:           "camunda",
-			DatabaseConfig:         "orders",
-			SecondaryStorageConfig: "orders-pg",
+			ServerRef:      "orders-pg",
+			DatabaseName:   "camunda",
+			DatabaseConfig: "orders",
 		}, db.Spec,
 	)
 	for _, obj := range []client.Object{server, db} {

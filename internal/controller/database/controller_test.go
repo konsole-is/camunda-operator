@@ -348,7 +348,6 @@ var _ = Describe("Database controller", func() {
 		namespace := newDatabaseNamespace()
 		server := createDatabaseServer(namespace)
 		db := databaseFor(server, namespace)
-		db.Spec.SecondaryStorageConfig = "storage-config"
 		createDatabase(db)
 
 		expectDatabaseReady(db, metav1.ConditionTrue, v1.ReasonHealthy, "bindings: Component is healthy.")
@@ -382,16 +381,6 @@ var _ = Describe("Database controller", func() {
 		Expect(dbConfig.Spec.BackupCredentialsSecretRef).NotTo(BeNil())
 		Expect(dbConfig.Spec.BackupCredentialsSecretRef.Name).To(Equal(backupKey.Name))
 		expectOwnedByDatabase(&dbConfig, db)
-
-		By("publishing an owner-referenced rdbms SecondaryStorageConfig")
-		var storage v1.SecondaryStorageConfig
-		Expect(
-			k8sClient.Get(ctx, types.NamespacedName{Namespace: namespace, Name: "storage-config"}, &storage),
-		).To(Succeed())
-		Expect(storage.Spec.Type).To(Equal(v1.SecondaryStorageTypeRDBMS))
-		Expect(storage.Spec.RDBMS).NotTo(BeNil())
-		Expect(storage.Spec.RDBMS.DatabaseConfigRef).To(Equal(db.Name))
-		expectOwnedByDatabase(&storage, db)
 
 		By("publishing credentials that authenticate against the server")
 		appConn, err := pgConnect(ctx, db.Spec.DatabaseName, publishedPassword(appKey), db.Spec.DatabaseName)
@@ -856,7 +845,6 @@ var _ = Describe("Database controller", func() {
 
 		mover := databaseFor(server, namespace)
 		mover.Name = "lostz-" + utilrand.String(8)
-		mover.Spec.SecondaryStorageConfig = "lost-storage"
 		createDatabase(mover)
 		expectDatabaseReady(mover, metav1.ConditionTrue, v1.ReasonHealthy, "bindings: Component is healthy.")
 
@@ -894,11 +882,6 @@ var _ = Describe("Database controller", func() {
 				ctx, types.NamespacedName{
 					Namespace: namespace, Name: mover.Name,
 				}, &v1.DatabaseConfig{},
-			)).To(MatchError(ContainSubstring("not found")))
-			g.Expect(k8sClient.Get(
-				ctx, types.NamespacedName{
-					Namespace: namespace, Name: "lost-storage",
-				}, &v1.SecondaryStorageConfig{},
 			)).To(MatchError(ContainSubstring("not found")))
 		}, timeout, interval).Should(Succeed())
 
@@ -1091,7 +1074,6 @@ var _ = Describe("Database controller", func() {
 			CredentialsSpec: v1.CredentialsSpec{SecretName: "backup-old"},
 		}
 		mover.Spec.DatabaseConfig = "config-old"
-		mover.Spec.SecondaryStorageConfig = "storage-old"
 		createDatabase(mover)
 		expectDatabaseReady(mover, metav1.ConditionTrue, v1.ReasonHealthy, "bindings: Component is healthy.")
 
@@ -1099,9 +1081,6 @@ var _ = Describe("Database controller", func() {
 		Expect(k8sClient.Get(ctx, namespacedName(namespace, "app-old"), &corev1.Secret{})).To(Succeed())
 		Expect(k8sClient.Get(ctx, namespacedName(namespace, "backup-old"), &corev1.Secret{})).To(Succeed())
 		Expect(k8sClient.Get(ctx, namespacedName(namespace, "config-old"), &v1.DatabaseConfig{})).To(Succeed())
-		Expect(
-			k8sClient.Get(ctx, namespacedName(namespace, "storage-old"), &v1.SecondaryStorageConfig{}),
-		).To(Succeed())
 
 		By("renaming every binding and moving it onto the logical database of the other one")
 		Eventually(func(g Gomega) {
@@ -1111,7 +1090,6 @@ var _ = Describe("Database controller", func() {
 			latest.Spec.ApplicationCredentials.SecretName = "app-new"
 			latest.Spec.BackupCredentials.SecretName = "backup-new"
 			latest.Spec.DatabaseConfig = "config-new"
-			latest.Spec.SecondaryStorageConfig = "storage-new"
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
@@ -1134,9 +1112,6 @@ var _ = Describe("Database controller", func() {
 			g.Expect(k8sClient.Get(ctx, namespacedName(namespace, "config-old"), &v1.DatabaseConfig{})).To(
 				MatchError(ContainSubstring("not found")),
 			)
-			g.Expect(k8sClient.Get(
-				ctx, namespacedName(namespace, "storage-old"), &v1.SecondaryStorageConfig{},
-			)).To(MatchError(ContainSubstring("not found")))
 		}, timeout, interval).Should(Succeed())
 
 		By("publishing nothing under the new names")

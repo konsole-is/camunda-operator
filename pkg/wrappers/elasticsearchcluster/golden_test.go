@@ -39,10 +39,10 @@ func goldenCluster() *apiv1.ElasticsearchCluster {
 	return &apiv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders-es", Namespace: "team-a"},
 		Spec: apiv1.ElasticsearchClusterSpec{
-			PresetRef:              "small",
-			Replicas:               new(int32(3)),
-			StorageSize:            new(resource.MustParse("50Gi")),
-			SecondaryStorageConfig: "orders-es",
+			PresetRef:    "small",
+			Replicas:     new(int32(3)),
+			StorageSize:  new(resource.MustParse("50Gi")),
+			SearchConfig: "orders-es",
 		},
 	}
 }

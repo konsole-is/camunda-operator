@@ -28,7 +28,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/databaseconfig"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
 
 // TestWrappersAssembleIntoComponent proves the three generated wrappers
@@ -43,9 +43,9 @@ func TestWrappersAssembleIntoComponent(t *testing.T) {
 	}).Build()
 	require.NoError(t, err)
 
-	storageContract, err := secondarystorageconfig.NewBuilder(&v1.SecondaryStorageConfig{
+	storageContract, err := searchconfig.NewBuilder(&v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-storage-config", Namespace: "my-cluster-ns"},
-		Spec:       v1.SecondaryStorageConfigSpec{Type: v1.SecondaryStorageTypeElasticsearch},
+		Spec:       v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch},
 	}).Build()
 	require.NoError(t, err)
 

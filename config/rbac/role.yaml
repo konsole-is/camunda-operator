@@ -125,7 +125,7 @@ rules:
   - logicalrestorerdbmses
   - managementauthconfigs
   - pointintimerestores
-  - secondarystorageconfigs
+  - searchconfigs
   verbs:
   - create
   - delete
@@ -169,7 +169,7 @@ rules:
   - databaseserverpresets
   - elasticsearchclusterpresets
   - objectstorageconfigs
-  - searchconfigs
+  - secondarystorageconfigs
   verbs:
   - get
   - list

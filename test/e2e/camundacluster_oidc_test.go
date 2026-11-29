@@ -137,12 +137,12 @@ var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaCl
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: ccOIDCNamespace},
 			Spec: v1.ElasticsearchClusterSpec{
-				Version:                os.Getenv(envElasticsearchVersion),
-				Replicas:               new(int32(1)),
-				StorageSize:            new(resource.MustParse(esStorageSize)),
-				Resources:              capped("500m", "1Gi", "1536Mi"),
-				ExtraEnv:               esHeapEnv(),
-				SecondaryStorageConfig: ccOIDCStorageConfig,
+				Version:      os.Getenv(envElasticsearchVersion),
+				Replicas:     new(int32(1)),
+				StorageSize:  new(resource.MustParse(esStorageSize)),
+				Resources:    capped("500m", "1Gi", "1536Mi"),
+				ExtraEnv:     esHeapEnv(),
+				SearchConfig: ccOIDCStorageConfig,
 			},
 		}
 		cluster *v1.CamundaCluster

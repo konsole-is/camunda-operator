@@ -42,10 +42,9 @@ const (
 	// and the DatabaseServerConfig it publishes. One name for the three is
 	// what a user writes, and it makes every derived name readable.
 	dsServer = "camunda-cnpg"
-	// dsDatabase and dsStorageConfig are the Database on that server and the
-	// SecondaryStorageConfig it publishes for the cluster.
-	dsDatabase      = "camunda-cnpg-db"
-	dsStorageConfig = "camunda-cnpg-storage"
+	// dsDatabase is the Database on that server. The cluster names the
+	// DatabaseConfig that it publishes under the same name.
+	dsDatabase = "camunda-cnpg-db"
 	// dsPlatform is the cluster-scoped platform config of this flow.
 	dsPlatform = "databaseserver-e2e"
 	// dsRelease carries the PostgreSQL major, so the server runs the layered
@@ -101,9 +100,8 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "Database"},
 			ObjectMeta: metav1.ObjectMeta{Name: dsDatabase, Namespace: dsNamespace},
 			Spec: v1.DatabaseSpec{
-				ServerRef:              dsServer,
-				DatabaseName:           dbDatabaseName,
-				SecondaryStorageConfig: dsStorageConfig,
+				ServerRef:    dsServer,
+				DatabaseName: dbDatabaseName,
 			},
 		}
 		cluster = newCluster(dsNamespace, dsPlatform, &v1.ClusterStorage{Database: dsDatabase}, backupStorage, false)
@@ -230,7 +228,6 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Eventually(func(g Gomega) {
 			expectReady(g, dbResource, dsDatabase, dsNamespace, v1.ReasonHealthy)
 			expectReady(g, dbConfigResource, dsDatabase, dsNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, dsStorageConfig, dsNamespace, v1.ReasonHealthy)
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
 		var config v1.DatabaseConfig

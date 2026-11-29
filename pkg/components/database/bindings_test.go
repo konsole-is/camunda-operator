@@ -37,10 +37,6 @@ import (
 
 var update = flag.Bool("update", false, "update golden files")
 
-// goldenStorageConfigName is the SecondaryStorageConfig name in the full
-// golden fixture.
-const goldenStorageConfigName = "my-storage-config"
-
 // goldenScheme registers exactly the kinds that the bindings component renders.
 func goldenScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
@@ -73,7 +69,6 @@ func goldenFullDatabase() *v1.Database {
 		CredentialsSpec: v1.CredentialsSpec{SecretName: "my-camunda-db-backup"},
 	}
 	db.Spec.DatabaseConfig = "my-database-config"
-	db.Spec.SecondaryStorageConfig = goldenStorageConfigName
 	return db
 }
 
@@ -144,15 +139,13 @@ func TestWithdrawnBindingsComponentRegistersWhatWasPublished(t *testing.T) {
 		{
 			name: "the names from before a rename, not the names of the spec",
 			published: PublishedBindings{
-				Secrets:                 []string{"old-app", "old-backup"},
-				DatabaseConfigs:         []string{"old-config"},
-				SecondaryStorageConfigs: []string{"old-storage"},
+				Secrets:         []string{"old-app", "old-backup"},
+				DatabaseConfigs: []string{"old-config"},
 			},
 			want: []string{
 				"Secret/old-app",
 				"Secret/old-backup",
 				"DatabaseConfig/old-config",
-				"SecondaryStorageConfig/old-storage",
 			},
 		},
 		{
@@ -168,13 +161,11 @@ func TestWithdrawnBindingsComponentRegistersWhatWasPublished(t *testing.T) {
 		{
 			name: "the contract of another Database is left out",
 			published: PublishedBindings{
-				Secrets:                 []string{"my-camunda-db-app", "my-camunda-db-backup"},
-				SecondaryStorageConfigs: []string{goldenStorageConfigName},
+				Secrets: []string{"my-camunda-db-app", "my-camunda-db-backup"},
 			},
 			want: []string{
 				"Secret/my-camunda-db-app",
 				"Secret/my-camunda-db-backup",
-				"SecondaryStorageConfig/" + goldenStorageConfigName,
 			},
 		},
 	}
@@ -232,6 +223,31 @@ func TestBackupUserName(t *testing.T) {
 		)
 		assert.Regexp(t, "^[a-z_][a-z0-9_]{0,62}$", one)
 	})
+}
+
+// The Database publishes its credentials and its DatabaseConfig. A cluster
+// names that DatabaseConfig in spec.storage.database, so the Database writes
+// no storage contract of its own.
+func TestBindingsWriteNoStorageContract(t *testing.T) {
+	t.Parallel()
+
+	db := goldenFullDatabase()
+	rb := ResolveBindings(db)
+	rb.AppPassword = credentials.Password{Value: "app-password"}
+	rb.BackupPassword = credentials.Password{Value: "backup-password"}
+
+	comp, err := BindingsComponent(db, rb)
+	require.NoError(t, err)
+
+	assert.ElementsMatch(
+		t,
+		[]string{
+			"Secret/my-camunda-db-app",
+			"Secret/my-camunda-db-backup",
+			"DatabaseConfig/my-database-config",
+		},
+		previewNames(t, comp),
+	)
 }
 
 func TestDatabaseBindingsGolden(t *testing.T) {

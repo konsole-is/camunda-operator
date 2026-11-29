@@ -267,10 +267,9 @@ func postgresDatabase(request *pluginsv1alpha1.PluginRequest) *v1.Database {
 			Labels:    adapter.BackingLabels(request),
 		},
 		Spec: v1.DatabaseSpec{
-			ServerRef:              postgresServerName(request),
-			DatabaseName:           postgresDatabaseName,
-			DatabaseConfig:         request.Spec.ClaimRef.Name,
-			SecondaryStorageConfig: postgresServerName(request),
+			ServerRef:      postgresServerName(request),
+			DatabaseName:   postgresDatabaseName,
+			DatabaseConfig: request.Spec.ClaimRef.Name,
 		},
 	}
 }

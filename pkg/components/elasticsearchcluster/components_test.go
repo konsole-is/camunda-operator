@@ -71,9 +71,9 @@ func goldenMinimalElasticsearchCluster() (
 	cluster := &v1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster-es", Namespace: "my-cluster-ns"},
 		Spec: v1.ElasticsearchClusterSpec{
-			PresetRef:              "standard",
-			ReleaseRef:             "camunda-8-9",
-			SecondaryStorageConfig: "my-storage-config",
+			PresetRef:    "standard",
+			ReleaseRef:   "camunda-8-9",
+			SearchConfig: "my-storage-config",
 		},
 	}
 	preset := &v1.ElasticsearchClusterPresetSpec{
@@ -127,7 +127,7 @@ func goldenRealisticElasticsearchCluster() *v1.ElasticsearchCluster {
 					Effect:   corev1.TaintEffectNoSchedule,
 				}},
 			},
-			SecondaryStorageConfig: "my-storage-config",
+			SearchConfig: "my-storage-config",
 			Monitoring: &v1.MonitoringSpec{
 				ServiceMonitor: &v1.ServiceMonitorSpec{
 					Enabled: true,
@@ -376,6 +376,39 @@ func TestPublishedRepositoryName(t *testing.T) {
 		t, publishedRepositoryName(cluster, storage, "my-es", false),
 		"another name converged, so the repository this cluster needs is not registered",
 	)
+}
+
+func TestStorageContractComponentWritesASearchConfig(t *testing.T) {
+	t.Parallel()
+
+	cluster, preset, release := goldenMinimalElasticsearchCluster()
+	merged := MergeSpec(cluster.Spec, preset, release)
+	storage := &SnapshotStorage{Config: snapshotBucket(v1.S3StorageAuth{
+		Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
+	})}
+
+	comp, err := StorageContractComponent(cluster, merged, storage, RepositoryName(cluster))
+	require.NoError(t, err)
+
+	objects, err := comp.Preview()
+	require.NoError(t, err)
+
+	var search *v1.SearchConfig
+	for _, obj := range objects {
+		if s, ok := obj.(*v1.SearchConfig); ok {
+			search = s
+		}
+	}
+	require.NotNil(t, search, "the component writes a SearchConfig")
+	assert.Equal(t, "my-storage-config", search.Name)
+	assert.Equal(t, "my-cluster-ns", search.Namespace)
+	assert.Equal(t, v1.SearchEngineElasticsearch, search.Spec.Engine)
+	assert.Equal(t, "https://my-cluster-es-es-http.my-cluster-ns.svc:9200", search.Spec.Endpoint)
+	assert.Equal(t, v1.LocalCredentialsSecretRef{
+		Name: "my-cluster-es-es-user", UsernameKey: "username", PasswordKey: "password",
+	}, search.Spec.CredentialsSecretRef)
+	assert.Equal(t, "my-cluster-ns.my-cluster-es", search.Spec.SnapshotRepository)
+	assert.Equal(t, new(int32(3)), search.Spec.NodeCount)
 }
 
 // An annotation-less workload identity (Pod Identity, Workload Identity

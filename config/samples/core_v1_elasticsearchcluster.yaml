@@ -8,4 +8,4 @@ metadata:
 spec:
   presetRef: elasticsearchclusterpreset-sample
   releaseRef: camunda-8-9-0
-  secondaryStorageConfig: elasticsearchcluster-sample-storage
+  searchConfig: elasticsearchcluster-sample-storage

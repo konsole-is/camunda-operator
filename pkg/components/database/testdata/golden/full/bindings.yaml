@@ -46,17 +46,3 @@ spec:
     usernameKey: username
   databaseName: camunda
   serverRef: my-db-server
----
-apiVersion: core.camunda.io/v1
-kind: SecondaryStorageConfig
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: database
-    camunda.io/database: my-camunda-db
-  name: my-storage-config
-  namespace: my-cluster-ns
-spec:
-  rdbms:
-    databaseConfigRef: my-database-config
-  type: rdbms

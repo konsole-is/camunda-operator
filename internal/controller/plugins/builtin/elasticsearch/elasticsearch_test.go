@@ -97,7 +97,7 @@ func TestElasticsearchNamesTheClusterAfterTheClaim(t *testing.T) {
 	assert.Equal(t, request.Namespace, cluster.Namespace)
 	assert.Equal(t, "small", cluster.Spec.PresetRef)
 	assert.Equal(t, "camunda-8-9", cluster.Spec.ReleaseRef)
-	assert.Equal(t, "orders-es", cluster.Spec.SecondaryStorageConfig)
+	assert.Equal(t, "orders-es", cluster.Spec.SearchConfig)
 	assert.Equal(
 		t, map[string]string{
 			pluginsv1alpha1.LabelRegistration: pluginstartup.RegistrationElasticsearch,

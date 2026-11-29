@@ -91,7 +91,6 @@ func TestDatabasePublishesTheDatabaseConfigOfItsName(t *testing.T) {
 	assert.Equal(t, "ops-db", db.Spec.ServerRef)
 	assert.Equal(t, "web_modeler", db.Spec.DatabaseName)
 	assert.Equal(t, "ops-web-modeler", db.Spec.DatabaseConfig)
-	assert.Empty(t, db.Spec.SecondaryStorageConfig)
 }
 
 // goldenValues returns the values of the plane ops with the listed

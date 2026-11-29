@@ -39,10 +39,9 @@ func goldenDatabase() *apiv1.Database {
 	return &apiv1.Database{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: "team-a"},
 		Spec: apiv1.DatabaseSpec{
-			ServerRef:              "orders-pg",
-			DatabaseName:           "camunda",
-			DatabaseConfig:         "orders",
-			SecondaryStorageConfig: "orders-pg",
+			ServerRef:      "orders-pg",
+			DatabaseName:   "camunda",
+			DatabaseConfig: "orders",
 		},
 	}
 }

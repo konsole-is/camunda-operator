@@ -86,9 +86,9 @@ func TestMergeSpecTakesTheVersionFromTheRelease(t *testing.T) {
 	t.Parallel()
 
 	spec := v1.ElasticsearchClusterSpec{
-		PresetRef:              "standard",
-		ReleaseRef:             "camunda-8-9",
-		SecondaryStorageConfig: "my-storage-config",
+		PresetRef:    "standard",
+		ReleaseRef:   "camunda-8-9",
+		SearchConfig: "my-storage-config",
 	}
 	release := &v1.CamundaReleaseSpec{
 		Version:       "8.9.18",
@@ -165,8 +165,8 @@ func TestMergeSpecInheritsUnsetFields(t *testing.T) {
 	t.Parallel()
 
 	spec := v1.ElasticsearchClusterSpec{
-		PresetRef:              "standard",
-		SecondaryStorageConfig: "my-storage-config",
+		PresetRef:    "standard",
+		SearchConfig: "my-storage-config",
 	}
 	preset := fullPresetSpec()
 
@@ -217,11 +217,11 @@ func TestMergeSpecOverridesInlineFieldsWholesale(t *testing.T) {
 		ServiceAccount: &v1.ServiceAccountSpec{
 			Annotations: map[string]string{"inline/annotation": "b"},
 		},
-		ExtraEnv:               []corev1.EnvVar{{Name: "INLINE_ENV", Value: "2"}},
-		ExtraEnvFrom:           []corev1.EnvFromSource{{Prefix: "INLINE_"}},
-		PodLabels:              map[string]string{"inline": "label"},
-		PodAnnotations:         map[string]string{"inline": "annotation"},
-		SecondaryStorageConfig: "my-storage-config",
+		ExtraEnv:       []corev1.EnvVar{{Name: "INLINE_ENV", Value: "2"}},
+		ExtraEnvFrom:   []corev1.EnvFromSource{{Prefix: "INLINE_"}},
+		PodLabels:      map[string]string{"inline": "label"},
+		PodAnnotations: map[string]string{"inline": "annotation"},
+		SearchConfig:   "my-storage-config",
 	}
 	preset := fullPresetSpec()
 
@@ -254,9 +254,9 @@ func TestMergeSpecReplacesSchedulingBlockEntirely(t *testing.T) {
 		},
 	}
 	spec := v1.ElasticsearchClusterSpec{
-		PresetRef:              "standard",
-		Scheduling:             inline,
-		SecondaryStorageConfig: "my-storage-config",
+		PresetRef:    "standard",
+		Scheduling:   inline,
+		SearchConfig: "my-storage-config",
 	}
 
 	merged := MergeSpec(spec, fullPresetSpec(), nil)
@@ -273,17 +273,17 @@ func TestMergeSpecKeepsInstanceBoundFieldsFromSpec(t *testing.T) {
 	t.Parallel()
 
 	spec := v1.ElasticsearchClusterSpec{
-		PresetRef:              "standard",
-		ReleaseRef:             "camunda-8-9",
-		SecondaryStorageConfig: "my-storage-config",
-		Suspend:                true,
+		PresetRef:    "standard",
+		ReleaseRef:   "camunda-8-9",
+		SearchConfig: "my-storage-config",
+		Suspend:      true,
 	}
 
 	merged := MergeSpec(spec, fullPresetSpec(), nil)
 
 	assert.Equal(t, spec.PresetRef, merged.PresetRef)
 	assert.Equal(t, spec.ReleaseRef, merged.ReleaseRef)
-	assert.Equal(t, spec.SecondaryStorageConfig, merged.SecondaryStorageConfig)
+	assert.Equal(t, spec.SearchConfig, merged.SearchConfig)
 	assert.Equal(t, spec.Suspend, merged.Suspend)
 }
 
@@ -319,7 +319,7 @@ func TestMergeSpecDoesNotAliasThePresetBaseline(t *testing.T) {
 	preset := fullPresetSpec()
 
 	merged := MergeSpec(v1.ElasticsearchClusterSpec{
-		SecondaryStorageConfig: "my-storage-config",
+		SearchConfig: "my-storage-config",
 	}, preset, nil)
 	merged.PodLabels["mutated"] = "yes"
 
@@ -358,10 +358,10 @@ func TestValidateMerged(t *testing.T) {
 
 	complete := func() v1.ElasticsearchClusterSpec {
 		return v1.ElasticsearchClusterSpec{
-			Version:                "9.2.4",
-			Replicas:               new(int32(3)),
-			StorageSize:            new(resource.MustParse("64Gi")),
-			SecondaryStorageConfig: "my-storage-config",
+			Version:      "9.2.4",
+			Replicas:     new(int32(3)),
+			StorageSize:  new(resource.MustParse("64Gi")),
+			SearchConfig: "my-storage-config",
 		}
 	}
 

@@ -74,10 +74,10 @@ var _ = Describe("ElasticsearchCluster without the ECK CRDs", func() {
 		cluster := &v1.ElasticsearchCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "default"},
 			Spec: v1.ElasticsearchClusterSpec{
-				Version:                "9.2.0",
-				Replicas:               new(int32(1)),
-				StorageSize:            new(resource.MustParse("1Gi")),
-				SecondaryStorageConfig: "es-storage",
+				Version:      "9.2.0",
+				Replicas:     new(int32(1)),
+				StorageSize:  new(resource.MustParse("1Gi")),
+				SearchConfig: "es-storage",
 			},
 		}
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
@@ -92,8 +92,8 @@ var _ = Describe("ElasticsearchCluster without the ECK CRDs", func() {
 			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
 		}, envtest.Timeout, envtest.Interval).Should(Succeed())
 
-		var storage v1.SecondaryStorageConfig
-		err := k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: "es-storage"}, &storage)
+		var search v1.SearchConfig
+		err := k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: "es-storage"}, &search)
 		Expect(err).To(HaveOccurred(), "no contract is published without ECK")
 	})
 })
