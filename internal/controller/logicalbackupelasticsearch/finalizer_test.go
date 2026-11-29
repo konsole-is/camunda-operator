@@ -117,10 +117,9 @@ func TestFinalizeRemovesTheFinalizerBeforeReleasingTheClaim(t *testing.T) {
 	assert.Empty(t, blocked, "the stale holder was taken over")
 }
 
-// With the cluster gone, the finalizer reads the contract that the backup
-// pinned. A pinned contract that now describes another kind of storage may
-// still be edited back, so the finalizer holds. A pinned contract that is gone
-// takes the artifacts out of reach, so the finalizer releases.
+// The finalizer of a started backup reads the pinned contract, not the one
+// that the cluster names. A pinned contract of another kind can be edited
+// back, so the finalizer holds. A pinned contract that is gone releases it.
 func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
 	s := runtime.NewScheme()
 	require.NoError(t, scheme.AddToScheme(s))
@@ -137,10 +136,15 @@ func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
 		},
 	}
 
+	cluster := &v1.CamundaCluster{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
+		Spec:       v1.CamundaClusterSpec{StorageRef: "other-search"},
+	}
+
 	cases := map[string]struct {
 		objects  []client.Object
 		released bool
-		fails    bool
+		fails    string
 	}{
 		"changed kind": {
 			objects: []client.Object{&v1.SecondaryStorageConfig{
@@ -150,7 +154,7 @@ func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
 					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
 				},
 			}},
-			fails: true,
+			fails: `the pinned storage no longer matches: the Elasticsearch endpoint of "orders-search" changed from`,
 		},
 		"gone": {released: true},
 	}
@@ -160,12 +164,12 @@ func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
 			c := fake.NewClientBuilder().WithScheme(s).WithObjects(tc.objects...).Build()
 			r := &Reconciler{Client: c, APIReader: c, EventRecorder: events.NewFakeRecorder(16)}
 
-			es, released, err := r.finalizerElasticsearch(context.Background(), backup, nil)
+			es, released, err := r.finalizerElasticsearch(context.Background(), backup, cluster)
 
 			assert.Nil(t, es)
 			assert.Equal(t, tc.released, released)
-			if tc.fails {
-				assert.Error(t, err)
+			if tc.fails != "" {
+				assert.ErrorContains(t, err, tc.fails)
 			} else {
 				assert.NoError(t, err)
 			}

@@ -183,18 +183,14 @@ func (r *Reconciler) admit(
 		return prepared, nil
 	}
 
-	storage, failure, err := restore.ResolveStorage(ctx, r.APIReader, cluster)
+	storage, backend, failure, err := r.resolveStorage(ctx, cluster)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
 	if failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
-	backend, failure := restore.ClaimKey(storage)
-	if failure != nil {
-		return r.waiting(lrr, failure), nil
-	}
-	failure, err = r.checkBackend(ctx, lrr, cluster, storage, backend)
+	failure, err = r.checkBackend(ctx, lrr, cluster, backend)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -292,12 +288,15 @@ func (r *Reconciler) resolve(
 		return nil, failure, nil
 	}
 
-	storage, failure, err := restore.ResolveStorage(ctx, r.APIReader, cluster)
+	storage, backend, failure, err := r.resolveStorage(ctx, cluster)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
 	// The backend is a standing condition too.
-	failure, err = r.checkBackend(ctx, lrr, cluster, storage, lrr.Status.Backend)
+	if failure := restore.MovedBackend(cluster, backend, lrr.Status.Backend); failure != nil {
+		return nil, failure, nil
+	}
+	failure, err = r.checkBackend(ctx, lrr, cluster, backend)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
@@ -309,16 +308,36 @@ func (r *Reconciler) checkBackend(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 	cluster *v1.CamundaCluster,
-	storage *clusterstorage.Storage,
-	pinned string,
+	backend string,
 ) (*conditions.PreCheckFailure, error) {
 	return restore.CheckBackend(ctx, r.Client, r.APIReader, restore.BackendCheck{
 		ClaimNamespace: r.opts.ClaimNamespace,
 		Cluster:        cluster,
-		Storage:        storage,
-		Pinned:         pinned,
+		Backend:        backend,
 		OwnPod:         func(podLabels map[string]string) bool { return components.PodOfRestore(podLabels, lrr) },
 	})
+}
+
+// resolveStorage resolves the storage of the target and the claim key of its
+// backend. A reference that does not resolve, and a contract that names no
+// address, is an InvalidReference failure.
+func (r *Reconciler) resolveStorage(
+	ctx context.Context,
+	cluster *v1.CamundaCluster,
+) (*clusterstorage.Storage, string, *conditions.PreCheckFailure, error) {
+	storage, failure, err := clusterstorage.Resolve(ctx, r.APIReader, cluster)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if failure != nil {
+		return nil, "", failure.PreCheck(v1.ReasonInvalidReference), nil
+	}
+	key, failure := storage.ClaimKey()
+	if failure != nil {
+		return nil, "", failure.PreCheck(v1.ReasonInvalidReference), nil
+	}
+
+	return storage, key, nil, nil
 }
 
 // readBackup reads the LogicalBackupRDBMS that the restore names, and reports

@@ -41,15 +41,12 @@ import (
 const day = 24 * time.Hour
 
 // chain is what a phase of the restore resolves from the cluster: the cluster
-// itself, its storage, and the facts of the live broker StatefulSet. dbConfig
-// and server are the logical database and the server of the storage, as its
-// read returned them.
+// itself, its storage, which is a database, and the facts of the live broker
+// StatefulSet.
 type chain struct {
-	cluster  *v1.CamundaCluster
-	storage  *clusterstorage.Storage
-	dbConfig *v1.DatabaseConfig
-	server   *v1.DatabaseServerConfig
-	target   *restore.Target
+	cluster *v1.CamundaCluster
+	storage *clusterstorage.Storage
+	target  *restore.Target
 }
 
 // chainPin says how a look compares the storage chain it resolved against the
@@ -107,7 +104,7 @@ func (r *Reconciler) admit(
 		return r.waiting(pitr, failure), nil
 	}
 
-	if failure := pitrAvailable(resolved.server, pitr.Spec.Timestamp.Time); failure != nil {
+	if failure := pitrAvailable(resolved.storage.Read.DatabaseServerConfig, pitr.Spec.Timestamp.Time); failure != nil {
 		return r.waiting(pitr, failure), nil
 	}
 
@@ -124,7 +121,11 @@ func (r *Reconciler) admit(
 		return r.waiting(pitr, failure), nil
 	}
 
-	failure, err = r.dedicatedServer(ctx, resolved.server, resolved.dbConfig)
+	failure, err = r.dedicatedServer(
+		ctx,
+		resolved.storage.Read.DatabaseServerConfig,
+		resolved.storage.Read.DatabaseConfig,
+	)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -174,9 +175,9 @@ func (r *Reconciler) admit(
 		return prepared, nil
 	}
 
-	backend, failure := restore.ClaimKey(resolved.storage)
-	if failure != nil {
-		return r.waiting(pitr, failure), nil
+	backend, unaddressed := resolved.storage.ClaimKey()
+	if unaddressed != nil {
+		return r.waiting(pitr, unaddressed.PreCheck(v1.ReasonInvalidReference)), nil
 	}
 	failure, err = r.backendFree(ctx, pitr, resolved, backend)
 	if err != nil {
@@ -195,7 +196,7 @@ func (r *Reconciler) admit(
 	// A contract that rolls its own server back is asked to do so first. A
 	// contract that declares external is rolled back before the restore was
 	// created, and the database is read as it stands.
-	if resolved.server.OperatorRecovers() {
+	if resolved.storage.Read.DatabaseServerConfig.OperatorRecovers() {
 		// Status.Backend names only a backend that the restore holds.
 		err := restore.RegisterWriter(
 			ctx,
@@ -215,7 +216,7 @@ func (r *Reconciler) admit(
 		pitr.Status.Phase = v1.PointInTimeRestoreRestoringDatabase
 		r.progressing(pitr, fmt.Sprintf(
 			"DatabaseServerConfig %s rolls its own server back. The restore asks it for %s",
-			client.ObjectKeyFromObject(resolved.server),
+			client.ObjectKeyFromObject(resolved.storage.Read.DatabaseServerConfig),
 			pitr.Spec.Timestamp.UTC().Format(time.RFC3339),
 		))
 
@@ -238,8 +239,7 @@ func (r *Reconciler) backendFree(
 	failure, err := restore.CheckBackend(ctx, r.Client, r.APIReader, restore.BackendCheck{
 		ClaimNamespace: r.ClaimNamespace,
 		Cluster:        resolved.cluster,
-		Storage:        resolved.storage,
-		Pinned:         backend,
+		Backend:        backend,
 	})
 	if err != nil || failure != nil {
 		return failure, err
@@ -324,7 +324,7 @@ func (r *Reconciler) resolve(
 	if unresolved != nil {
 		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
-	if wrong := storage.RequireDatabase(); wrong != nil {
+	if wrong := storage.Require(clusterstorage.KindDatabase); wrong != nil {
 		return nil, logicalbackup.InvalidReference(
 			"SecondaryStorageConfig %s stores the data of CamundaCluster %s in %s. A point-in-time "+
 				"restore exists only for a relational database, because an Elasticsearch cluster has "+
@@ -383,13 +383,7 @@ func (r *Reconciler) resolve(
 		pitr.Status.Brokers = target.Brokers
 	}
 
-	return &chain{
-		cluster:  &cluster,
-		storage:  storage,
-		dbConfig: storage.Read.DatabaseConfig,
-		server:   server,
-		target:   target,
-	}, nil, nil
+	return &chain{cluster: &cluster, storage: storage, target: target}, nil, nil
 }
 
 // pinnedChainCurrent reports whether the chain of this look is the chain that
@@ -688,8 +682,8 @@ func pinnedChain(storage *clusterstorage.Storage) *v1.PointInTimeRestoreStorage 
 	server := storage.Read.DatabaseServerConfig
 
 	return &v1.PointInTimeRestoreStorage{
-		SecondaryStorageConfig:    storage.Read.Named.GetName(),
-		SecondaryStorageConfigUID: storage.Read.Named.GetUID(),
+		SecondaryStorageConfig:    storage.Object.GetName(),
+		SecondaryStorageConfigUID: storage.Object.GetUID(),
 		DatabaseConfig:            dbConfig.Name,
 		DatabaseConfigUID:         dbConfig.UID,
 		DatabaseServerConfig:      server.Name,

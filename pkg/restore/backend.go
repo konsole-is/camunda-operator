@@ -25,7 +25,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/leaseclaim"
@@ -40,34 +39,24 @@ type BackendCheck struct {
 	ClaimNamespace string
 	// Cluster is the target cluster, as the restore resolved it.
 	Cluster *v1.CamundaCluster
-	// Storage is the storage of the target, as the restore resolved it on the
-	// same pass. CheckBackend does not read it again.
-	Storage *clusterstorage.Storage
-	// Pinned is the backend that the restore pinned in status.backend.
-	Pinned string
+	// Backend is the claim key of the backend that the restore writes.
+	Backend string
 	// OwnPod reports whether a pod that carries the storage claim belongs to
 	// the restore itself. A nil OwnPod takes no pod as its own. A pod of the
 	// target is not the restore's own.
 	OwnPod func(podLabels map[string]string) bool
 }
 
-// CheckBackend reports why a restore must not write the backend it pinned.
-// It returns nil when check.Storage still resolves to that backend, the target
-// holds its storage claim, and nothing but the restore writes it. reader must
-// read the API server directly.
+// CheckBackend reports why a restore must not write check.Backend. It returns
+// nil when the target holds the storage claim of that backend and nothing but
+// the restore writes it. reader must read the API server directly.
 func CheckBackend(
 	ctx context.Context,
 	c client.Client,
 	reader client.Reader,
 	check BackendCheck,
 ) (*conditions.PreCheckFailure, error) {
-	key, failure := ClaimKey(check.Storage)
-	if failure != nil {
-		return failure, nil
-	}
-	if failure := MovedBackend(check.Cluster, key, check.Pinned); failure != nil {
-		return failure, nil
-	}
+	key := check.Backend
 
 	schema := clustercomponents.StorageClaimSchema()
 	lease, found, err := schema.NewClaim(c, reader, check.ClaimNamespace).Read(ctx, key)
@@ -111,17 +100,6 @@ func CheckBackend(
 	}
 
 	return nil, nil
-}
-
-// ClaimKey returns the claim key of the backend of storage. A value that names
-// no address is an InvalidReference failure.
-func ClaimKey(storage *clusterstorage.Storage) (string, *conditions.PreCheckFailure) {
-	key, failure := storage.ClaimKey()
-	if failure != nil {
-		return "", failure.PreCheck(v1.ReasonInvalidReference)
-	}
-
-	return key, nil
 }
 
 // MovedBackend returns a failure when key, the backend that cluster resolves

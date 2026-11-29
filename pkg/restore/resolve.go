@@ -26,7 +26,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
@@ -63,26 +62,6 @@ func ResolveCluster(
 	}
 
 	return &cluster, nil, nil
-}
-
-// ResolveStorage resolves the storage of the target cluster: the contract that
-// it names and the chain behind it. A cluster that names no contract, and an
-// object of the chain that does not exist or names no address, is an
-// InvalidReference failure.
-func ResolveStorage(
-	ctx context.Context,
-	reader client.Reader,
-	cluster *v1.CamundaCluster,
-) (*clusterstorage.Storage, *conditions.PreCheckFailure, error) {
-	storage, failure, err := clusterstorage.Resolve(ctx, reader, cluster)
-	if err != nil {
-		return nil, nil, err
-	}
-	if failure != nil {
-		return nil, failure.PreCheck(v1.ReasonInvalidReference), nil
-	}
-
-	return storage, nil, nil
 }
 
 // ResolveTarget reads the facts a restore needs off the live broker

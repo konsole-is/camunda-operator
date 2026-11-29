@@ -19,6 +19,7 @@ package clusterstorage_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -132,8 +133,7 @@ func TestResolveSearchContract(t *testing.T) {
 	require.NotNil(t, storage.Search)
 	assert.Equal(t, "https://orders-es-http.orders.svc:9200", storage.Search.Endpoint)
 	assert.Nil(t, storage.Database)
-	assert.Len(t, storage.Read.All(), 1)
-	assert.Equal(t, "orders-search", storage.Read.Named.GetName())
+	assert.Equal(t, []string{"orders-search"}, names(storage.ReadObjects()))
 }
 
 func TestResolveDatabaseContract(t *testing.T) {
@@ -154,7 +154,7 @@ func TestResolveDatabaseContract(t *testing.T) {
 			Credentials:  databaseCredentials,
 		}, storage.Database,
 	)
-	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.Read.All()))
+	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.ReadObjects()))
 	assert.Equal(t, "orders-db", storage.Read.DatabaseConfig.Name)
 	assert.Equal(t, "orders-pg", storage.Read.DatabaseServerConfig.Name)
 }
@@ -262,18 +262,57 @@ func TestResolveReturnsTransientErrors(t *testing.T) {
 // Lookup reads the contract that the cluster names and nothing behind it, so
 // a broken chain does not stop a caller that only needs the kind.
 func TestLookupReadsOnlyTheNamedContract(t *testing.T) {
-	reader := newReader(t, databaseContract())
+	reader := &countingReader{Reader: newReader(t, databaseContract())}
 
 	ref, failure, err := clusterstorage.Lookup(context.Background(), reader, clusterOn("orders-storage"))
 
 	require.NoError(t, err)
 	assert.Nil(t, failure)
-	assert.Equal(
-		t, clusterstorage.Ref{
-			Kind: clusterstorage.KindDatabase,
-			Key:  types.NamespacedName{Namespace: namespace, Name: "orders-storage"},
-		}, ref,
-	)
+	assert.Equal(t, clusterstorage.KindDatabase, ref.Kind)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-storage"}, ref.Key)
+	assert.Equal(t, "SecondaryStorageConfig", ref.ObjectKind())
+	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+}
+
+// Ref.Resolve reads the chain behind the contract that Lookup read and not
+// the contract again, so Lookup and Ref.Resolve make the reads of Resolve.
+func TestRefResolveReadsOnlyTheChain(t *testing.T) {
+	cases := map[string]struct {
+		storageRef string
+		chain      map[string]int
+	}{
+		"a search engine": {storageRef: "orders-search", chain: map[string]int{}},
+		"a database": {
+			storageRef: "orders-storage",
+			chain:      map[string]int{"DatabaseConfig": 1, "DatabaseServerConfig": 1},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			reader := &countingReader{
+				Reader: newReader(t, searchContract(), databaseContract(), databaseConfig(), databaseServer()),
+			}
+			ref, failure, err := clusterstorage.Lookup(context.Background(), reader, clusterOn(tc.storageRef))
+			require.NoError(t, err)
+			require.Nil(t, failure)
+			reader.gets = map[string]int{}
+
+			_, failure, err = ref.Resolve(context.Background(), reader)
+
+			require.NoError(t, err)
+			require.Nil(t, failure)
+			assert.Equal(t, tc.chain, reader.gets)
+		})
+	}
+}
+
+// A Ref that no read returned holds no contract to resolve from.
+func TestRefResolveRefusesARefThatNoReadReturned(t *testing.T) {
+	_, failure, err := clusterstorage.Ref{Kind: clusterstorage.KindSearch}.Resolve(context.Background(), newReader(t))
+
+	assert.Nil(t, failure)
+	assert.Error(t, err)
 }
 
 func TestLookupFailures(t *testing.T) {
@@ -333,7 +372,7 @@ func TestResolveContractReadsTheChain(t *testing.T) {
 	require.Nil(t, failure)
 	assert.Equal(t, key, storage.Key)
 	assert.Equal(t, "camunda", storage.Database.DatabaseName)
-	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.Read.All()))
+	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.ReadObjects()))
 }
 
 func TestResolveContractReportsAMissingContract(t *testing.T) {
@@ -352,10 +391,9 @@ func TestResolveContractReportsAMissingContract(t *testing.T) {
 func TestRequire(t *testing.T) {
 	search := clusterstorage.Ref{Kind: clusterstorage.KindSearch}
 
-	assert.Nil(t, search.RequireSearch())
 	assert.Nil(t, search.Require(clusterstorage.KindSearch))
 
-	failure := search.RequireDatabase()
+	failure := search.Require(clusterstorage.KindDatabase)
 	require.NotNil(t, failure)
 	assert.Equal(t, clusterstorage.CauseWrongKind, failure.Cause)
 	assert.Equal(t, clusterstorage.KindDatabase, failure.Want)
@@ -365,4 +403,26 @@ func TestRequire(t *testing.T) {
 func TestKindNoun(t *testing.T) {
 	assert.Equal(t, "a search engine", clusterstorage.KindSearch.Noun())
 	assert.Equal(t, "a relational database", clusterstorage.KindDatabase.Noun())
+	assert.Equal(t, `storage of the unknown kind ""`, clusterstorage.Kind("").Noun())
+}
+
+// countingReader counts the Gets that pass through it, by the Go type name of
+// the object, which is its kind.
+type countingReader struct {
+	client.Reader
+	gets map[string]int
+}
+
+func (r *countingReader) Get(
+	ctx context.Context,
+	key client.ObjectKey,
+	obj client.Object,
+	opts ...client.GetOption,
+) error {
+	if r.gets == nil {
+		r.gets = map[string]int{}
+	}
+	r.gets[reflect.TypeOf(obj).Elem().Name()]++
+
+	return r.Reader.Get(ctx, key, obj, opts...)
 }

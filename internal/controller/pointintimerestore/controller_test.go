@@ -42,6 +42,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	databasecomponents "github.com/konsole-is/camunda-operator/pkg/components/database"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -304,13 +305,13 @@ func createServerFor(namespace, host, identifier string) *v1.DatabaseServerConfi
 // CamundaCluster controller does.
 func holdBackend(holder *v1.CamundaCluster) {
 	GinkgoHelper()
-	storage, failure, err := restore.ResolveStorage(ctx, k8sClient, holder)
+	storage, unresolved, err := clusterstorage.Resolve(ctx, k8sClient, holder)
 	Expect(err).NotTo(HaveOccurred())
-	if failure != nil {
+	if unresolved != nil {
 		return
 	}
-	key, failure := restore.ClaimKey(storage)
-	if failure != nil {
+	key, unaddressed := storage.ClaimKey()
+	if unaddressed != nil {
 		return
 	}
 
@@ -789,11 +790,11 @@ var _ = Describe("PointInTimeRestore admission", func() {
 
 	It("waits while a deleted restore into the same cluster still holds the database", func() {
 		w := operatorRecoveryWorld()
-		storage, failure, err := restore.ResolveStorage(ctx, k8sClient, w.cluster)
+		storage, unresolved, err := clusterstorage.Resolve(ctx, k8sClient, w.cluster)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(failure).NotTo(HaveOccurred())
-		backend, failure := restore.ClaimKey(storage)
-		Expect(failure).NotTo(HaveOccurred())
+		Expect(unresolved).To(BeNil())
+		backend, unaddressed := storage.ClaimKey()
+		Expect(unaddressed).To(BeNil())
 		earlier := storagewriter.Writer{
 			Kind: "PointInTimeRestore", Namespace: w.namespace, Name: "earlier", UID: "earlier-uid",
 			ClusterUID: w.cluster.UID,

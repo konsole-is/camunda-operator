@@ -354,8 +354,8 @@ func (r *Reconciler) finalizerElasticsearch(
 
 // resolvePinnedStorage resolves the storage contract that the backup pinned
 // when it started. A backup that never started has no pin, so it resolves the
-// storage of the cluster. An error that storageMissing accepts means that the
-// contract is gone.
+// storage of the cluster. The errors and the value are those of
+// resolveStorage.
 func (r *Reconciler) resolvePinnedStorage(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
@@ -369,9 +369,7 @@ func (r *Reconciler) resolvePinnedStorage(
 }
 
 // resolvePinned resolves the search contract that the status of backup pins,
-// with no cluster. A contract that does not exist returns an error that
-// storageMissing accepts. A contract of another kind can be edited back, so
-// it returns an error that storageMissing refuses.
+// with no cluster. The errors and the value are those of resolveStorage.
 func (r *Reconciler) resolvePinned(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
@@ -388,7 +386,7 @@ func (r *Reconciler) resolvePinned(
 		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
 	}
 
-	return nil, fmt.Errorf("the pinned storage no longer matches: %s", failure.Message)
+	return &clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: failure.Got, Key: key}}, nil
 }
 
 // deleteHistorySnapshots deletes the snapshots of the history backup that

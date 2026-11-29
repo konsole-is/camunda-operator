@@ -24,7 +24,6 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -56,15 +55,16 @@ func TestResolveDumpReportsAMissingServerBeforeAMissingBackupUser(t *testing.T) 
 			},
 		},
 	}
+	cluster := &v1.CamundaCluster{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
+		Spec:       v1.CamundaClusterSpec{StorageRef: "orders-storage"},
+	}
 	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(contract, database).Build()
 	r := &LogicalBackupRDBMSReconciler{APIReader: reader}
-	precheck := &logicalbackup.PreCheckResult{
-		Cluster: &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"}},
-		Storage: clusterstorage.Ref{
-			Kind: clusterstorage.KindDatabase,
-			Key:  types.NamespacedName{Namespace: "apps", Name: "orders-storage"},
-		},
-	}
+	ref, unresolved, err := clusterstorage.Lookup(context.Background(), reader, cluster)
+	require.NoError(t, err)
+	require.Nil(t, unresolved)
+	precheck := &logicalbackup.PreCheckResult{Cluster: cluster, Storage: ref}
 
 	res, failure, err := r.resolveDump(context.Background(), &v1.LogicalBackupRDBMS{}, precheck)
 

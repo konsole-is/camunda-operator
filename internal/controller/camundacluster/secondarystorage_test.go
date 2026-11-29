@@ -737,11 +737,14 @@ func searchStorage(endpoint string) clusterstorage.Storage {
 	key := types.NamespacedName{Namespace: "apps", Name: "storage"}
 
 	return clusterstorage.Storage{
-		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: key},
+		Ref: clusterstorage.Ref{
+			Kind: clusterstorage.KindSearch,
+			Key:  key,
+			Object: &v1.SecondaryStorageConfig{
+				ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name},
+			},
+		},
 		Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
-		Read: clusterstorage.Objects{Named: &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name},
-		}},
 	}
 }
 
@@ -823,7 +826,7 @@ func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
 		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
 		Search: binding.Spec.Elasticsearch,
 	}).ClaimKey()
-	Expect(unaddressed).NotTo(HaveOccurred())
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }
@@ -1724,7 +1727,7 @@ func createDatabaseBinding(namespace string) (*v1.SecondaryStorageConfig, *v1.Da
 func databaseKeyOf(server *v1.DatabaseServerConfig) string {
 	GinkgoHelper()
 	key, unaddressed := (databaseOf(server)).ClaimKey()
-	Expect(unaddressed).NotTo(HaveOccurred())
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }

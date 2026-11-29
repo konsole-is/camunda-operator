@@ -32,7 +32,6 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -105,46 +104,16 @@ func backendClient(t *testing.T, objects ...client.Object) client.Client {
 }
 
 // resolveBackend resolves the backend the way the restore controllers do.
-func resolveBackend(t *testing.T, c client.Client, cluster *v1.CamundaCluster) (string, *conditions.PreCheckFailure) {
+func resolveBackend(t *testing.T, c client.Client, cluster *v1.CamundaCluster) string {
 	t.Helper()
 
-	storage, failure, err := ResolveStorage(context.Background(), c, cluster)
+	storage, failure, err := clusterstorage.Resolve(context.Background(), c, cluster)
 	require.NoError(t, err)
-	if failure != nil {
-		return "", failure
-	}
-
-	return ClaimKey(storage)
-}
-
-func TestClaimKeyIsTheClaimKeyOfTheCluster(t *testing.T) {
-	c := backendClient(t, backendObjects()...)
-
-	key, failure := resolveBackend(t, c, backendTarget("storage"))
 	require.Nil(t, failure)
-	assert.Equal(
-		t,
-		"elasticsearch|https://es.ns.svc:9200",
-		key,
-		"a bare host resolves in the namespace of the contract",
-	)
+	key, unaddressed := storage.ClaimKey()
+	require.Nil(t, unaddressed)
 
-	// A bare host resolves in the namespace of the contract, the same way the
-	// cluster computes its own key.
-	key, failure = resolveBackend(t, c, backendTarget("rdbms-storage"))
-	require.Nil(t, failure)
-	assert.Equal(t, clusterstorage.DatabaseClaimKey("ns", "postgres", 5432, "camunda"), key)
-	assert.Contains(t, key, "postgres.ns.svc")
-}
-
-func TestResolveStorageReportsABrokenChain(t *testing.T) {
-	objects := backendObjects()[:2] // no DatabaseConfig, no server
-	c := backendClient(t, objects...)
-
-	_, failure := resolveBackend(t, c, backendTarget("rdbms-storage"))
-	require.NotNil(t, failure)
-	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
-	assert.Contains(t, failure.Message, "DatabaseConfig ns/db does not exist")
+	return key
 }
 
 func TestCheckBackend(t *testing.T) {
@@ -160,36 +129,14 @@ func TestCheckBackend(t *testing.T) {
 	}
 	ownJob := map[string]string{labels.StorageClaimKey: labels.OwnerName(claim), "restore-uid": "uid-restore"}
 
-	storage, failure, err := ResolveStorage(context.Background(), backendClient(t, backendObjects()...), target)
-	require.NoError(t, err)
-	require.Nil(t, failure)
-	moved := *storage
-	moved.Search = &v1.ElasticsearchStorage{Endpoint: "https://old:9200"}
-
 	cases := map[string]struct {
 		pinned  string
-		storage *clusterstorage.Storage
 		objects []client.Object
 		ownPod  func(map[string]string) bool
 		reason  string
 		message string
 	}{
 		"the target holds the backend alone": {pinned: key, objects: []client.Object{lease(target)}},
-		// The restore writes through the contract it resolved. A live contract
-		// that names the pinned backend again does not make that copy safe.
-		"the contract the restore writes through names another backend": {
-			pinned:  key,
-			storage: &moved,
-			objects: []client.Object{lease(target)},
-			reason:  v1.ReasonInvalidReference,
-			message: `now resolves to the backend "elasticsearch|https://old.ns.svc:9200"`,
-		},
-		"the target was pointed at another backend": {
-			pinned:  "elasticsearch|https://old:9200",
-			objects: []client.Object{lease(target)},
-			reason:  v1.ReasonInvalidReference,
-			message: `now resolves to the backend "elasticsearch|https://es.ns.svc:9200"`,
-		},
 		// A suspended target takes a free backend on its own pass.
 		"nobody holds the backend yet": {
 			pinned:  key,
@@ -245,16 +192,11 @@ func TestCheckBackend(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			c := backendClient(t, append(backendObjects(), tc.objects...)...)
-			through := storage
-			if tc.storage != nil {
-				through = tc.storage
-			}
 
 			failure, err := CheckBackend(context.Background(), c, c, BackendCheck{
 				ClaimNamespace: backendClaimNamespace,
 				Cluster:        target,
-				Storage:        through,
-				Pinned:         tc.pinned,
+				Backend:        tc.pinned,
 				OwnPod:         tc.ownPod,
 			})
 			require.NoError(t, err)
@@ -276,15 +218,27 @@ func TestCheckBackend(t *testing.T) {
 func TestDatabaseClaimKeyIsTheKeyThatTheRestorePins(t *testing.T) {
 	c := backendClient(t, backendObjects()...)
 
-	pinned, failure := resolveBackend(t, c, backendTarget("rdbms-storage"))
-	require.Nil(t, failure)
+	pinned := resolveBackend(t, c, backendTarget("rdbms-storage"))
 
 	key := clusterstorage.DatabaseClaimKey("ns", "postgres", 5432, "camunda")
 	assert.Equal(t, pinned, key)
 	assert.Nil(t, MovedBackend(backendTarget("rdbms-storage"), key, pinned))
 
 	key = clusterstorage.DatabaseClaimKey("ns", "other-postgres", 5432, "camunda")
-	failure = MovedBackend(backendTarget("rdbms-storage"), key, pinned)
+	failure := MovedBackend(backendTarget("rdbms-storage"), key, pinned)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+}
+
+// A restore whose target now resolves to another backend than the one it
+// pinned names both, so a user can tell which move stopped it.
+func TestMovedBackendNamesBothBackends(t *testing.T) {
+	pinned := resolveBackend(t, backendClient(t, backendObjects()...), backendTarget("storage"))
+
+	failure := MovedBackend(backendTarget("storage"), "elasticsearch|https://old.ns.svc:9200", pinned)
+
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Contains(t, failure.Message, `now resolves to the backend "elasticsearch|https://old.ns.svc:9200"`)
+	assert.Contains(t, failure.Message, `started against "elasticsearch|https://es.ns.svc:9200"`)
 }

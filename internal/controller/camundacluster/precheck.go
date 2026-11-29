@@ -226,12 +226,8 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	if failure != nil {
 		return failure.PreCheck(v1.ReasonInvalidReference)
 	}
-	for _, obj := range storage.Read.All() {
-		res.inputs = append(
-			res.inputs,
-			res.objectKind(obj)+"/"+objectPath(client.ObjectKeyFromObject(obj))+"="+
-				strconv.FormatInt(obj.GetGeneration(), 10),
-		)
+	for _, obj := range storage.ReadObjects() {
+		res.recordGeneration(obj)
 	}
 	in.Storage.Storage = *storage
 
@@ -325,13 +321,18 @@ func (res *resolver) get(ctx context.Context, key client.ObjectKey, obj client.O
 	if err := res.exists(ctx, key, obj); err != nil {
 		return err
 	}
-
-	res.inputs = append(
-		res.inputs,
-		res.objectKind(obj)+"/"+objectPath(key)+"="+strconv.FormatInt(obj.GetGeneration(), 10),
-	)
+	res.recordGeneration(obj)
 
 	return nil
+}
+
+// recordGeneration records the generation of obj as a hash input.
+func (res *resolver) recordGeneration(obj client.Object) {
+	res.inputs = append(
+		res.inputs,
+		res.objectKind(obj)+"/"+objectPath(client.ObjectKeyFromObject(obj))+"="+
+			strconv.FormatInt(obj.GetGeneration(), 10),
+	)
 }
 
 // exists reads the referenced object without the cache. A missing object maps

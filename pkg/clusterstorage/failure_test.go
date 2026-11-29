@@ -17,11 +17,9 @@ limitations under the License.
 package clusterstorage_test
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
@@ -34,12 +32,4 @@ func TestFailurePreCheck(t *testing.T) {
 	got := f.PreCheck(v1.ReasonStorageTypeMismatch)
 
 	assert.Equal(t, &conditions.PreCheckFailure{Reason: v1.ReasonStorageTypeMismatch, Message: "the message"}, got)
-}
-
-func TestFailureIsAnError(t *testing.T) {
-	var err error = &clusterstorage.Failure{Cause: clusterstorage.CauseNotFound, Message: "the message"}
-
-	var failure *clusterstorage.Failure
-	require.True(t, errors.As(err, &failure))
-	assert.Equal(t, "the message", err.Error())
 }

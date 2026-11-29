@@ -88,7 +88,7 @@ func (r *Reconciler) enterDatabaseRecovery(
 		return r.holdRecovering(pitr, failure), nil
 	}
 	// A cluster claims the endpoint that the contract names, Ready or not.
-	if err := r.followBackend(ctx, pitr, resolved.server); err != nil {
+	if err := r.followBackend(ctx, pitr, resolved.storage.Read.DatabaseServerConfig); err != nil {
 		return restore.Outcome{}, err
 	}
 	// The brokers must stay down for the whole rollback.
@@ -103,7 +103,7 @@ func (r *Reconciler) enterDatabaseRecovery(
 		return r.holdStarted(pitr, failure), nil
 	}
 
-	contract := resolved.server
+	contract := resolved.storage.Read.DatabaseServerConfig
 	if !contract.OperatorRecovers() {
 		return r.holdRecovering(pitr, &conditions.PreCheckFailure{
 			Reason: v1.ReasonPitrUnavailable,
@@ -305,7 +305,7 @@ func (r *Reconciler) recoveryAnswered(
 	resolved *chain,
 	outcome *v1.RecoveryOutcome,
 ) (restore.Outcome, error) {
-	contract := resolved.server
+	contract := resolved.storage.Read.DatabaseServerConfig
 
 	switch outcome.Result {
 	case v1.RecoveryResultUnavailable:

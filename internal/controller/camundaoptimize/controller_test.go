@@ -91,7 +91,7 @@ func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
 		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
 		Search: binding.Spec.Elasticsearch,
 	}).ClaimKey()
-	Expect(unaddressed).NotTo(HaveOccurred())
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }

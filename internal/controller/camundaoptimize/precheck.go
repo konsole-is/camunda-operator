@@ -247,7 +247,7 @@ func (res *resolver) resolveStorage(
 	if failure != nil {
 		return nil, failure.PreCheck(v1.ReasonInvalidReference)
 	}
-	if failure := ref.RequireSearch(); failure != nil {
+	if failure := ref.Require(clusterstorage.KindSearch); failure != nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason: v1.ReasonStorageTypeMismatch,
 			Message: fmt.Sprintf(
@@ -257,19 +257,15 @@ func (res *resolver) resolveStorage(
 		}
 	}
 
-	storage, failure, err := clusterstorage.ResolveContract(ctx, res.reader, clusterstorage.KindSearch, ref.Key)
+	storage, failure, err := ref.Resolve(ctx, res.reader)
 	if err != nil {
 		return nil, err
 	}
 	if failure != nil {
 		return nil, failure.PreCheck(v1.ReasonInvalidReference)
 	}
-	for _, obj := range storage.Read.All() {
-		res.inputs = append(
-			res.inputs,
-			res.objectKind(obj)+"/"+objectPath(client.ObjectKeyFromObject(obj))+"="+
-				strconv.FormatInt(obj.GetGeneration(), 10),
-		)
+	for _, obj := range storage.ReadObjects() {
+		res.recordGeneration(obj)
 	}
 
 	return storage, nil
@@ -554,13 +550,18 @@ func (res *resolver) get(ctx context.Context, key client.ObjectKey, obj client.O
 	if err := res.exists(ctx, key, obj); err != nil {
 		return err
 	}
-
-	res.inputs = append(
-		res.inputs,
-		res.objectKind(obj)+"/"+objectPath(key)+"="+strconv.FormatInt(obj.GetGeneration(), 10),
-	)
+	res.recordGeneration(obj)
 
 	return nil
+}
+
+// recordGeneration records the generation of obj as a hash input.
+func (res *resolver) recordGeneration(obj client.Object) {
+	res.inputs = append(
+		res.inputs,
+		res.objectKind(obj)+"/"+objectPath(client.ObjectKeyFromObject(obj))+"="+
+			strconv.FormatInt(obj.GetGeneration(), 10),
+	)
 }
 
 // exists reads the referenced object without the cache and records no hash

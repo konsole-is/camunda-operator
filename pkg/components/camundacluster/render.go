@@ -237,7 +237,7 @@ func userEnvFrom(in Input, p Process) []corev1.EnvFromSource {
 // of the Elasticsearch CA when the binding names one.
 func storageEnv(in Input, p Process) rendered {
 	var r rendered
-	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, in.Storage.CamundaType()))
+	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, in.Storage.Kind.CamundaType()))
 
 	switch {
 	case in.Storage.Kind == clusterstorage.KindSearch && in.Storage.Search != nil:

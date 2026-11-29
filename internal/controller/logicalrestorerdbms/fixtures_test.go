@@ -40,6 +40,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
@@ -213,11 +214,11 @@ func (w *world) finish(mutate ...func(*v1.CamundaCluster)) {
 func (w *world) holdBackend(holder *v1.CamundaCluster) {
 	GinkgoHelper()
 
-	storage, failure, err := restorepkg.ResolveStorage(ctx, k8sClient, w.cluster)
+	storage, unresolved, err := clusterstorage.Resolve(ctx, k8sClient, w.cluster)
 	Expect(err).NotTo(HaveOccurred())
-	Expect(failure).NotTo(HaveOccurred())
-	key, failure := restorepkg.ClaimKey(storage)
-	Expect(failure).NotTo(HaveOccurred())
+	Expect(unresolved).To(BeNil())
+	key, unaddressed := storage.ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	lease := camundacluster.StorageClaimSchema().NewLease(claimNamespace, key, holder)
 	err = k8sClient.Create(ctx, lease)

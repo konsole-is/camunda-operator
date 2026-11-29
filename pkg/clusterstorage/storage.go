@@ -19,14 +19,14 @@ package clusterstorage
 import (
 	"fmt"
 
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
-
-// contractKind is the kind of the contract that a cluster names.
-const contractKind = "SecondaryStorageConfig"
 
 // The values of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE, which also start the claim
 // key and the contract string.
@@ -34,6 +34,14 @@ const (
 	camundaTypeElasticsearch = "elasticsearch"
 	camundaTypeRDBMS         = "rdbms"
 )
+
+// scheme names the kind of an object that a typed read returned, whose
+// TypeMeta is empty.
+var scheme = runtime.NewScheme()
+
+func init() {
+	utilruntime.Must(v1.AddToScheme(scheme))
+}
 
 // Kind is the kind of the storage of a cluster.
 type Kind string
@@ -47,11 +55,14 @@ const (
 
 // Noun returns "a search engine" or "a relational database", for messages.
 func (k Kind) Noun() string {
-	if k == KindSearch {
+	switch k {
+	case KindSearch:
 		return "a search engine"
+	case KindDatabase:
+		return "a relational database"
+	default:
+		return fmt.Sprintf("storage of the unknown kind %q", string(k))
 	}
-
-	return "a relational database"
 }
 
 // CamundaType returns "elasticsearch" for KindSearch and "rdbms" for
@@ -72,9 +83,21 @@ func (k Kind) CamundaType() string {
 type Ref struct {
 	// Kind is the kind of the contract.
 	Kind Kind
-	// Key is the contract that the cluster names, in the namespace of the
-	// cluster.
+	// Key is the contract, in the namespace of the cluster.
 	Key types.NamespacedName
+	// Object is the contract as the read returned it.
+	Object client.Object
+}
+
+// ObjectKind returns the API kind of the contract, such as
+// "SecondaryStorageConfig", or "storage contract" for a Ref that holds no
+// object.
+func (r Ref) ObjectKind() string {
+	if r.Object == nil {
+		return "storage contract"
+	}
+
+	return kindOf(r.Object)
 }
 
 // Require returns nil when r is of kind, and a CauseWrongKind failure that
@@ -85,25 +108,13 @@ func (r Ref) Require(kind Kind) *Failure {
 	}
 
 	return &Failure{
-		Cause:  CauseWrongKind,
-		Object: contractKind,
-		Key:    r.Key,
-		Want:   kind,
-		Got:    r.Kind,
-		Message: fmt.Sprintf(
-			"%s %s describes %s, not %s", contractKind, r.Key, r.Kind.Noun(), kind.Noun(),
-		),
+		Cause:   CauseWrongKind,
+		Object:  r.ObjectKind(),
+		Key:     r.Key,
+		Want:    kind,
+		Got:     r.Kind,
+		Message: fmt.Sprintf("%s %s describes %s, not %s", r.ObjectKind(), r.Key, r.Kind.Noun(), kind.Noun()),
 	}
-}
-
-// RequireSearch is Require(KindSearch).
-func (r Ref) RequireSearch() *Failure {
-	return r.Require(KindSearch)
-}
-
-// RequireDatabase is Require(KindDatabase).
-func (r Ref) RequireDatabase() *Failure {
-	return r.Require(KindDatabase)
 }
 
 // Database is the DatabaseConfig and DatabaseServerConfig chain of a
@@ -121,31 +132,10 @@ type Database struct {
 	Credentials v1.LocalCredentialsSecretRef
 }
 
-// Objects are the objects that a read returned.
+// Objects are the chain behind a database contract, as the read returned it.
 type Objects struct {
-	// Named is the contract that the cluster names.
-	Named client.Object
-	// DatabaseConfig is set for KindDatabase.
-	DatabaseConfig *v1.DatabaseConfig
-	// DatabaseServerConfig is set for KindDatabase.
+	DatabaseConfig       *v1.DatabaseConfig
 	DatabaseServerConfig *v1.DatabaseServerConfig
-}
-
-// All returns each object that the read returned once, in the order of the
-// read: the named contract first.
-func (o Objects) All() []client.Object {
-	var all []client.Object
-	if o.Named != nil {
-		all = append(all, o.Named)
-	}
-	if o.DatabaseConfig != nil {
-		all = append(all, o.DatabaseConfig)
-	}
-	if o.DatabaseServerConfig != nil {
-		all = append(all, o.DatabaseServerConfig)
-	}
-
-	return all
 }
 
 // Storage is the resolved storage of a cluster.
@@ -155,7 +145,35 @@ type Storage struct {
 	Search *v1.ElasticsearchStorage
 	// Database is set for KindDatabase.
 	Database *Database
-	// Read holds the objects that the read returned. A caller takes a UID, a
-	// generation, or the backup credentials from them.
+	// Read holds the chain behind a database contract. A caller takes a UID,
+	// a generation, or the backup credentials from it.
 	Read Objects
+}
+
+// ReadObjects returns each object that the reads of s returned once: the
+// contract first, then the chain behind it.
+func (s Storage) ReadObjects() []client.Object {
+	var all []client.Object
+	if s.Object != nil {
+		all = append(all, s.Object)
+	}
+	if s.Read.DatabaseConfig != nil {
+		all = append(all, s.Read.DatabaseConfig)
+	}
+	if s.Read.DatabaseServerConfig != nil {
+		all = append(all, s.Read.DatabaseServerConfig)
+	}
+
+	return all
+}
+
+// kindOf returns the API kind of obj, or its Go type when the scheme does not
+// know it.
+func kindOf(obj client.Object) string {
+	gvk, err := apiutil.GVKForObject(obj, scheme)
+	if err != nil {
+		return fmt.Sprintf("%T", obj)
+	}
+
+	return gvk.Kind
 }

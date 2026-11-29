@@ -31,8 +31,9 @@ import (
 func onSearch(namespace, endpoint string) *clusterstorage.Storage {
 	return &clusterstorage.Storage{
 		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  types.NamespacedName{Namespace: namespace, Name: "search"},
+			Kind:   clusterstorage.KindSearch,
+			Key:    types.NamespacedName{Namespace: namespace, Name: "search"},
+			Object: &v1.SecondaryStorageConfig{},
 		},
 		Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
 	}
@@ -242,8 +243,6 @@ func TestDatabaseClaimKeyMatchesClaimKey(t *testing.T) {
 }
 
 func TestCamundaType(t *testing.T) {
-	assert.Equal(t, "elasticsearch", onSearch("apps", "https://es:9200").CamundaType())
-	assert.Equal(t, "rdbms", onDatabase("apps", "pg").CamundaType())
 	assert.Equal(t, "elasticsearch", clusterstorage.KindSearch.CamundaType())
 	assert.Equal(t, "rdbms", clusterstorage.KindDatabase.CamundaType())
 	assert.Empty(t, clusterstorage.Kind("").CamundaType(), "a value with no storage names no type")

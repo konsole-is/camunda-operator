@@ -132,7 +132,7 @@ func (res *resolver) claimStorage(ctx context.Context, in *components.Input) err
 			eventActionReconcile,
 			"Claimed the backend %q through %s %q",
 			key,
-			res.objectKind(in.Storage.Read.Named),
+			in.Storage.ObjectKind(),
 			in.Storage.Key.Name,
 		)
 	}

@@ -118,7 +118,7 @@ func keyAt(w *world, endpoint string) string {
 		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(w.storage)},
 		Search: elasticsearch,
 	}).ClaimKey()
-	Expect(unaddressed).NotTo(HaveOccurred())
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }

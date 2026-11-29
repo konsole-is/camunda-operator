@@ -200,16 +200,12 @@ func (r *Reconciler) readRecovery(
 		return "", failure, err
 	}
 
-	storage, failure, err := restore.ResolveStorage(ctx, r.APIReader, cluster)
+	storage, backend, failure, err := r.resolveStorage(ctx, cluster)
 	if err != nil || failure != nil {
 		return "", failure, err
 	}
 
 	// A target that moved to another Elasticsearch cannot answer for the recovery on the pinned one.
-	backend, failure := restore.ClaimKey(storage)
-	if failure != nil {
-		return "", failure, nil
-	}
 	if failure := restore.MovedBackend(cluster, backend, lres.Status.Backend); failure != nil {
 		return "", failure, nil
 	}

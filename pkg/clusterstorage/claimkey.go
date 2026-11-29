@@ -49,9 +49,9 @@ func (s Storage) ClaimKey() (string, *Failure) {
 	if err != nil {
 		return "", &Failure{
 			Cause:   CauseNoAddress,
-			Object:  contractKind,
+			Object:  s.ObjectKind(),
 			Key:     s.Key,
-			Message: fmt.Sprintf("%s %q: %s", contractKind, s.Key.Namespace+"/"+s.Key.Name, err),
+			Message: fmt.Sprintf("%s %q: %s", s.ObjectKind(), s.Key.Namespace+"/"+s.Key.Name, err),
 		}
 	}
 
@@ -163,9 +163,4 @@ func (s Storage) Contract() string {
 // parts, the string that Contract gives for a value with these parts.
 func DatabaseContract(server types.NamespacedName, databaseName string) string {
 	return camundaTypeRDBMS + "|" + server.Namespace + "/" + server.Name + "/" + databaseName
-}
-
-// CamundaType returns the Camunda name of the kind of s, see Kind.CamundaType.
-func (s Storage) CamundaType() string {
-	return s.Kind.CamundaType()
 }

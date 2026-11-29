@@ -120,11 +120,7 @@ func (r *Reconciler) admit(
 		return ctrl.Result{RequeueAfter: r.poll()}, nil
 	}
 
-	// The pre-checks read only the contract that the cluster names. The
-	// destination checks below need its endpoint and its repository.
-	storage, unresolved, err := clusterstorage.ResolveContract(
-		ctx, r.APIReader, clusterstorage.KindSearch, res.Storage.Key,
-	)
+	storage, unresolved, err := res.Storage.Resolve(ctx, r.APIReader)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -502,9 +498,8 @@ func (r *Reconciler) backfillStorageSizes(
 }
 
 // resolveStorage resolves the search contract that the cluster names. A
-// cluster that names no contract, a contract that does not exist or is of
-// another kind, and a broken contract return an error that wraps
-// errNoStorage. Any other error is a transient read.
+// contract that is gone wraps errNoStorage. A contract with no elasticsearch
+// block comes back with no Search. Any other error is a transient read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
@@ -516,13 +511,16 @@ func (r *Reconciler) resolveStorage(
 	if failure != nil {
 		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
 	}
+	if ref.Kind != clusterstorage.KindSearch {
+		return &clusterstorage.Storage{Ref: ref}, nil
+	}
 
-	storage, failure, err := clusterstorage.ResolveContract(ctx, r.APIReader, clusterstorage.KindSearch, ref.Key)
+	storage, failure, err := ref.Resolve(ctx, r.APIReader)
 	if err != nil {
 		return nil, err
 	}
 	if failure != nil {
-		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
+		return &clusterstorage.Storage{Ref: ref}, nil
 	}
 
 	return storage, nil
@@ -552,8 +550,7 @@ func (r *Reconciler) elasticsearchSize(
 
 // storageMissing reports whether a resolveStorage error means that the
 // storage contract is gone: the cluster names none, or the named one does
-// not exist, is of another kind, or is broken. Every other error is a
-// transient read.
+// not exist. Every other error is a transient read.
 func storageMissing(err error) bool {
 	return errors.Is(err, errNoStorage) || apierrors.IsNotFound(err)
 }

@@ -79,7 +79,7 @@ func itHandsTheStorageBackendOver() {
 			},
 			Search: published.Spec.Elasticsearch,
 		}).ClaimKey()
-		Expect(unaddressed).NotTo(HaveOccurred())
+		Expect(unaddressed).To(BeNil())
 		claim := components.StorageClaimSchema().LeaseName(backend)
 
 		By("creating the platform config of both clusters")

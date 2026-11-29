@@ -79,11 +79,11 @@ func (r *Reconciler) restoreDatabase(
 	}
 	// resolveDatabase read the chain again after resolve checked the backend,
 	// and the Job writes the database of this second read.
-	backend, failure := restore.ClaimKey(database.storage)
-	if failure == nil {
-		failure = restore.MovedBackend(resolved.cluster, backend, lrr.Status.Backend)
+	backend, unaddressed := database.storage.ClaimKey()
+	if unaddressed != nil {
+		return r.holdStarted(lrr, unaddressed.PreCheck(v1.ReasonInvalidReference)), nil
 	}
-	if failure != nil {
+	if failure := restore.MovedBackend(resolved.cluster, backend, lrr.Status.Backend); failure != nil {
 		return r.holdStarted(lrr, failure), nil
 	}
 
@@ -99,10 +99,10 @@ func (r *Reconciler) restoreDatabase(
 		DBPasswordKey:      database.credentials.PasswordKey,
 		ServiceAccountName: resolved.cluster.Status.ServiceAccountName,
 		AccountPodLabels:   camundacluster.ClusterAccountPodLabels(resolved.cluster),
-		ServerVersion:      database.server.Status.ServerVersion,
-		Host:               database.server.Spec.Host,
-		Port:               database.server.Spec.Port,
-		Database:           database.config.Spec.DatabaseName,
+		ServerVersion:      database.storage.Read.DatabaseServerConfig.Status.ServerVersion,
+		Host:               database.storage.Database.Host,
+		Port:               database.storage.Database.Port,
+		Database:           database.storage.Database.DatabaseName,
 		ObjectKey:          resolved.backup.ObjectKey,
 		CLIImage:           r.opts.CLIImage,
 		StorageClaim:       camundacluster.StorageClaimSchema().LeaseName(lrr.Status.Backend),
@@ -289,8 +289,6 @@ func (r *Reconciler) databaseJob(
 type databaseResolution struct {
 	// storage is the chain that resolveDatabase read.
 	storage      *clusterstorage.Storage
-	config       *v1.DatabaseConfig
-	server       *v1.DatabaseServerConfig
 	credentials  v1.LocalCredentialsSecretRef
 	bucket       *v1.ObjectStorageConfig
 	bucketSecret string
@@ -310,24 +308,22 @@ func (r *Reconciler) resolveDatabase(
 	ctx context.Context,
 	resolved *resolution,
 ) (*databaseResolution, *conditions.PreCheckFailure, error) {
-	storage, unresolved, err := clusterstorage.ResolveContract(
-		ctx, r.APIReader, clusterstorage.KindDatabase, resolved.storage.Key,
-	)
-	if err != nil {
-		return nil, nil, err
-	}
-	if unresolved != nil && unresolved.Cause == clusterstorage.CauseWrongKind {
+	if resolved.storage.Require(clusterstorage.KindDatabase) != nil {
 		return nil, logicalbackup.InvalidReference(
 			"SecondaryStorageConfig %s no longer describes a relational backend", resolved.storage.Key,
 		), nil
+	}
+
+	storage, unresolved, err := resolved.storage.Resolve(ctx, r.APIReader)
+	if err != nil {
+		return nil, nil, err
 	}
 	if unresolved != nil {
 		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
 	config := storage.Read.DatabaseConfig
-	server := storage.Read.DatabaseServerConfig
 
-	if failure := requireProbedServer(server); failure != nil {
+	if failure := requireProbedServer(storage.Read.DatabaseServerConfig); failure != nil {
 		return nil, failure, nil
 	}
 
@@ -350,8 +346,6 @@ func (r *Reconciler) resolveDatabase(
 
 	return &databaseResolution{
 		storage:      storage,
-		config:       config,
-		server:       server,
 		credentials:  config.Spec.CredentialsSecretRef,
 		bucket:       bucket,
 		bucketSecret: bucketSecret,

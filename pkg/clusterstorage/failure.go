@@ -55,11 +55,6 @@ type Failure struct {
 	Message string
 }
 
-// Error returns the message.
-func (f *Failure) Error() string {
-	return f.Message
-}
-
 // PreCheck returns the pre-check failure with reason and the message of f.
 func (f *Failure) PreCheck(reason string) *conditions.PreCheckFailure {
 	return &conditions.PreCheckFailure{Reason: reason, Message: f.Message}

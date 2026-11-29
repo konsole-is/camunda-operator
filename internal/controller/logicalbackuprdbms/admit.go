@@ -175,9 +175,7 @@ func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	backup *v1.LogicalBackupRDBMS,
 	precheck *logicalbackup.PreCheckResult,
 ) (*dumpResolution, *conditions.PreCheckFailure, error) {
-	storage, unresolved, err := clusterstorage.ResolveContract(
-		ctx, r.APIReader, clusterstorage.KindDatabase, precheck.Storage.Key,
-	)
+	storage, unresolved, err := precheck.Storage.Resolve(ctx, r.APIReader)
 	if err != nil {
 		return nil, nil, err
 	}

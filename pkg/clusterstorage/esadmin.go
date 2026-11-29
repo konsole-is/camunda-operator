@@ -37,8 +37,8 @@ import (
 // same reason on all of them.
 //
 // A state that the user must correct comes back as a
-// *conditions.PreCheckFailure. ReasonInvalidReference means that s is not a
-// search storage, or that the CA Secret holds no usable certificate.
+// *conditions.PreCheckFailure. ReasonInvalidReference means that s holds no
+// search contract, or that the CA Secret holds no usable certificate.
 // ReasonMissingSecret means that a Secret or a key is absent. An error is a
 // transient read of a Secret. A caller retries an error and reports a
 // failure.
@@ -47,12 +47,12 @@ func ElasticsearchAdmin(
 	reader client.Reader,
 	s *Storage,
 ) (*esadmin.Client, *conditions.PreCheckFailure, error) {
-	if failure := s.RequireSearch(); failure != nil {
-		return nil, failure.PreCheck(v1.ReasonInvalidReference), nil
-	}
 	es := s.Search
 	if es == nil {
-		return nil, noBlock(s.Key, v1.SecondaryStorageTypeElasticsearch).PreCheck(v1.ReasonInvalidReference), nil
+		return nil, &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: fmt.Sprintf("%s %s/%s has no elasticsearch block", s.ObjectKind(), s.Key.Namespace, s.Key.Name),
+		}, nil
 	}
 
 	creds := es.CredentialsSecretRef
@@ -101,7 +101,7 @@ func ElasticsearchAdmin(
 			Reason: v1.ReasonInvalidReference,
 			Message: fmt.Sprintf(
 				"Secret %s/%s key %q of %s %s is not a usable CA bundle: %v",
-				s.Key.Namespace, es.CASecretRef.Name, es.CASecretRef.Key, contractKind, s.Key, err,
+				s.Key.Namespace, es.CASecretRef.Name, es.CASecretRef.Key, s.ObjectKind(), s.Key, err,
 			),
 		}, nil
 	}
