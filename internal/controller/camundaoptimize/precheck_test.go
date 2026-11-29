@@ -18,6 +18,8 @@ package camundaoptimize
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,6 +37,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
@@ -363,6 +366,71 @@ func TestPreCheckLeavesTheClaimUnreadForASuspendedCluster(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, out.Input.Suspended, "the cluster is suspended, so the workloads are at zero")
 	assert.False(t, out.AwaitsBackendClaim, "no claim was read, so nothing waits on one")
+}
+
+// The pods of Optimize roll when a contract they read changes. They read the
+// search contract that the cluster names and no other storage object.
+func TestPreCheckHashInputsOfTheSearchContract(t *testing.T) {
+	scheme, _, objects := storageClaimGateFixture(t)
+	c := storageClaimPodClient(t, scheme, objects...)
+	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+	var optimize v1.CamundaOptimize
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+	))
+	var contract v1.SecondaryStorageConfig
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-storage-config"}, &contract,
+	))
+
+	out, err := r.preCheck(context.Background(), &optimize)
+
+	require.NoError(t, err)
+	var storage []string
+	for _, input := range out.Input.HashInputs {
+		if strings.HasPrefix(input, "SecondaryStorageConfig/") {
+			storage = append(storage, input)
+		}
+		assert.False(t, strings.HasPrefix(input, "DatabaseConfig/"), input)
+		assert.False(t, strings.HasPrefix(input, "DatabaseServerConfig/"), input)
+	}
+	assert.Equal(
+		t,
+		[]string{"SecondaryStorageConfig/" + gateNamespace + "/my-storage-config=" +
+			strconv.FormatInt(contract.Generation, 10)},
+		storage,
+	)
+}
+
+// Optimize reads no relational database, so a cluster on one reports the
+// wrong kind of storage, also when the chain behind its contract is broken.
+func TestPreCheckReportsStorageTypeMismatchForABrokenDatabaseChain(t *testing.T) {
+	scheme, _, objects := storageClaimGateFixture(t)
+	for i, obj := range objects {
+		if contract, ok := obj.(*v1.SecondaryStorageConfig); ok {
+			objects[i] = &v1.SecondaryStorageConfig{
+				ObjectMeta: contract.ObjectMeta,
+				Spec: v1.SecondaryStorageConfigSpec{
+					Type:  v1.SecondaryStorageTypeRDBMS,
+					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "missing-db"},
+				},
+			}
+		}
+	}
+	c := storageClaimPodClient(t, scheme, objects...)
+	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+	var optimize v1.CamundaOptimize
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+	))
+
+	_, err := r.preCheck(context.Background(), &optimize)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
 }
 
 // storageClaimPodClient builds a fake client for the handover gate. The fake

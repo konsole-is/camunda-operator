@@ -116,3 +116,59 @@ func TestFinalizeRemovesTheFinalizerBeforeReleasingTheClaim(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, blocked, "the stale holder was taken over")
 }
+
+// With the cluster gone, the finalizer reads the contract that the backup
+// pinned. A pinned contract that now describes another kind of storage may
+// still be edited back, so the finalizer holds. A pinned contract that is gone
+// takes the artifacts out of reach, so the finalizer releases.
+func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
+	s := runtime.NewScheme()
+	require.NoError(t, scheme.AddToScheme(s))
+	require.NoError(t, v1.AddToScheme(s))
+
+	backup := &v1.LogicalBackupElasticsearch{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},
+		Spec:       v1.LogicalBackupElasticsearchSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
+		Status: v1.LogicalBackupElasticsearchStatus{
+			Storage: &v1.PinnedStorage{
+				SecondaryStorageConfig: "orders-search",
+				Endpoint:               "https://orders-es-http.apps.svc:9200",
+			},
+		},
+	}
+
+	cases := map[string]struct {
+		objects  []client.Object
+		released bool
+		fails    bool
+	}{
+		"changed kind": {
+			objects: []client.Object{&v1.SecondaryStorageConfig{
+				ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
+				Spec: v1.SecondaryStorageConfigSpec{
+					Type:  v1.SecondaryStorageTypeRDBMS,
+					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
+				},
+			}},
+			fails: true,
+		},
+		"gone": {released: true},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := fake.NewClientBuilder().WithScheme(s).WithObjects(tc.objects...).Build()
+			r := &Reconciler{Client: c, APIReader: c, EventRecorder: events.NewFakeRecorder(16)}
+
+			es, released, err := r.finalizerElasticsearch(context.Background(), backup, nil)
+
+			assert.Nil(t, es)
+			assert.Equal(t, tc.released, released)
+			if tc.fails {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}

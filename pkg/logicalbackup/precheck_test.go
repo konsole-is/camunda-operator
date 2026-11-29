@@ -263,6 +263,21 @@ func TestPreCheckFailures(t *testing.T) {
 	}
 }
 
+// A backup kind reads only the contract that the cluster names. A cluster on
+// the other kind of storage reports that kind, also when the chain behind its
+// contract is broken.
+func TestPreCheckReportsTheWrongKindBeforeTheChain(t *testing.T) {
+	contract := storage(v1.SecondaryStorageTypeRDBMS)
+	contract.Spec.RDBMS = &v1.RDBMSStorage{DatabaseConfigRef: "missing-db"}
+
+	// request asks for an Elasticsearch backup.
+	_, err := logicalbackup.PreCheck(context.Background(), request(newReader(t, cluster(), contract, bucket())))
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+}
+
 // The Ready condition of the cluster carries InvalidReference from a check of
 // its own that failed. Every resource this pre-check reads is present, so what
 // it proves is that it does not turn that reason into ClusterSuspended: a
