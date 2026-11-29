@@ -145,13 +145,15 @@ func TestResolveDatabaseContract(t *testing.T) {
 	require.Nil(t, failure)
 	assert.Equal(t, clusterstorage.KindDatabase, storage.Kind)
 	assert.Nil(t, storage.Search)
-	assert.Equal(t, &clusterstorage.Database{
-		Server:       types.NamespacedName{Namespace: namespace, Name: "orders-pg"},
-		Host:         "orders-pg-rw.apps.svc",
-		Port:         5432,
-		DatabaseName: "camunda",
-		Credentials:  databaseCredentials,
-	}, storage.Database)
+	assert.Equal(
+		t, &clusterstorage.Database{
+			Server:       types.NamespacedName{Namespace: namespace, Name: "orders-pg"},
+			Host:         "orders-pg-rw.apps.svc",
+			Port:         5432,
+			DatabaseName: "camunda",
+			Credentials:  databaseCredentials,
+		}, storage.Database,
+	)
 	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.Read.All()))
 	assert.Equal(t, "orders-db", storage.Read.DatabaseConfig.Name)
 	assert.Equal(t, "orders-pg", storage.Read.DatabaseServerConfig.Name)
@@ -266,10 +268,12 @@ func TestLookupReadsOnlyTheNamedContract(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Nil(t, failure)
-	assert.Equal(t, clusterstorage.Ref{
-		Kind: clusterstorage.KindDatabase,
-		Key:  types.NamespacedName{Namespace: namespace, Name: "orders-storage"},
-	}, ref)
+	assert.Equal(
+		t, clusterstorage.Ref{
+			Kind: clusterstorage.KindDatabase,
+			Key:  types.NamespacedName{Namespace: namespace, Name: "orders-storage"},
+		}, ref,
+	)
 }
 
 func TestLookupFailures(t *testing.T) {

@@ -79,7 +79,7 @@ func itHandsTheStorageBackendOver() {
 			},
 			Search: published.Spec.Elasticsearch,
 		}).ClaimKey()
-		Expect(unaddressed).To(BeNil())
+		Expect(unaddressed).NotTo(HaveOccurred())
 		claim := components.StorageClaimSchema().LeaseName(backend)
 
 		By("creating the platform config of both clusters")
@@ -148,7 +148,7 @@ func itHandsTheStorageBackendOver() {
 		}, scHoldInterval, scHoldSample).Should(Succeed())
 
 		By("deleting the holder")
-		_, err = utils.Kubectl("delete", ccResource, scHolder, "-n", esNamespace, "--wait=false")
+		_, err := utils.Kubectl("delete", ccResource, scHolder, "-n", esNamespace, "--wait=false")
 		Expect(err).NotTo(HaveOccurred())
 
 		By("waiting for its pods to go, at zero and naming them")

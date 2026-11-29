@@ -823,7 +823,7 @@ func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
 		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
 		Search: binding.Spec.Elasticsearch,
 	}).ClaimKey()
-	Expect(unaddressed).To(BeNil())
+	Expect(unaddressed).NotTo(HaveOccurred())
 
 	return key
 }
@@ -1724,7 +1724,7 @@ func createDatabaseBinding(namespace string) (*v1.SecondaryStorageConfig, *v1.Da
 func databaseKeyOf(server *v1.DatabaseServerConfig) string {
 	GinkgoHelper()
 	key, unaddressed := (databaseOf(server)).ClaimKey()
-	Expect(unaddressed).To(BeNil())
+	Expect(unaddressed).NotTo(HaveOccurred())
 
 	return key
 }
