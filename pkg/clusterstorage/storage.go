@@ -28,6 +28,13 @@ import (
 // contractKind is the kind of the contract that a cluster names.
 const contractKind = "SecondaryStorageConfig"
 
+// The values of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE, which also start the claim
+// key and the contract string.
+const (
+	camundaTypeElasticsearch = "elasticsearch"
+	camundaTypeRDBMS         = "rdbms"
+)
+
 // Kind is the kind of the storage of a cluster.
 type Kind string
 
@@ -45,6 +52,17 @@ func (k Kind) Noun() string {
 	}
 
 	return "a relational database"
+}
+
+// CamundaType returns "elasticsearch" for KindSearch and "rdbms" for
+// KindDatabase: the value of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE and the
+// prefix of the claim key.
+func (k Kind) CamundaType() string {
+	if k == KindSearch {
+		return camundaTypeElasticsearch
+	}
+
+	return camundaTypeRDBMS
 }
 
 // Ref names the storage contract of a cluster.
