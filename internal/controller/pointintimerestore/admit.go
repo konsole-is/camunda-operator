@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	databasecomponents "github.com/konsole-is/camunda-operator/pkg/components/database"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
@@ -40,11 +41,12 @@ import (
 const day = 24 * time.Hour
 
 // chain is what a phase of the restore resolves from the cluster: the cluster
-// itself, its storage contract, the logical database behind it, the server
-// that holds the database, and the facts of the live broker StatefulSet.
+// itself, its storage, and the facts of the live broker StatefulSet. dbConfig
+// and server are the logical database and the server of the storage, as its
+// read returned them.
 type chain struct {
 	cluster  *v1.CamundaCluster
-	storage  *v1.SecondaryStorageConfig
+	storage  *clusterstorage.Storage
 	dbConfig *v1.DatabaseConfig
 	server   *v1.DatabaseServerConfig
 	target   *restore.Target
@@ -172,7 +174,7 @@ func (r *Reconciler) admit(
 		return prepared, nil
 	}
 
-	backend, failure := restore.DatabaseBackend(resolved.storage, resolved.dbConfig, resolved.server)
+	backend, failure := restore.ClaimKey(resolved.storage)
 	if failure != nil {
 		return r.waiting(pitr, failure), nil
 	}
@@ -188,7 +190,7 @@ func (r *Reconciler) admit(
 	// chain, the rules of the server, and the clock of the brokers. The record
 	// goes in before the database is read, so every later look is measured
 	// against the chain that the read used.
-	pitr.Status.Storage = pinnedChain(resolved.storage, resolved.dbConfig, resolved.server)
+	pitr.Status.Storage = pinnedChain(resolved.storage)
 
 	// A contract that rolls its own server back is asked to do so first. A
 	// contract that declares external is rolled back before the restore was
@@ -243,11 +245,9 @@ func (r *Reconciler) backendFree(
 		return failure, err
 	}
 	// A deleted restore into the same cluster can still roll the server back.
-	contract := restore.DatabaseContract(
-		client.ObjectKeyFromObject(resolved.server),
-		resolved.dbConfig.Spec.DatabaseName,
+	writers, err := restore.OtherWriters(
+		ctx, r.APIReader, r.ClaimNamespace, backend, resolved.storage.Contract(), pitr,
 	)
-	writers, err := restore.OtherWriters(ctx, r.APIReader, r.ClaimNamespace, backend, contract, pitr)
 	if err != nil {
 		return nil, err
 	}
@@ -317,48 +317,25 @@ func (r *Reconciler) resolve(
 		), nil
 	}
 
-	if cluster.Spec.StorageRef == "" {
-		return nil, logicalbackup.InvalidReference("CamundaCluster %s has no spec.storageRef", key), nil
+	storage, unresolved, err := clusterstorage.Resolve(ctx, r.APIReader, &cluster)
+	if err != nil {
+		return nil, nil, err
 	}
-
-	var storage v1.SecondaryStorageConfig
-	storageKey := types.NamespacedName{Namespace: namespace, Name: cluster.Spec.StorageRef}
-	if err := r.APIReader.Get(ctx, storageKey, &storage); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference("SecondaryStorageConfig %s does not exist", storageKey), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading SecondaryStorageConfig %s: %w", storageKey, err)
+	if unresolved != nil {
+		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
-	if storage.Spec.Type != v1.SecondaryStorageTypeRDBMS || storage.Spec.RDBMS == nil {
+	if wrong := storage.RequireDatabase(); wrong != nil {
 		return nil, logicalbackup.InvalidReference(
 			"SecondaryStorageConfig %s stores the data of CamundaCluster %s in %s. A point-in-time "+
 				"restore exists only for a relational database, because an Elasticsearch cluster has "+
 				"no point-in-time recovery. Use a LogicalRestoreElasticsearch or a "+
 				"LogicalRestoreRDBMS instead",
-			storageKey, key, storage.Spec.Type,
+			storage.Key, key, wrong.Got.CamundaType(),
 		), nil
 	}
+	server := storage.Read.DatabaseServerConfig
+	serverKey := storage.Database.Server
 
-	var dbConfig v1.DatabaseConfig
-	dbKey := types.NamespacedName{Namespace: namespace, Name: storage.Spec.RDBMS.DatabaseConfigRef}
-	if err := r.APIReader.Get(ctx, dbKey, &dbConfig); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference("DatabaseConfig %s does not exist", dbKey), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading DatabaseConfig %s: %w", dbKey, err)
-	}
-
-	var server v1.DatabaseServerConfig
-	serverKey := types.NamespacedName{Namespace: namespace, Name: dbConfig.Spec.ServerRef}
-	if err := r.APIReader.Get(ctx, serverKey, &server); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference("DatabaseServerConfig %s does not exist", serverKey), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading DatabaseServerConfig %s: %w", serverKey, err)
-	}
 	if pin == pinExact && server.Status.SystemIdentifier == "" {
 		return nil, logicalbackup.InvalidReference(
 			"DatabaseServerConfig %s has not published its system identifier, so the operator "+
@@ -391,7 +368,7 @@ func (r *Reconciler) resolve(
 		), nil
 	}
 
-	if err := pinnedChainCurrent(pitr, &storage, &dbConfig, &server, pin); err != nil {
+	if err := pinnedChainCurrent(pitr, storage, pin); err != nil {
 		return nil, nil, err
 	}
 
@@ -408,9 +385,9 @@ func (r *Reconciler) resolve(
 
 	return &chain{
 		cluster:  &cluster,
-		storage:  &storage,
-		dbConfig: &dbConfig,
-		server:   &server,
+		storage:  storage,
+		dbConfig: storage.Read.DatabaseConfig,
+		server:   server,
 		target:   target,
 	}, nil, nil
 }
@@ -426,9 +403,7 @@ func (r *Reconciler) resolve(
 // repointed afterwards carries another database, which nothing validated.
 func pinnedChainCurrent(
 	pitr *v1.PointInTimeRestore,
-	storage *v1.SecondaryStorageConfig,
-	dbConfig *v1.DatabaseConfig,
-	server *v1.DatabaseServerConfig,
+	storage *clusterstorage.Storage,
 	pin chainPin,
 ) error {
 	pinned := pitr.Status.Storage
@@ -436,7 +411,7 @@ func pinnedChainCurrent(
 		return nil
 	}
 
-	current := pinnedChain(storage, dbConfig, server)
+	current := pinnedChain(storage)
 	if chainsAgree(pinned, current, pin) {
 		return nil
 	}
@@ -708,14 +683,13 @@ func notSuspended(cluster *v1.CamundaCluster) *conditions.PreCheckFailure {
 // pinnedChain records what the restore validated. The rules of the server and
 // the state of the database are checked once, and every link of the chain is
 // mutable, so the record is what every later look is measured against.
-func pinnedChain(
-	storage *v1.SecondaryStorageConfig,
-	dbConfig *v1.DatabaseConfig,
-	server *v1.DatabaseServerConfig,
-) *v1.PointInTimeRestoreStorage {
+func pinnedChain(storage *clusterstorage.Storage) *v1.PointInTimeRestoreStorage {
+	dbConfig := storage.Read.DatabaseConfig
+	server := storage.Read.DatabaseServerConfig
+
 	return &v1.PointInTimeRestoreStorage{
-		SecondaryStorageConfig:    storage.Name,
-		SecondaryStorageConfigUID: storage.UID,
+		SecondaryStorageConfig:    storage.Read.Named.GetName(),
+		SecondaryStorageConfigUID: storage.Read.Named.GetUID(),
 		DatabaseConfig:            dbConfig.Name,
 		DatabaseConfigUID:         dbConfig.UID,
 		DatabaseServerConfig:      server.Name,
@@ -735,7 +709,7 @@ func pinnedContract(pitr *v1.PointInTimeRestore) string {
 	}
 	server := types.NamespacedName{Namespace: pitr.Namespace, Name: pinned.DatabaseServerConfig}
 
-	return restore.DatabaseContract(server, pinned.DatabaseName)
+	return clusterstorage.DatabaseContract(server, pinned.DatabaseName)
 }
 
 // credentials reads the application credentials of the logical database. They

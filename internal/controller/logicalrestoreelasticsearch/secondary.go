@@ -24,12 +24,12 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	elasticsearch "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
 )
 
 // allIndicesOfSnapshot restores every index that a snapshot holds. Camunda
@@ -52,7 +52,7 @@ func (r *Reconciler) restoreSecondaryStorage(
 		return r.holdStarted(lres, failure), nil
 	}
 
-	admin, failure, err := secondarystorageconfig.ElasticsearchAdmin(ctx, r.APIReader, resolved.storage)
+	admin, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, resolved.storage)
 	if err != nil {
 		return restore.Outcome{}, err
 	}

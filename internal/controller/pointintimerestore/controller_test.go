@@ -309,8 +309,7 @@ func holdBackend(holder *v1.CamundaCluster) {
 	if failure != nil {
 		return
 	}
-	key, failure, err := restore.BackendOf(ctx, k8sClient, storage)
-	Expect(err).NotTo(HaveOccurred())
+	key, failure := restore.ClaimKey(storage)
 	if failure != nil {
 		return
 	}
@@ -793,8 +792,7 @@ var _ = Describe("PointInTimeRestore admission", func() {
 		storage, failure, err := restore.ResolveStorage(ctx, k8sClient, w.cluster)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(failure).NotTo(HaveOccurred())
-		backend, failure, err := restore.BackendOf(ctx, k8sClient, storage)
-		Expect(err).NotTo(HaveOccurred())
+		backend, failure := restore.ClaimKey(storage)
 		Expect(failure).NotTo(HaveOccurred())
 		earlier := storagewriter.Writer{
 			Kind: "PointInTimeRestore", Namespace: w.namespace, Name: "earlier", UID: "earlier-uid",

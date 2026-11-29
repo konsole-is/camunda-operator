@@ -25,12 +25,12 @@ import (
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -113,13 +113,11 @@ func resolveBackend(t *testing.T, c client.Client, cluster *v1.CamundaCluster) (
 	if failure != nil {
 		return "", failure
 	}
-	key, failure, err := BackendOf(context.Background(), c, storage)
-	require.NoError(t, err)
 
-	return key, failure
+	return ClaimKey(storage)
 }
 
-func TestBackendOfIsTheClaimKeyOfTheCluster(t *testing.T) {
+func TestClaimKeyIsTheClaimKeyOfTheCluster(t *testing.T) {
 	c := backendClient(t, backendObjects()...)
 
 	key, failure := resolveBackend(t, c, backendTarget("storage"))
@@ -135,17 +133,11 @@ func TestBackendOfIsTheClaimKeyOfTheCluster(t *testing.T) {
 	// cluster computes its own key.
 	key, failure = resolveBackend(t, c, backendTarget("rdbms-storage"))
 	require.Nil(t, failure)
-	want, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-		Type:      v1.SecondaryStorageTypeRDBMS,
-		Namespace: "ns",
-		RDBMS:     &clustercomponents.RDBMSStorage{Host: "postgres", Port: 5432, Database: "camunda"},
-	})
-	require.NoError(t, err)
-	assert.Equal(t, want, key)
+	assert.Equal(t, clusterstorage.DatabaseClaimKey("ns", "postgres", 5432, "camunda"), key)
 	assert.Contains(t, key, "postgres.ns.svc")
 }
 
-func TestBackendOfReportsABrokenChain(t *testing.T) {
+func TestResolveStorageReportsABrokenChain(t *testing.T) {
 	objects := backendObjects()[:2] // no DatabaseConfig, no server
 	c := backendClient(t, objects...)
 
@@ -153,35 +145,6 @@ func TestBackendOfReportsABrokenChain(t *testing.T) {
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 	assert.Contains(t, failure.Message, "DatabaseConfig ns/db does not exist")
-}
-
-// A cluster on the contract finds the writer by the contract that the
-// cluster computes, so both must compute one value.
-func TestResolveBackendNamesTheContractThatTheClusterComputes(t *testing.T) {
-	ctx := context.Background()
-	c := backendClient(t, backendObjects()...)
-
-	var elasticsearch v1.SecondaryStorageConfig
-	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "ns", Name: "storage"}, &elasticsearch))
-	backend, failure, err := ResolveBackend(ctx, c, &elasticsearch)
-	require.NoError(t, err)
-	require.Nil(t, failure)
-	want := clustercomponents.StorageContract(clustercomponents.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Namespace:     "ns",
-		Name:          "storage",
-		Elasticsearch: elasticsearch.Spec.Elasticsearch,
-	})
-	assert.NotEmpty(t, want)
-	assert.Equal(t, want, backend.Contract)
-
-	var rdbms v1.SecondaryStorageConfig
-	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "ns", Name: "rdbms-storage"}, &rdbms))
-	backend, failure, err = ResolveBackend(ctx, c, &rdbms)
-	require.NoError(t, err)
-	require.Nil(t, failure)
-	server := types.NamespacedName{Namespace: "ns", Name: "server"}
-	assert.Equal(t, DatabaseContract(server, "camunda"), backend.Contract)
 }
 
 func TestCheckBackend(t *testing.T) {
@@ -197,13 +160,15 @@ func TestCheckBackend(t *testing.T) {
 	}
 	ownJob := map[string]string{labels.StorageClaimKey: labels.OwnerName(claim), "restore-uid": "uid-restore"}
 
-	storage := backendObjects()[0].(*v1.SecondaryStorageConfig)
-	moved := storage.DeepCopy()
-	moved.Spec.Elasticsearch = &v1.ElasticsearchStorage{Endpoint: "https://old:9200"}
+	storage, failure, err := ResolveStorage(context.Background(), backendClient(t, backendObjects()...), target)
+	require.NoError(t, err)
+	require.Nil(t, failure)
+	moved := *storage
+	moved.Search = &v1.ElasticsearchStorage{Endpoint: "https://old:9200"}
 
 	cases := map[string]struct {
 		pinned  string
-		storage *v1.SecondaryStorageConfig
+		storage *clusterstorage.Storage
 		objects []client.Object
 		ownPod  func(map[string]string) bool
 		reason  string
@@ -214,7 +179,7 @@ func TestCheckBackend(t *testing.T) {
 		// that names the pinned backend again does not make that copy safe.
 		"the contract the restore writes through names another backend": {
 			pinned:  key,
-			storage: moved,
+			storage: &moved,
 			objects: []client.Object{lease(target)},
 			reason:  v1.ReasonInvalidReference,
 			message: `now resolves to the backend "elasticsearch|https://old.ns.svc:9200"`,
@@ -308,25 +273,17 @@ func TestCheckBackend(t *testing.T) {
 
 // A pg_restore Job writes the database of the objects it was built from, so
 // their key must be the one the check covered.
-func TestDatabaseBackendIsTheKeyThatBackendOfPins(t *testing.T) {
-	objects := backendObjects()
-	c := backendClient(t, objects...)
-	storage := objects[1].(*v1.SecondaryStorageConfig)
-	config := objects[2].(*v1.DatabaseConfig)
-	server := objects[3].(*v1.DatabaseServerConfig)
+func TestDatabaseClaimKeyIsTheKeyThatTheRestorePins(t *testing.T) {
+	c := backendClient(t, backendObjects()...)
 
 	pinned, failure := resolveBackend(t, c, backendTarget("rdbms-storage"))
 	require.Nil(t, failure)
 
-	key, failure := DatabaseBackend(storage, config, server)
-	require.Nil(t, failure)
+	key := clusterstorage.DatabaseClaimKey("ns", "postgres", 5432, "camunda")
 	assert.Equal(t, pinned, key)
 	assert.Nil(t, MovedBackend(backendTarget("rdbms-storage"), key, pinned))
 
-	moved := server.DeepCopy()
-	moved.Spec.Host = "other-postgres"
-	key, failure = DatabaseBackend(storage, config, moved)
-	require.Nil(t, failure)
+	key = clusterstorage.DatabaseClaimKey("ns", "other-postgres", 5432, "camunda")
 	failure = MovedBackend(backendTarget("rdbms-storage"), key, pinned)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)

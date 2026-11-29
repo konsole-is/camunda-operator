@@ -27,9 +27,11 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -77,7 +79,7 @@ func (r *Reconciler) restoreDatabase(
 	}
 	// resolveDatabase read the chain again after resolve checked the backend,
 	// and the Job writes the database of this second read.
-	backend, failure := restore.DatabaseBackend(resolved.storage, database.config, database.server)
+	backend, failure := restore.ClaimKey(database.storage)
 	if failure == nil {
 		failure = restore.MovedBackend(resolved.cluster, backend, lrr.Status.Backend)
 	}
@@ -285,6 +287,8 @@ func (r *Reconciler) databaseJob(
 // databaseResolution is what the pg_restore Job renders from, beside the
 // facts that every phase resolves.
 type databaseResolution struct {
+	// storage is the chain that resolveDatabase read.
+	storage      *clusterstorage.Storage
 	config       *v1.DatabaseConfig
 	server       *v1.DatabaseServerConfig
 	credentials  v1.LocalCredentialsSecretRef
@@ -306,21 +310,25 @@ func (r *Reconciler) resolveDatabase(
 	ctx context.Context,
 	resolved *resolution,
 ) (*databaseResolution, *conditions.PreCheckFailure, error) {
-	if resolved.storage.Spec.RDBMS == nil {
+	storage, unresolved, err := clusterstorage.ResolveContract(
+		ctx, r.APIReader, clusterstorage.KindDatabase, resolved.storage.Key,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+	if unresolved != nil && unresolved.Cause == clusterstorage.CauseWrongKind {
 		return nil, logicalbackup.InvalidReference(
-			"SecondaryStorageConfig %s/%s no longer describes a relational backend",
-			resolved.storage.Namespace, resolved.storage.Name,
+			"SecondaryStorageConfig %s no longer describes a relational backend", resolved.storage.Key,
 		), nil
 	}
-
-	config, failure, err := r.databaseConfig(ctx, resolved.storage)
-	if err != nil || failure != nil {
-		return nil, failure, err
+	if unresolved != nil {
+		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
+	config := storage.Read.DatabaseConfig
+	server := storage.Read.DatabaseServerConfig
 
-	server, failure, err := r.databaseServer(ctx, config)
-	if err != nil || failure != nil {
-		return nil, failure, err
+	if failure := requireProbedServer(server); failure != nil {
+		return nil, failure, nil
 	}
 
 	bucket, failure, err := r.backupBucket(ctx, resolved.cluster.Namespace, resolved.backup.Bucket)
@@ -341,6 +349,7 @@ func (r *Reconciler) resolveDatabase(
 	}
 
 	return &databaseResolution{
+		storage:      storage,
 		config:       config,
 		server:       server,
 		credentials:  config.Spec.CredentialsSecretRef,
@@ -351,64 +360,23 @@ func (r *Reconciler) resolveDatabase(
 	}, nil, nil
 }
 
-// databaseConfig reads the DatabaseConfig that the storage contract names. It
-// asks for no backup user: a restore connects as the application role, which
-// every DatabaseConfig names.
-func (r *Reconciler) databaseConfig(
-	ctx context.Context,
-	storage *v1.SecondaryStorageConfig,
-) (*v1.DatabaseConfig, *conditions.PreCheckFailure, error) {
-	key := types.NamespacedName{
-		Namespace: storage.Namespace,
-		Name:      storage.Spec.RDBMS.DatabaseConfigRef,
-	}
-
-	var config v1.DatabaseConfig
-	if err := r.APIReader.Get(ctx, key, &config); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference("DatabaseConfig %s does not exist", key), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading DatabaseConfig %s: %w", key, err)
-	}
-
-	return &config, nil, nil
-}
-
-// databaseServer reads the DatabaseServerConfig of the database and requires
-// the major version that its controller probed. The Job runs client tools of
-// that major, and a guessed major risks a pg_restore that is older than the
-// server.
-func (r *Reconciler) databaseServer(
-	ctx context.Context,
-	config *v1.DatabaseConfig,
-) (*v1.DatabaseServerConfig, *conditions.PreCheckFailure, error) {
-	key := types.NamespacedName{Namespace: config.Namespace, Name: config.Spec.ServerRef}
-
-	var server v1.DatabaseServerConfig
-	if err := r.APIReader.Get(ctx, key, &server); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference(
-				"DatabaseServerConfig %s does not exist", key,
-			), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
-	}
-
+// requireProbedServer requires the major version that the controller of the
+// server probed. The Job runs client tools of that major, and a guessed major
+// risks a pg_restore that is older than the server.
+func requireProbedServer(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
 	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 	probed := server.Status.ServerVersion != "" && ready != nil &&
 		ready.Status == metav1.ConditionTrue && ready.ObservedGeneration == server.Generation
-	if !probed {
-		return nil, logicalbackup.InvalidReference(
-			"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
-				"publishes status.serverVersion once it reaches the server as declared, and the "+
-				"restore needs it to run matching client tools",
-			key,
-		), nil
+	if probed {
+		return nil
 	}
 
-	return &server, nil, nil
+	return logicalbackup.InvalidReference(
+		"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
+			"publishes status.serverVersion once it reaches the server as declared, and the "+
+			"restore needs it to run matching client tools",
+		client.ObjectKeyFromObject(server),
+	)
 }
 
 // backupBucket reads the ObjectStorageConfig that the backup wrote its dump

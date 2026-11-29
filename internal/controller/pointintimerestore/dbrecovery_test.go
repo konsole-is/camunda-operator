@@ -30,9 +30,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
@@ -201,7 +201,7 @@ func expectFailed(pitr *v1.PointInTimeRestore, reason string) string {
 
 // contractOf returns the contract of the database of the world.
 func contractOf(w *world) string {
-	return restore.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
+	return clusterstorage.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
 }
 
 // backendsHeldBy returns the backends of the writer Leases that name the
@@ -813,8 +813,9 @@ var _ = Describe("PointInTimeRestore database recovery", func() {
 		repointContract(w)
 		recovered := w.server.DeepCopy()
 		recovered.Spec.Host = recoveredHost
-		moved, failure := restore.DatabaseBackend(w.storage, w.dbConfig, recovered)
-		Expect(failure).NotTo(HaveOccurred())
+		moved := clusterstorage.DatabaseClaimKey(
+			w.storage.Namespace, recovered.Spec.Host, recovered.Spec.Port, w.dbConfig.Spec.DatabaseName,
+		)
 		Expect(writersSeenByAnotherCluster(moved, contractOf(w))).To(
 			Equal([]string{"PointInTimeRestore " + w.namespace + "/" + pitr.Name}),
 			"the restore holds the new endpoint whether or not it followed the move yet",

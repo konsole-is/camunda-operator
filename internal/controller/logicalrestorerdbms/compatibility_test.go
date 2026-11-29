@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // oneMinorNewer is the version one minor release after the version of the
@@ -33,13 +34,13 @@ const oneMinorNewer = "8.10.0"
 // it is about.
 func pair() compatibility {
 	return compatibility{
-		TargetStorageType: v1.SecondaryStorageTypeRDBMS,
-		BackupCluster:     "my-cluster",
-		TargetCluster:     "my-cluster",
-		BackupBucket:      "backups",
-		TargetBucket:      "backups",
-		BackupVersion:     "8.9.9",
-		TargetVersion:     "8.9.9",
+		TargetKind:    clusterstorage.KindDatabase,
+		BackupCluster: "my-cluster",
+		TargetCluster: "my-cluster",
+		BackupBucket:  "backups",
+		TargetBucket:  "backups",
+		BackupVersion: "8.9.9",
+		TargetVersion: "8.9.9",
 	}
 }
 
@@ -85,7 +86,7 @@ func TestCheck(t *testing.T) {
 			name: "the target stores its data in elasticsearch",
 			in: func() compatibility {
 				in := pair()
-				in.TargetStorageType = v1.SecondaryStorageTypeElasticsearch
+				in.TargetKind = clusterstorage.KindSearch
 
 				return in
 			}(),

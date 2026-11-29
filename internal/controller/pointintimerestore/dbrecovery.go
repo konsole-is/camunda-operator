@@ -24,13 +24,13 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 )
@@ -78,7 +78,7 @@ func (r *Reconciler) enterDatabaseRecovery(
 		if contract == nil {
 			return r.holdStarted(pitr, failure), nil
 		}
-		if _, err := r.followBackend(ctx, pitr, contract); err != nil {
+		if err := r.followBackend(ctx, pitr, contract); err != nil {
 			return restore.Outcome{}, err
 		}
 		if contract.Spec.PITR != nil && recoveryRequest(pitr).AnsweredBy(contract.Spec.PITR.LastRecovery) {
@@ -88,7 +88,7 @@ func (r *Reconciler) enterDatabaseRecovery(
 		return r.holdRecovering(pitr, failure), nil
 	}
 	// A cluster claims the endpoint that the contract names, Ready or not.
-	if _, err := r.followBackend(ctx, pitr, resolved.server); err != nil {
+	if err := r.followBackend(ctx, pitr, resolved.server); err != nil {
 		return restore.Outcome{}, err
 	}
 	// The brokers must stay down for the whole rollback.
@@ -190,7 +190,7 @@ func (r *Reconciler) holdForRollback(
 		return restore.Outcome{}, false, err
 	}
 	if contract != nil {
-		if _, err := r.followBackend(ctx, pitr, contract); err != nil {
+		if err := r.followBackend(ctx, pitr, contract); err != nil {
 			return restore.Outcome{}, false, err
 		}
 	}
@@ -334,15 +334,11 @@ func (r *Reconciler) recoveryAnswered(
 		return restore.Outcome{Wait: r.opts.PollInterval}, nil
 	}
 
-	failure, err := r.followBackend(ctx, pitr, contract)
-	if err != nil {
+	if err := r.followBackend(ctx, pitr, contract); err != nil {
 		return restore.Outcome{}, err
 	}
-	if failure != nil {
-		return r.holdRecovering(pitr, failure), nil
-	}
 	// Admission checked the endpoint before the rollback, not the one it moved to.
-	failure, err = r.backendFree(ctx, pitr, resolved, pitr.Status.Backend)
+	failure, err := r.backendFree(ctx, pitr, resolved, pitr.Status.Backend)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -353,7 +349,7 @@ func (r *Reconciler) recoveryAnswered(
 	// The pin is replaced, not compared. The rollback was asked for by this
 	// restore, so the server behind the contract is meant to be another one,
 	// and every later look is measured against this record instead.
-	pitr.Status.Storage = pinnedChain(resolved.storage, resolved.dbConfig, contract)
+	pitr.Status.Storage = pinnedChain(resolved.storage)
 	restore.Recovered(&pitr.Status.RestoreProgress)
 
 	pitr.Status.Phase = v1.PointInTimeRestoreValidatingDatabaseState
@@ -371,19 +367,16 @@ func (r *Reconciler) followBackend(
 	ctx context.Context,
 	pitr *v1.PointInTimeRestore,
 	contract *v1.DatabaseServerConfig,
-) (*conditions.PreCheckFailure, error) {
+) error {
 	pinned := pitr.Status.Storage
 	if pinned == nil {
-		return nil, nil
+		return nil
 	}
-	storage := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: pitr.Namespace, Name: pinned.SecondaryStorageConfig},
-		Spec:       v1.SecondaryStorageConfigSpec{Type: v1.SecondaryStorageTypeRDBMS},
-	}
-	dbConfig := &v1.DatabaseConfig{Spec: v1.DatabaseConfigSpec{DatabaseName: pinned.DatabaseName}}
-	backend, failure := restore.DatabaseBackend(storage, dbConfig, contract)
-	if failure != nil || backend == pitr.Status.Backend {
-		return failure, nil
+	backend := clusterstorage.DatabaseClaimKey(
+		pitr.Namespace, contract.Spec.Host, contract.Spec.Port, pinned.DatabaseName,
+	)
+	if backend == pitr.Status.Backend {
+		return nil
 	}
 
 	err := restore.RegisterWriter(
@@ -397,17 +390,17 @@ func (r *Reconciler) followBackend(
 		pitr.Status.TargetClusterUID,
 	)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// The new key is held before the old one goes, so the database is never
 	// free in between.
 	old := pitr.Status.Backend
 	pitr.Status.Backend = backend
 	if old == "" {
-		return nil, nil
+		return nil
 	}
 
-	return nil, restore.ReleaseWriter(ctx, r.Client, r.ClaimNamespace, old, pitr, pitr.Status.TargetClusterUID)
+	return restore.ReleaseWriter(ctx, r.Client, r.ClaimNamespace, old, pitr, pitr.Status.TargetClusterUID)
 }
 
 // askForRecovery writes the request on the contract, unless the contract

@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -536,7 +537,7 @@ var _ = Describe("LogicalRestoreRDBMS cluster claim", func() {
 		w := newWorld()
 		backup := createBackup(w)
 		lrr := createRestore(w, backup.Name)
-		contract := restorepkg.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
+		contract := clusterstorage.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
 		var backend string
 		Eventually(func(g Gomega) {
 			current := latest(g, lrr)

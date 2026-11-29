@@ -26,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
@@ -70,7 +71,7 @@ type resolution struct {
 	cluster *v1.CamundaCluster
 	backup  *backup
 	target  *restore.Target
-	storage *v1.SecondaryStorageConfig
+	storage *clusterstorage.Storage
 }
 
 // admit resolves the references of the restore and holds it in Pending until
@@ -189,14 +190,11 @@ func (r *Reconciler) admit(
 	if failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
-	backend, failure, err := restore.ResolveBackend(ctx, r.APIReader, storage)
-	if err != nil {
-		return restore.Outcome{}, err
-	}
+	backend, failure := restore.ClaimKey(storage)
 	if failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
-	failure, err = r.checkBackend(ctx, lrr, cluster, storage, backend.Key)
+	failure, err = r.checkBackend(ctx, lrr, cluster, storage, backend)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -212,16 +210,16 @@ func (r *Reconciler) admit(
 		r.Client,
 		r.APIReader,
 		r.opts.ClaimNamespace,
-		backend.Key,
-		backend.Contract,
+		backend,
+		storage.Contract(),
 		lrr,
 		lrr.Status.TargetClusterUID,
 	)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
-	lrr.Status.Backend = backend.Key
-	lrr.Status.Contract = backend.Contract
+	lrr.Status.Backend = backend
+	lrr.Status.Contract = storage.Contract()
 
 	r.start(lrr, cluster, source)
 
@@ -311,7 +309,7 @@ func (r *Reconciler) checkBackend(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 	cluster *v1.CamundaCluster,
-	storage *v1.SecondaryStorageConfig,
+	storage *clusterstorage.Storage,
 	pinned string,
 ) (*conditions.PreCheckFailure, error) {
 	return restore.CheckBackend(ctx, r.Client, r.APIReader, restore.BackendCheck{

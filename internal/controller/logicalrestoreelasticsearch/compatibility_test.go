@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // compatiblePair returns a pair that matches in every fact. Each case changes
@@ -30,15 +31,15 @@ import (
 // backup restores into the cluster it was taken from alone.
 func compatiblePair() compatibility {
 	return compatibility{
-		TargetStorageType: v1.SecondaryStorageTypeElasticsearch,
-		BackupCluster:     "my-cluster",
-		TargetCluster:     "my-cluster",
-		BackupPartitions:  3,
-		TargetPartitions:  3,
-		BackupBucket:      "backups",
-		TargetBucket:      "backups",
-		BackupVersion:     "8.9.9",
-		TargetVersion:     "8.9.9",
+		TargetKind:       clusterstorage.KindSearch,
+		BackupCluster:    "my-cluster",
+		TargetCluster:    "my-cluster",
+		BackupPartitions: 3,
+		TargetPartitions: 3,
+		BackupBucket:     "backups",
+		TargetBucket:     "backups",
+		BackupVersion:    "8.9.9",
+		TargetVersion:    "8.9.9",
 	}
 }
 
@@ -60,7 +61,7 @@ func TestCheck(t *testing.T) {
 			name: "a relational target",
 			in: func() compatibility {
 				in := compatiblePair()
-				in.TargetStorageType = v1.SecondaryStorageTypeRDBMS
+				in.TargetKind = clusterstorage.KindDatabase
 
 				return in
 			}(),

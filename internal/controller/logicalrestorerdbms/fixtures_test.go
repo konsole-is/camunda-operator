@@ -216,8 +216,7 @@ func (w *world) holdBackend(holder *v1.CamundaCluster) {
 	storage, failure, err := restorepkg.ResolveStorage(ctx, k8sClient, w.cluster)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(failure).NotTo(HaveOccurred())
-	key, failure, err := restorepkg.BackendOf(ctx, k8sClient, storage)
-	Expect(err).NotTo(HaveOccurred())
+	key, failure := restorepkg.ClaimKey(storage)
 	Expect(failure).NotTo(HaveOccurred())
 
 	lease := camundacluster.StorageClaimSchema().NewLease(claimNamespace, key, holder)
