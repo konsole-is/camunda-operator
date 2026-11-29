@@ -100,8 +100,9 @@ var _ = AfterSuite(func() {
 // applyWitness records two things for the claim named by the claim label of
 // an apply: for each apply of a PluginRequest, whether the claim had
 // status.resolvedPolicy at that moment, and for each apply of a
-// CamundaCluster, the downgrade annotation it carried, empty when it carried
-// none. It passes every call through.
+// CamundaCluster that the API server accepted, the downgrade annotation it
+// carried, empty when it carried none. A cluster apply is recorded after the
+// server wrote it. It passes every call through.
 type applyWitness struct {
 	mu               sync.Mutex
 	policyRecorded   map[types.NamespacedName][]bool
@@ -126,18 +127,23 @@ func (w *applyWitness) patch(
 		w.mu.Unlock()
 	}
 
-	if claimName := obj.GetLabels()[fleetv1alpha1.LabelClaim]; kind == "CamundaCluster" && claimName != "" {
-		key := types.NamespacedName{Namespace: obj.GetNamespace(), Name: claimName}
-
-		w.mu.Lock()
-		w.downgradeApplied[key] = append(
-			w.downgradeApplied[key],
-			obj.GetAnnotations()[clustercomponents.AllowVersionDowngradeAnnotation],
-		)
-		w.mu.Unlock()
+	claimName := obj.GetLabels()[fleetv1alpha1.LabelClaim]
+	if kind != "CamundaCluster" || claimName == "" {
+		return c.Patch(ctx, obj, patch, opts...)
 	}
 
-	return c.Patch(ctx, obj, patch, opts...)
+	// The patch reads the response into obj, so the annotation is read first.
+	key := types.NamespacedName{Namespace: obj.GetNamespace(), Name: claimName}
+	downgrade := obj.GetAnnotations()[clustercomponents.AllowVersionDowngradeAnnotation]
+	if err := c.Patch(ctx, obj, patch, opts...); err != nil {
+		return err
+	}
+
+	w.mu.Lock()
+	w.downgradeApplied[key] = append(w.downgradeApplied[key], downgrade)
+	w.mu.Unlock()
+
+	return nil
 }
 
 // recorded returns what the witness saw for the applies of the requests of
@@ -149,7 +155,7 @@ func (w *applyWitness) recorded(key types.NamespacedName) []bool {
 	return append([]bool(nil), w.policyRecorded[key]...)
 }
 
-// downgrades returns the downgrade annotation of each apply of the
+// downgrades returns the downgrade annotation of each accepted apply of the
 // CamundaCluster of the claim key, in order.
 func (w *applyWitness) downgrades(key types.NamespacedName) []string {
 	w.mu.Lock()
