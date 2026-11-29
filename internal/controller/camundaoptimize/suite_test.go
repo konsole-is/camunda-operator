@@ -32,7 +32,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/camundacluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/managementauthconfig"
-	"github.com/konsole-is/camunda-operator/internal/controller/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
@@ -72,7 +72,7 @@ var _ = BeforeSuite(func() {
 	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
 
 	// The cluster and contract controllers are registered too: the Secret and
-	// storage watches of this controller list clusters, bindings, platform
+	// storage watches of this controller list clusters, SearchConfigs, platform
 	// configs, and Management Identity contracts through the indexes that
 	// those controllers own.
 	env = envtest.Start(func(mgr ctrl.Manager) error {
@@ -94,7 +94,7 @@ var _ = BeforeSuite(func() {
 		}).SetupWithManager(mgr); err != nil {
 			return err
 		}
-		if err := (&secondarystorageconfig.SecondaryStorageConfigReconciler{
+		if err := (&searchconfig.SearchConfigReconciler{
 			Client:    mgr.GetClient(),
 			APIReader: mgr.GetAPIReader(),
 			Scheme:    mgr.GetScheme(),

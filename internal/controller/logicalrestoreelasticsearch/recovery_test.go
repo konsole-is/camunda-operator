@@ -208,10 +208,10 @@ func repointStorage(w *world) {
 	Expect(k8sClient.Create(ctx, ca)).To(Succeed())
 
 	Eventually(func(g Gomega) {
-		var storage v1.SecondaryStorageConfig
+		var storage v1.SearchConfig
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.storage), &storage)).To(Succeed())
-		storage.Spec.Elasticsearch.Endpoint = other.URL()
-		storage.Spec.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"}
+		storage.Spec.Endpoint = other.URL()
+		storage.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"}
 		g.Expect(k8sClient.Update(ctx, &storage)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }

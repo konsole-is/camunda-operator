@@ -246,9 +246,9 @@ func (r *Reconciler) zeebeRunsDestination(
 		return "", &conditions.PreCheckFailure{
 			Reason: v1.ReasonProgressing,
 			Message: fmt.Sprintf(
-				"Zeebe of CamundaCluster %s/%s runs the Elasticsearch endpoint %q, but SecondaryStorageConfig "+
+				"Zeebe of CamundaCluster %s/%s runs the Elasticsearch endpoint %q, but %s "+
 					"%s declares %q; the backup waits until Zeebe runs the endpoint that it backs up",
-				res.Cluster.Namespace, res.Cluster.Name, running, storage.Key.Name, declared,
+				res.Cluster.Namespace, res.Cluster.Name, running, storage.ObjectKind(), storage.Key.Name, declared,
 			),
 		}, nil
 	}
@@ -277,9 +277,9 @@ func runsSnapshotRepository(
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonProgressing,
 		Message: fmt.Sprintf(
-			"SecondaryStorageConfig %s declares the snapshot repository %q, but CamundaCluster %s/%s "+
+			"%s %s declares the snapshot repository %q, but CamundaCluster %s/%s "+
 				"publishes %q and Zeebe runs %q; the backup waits until both use the declared repository",
-			storage.Key.Name, declared, cluster.Namespace, cluster.Name, published, running,
+			storage.ObjectKind(), storage.Key.Name, declared, cluster.Namespace, cluster.Name, published, running,
 		),
 	}
 }
@@ -498,9 +498,9 @@ func (r *Reconciler) backfillStorageSizes(
 }
 
 // resolveStorage resolves the search contract that the cluster names. An
-// unset reference or a contract that is gone wraps errNoStorage. A contract
-// of another kind, or with no elasticsearch block, comes back with no Search.
-// Any other error is a transient read.
+// unset reference or a contract that is gone wraps errNoStorage. A
+// DatabaseConfig comes back with no Search. Any other error is a transient
+// read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,

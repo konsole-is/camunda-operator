@@ -5977,16 +5977,34 @@ spec:
                     pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                     type: string
                 type: object
-              storageRef:
+              storage:
                 description: |-
-                  StorageRef names the SecondaryStorageConfig, in the namespace of this
-                  cluster, that describes the secondary storage backend. Required on a
+                  Storage names the storage contract of this cluster: a DatabaseConfig
+                  or a SearchConfig, in the namespace of this cluster. Required on a
                   CamundaCluster, forbidden in a preset. One backend serves one
                   CamundaCluster. Two contracts that name one address are one backend. If
                   another cluster already holds the backend, the operator suspends this
                   cluster with Ready reason StorageAlreadyAttached. The suspension stays
                   until the other cluster moves to another backend or is deleted.
-                type: string
+                properties:
+                  database:
+                    description: |-
+                      Database names a DatabaseConfig in the namespace of the cluster. The
+                      cluster stores its secondary data in that relational database.
+                    maxLength: 253
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                  search:
+                    description: |-
+                      Search names a SearchConfig in the namespace of the cluster. The
+                      cluster stores its secondary data in that search engine.
+                    maxLength: 253
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                type: object
+                x-kubernetes-validations:
+                - message: spec.storage must name exactly one of database and search
+                  rule: has(self.database) != has(self.search)
               suspend:
                 description: |-
                   Suspend scales every workload to zero and keeps the data. Defaults to
@@ -7912,8 +7930,8 @@ spec:
                 type: object
             type: object
             x-kubernetes-validations:
-            - message: spec.storageRef is required
-              rule: has(self.storageRef) && self.storageRef != ''
+            - message: spec.storage is required
+              rule: has(self.storage)
             - message: spec.platformConfigRef is required
               rule: has(self.platformConfigRef) && self.platformConfigRef != ''
             - message: zeebe.partitions cannot be decreased or removed once set

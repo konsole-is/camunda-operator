@@ -180,7 +180,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 
 		cluster := eventuallyCluster(claim)
 		Expect(cluster.Spec.ExternalURL).To(Equal(accessURL))
-		Expect(cluster.Spec.StorageRef).To(Equal(existingStorageName))
+		Expect(cluster.Spec.Storage).To(Equal(&v1.ClusterStorage{Search: existingStorageName}))
 		Expect(cluster.Spec.Zeebe.StorageClassName).To(HaveValue(Equal(encryptedClass)))
 		Expect(cluster.Spec.Zeebe.Partitions).To(HaveValue(Equal(int32(3))))
 		Expect(cluster.Spec.PresetRef).To(Equal(presetName))
@@ -339,7 +339,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 			ready := meta.FindStatusCondition(latest(g, claim).Status.Conditions, fleetv1alpha1.ConditionClusterReady)
 			g.Expect(ready).NotTo(BeNil())
 			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
-			g.Expect(ready.Message).To(ContainSubstring("spec.storageRef is required"))
+			g.Expect(ready.Message).To(ContainSubstring("spec.storage is required"))
 		}, timeout, interval).Should(Succeed())
 	})
 
@@ -352,7 +352,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 				Namespace:       claim.Namespace,
 				OwnerReferences: []metav1.OwnerReference{controllerReference(owner)},
 			},
-			Spec: v1.CamundaClusterSpec{PresetRef: "other", PlatformConfigRef: "other", StorageRef: "other"},
+			Spec: v1.CamundaClusterSpec{PresetRef: "other", PlatformConfigRef: "other", Storage: &v1.ClusterStorage{Search: "other"}},
 		}
 		create(foreign)
 		create(claim)

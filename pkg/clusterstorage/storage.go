@@ -89,9 +89,8 @@ type Ref struct {
 	Object client.Object
 }
 
-// ObjectKind returns the API kind of the contract, such as
-// "SecondaryStorageConfig", or "storage contract" for a Ref that holds no
-// object.
+// ObjectKind returns the API kind of the contract, "SearchConfig" or
+// "DatabaseConfig", or "storage contract" for a Ref that holds no object.
 func (r Ref) ObjectKind() string {
 	if r.Object == nil {
 		return "storage contract"
@@ -132,7 +131,8 @@ type Database struct {
 	Credentials v1.LocalCredentialsSecretRef
 }
 
-// Objects are the chain behind a database contract, as the read returned it.
+// Objects are the DatabaseConfig of a database contract and the
+// DatabaseServerConfig behind it, as the read returned them.
 type Objects struct {
 	DatabaseConfig       *v1.DatabaseConfig
 	DatabaseServerConfig *v1.DatabaseServerConfig
@@ -142,11 +142,11 @@ type Objects struct {
 type Storage struct {
 	Ref
 	// Search is set for KindSearch.
-	Search *v1.ElasticsearchStorage
+	Search *v1.SearchConfigSpec
 	// Database is set for KindDatabase.
 	Database *Database
-	// Read is the chain behind a database contract, for the fields that
-	// Database leaves out.
+	// Read is the database contract and the chain behind it, for the fields
+	// that Database leaves out.
 	Read Objects
 }
 
@@ -157,7 +157,7 @@ func (s Storage) ReadObjects() []client.Object {
 	if s.Object != nil {
 		all = append(all, s.Object)
 	}
-	if s.Read.DatabaseConfig != nil {
+	if s.Read.DatabaseConfig != nil && client.Object(s.Read.DatabaseConfig) != s.Object {
 		all = append(all, s.Read.DatabaseConfig)
 	}
 	if s.Read.DatabaseServerConfig != nil {

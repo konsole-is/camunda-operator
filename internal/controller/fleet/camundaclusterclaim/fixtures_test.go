@@ -247,7 +247,7 @@ func elasticsearchSelection(preset string) fleetv1alpha1.PluginSelection {
 
 // newClaim returns a claim orders in namespace that names the suite preset,
 // release, and platform config, and selects existing-secondary-storage
-// before selections, so that its cluster has spec.storageRef.
+// before selections, so that its cluster has spec.storage.
 func newClaim(namespace string, selections ...fleetv1alpha1.PluginSelection) *fleetv1alpha1.CamundaClusterClaim {
 	return &fleetv1alpha1.CamundaClusterClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: namespace},

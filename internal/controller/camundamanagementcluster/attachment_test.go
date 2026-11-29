@@ -445,7 +445,7 @@ func createOrchestrationClusterOn(
 		},
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.4",
-			StorageRef:        "storage",
+			Storage:           &v1.ClusterStorage{Search: "storage"},
 			PlatformConfigRef: platformRef,
 			ExtraEnv:          append([]corev1.EnvVar{userEnv}, extraEnv...),
 		},
@@ -505,7 +505,7 @@ func readyCluster(name, namespace, platformRef string) *v1.CamundaCluster {
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace, UID: types.UID(name)},
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.4",
-			StorageRef:        "storage",
+			Storage:           &v1.ClusterStorage{Search: "storage"},
 			PlatformConfigRef: platformRef,
 		},
 		Status: v1.CamundaClusterStatus{Gateway: &v1.GatewayBinding{

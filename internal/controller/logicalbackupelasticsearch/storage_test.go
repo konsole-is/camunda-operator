@@ -33,12 +33,12 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// storageWorld is cluster apps/orders on the search contract that storageRef
-// names, a backup of it pinned to the search contract apps/orders-search, and
-// the contracts given.
+// storageWorld is cluster apps/orders on the storage that storage names, a
+// backup of it pinned to the SearchConfig apps/orders-search, and the
+// contracts given.
 func storageWorld(
 	t *testing.T,
-	storageRef string,
+	storage *v1.ClusterStorage,
 	contracts ...client.Object,
 ) (*Reconciler, *countingReader, *v1.CamundaCluster, *v1.LogicalBackupElasticsearch) {
 	t.Helper()
@@ -49,7 +49,7 @@ func storageWorld(
 
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
-		Spec:       v1.CamundaClusterSpec{StorageRef: storageRef},
+		Spec:       v1.CamundaClusterSpec{Storage: storage},
 		Status: v1.CamundaClusterStatus{
 			Management: &v1.ManagementBinding{BackupRepository: "orders-backups"},
 		},
@@ -71,52 +71,67 @@ func storageWorld(
 	return &Reconciler{Client: c, APIReader: reader, EventRecorder: events.NewFakeRecorder(16)}, reader, cluster, backup
 }
 
-func searchContract(name string) *v1.SecondaryStorageConfig {
-	return &v1.SecondaryStorageConfig{
+// onSearch is the storage field that names the SearchConfig apps/<name>.
+func onSearch(name string) *v1.ClusterStorage {
+	return &v1.ClusterStorage{Search: name}
+}
+
+// searchConfig is the SearchConfig apps/<name> at the endpoint that the backup
+// of storageWorld pins.
+func searchConfig(name string) *v1.SearchConfig {
+	return searchConfigAt(name, "https://orders-es-http.apps.svc:9200")
+}
+
+func searchConfigAt(name, endpoint string) *v1.SearchConfig {
+	return &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: name},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:          v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://orders-es-http.apps.svc:9200"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: endpoint,
 		},
 	}
 }
 
-// databaseContract is apps/orders-search after an edit that made it a
-// relational contract.
-func databaseContract() *v1.SecondaryStorageConfig {
-	return &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
-		},
+// databaseConfig is the DatabaseConfig apps/orders-db.
+func databaseConfig() *v1.DatabaseConfig {
+	return &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-db"},
+		Spec:       v1.DatabaseConfigSpec{ServerRef: "orders-pg", DatabaseName: "camunda"},
 	}
 }
 
 // A running step fails on a destination that moved, and the failure says how
-// it moved: to another contract, or to a contract that an edit made
-// relational.
+// it moved: to another contract, or to another endpoint of the pinned one.
 func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 	cases := map[string]struct {
-		storageRef string
-		contracts  []client.Object
-		reason     string
+		storage   *v1.ClusterStorage
+		contracts []client.Object
+		reason    string
+		reads     map[string]int
 	}{
-		"the contract now describes a relational database": {
-			storageRef: "orders-search",
-			contracts:  []client.Object{databaseContract()},
-			reason:     `the Elasticsearch endpoint of "orders-search" changed from "https://orders-es-http.apps.svc:9200" mid-run`,
+		"the SearchConfig points at another endpoint": {
+			storage:   onSearch("orders-search"),
+			contracts: []client.Object{searchConfigAt("orders-search", "https://other-es-http.apps.svc:9200")},
+			reason:    `the Elasticsearch endpoint of "orders-search" changed from "https://orders-es-http.apps.svc:9200" mid-run`,
+			reads:     map[string]int{"SearchConfig": 1},
 		},
-		"the cluster names another contract": {
-			storageRef: "other-search",
-			contracts:  []client.Object{searchContract("other-search")},
-			reason:     `the storage contract of the cluster changed from "orders-search" to "other-search" mid-run`,
+		"the cluster names another SearchConfig": {
+			storage:   onSearch("other-search"),
+			contracts: []client.Object{searchConfig("other-search")},
+			reason:    `the storage contract of the cluster changed from "orders-search" to "other-search" mid-run`,
+			reads:     map[string]int{"SearchConfig": 1},
+		},
+		"the cluster moved to a relational database": {
+			storage:   &v1.ClusterStorage{Database: "orders-db"},
+			contracts: []client.Object{databaseConfig()},
+			reason:    `the storage contract of the cluster changed from "orders-search" to "orders-db" mid-run`,
+			reads:     map[string]int{"DatabaseConfig": 1},
 		},
 	}
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			r, reader, cluster, backup := storageWorld(t, tc.storageRef, tc.contracts...)
+			r, reader, cluster, backup := storageWorld(t, tc.storage, tc.contracts...)
 			part := &v1.BackupPart{}
 
 			storage, _, err := r.destination(context.Background(), backup, cluster, "SnapshotRecords", part)
@@ -125,26 +140,28 @@ func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 			assert.Nil(t, storage)
 			assert.Equal(t, v1.BackupPartFailed, part.State)
 			assert.Contains(t, part.FailureReason, tc.reason)
-			assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+			assert.Equal(t, tc.reads, reader.gets)
 		})
 	}
 }
 
-// The sweep of a deleted cluster does not delete through a pinned contract
-// that an edit made relational, and says so.
-func TestSweepPinnedSnapshotsRefusesAPinnedContractOfAnotherKind(t *testing.T) {
-	r, reader, _, backup := storageWorld(t, "orders-search", databaseContract())
+// The sweep of a deleted cluster does not delete through a pinned
+// SearchConfig that now points at another endpoint, and says so.
+func TestSweepPinnedSnapshotsRefusesAPinnedSearchConfigThatMoved(t *testing.T) {
+	r, reader, _, backup := storageWorld(
+		t, onSearch("orders-search"), searchConfigAt("orders-search", "https://other-es-http.apps.svc:9200"),
+	)
 
 	err := r.sweepPinnedSnapshots(context.Background(), backup)
 
 	assert.ErrorContains(t, err, `the Elasticsearch endpoint of "orders-search" changed from`)
-	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+	assert.Equal(t, map[string]int{"SearchConfig": 1}, reader.gets)
 }
 
-// A backup that never started deletes nothing, so a contract with no
-// elasticsearch block releases its finalizer, with the reason in the event.
-func TestFinalizerReleasesAnUnpinnedBackupOnAContractWithNoElasticsearchBlock(t *testing.T) {
-	r, reader, cluster, backup := storageWorld(t, "orders-search", databaseContract())
+// A backup that never started deletes nothing, so a cluster on a relational
+// database releases its finalizer, with the reason in the event.
+func TestFinalizerReleasesAnUnpinnedBackupOfAClusterOnADatabase(t *testing.T) {
+	r, reader, cluster, backup := storageWorld(t, &v1.ClusterStorage{Database: "orders-db"}, databaseConfig())
 	backup.Status.Storage = nil
 	recorder := r.EventRecorder.(*events.FakeRecorder)
 
@@ -154,29 +171,29 @@ func TestFinalizerReleasesAnUnpinnedBackupOnAContractWithNoElasticsearchBlock(t 
 	assert.Nil(t, es)
 	assert.True(t, released)
 	require.Len(t, recorder.Events, 1)
-	assert.Contains(t, <-recorder.Events, "SecondaryStorageConfig apps/orders-search has no elasticsearch block")
-	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+	assert.Contains(t, <-recorder.Events, "DatabaseConfig apps/orders-db is not a search contract")
+	assert.Equal(t, map[string]int{"DatabaseConfig": 1}, reader.gets)
 }
 
 // The storage of a running step and the pinned storage of the finalizer each
-// read the search contract once.
-func TestStorageReadsTheSearchContractOnce(t *testing.T) {
-	r, reader, cluster, backup := storageWorld(t, "orders-search", searchContract("orders-search"))
+// read the SearchConfig once.
+func TestStorageReadsTheSearchConfigOnce(t *testing.T) {
+	r, reader, cluster, backup := storageWorld(t, onSearch("orders-search"), searchConfig("orders-search"))
 
 	_, err := r.resolveStorage(context.Background(), cluster)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+	assert.Equal(t, map[string]int{"SearchConfig": 1}, reader.gets)
 
 	reader.gets = nil
 	_, err = r.resolvePinned(context.Background(), backup)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+	assert.Equal(t, map[string]int{"SearchConfig": 1}, reader.gets)
 }
 
-// The finalizer of a started backup and a running step see one value for a
-// contract with no elasticsearch block.
-func TestResolvePinnedMatchesResolveStorageForAContractWithNoElasticsearchBlock(t *testing.T) {
-	r, _, cluster, backup := storageWorld(t, "orders-search", databaseContract())
+// The finalizer of a started backup and a running step see one value for the
+// SearchConfig that both name.
+func TestResolvePinnedMatchesResolveStorage(t *testing.T) {
+	r, _, cluster, backup := storageWorld(t, onSearch("orders-search"), searchConfig("orders-search"))
 
 	fromCluster, err := r.resolveStorage(context.Background(), cluster)
 	require.NoError(t, err)
@@ -184,7 +201,8 @@ func TestResolvePinnedMatchesResolveStorageForAContractWithNoElasticsearchBlock(
 	require.NoError(t, err)
 
 	assert.Equal(t, fromCluster, fromPin)
-	assert.Nil(t, fromPin.Search)
+	require.NotNil(t, fromPin.Search)
+	assert.Equal(t, "https://orders-es-http.apps.svc:9200", fromPin.Search.Endpoint)
 }
 
 // countingReader counts the Gets that pass through it, by the Go type name of

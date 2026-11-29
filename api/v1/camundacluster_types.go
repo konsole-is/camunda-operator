@@ -403,10 +403,28 @@ type ClusterMonitoringSpec struct {
 	ServiceMonitor *ServiceMonitorSpec `json:"serviceMonitor,omitempty"`
 }
 
+// ClusterStorage names the storage contract of a cluster. Set exactly one
+// of database and search.
+// +kubebuilder:validation:XValidation:rule="has(self.database) != has(self.search)",message="spec.storage must name exactly one of database and search"
+type ClusterStorage struct {
+	// Database names a DatabaseConfig in the namespace of the cluster. The
+	// cluster stores its secondary data in that relational database.
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	// +kubebuilder:validation:MaxLength=253
+	// +optional
+	Database string `json:"database,omitempty"`
+	// Search names a SearchConfig in the namespace of the cluster. The
+	// cluster stores its secondary data in that search engine.
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	// +kubebuilder:validation:MaxLength=253
+	// +optional
+	Search string `json:"search,omitempty"`
+}
+
 // CamundaClusterSpec defines the desired state of CamundaCluster.
 //
 // A CamundaClusterPreset uses the same type as its baseline. For this
-// reason, the schema marks storageRef and platformConfigRef as optional, and
+// reason, the schema marks storage and platformConfigRef as optional, and
 // the CamundaCluster requires them. A preset refuses the fields that belong
 // to one cluster only.
 type CamundaClusterSpec struct {
@@ -525,15 +543,15 @@ type CamundaClusterSpec struct {
 	// with no merge.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
-	// StorageRef names the SecondaryStorageConfig, in the namespace of this
-	// cluster, that describes the secondary storage backend. Required on a
+	// Storage names the storage contract of this cluster: a DatabaseConfig
+	// or a SearchConfig, in the namespace of this cluster. Required on a
 	// CamundaCluster, forbidden in a preset. One backend serves one
 	// CamundaCluster. Two contracts that name one address are one backend. If
 	// another cluster already holds the backend, the operator suspends this
 	// cluster with Ready reason StorageAlreadyAttached. The suspension stays
 	// until the other cluster moves to another backend or is deleted.
 	// +optional
-	StorageRef string `json:"storageRef,omitempty"`
+	Storage *ClusterStorage `json:"storage,omitempty"`
 	// IndexReplicas is the replica count of each index that the cluster
 	// creates in an Elasticsearch secondary storage. When it is not set, the
 	// nodeCount of the storage contract gives the count: 0 on one node, 1 on
@@ -673,7 +691,7 @@ type CamundaCluster struct {
 	metav1.ObjectMeta `json:"metadata,omitzero"`
 
 	// spec defines the desired state of CamundaCluster
-	// +kubebuilder:validation:XValidation:rule="has(self.storageRef) && self.storageRef != ''",message="spec.storageRef is required"
+	// +kubebuilder:validation:XValidation:rule="has(self.storage)",message="spec.storage is required"
 	// +kubebuilder:validation:XValidation:rule="has(self.platformConfigRef) && self.platformConfigRef != ''",message="spec.platformConfigRef is required"
 	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.zeebe) || !has(oldSelf.zeebe.partitions) || (has(self.zeebe) && has(self.zeebe.partitions) && self.zeebe.partitions >= oldSelf.zeebe.partitions)",message="zeebe.partitions cannot be decreased or removed once set"
 	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.zeebe) || !has(oldSelf.zeebe.storageClassName) || (has(self.zeebe) && has(self.zeebe.storageClassName) && self.zeebe.storageClassName == oldSelf.zeebe.storageClassName)",message="zeebe.storageClassName is immutable"

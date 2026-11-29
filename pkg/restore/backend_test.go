@@ -37,33 +37,28 @@ import (
 
 const backendClaimNamespace = "camunda-system"
 
-// backendTarget is a target on the Elasticsearch contract "storage" and the
-// relational contract "rdbms-storage" of namespace ns.
-func backendTarget(storageRef string) *v1.CamundaCluster {
+// backendTarget is a target on storage in namespace ns.
+func backendTarget(storage *v1.ClusterStorage) *v1.CamundaCluster {
 	return &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "target", Namespace: "ns", UID: "uid-target"},
-		Spec:       v1.CamundaClusterSpec{StorageRef: storageRef},
+		Spec:       v1.CamundaClusterSpec{Storage: storage},
 	}
 }
 
-// backendObjects are the storage chains of backendTarget: one Elasticsearch
-// contract, and one relational contract with its DatabaseConfig and
-// DatabaseServerConfig.
+// The storage of backendTarget: the SearchConfig "storage", or the
+// DatabaseConfig "db".
+var (
+	onSearch   = &v1.ClusterStorage{Search: "storage"}
+	onDatabase = &v1.ClusterStorage{Database: "db"}
+)
+
+// backendObjects are the storage chains of backendTarget: one SearchConfig,
+// and one DatabaseConfig with its DatabaseServerConfig.
 func backendObjects() []client.Object {
 	return []client.Object{
-		&v1.SecondaryStorageConfig{
+		&v1.SearchConfig{
 			ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "ns"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es:9200"},
-			},
-		},
-		&v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: "rdbms-storage", Namespace: "ns"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "db"},
-			},
+			Spec:       v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: "https://es:9200"},
 		},
 		&v1.DatabaseConfig{
 			ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: "ns"},
@@ -117,7 +112,7 @@ func resolveBackend(t *testing.T, c client.Client, cluster *v1.CamundaCluster) s
 }
 
 func TestCheckBackend(t *testing.T) {
-	target := backendTarget("storage")
+	target := backendTarget(onSearch)
 	const key = "elasticsearch|https://es.ns.svc:9200"
 	claim := clustercomponents.StorageClaimSchema().LeaseName(key)
 	other := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "apps", UID: "uid-other"}}
@@ -218,14 +213,14 @@ func TestCheckBackend(t *testing.T) {
 func TestDatabaseClaimKeyIsTheKeyThatTheRestorePins(t *testing.T) {
 	c := backendClient(t, backendObjects()...)
 
-	pinned := resolveBackend(t, c, backendTarget("rdbms-storage"))
+	pinned := resolveBackend(t, c, backendTarget(onDatabase))
 
 	key := clusterstorage.DatabaseClaimKey("ns", "postgres", 5432, "camunda")
 	assert.Equal(t, pinned, key)
-	assert.Nil(t, MovedBackend(backendTarget("rdbms-storage"), key, pinned))
+	assert.Nil(t, MovedBackend(backendTarget(onDatabase), key, pinned))
 
 	key = clusterstorage.DatabaseClaimKey("ns", "other-postgres", 5432, "camunda")
-	failure := MovedBackend(backendTarget("rdbms-storage"), key, pinned)
+	failure := MovedBackend(backendTarget(onDatabase), key, pinned)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 }
@@ -233,9 +228,9 @@ func TestDatabaseClaimKeyIsTheKeyThatTheRestorePins(t *testing.T) {
 // A restore whose target resolves to another backend than the one that it
 // pinned names both, so a user can tell which move stopped it.
 func TestMovedBackendNamesBothBackends(t *testing.T) {
-	pinned := resolveBackend(t, backendClient(t, backendObjects()...), backendTarget("storage"))
+	pinned := resolveBackend(t, backendClient(t, backendObjects()...), backendTarget(onSearch))
 
-	failure := MovedBackend(backendTarget("storage"), "elasticsearch|https://old.ns.svc:9200", pinned)
+	failure := MovedBackend(backendTarget(onSearch), "elasticsearch|https://old.ns.svc:9200", pinned)
 
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)

@@ -40,16 +40,13 @@ func TestResolveStaysHealthyOnABrokenDatabaseChain(t *testing.T) {
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
 		Spec: v1.CamundaClusterSpec{
-			StorageRef:       "orders-storage",
+			Storage:          &v1.ClusterStorage{Database: "orders-db"},
 			BackupStorageRef: "orders-bucket",
 		},
 	}
-	contract := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-storage"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "missing-db"},
-		},
+	contract := &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-db"},
+		Spec:       v1.DatabaseConfigSpec{ServerRef: "missing-pg", DatabaseName: "camunda"},
 	}
 	schedule := &v1.BackupSchedule{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},

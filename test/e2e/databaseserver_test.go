@@ -106,7 +106,7 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 				SecondaryStorageConfig: dsStorageConfig,
 			},
 		}
-		cluster = newCluster(dsNamespace, dsPlatform, dsStorageConfig, backupStorage, false)
+		cluster = newCluster(dsNamespace, dsPlatform, &v1.ClusterStorage{Database: dsDatabase}, backupStorage, false)
 	)
 
 	BeforeAll(func() {

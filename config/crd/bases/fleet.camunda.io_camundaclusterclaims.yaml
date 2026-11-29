@@ -2085,14 +2085,14 @@ spec:
                   CamundaCluster spec, and it merges over the preset and the release.
 
                   The API server refuses these fields here. suspend: false and an empty
-                  presetRef, releaseRef, storageRef, or backupStorageRef count as unset.
+                  presetRef, releaseRef, or backupStorageRef count as unset.
                     - presetRef, releaseRef, platformConfigRef, and suspend: the claim
                       has its own fields for them.
                     - version and connectors.version: the release sets them. Use
                       allowVersionDowngrade for a downgrade.
                     - serviceAccount.name and connectors.serviceAccount.name: the claim
                       controller sets them.
-                    - storageRef and backupStorageRef: the secondary-storage and
+                    - storage and backupStorageRef: the secondary-storage and
                       backup-storage sections fill them.
 
                   A selected section fills these fields. The claim controller refuses a
@@ -8061,16 +8061,35 @@ spec:
                         pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                         type: string
                     type: object
-                  storageRef:
+                  storage:
                     description: |-
-                      StorageRef names the SecondaryStorageConfig, in the namespace of this
-                      cluster, that describes the secondary storage backend. Required on a
+                      Storage names the storage contract of this cluster: a DatabaseConfig
+                      or a SearchConfig, in the namespace of this cluster. Required on a
                       CamundaCluster, forbidden in a preset. One backend serves one
                       CamundaCluster. Two contracts that name one address are one backend. If
                       another cluster already holds the backend, the operator suspends this
                       cluster with Ready reason StorageAlreadyAttached. The suspension stays
                       until the other cluster moves to another backend or is deleted.
-                    type: string
+                    properties:
+                      database:
+                        description: |-
+                          Database names a DatabaseConfig in the namespace of the cluster. The
+                          cluster stores its secondary data in that relational database.
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                      search:
+                        description: |-
+                          Search names a SearchConfig in the namespace of the cluster. The
+                          cluster stores its secondary data in that search engine.
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: spec.storage must name exactly one of database and
+                        search
+                      rule: has(self.database) != has(self.search)
                   suspend:
                     description: |-
                       Suspend scales every workload to zero and keeps the data. Defaults to
@@ -10012,7 +10031,7 @@ spec:
                 x-kubernetes-validations:
                 - message: 'spec.cluster must not set presetRef, releaseRef, platformConfigRef,
                     suspend, version, connectors.version, serviceAccount.name, connectors.serviceAccount.name,
-                    storageRef, or backupStorageRef: the claim, its release, the claim
+                    storage, or backupStorageRef: the claim, its release, the claim
                     controller, or a selected section sets them'
                   rule: (!has(self.presetRef) || self.presetRef == '') && (!has(self.releaseRef)
                     || self.releaseRef == '') && (!has(self.platformConfigRef) ||
@@ -10022,9 +10041,8 @@ spec:
                     '') && (!has(self.serviceAccount) || !has(self.serviceAccount.name)
                     || self.serviceAccount.name == '') && (!has(self.connectors) ||
                     !has(self.connectors.serviceAccount) || !has(self.connectors.serviceAccount.name)
-                    || self.connectors.serviceAccount.name == '') && (!has(self.storageRef)
-                    || self.storageRef == '') && (!has(self.backupStorageRef) || self.backupStorageRef
-                    == '')
+                    || self.connectors.serviceAccount.name == '') && !has(self.storage)
+                    && (!has(self.backupStorageRef) || self.backupStorageRef == '')
               deletionPolicy:
                 description: |-
                   DeletionPolicy says what happens to the resources of the plugin

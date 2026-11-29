@@ -34,9 +34,17 @@ import (
 
 // A schedule reads the contract that its cluster names and nothing behind it.
 func TestResolveReadsOnlyTheNamedContract(t *testing.T) {
-	for _, storageRef := range []string{"orders-search", "orders-storage"} {
-		t.Run(storageRef, func(t *testing.T) {
-			reader := storageReader(t, clusterOn(storageRef))
+	cases := map[string]struct {
+		storage *v1.ClusterStorage
+		gets    map[string]int
+	}{
+		"a search engine": {storage: &v1.ClusterStorage{Search: "orders-search"}, gets: searchReads},
+		"a database":      {storage: &v1.ClusterStorage{Database: "orders-db"}, gets: databaseReads},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			reader := storageReader(t, clusterOn(tc.storage))
 			r := &BackupScheduleReconciler{APIReader: reader}
 			schedule := &v1.BackupSchedule{
 				ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},
@@ -47,33 +55,24 @@ func TestResolveReadsOnlyTheNamedContract(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Nil(t, failure)
-			assert.Equal(t, searchReads, reader.gets)
+			assert.Equal(t, tc.gets, reader.gets)
 		})
 	}
 }
 
-// storageObjects are the storage contracts of namespace apps: the search
-// contract orders-search, and the database contract orders-storage with its
-// DatabaseConfig orders-db and its DatabaseServerConfig orders-pg.
+// storageObjects are the storage contracts of namespace apps: the
+// SearchConfig orders-search, and the DatabaseConfig orders-db with its
+// DatabaseServerConfig orders-pg.
 func storageObjects() []client.Object {
 	credentials := v1.LocalCredentialsSecretRef{Name: "orders-user", UsernameKey: "username", PasswordKey: "password"}
 
 	return []client.Object{
-		&v1.SecondaryStorageConfig{
+		&v1.SearchConfig{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type: v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{
-					Endpoint:             "https://orders-es-http.apps.svc:9200",
-					CredentialsSecretRef: credentials,
-				},
-			},
-		},
-		&v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-storage"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
+			Spec: v1.SearchConfigSpec{
+				Engine:               v1.SearchEngineElasticsearch,
+				Endpoint:             "https://orders-es-http.apps.svc:9200",
+				CredentialsSecretRef: credentials,
 			},
 		},
 		&v1.DatabaseConfig{
@@ -116,7 +115,7 @@ func (r *countingReader) Get(
 	opts ...client.GetOption,
 ) error {
 	switch obj.(type) {
-	case *v1.SecondaryStorageConfig, *v1.DatabaseConfig, *v1.DatabaseServerConfig:
+	case *v1.SearchConfig, *v1.DatabaseConfig, *v1.DatabaseServerConfig:
 		if r.gets == nil {
 			r.gets = map[string]int{}
 		}
@@ -126,19 +125,20 @@ func (r *countingReader) Get(
 	return r.Reader.Get(ctx, key, obj, opts...)
 }
 
-// clusterOn is the CamundaCluster apps/orders on the contract storageRef.
-func clusterOn(storageRef string) *v1.CamundaCluster {
+// clusterOn is the CamundaCluster apps/orders on storage.
+func clusterOn(storage *v1.ClusterStorage) *v1.CamundaCluster {
 	return &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "orders-uid"},
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.4",
 			PlatformConfigRef: "platform",
-			StorageRef:        storageRef,
+			Storage:           storage,
 			BackupStorageRef:  "orders-bucket",
 		},
 	}
 }
 
 var (
-	searchReads = map[string]int{"SecondaryStorageConfig": 1}
+	searchReads   = map[string]int{"SearchConfig": 1}
+	databaseReads = map[string]int{"DatabaseConfig": 1}
 )

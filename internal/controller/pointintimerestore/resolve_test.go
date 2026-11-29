@@ -39,15 +39,15 @@ func TestResolveKeepsInvalidReferenceForASearchCluster(t *testing.T) {
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "orders-uid"},
 		Spec: v1.CamundaClusterSpec{
-			StorageRef:       "orders-search",
+			Storage:          &v1.ClusterStorage{Search: "orders-search"},
 			BackupStorageRef: "orders-bucket",
 		},
 	}
-	contract := &v1.SecondaryStorageConfig{
+	contract := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:          v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://orders-es-http.apps.svc:9200"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://orders-es-http.apps.svc:9200",
 		},
 	}
 	pitr := &v1.PointInTimeRestore{

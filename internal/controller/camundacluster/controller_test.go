@@ -82,35 +82,40 @@ func createSecret(namespace, name string, data map[string]string) *corev1.Secret
 	return secret
 }
 
-// createBinding creates the Elasticsearch binding fixture in namespace, with
-// its credentials Secret when withCredentials is set.
-func createBinding(namespace string, withCredentials bool) *v1.SecondaryStorageConfig {
+// createSearchConfig creates the Elasticsearch SearchConfig fixture in
+// namespace, with its credentials Secret when withCredentials is set.
+func createSearchConfig(namespace string, withCredentials bool) *v1.SearchConfig {
 	GinkgoHelper()
-	binding := newSecondaryStorageConfigElasticsearch(namespace)
-	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
+	search := newSearchConfig(namespace)
+	Expect(k8sClient.Create(ctx, search)).To(Succeed())
 	if withCredentials {
-		createSecret(namespace, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+		createSecret(namespace, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "es-password",
 		})
 	}
-	return binding
+	return search
 }
 
 // newCluster returns a minimal cluster in namespace that references cfg and
-// binding. It is not created.
-func newCluster(
-	namespace string,
-	cfg *v1.CamundaPlatformConfig,
-	binding *v1.SecondaryStorageConfig,
-) *v1.CamundaCluster {
+// stores its data in contract, a SearchConfig or a DatabaseConfig. It is not
+// created.
+func newCluster(namespace string, cfg *v1.CamundaPlatformConfig, contract client.Object) *v1.CamundaCluster {
 	return &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "cc-" + utilrand.String(8), Namespace: namespace},
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: cfg.Name,
 			Version:           runningVersion,
-			StorageRef:        binding.Name,
+			Storage:           storageOf(contract),
 		},
 	}
+}
+
+// storageOf returns the storage field that names contract.
+func storageOf(contract client.Object) *v1.ClusterStorage {
+	if _, ok := contract.(*v1.DatabaseConfig); ok {
+		return &v1.ClusterStorage{Database: contract.GetName()}
+	}
+	return &v1.ClusterStorage{Search: contract.GetName()}
 }
 
 // createCluster creates cluster and registers its deletion. The cleanup
@@ -131,12 +136,12 @@ func createCluster(cluster *v1.CamundaCluster) {
 	})
 }
 
-// createDefaultCluster creates a platform config, a binding with credentials,
+// createDefaultCluster creates a platform config, a SearchConfig with credentials,
 // and a minimal cluster in a fresh namespace.
 func createDefaultCluster() *v1.CamundaCluster {
 	GinkgoHelper()
 	ns := newNamespace()
-	cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+	cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 	createCluster(cluster)
 	return cluster
 }
@@ -514,50 +519,35 @@ var _ = Describe("CamundaCluster controller", func() {
 	})
 
 	It(
-		"reports InvalidReference for a missing preset, platform config, binding, DatabaseConfig, DatabaseServerConfig, ObjectStorageConfig",
+		"reports InvalidReference for a missing preset, platform config, SearchConfig, DatabaseConfig, DatabaseServerConfig, ObjectStorageConfig",
 		func() {
 			ns := newNamespace()
 			cfg := createPlatformConfig()
-			binding := createBinding(ns, true)
+			search := createSearchConfig(ns, true)
 			missing := "missing-" + utilrand.String(8)
-
-			rdbmsBinding := &v1.SecondaryStorageConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "rdbms-" + utilrand.String(8), Namespace: ns},
-				Spec: v1.SecondaryStorageConfigSpec{
-					Type:  v1.SecondaryStorageTypeRDBMS,
-					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: missing},
-				},
-			}
-			Expect(k8sClient.Create(ctx, rdbmsBinding)).To(Succeed())
 
 			dbConfig := newDatabaseConfig()
 			dbConfig.Namespace = ns
 			dbConfig.Spec.ServerRef = missing
 			Expect(k8sClient.Create(ctx, dbConfig)).To(Succeed())
-			serverlessBinding := &v1.SecondaryStorageConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "rdbms-" + utilrand.String(8), Namespace: ns},
-				Spec: v1.SecondaryStorageConfigSpec{
-					Type:  v1.SecondaryStorageTypeRDBMS,
-					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: dbConfig.Name},
-				},
-			}
-			Expect(k8sClient.Create(ctx, serverlessBinding)).To(Succeed())
 
 			cases := map[string]func(*v1.CamundaCluster){
 				"CamundaClusterPreset":  func(c *v1.CamundaCluster) { c.Spec.PresetRef = missing },
 				"CamundaRelease":        func(c *v1.CamundaCluster) { c.Spec.ReleaseRef = missing },
 				"CamundaPlatformConfig": func(c *v1.CamundaCluster) { c.Spec.PlatformConfigRef = missing },
-				"SecondaryStorageConfig": func(c *v1.CamundaCluster) {
-					c.Spec.StorageRef = missing
+				"SearchConfig": func(c *v1.CamundaCluster) {
+					c.Spec.Storage = &v1.ClusterStorage{Search: missing}
 				},
-				"DatabaseConfig": func(c *v1.CamundaCluster) { c.Spec.StorageRef = rdbmsBinding.Name },
+				"DatabaseConfig": func(c *v1.CamundaCluster) {
+					c.Spec.Storage = &v1.ClusterStorage{Database: missing}
+				},
 				"DatabaseServerConfig": func(c *v1.CamundaCluster) {
-					c.Spec.StorageRef = serverlessBinding.Name
+					c.Spec.Storage = &v1.ClusterStorage{Database: dbConfig.Name}
 				},
 				"ObjectStorageConfig": func(c *v1.CamundaCluster) { c.Spec.BackupStorageRef = missing },
 			}
 			for kind, mutate := range cases {
-				cluster := newCluster(ns, cfg, binding)
+				cluster := newCluster(ns, cfg, search)
 				mutate(cluster)
 				createCluster(cluster)
 
@@ -575,7 +565,7 @@ var _ = Describe("CamundaCluster controller", func() {
 
 	It("reports InvalidReference with the field names when the merged spec is invalid", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		// Admission sees no replicas, so it cannot compare. The merged spec
 		// defaults replicas to 1.
 		cluster.Spec.Zeebe = &v1.ZeebeSpec{ReplicationFactor: new(int32(3))}
@@ -599,7 +589,7 @@ var _ = Describe("CamundaCluster controller", func() {
 
 		// Requests and limits merge key by key, so the limit of the preset
 		// stays under the request of the cluster.
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.PresetRef = preset.Name
 		cluster.Spec.Zeebe = &v1.ZeebeSpec{WorkloadSpec: v1.WorkloadSpec{
 			Resources: &corev1.ResourceRequirements{
@@ -631,17 +621,17 @@ var _ = Describe("CamundaCluster controller", func() {
 
 	It("reports MissingSecret for a missing storage credentials Secret and recovers when it appears", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, false)
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, false)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
 
 		expectReady(
 			cluster, metav1.ConditionFalse,
 			Equal(v1.ReasonMissingSecret),
-			ContainSubstring(binding.Spec.Elasticsearch.CredentialsSecretRef.Name),
+			ContainSubstring(search.Spec.CredentialsSecretRef.Name),
 		)
 
-		createSecret(ns, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+		createSecret(ns, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "es-password",
 		})
 		fetchStatefulSet(client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"})
@@ -650,8 +640,8 @@ var _ = Describe("CamundaCluster controller", func() {
 
 	It("keeps a running cluster on its workloads when its credentials Secret goes away", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
 		Eventually(func(g Gomega) {
@@ -659,7 +649,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("deleting the storage credentials Secret")
-		name := binding.Spec.Elasticsearch.CredentialsSecretRef.Name
+		name := search.Spec.CredentialsSecretRef.Name
 		Expect(k8sClient.Delete(ctx, &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 		})).To(Succeed())
@@ -688,8 +678,8 @@ var _ = Describe("CamundaCluster controller", func() {
 	// to resolve.
 	It("suspends a cluster whose reference check fails at the same time", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
 		Eventually(func(g Gomega) {
@@ -697,7 +687,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("suspending the cluster and deleting its credentials Secret in one step")
-		name := binding.Spec.Elasticsearch.CredentialsSecretRef.Name
+		name := search.Spec.CredentialsSecretRef.Name
 		Expect(k8sClient.Delete(ctx, &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 		})).To(Succeed())
@@ -872,7 +862,7 @@ var _ = Describe("CamundaCluster controller", func() {
 
 	It("does nothing while paused, not even status", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Pause = true
 		createCluster(cluster)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
@@ -1040,7 +1030,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		release := minimalRelease(lowerVersion)
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.ReleaseRef = release.Name
 		createCluster(cluster)
 		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":8.9.9"))
@@ -1056,8 +1046,8 @@ var _ = Describe("CamundaCluster controller", func() {
 	It("refuses a downgrade of a cluster recreated on retained volumes", func() {
 		ns := newNamespace()
 		cfg := createPlatformConfig()
-		binding := createBinding(ns, true)
-		cluster := newCluster(ns, cfg, binding)
+		search := createSearchConfig(ns, true)
+		cluster := newCluster(ns, cfg, search)
 		createCluster(cluster)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
 		fetchStatefulSet(zeebeKey)
@@ -1085,7 +1075,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("recreating it under the same name at a lower version")
-		recreated := newCluster(ns, cfg, binding)
+		recreated := newCluster(ns, cfg, search)
 		recreated.Name = cluster.Name
 		recreated.Spec.Version = lowerVersion
 		createCluster(recreated)
@@ -1101,7 +1091,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		release := minimalRelease(runningVersion)
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.ReleaseRef = release.Name
 		cluster.Spec.Version = ""
 		createCluster(cluster)
@@ -1196,8 +1186,8 @@ var _ = Describe("CamundaCluster controller", func() {
 	It("refuses a skipped minor of a cluster recreated on retained volumes", func() {
 		ns := newNamespace()
 		cfg := createPlatformConfig()
-		binding := createBinding(ns, true)
-		cluster := newCluster(ns, cfg, binding)
+		search := createSearchConfig(ns, true)
+		cluster := newCluster(ns, cfg, search)
 		createCluster(cluster)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
 		fetchStatefulSet(zeebeKey)
@@ -1222,7 +1212,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("recreating it under the same name two minors up")
-		recreated := newCluster(ns, cfg, binding)
+		recreated := newCluster(ns, cfg, search)
 		recreated.Name = cluster.Name
 		recreated.Spec.Version = skippedVersion
 		createCluster(recreated)
@@ -1242,7 +1232,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
 
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Version = ""
 		cluster.Spec.PresetRef = preset.Name
 		cluster.Spec.ReleaseRef = release.Name
@@ -1292,7 +1282,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
 
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Version = ""
 		cluster.Spec.ReleaseRef = release.Name
 		createCluster(cluster)
@@ -1327,14 +1317,14 @@ var _ = Describe("CamundaCluster controller", func() {
 		)
 	})
 
-	It("rolls the workloads when the platform config, the preset, the binding, or a referenced Secret changes", func() {
+	It("rolls the workloads when the platform config, the preset, the SearchConfig, or a referenced Secret changes", func() {
 		ns := newNamespace()
 		cfg := createPlatformConfig()
-		binding := createBinding(ns, true)
+		search := createSearchConfig(ns, true)
 		preset := minimalPreset()
 		Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
-		cluster := newCluster(ns, cfg, binding)
+		cluster := newCluster(ns, cfg, search)
 		cluster.Spec.PresetRef = preset.Name
 		createCluster(cluster)
 		hash := configHash(cluster, "")
@@ -1361,23 +1351,23 @@ var _ = Describe("CamundaCluster controller", func() {
 		hash = configHash(cluster, hash)
 		Expect(zeebeContainer(cluster).Resources.Requests[corev1.ResourceMemory]).To(Equal(resource.MustParse("2Gi")))
 
-		By("editing the binding")
+		By("editing the SearchConfig")
 		Eventually(func(g Gomega) {
-			var latest v1.SecondaryStorageConfig
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(binding), &latest)).To(Succeed())
-			latest.Spec.Elasticsearch.Endpoint = "https://other-es." + ns + ".svc:9200"
+			var latest v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+			latest.Spec.Endpoint = "https://other-es." + ns + ".svc:9200"
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 		hash = configHash(cluster, hash)
 		Expect(envValue(zeebeContainer(cluster), "CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL")).
 			To(Equal("https://other-es." + ns + ".svc:9200"))
 
-		By("editing the credentials Secret of the binding")
+		By("editing the credentials Secret of the SearchConfig")
 		Eventually(func(g Gomega) {
 			var latest corev1.Secret
 			g.Expect(k8sClient.Get(
 				ctx,
-				client.ObjectKey{Namespace: ns, Name: binding.Spec.Elasticsearch.CredentialsSecretRef.Name},
+				client.ObjectKey{Namespace: ns, Name: search.Spec.CredentialsSecretRef.Name},
 				&latest,
 			)).To(Succeed())
 			latest.StringData = map[string]string{"password": "rotated"}
@@ -1388,15 +1378,15 @@ var _ = Describe("CamundaCluster controller", func() {
 
 	It("rolls the brokers for a new value of a referenced Secret key, not for new Secret metadata", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
 		hash := configHash(cluster, "")
 		stsKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
 		generation := fetchStatefulSet(stsKey).Generation
-		secretKey := client.ObjectKey{Namespace: ns, Name: binding.Spec.Elasticsearch.CredentialsSecretRef.Name}
+		secretKey := client.ObjectKey{Namespace: ns, Name: search.Spec.CredentialsSecretRef.Name}
 
-		By("annotating and labelling the credentials Secret of the binding")
+		By("annotating and labelling the credentials Secret of the SearchConfig")
 		Eventually(func(g Gomega) {
 			var latest corev1.Secret
 			g.Expect(k8sClient.Get(ctx, secretKey, &latest)).To(Succeed())
@@ -1434,15 +1424,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		createSecret(ns, dbConfig.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "db-password",
 		})
-		binding := &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: "rdbms-" + utilrand.String(8), Namespace: ns},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: dbConfig.Name},
-			},
-		}
-		Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		cluster := newCluster(ns, createPlatformConfig(), dbConfig)
 		createCluster(cluster)
 
 		hash := configHash(cluster, "")
@@ -1483,7 +1465,7 @@ var _ = Describe("CamundaCluster controller", func() {
 			latest.Spec.LicenseSecretRef = &v1.SecretKeyRef{Name: source.Name, Namespace: sourceNamespace, Key: "key"}
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
-		cluster := newCluster(ns, cfg, createBinding(ns, true))
+		cluster := newCluster(ns, cfg, createSearchConfig(ns, true))
 		createCluster(cluster)
 
 		mirrorKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-camunda-license"}
@@ -1522,7 +1504,7 @@ var _ = Describe("CamundaCluster controller", func() {
 			preset := minimalPreset()
 			Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.PresetRef = preset.Name
 			cluster.Spec.Zeebe = &v1.ZeebeSpec{StorageClassName: new(sc.Name)}
 			createCluster(cluster)
@@ -1607,7 +1589,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		preset.Spec.Cluster.Zeebe.StorageClassName = new("class-a")
 		Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.PresetRef = preset.Name
 		createCluster(cluster)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
@@ -1715,7 +1697,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		}
 		Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
-		cluster := newCluster(ns, cfg, createBinding(ns, true))
+		cluster := newCluster(ns, cfg, createSearchConfig(ns, true))
 		cluster.Spec.PresetRef = preset.Name
 		createCluster(cluster)
 
@@ -1738,16 +1720,16 @@ var _ = Describe("CamundaCluster controller", func() {
 		configHash(cluster, hash)
 	})
 
-	// A binding resolves its credentials Secret in its own namespace, which
+	// A SearchConfig resolves its credentials Secret in its own namespace, which
 	// is the cluster namespace, so the pods reference the Secret directly.
-	It("resolves the credentials Secret of a binding in the cluster namespace and follows its changes", func() {
+	It("resolves the credentials Secret of a SearchConfig in the cluster namespace and follows its changes", func() {
 		ns := newNamespace()
-		binding := newSecondaryStorageConfigElasticsearch(ns)
-		Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-		source := createSecret(ns, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+		search := newSearchConfig(ns)
+		Expect(k8sClient.Create(ctx, search)).To(Succeed())
+		source := createSecret(ns, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "v1",
 		})
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
 
 		ref := secretKeyRef(zeebeContainer(cluster), "CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_PASSWORD")
@@ -1765,22 +1747,22 @@ var _ = Describe("CamundaCluster controller", func() {
 	})
 
 	// The legacy Zeebe Elasticsearch exporter carries no TLS setting of its
-	// own and trusts what the JVM trusts. A binding with a certificate
+	// own and trusts what the JVM trusts. A SearchConfig with a certificate
 	// authority therefore gives every process a JVM trust store, built by an
 	// init container from the CA that the pod already mounts.
-	It("builds a JVM trust store when the binding names a certificate authority", func() {
+	It("builds a JVM trust store when the SearchConfig names a certificate authority", func() {
 		ns := newNamespace()
-		binding := newSecondaryStorageConfigElasticsearch(ns)
-		binding.Spec.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		search := newSearchConfig(ns)
+		search.Spec.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
-		Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-		createSecret(ns, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+		Expect(k8sClient.Create(ctx, search)).To(Succeed())
+		createSecret(ns, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "es-password",
 		})
 		createSecret(ns, "es-ca", map[string]string{"ca.crt": "-----BEGIN CERTIFICATE-----"})
 
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
 
 		sts := fetchStatefulSet(client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"})
@@ -1814,18 +1796,18 @@ var _ = Describe("CamundaCluster controller", func() {
 	// value can already name a trust store of the user.
 	It("warns when a process reads JAVA_TOOL_OPTIONS from a reference", func() {
 		ns := newNamespace()
-		binding := newSecondaryStorageConfigElasticsearch(ns)
-		binding.Spec.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		search := newSearchConfig(ns)
+		search.Spec.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
-		Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-		createSecret(ns, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+		Expect(k8sClient.Create(ctx, search)).To(Succeed())
+		createSecret(ns, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "es-password",
 		})
 		createSecret(ns, "es-ca", map[string]string{"ca.crt": "-----BEGIN CERTIFICATE-----"})
 		createSecret(ns, "jvm", map[string]string{"options": "-Xmx6g"})
 
-		cluster := newCluster(ns, createPlatformConfig(), binding)
+		cluster := newCluster(ns, createPlatformConfig(), search)
 		cluster.Spec.ExtraEnv = []corev1.EnvVar{{
 			Name: "JAVA_TOOL_OPTIONS",
 			ValueFrom: &corev1.EnvVarSource{
@@ -1858,9 +1840,9 @@ var _ = Describe("CamundaCluster controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	// A binding without a certificate authority costs nothing: no init
+	// A SearchConfig without a certificate authority costs nothing: no init
 	// container, no volume, and the JVM options of the base.
-	It("builds no trust store when the binding names no certificate authority", func() {
+	It("builds no trust store when the SearchConfig names no certificate authority", func() {
 		cluster := createDefaultCluster()
 
 		sts := fetchStatefulSet(client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe"})

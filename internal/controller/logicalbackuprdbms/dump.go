@@ -173,7 +173,7 @@ func (r *LogicalBackupRDBMSReconciler) resolveRunning(
 	}
 	if storage.Require(clusterstorage.KindDatabase) != nil {
 		return nil, logicalbackup.InvalidReference(
-			"SecondaryStorageConfig %s no longer describes a relational backend", storage.Key,
+			"%s %s no longer describes a relational backend", storage.ObjectKind(), storage.Key,
 		), nil
 	}
 

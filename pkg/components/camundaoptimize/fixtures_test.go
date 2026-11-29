@@ -56,7 +56,8 @@ func newInput(t *testing.T, mutate func(in *Input)) Input {
 		ClusterUID:   fixtureClusterUID,
 		StorageClaim: clustercomponents.StorageClaimSchema().LeaseName(fixtureBackend),
 		Partitions:   1,
-		Storage: v1.ElasticsearchStorage{
+		Storage: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
 			Endpoint: "http://elasticsearch.camunda.svc:9200",
 			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name:        "es-credentials",

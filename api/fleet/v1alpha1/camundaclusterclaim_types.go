@@ -73,14 +73,14 @@ type CamundaClusterClaimSpec struct {
 	// CamundaCluster spec, and it merges over the preset and the release.
 	//
 	// The API server refuses these fields here. suspend: false and an empty
-	// presetRef, releaseRef, storageRef, or backupStorageRef count as unset.
+	// presetRef, releaseRef, or backupStorageRef count as unset.
 	//   - presetRef, releaseRef, platformConfigRef, and suspend: the claim
 	//     has its own fields for them.
 	//   - version and connectors.version: the release sets them. Use
 	//     allowVersionDowngrade for a downgrade.
 	//   - serviceAccount.name and connectors.serviceAccount.name: the claim
 	//     controller sets them.
-	//   - storageRef and backupStorageRef: the secondary-storage and
+	//   - storage and backupStorageRef: the secondary-storage and
 	//     backup-storage sections fill them.
 	//
 	// A selected section fills these fields. The claim controller refuses a
@@ -90,7 +90,7 @@ type CamundaClusterClaimSpec struct {
 	//   - serviceAccount.annotations: cloud-identity.
 	//   - connectors.serviceAccount.annotations: connectors-permissions.
 	//   - zeebe.storageClassName: volume-encryption.
-	// +kubebuilder:validation:XValidation:rule="(!has(self.presetRef) || self.presetRef == '') && (!has(self.releaseRef) || self.releaseRef == '') && (!has(self.platformConfigRef) || self.platformConfigRef == '') && (!has(self.suspend) || !self.suspend) && (!has(self.version) || self.version == '') && (!has(self.connectors) || !has(self.connectors.version) || self.connectors.version == '') && (!has(self.serviceAccount) || !has(self.serviceAccount.name) || self.serviceAccount.name == '') && (!has(self.connectors) || !has(self.connectors.serviceAccount) || !has(self.connectors.serviceAccount.name) || self.connectors.serviceAccount.name == '') && (!has(self.storageRef) || self.storageRef == '') && (!has(self.backupStorageRef) || self.backupStorageRef == '')",message="spec.cluster must not set presetRef, releaseRef, platformConfigRef, suspend, version, connectors.version, serviceAccount.name, connectors.serviceAccount.name, storageRef, or backupStorageRef: the claim, its release, the claim controller, or a selected section sets them"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.presetRef) || self.presetRef == '') && (!has(self.releaseRef) || self.releaseRef == '') && (!has(self.platformConfigRef) || self.platformConfigRef == '') && (!has(self.suspend) || !self.suspend) && (!has(self.version) || self.version == '') && (!has(self.connectors) || !has(self.connectors.version) || self.connectors.version == '') && (!has(self.serviceAccount) || !has(self.serviceAccount.name) || self.serviceAccount.name == '') && (!has(self.connectors) || !has(self.connectors.serviceAccount) || !has(self.connectors.serviceAccount.name) || self.connectors.serviceAccount.name == '') && !has(self.storage) && (!has(self.backupStorageRef) || self.backupStorageRef == '')",message="spec.cluster must not set presetRef, releaseRef, platformConfigRef, suspend, version, connectors.version, serviceAccount.name, connectors.serviceAccount.name, storage, or backupStorageRef: the claim, its release, the claim controller, or a selected section sets them"
 	// +optional
 	Cluster *v1.CamundaClusterSpec `json:"cluster,omitempty"`
 	// Plugins are the registrations that the claim selects, one item for

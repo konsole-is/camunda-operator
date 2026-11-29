@@ -161,7 +161,7 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // completes. Each write is a server-side apply of one field under a field
 // manager of its own, so patch is the only verb it needs on a CamundaCluster.
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=secondarystorageconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;logicalbackupelasticsearches,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;logicalbackupelasticsearches,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=replicasets;deployments,verbs=list
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete

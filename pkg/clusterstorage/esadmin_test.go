@@ -31,7 +31,8 @@ import (
 )
 
 func esStorage(ca bool) *clusterstorage.Storage {
-	es := &v1.ElasticsearchStorage{
+	es := &v1.SearchConfigSpec{
+		Engine:   v1.SearchEngineElasticsearch,
 		Endpoint: "https://es.my-ns.svc:9200",
 		CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 			Name:        "es-user",

@@ -34,26 +34,42 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
 
-// clusterNamespace is where the fixtures put the cluster and its secondary
-// storage.
+// clusterNamespace is where the fixtures put the cluster and its storage
+// contract.
 const clusterNamespace = "my-ns"
 
-// cluster builds a CamundaCluster that passes every pre-check, so each test
-// can break exactly one thing.
+// cluster builds a CamundaCluster on the SearchConfig of search that passes
+// every pre-check, so each test can break exactly one thing.
 func cluster() *v1.CamundaCluster {
 	return &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: clusterNamespace},
 		Spec: v1.CamundaClusterSpec{
-			StorageRef:       "my-storage",
+			Storage:          &v1.ClusterStorage{Search: "my-storage"},
 			BackupStorageRef: "my-bucket",
 		},
 	}
 }
 
-func storage(storageType v1.SecondaryStorageType) *v1.SecondaryStorageConfig {
-	return &v1.SecondaryStorageConfig{
+// onDatabase moves c onto the DatabaseConfig of databaseConfig.
+func onDatabase(c *v1.CamundaCluster) *v1.CamundaCluster {
+	c.Spec.Storage = &v1.ClusterStorage{Database: "my-database"}
+
+	return c
+}
+
+func search() *v1.SearchConfig {
+	return &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-storage", Namespace: clusterNamespace},
-		Spec:       v1.SecondaryStorageConfigSpec{Type: storageType},
+		Spec:       v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch},
+	}
+}
+
+// databaseConfig is the DatabaseConfig of onDatabase. Its server does not
+// exist.
+func databaseConfig() *v1.DatabaseConfig {
+	return &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-database", Namespace: clusterNamespace},
+		Spec:       v1.DatabaseConfigSpec{ServerRef: "missing-pg", DatabaseName: "camunda"},
 	}
 }
 
@@ -89,21 +105,21 @@ func request(reader client.Reader) logicalbackup.PreCheckRequest {
 }
 
 // A Get with an empty name errors as an invalid request, not a NotFound, so
-// without its own guard an unset storageRef loops forever as transient.
-func TestPreCheckRejectsAnEmptyStorageRef(t *testing.T) {
+// without its own guard an unset spec.storage loops forever as transient.
+func TestPreCheckRejectsAClusterWithoutStorage(t *testing.T) {
 	broken := cluster()
-	broken.Spec.StorageRef = ""
+	broken.Spec.Storage = nil
 
 	_, err := logicalbackup.PreCheck(context.Background(), request(newReader(t, broken, bucket())))
 
 	var failure *conditions.PreCheckFailure
 	require.ErrorAs(t, err, &failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
-	assert.Contains(t, failure.Message, "storageRef")
+	assert.Contains(t, failure.Message, "spec.storage")
 }
 
 func TestPreCheckPasses(t *testing.T) {
-	reader := newReader(t, cluster(), storage(v1.SecondaryStorageTypeElasticsearch), bucket())
+	reader := newReader(t, cluster(), search(), bucket())
 
 	result, err := logicalbackup.PreCheck(context.Background(), request(reader))
 
@@ -114,13 +130,13 @@ func TestPreCheckPasses(t *testing.T) {
 	assert.Equal(t, "my-bucket", result.Bucket.Name)
 }
 
-// A ClusterRef never crosses namespaces: the cluster and its secondary
-// storage are read from the namespace of the backup, and a same-named cluster
+// A ClusterRef never crosses namespaces: the cluster and its storage
+// contract are read from the namespace of the backup, and a same-named cluster
 // elsewhere is never picked up.
 func TestPreCheckReadsTheClusterFromTheBackupNamespace(t *testing.T) {
 	elsewhere := cluster()
 	elsewhere.Namespace = "elsewhere"
-	reader := newReader(t, cluster(), elsewhere, storage(v1.SecondaryStorageTypeElasticsearch), bucket())
+	reader := newReader(t, cluster(), elsewhere, search(), bucket())
 
 	req := request(reader)
 	req.Namespace = clusterNamespace
@@ -148,7 +164,7 @@ func TestPreCheckFailures(t *testing.T) {
 	}{
 		{
 			name:    "the cluster does not exist",
-			objects: []client.Object{storage(v1.SecondaryStorageTypeElasticsearch), bucket()},
+			objects: []client.Object{search(), bucket()},
 			reason:  v1.ReasonInvalidReference,
 			message: "my-ns/my-cluster",
 		},
@@ -157,7 +173,7 @@ func TestPreCheckFailures(t *testing.T) {
 			objects: func() []client.Object {
 				c := cluster()
 				c.Spec.BackupStorageRef = ""
-				return []client.Object{c, storage(v1.SecondaryStorageTypeElasticsearch), bucket()}
+				return []client.Object{c, search(), bucket()}
 			}(),
 			reason:  v1.ReasonInvalidReference,
 			message: "backupStorageRef",
@@ -167,7 +183,7 @@ func TestPreCheckFailures(t *testing.T) {
 			objects: func() []client.Object {
 				c := cluster()
 				c.Spec.Suspend = true
-				return []client.Object{c, storage(v1.SecondaryStorageTypeElasticsearch), bucket()}
+				return []client.Object{c, search(), bucket()}
 			}(),
 			reason:  v1.ReasonClusterSuspended,
 			waiting: true,
@@ -183,7 +199,7 @@ func TestPreCheckFailures(t *testing.T) {
 					Reason:             v1.ReasonStorageAlreadyAttached,
 					LastTransitionTime: metav1.Now(),
 				}}
-				return []client.Object{c, storage(v1.SecondaryStorageTypeElasticsearch), bucket()}
+				return []client.Object{c, search(), bucket()}
 			}(),
 			reason:  v1.ReasonClusterSuspended,
 			waiting: true,
@@ -199,41 +215,41 @@ func TestPreCheckFailures(t *testing.T) {
 					Reason:             v1.ReasonWaitingForHandover,
 					LastTransitionTime: metav1.Now(),
 				}}
-				return []client.Object{c, storage(v1.SecondaryStorageTypeElasticsearch), bucket()}
+				return []client.Object{c, search(), bucket()}
 			}(),
 			reason:  v1.ReasonClusterSuspended,
 			waiting: true,
 			message: "suspended",
 		},
 		{
-			name:    "the secondary storage does not exist",
+			name:    "the SearchConfig does not exist",
 			objects: []client.Object{cluster(), bucket()},
 			reason:  v1.ReasonInvalidReference,
 			message: "my-ns/my-storage",
 		},
 		{
 			name:    "the storage type does not match the backup kind",
-			objects: []client.Object{cluster(), storage(v1.SecondaryStorageTypeRDBMS), bucket()},
+			objects: []client.Object{onDatabase(cluster()), databaseConfig(), bucket()},
 			reason:  v1.ReasonStorageTypeMismatch,
 			message: "rdbms",
 		},
 		{
 			name:    "the bucket does not exist",
-			objects: []client.Object{cluster(), storage(v1.SecondaryStorageTypeElasticsearch)},
+			objects: []client.Object{cluster(), search()},
 			reason:  v1.ReasonInvalidReference,
 			message: "my-bucket",
 		},
 		{
 			name: "the bucket exists only in another namespace",
 			objects: []client.Object{
-				cluster(), storage(v1.SecondaryStorageTypeElasticsearch), bucketIn("other-ns"),
+				cluster(), search(), bucketIn("other-ns"),
 			},
 			reason:  v1.ReasonInvalidReference,
 			message: "my-ns/my-bucket",
 		},
 		{
 			name:    "another backup of the cluster runs",
-			objects: []client.Object{cluster(), storage(v1.SecondaryStorageTypeElasticsearch), bucket()},
+			objects: []client.Object{cluster(), search(), bucket()},
 			mutate: func(req *logicalbackup.PreCheckRequest) {
 				req.InProgress = func(context.Context) (string, error) {
 					return "my-cluster-1748937221", nil
@@ -268,11 +284,12 @@ func TestPreCheckFailures(t *testing.T) {
 // the other kind of storage reports that kind, also when the chain behind its
 // contract is broken.
 func TestPreCheckReportsTheWrongKindBeforeTheChain(t *testing.T) {
-	contract := storage(v1.SecondaryStorageTypeRDBMS)
-	contract.Spec.RDBMS = &v1.RDBMSStorage{DatabaseConfigRef: "missing-db"}
-
-	// request asks for an Elasticsearch backup.
-	_, err := logicalbackup.PreCheck(context.Background(), request(newReader(t, cluster(), contract, bucket())))
+	// request asks for an Elasticsearch backup, and the server of the
+	// DatabaseConfig does not exist.
+	_, err := logicalbackup.PreCheck(
+		context.Background(),
+		request(newReader(t, onDatabase(cluster()), databaseConfig(), bucket())),
+	)
 
 	var failure *conditions.PreCheckFailure
 	require.ErrorAs(t, err, &failure)
@@ -297,7 +314,7 @@ func TestPreCheckDoesNotReportClusterSuspendedForAFailedReferenceCheck(t *testin
 
 	result, err := logicalbackup.PreCheck(
 		context.Background(),
-		request(newReader(t, c, storage(v1.SecondaryStorageTypeElasticsearch), bucket())),
+		request(newReader(t, c, search(), bucket())),
 	)
 
 	require.NoError(t, err)
@@ -307,7 +324,7 @@ func TestPreCheckDoesNotReportClusterSuspendedForAFailedReferenceCheck(t *testin
 // A failure to read the API server is transient, not a state of the backup:
 // it must not surface as a condition reason.
 func TestPreCheckPropagatesTransientErrors(t *testing.T) {
-	req := request(newReader(t, cluster(), storage(v1.SecondaryStorageTypeElasticsearch), bucket()))
+	req := request(newReader(t, cluster(), search(), bucket()))
 	req.InProgress = func(context.Context) (string, error) {
 		return "", errors.New("listing backups: connection refused")
 	}

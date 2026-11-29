@@ -105,8 +105,8 @@ const (
 	mcKeycloakDatabase        = "management-keycloak-db"
 	mcKeycloakIdentityDB      = "management-identity-db"
 	mcKeycloakWebModelerDB    = "management-web-modeler-db"
-	// mcKeycloakStorage is the SecondaryStorageConfig that the
-	// ElasticsearchCluster of the flow publishes. Optimize reads the
+	// mcKeycloakStorage is the SearchConfig that the ElasticsearchCluster of
+	// the flow publishes. Optimize reads the
 	// exported records from it.
 	mcKeycloakStorage = "camunda-management-storage"
 	// mcOptimizeName is the CamundaOptimize that attaches through the
@@ -207,7 +207,9 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 				SecondaryStorageConfig: mcKeycloakStorage,
 			},
 		}
-		cluster = newCluster(mcKeycloakNamespace, mcKeycloakClusterPlatform, mcKeycloakStorage, "", false)
+		cluster = newCluster(
+			mcKeycloakNamespace, mcKeycloakClusterPlatform, &v1.ClusterStorage{Search: mcKeycloakStorage}, "", false,
+		)
 		// The two planes of the realm journeys, on the Keycloak that this
 		// flow runs. The first one starts on realm A and moves to realm B,
 		// and the second one names realm B while the first one holds it.
@@ -268,7 +270,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		Expect(apply(elasticsearch)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, esResource, esName, mcKeycloakNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, mcKeycloakStorage, mcKeycloakNamespace, v1.ReasonHealthy)
+			expectReady(g, searchResource, mcKeycloakStorage, mcKeycloakNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("creating the platform config of the management plane")
@@ -845,7 +847,9 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.LabelManagementOIDC), func() {
 	var (
 		mc      = oidcManagementCluster()
-		cluster = newCluster(mcOIDCNamespace, mcOIDCClusterPlatform, mcOIDCStorage, "", false)
+		cluster = newCluster(
+			mcOIDCNamespace, mcOIDCClusterPlatform, &v1.ClusterStorage{Database: mcOIDCClusterDB}, "", false,
+		)
 	)
 
 	// The same four-vCPU room as the Keycloak flow.

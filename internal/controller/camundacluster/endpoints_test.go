@@ -50,7 +50,7 @@ func endpointsByName(endpoints []v1.Endpoint) map[string]v1.Endpoint {
 func createEmbeddedGatewayCluster() *v1.CamundaCluster {
 	GinkgoHelper()
 	ns := newNamespace()
-	cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+	cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 	cluster.Spec.Gateway = &v1.GatewaySpec{Mode: v1.ComponentModeEmbedded}
 	createCluster(cluster)
 	return cluster

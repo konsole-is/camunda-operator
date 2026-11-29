@@ -98,7 +98,7 @@ var targetIndices = []string{
 type world struct {
 	namespace string
 	cluster   *v1.CamundaCluster
-	storage   *v1.SecondaryStorageConfig
+	storage   *v1.SearchConfig
 	bucket    *v1.ObjectStorageConfig
 
 	// search is the fake Elasticsearch of the target.
@@ -145,19 +145,17 @@ func newWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	}
 	Expect(k8sClient.Create(ctx, ca)).To(Succeed())
 
-	w.storage = &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + utilrand.String(6), Namespace: w.namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: w.search.URL(),
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name:        credentials.Name,
-					UsernameKey: "username",
-					PasswordKey: "password",
-				},
-				CASecretRef: &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"},
+	w.storage = &v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "search-" + utilrand.String(6), Namespace: w.namespace},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: w.search.URL(),
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name:        credentials.Name,
+				UsernameKey: "username",
+				PasswordKey: "password",
 			},
+			CASecretRef: &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"},
 		},
 	}
 	Expect(k8sClient.Create(ctx, w.storage)).To(Succeed())
@@ -202,7 +200,7 @@ func (w *world) finish(mutate ...func(*v1.CamundaCluster)) {
 		Spec: v1.CamundaClusterSpec{
 			Version:           worldVersion,
 			PlatformConfigRef: platform.Name,
-			StorageRef:        w.storage.Name,
+			Storage:           &v1.ClusterStorage{Search: w.storage.Name},
 			BackupStorageRef:  w.bucket.Name,
 			Suspend:           true,
 		},

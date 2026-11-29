@@ -31,7 +31,7 @@ import (
 )
 
 // newInput returns the doc's minimal cluster (my-cluster in my-cluster-ns,
-// version 8.9.9) with an Elasticsearch binding, basic auth, and no license or
+// version 8.9.9) with an Elasticsearch SearchConfig, basic auth, and no license or
 // registry, then applies mutate.
 func newInput(t *testing.T, mutate func(*Input)) Input {
 	t.Helper()
@@ -45,7 +45,7 @@ func newInput(t *testing.T, mutate func(*Input)) Input {
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: "my-platform-config",
 			Version:           "8.9.9",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-storage-config"},
 		},
 	}
 	in := Input{
@@ -54,7 +54,8 @@ func newInput(t *testing.T, mutate func(*Input)) Input {
 		Storage: Storage{
 			Storage: clusterstorage.Storage{
 				Ref: clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-				Search: &v1.ElasticsearchStorage{
+				Search: &v1.SearchConfigSpec{
+					Engine:   v1.SearchEngineElasticsearch,
 					Endpoint: "https://es-http.my-cluster-ns.svc:9200",
 					CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 						Name:        "es-user",

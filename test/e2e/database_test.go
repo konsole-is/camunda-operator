@@ -54,6 +54,7 @@ const (
 	dbServerResource = "databaseserverconfigs.core.camunda.io"
 	dbConfigResource = "databaseconfigs.core.camunda.io"
 	sscResource      = "secondarystorageconfigs.core.camunda.io"
+	searchResource   = "searchconfigs.core.camunda.io"
 )
 
 var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {

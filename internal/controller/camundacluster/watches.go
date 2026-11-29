@@ -39,7 +39,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
-	"github.com/konsole-is/camunda-operator/internal/controller/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -61,9 +61,10 @@ const (
 	// PlatformConfigRefField is exported: an extension that reads the platform
 	// defaults of a cluster finds the clusters bound to one through it.
 	PlatformConfigRefField = "camundacluster.spec.platformConfigRef"
-	// StorageRefField is exported: an extension that watches
-	// SecondaryStorageConfigs finds the clusters bound to one through it.
-	StorageRefField        = "camundacluster.spec.storageRef"
+	// SearchStorageField is exported: an extension that watches
+	// SearchConfigs finds the clusters that name one in spec.storage.search
+	// through it.
+	SearchStorageField     = "camundacluster.spec.storage.search"
 	objectStorageRefsField = "camundacluster.spec.objectStorageRefs"
 	// secretRefsField lists the Secrets that the cluster references on its
 	// own: spec.auth.clientSecretRef.
@@ -91,12 +92,12 @@ var indexers = map[string]client.IndexerFunc{
 	PlatformConfigRefField: func(o client.Object) []string {
 		return nonEmpty(o.(*v1.CamundaCluster).Spec.PlatformConfigRef)
 	},
-	StorageRefField: func(o client.Object) []string {
+	SearchStorageField: func(o client.Object) []string {
 		cluster := o.(*v1.CamundaCluster)
-		if cluster.Spec.StorageRef == "" {
+		if cluster.Spec.Storage == nil || cluster.Spec.Storage.Search == "" {
 			return nil
 		}
-		return []string{refindex.NamespacedKey(cluster.Namespace, cluster.Spec.StorageRef)}
+		return []string{refindex.NamespacedKey(cluster.Namespace, cluster.Spec.Storage.Search)}
 	},
 	objectStorageRefsField: func(o client.Object) []string {
 		cluster := o.(*v1.CamundaCluster)
@@ -205,8 +206,8 @@ func (r *CamundaClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			refindex.Enqueue(cached, clusters, ReleaseRefField, refindex.ObjectName),
 		).
 		Watches(
-			&v1.SecondaryStorageConfig{},
-			refindex.Enqueue(cached, clusters, StorageRefField, refindex.ObjectNamespacedName),
+			&v1.SearchConfig{},
+			refindex.Enqueue(cached, clusters, SearchStorageField, refindex.ObjectNamespacedName),
 		).
 		Watches(
 			&v1.ObjectStorageConfig{},
@@ -384,11 +385,11 @@ func (r *CamundaClusterReconciler) enqueueForSecret() handler.EventHandler {
 			)
 		}
 
-		for _, binding := range listByIndex[v1.SecondaryStorageConfigList](
-			ctx, r.Client, secondarystorageconfig.SecretRefsField, key,
+		for _, search := range listByIndex[v1.SearchConfigList](
+			ctx, r.Client, searchconfig.SecretRefsField, key,
 		).Items {
 			set.addList(ctx, r.Client, client.MatchingFields{
-				StorageRefField: refindex.NamespacedKey(binding.Namespace, binding.Name),
+				SearchStorageField: refindex.NamespacedKey(search.Namespace, search.Name),
 			})
 		}
 

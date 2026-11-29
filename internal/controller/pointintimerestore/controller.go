@@ -205,7 +205,7 @@ func New(
 // field manager of its own, so patch is the only verb it needs on a
 // CamundaCluster.
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=secondarystorageconfigs;databaseconfigs;databases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs;databaseconfigs;databases,verbs=get;list;watch
 // A contract that declares pitr.recovery: operator is asked to roll its own
 // server back. The restore applies spec.recovery on it under a field manager
 // of its own, and it has no permission on whoever publishes the contract.

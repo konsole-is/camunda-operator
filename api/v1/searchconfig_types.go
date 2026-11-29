@@ -72,6 +72,27 @@ type SearchConfigSpec struct {
 	NodeCount *int32 `json:"nodeCount,omitempty"`
 }
 
+// IndexReplicas returns the replica count of each index that a consumer
+// creates on this backend. requested is the setting of the consumer, and it
+// wins when it is set. The result is nil when neither requested nor NodeCount
+// is set.
+func (s *SearchConfigSpec) IndexReplicas(requested *int32) *int32 {
+	if requested != nil {
+		return new(*requested)
+	}
+	if s.NodeCount == nil {
+		return nil
+	}
+	return new(min(1, *s.NodeCount-1))
+}
+
+// ReplicasExceedNodes reports whether NodeCount is too small to place
+// replicas. It is false when NodeCount is not set.
+func (s *SearchConfigSpec) ReplicasExceedNodes(replicas int32) bool {
+	// Elasticsearch never puts a replica on the node of its primary.
+	return s.NodeCount != nil && replicas > *s.NodeCount-1
+}
+
 // SearchConfigStatus is the observed validation state of a SearchConfig.
 type SearchConfigStatus struct {
 	// ObservedGeneration is the last generation that the operator processed.

@@ -831,7 +831,7 @@ func createBasicCluster(s scenario, endpoint string) *v1.CamundaCluster {
 		ObjectMeta: metav1.ObjectMeta{Name: "cc-" + utilrand.String(8), Namespace: s.namespace},
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.4",
-			StorageRef:        "storage",
+			Storage:           &v1.ClusterStorage{Search: "storage"},
 			PlatformConfigRef: platform.Name,
 		},
 	}

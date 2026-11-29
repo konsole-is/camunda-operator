@@ -24,7 +24,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-func TestElasticsearchStorageIndexReplicas(t *testing.T) {
+func TestSearchConfigSpecIndexReplicas(t *testing.T) {
 	cases := map[string]struct {
 		nodeCount *int32
 		requested *int32
@@ -49,23 +49,23 @@ func TestElasticsearchStorageIndexReplicas(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			storage := v1.ElasticsearchStorage{NodeCount: tc.nodeCount}
+			storage := v1.SearchConfigSpec{NodeCount: tc.nodeCount}
 
 			assert.Equal(t, tc.want, storage.IndexReplicas(tc.requested))
 		})
 	}
 }
 
-func TestElasticsearchStorageIndexReplicasSharesNoMemory(t *testing.T) {
+func TestSearchConfigSpecIndexReplicasSharesNoMemory(t *testing.T) {
 	requested := new(int32(2))
-	storage := v1.ElasticsearchStorage{}
+	storage := v1.SearchConfigSpec{}
 
 	*storage.IndexReplicas(requested) = 7
 
 	assert.Equal(t, int32(2), *requested)
 }
 
-func TestElasticsearchStorageReplicasExceedNodes(t *testing.T) {
+func TestSearchConfigSpecReplicasExceedNodes(t *testing.T) {
 	cases := map[string]struct {
 		nodeCount *int32
 		replicas  int32
@@ -80,7 +80,7 @@ func TestElasticsearchStorageReplicasExceedNodes(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			storage := v1.ElasticsearchStorage{NodeCount: tc.nodeCount}
+			storage := v1.SearchConfigSpec{NodeCount: tc.nodeCount}
 
 			assert.Equal(t, tc.want, storage.ReplicasExceedNodes(tc.replicas))
 		})

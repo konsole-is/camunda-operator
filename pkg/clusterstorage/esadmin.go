@@ -48,7 +48,7 @@ func ElasticsearchAdmin(
 	if es == nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
-			Message: fmt.Sprintf("%s %s/%s has no elasticsearch block", s.ObjectKind(), s.Key.Namespace, s.Key.Name),
+			Message: fmt.Sprintf("%s %s/%s is not a search contract", s.ObjectKind(), s.Key.Namespace, s.Key.Name),
 		}, nil
 	}
 

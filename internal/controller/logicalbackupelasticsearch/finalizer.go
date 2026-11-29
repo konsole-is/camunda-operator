@@ -377,10 +377,10 @@ func (r *Reconciler) resolvePinned(
 	name := backup.Status.Storage.SecondaryStorageConfig
 	storage, err := r.resolveStorage(ctx, &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: backup.Namespace},
-		Spec:       v1.CamundaClusterSpec{StorageRef: name},
+		Spec:       v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Search: name}},
 	})
 	if err != nil && !storageMissing(err) {
-		return nil, fmt.Errorf("resolving the pinned SecondaryStorageConfig %q: %w", name, err)
+		return nil, fmt.Errorf("resolving the pinned SearchConfig %q: %w", name, err)
 	}
 
 	return storage, err

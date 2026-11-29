@@ -74,7 +74,7 @@ type resolved struct {
 	// as the cluster resolves it. The exporter runs in the broker container,
 	// so it reads the copy that the cluster's own controller makes, not the
 	// copy that this controller makes for the Optimize pods.
-	ExporterStorage v1.ElasticsearchStorage
+	ExporterStorage v1.SearchConfigSpec
 }
 
 // resolver accumulates what the pre-checks read: the data of every Secret to

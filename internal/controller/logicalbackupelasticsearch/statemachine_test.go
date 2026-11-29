@@ -215,15 +215,15 @@ func TestRuntimeBackupFoundWithoutIntentIsNotAdopted(t *testing.T) {
 			// holds the storage contract that the cluster names and the Zeebe
 			// workload that the backup pinned. The backup pins no
 			// destination, so nothing mismatches.
-			storage := &v1.SecondaryStorageConfig{
+			storage := &v1.SearchConfig{
 				ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "ns"},
-				Spec: v1.SecondaryStorageConfigSpec{
-					Type:          v1.SecondaryStorageTypeElasticsearch,
-					Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es:9200"},
+				Spec: v1.SearchConfigSpec{
+					Engine:   v1.SearchEngineElasticsearch,
+					Endpoint: "https://es:9200",
 				},
 			}
 			cluster := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Name: "cc", Namespace: "ns"}}
-			cluster.Spec.StorageRef = storage.Name
+			cluster.Spec.Storage = &v1.ClusterStorage{Search: storage.Name}
 			cluster.Status.Management = &v1.ManagementBinding{
 				Endpoint: server.URL(), Version: "8.9.9",
 				Auth: v1.ManagementAuth{Method: v1.ManagementAuthMethodNone},
@@ -260,15 +260,15 @@ func TestRuntimeStepFailsOnARollAlsoWhenTheStatusCallIsUnreachable(t *testing.T)
 	r, _, _ := runtimeRig(t)
 	backup := runtimeBackup()
 	backup.Status.WorkloadConfigHash = rigConfigHash
-	storage := &v1.SecondaryStorageConfig{
+	storage := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "ns"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:          v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es:9200"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://es:9200",
 		},
 	}
 	cluster := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Name: "cc", Namespace: "ns"}}
-	cluster.Spec.StorageRef = storage.Name
+	cluster.Spec.Storage = &v1.ClusterStorage{Search: storage.Name}
 	cluster.Status.Management = &v1.ManagementBinding{
 		// A closed port: the status call is unreachable.
 		Endpoint: "http://127.0.0.1:1", Version: "8.9.9",
@@ -294,15 +294,15 @@ func TestRuntimeStepFailsOnARollAlsoWhenTheStatusCallIsUnreachable(t *testing.T)
 // runs config hash.
 func stepWorld(t *testing.T, endpoint, hash string) (*v1.CamundaCluster, client.Reader) {
 	t.Helper()
-	storage := &v1.SecondaryStorageConfig{
+	storage := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "ns"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:          v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es:9200"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://es:9200",
 		},
 	}
 	cluster := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Name: "cc", Namespace: "ns"}}
-	cluster.Spec.StorageRef = storage.Name
+	cluster.Spec.Storage = &v1.ClusterStorage{Search: storage.Name}
 	cluster.Status.Management = &v1.ManagementBinding{
 		Endpoint: endpoint, Version: "8.9.9",
 		Auth: v1.ManagementAuth{Method: v1.ManagementAuthMethodNone},
@@ -580,7 +580,7 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 			Kind: clusterstorage.KindSearch,
 			Key:  types.NamespacedName{Name: "storage"},
 		},
-		Search: &v1.ElasticsearchStorage{Endpoint: "https://es:9200/"},
+		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: "https://es:9200/"},
 	}
 
 	assert.NoError(t, pinnedStorageMatches(backup, storage))

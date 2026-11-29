@@ -43,7 +43,7 @@ const (
 	// esRelease carries the Elasticsearch version of this flow, so the
 	// cluster runs the layered configuration that a fleet uses.
 	esRelease = "elasticsearch-e2e-release"
-	// esStorageConfig is the SecondaryStorageConfig that the cluster publishes.
+	// esStorageConfig is the SearchConfig that the cluster publishes.
 	esStorageConfig = "camunda-es-storage"
 	// esStorageSize is small: kind binds it from the local-path provisioner.
 	esStorageSize = "1Gi"
@@ -160,18 +160,17 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 		}, 2*time.Minute, 5*time.Second).Should(Succeed())
 	})
 
-	It("publishes a SecondaryStorageConfig whose credentials authenticate over HTTPS", func() {
-		var contract v1.SecondaryStorageConfig
-		Expect(utils.Get(sscResource, esStorageConfig, esNamespace, &contract)).To(Succeed())
-		Expect(contract.Spec.Type).To(Equal(v1.SecondaryStorageTypeElasticsearch))
-		Expect(contract.Spec.Elasticsearch).NotTo(BeNil())
-		Expect(contract.Spec.Elasticsearch.Endpoint).To(HavePrefix("https://"))
-		Expect(contract.Spec.Elasticsearch.CASecretRef).NotTo(BeNil())
+	It("publishes a SearchConfig whose credentials authenticate over HTTPS", func() {
+		var contract v1.SearchConfig
+		Expect(utils.Get(searchResource, esStorageConfig, esNamespace, &contract)).To(Succeed())
+		Expect(contract.Spec.Engine).To(Equal(v1.SearchEngineElasticsearch))
+		Expect(contract.Spec.Endpoint).To(HavePrefix("https://"))
+		Expect(contract.Spec.CASecretRef).NotTo(BeNil())
 
 		By("waiting for the contract to validate its references")
 		Eventually(func(g Gomega) {
 			expectReady(
-				g, sscResource, esStorageConfig, esNamespace,
+				g, searchResource, esStorageConfig, esNamespace,
 				v1.ReasonHealthy,
 			)
 		}, 2*time.Minute).Should(Succeed())
@@ -280,8 +279,8 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 		Expect(claim.UID).To(Equal(dataVolume.UID))
 
 		By("reading the document that was indexed before suspension")
-		var contract v1.SecondaryStorageConfig
-		Expect(utils.Get(sscResource, esStorageConfig, esNamespace, &contract)).To(Succeed())
+		var contract v1.SearchConfig
+		Expect(utils.Get(searchResource, esStorageConfig, esNamespace, &contract)).To(Succeed())
 		Eventually(func(g Gomega) {
 			out, err := curlElasticsearch(&contract, "document", "/"+esIndex+"/_doc/1")
 			g.Expect(err).NotTo(HaveOccurred())
@@ -297,7 +296,7 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 		Eventually(func(g Gomega) {
 			expectGone(g, esResource, esName, esNamespace)
 			expectGone(g, eckResource, esName, esNamespace)
-			expectGone(g, sscResource, esStorageConfig, esNamespace)
+			expectGone(g, searchResource, esStorageConfig, esNamespace)
 			expectGone(g, "secret", esName+"-es-user", esNamespace)
 			expectGone(g, "deployment", esName+"-es-exporter", esNamespace)
 			expectGone(g, "service", esName+"-es-metrics", esNamespace)
@@ -320,8 +319,8 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 // cleanup delete, so a transient API failure leaves the pod behind. A fixed
 // name then fails the create of the next call with AlreadyExists, and a
 // caller inside an Eventually cannot recover.
-func curlElasticsearch(contract *v1.SecondaryStorageConfig, name, path string, extra ...string) (string, error) {
-	es := contract.Spec.Elasticsearch
+func curlElasticsearch(contract *v1.SearchConfig, name, path string, extra ...string) (string, error) {
+	es := contract.Spec
 	env := []corev1.EnvVar{
 		utils.SecretEnv("ES_USERNAME", es.CredentialsSecretRef.Name, es.CredentialsSecretRef.UsernameKey),
 		utils.SecretEnv("ES_PASSWORD", es.CredentialsSecretRef.Name, es.CredentialsSecretRef.PasswordKey),

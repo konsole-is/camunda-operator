@@ -20,6 +20,7 @@ limitations under the License.
 package e2e
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"slices"
@@ -149,23 +150,23 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		}, clusterClaimReadyTimeout, 10*time.Second).Should(Succeed())
 
 		By("wiring the outputs of the requests and the defaults of the Environment into the cluster")
-		var storage string
+		var storage v1.ClusterStorage
 		Eventually(func(g Gomega) {
 			requests := claimRequests(g, clusterClaimResource, clusterClaimName, clusterClaimNamespace)
 			g.Expect(requests).To(HaveLen(2))
-			storage = requestOutput(
+			output := requestOutput(
 				g,
 				requests[pluginstartup.SectionSecondaryStorage],
 				clusterClaimNamespace,
 				pluginstartup.OutputSecondaryStorageConfig,
 			)
-			g.Expect(storage).NotTo(BeEmpty())
+			g.Expect(json.Unmarshal([]byte(output), &storage)).To(Succeed())
 		}, time.Minute, 5*time.Second).Should(Succeed())
 
 		var cluster v1.CamundaCluster
 		Expect(utils.Get(ccResource, clusterClaimName, clusterClaimNamespace, &cluster)).To(Succeed())
 		Expect(cluster.Labels).To(HaveKeyWithValue(fleetv1alpha1.LabelClaim, clusterClaimName))
-		Expect(cluster.Spec.StorageRef).To(Equal(storage))
+		Expect(cluster.Spec.Storage).To(Equal(&storage))
 		Expect(cluster.Spec.BackupStorageRef).To(Equal(backupStorage))
 		Expect(cluster.Spec.ReleaseRef).To(Equal(clusterClaimRelease))
 		Expect(cluster.Spec.PlatformConfigRef).To(Equal(clusterClaimPlatform))

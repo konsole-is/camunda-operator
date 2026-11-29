@@ -35,7 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
-	"github.com/konsole-is/camunda-operator/internal/controller/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -95,7 +95,7 @@ var _ = BeforeSuite(func() {
 	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
 
 	// The contract controllers are registered too: the Secret watch of the
-	// cluster controller lists platform configs, bindings, and DatabaseConfigs
+	// cluster controller lists platform configs, SearchConfigs, and DatabaseConfigs
 	// through their indexes.
 	env = envtest.Start(func(mgr ctrl.Manager) error {
 		if err := (&camundaplatformconfig.CamundaPlatformConfigReconciler{
@@ -105,7 +105,7 @@ var _ = BeforeSuite(func() {
 		}).SetupWithManager(mgr); err != nil {
 			return err
 		}
-		if err := (&secondarystorageconfig.SecondaryStorageConfigReconciler{
+		if err := (&searchconfig.SearchConfigReconciler{
 			Client:    mgr.GetClient(),
 			APIReader: mgr.GetAPIReader(),
 			Scheme:    mgr.GetScheme(),

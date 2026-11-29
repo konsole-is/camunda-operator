@@ -56,7 +56,7 @@ var userEnv = corev1.EnvVar{Name: "USER_MARKER", Value: "keep-me"}
 type scenario struct {
 	namespace string
 	cluster   *v1.CamundaCluster
-	binding   *v1.SecondaryStorageConfig
+	search    *v1.SearchConfig
 	auth      *v1.ManagementAuthConfig
 	optimize  *v1.CamundaOptimize
 }
@@ -83,47 +83,51 @@ func createSecret(namespace, name string, data map[string]string) {
 	DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 }
 
-// storageKeyOf returns the claim key of the backend that binding names. The
-// test bindings are Elasticsearch ones.
-func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
+// storageKeyOf returns the claim key of the backend that search names.
+func storageKeyOf(search *v1.SearchConfig) string {
 	GinkgoHelper()
 	key, unaddressed := (clusterstorage.Storage{
 		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-		Search: binding.Spec.Elasticsearch,
+		Search: &search.Spec,
 	}).ClaimKey()
 	Expect(unaddressed).To(BeNil())
 
 	return key
 }
 
-// createBinding creates an Elasticsearch binding in namespace, with its
-// credentials Secret. The binding resolves the Secret in its own namespace.
-func createBinding(namespace string) *v1.SecondaryStorageConfig {
+// createSearchConfig creates an Elasticsearch SearchConfig in namespace,
+// with its credentials Secret. The SearchConfig resolves the Secret in its
+// own namespace.
+func createSearchConfig(namespace string) *v1.SearchConfig {
 	GinkgoHelper()
-	binding := newSecondaryStorageConfigElasticsearch(namespace)
-	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-	DeferCleanup(func() { _ = k8sClient.Delete(ctx, binding) })
-	createSecret(namespace, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+	search := newSearchConfig(namespace)
+	Expect(k8sClient.Create(ctx, search)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, search) })
+	createSecret(namespace, search.Spec.CredentialsSecretRef.Name, map[string]string{
 		"username": "camunda", "password": "es-password",
 	})
 
-	return binding
+	return search
 }
 
-// createRDBMSBinding creates a relational binding, which Optimize cannot read.
-func createRDBMSBinding(namespace string) *v1.SecondaryStorageConfig {
+// createDatabaseConfig creates a DatabaseConfig of a relational database,
+// which Optimize cannot read.
+func createDatabaseConfig(namespace string) *v1.DatabaseConfig {
 	GinkgoHelper()
-	binding := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + utilrand.String(8), Namespace: namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "my-database"},
+	database := &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "db-" + utilrand.String(8), Namespace: namespace},
+		Spec: v1.DatabaseConfigSpec{
+			ServerRef:    "my-database-server",
+			DatabaseName: "camunda",
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: "my-database-credentials", UsernameKey: "username", PasswordKey: "password",
+			},
 		},
 	}
-	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-	DeferCleanup(func() { _ = k8sClient.Delete(ctx, binding) })
+	Expect(k8sClient.Create(ctx, database)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, database) })
 
-	return binding
+	return database
 }
 
 // createAuth creates a Management Identity contract whose client Secret lives
@@ -167,16 +171,24 @@ func createPlatformConfig() *v1.CamundaPlatformConfig {
 	return cfg
 }
 
-// createCluster creates a CamundaCluster on binding, with the user entry
+// createCluster creates a CamundaCluster on search, with the user entry
 // already applied to spec.zeebe.extraEnv under its own field manager.
-func createCluster(namespace string, binding *v1.SecondaryStorageConfig) *v1.CamundaCluster {
+func createCluster(namespace string, search *v1.SearchConfig) *v1.CamundaCluster {
+	GinkgoHelper()
+
+	return createClusterOn(namespace, &v1.ClusterStorage{Search: search.Name})
+}
+
+// createClusterOn creates a CamundaCluster on storage, with the user entry
+// already applied to spec.zeebe.extraEnv under its own field manager.
+func createClusterOn(namespace string, storage *v1.ClusterStorage) *v1.CamundaCluster {
 	GinkgoHelper()
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "cc-" + utilrand.String(8), Namespace: namespace},
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: createPlatformConfig().Name,
 			Version:           "8.9.9",
-			StorageRef:        binding.Name,
+			Storage:           storage,
 		},
 	}
 	Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
@@ -376,14 +388,14 @@ func deleteOptimize(optimize *v1.CamundaOptimize) error {
 func newScenario(version string) scenario {
 	GinkgoHelper()
 	ns := newNamespace()
-	binding := createBinding(ns)
-	cluster := createCluster(ns, binding)
+	search := createSearchConfig(ns)
+	cluster := createCluster(ns, search)
 	auth := createAuth(ns, true)
 
 	return scenario{
 		namespace: ns,
 		cluster:   cluster,
-		binding:   binding,
+		search:    search,
 		auth:      auth,
 		optimize:  createOptimize(ns, cluster, auth, version),
 	}
@@ -394,14 +406,14 @@ func newScenario(version string) scenario {
 func newAttachedPair(version string) (scenario, *v1.CamundaOptimize) {
 	GinkgoHelper()
 	ns := newNamespace()
-	binding := createBinding(ns)
-	cluster := createCluster(ns, binding)
+	search := createSearchConfig(ns)
+	cluster := createCluster(ns, search)
 	auth := createAuth(ns, true)
 
 	holder := createNamedOptimize("co-a-holder", ns, cluster, auth, version)
 	waiting := createNamedOptimize("co-b-waiting", ns, cluster, auth, version)
 
-	return scenario{namespace: ns, cluster: cluster, binding: binding, auth: auth, optimize: holder}, waiting
+	return scenario{namespace: ns, cluster: cluster, search: search, auth: auth, optimize: holder}, waiting
 }
 
 // expectNotReady polls until the Ready condition of optimize is False with a
@@ -750,7 +762,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 		// event stream of a resource that changed no workload.
 		It("records no suspension event when it rendered no workload yet", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 			setClusterSuspend(cluster, true)
 			optimize := createOptimize(ns, cluster, createAuth(ns, false), "8.9.9")
 
@@ -808,16 +820,16 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 		It("scales to zero when another cluster holds the backend of its cluster", func() {
 			ns := newNamespace()
-			binding := createBinding(ns)
+			search := createSearchConfig(ns)
 			auth := createAuth(ns, true)
-			holder := createCluster(ns, binding)
+			holder := createCluster(ns, search)
 
 			By("waiting until the holder holds the storage claim of the backend")
 			Eventually(func(g Gomega) {
 				var lease coordinationv1.Lease
 				name := client.ObjectKey{
 					Namespace: testClaimNamespace,
-					Name:      clustercomponents.StorageClaimSchema().LeaseName(storageKeyOf(binding)),
+					Name:      clustercomponents.StorageClaimSchema().LeaseName(storageKeyOf(search)),
 				}
 				g.Expect(k8sClient.Get(ctx, name, &lease)).To(Succeed())
 				claim, ours := clustercomponents.StorageClaimSchema().HolderOf(&lease)
@@ -826,7 +838,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 			}, timeout, interval).Should(Succeed())
 
 			By("parking the second cluster on the same contract")
-			parked := createCluster(ns, binding)
+			parked := createCluster(ns, search)
 			Eventually(func(g Gomega) {
 				var latest v1.CamundaCluster
 				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(parked), &latest)).To(Succeed())
@@ -864,11 +876,11 @@ var _ = Describe("CamundaOptimize controller", func() {
 		// import and follows the suspension.
 		It("scales to zero while its cluster waits for a storage handover", func() {
 			ns := newNamespace()
-			binding := createBinding(ns)
+			search := createSearchConfig(ns)
 			auth := createAuth(ns, true)
 
 			By("claiming the backend for a holder that is gone, with a pod it left behind")
-			key := storageKeyOf(binding)
+			key := storageKeyOf(search)
 			ghost := &v1.CamundaCluster{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "ghost", UID: "ghost-uid"},
 			}
@@ -890,7 +902,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 			}
 			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
 
-			waiting := createCluster(ns, binding)
+			waiting := createCluster(ns, search)
 			expectNotReadyCluster(waiting, v1.ReasonWaitingForHandover)
 
 			optimize := createOptimize(ns, waiting, auth, "8.9.9")
@@ -928,7 +940,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 			expectReplicas(1, webappKey, importerKey)
 
 			By("deleting the contract that the cluster and this instance both resolve")
-			Expect(k8sClient.Delete(ctx, s.binding)).To(Succeed())
+			Expect(k8sClient.Delete(ctx, s.search)).To(Succeed())
 
 			By("reporting the dangling reference and keeping both workloads")
 			Eventually(func(g Gomega) {
@@ -937,7 +949,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 				ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
 				g.Expect(ready).NotTo(BeNil())
 				g.Expect(ready.Reason).To(Equal(v1.ReasonInvalidReference))
-				g.Expect(ready.Message).To(ContainSubstring(s.binding.Name))
+				g.Expect(ready.Message).To(ContainSubstring(s.search.Name))
 			}, timeout, interval).Should(Succeed())
 			Consistently(func(g Gomega) {
 				for _, key := range []client.ObjectKey{webappKey, importerKey} {
@@ -948,9 +960,9 @@ var _ = Describe("CamundaOptimize controller", func() {
 			}, "3s", interval).Should(Succeed(), "both Deployments keep their replicas")
 
 			By("clearing the reason when the contract comes back")
-			restored := &v1.SecondaryStorageConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: s.binding.Name, Namespace: s.namespace},
-				Spec:       *s.binding.Spec.DeepCopy(),
+			restored := &v1.SearchConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: s.search.Name, Namespace: s.namespace},
+				Spec:       *s.search.Spec.DeepCopy(),
 			}
 			Expect(k8sClient.Create(ctx, restored)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, restored) })
@@ -1094,7 +1106,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 		// the importer Deployment of the old one is gone.
 		It("waits for the importer of the previous holder before it renders", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 			auth := createAuth(ns, true)
 			previous := unreconciledOptimize("co-previous", ns)
 			foreign := stageForeignImporter(previous, cluster.Name)
@@ -1134,14 +1146,14 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 	// ManagementAuthConfig is cluster-scoped, so its clientSecretRef can name
 	// a Secret of any namespace and needs a copy in each consuming namespace.
-	// The Elasticsearch binding is namespaced, so its credentials always
+	// The SearchConfig is namespaced, so its credentials always
 	// resolve in the namespace of the Optimize instance, with no copy.
 	Context("with the auth Secret in another namespace", func() {
 		It("copies the auth Secret, and resolves the ES credentials directly", func() {
 			source := newNamespace()
 			ns := newNamespace()
-			binding := createBinding(ns)
-			cluster := createCluster(ns, binding)
+			search := createSearchConfig(ns)
+			cluster := createCluster(ns, search)
 			auth := createAuth(source, true)
 			optimize := createOptimize(ns, cluster, auth, "8.9.4")
 
@@ -1165,7 +1177,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 			}
 			Expect(sources).To(HaveKeyWithValue(
 				"CAMUNDA_OPTIMIZE_ELASTICSEARCH_SECURITY_PASSWORD",
-				binding.Spec.Elasticsearch.CredentialsSecretRef.Name,
+				search.Spec.CredentialsSecretRef.Name,
 			))
 			Expect(sources).To(HaveKeyWithValue("CAMUNDA_OPTIMIZE_IDENTITY_CLIENTSECRET", authCopy.Name))
 
@@ -1182,7 +1194,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 			for _, env := range latest.Spec.Zeebe.ExtraEnv {
 				if env.Name == "CAMUNDA_DATA_EXPORTERS_ELASTICSEARCH_ARGS_AUTHENTICATION_PASSWORD" {
 					Expect(env.ValueFrom.SecretKeyRef.Name).To(Equal(
-						binding.Spec.Elasticsearch.CredentialsSecretRef.Name,
+						search.Spec.CredentialsSecretRef.Name,
 					))
 				}
 			}
@@ -1207,7 +1219,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 				g.Expect(k8sClient.Get(
 					ctx, client.ObjectKey{
 						Namespace: s.namespace,
-						Name:      s.binding.Spec.Elasticsearch.CredentialsSecretRef.Name,
+						Name:      s.search.Spec.CredentialsSecretRef.Name,
 					}, &secret,
 				)).To(Succeed())
 				secret.StringData = map[string]string{"username": "camunda", "password": "rotated"}
@@ -1237,7 +1249,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 		It("reports StorageTypeMismatch for a cluster on relational storage", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createRDBMSBinding(ns))
+			cluster := createClusterOn(ns, &v1.ClusterStorage{Database: createDatabaseConfig(ns).Name})
 			optimize := createOptimize(ns, cluster, createAuth(ns, true), "8.9.4")
 
 			expectNotReady(optimize, v1.ReasonStorageTypeMismatch)
@@ -1291,7 +1303,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 		// is what lets it through without this check.
 		It("reports InvalidReference when the cluster is below the version floor", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 			Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
 				var latest v1.CamundaCluster
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest); err != nil {
@@ -1307,7 +1319,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 		It("reports MissingSecret when the client Secret is absent", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 			optimize := createOptimize(ns, cluster, createAuth(ns, false), "8.9.4")
 
 			expectNotReady(optimize, v1.ReasonMissingSecret)
@@ -1315,7 +1327,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 		It("reports ExporterConflict when a user entry supplies the other kind of value", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 
 			// The operator sets this one from a Secret, so a literal on the
 			// same name would merge into an entry with both.
@@ -1354,7 +1366,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 	Context("with a cluster that goes while the exporter patch is in flight", func() {
 		It("does not put the cluster back", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 			key := client.ObjectKeyFromObject(cluster)
 			staleUID := cluster.UID
 
@@ -1375,7 +1387,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 		It("treats the lost cluster as nothing left to withdraw", func() {
 			ns := newNamespace()
-			cluster := createCluster(ns, createBinding(ns))
+			cluster := createCluster(ns, createSearchConfig(ns))
 			key := client.ObjectKeyFromObject(cluster)
 
 			Expect(k8sClient.Delete(ctx, cluster)).To(Succeed())

@@ -54,34 +54,30 @@ func newReader(t *testing.T, objects ...client.Object) client.Reader {
 	return fake.NewClientBuilder().WithScheme(newScheme(t)).WithObjects(objects...).Build()
 }
 
-func clusterOn(storageRef string) *v1.CamundaCluster {
+func clusterOn(storage *v1.ClusterStorage) *v1.CamundaCluster {
 	return &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "orders"},
-		Spec:       v1.CamundaClusterSpec{StorageRef: storageRef},
+		Spec:       v1.CamundaClusterSpec{Storage: storage},
 	}
 }
 
-func searchContract() *v1.SecondaryStorageConfig {
-	return &v1.SecondaryStorageConfig{
+func clusterOnSearch(name string) *v1.CamundaCluster {
+	return clusterOn(&v1.ClusterStorage{Search: name})
+}
+
+func clusterOnDatabase(name string) *v1.CamundaCluster {
+	return clusterOn(&v1.ClusterStorage{Database: name})
+}
+
+func searchContract() *v1.SearchConfig {
+	return &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "orders-search"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: "https://orders-es-http.orders.svc:9200",
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name: "orders-es-user", UsernameKey: "username", PasswordKey: "password",
-				},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://orders-es-http.orders.svc:9200",
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: "orders-es-user", UsernameKey: "username", PasswordKey: "password",
 			},
-		},
-	}
-}
-
-func databaseContract() *v1.SecondaryStorageConfig {
-	return &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "orders-storage"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
 		},
 	}
 }
@@ -124,26 +120,29 @@ func names(objects []client.Object) []string {
 func TestResolveSearchContract(t *testing.T) {
 	reader := newReader(t, searchContract())
 
-	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOn("orders-search"))
+	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOnSearch("orders-search"))
 
 	require.NoError(t, err)
 	require.Nil(t, failure)
 	assert.Equal(t, clusterstorage.KindSearch, storage.Kind)
 	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, storage.Key)
+	assert.Equal(t, "SearchConfig", storage.ObjectKind())
 	require.NotNil(t, storage.Search)
+	assert.Equal(t, v1.SearchEngineElasticsearch, storage.Search.Engine)
 	assert.Equal(t, "https://orders-es-http.orders.svc:9200", storage.Search.Endpoint)
 	assert.Nil(t, storage.Database)
 	assert.Equal(t, []string{"orders-search"}, names(storage.ReadObjects()))
 }
 
 func TestResolveDatabaseContract(t *testing.T) {
-	reader := newReader(t, databaseContract(), databaseConfig(), databaseServer())
+	reader := newReader(t, databaseConfig(), databaseServer())
 
-	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOn("orders-storage"))
+	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOnDatabase("orders-db"))
 
 	require.NoError(t, err)
 	require.Nil(t, failure)
 	assert.Equal(t, clusterstorage.KindDatabase, storage.Kind)
+	assert.Equal(t, "DatabaseConfig", storage.ObjectKind())
 	assert.Nil(t, storage.Search)
 	assert.Equal(
 		t, &clusterstorage.Database{
@@ -154,15 +153,12 @@ func TestResolveDatabaseContract(t *testing.T) {
 			Credentials:  databaseCredentials,
 		}, storage.Database,
 	)
-	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.ReadObjects()))
+	assert.Equal(t, []string{"orders-db", "orders-pg"}, names(storage.ReadObjects()))
 	assert.Equal(t, "orders-db", storage.Read.DatabaseConfig.Name)
 	assert.Equal(t, "orders-pg", storage.Read.DatabaseServerConfig.Name)
 }
 
 func TestResolveFailures(t *testing.T) {
-	noBlock := databaseContract()
-	noBlock.Spec.RDBMS = nil
-
 	cases := map[string]struct {
 		cluster *v1.CamundaCluster
 		objects []client.Object
@@ -171,43 +167,42 @@ func TestResolveFailures(t *testing.T) {
 		key     string
 		message string
 	}{
-		"no storage reference": {
-			cluster: clusterOn(""),
+		"no storage field": {
+			cluster: clusterOn(nil),
 			cause:   clusterstorage.CauseNoReference,
 			object:  "CamundaCluster",
 			key:     "orders",
-			message: "CamundaCluster apps/orders has no spec.storageRef",
+			message: "CamundaCluster apps/orders names no storage contract in spec.storage",
 		},
-		"a missing contract": {
-			cluster: clusterOn("orders-storage"),
+		"a storage field with no name": {
+			cluster: clusterOn(&v1.ClusterStorage{}),
+			cause:   clusterstorage.CauseNoReference,
+			object:  "CamundaCluster",
+			key:     "orders",
+			message: "CamundaCluster apps/orders names no storage contract in spec.storage",
+		},
+		"a missing SearchConfig": {
+			cluster: clusterOnSearch("orders-search"),
 			cause:   clusterstorage.CauseNotFound,
-			object:  "SecondaryStorageConfig",
-			key:     "orders-storage",
-			message: "SecondaryStorageConfig apps/orders-storage does not exist",
+			object:  "SearchConfig",
+			key:     "orders-search",
+			message: "SearchConfig apps/orders-search does not exist",
 		},
 		"a missing DatabaseConfig": {
-			cluster: clusterOn("orders-storage"),
-			objects: []client.Object{databaseContract(), databaseServer()},
+			cluster: clusterOnDatabase("orders-db"),
+			objects: []client.Object{databaseServer()},
 			cause:   clusterstorage.CauseNotFound,
 			object:  "DatabaseConfig",
 			key:     "orders-db",
 			message: "DatabaseConfig apps/orders-db does not exist",
 		},
 		"a missing DatabaseServerConfig": {
-			cluster: clusterOn("orders-storage"),
-			objects: []client.Object{databaseContract(), databaseConfig()},
+			cluster: clusterOnDatabase("orders-db"),
+			objects: []client.Object{databaseConfig()},
 			cause:   clusterstorage.CauseNotFound,
 			object:  "DatabaseServerConfig",
 			key:     "orders-pg",
 			message: "DatabaseServerConfig apps/orders-pg does not exist",
-		},
-		"a contract without the block of its type": {
-			cluster: clusterOn("orders-storage"),
-			objects: []client.Object{noBlock},
-			cause:   clusterstorage.CauseNoAddress,
-			object:  "SecondaryStorageConfig",
-			key:     "orders-storage",
-			message: `SecondaryStorageConfig "apps/orders-storage" has type rdbms and no rdbms block`,
 		},
 	}
 
@@ -233,7 +228,7 @@ func TestResolveFailures(t *testing.T) {
 func TestResolveReturnsTransientErrors(t *testing.T) {
 	reader := fake.NewClientBuilder().
 		WithScheme(newScheme(t)).
-		WithObjects(databaseContract(), databaseConfig(), databaseServer()).
+		WithObjects(databaseConfig(), databaseServer()).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Get: func(
 				ctx context.Context,
@@ -242,7 +237,7 @@ func TestResolveReturnsTransientErrors(t *testing.T) {
 				obj client.Object,
 				opts ...client.GetOption,
 			) error {
-				if _, ok := obj.(*v1.DatabaseConfig); ok {
+				if _, ok := obj.(*v1.DatabaseServerConfig); ok {
 					return errors.New("boom")
 				}
 
@@ -251,49 +246,59 @@ func TestResolveReturnsTransientErrors(t *testing.T) {
 		}).
 		Build()
 
-	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOn("orders-storage"))
+	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOnDatabase("orders-db"))
 
 	assert.Nil(t, storage)
 	assert.Nil(t, failure)
 	require.ErrorContains(t, err, "boom")
-	assert.ErrorContains(t, err, "DatabaseConfig apps/orders-db")
+	assert.ErrorContains(t, err, "DatabaseServerConfig apps/orders-pg")
 }
 
 // Lookup reads the contract that the cluster names and nothing behind it, so
 // a broken chain does not stop a caller that only needs the kind.
 func TestLookupReadsOnlyTheNamedContract(t *testing.T) {
-	reader := &countingReader{Reader: newReader(t, databaseContract())}
+	reader := &countingReader{Reader: newReader(t, databaseConfig())}
 
-	ref, failure, err := clusterstorage.Lookup(context.Background(), reader, clusterOn("orders-storage"))
+	ref, failure, err := clusterstorage.Lookup(context.Background(), reader, clusterOnDatabase("orders-db"))
 
 	require.NoError(t, err)
 	assert.Nil(t, failure)
 	assert.Equal(t, clusterstorage.KindDatabase, ref.Kind)
-	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-storage"}, ref.Key)
-	assert.Equal(t, "SecondaryStorageConfig", ref.ObjectKind())
-	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-db"}, ref.Key)
+	assert.Equal(t, "DatabaseConfig", ref.ObjectKind())
+	assert.Equal(t, map[string]int{"DatabaseConfig": 1}, reader.gets)
+}
+
+func TestLookupReportsAMissingSearchConfig(t *testing.T) {
+	_, failure, err := clusterstorage.Lookup(context.Background(), newReader(t), clusterOnSearch("orders-search"))
+
+	require.NoError(t, err)
+	require.NotNil(t, failure)
+	assert.Equal(t, clusterstorage.CauseNotFound, failure.Cause)
+	assert.Equal(t, "SearchConfig", failure.Object)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, failure.Key)
 }
 
 // Ref.Resolve reads the chain behind the contract that Lookup read and not
 // the contract again, so Lookup and Ref.Resolve make the reads of Resolve.
 func TestRefResolveReadsOnlyTheChain(t *testing.T) {
 	cases := map[string]struct {
-		storageRef string
-		chain      map[string]int
+		cluster *v1.CamundaCluster
+		chain   map[string]int
 	}{
-		"a search engine": {storageRef: "orders-search", chain: map[string]int{}},
+		"a search engine": {cluster: clusterOnSearch("orders-search"), chain: map[string]int{}},
 		"a database": {
-			storageRef: "orders-storage",
-			chain:      map[string]int{"DatabaseConfig": 1, "DatabaseServerConfig": 1},
+			cluster: clusterOnDatabase("orders-db"),
+			chain:   map[string]int{"DatabaseServerConfig": 1},
 		},
 	}
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			reader := &countingReader{
-				Reader: newReader(t, searchContract(), databaseContract(), databaseConfig(), databaseServer()),
+				Reader: newReader(t, searchContract(), databaseConfig(), databaseServer()),
 			}
-			ref, failure, err := clusterstorage.Lookup(context.Background(), reader, clusterOn(tc.storageRef))
+			ref, failure, err := clusterstorage.Lookup(context.Background(), reader, tc.cluster)
 			require.NoError(t, err)
 			require.Nil(t, failure)
 			reader.gets = map[string]int{}
@@ -320,8 +325,8 @@ func TestLookupFailures(t *testing.T) {
 		cluster *v1.CamundaCluster
 		cause   clusterstorage.Cause
 	}{
-		"no storage reference": {cluster: clusterOn(""), cause: clusterstorage.CauseNoReference},
-		"a missing contract":   {cluster: clusterOn("orders-storage"), cause: clusterstorage.CauseNotFound},
+		"no storage field":   {cluster: clusterOn(nil), cause: clusterstorage.CauseNoReference},
+		"a missing contract": {cluster: clusterOnDatabase("orders-db"), cause: clusterstorage.CauseNotFound},
 	}
 
 	for name, tc := range cases {
@@ -335,11 +340,13 @@ func TestLookupFailures(t *testing.T) {
 	}
 }
 
-// ResolveContract reports the wrong kind before it reads the chain, so a
-// contract of the other kind reads the same whether its chain is whole or not.
-func TestResolveContractChecksTheKindFirst(t *testing.T) {
-	reader := newReader(t, databaseContract())
-	key := types.NamespacedName{Namespace: namespace, Name: "orders-storage"}
+// ResolveContract reads the kind that the caller names, so a DatabaseConfig
+// with the name of a SearchConfig does not stand in for it.
+func TestResolveContractReadsOnlyTheNamedKind(t *testing.T) {
+	sameName := databaseConfig()
+	sameName.Name = "orders-search"
+	reader := newReader(t, sameName)
+	key := types.NamespacedName{Namespace: namespace, Name: "orders-search"}
 
 	storage, failure, err := clusterstorage.ResolveContract(
 		context.Background(), reader, clusterstorage.KindSearch, key,
@@ -348,21 +355,14 @@ func TestResolveContractChecksTheKindFirst(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, storage)
 	require.NotNil(t, failure)
-	assert.Equal(t, clusterstorage.CauseWrongKind, failure.Cause)
-	assert.Equal(t, clusterstorage.KindSearch, failure.Want)
-	assert.Equal(t, clusterstorage.KindDatabase, failure.Got)
-	assert.Equal(t, "SecondaryStorageConfig", failure.Object)
+	assert.Equal(t, clusterstorage.CauseNotFound, failure.Cause)
+	assert.Equal(t, "SearchConfig", failure.Object)
 	assert.Equal(t, key, failure.Key)
-	assert.Equal(
-		t,
-		"SecondaryStorageConfig apps/orders-storage describes a relational database, not a search engine",
-		failure.Message,
-	)
 }
 
 func TestResolveContractReadsTheChain(t *testing.T) {
-	reader := newReader(t, databaseContract(), databaseConfig(), databaseServer())
-	key := types.NamespacedName{Namespace: namespace, Name: "orders-storage"}
+	reader := newReader(t, databaseConfig(), databaseServer())
+	key := types.NamespacedName{Namespace: namespace, Name: "orders-db"}
 
 	storage, failure, err := clusterstorage.ResolveContract(
 		context.Background(), reader, clusterstorage.KindDatabase, key,
@@ -372,7 +372,7 @@ func TestResolveContractReadsTheChain(t *testing.T) {
 	require.Nil(t, failure)
 	assert.Equal(t, key, storage.Key)
 	assert.Equal(t, "camunda", storage.Database.DatabaseName)
-	assert.Equal(t, []string{"orders-storage", "orders-db", "orders-pg"}, names(storage.ReadObjects()))
+	assert.Equal(t, []string{"orders-db", "orders-pg"}, names(storage.ReadObjects()))
 }
 
 func TestResolveContractReportsAMissingContract(t *testing.T) {
@@ -385,11 +385,15 @@ func TestResolveContractReportsAMissingContract(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, failure)
 	assert.Equal(t, clusterstorage.CauseNotFound, failure.Cause)
-	assert.Equal(t, "SecondaryStorageConfig apps/orders-search does not exist", failure.Message)
+	assert.Equal(t, "SearchConfig apps/orders-search does not exist", failure.Message)
 }
 
 func TestRequire(t *testing.T) {
-	search := clusterstorage.Ref{Kind: clusterstorage.KindSearch}
+	search := clusterstorage.Ref{
+		Kind:   clusterstorage.KindSearch,
+		Key:    types.NamespacedName{Namespace: namespace, Name: "orders-search"},
+		Object: searchContract(),
+	}
 
 	assert.Nil(t, search.Require(clusterstorage.KindSearch))
 
@@ -398,6 +402,12 @@ func TestRequire(t *testing.T) {
 	assert.Equal(t, clusterstorage.CauseWrongKind, failure.Cause)
 	assert.Equal(t, clusterstorage.KindDatabase, failure.Want)
 	assert.Equal(t, clusterstorage.KindSearch, failure.Got)
+	assert.Equal(t, "SearchConfig", failure.Object)
+	assert.Equal(
+		t,
+		"SearchConfig apps/orders-search describes a search engine, not a relational database",
+		failure.Message,
+	)
 }
 
 func TestKindNoun(t *testing.T) {

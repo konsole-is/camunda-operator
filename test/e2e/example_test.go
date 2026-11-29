@@ -96,7 +96,7 @@ var (
 
 // The envtest guard in internal/controller/conformance/example_schema_test.go proves that
 // every inventory is schema-valid against the real CRDs. It proves nothing
-// about convergence. A storageRef that names a contract nobody publishes, a
+// about convergence. A spec.storage that names a contract nobody publishes, a
 // preset no node can schedule, and an image tag that does not pull all pass a
 // dry run and fail on a cluster. This flow applies the inventories to a kind
 // cluster and waits for the top resource of each chain.
@@ -125,10 +125,10 @@ var _ = Describe("Example inventories", Ordered, Label(utils.LabelExample), func
 		applied = nil
 	})
 
-	It("refuses an inventory whose storageRef names no contract", func() {
+	It("refuses an inventory whose spec.storage names no contract", func() {
 		applied = []string{exNamespace}
 
-		By("applying the elasticsearch inventory with a broken storageRef")
+		By("applying the elasticsearch inventory with a broken spec.storage")
 		_, err := utils.Kubectl("apply", "-k", filepath.Join(root, exBrokenInventory))
 		Expect(err).NotTo(HaveOccurred())
 

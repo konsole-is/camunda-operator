@@ -117,7 +117,7 @@ func TestBucketHashInputsKeepTheHashOfTheClusterProcesses(t *testing.T) {
 		"Secret/my-cluster-ns/minio-keys=0123456789abcdef",
 	}
 	scoped := separatedInput(t, s3Bucket(), nil)
-	scoped.HashInputs = []string{"Secret/my-cluster-ns/es-user=12", "SecondaryStorageConfig/my-cluster-ns/es=1"}
+	scoped.HashInputs = []string{"Secret/my-cluster-ns/es-user=12", "SearchConfig/my-cluster-ns/es=1"}
 	scoped.BucketHashInputs = bucketInputs
 	shared := separatedInput(t, s3Bucket(), nil)
 	shared.HashInputs = append(slices.Clone(scoped.HashInputs), bucketInputs...)

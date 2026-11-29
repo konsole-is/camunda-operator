@@ -44,8 +44,7 @@ const (
 	// Keycloak, and the cluster under test.
 	ccOIDCNamespace = "camunda-oidc-e2e"
 	// ccOIDCPlatform is the cluster-scoped platform config of the flow, and
-	// ccOIDCStorageConfig the SecondaryStorageConfig its Elasticsearch
-	// publishes.
+	// ccOIDCStorageConfig the SearchConfig its Elasticsearch publishes.
 	ccOIDCPlatform      = "camunda-oidc-e2e"
 	ccOIDCStorageConfig = "camunda-oidc-storage"
 
@@ -165,7 +164,7 @@ var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaCl
 		Expect(apply(elasticsearch)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, esResource, esName, ccOIDCNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, ccOIDCStorageConfig, ccOIDCNamespace, v1.ReasonHealthy)
+			expectReady(g, searchResource, ccOIDCStorageConfig, ccOIDCNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("waiting for the Keycloak realm to be served")
@@ -179,7 +178,7 @@ var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaCl
 
 		// The OIDC flow takes no backups: the runner is short of CPU, and the
 		// backup path is proven on the basic-auth flows.
-		cluster = newCluster(ccOIDCNamespace, ccOIDCPlatform, ccOIDCStorageConfig, "", true)
+		cluster = newCluster(ccOIDCNamespace, ccOIDCPlatform, &v1.ClusterStorage{Search: ccOIDCStorageConfig}, "", true)
 		// The redirect URI is derived from externalUrl, and the flow asserts
 		// it, so it points at the gateway Service of this cluster.
 		cluster.Spec.ExternalURL = fmt.Sprintf(

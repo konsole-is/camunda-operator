@@ -383,16 +383,16 @@ func TestReconcileRecordsTheSuspensionWhenAPatchFails(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			// The cluster is suspended and its storageRef names nothing, so the
+			// The cluster is suspended and its spec.storage names nothing, so the
 			// pre-check fails after it read the suspension.
 			cluster := &v1.CamundaCluster{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-cluster", Namespace: optimize.Namespace, UID: "uid-c",
 				},
 				Spec: v1.CamundaClusterSpec{
-					Version:    "8.9.4",
-					Suspend:    true,
-					StorageRef: "no-such-contract",
+					Version: "8.9.4",
+					Suspend: true,
+					Storage: &v1.ClusterStorage{Search: "no-such-contract"},
 				},
 			}
 			fakeClient := fake.NewClientBuilder().
@@ -471,7 +471,11 @@ func TestReconcileFollowsTheSuspensionWhenTheAttachmentCheckFails(t *testing.T) 
 	}
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: optimize.Namespace, UID: "uid-c"},
-		Spec:       v1.CamundaClusterSpec{Version: "8.9.4", Suspend: true, StorageRef: "contract"},
+		Spec: v1.CamundaClusterSpec{
+			Version: "8.9.4",
+			Suspend: true,
+			Storage: &v1.ClusterStorage{Search: "contract"},
+		},
 	}
 	// The importer Deployment of a previous instance, which no owner reference
 	// of this one covers, so the pre-check fails with WaitingForHandover.
