@@ -54,6 +54,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -204,17 +205,18 @@ func (r *BackupScheduleReconciler) Reconcile(
 }
 
 // resolved is what one look at the references answers: the cluster to back up
-// and the storage type that selects the backup kind. Deeper checks stay with
-// the backup kinds, whose pre-checks re-resolve everything they need; a
-// schedule that resolves this much reports Healthy.
+// and the kind of its storage, which selects the backup kind. Deeper checks
+// stay with the backup kinds, whose pre-checks re-resolve everything they
+// need; a schedule that resolves this much reports Healthy.
 type resolved struct {
-	cluster     *v1.CamundaCluster
-	storageType v1.SecondaryStorageType
+	cluster *v1.CamundaCluster
+	kind    clusterstorage.Kind
 }
 
-// resolve reads the cluster and its storage contract, live. A reference that
-// does not resolve is a pre-check failure with the Ready reason
-// InvalidReference; any other error is a transient API failure.
+// resolve reads the cluster and the storage contract that it names, live, and
+// nothing behind that contract. A reference that does not resolve is a
+// pre-check failure with the Ready reason InvalidReference; any other error is
+// a transient API failure.
 func (r *BackupScheduleReconciler) resolve(
 	ctx context.Context,
 	schedule *v1.BackupSchedule,
@@ -240,25 +242,15 @@ func (r *BackupScheduleReconciler) resolve(
 		), nil
 	}
 
-	if cluster.Spec.StorageRef == "" {
-		return nil, logicalbackup.InvalidReference(
-			"CamundaCluster %s/%s has no spec.storageRef", namespace, ref,
-		), nil
+	storage, failure, err := clusterstorage.Lookup(ctx, r.APIReader, &cluster)
+	if err != nil {
+		return nil, nil, err
+	}
+	if failure != nil {
+		return nil, failure.PreCheck(v1.ReasonInvalidReference), nil
 	}
 
-	storageName := types.NamespacedName{Name: cluster.Spec.StorageRef, Namespace: namespace}
-	var storage v1.SecondaryStorageConfig
-	if err := r.APIReader.Get(ctx, storageName, &storage); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference(
-				"SecondaryStorageConfig %s does not exist", storageName,
-			), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading SecondaryStorageConfig %s: %w", storageName, err)
-	}
-
-	return &resolved{cluster: &cluster, storageType: storage.Spec.Type}, nil, nil
+	return &resolved{cluster: &cluster, kind: storage.Kind}, nil, nil
 }
 
 // trigger consumes the due trigger: it creates the backup, or it skips the
@@ -299,7 +291,7 @@ func (r *BackupScheduleReconciler) trigger(
 	}
 
 	// A backup that cannot start waits in Pending and blocks every later trigger.
-	state, err := r.cannotStart(ctx, res.cluster, res.storageType)
+	state, err := r.cannotStart(ctx, res.cluster, res.kind)
 	if err != nil {
 		return err
 	}
@@ -319,7 +311,7 @@ func (r *BackupScheduleReconciler) trigger(
 		return nil
 	}
 
-	backup, kind := newBackup(schedule, res.storageType, due)
+	backup, kind := newBackup(schedule, res.kind, due)
 
 	items, err := r.scheduledBackups(ctx, schedule)
 	if err != nil {
@@ -341,7 +333,7 @@ func (r *BackupScheduleReconciler) trigger(
 		return nil
 	}
 
-	if res.storageType == v1.SecondaryStorageTypeRDBMS {
+	if res.kind == clusterstorage.KindDatabase {
 		r.warnRetentionWindow(ctx, schedule, res.cluster, sched, due)
 	}
 
@@ -394,12 +386,12 @@ func (r *BackupScheduleReconciler) trigger(
 	return nil
 }
 
-// cannotStart returns why a backup of the storage type cannot start on the
-// cluster, or "" when it can.
+// cannotStart returns why a backup of a cluster on the storage kind cannot
+// start, or "" when it can.
 func (r *BackupScheduleReconciler) cannotStart(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-	storageType v1.SecondaryStorageType,
+	kind clusterstorage.Kind,
 ) (string, error) {
 	_, failure, err := management.NewClient(ctx, r.APIReader, cluster)
 	if err != nil {
@@ -410,14 +402,14 @@ func (r *BackupScheduleReconciler) cannotStart(
 	}
 
 	// Each kind checks what its backup controller waits on before it starts.
-	switch storageType {
-	case v1.SecondaryStorageTypeElasticsearch:
+	switch kind {
+	case clusterstorage.KindSearch:
 		if cluster.Status.Management.BackupRepository == "" {
 			return fmt.Sprintf(
 				"CamundaCluster %q publishes no backup repository, and %s", cluster.Name, readyState(cluster),
 			), nil
 		}
-	case v1.SecondaryStorageTypeRDBMS:
+	case clusterstorage.KindDatabase:
 		ready := meta.FindStatusCondition(cluster.Status.Conditions, v1.ConditionReady)
 		if ready == nil || ready.Status != metav1.ConditionTrue {
 			return fmt.Sprintf("CamundaCluster %q is not ready: %s", cluster.Name, readyState(cluster)), nil
@@ -436,8 +428,8 @@ func readyState(cluster *v1.CamundaCluster) string {
 	return fmt.Sprintf("Ready is %s with reason %s", ready.Status, ready.Reason)
 }
 
-// newBackup builds the backup of one trigger: the kind that matches the
-// storage type, named <schedule>-<unix-timestamp> of the trigger, labeled
+// newBackup builds the backup of one trigger: the kind that backs up the
+// storage kind, named <schedule>-<unix-timestamp> of the trigger, labeled
 // with the cluster and the schedule, and without an owner reference, so
 // deleting the schedule never deletes it.
 //
@@ -448,7 +440,7 @@ func readyState(cluster *v1.CamundaCluster) string {
 // one schedule derives the same values.
 func newBackup(
 	schedule *v1.BackupSchedule,
-	storageType v1.SecondaryStorageType,
+	kind clusterstorage.Kind,
 	due time.Time,
 ) (client.Object, string) {
 	owner := labels.BackupSchedule(schedule.Name)
@@ -464,7 +456,7 @@ func newBackup(
 		},
 	}
 
-	if storageType == v1.SecondaryStorageTypeElasticsearch {
+	if kind == clusterstorage.KindSearch {
 		backup := &v1.LogicalBackupElasticsearch{
 			ObjectMeta: objectMeta,
 			Spec:       v1.LogicalBackupElasticsearchSpec{ClusterRef: schedule.Spec.ClusterRef},

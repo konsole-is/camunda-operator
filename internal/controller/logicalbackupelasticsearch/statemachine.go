@@ -30,12 +30,12 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/camundaadmin"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/management"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
 )
 
 // snapshotOwnerUIDKey is the metadata key under which every snapshot that
@@ -361,11 +361,11 @@ func (r *Reconciler) snapshotRecords(
 func (r *Reconciler) elasticsearch(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
-	storage *v1.SecondaryStorageConfig,
+	storage *clusterstorage.Storage,
 	step string,
 	part *v1.BackupPart,
 ) (*esadmin.Client, ctrl.Result, error) {
-	es, failure, err := secondarystorageconfig.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, ctrl.Result{}, err
 	}
@@ -607,7 +607,7 @@ func (r *Reconciler) destination(
 	cluster *v1.CamundaCluster,
 	step string,
 	part *v1.BackupPart,
-) (*v1.SecondaryStorageConfig, ctrl.Result, error) {
+) (*clusterstorage.Storage, ctrl.Result, error) {
 	if repointed := cluster.Status.Management.BackupRepository; repointed != backup.Status.Repository {
 		r.failStep(backup, step, part, fmt.Errorf(
 			"the snapshot repository of the cluster changed from %q to %q mid-run; the set must stay in one repository",
@@ -649,18 +649,18 @@ func (r *Reconciler) destination(
 // the form the client reaches. esadmin.New trims trailing slashes. An
 // endpoint that differs by one slash is therefore the same cluster, not a
 // retarget.
-func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *v1.SecondaryStorageConfig) error {
+func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *clusterstorage.Storage) error {
 	pinned := backup.Status.Storage
 	if pinned == nil {
 		return nil
 	}
-	if storage.Name != pinned.SecondaryStorageConfig {
+	if storage.Key.Name != pinned.SecondaryStorageConfig {
 		return fmt.Errorf(
 			"the storage contract of the cluster changed from %q to %q mid-run; the set must stay on one cluster",
-			pinned.SecondaryStorageConfig, storage.Name,
+			pinned.SecondaryStorageConfig, storage.Key.Name,
 		)
 	}
-	if es := storage.Spec.Elasticsearch; es == nil ||
+	if es := storage.Search; es == nil ||
 		strings.TrimRight(es.Endpoint, "/") != strings.TrimRight(pinned.Endpoint, "/") {
 		return fmt.Errorf(
 			"the Elasticsearch endpoint of %q changed from %q mid-run; the set must stay on one cluster",

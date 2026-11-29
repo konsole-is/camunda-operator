@@ -28,6 +28,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -36,6 +37,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaadmin"
 	"github.com/konsole-is/camunda-operator/pkg/camundaadmin/camundaadmintest"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 )
 
@@ -573,19 +575,20 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 
 	backup := &v1.LogicalBackupElasticsearch{}
 	backup.Status.Storage = &v1.PinnedStorage{SecondaryStorageConfig: "storage", Endpoint: "https://es:9200"}
-	storage := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "storage"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es:9200/"},
+	storage := &clusterstorage.Storage{
+		Ref: clusterstorage.Ref{
+			Kind: clusterstorage.KindSearch,
+			Key:  types.NamespacedName{Name: "storage"},
 		},
+		Search: &v1.ElasticsearchStorage{Endpoint: "https://es:9200/"},
 	}
 
 	assert.NoError(t, pinnedStorageMatches(backup, storage))
 
-	storage.Spec.Elasticsearch.Endpoint = "https://other:9200/"
+	storage.Search.Endpoint = "https://other:9200/"
 	assert.ErrorContains(t, pinnedStorageMatches(backup, storage), "endpoint")
-	storage.Spec.Elasticsearch.Endpoint = "https://es:9200"
-	storage.Name = "another"
+	storage.Search.Endpoint = "https://es:9200"
+	storage.Key.Name = "another"
 	assert.ErrorContains(t, pinnedStorageMatches(backup, storage), "storage contract")
 }
 

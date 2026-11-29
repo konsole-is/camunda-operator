@@ -35,6 +35,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -798,7 +799,7 @@ var _ = Describe("BackupSchedule controller", func() {
 		// builds the seed, so it carries the bounded name and the bounded
 		// labels of this schedule. Adoption compares the label against the
 		// bounded name: the raw name matches nothing here.
-		existing, _ := newBackup(schedule, v1.SecondaryStorageTypeRDBMS, trigger)
+		existing, _ := newBackup(schedule, clusterstorage.KindDatabase, trigger)
 		Expect(k8sClient.Create(ctx, existing)).To(Succeed())
 
 		clock.Set(trigger.Add(30 * time.Second))

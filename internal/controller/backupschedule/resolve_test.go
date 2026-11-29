@@ -27,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // A schedule reads only the contract that its cluster names, to choose the
@@ -62,5 +63,5 @@ func TestResolveStaysHealthyOnABrokenDatabaseChain(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, failure)
 	require.NotNil(t, res)
-	assert.Equal(t, v1.SecondaryStorageTypeRDBMS, res.storageType)
+	assert.Equal(t, clusterstorage.KindDatabase, res.kind)
 }

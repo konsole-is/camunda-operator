@@ -34,6 +34,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -60,14 +61,14 @@ func scheduleNamed(name string) *v1.BackupSchedule {
 func TestNewBackupBoundsTheDerivedNames(t *testing.T) {
 	due := time.Unix(1787104800, 0).UTC()
 
-	for _, storageType := range []v1.SecondaryStorageType{
-		v1.SecondaryStorageTypeElasticsearch,
-		v1.SecondaryStorageTypeRDBMS,
+	for _, kind := range []clusterstorage.Kind{
+		clusterstorage.KindSearch,
+		clusterstorage.KindDatabase,
 	} {
 		for _, length := range []int{63, 100, validation.DNS1123SubdomainMaxLength} {
-			t.Run(fmt.Sprintf("%s at %d characters", storageType, length), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s at %d characters", kind, length), func(t *testing.T) {
 				schedule := scheduleNamed(dnsName("nightly-", length))
-				backup, _ := newBackup(schedule, storageType, due)
+				backup, _ := newBackup(schedule, kind, due)
 
 				assert.Empty(t, validation.IsDNS1123Subdomain(backup.GetName()))
 				for key, value := range backup.GetLabels() {
@@ -98,8 +99,8 @@ func TestNewBackupKeepsTwoLongSchedulesApart(t *testing.T) {
 	due := time.Unix(1787104800, 0).UTC()
 	head := dnsName("nightly-", 250)
 
-	first, _ := newBackup(scheduleNamed(head+"-a"), v1.SecondaryStorageTypeRDBMS, due)
-	second, _ := newBackup(scheduleNamed(head+"-b"), v1.SecondaryStorageTypeRDBMS, due)
+	first, _ := newBackup(scheduleNamed(head+"-a"), clusterstorage.KindDatabase, due)
+	second, _ := newBackup(scheduleNamed(head+"-b"), clusterstorage.KindDatabase, due)
 
 	assert.NotEqual(t, first.GetName(), second.GetName())
 	assert.NotEqual(

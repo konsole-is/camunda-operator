@@ -33,11 +33,11 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/management"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
 )
 
 // errNoStorage marks a cluster that names no storage contract.
@@ -71,11 +71,11 @@ func (r *Reconciler) admit(
 	}()
 
 	res, err := logicalbackup.PreCheck(ctx, logicalbackup.PreCheckRequest{
-		Reader:      r.APIReader,
-		Ref:         backup.Spec.ClusterRef,
-		Namespace:   backup.Namespace,
-		StorageType: v1.SecondaryStorageTypeElasticsearch,
-		InProgress:  r.inProgress(backup),
+		Reader:     r.APIReader,
+		Ref:        backup.Spec.ClusterRef,
+		Namespace:  backup.Namespace,
+		Kind:       clusterstorage.KindSearch,
+		InProgress: r.inProgress(backup),
 	})
 	if err != nil {
 		var failure *conditions.PreCheckFailure
@@ -120,7 +120,21 @@ func (r *Reconciler) admit(
 		return ctrl.Result{RequeueAfter: r.poll()}, nil
 	}
 
-	hash, failure, err := r.zeebeRunsDestination(ctx, res)
+	// The pre-checks read only the contract that the cluster names. The
+	// destination checks below need its endpoint and its repository.
+	storage, unresolved, err := clusterstorage.ResolveContract(
+		ctx, r.APIReader, clusterstorage.KindSearch, res.Storage.Key,
+	)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if unresolved != nil {
+		backup.Status.Phase = v1.LogicalBackupPending
+		conditions.Stage(backup, conditions.Failed(backup, unresolved.PreCheck(v1.ReasonInvalidReference)))
+		return ctrl.Result{RequeueAfter: retryInterval}, nil
+	}
+
+	hash, failure, err := r.zeebeRunsDestination(ctx, res, storage)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -135,7 +149,7 @@ func (r *Reconciler) admit(
 		return ctrl.Result{}, err
 	}
 
-	r.start(ctx, backup, res, highest, hash)
+	r.start(ctx, backup, res, storage, highest, hash)
 	started = true
 
 	return ctrl.Result{RequeueAfter: r.poll()}, nil
@@ -182,12 +196,13 @@ func (r *Reconciler) admitBinding(
 // zeebeRunsDestination returns the config hash of the live Zeebe workload
 // when every broker runs its pod template, the workload runs the Camunda
 // version that the cluster publishes, and the template names the backup
-// store, the snapshot repository, and the Elasticsearch endpoint that the
-// contracts of the cluster declare. Zeebe not yet running them
+// store of res, and the snapshot repository and the Elasticsearch endpoint
+// of storage. Zeebe not yet running them
 // returns a failure with reason Progressing. A read error returns an error.
 func (r *Reconciler) zeebeRunsDestination(
 	ctx context.Context,
 	res *logicalbackup.PreCheckResult,
+	storage *clusterstorage.Storage,
 ) (string, *conditions.PreCheckFailure, error) {
 	workload, failure, err := camundacluster.LiveZeebeWorkload(ctx, r.APIReader, res.Cluster)
 	if err != nil || failure != nil {
@@ -215,11 +230,11 @@ func (r *Reconciler) zeebeRunsDestination(
 		return "", failure, nil
 	}
 
-	if failure := runsSnapshotRepository(workload, res); failure != nil {
+	if failure := runsSnapshotRepository(workload, res.Cluster, storage); failure != nil {
 		return "", failure, nil
 	}
 
-	declared := strings.TrimRight(res.Storage.Spec.Elasticsearch.Endpoint, "/")
+	declared := strings.TrimRight(storage.Search.Endpoint, "/")
 	running, ok := camundacluster.TemplateEnvValue(
 		&workload.Spec.Template, camundaconfig.KeyElasticsearchURL.Env(),
 	)
@@ -237,7 +252,7 @@ func (r *Reconciler) zeebeRunsDestination(
 			Message: fmt.Sprintf(
 				"Zeebe of CamundaCluster %s/%s runs the Elasticsearch endpoint %q, but SecondaryStorageConfig "+
 					"%s declares %q; the backup waits until Zeebe runs the endpoint that it backs up",
-				res.Cluster.Namespace, res.Cluster.Name, running, res.Storage.Name, declared,
+				res.Cluster.Namespace, res.Cluster.Name, running, storage.Key.Name, declared,
 			),
 		}, nil
 	}
@@ -245,17 +260,17 @@ func (r *Reconciler) zeebeRunsDestination(
 	return hash, nil, nil
 }
 
-// runsSnapshotRepository requires the published binding and the Zeebe
-// template to name the snapshot repository that the storage contract
-// declares. start pins the repository of the binding. The web applications
+// runsSnapshotRepository requires the binding that cluster publishes and the
+// Zeebe template to name the snapshot repository that storage declares. start pins the repository of the binding. The web applications
 // write to the one of the template. A mismatch is a wait with reason
 // Progressing.
 func runsSnapshotRepository(
 	workload *appsv1.StatefulSet,
-	res *logicalbackup.PreCheckResult,
+	cluster *v1.CamundaCluster,
+	storage *clusterstorage.Storage,
 ) *conditions.PreCheckFailure {
-	declared := res.Storage.Spec.Elasticsearch.SnapshotRepository
-	published := res.Cluster.Status.Management.BackupRepository
+	declared := storage.Search.SnapshotRepository
+	published := cluster.Status.Management.BackupRepository
 	running, _ := camundacluster.TemplateEnvValue(
 		&workload.Spec.Template, camundaconfig.KeyBackupRepositoryName.Env(),
 	)
@@ -268,7 +283,7 @@ func runsSnapshotRepository(
 		Message: fmt.Sprintf(
 			"SecondaryStorageConfig %s declares the snapshot repository %q, but CamundaCluster %s/%s "+
 				"publishes %q and Zeebe runs %q; the backup waits until both use the declared repository",
-			res.Storage.Name, declared, res.Cluster.Namespace, res.Cluster.Name, published, running,
+			storage.Key.Name, declared, cluster.Namespace, cluster.Name, published, running,
 		),
 	}
 }
@@ -303,13 +318,14 @@ func (r *Reconciler) highestSiblingBackupID(
 }
 
 // start records the identity of the procedure before the first management
-// call: the backup ID, the pinned repository and workload config hash, the
-// partition count, and the restore sizes. A crash after this point never loses the identity of work
-// that already started.
+// call: the backup ID, the pinned repository, storage, and workload config
+// hash, the partition count, and the restore sizes. A crash after this point
+// never loses the identity of work that already started.
 func (r *Reconciler) start(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
 	res *logicalbackup.PreCheckResult,
+	storage *clusterstorage.Storage,
 	highestSiblingID int64,
 	workloadConfigHash string,
 ) {
@@ -322,8 +338,8 @@ func (r *Reconciler) start(
 	// The endpoint is pinned in the form the client reaches: esadmin.New
 	// trims trailing slashes, so a slash never reads as a retarget.
 	backup.Status.Storage = &v1.PinnedStorage{
-		SecondaryStorageConfig: res.Storage.Name,
-		Endpoint:               strings.TrimRight(res.Storage.Spec.Elasticsearch.Endpoint, "/"),
+		SecondaryStorageConfig: storage.Key.Name,
+		Endpoint:               strings.TrimRight(storage.Search.Endpoint, "/"),
 		BucketRef:              res.Bucket.Name,
 		BucketLocation:         res.Bucket.Location(),
 	}
@@ -336,7 +352,7 @@ func (r *Reconciler) start(
 	backup.Status.Runtime = v1.BackupPart{State: v1.BackupPartPending}
 
 	computed := v1.LogicalBackupStorageSizes{Zeebe: logicalbackup.ZeebeSize(res.Cluster.Status.Volumes)}
-	if size, err := r.elasticsearchSize(ctx, res.Storage); err == nil {
+	if size, err := r.elasticsearchSize(ctx, storage); err == nil {
 		computed.Elasticsearch = size
 	}
 	logicalbackup.RecordStorageSizes(&backup.Status.StorageSizes, computed)
@@ -485,36 +501,40 @@ func (r *Reconciler) backfillStorageSizes(
 	logicalbackup.RecordStorageSizes(sizes, computed)
 }
 
-// resolveStorage reads the storage contract of the cluster.
+// resolveStorage resolves the search contract that the cluster names. A
+// cluster that names no contract, a contract that does not exist or is of
+// another kind, and a broken contract return an error that wraps
+// errNoStorage. Any other error is a transient read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-) (*v1.SecondaryStorageConfig, error) {
-	if cluster.Spec.StorageRef == "" {
-		return nil, fmt.Errorf(
-			"%w: CamundaCluster %s/%s no longer names a storage contract",
-			errNoStorage,
-			cluster.Namespace,
-			cluster.Name,
-		)
+) (*clusterstorage.Storage, error) {
+	ref, failure, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)
+	if err != nil {
+		return nil, err
+	}
+	if failure != nil {
+		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
 	}
 
-	var storage v1.SecondaryStorageConfig
-	key := types.NamespacedName{Namespace: cluster.Namespace, Name: cluster.Spec.StorageRef}
-	if err := r.APIReader.Get(ctx, key, &storage); err != nil {
-		return nil, fmt.Errorf("reading SecondaryStorageConfig %s: %w", key, err)
+	storage, failure, err := clusterstorage.ResolveContract(ctx, r.APIReader, clusterstorage.KindSearch, ref.Key)
+	if err != nil {
+		return nil, err
+	}
+	if failure != nil {
+		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
 	}
 
-	return &storage, nil
+	return storage, nil
 }
 
 // elasticsearchSize computes the effective Elasticsearch restore size from
 // the node filesystem statistics.
 func (r *Reconciler) elasticsearchSize(
 	ctx context.Context,
-	storage *v1.SecondaryStorageConfig,
+	storage *clusterstorage.Storage,
 ) (*resource.Quantity, error) {
-	es, failure, err := secondarystorageconfig.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, err
 	}
@@ -532,7 +552,8 @@ func (r *Reconciler) elasticsearchSize(
 
 // storageMissing reports whether a resolveStorage error means that the
 // storage contract is gone: the cluster names none, or the named one does
-// not exist. Every other error is a transient read.
+// not exist, is of another kind, or is broken. Every other error is a
+// transient read.
 func storageMissing(err error) bool {
 	return errors.Is(err, errNoStorage) || apierrors.IsNotFound(err)
 }

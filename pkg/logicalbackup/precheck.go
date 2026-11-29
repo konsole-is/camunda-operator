@@ -26,6 +26,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
@@ -46,9 +47,9 @@ type PreCheckRequest struct {
 	// Namespace is the namespace of the backup, which is the namespace of
 	// the referenced cluster: a ClusterRef never crosses namespaces.
 	Namespace string
-	// StorageType is the secondary storage type that the backup kind backs
-	// up. A cluster on any other type is not backed up by this kind.
-	StorageType v1.SecondaryStorageType
+	// Kind is the kind of storage that the backup kind backs up. A cluster
+	// on any other kind is not backed up by this kind.
+	Kind clusterstorage.Kind
 	// InProgress serializes the backups of one cluster.
 	InProgress InProgress
 }
@@ -58,8 +59,10 @@ type PreCheckRequest struct {
 type PreCheckResult struct {
 	// Cluster is the referenced CamundaCluster.
 	Cluster *v1.CamundaCluster
-	// Storage is the secondary storage contract of the cluster.
-	Storage *v1.SecondaryStorageConfig
+	// Storage names the storage contract of the cluster. The pre-checks read
+	// the contract and nothing behind it, so a caller that needs the chain
+	// resolves it from this reference.
+	Storage clusterstorage.Ref
 	// Bucket is the backup bucket contract of the cluster.
 	Bucket *v1.ObjectStorageConfig
 }
@@ -108,30 +111,19 @@ func PreCheck(ctx context.Context, req PreCheckRequest) (*PreCheckResult, error)
 		}
 	}
 
-	var storage v1.SecondaryStorageConfig
-	// A Get with an empty name is an invalid request, not a NotFound, so an
-	// unset reference would loop as a transient error instead of reporting
-	// itself.
-	if cluster.Spec.StorageRef == "" {
-		return nil, InvalidReference(
-			"CamundaCluster %s/%s has no spec.storageRef", namespace, req.Ref.Name,
-		)
+	storage, failure, err := clusterstorage.Lookup(ctx, req.Reader, &cluster)
+	if err != nil {
+		return nil, err
 	}
-
-	storageName := types.NamespacedName{Name: cluster.Spec.StorageRef, Namespace: namespace}
-	if err := req.Reader.Get(ctx, storageName, &storage); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, InvalidReference("SecondaryStorageConfig %s does not exist", storageName)
-		}
-		return nil, fmt.Errorf("reading SecondaryStorageConfig %s: %w", storageName, err)
+	if failure != nil {
+		return nil, failure.PreCheck(v1.ReasonInvalidReference)
 	}
-
-	if storage.Spec.Type != req.StorageType {
+	if failure := storage.Require(req.Kind); failure != nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason: v1.ReasonStorageTypeMismatch,
 			Message: fmt.Sprintf(
 				"CamundaCluster %s/%s stores its data in %s, which this backup kind does not back up",
-				namespace, req.Ref.Name, storage.Spec.Type,
+				namespace, req.Ref.Name, failure.Got.CamundaType(),
 			),
 		}
 	}
@@ -159,7 +151,7 @@ func PreCheck(ctx context.Context, req PreCheckRequest) (*PreCheckResult, error)
 		}
 	}
 
-	return &PreCheckResult{Cluster: &cluster, Storage: &storage, Bucket: &bucket}, nil
+	return &PreCheckResult{Cluster: &cluster, Storage: storage, Bucket: &bucket}, nil
 }
 
 // Waiting reports whether err is a pre-check failure that resolves without a

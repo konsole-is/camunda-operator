@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
@@ -77,10 +78,10 @@ func newReader(t *testing.T, objects ...client.Object) client.Reader {
 // the cluster namespace, with no other backup running.
 func request(reader client.Reader) logicalbackup.PreCheckRequest {
 	return logicalbackup.PreCheckRequest{
-		Reader:      reader,
-		Ref:         v1.ClusterRef{Name: "my-cluster"},
-		Namespace:   clusterNamespace,
-		StorageType: v1.SecondaryStorageTypeElasticsearch,
+		Reader:    reader,
+		Ref:       v1.ClusterRef{Name: "my-cluster"},
+		Namespace: clusterNamespace,
+		Kind:      clusterstorage.KindSearch,
 		InProgress: func(context.Context) (string, error) {
 			return "", nil
 		},
@@ -109,7 +110,7 @@ func TestPreCheckPasses(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	assert.Equal(t, "my-cluster", result.Cluster.Name)
-	assert.Equal(t, "my-storage", result.Storage.Name)
+	assert.Equal(t, "my-storage", result.Storage.Key.Name)
 	assert.Equal(t, "my-bucket", result.Bucket.Name)
 }
 
@@ -126,7 +127,7 @@ func TestPreCheckReadsTheClusterFromTheBackupNamespace(t *testing.T) {
 	result, err := logicalbackup.PreCheck(context.Background(), req)
 	require.NoError(t, err)
 	assert.Equal(t, clusterNamespace, result.Cluster.Namespace)
-	assert.Equal(t, clusterNamespace, result.Storage.Namespace)
+	assert.Equal(t, clusterNamespace, result.Storage.Key.Namespace)
 
 	req.Namespace = "backups-ns"
 	_, err = logicalbackup.PreCheck(context.Background(), req)

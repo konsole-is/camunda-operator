@@ -33,10 +33,10 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaadmin"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/management"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
 )
 
 // finalize deletes the stored artifacts of the backup and releases the
@@ -265,10 +265,9 @@ func (r *Reconciler) sweepPinnedSnapshots(ctx context.Context, backup *v1.Logica
 		return nil
 	}
 
-	storage := &v1.SecondaryStorageConfig{}
-	key := types.NamespacedName{Namespace: backup.Namespace, Name: pinned.SecondaryStorageConfig}
-	if err := r.APIReader.Get(ctx, key, storage); err != nil {
-		return fmt.Errorf("resolving the pinned SecondaryStorageConfig %q: %w", key.Name, err)
+	storage, err := r.resolvePinned(ctx, backup)
+	if err != nil {
+		return err
 	}
 	if err := pinnedStorageMatches(backup, storage); err != nil {
 		return err
@@ -276,7 +275,7 @@ func (r *Reconciler) sweepPinnedSnapshots(ctx context.Context, backup *v1.Logica
 	if err := r.pinnedBucketLocationCurrent(ctx, backup.Namespace, pinned); err != nil {
 		return err
 	}
-	es, failure, err := secondarystorageconfig.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return fmt.Errorf("building the Elasticsearch client: %w", err)
 	}
@@ -341,7 +340,7 @@ func (r *Reconciler) finalizerElasticsearch(
 		return nil, false, fmt.Errorf("the pinned storage no longer matches: %w", err)
 	}
 
-	es, failure, err := secondarystorageconfig.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, false, fmt.Errorf("building the Elasticsearch client: %w", err)
 	}
@@ -355,23 +354,41 @@ func (r *Reconciler) finalizerElasticsearch(
 
 // resolvePinnedStorage resolves the storage contract that the backup pinned
 // when it started. A backup that never started has no pin, so it resolves the
-// storage of the cluster.
+// storage of the cluster. An error that storageMissing accepts means that the
+// contract is gone.
 func (r *Reconciler) resolvePinnedStorage(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
 	cluster *v1.CamundaCluster,
-) (*v1.SecondaryStorageConfig, error) {
+) (*clusterstorage.Storage, error) {
 	if backup.Status.Storage == nil {
 		return r.resolveStorage(ctx, cluster)
 	}
 
-	storage := &v1.SecondaryStorageConfig{}
+	return r.resolvePinned(ctx, backup)
+}
+
+// resolvePinned resolves the search contract that the status of backup pins,
+// with no cluster. A contract that does not exist returns an error that
+// storageMissing accepts. A contract of another kind can be edited back, so
+// it returns an error that storageMissing refuses.
+func (r *Reconciler) resolvePinned(
+	ctx context.Context,
+	backup *v1.LogicalBackupElasticsearch,
+) (*clusterstorage.Storage, error) {
 	key := types.NamespacedName{Namespace: backup.Namespace, Name: backup.Status.Storage.SecondaryStorageConfig}
-	if err := r.APIReader.Get(ctx, key, storage); err != nil {
+	storage, failure, err := clusterstorage.ResolveContract(ctx, r.APIReader, clusterstorage.KindSearch, key)
+	if err != nil {
 		return nil, fmt.Errorf("resolving the pinned SecondaryStorageConfig %q: %w", key.Name, err)
 	}
+	if failure == nil {
+		return storage, nil
+	}
+	if failure.Cause == clusterstorage.CauseNotFound {
+		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
+	}
 
-	return storage, nil
+	return nil, fmt.Errorf("the pinned storage no longer matches: %s", failure.Message)
 }
 
 // deleteHistorySnapshots deletes the snapshots of the history backup that
