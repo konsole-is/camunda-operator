@@ -10,6 +10,7 @@ resources:
 - bases/core.camunda.io_databases.yaml
 - bases/core.camunda.io_databaseserverconfigs.yaml
 - bases/core.camunda.io_databaseconfigs.yaml
+- bases/core.camunda.io_searchconfigs.yaml
 - bases/core.camunda.io_secondarystorageconfigs.yaml
 - bases/core.camunda.io_objectstorageconfigs.yaml
 - bases/core.camunda.io_backupschedules.yaml

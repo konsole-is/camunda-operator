@@ -82,6 +82,9 @@ resources:
 - objectstorageconfig_admin_role.yaml
 - objectstorageconfig_editor_role.yaml
 - objectstorageconfig_viewer_role.yaml
+- searchconfig_admin_role.yaml
+- searchconfig_editor_role.yaml
+- searchconfig_viewer_role.yaml
 - secondarystorageconfig_admin_role.yaml
 - secondarystorageconfig_editor_role.yaml
 - secondarystorageconfig_viewer_role.yaml

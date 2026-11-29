@@ -18,6 +18,7 @@ rules:
       - camundareleases
       - camundaplatformconfigs
       - objectstorageconfigs
+      - searchconfigs
       - secondarystorageconfigs
       - databaseserverconfigs
       - databaseconfigs

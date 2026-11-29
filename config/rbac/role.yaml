@@ -154,6 +154,7 @@ rules:
   - managementauthconfigs/status
   - objectstorageconfigs/status
   - pointintimerestores/status
+  - searchconfigs/status
   - secondarystorageconfigs/status
   verbs:
   - get
@@ -168,6 +169,7 @@ rules:
   - databaseserverpresets
   - elasticsearchclusterpresets
   - objectstorageconfigs
+  - searchconfigs
   verbs:
   - get
   - list
