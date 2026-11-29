@@ -26,7 +26,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -374,19 +373,17 @@ func (r *Reconciler) resolvePinned(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
 ) (*clusterstorage.Storage, error) {
-	key := types.NamespacedName{Namespace: backup.Namespace, Name: backup.Status.Storage.SecondaryStorageConfig}
-	storage, failure, err := clusterstorage.ResolveContract(ctx, r.APIReader, clusterstorage.KindSearch, key)
-	if err != nil {
-		return nil, fmt.Errorf("resolving the pinned SecondaryStorageConfig %q: %w", key.Name, err)
-	}
-	if failure == nil {
-		return storage, nil
-	}
-	if failure.Cause == clusterstorage.CauseNotFound {
-		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
+	// The pinned name stands in for the storage reference of the cluster.
+	name := backup.Status.Storage.SecondaryStorageConfig
+	storage, err := r.resolveStorage(ctx, &v1.CamundaCluster{
+		ObjectMeta: metav1.ObjectMeta{Namespace: backup.Namespace},
+		Spec:       v1.CamundaClusterSpec{StorageRef: name},
+	})
+	if err != nil && !storageMissing(err) {
+		return nil, fmt.Errorf("resolving the pinned SecondaryStorageConfig %q: %w", name, err)
 	}
 
-	return &clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: failure.Got, Key: key}}, nil
+	return storage, err
 }
 
 // deleteHistorySnapshots deletes the snapshots of the history backup that

@@ -173,6 +173,20 @@ func TestStorageReadsTheSearchContractOnce(t *testing.T) {
 	assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
 }
 
+// The finalizer of a started backup and a running step see one value for a
+// contract with no elasticsearch block.
+func TestResolvePinnedMatchesResolveStorageForAContractWithNoElasticsearchBlock(t *testing.T) {
+	r, _, cluster, backup := storageWorld(t, "orders-search", databaseContract())
+
+	fromCluster, err := r.resolveStorage(context.Background(), cluster)
+	require.NoError(t, err)
+	fromPin, err := r.resolvePinned(context.Background(), backup)
+	require.NoError(t, err)
+
+	assert.Equal(t, fromCluster, fromPin)
+	assert.Nil(t, fromPin.Search)
+}
+
 // countingReader counts the Gets that pass through it, by the Go type name of
 // the object, which is its kind.
 type countingReader struct {
