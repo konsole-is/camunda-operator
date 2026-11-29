@@ -18,6 +18,7 @@ limitations under the License.
 // contract that the cluster names and the chain behind it, as one value in
 // memory. Each controller that reads the storage of a cluster calls it.
 //
-// The package reads contracts and no Secret data. A caller that needs a
-// Secret checks it itself.
+// The reads of the package take contracts and no Secret data. A caller that
+// needs a Secret checks it itself. ElasticsearchAdmin is the one exception:
+// it reads the Secrets that the client needs.
 package clusterstorage
