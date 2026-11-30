@@ -112,7 +112,10 @@ func newClaimNamespace(preset string) string {
 				ElasticsearchCluster: []string{preset},
 				DatabaseServer:       []string{preset},
 			},
-			Releases: &fleetv1alpha1.EnvironmentReleases{Allowed: []string{claimReleaseName}, Default: claimReleaseName},
+			Releases: &fleetv1alpha1.EnvironmentReleases{
+				Allowed: []string{claimReleaseName},
+				Default: claimReleaseName,
+			},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionSecondaryStorage: {Allowed: []string{
 					pluginstartup.RegistrationElasticsearch, pluginstartup.RegistrationDatabaseServer,
