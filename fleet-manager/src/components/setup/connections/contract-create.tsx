@@ -124,9 +124,7 @@ export function ContractCreate({
   const namespaces = sources.namespaces
     .map((n) => n.metadata?.name ?? "")
     .sort(byCodeUnit);
-  const referenceNames = (
-    referenced: "DatabaseConfig" | "DatabaseServerConfig",
-  ) =>
+  const referenceNames = (referenced: "DatabaseServerConfig") =>
     unreadKinds(sources).includes(referenced)
       ? undefined
       : contractsOf(sources, referenced)
@@ -214,7 +212,6 @@ export function ContractCreate({
                 draft={draft}
                 errors={errors}
                 namespaces={namespaces}
-                databaseConfigs={referenceNames("DatabaseConfig")}
                 databaseServerConfigs={referenceNames("DatabaseServerConfig")}
                 choose
                 onChange={(next) =>

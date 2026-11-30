@@ -144,7 +144,7 @@ export function ConnectionDetail({
   const formErrors = draftErrors(target.kind, draft);
   const unreadLine = unread.length > 0 ? unreadChangeText(unread) : undefined;
   const count = base ? changeCount(base, draft) : 0;
-  const namesIn = (kind: "DatabaseConfig" | "DatabaseServerConfig") =>
+  const namesIn = (kind: "DatabaseServerConfig") =>
     unreadKinds(sources).includes(kind)
       ? undefined
       : contractsOf(sources, kind)
@@ -212,7 +212,6 @@ export function ConnectionDetail({
               draft={draft}
               errors={formErrors}
               namespaces={sources.namespaces.map((n) => n.metadata?.name ?? "")}
-              databaseConfigs={namesIn("DatabaseConfig")}
               databaseServerConfigs={namesIn("DatabaseServerConfig")}
               onChange={(next) => editor.setDraft(() => next)}
             />

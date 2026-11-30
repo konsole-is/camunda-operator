@@ -37,7 +37,7 @@ const backups = sources.objectStorageConfigs.find(
 const oldBackup = sources.objectStorageConfigs.find(
   (c) => c.metadata.name === "old-backup",
 )!;
-const sharedEs = sources.secondaryStorageConfigs.find(
+const sharedEs = sources.searchConfigs.find(
   (c) => c.metadata.name === "shared-es",
 )!;
 const postgres = sources.databaseServerConfigs[0];
@@ -349,10 +349,6 @@ describe("draftErrors", () => {
       },
     },
   };
-  const rdbms = {
-    ...sharedEs,
-    spec: { type: "rdbms" as const, rdbms: { databaseConfigRef: "orders-db" } },
-  };
 
   it.each<ContractObject>([
     backups,
@@ -360,7 +356,6 @@ describe("draftErrors", () => {
     gcs,
     azure,
     sharedEs,
-    rdbms,
     postgres,
     ordersDb,
     planeAuth,
@@ -421,23 +416,16 @@ describe("draftErrors", () => {
       "spec.azureBlob.auth.credentials.secretRef",
     ],
     [
-      "SecondaryStorageConfig",
+      "SearchConfig",
       sharedEs,
-      (s: typeof sharedEs.spec) => void (s.elasticsearch!.endpoint = ""),
-      "spec.elasticsearch.endpoint",
+      (s: typeof sharedEs.spec) => void (s.endpoint = ""),
+      "spec.endpoint",
     ],
     [
-      "SecondaryStorageConfig",
+      "SearchConfig",
       sharedEs,
-      (s: typeof sharedEs.spec) =>
-        void (s.elasticsearch!.credentialsSecretRef.name = ""),
-      "spec.elasticsearch.credentialsSecretRef",
-    ],
-    [
-      "SecondaryStorageConfig",
-      rdbms,
-      (s: typeof rdbms.spec) => void (s.rdbms.databaseConfigRef = ""),
-      "spec.rdbms.databaseConfigRef",
+      (s: typeof sharedEs.spec) => void (s.credentialsSecretRef.name = ""),
+      "spec.credentialsSecretRef",
     ],
     [
       "DatabaseServerConfig",
@@ -549,11 +537,9 @@ describe("draftErrors", () => {
     const es = {
       ...sharedEs,
       spec: {
-        type: "elasticsearch" as const,
-        elasticsearch: {
-          endpoint: "https://es:9200",
-          credentialsSecretRef: { name: "es" },
-        },
+        engine: "elasticsearch" as const,
+        endpoint: "http://es:9200",
+        credentialsSecretRef: { name: "es" },
       },
     };
     const db = {
@@ -583,20 +569,32 @@ describe("draftErrors", () => {
 
   it("asks for a node count of 1 or more", () => {
     const draft = edited(sharedEs, (spec) => {
-      spec.elasticsearch!.nodeCount = Number.NaN;
+      spec.nodeCount = Number.NaN;
     });
-    expect(
-      draftErrors("SecondaryStorageConfig", draft).map((e) => e.path),
-    ).toEqual(["spec.elasticsearch.nodeCount"]);
+    expect(draftErrors("SearchConfig", draft).map((e) => e.path)).toEqual([
+      "spec.nodeCount",
+    ]);
   });
 
   it("asks for the key of a CA certificate whose Secret is picked", () => {
     const draft = edited(sharedEs, (spec) => {
-      spec.elasticsearch!.caSecretRef = { name: "shared-es-ca", key: "" };
+      spec.caSecretRef = { name: "shared-es-ca", key: "" };
     });
-    expect(
-      draftErrors("SecondaryStorageConfig", draft).map((e) => e.path),
-    ).toEqual(["spec.elasticsearch.caSecretRef"]);
+    expect(draftErrors("SearchConfig", draft).map((e) => e.path)).toEqual([
+      "spec.caSecretRef",
+    ]);
+  });
+
+  it("refuses a CA certificate with an http endpoint, as the CRD does", () => {
+    const draft = edited(sharedEs, (spec) => {
+      spec.endpoint = "http://search.example.com:9200";
+    });
+    expect(draftErrors("SearchConfig", draft)).toEqual([
+      {
+        path: "spec.caSecretRef",
+        message: "A CA certificate needs an https endpoint.",
+      },
+    ]);
   });
 });
 
@@ -778,7 +776,7 @@ describe("newSpec", () => {
       "ObjectStorageConfig",
       { type: "S3", s3: { auth: { type: "workloadIdentity" } } },
     ],
-    ["SecondaryStorageConfig", { type: "elasticsearch", elasticsearch: {} }],
+    ["SearchConfig", { engine: "elasticsearch" }],
     ["DatabaseServerConfig", { engine: "postgres" }],
     ["DatabaseConfig", {}],
     ["ManagementAuthConfig", {}],
@@ -838,17 +836,14 @@ describe("copyDraft", () => {
 
 describe("withStorageType and withAuthType", () => {
   it("starts the block of the picked storage type empty", () => {
-    expect(withStorageType("ObjectStorageConfig", "GCS")).toEqual({
+    expect(withStorageType("GCS")).toEqual({
       spec: { type: "GCS", gcs: { auth: { type: "workloadIdentity" } } },
     });
-    expect(withStorageType("ObjectStorageConfig", "AzureBlob")).toEqual({
+    expect(withStorageType("AzureBlob")).toEqual({
       spec: {
         type: "AzureBlob",
         azureBlob: { auth: { type: "workloadIdentity" } },
       },
-    });
-    expect(withStorageType("SecondaryStorageConfig", "rdbms")).toEqual({
-      spec: { type: "rdbms", rdbms: {} },
     });
   });
 

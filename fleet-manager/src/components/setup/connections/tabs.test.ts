@@ -13,7 +13,7 @@ describe("CONNECTION_TABS", () => {
   it("lists the five tabs in the order of the spec", () => {
     expect(CONNECTION_TABS.map((t) => [t.label, t.kind])).toEqual([
       ["Object storage", "ObjectStorageConfig"],
-      ["Secondary storage", "SecondaryStorageConfig"],
+      ["Search engines", "SearchConfig"],
       ["Database servers", "DatabaseServerConfig"],
       ["Databases", "DatabaseConfig"],
       ["Management Identity", "ManagementAuthConfig"],
@@ -65,7 +65,7 @@ describe("contractRefOf", () => {
 describe("contractHref", () => {
   it.each<ContractRef>([
     { kind: "ObjectStorageConfig", namespace: "team-a", name: "backups" },
-    { kind: "SecondaryStorageConfig", namespace: "team-a", name: "orders-es" },
+    { kind: "SearchConfig", namespace: "team-a", name: "orders-es" },
     { kind: "DatabaseServerConfig", namespace: "platform", name: "postgres" },
     { kind: "DatabaseConfig", namespace: "platform", name: "identity-db" },
     { kind: "ManagementAuthConfig", name: "plane-a-optimize" },

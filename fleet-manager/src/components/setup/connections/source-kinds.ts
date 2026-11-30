@@ -13,7 +13,7 @@ export const CONNECTION_SOURCE_KINDS = {
   databasePresets: "DatabaseServerPreset",
   databases: "Database",
   databaseConfigs: "DatabaseConfig",
-  secondaryStorageConfigs: "SecondaryStorageConfig",
+  searchConfigs: "SearchConfig",
   optimizes: "CamundaOptimize",
   planes: "CamundaManagementCluster",
   elasticsearchBackups: "LogicalBackupElasticsearch",

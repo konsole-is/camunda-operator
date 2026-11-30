@@ -3,7 +3,7 @@ import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
 import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import {
   contractFacts,
   type Fact,
@@ -23,14 +23,12 @@ function objectStorage(spec: ObjectStorageConfig["spec"]): ObjectStorageConfig {
   };
 }
 
-function secondary(
-  spec: SecondaryStorageConfig["spec"],
-): SecondaryStorageConfig {
+function search(spec: Omit<SearchConfig["spec"], "engine">): SearchConfig {
   return {
     apiVersion: "core.camunda.io/v1",
-    kind: "SecondaryStorageConfig",
+    kind: "SearchConfig",
     metadata: meta,
-    spec,
+    spec: { engine: "elasticsearch", ...spec },
   };
 }
 
@@ -84,13 +82,10 @@ const fact = (facts: Fact[], label: string) =>
 describe("contractFacts", () => {
   it("shows the CA certificate as a name and a key", () => {
     const facts = contractFacts(
-      secondary({
-        type: "elasticsearch",
-        elasticsearch: {
-          endpoint: "https://es:9200",
-          credentialsSecretRef: { name: "es-user" },
-          caSecretRef: { name: "es-ca", key: "ca.crt" },
-        },
+      search({
+        endpoint: "https://es:9200",
+        credentialsSecretRef: { name: "es-user" },
+        caSecretRef: { name: "es-ca", key: "ca.crt" },
       }),
     );
     expect(fact(facts, "CA certificate")).toEqual({
@@ -300,13 +295,10 @@ describe("contractFacts", () => {
       "Sets the index replicas when the cluster sets no replica count.",
     );
     const facts = contractFacts(
-      secondary({
-        type: "elasticsearch",
-        elasticsearch: {
-          endpoint: "https://es:9200",
-          nodeCount: 3,
-          credentialsSecretRef: { name: "es-user" },
-        },
+      search({
+        endpoint: "https://es:9200",
+        nodeCount: 3,
+        credentialsSecretRef: { name: "es-user" },
       }),
     );
     expect(fact(facts, "Node count")).toEqual({
@@ -320,15 +312,16 @@ describe("contractFacts", () => {
     const facts = contractFacts(auth);
     expect(fact(facts, "Issuer backend URL")).toBeUndefined();
     const es = contractFacts(
-      secondary({
-        type: "elasticsearch",
-        elasticsearch: {
-          endpoint: "https://es:9200",
-          credentialsSecretRef: { name: "es-user" },
-        },
+      search({
+        endpoint: "https://es:9200",
+        credentialsSecretRef: { name: "es-user" },
       }),
     );
-    expect(es.map((f) => f.label)).toEqual(["Type", "Endpoint", "Credentials"]);
+    expect(es.map((f) => f.label)).toEqual([
+      "Engine",
+      "Endpoint",
+      "Credentials",
+    ]);
     expect(
       fact(
         contractFacts({
@@ -338,17 +331,6 @@ describe("contractFacts", () => {
         "Backup credentials",
       ),
     ).toBeUndefined();
-  });
-
-  it("shows the database config of an RDBMS contract", () => {
-    expect(
-      contractFacts(
-        secondary({ type: "rdbms", rdbms: { databaseConfigRef: "orders-db" } }),
-      ),
-    ).toEqual([
-      { label: "Type", value: "RDBMS" },
-      { label: "Database config", value: "orders-db" },
-    ]);
   });
 
   it("shows every field of a Management Identity contract", () => {
@@ -395,28 +377,17 @@ describe("keyFacts", () => {
     ]);
   });
 
-  it("gives the type and the endpoint or database config of a secondary storage contract", () => {
+  it("gives the engine and the endpoint of a search engine contract", () => {
     expect(
       keyFacts(
-        secondary({
-          type: "elasticsearch",
-          elasticsearch: {
-            endpoint: "https://es:9200",
-            credentialsSecretRef: { name: "u" },
-          },
+        search({
+          endpoint: "https://es:9200",
+          credentialsSecretRef: { name: "u" },
         }),
       ),
     ).toEqual([
-      { label: "Type", value: "Elasticsearch" },
+      { label: "Engine", value: "Elasticsearch" },
       { label: "Endpoint", value: "https://es:9200" },
-    ]);
-    expect(
-      keyFacts(
-        secondary({ type: "rdbms", rdbms: { databaseConfigRef: "orders-db" } }),
-      ),
-    ).toEqual([
-      { label: "Type", value: "RDBMS" },
-      { label: "Endpoint", value: "Database config orders-db" },
     ]);
   });
 

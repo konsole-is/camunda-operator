@@ -10,7 +10,7 @@ const meta = {
         kind: "CamundaCluster",
         namespace: "team-a",
         name: "billing",
-        fields: ["spec.storageRef"],
+        fields: ["spec.storage.search"],
         ready: {
           status: "False",
           reason: "StorageAlreadyAttached",
@@ -22,7 +22,7 @@ const meta = {
         kind: "CamundaCluster",
         namespace: "team-a",
         name: "orders",
-        fields: ["spec.backupStorageRef", "spec.storageRef"],
+        fields: ["spec.backupStorageRef", "spec.storage.search"],
         ready: {
           status: "True",
           reason: "Healthy",

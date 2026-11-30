@@ -61,7 +61,6 @@ function setup(
         draft={draft}
         errors={errors}
         namespaces={["camunda-system", "platform", "team-a"]}
-        databaseConfigs={["orders-db", "billing-db"]}
         databaseServerConfigs={["postgres"]}
         choose={choose}
         onChange={onChange}
@@ -261,29 +260,33 @@ describe("ContractForm", () => {
     ).toBeTruthy();
   });
 
-  it("offers Elasticsearch and RDBMS on a new secondary storage contract", () => {
-    const { last } = setup(
-      find(sources.secondaryStorageConfigs, "shared-es"),
-      [],
-      {
-        choose: true,
-        draft: { spec: newSpec("SecondaryStorageConfig") },
-      },
+  it("shows the engine of a new search engine contract as fixed text", () => {
+    const { last } = setup(find(sources.searchConfigs, "shared-es"), [], {
+      choose: true,
+      draft: { spec: newSpec("SearchConfig") },
+    });
+    expect(screen.getByText("Engine").nextElementSibling!.textContent).toBe(
+      "Elasticsearch",
     );
-    fireEvent.click(screen.getByRole("radio", { name: "RDBMS" }));
-    expect(last()).toEqual({ type: "rdbms", rdbms: {} });
+    expect(screen.queryByRole("radio")).toBeNull();
+    type("Endpoint", "https://search.example.com:9243");
+    expect(last()).toEqual({
+      engine: "elasticsearch",
+      endpoint: "https://search.example.com:9243",
+    });
   });
 
   it("changes the endpoint of an Elasticsearch contract", () => {
-    const { last } = setup(find(sources.secondaryStorageConfigs, "shared-es"));
+    const { last } = setup(find(sources.searchConfigs, "shared-es"));
     type("Endpoint", "https://search-2.example.com:9243");
     expect(last()).toMatchObject({
-      elasticsearch: { endpoint: "https://search-2.example.com:9243" },
+      engine: "elasticsearch",
+      endpoint: "https://search-2.example.com:9243",
     });
   });
 
   it("shows the replica hint at the node count", () => {
-    setup(find(sources.secondaryStorageConfigs, "shared-es"));
+    setup(find(sources.searchConfigs, "shared-es"));
     expect(
       screen.getByText(
         "Sets the index replicas when the cluster sets no replica count.",
@@ -295,22 +298,20 @@ describe("ContractForm", () => {
   });
 
   it("clears the node count", () => {
-    const { last } = setup(find(sources.secondaryStorageConfigs, "shared-es"));
+    const { last } = setup(find(sources.searchConfigs, "shared-es"));
     type("Node count", "");
-    expect(Object.hasOwn(last().elasticsearch, "nodeCount")).toBe(false);
+    expect(Object.hasOwn(last(), "nodeCount")).toBe(false);
   });
 
   it("picks the credentials as a name, a username key, and a password key", () => {
-    const { last } = setup(find(sources.secondaryStorageConfigs, "shared-es"));
+    const { last } = setup(find(sources.searchConfigs, "shared-es"));
     pick("Credentials", "Username key", "");
     expect(last()).toMatchObject({
-      elasticsearch: {
-        credentialsSecretRef: { name: "shared-es-user", passwordKey: "pass" },
-      },
+      credentialsSecretRef: { name: "shared-es-user", passwordKey: "pass" },
     });
     expect(
       Object.hasOwn(
-        (last().elasticsearch as { credentialsSecretRef: object })
+        (last() as unknown as { credentialsSecretRef: object })
           .credentialsSecretRef,
         "usernameKey",
       ),
@@ -318,32 +319,16 @@ describe("ContractForm", () => {
   });
 
   it("removes the CA certificate when its Secret is set to none", () => {
-    const { last } = setup(find(sources.secondaryStorageConfigs, "shared-es"));
+    const { last } = setup(find(sources.searchConfigs, "shared-es"));
     pick("CA certificate", "Secret", "");
-    expect(Object.hasOwn(last().elasticsearch, "caSecretRef")).toBe(false);
+    expect(Object.hasOwn(last(), "caSecretRef")).toBe(false);
   });
 
   it("keeps a new CA certificate Secret in the draft before its key is picked", () => {
-    const { last } = setup(find(sources.secondaryStorageConfigs, "shared-es"));
+    const { last } = setup(find(sources.searchConfigs, "shared-es"));
     pick("CA certificate", "Secret", "shared-es-user");
-    expect(
-      (last().elasticsearch as { caSecretRef: object }).caSecretRef,
-    ).toEqual({ name: "shared-es-user" });
-  });
-
-  it("picks the database config of an RDBMS contract", () => {
-    const rdbms = {
-      ...find(sources.secondaryStorageConfigs, "shared-es"),
-      spec: {
-        type: "rdbms" as const,
-        rdbms: { databaseConfigRef: "orders-db" },
-      },
-    };
-    const { last } = setup(rdbms);
-    type("Database config", "billing-db");
-    expect(last()).toEqual({
-      type: "rdbms",
-      rdbms: { databaseConfigRef: "billing-db" },
+    expect((last() as unknown as { caSecretRef: object }).caSecretRef).toEqual({
+      name: "shared-es-user",
     });
   });
 
@@ -385,6 +370,18 @@ describe("ContractForm", () => {
       audience: "optimize-2",
       clientId: "optimize",
     });
+  });
+
+  it("shows that a CA certificate needs an https endpoint at the CA certificate", () => {
+    setup(find(sources.searchConfigs, "shared-es"), [
+      {
+        path: "spec.caSecretRef",
+        message: "A CA certificate needs an https endpoint.",
+      },
+    ]);
+    expect(
+      screen.getByText("A CA certificate needs an https endpoint."),
+    ).toBeTruthy();
   });
 
   it("shows the message of each draft error at its field", () => {

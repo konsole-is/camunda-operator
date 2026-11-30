@@ -93,7 +93,7 @@ describe("ConnectionDetail", () => {
 
   it.each<[ContractRef, string]>([
     [
-      inTeamA("SecondaryStorageConfig", "orders-es"),
+      inTeamA("SearchConfig", "orders-es"),
       "Managed by ElasticsearchCluster orders-es. Change it there.",
     ],
     [
@@ -125,7 +125,7 @@ describe("ConnectionDetail", () => {
   );
 
   it("shows the CA certificate as a name and a key", () => {
-    show(inTeamA("SecondaryStorageConfig", "shared-es"));
+    show(inTeamA("SearchConfig", "shared-es"));
     const settings = panel("Settings");
     const ca = within(settings).getByText("CA certificate").nextElementSibling!;
     expect(within(ca as HTMLElement).getByText("shared-es-ca")).toBeTruthy();
@@ -142,7 +142,7 @@ describe("ConnectionDetail", () => {
   });
 
   it("shows the replica hint next to the node count", () => {
-    show(inTeamA("SecondaryStorageConfig", "shared-es"));
+    show(inTeamA("SearchConfig", "shared-es"));
     expect(
       within(panel("Settings")).getByText(
         "Sets the index replicas when the cluster sets no replica count.",
@@ -151,7 +151,7 @@ describe("ConnectionDetail", () => {
   });
 
   it("lists every user of the contract", () => {
-    show(inTeamA("SecondaryStorageConfig", "shared-es"));
+    show(inTeamA("SearchConfig", "shared-es"));
     const users = panel("Used by");
     expect(within(users).getByText("team-a/orders")).toBeTruthy();
     expect(within(users).getByText("team-a/billing")).toBeTruthy();
@@ -265,7 +265,7 @@ function edit(
   const mode = "mode" in opts ? opts.mode : "direct";
   const live = [
     ...sources.objectStorageConfigs,
-    ...sources.secondaryStorageConfigs,
+    ...sources.searchConfigs,
     ...sources.databaseServerConfigs,
     ...sources.databaseConfigs,
     ...sources.managementAuthConfigs,
@@ -451,7 +451,7 @@ describe("ConnectionDetail with changes", () => {
   });
 
   it("names each user and what it does on the change in the review", async () => {
-    edit(inTeamA("SecondaryStorageConfig", "shared-es"));
+    edit(inTeamA("SearchConfig", "shared-es"));
     fireEvent.change(screen.getByLabelText("Endpoint"), {
       target: { value: "https://search-2.example.com:9243" },
     });
@@ -484,7 +484,7 @@ describe("ConnectionDetail with changes", () => {
   });
 
   it.each<[string, ContractRef]>([
-    ["owner", inTeamA("SecondaryStorageConfig", "orders-es")],
+    ["owner", inTeamA("SearchConfig", "orders-es")],
     ["registration", inTeamA("ObjectStorageConfig", "orders-backup")],
     ["plane", { kind: "ManagementAuthConfig", name: "plane-a-optimize" }],
   ])(
@@ -501,7 +501,7 @@ describe("ConnectionDetail with changes", () => {
   );
 
   it("blocks the save of a CA certificate whose key is not picked", () => {
-    edit(inTeamA("SecondaryStorageConfig", "shared-es"));
+    edit(inTeamA("SearchConfig", "shared-es"));
     fireEvent.change(
       within(screen.getByRole("group", { name: "CA certificate" })).getByRole(
         "combobox",
@@ -799,13 +799,13 @@ describe("ConnectionDetail with changes", () => {
     await openDelete("orders-db");
     rerender({
       ...sources,
-      secondaryStorageConfigs: [
-        ...sources.secondaryStorageConfigs,
+      clusters: [
+        ...sources.clusters,
         {
-          kind: "SecondaryStorageConfig",
+          kind: "CamundaCluster",
           apiVersion: "core.camunda.io/v1",
           metadata: { namespace: "team-a", name: "orders-rdbms" },
-          spec: { type: "rdbms", rdbms: { databaseConfigRef: "orders-db" } },
+          spec: { storage: { database: "orders-db" } },
         },
       ],
     });
@@ -820,9 +820,7 @@ describe("ConnectionDetail with changes", () => {
       sources,
     });
     await openDelete("orders-db");
-    rerender(sources, [
-      { kind: "SecondaryStorageConfig", message: "forbidden" },
-    ]);
+    rerender(sources, [{ kind: "CamundaCluster", message: "forbidden" }]);
     expect(
       screen.queryByRole("region", { name: "Review the delete" }),
     ).toBeNull();

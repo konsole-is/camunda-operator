@@ -204,9 +204,9 @@ describe("ContractCreate", () => {
     );
   });
 
-  it("creates an Elasticsearch secondary storage contract with its credentials", async () => {
+  it("creates a search engine contract with its engine and its credentials", async () => {
     const u = user();
-    setup("secondary-storage");
+    setup("search");
 
     await u.type(field("Name"), "search-two");
     select("Namespace", "team-a");
@@ -219,12 +219,11 @@ describe("ContractCreate", () => {
       name: "search-two",
       namespace: "team-a",
     });
+    expect(applied().kind).toBe("SearchConfig");
     expect(applied().spec).toEqual({
-      type: "elasticsearch",
-      elasticsearch: {
-        endpoint: "https://search.team-a:9200",
-        credentialsSecretRef: { name: "shared-es-user" },
-      },
+      engine: "elasticsearch",
+      endpoint: "https://search.team-a:9200",
+      credentialsSecretRef: { name: "shared-es-user" },
     });
   });
 

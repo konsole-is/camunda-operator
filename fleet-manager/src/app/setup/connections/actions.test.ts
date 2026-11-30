@@ -49,7 +49,7 @@ function sourcesOnServer(): ConnectionSources {
   });
   for (const contract of [
     ...sources.objectStorageConfigs,
-    ...sources.secondaryStorageConfigs,
+    ...sources.searchConfigs,
     ...sources.databaseServerConfigs,
     ...sources.databaseConfigs,
     ...sources.managementAuthConfigs,
@@ -163,7 +163,7 @@ describe("applyContractChange", () => {
   });
 
   it("refuses a change that writes more than one contract, and writes nothing", async () => {
-    const change = update("SecondaryStorageConfig", "team-a", "shared-es");
+    const change = update("SearchConfig", "team-a", "shared-es");
     const removed = remove("DatabaseConfig", "team-a", "orders-db");
     change.delete = removed.delete;
     change.preconditions = {
@@ -296,12 +296,7 @@ describe("applyContractChange", () => {
   });
 
   it.each([
-    [
-      "SecondaryStorageConfig",
-      "team-a",
-      "orders-es",
-      "ElasticsearchCluster orders-es",
-    ],
+    ["SearchConfig", "team-a", "orders-es", "ElasticsearchCluster orders-es"],
     ["ObjectStorageConfig", "team-a", "orders-backup", "Registration aws-s3"],
     [
       "ManagementAuthConfig",
@@ -366,6 +361,22 @@ describe("applyContractChange", () => {
       "Forbidden",
     );
     expect(messages[0]).toContain("ObjectStorageConfig");
+  });
+
+  it("refuses the delete of a search engine contract while clusters use it, and creates and changes one by hand", async () => {
+    expect(
+      await refusedWith(
+        remove("SearchConfig", "team-a", "shared-es"),
+        "Forbidden",
+      ),
+    ).toEqual([
+      "Delete is possible when no resource uses SearchConfig team-a/shared-es. Used by CamundaCluster team-a/billing, CamundaCluster team-a/orders.",
+    ]);
+    const created = create("SearchConfig", "team-a", "search-two");
+    expect((await applyContractChange(created)).ok).toBe(true);
+    const changed = update("SearchConfig", "team-a", "shared-es");
+    expect((await applyContractChange(changed)).ok).toBe(true);
+    expect(fakeWriter.applied).toEqual([created, changed]);
   });
 
   it("deletes an unused contract created by hand", async () => {
