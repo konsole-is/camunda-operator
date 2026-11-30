@@ -176,7 +176,13 @@ func newOptimize() *v1.CamundaOptimize {
 
 var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), func() {
 	var (
-		cluster  = newCluster(optimizeNamespace, optimizePlatform, &v1.ClusterStorage{Search: optimizeStorage}, "", false)
+		cluster = newCluster(
+			optimizeNamespace,
+			optimizePlatform,
+			&v1.ClusterStorage{Search: optimizeStorage},
+			"",
+			false,
+		)
 		optimize = newOptimize()
 		// exporterEnv are the entries that the operator applies to
 		// spec.zeebe.extraEnv of the cluster. The credentials of the contract

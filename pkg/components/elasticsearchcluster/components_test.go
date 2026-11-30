@@ -404,9 +404,11 @@ func TestStorageContractComponentWritesASearchConfig(t *testing.T) {
 	assert.Equal(t, "my-cluster-ns", search.Namespace)
 	assert.Equal(t, v1.SearchEngineElasticsearch, search.Spec.Engine)
 	assert.Equal(t, "https://my-cluster-es-es-http.my-cluster-ns.svc:9200", search.Spec.Endpoint)
-	assert.Equal(t, v1.LocalCredentialsSecretRef{
-		Name: "my-cluster-es-es-user", UsernameKey: "username", PasswordKey: "password",
-	}, search.Spec.CredentialsSecretRef)
+	assert.Equal(
+		t, v1.LocalCredentialsSecretRef{
+			Name: "my-cluster-es-es-user", UsernameKey: "username", PasswordKey: "password",
+		}, search.Spec.CredentialsSecretRef,
+	)
 	assert.Equal(t, "my-cluster-ns.my-cluster-es", search.Spec.SnapshotRepository)
 	assert.Equal(t, new(int32(3)), search.Spec.NodeCount)
 }

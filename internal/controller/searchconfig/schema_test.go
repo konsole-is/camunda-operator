@@ -39,36 +39,54 @@ var _ = Describe("SearchConfig schema", func() {
 				Expect(err).To(MatchError(ContainSubstring(wantErr)))
 			}
 		},
-		Entry("accepts the example of the design", func(o *v1.SearchConfig) {
-			o.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "orders-es-http-certs-public", Key: "ca.crt"}
-			o.Spec.SnapshotRepository = "orders-backups"
-			o.Spec.NodeCount = new(int32(3))
-		}, ""),
-		Entry("refuses an engine other than elasticsearch", func(o *v1.SearchConfig) {
-			o.Spec.Engine = "opensearch"
-		}, "spec.engine"),
-		Entry("refuses no engine", func(o *v1.SearchConfig) {
-			o.Spec.Engine = ""
-		}, "spec.engine"),
-		Entry("refuses caSecretRef with an http endpoint", func(o *v1.SearchConfig) {
-			o.Spec.Endpoint = "http://orders-es-http.orders.svc:9200"
-			o.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "orders-es-http-certs-public", Key: "ca.crt"}
-		}, "caSecretRef requires an https endpoint"),
-		Entry("refuses caSecretRef with an empty key", func(o *v1.SearchConfig) {
-			o.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "orders-es-http-certs-public"}
-		}, "key"),
-		Entry("refuses an endpoint that is no URL", func(o *v1.SearchConfig) {
-			o.Spec.Endpoint = "not a url"
-		}, "endpoint must be a valid http or https URL"),
-		Entry("refuses an ftp endpoint", func(o *v1.SearchConfig) {
-			o.Spec.Endpoint = "ftp://orders-es-http:9200"
-		}, "endpoint must be a valid http or https URL"),
-		Entry("refuses a node count of 0", func(o *v1.SearchConfig) {
-			o.Spec.NodeCount = new(int32(0))
-		}, "spec.nodeCount"),
-		Entry("refuses a snapshot repository that starts with a dash", func(o *v1.SearchConfig) {
-			o.Spec.SnapshotRepository = "-bad"
-		}, "spec.snapshotRepository"),
+		Entry(
+			"accepts the example of the design", func(o *v1.SearchConfig) {
+				o.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "orders-es-http-certs-public", Key: "ca.crt"}
+				o.Spec.SnapshotRepository = "orders-backups"
+				o.Spec.NodeCount = new(int32(3))
+			}, "",
+		),
+		Entry(
+			"refuses an engine other than elasticsearch", func(o *v1.SearchConfig) {
+				o.Spec.Engine = "opensearch"
+			}, "spec.engine",
+		),
+		Entry(
+			"refuses no engine", func(o *v1.SearchConfig) {
+				o.Spec.Engine = ""
+			}, "spec.engine",
+		),
+		Entry(
+			"refuses caSecretRef with an http endpoint", func(o *v1.SearchConfig) {
+				o.Spec.Endpoint = "http://orders-es-http.orders.svc:9200"
+				o.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "orders-es-http-certs-public", Key: "ca.crt"}
+			}, "caSecretRef requires an https endpoint",
+		),
+		Entry(
+			"refuses caSecretRef with an empty key", func(o *v1.SearchConfig) {
+				o.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "orders-es-http-certs-public"}
+			}, "key",
+		),
+		Entry(
+			"refuses an endpoint that is no URL", func(o *v1.SearchConfig) {
+				o.Spec.Endpoint = "not a url"
+			}, "endpoint must be a valid http or https URL",
+		),
+		Entry(
+			"refuses an ftp endpoint", func(o *v1.SearchConfig) {
+				o.Spec.Endpoint = "ftp://orders-es-http:9200"
+			}, "endpoint must be a valid http or https URL",
+		),
+		Entry(
+			"refuses a node count of 0", func(o *v1.SearchConfig) {
+				o.Spec.NodeCount = new(int32(0))
+			}, "spec.nodeCount",
+		),
+		Entry(
+			"refuses a snapshot repository that starts with a dash", func(o *v1.SearchConfig) {
+				o.Spec.SnapshotRepository = "-bad"
+			}, "spec.snapshotRepository",
+		),
 		Entry(
 			// The name is a URL path segment of the Elasticsearch API, and a
 			// slash would send the request to another path.

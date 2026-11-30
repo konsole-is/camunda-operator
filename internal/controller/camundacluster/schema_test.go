@@ -262,7 +262,8 @@ var _ = Describe("CamundaCluster schema", func() {
 		),
 		Entry(
 			"rejects a storage name that is no DNS-1123 name",
-			minimalCamundaCluster, func(o *v1.CamundaCluster) { o.Spec.Storage = &v1.ClusterStorage{Search: "My_Search"} },
+			minimalCamundaCluster,
+			func(o *v1.CamundaCluster) { o.Spec.Storage = &v1.ClusterStorage{Search: "My_Search"} },
 			"spec.storage.search",
 		),
 		Entry(

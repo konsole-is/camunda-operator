@@ -115,7 +115,12 @@ var webAppPaths = []string{"/operate/", "/tasklist/", "/admin/"}
 // (one broker, one standalone gateway that hosts the web applications) on
 // storage, sized for a kind node. backupRef names the bucket contract of the
 // backups, or is empty for a flow that takes none.
-func newCluster(namespace, platform string, storage *v1.ClusterStorage, backupRef string, connectors bool) *v1.CamundaCluster {
+func newCluster(
+	namespace, platform string,
+	storage *v1.ClusterStorage,
+	backupRef string,
+	connectors bool,
+) *v1.CamundaCluster {
 	cluster := &v1.CamundaCluster{
 		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaCluster"},
 		ObjectMeta: metav1.ObjectMeta{Name: ccName, Namespace: namespace},

@@ -1317,64 +1317,69 @@ var _ = Describe("CamundaCluster controller", func() {
 		)
 	})
 
-	It("rolls the workloads when the platform config, the preset, the SearchConfig, or a referenced Secret changes", func() {
-		ns := newNamespace()
-		cfg := createPlatformConfig()
-		search := createSearchConfig(ns, true)
-		preset := minimalPreset()
-		Expect(k8sClient.Create(ctx, preset)).To(Succeed())
-		DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
-		cluster := newCluster(ns, cfg, search)
-		cluster.Spec.PresetRef = preset.Name
-		createCluster(cluster)
-		hash := configHash(cluster, "")
+	It(
+		"rolls the workloads when the platform config, the preset, the SearchConfig, or a referenced Secret changes",
+		func() {
+			ns := newNamespace()
+			cfg := createPlatformConfig()
+			search := createSearchConfig(ns, true)
+			preset := minimalPreset()
+			Expect(k8sClient.Create(ctx, preset)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
+			cluster := newCluster(ns, cfg, search)
+			cluster.Spec.PresetRef = preset.Name
+			createCluster(cluster)
+			hash := configHash(cluster, "")
 
-		By("editing the platform config")
-		Eventually(func(g Gomega) {
-			var latest v1.CamundaPlatformConfig
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cfg), &latest)).To(Succeed())
-			latest.Spec.Images = &v1.ImagesSpec{Camunda: "registry.example.com/camunda/camunda"}
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		hash = configHash(cluster, hash)
-		Expect(zeebeContainer(cluster).Image).To(Equal("registry.example.com/camunda/camunda:8.9.9"))
+			By("editing the platform config")
+			Eventually(func(g Gomega) {
+				var latest v1.CamundaPlatformConfig
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cfg), &latest)).To(Succeed())
+				latest.Spec.Images = &v1.ImagesSpec{Camunda: "registry.example.com/camunda/camunda"}
+				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			hash = configHash(cluster, hash)
+			Expect(zeebeContainer(cluster).Image).To(Equal("registry.example.com/camunda/camunda:8.9.9"))
 
-		By("editing the preset")
-		Eventually(func(g Gomega) {
-			var latest v1.CamundaClusterPreset
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
-			latest.Spec.Cluster.Zeebe.Resources = &corev1.ResourceRequirements{
-				Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("2Gi")},
-			}
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		hash = configHash(cluster, hash)
-		Expect(zeebeContainer(cluster).Resources.Requests[corev1.ResourceMemory]).To(Equal(resource.MustParse("2Gi")))
+			By("editing the preset")
+			Eventually(func(g Gomega) {
+				var latest v1.CamundaClusterPreset
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
+				latest.Spec.Cluster.Zeebe.Resources = &corev1.ResourceRequirements{
+					Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("2Gi")},
+				}
+				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			hash = configHash(cluster, hash)
+			Expect(
+				zeebeContainer(cluster).Resources.Requests[corev1.ResourceMemory],
+			).To(Equal(resource.MustParse("2Gi")))
 
-		By("editing the SearchConfig")
-		Eventually(func(g Gomega) {
-			var latest v1.SearchConfig
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
-			latest.Spec.Endpoint = "https://other-es." + ns + ".svc:9200"
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		hash = configHash(cluster, hash)
-		Expect(envValue(zeebeContainer(cluster), "CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL")).
-			To(Equal("https://other-es." + ns + ".svc:9200"))
+			By("editing the SearchConfig")
+			Eventually(func(g Gomega) {
+				var latest v1.SearchConfig
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+				latest.Spec.Endpoint = "https://other-es." + ns + ".svc:9200"
+				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			hash = configHash(cluster, hash)
+			Expect(envValue(zeebeContainer(cluster), "CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL")).
+				To(Equal("https://other-es." + ns + ".svc:9200"))
 
-		By("editing the credentials Secret of the SearchConfig")
-		Eventually(func(g Gomega) {
-			var latest corev1.Secret
-			g.Expect(k8sClient.Get(
-				ctx,
-				client.ObjectKey{Namespace: ns, Name: search.Spec.CredentialsSecretRef.Name},
-				&latest,
-			)).To(Succeed())
-			latest.StringData = map[string]string{"password": "rotated"}
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		configHash(cluster, hash)
-	})
+			By("editing the credentials Secret of the SearchConfig")
+			Eventually(func(g Gomega) {
+				var latest corev1.Secret
+				g.Expect(k8sClient.Get(
+					ctx,
+					client.ObjectKey{Namespace: ns, Name: search.Spec.CredentialsSecretRef.Name},
+					&latest,
+				)).To(Succeed())
+				latest.StringData = map[string]string{"password": "rotated"}
+				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			configHash(cluster, hash)
+		},
+	)
 
 	It("rolls the brokers for a new value of a referenced Secret key, not for new Secret metadata", func() {
 		ns := newNamespace()

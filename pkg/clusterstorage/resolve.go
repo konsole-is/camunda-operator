@@ -96,7 +96,12 @@ func ResolveContract(
 	return ref.Resolve(ctx, reader)
 }
 
-func readContract(ctx context.Context, reader client.Reader, kind Kind, key types.NamespacedName) (Ref, *Failure, error) {
+func readContract(
+	ctx context.Context,
+	reader client.Reader,
+	kind Kind,
+	key types.NamespacedName,
+) (Ref, *Failure, error) {
 	var contract client.Object
 	switch kind {
 	case KindSearch:

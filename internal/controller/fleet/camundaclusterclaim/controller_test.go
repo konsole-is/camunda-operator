@@ -353,10 +353,14 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 			create(claim)
 
 			Eventually(func(g Gomega) {
-				ready := meta.FindStatusCondition(latest(g, claim).Status.Conditions, fleetv1alpha1.ConditionClusterReady)
+				ready := meta.FindStatusCondition(
+					latest(g, claim).Status.Conditions,
+					fleetv1alpha1.ConditionClusterReady,
+				)
 				g.Expect(ready).NotTo(BeNil())
 				g.Expect(ready.Status).NotTo(Equal(metav1.ConditionTrue))
-				g.Expect(ready.Message).To(ContainSubstring("spec.storage must name exactly one of database and search"))
+				g.Expect(ready.Message).
+					To(ContainSubstring("spec.storage must name exactly one of database and search"))
 			}, timeout, interval).Should(Succeed())
 			_, err := clusterOf(claim)
 			Expect(apierrors.IsNotFound(err)).To(BeTrue())
@@ -374,7 +378,11 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 				Namespace:       claim.Namespace,
 				OwnerReferences: []metav1.OwnerReference{controllerReference(owner)},
 			},
-			Spec: v1.CamundaClusterSpec{PresetRef: "other", PlatformConfigRef: "other", Storage: &v1.ClusterStorage{Search: "other"}},
+			Spec: v1.CamundaClusterSpec{
+				PresetRef:         "other",
+				PlatformConfigRef: "other",
+				Storage:           &v1.ClusterStorage{Search: "other"},
+			},
 		}
 		create(foreign)
 		create(claim)
