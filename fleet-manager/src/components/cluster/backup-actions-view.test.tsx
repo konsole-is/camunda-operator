@@ -219,6 +219,17 @@ describe("BackupHeaderActions", () => {
       "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
     ],
     [
+      context({
+        storage: {
+          kind: "rdbms",
+          missing: "DatabaseConfig orders-db",
+          bucket: { name: "backups" },
+          schedules: [],
+        },
+      }),
+      "The DatabaseConfig orders-db does not exist. A PostgreSQL backup needs it.",
+    ],
+    [
       context({ suspension: "requested" }),
       "The cluster is suspended. A backup waits until it runs again, so resume the cluster first.",
     ],

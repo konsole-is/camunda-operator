@@ -81,8 +81,8 @@ func TestResolveDatabaseRefusesASearchTargetBeforeAnyRead(t *testing.T) {
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 	assert.Equal(
 		t,
-		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage, so the restore "+
-			"cannot run on a relational database",
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage.search, "+
+			"and a relational restore needs a relational database",
 		failure.Message,
 	)
 	assert.Empty(t, reader.gets)

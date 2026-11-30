@@ -89,6 +89,7 @@ func (r *LogicalBackupRDBMSReconciler) admit(
 		Ref:        backup.Spec.ClusterRef,
 		Namespace:  backup.Namespace,
 		Kind:       clusterstorage.KindDatabase,
+		Consumer:   consumer,
 		InProgress: r.inProgress(backup),
 	})
 	if err != nil {

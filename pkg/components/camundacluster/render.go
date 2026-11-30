@@ -26,7 +26,6 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
-	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // The literal values the renderer sets. Each one comes from the source named
@@ -239,9 +238,7 @@ func storageEnv(in Input, p Process) rendered {
 	var r rendered
 	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, in.Storage.Kind.CamundaType()))
 
-	switch {
-	case in.Storage.Kind == clusterstorage.KindSearch && in.Storage.Search != nil:
-		es := in.Storage.Search
+	if es := in.Storage.SearchSpec(); es != nil {
 		r.env = append(
 			r.env,
 			camundaconfig.Var(camundaconfig.KeyElasticsearchURL, es.Endpoint),
@@ -280,8 +277,9 @@ func storageEnv(in Input, p Process) rendered {
 			}}
 			r.mounts = []corev1.VolumeMount{{Name: caVolumeName, MountPath: CAMountPath, ReadOnly: true}}
 		}
-	case in.Storage.Kind == clusterstorage.KindDatabase && in.Storage.Database != nil:
-		db := in.Storage.Database
+	}
+
+	if db := in.Storage.DatabaseChain(); db != nil {
 		r.env = append(
 			r.env,
 			camundaconfig.Var(camundaconfig.KeyRDBMSURL, RDBMSURL(db.Host, db.Port, db.DatabaseName)),

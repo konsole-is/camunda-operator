@@ -379,9 +379,12 @@ export function registrationSources(
         "secondary-storage",
         { outputs: [STORAGE_OUTPUT] },
       ),
-      builtin("existing-database", "Existing database", "secondary-storage", {
-        outputs: [STORAGE_OUTPUT],
-      }),
+      builtin(
+        "existing-database",
+        "Existing PostgreSQL database",
+        "secondary-storage",
+        { outputs: [STORAGE_OUTPUT] },
+      ),
       builtin("existing-object-storage", "Existing bucket", "backup-storage", {
         outputs: [
           {

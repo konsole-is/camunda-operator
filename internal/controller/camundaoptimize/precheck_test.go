@@ -449,6 +449,12 @@ func TestPreCheckReportsStorageTypeMismatchForAGoneDatabaseConfig(t *testing.T) 
 	var failure *conditions.PreCheckFailure
 	require.ErrorAs(t, err, &failure)
 	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+	assert.Equal(
+		t,
+		"CamundaCluster apps/my-cluster names the DatabaseConfig my-database in spec.storage.database, "+
+			"and Optimize needs a search engine",
+		failure.Message,
+	)
 	assert.Empty(t, reader.gets)
 }
 

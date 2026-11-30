@@ -27,7 +27,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
-	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // The names and paths of the JVM trust store that the processes run with when
@@ -169,8 +168,8 @@ func usesTrustStore(in Input, p Process) bool {
 
 	// The legacy Elasticsearch exporter has no TLS setting, so this trust store
 	// is how it reaches a private CA (camunda/camunda#9839).
-	es := in.Storage.Search
-	return in.Storage.Kind == clusterstorage.KindSearch && es != nil && es.CASecretRef != nil
+	es := in.Storage.SearchSpec()
+	return es != nil && es.CASecretRef != nil
 }
 
 // trustStoreInitContainer builds the init container that writes the trust

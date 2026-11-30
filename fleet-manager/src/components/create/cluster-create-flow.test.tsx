@@ -1233,8 +1233,8 @@ const newNamespace = {
 };
 
 // existingStorageData offers the secondary storage section with the two
-// existing options: an existing search engine and an existing database,
-// with one contract of each in team-a.
+// existing options: an existing search engine and an existing PostgreSQL
+// database, with one contract of each in team-a.
 function existingStorageData(): ClusterCreateData {
   const section: Resource<"PluginSection"> = {
     ...backupSection,
@@ -1293,7 +1293,7 @@ function existingStorageData(): ClusterCreateData {
       gateway,
       internal,
       existing("existing-search", "Existing search engine"),
-      existing("existing-database", "Existing database"),
+      existing("existing-database", "Existing PostgreSQL database"),
     ],
     accessRequests: [],
     searchConfigs: [contract("SearchConfig", "orders-search")],
@@ -1304,7 +1304,7 @@ function existingStorageData(): ClusterCreateData {
 describe("ClusterCreateFlow existing storage", () => {
   it.for([
     ["Existing search engine", "existing-search", "orders-search"],
-    ["Existing database", "existing-database", "orders-db"],
+    ["Existing PostgreSQL database", "existing-database", "orders-db"],
   ] as const)(
     "offers %s next to the other existing option and sends the picked name",
     async ([label, registration, name], { user }) => {
@@ -1316,7 +1316,9 @@ describe("ClusterCreateFlow existing storage", () => {
         within(storage).getByRole("radio", { name: /^Existing search engine/ }),
       ).toBeTruthy();
       expect(
-        within(storage).getByRole("radio", { name: /^Existing database/ }),
+        within(storage).getByRole("radio", {
+          name: /^Existing PostgreSQL database/,
+        }),
       ).toBeTruthy();
       await user.click(
         within(storage).getByRole("radio", { name: new RegExp(`^${label}`) }),

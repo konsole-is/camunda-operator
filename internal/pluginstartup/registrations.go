@@ -78,7 +78,7 @@ func Registrations(
 		}},
 		{RegistrationExistingDatabase, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:    []string{SectionSecondaryStorage},
-			Label:       "Existing database",
+			Label:       "Existing PostgreSQL database",
 			Description: "Uses a DatabaseConfig that is already in the namespace.",
 			Mode:        pluginsv1alpha1.ModeOptional,
 			Parameters:  schema(existingDatabaseParameters),

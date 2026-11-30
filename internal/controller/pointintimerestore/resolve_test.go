@@ -63,8 +63,11 @@ func TestResolveKeepsInvalidReferenceForASearchCluster(t *testing.T) {
 	assert.Nil(t, resolved)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
-	assert.Contains(t, failure.Message, "SearchConfig apps/orders-search stores the data")
-	assert.Contains(t, failure.Message, "point-in-time restore")
-	assert.Contains(t, failure.Message, "in elasticsearch")
+	assert.Equal(
+		t,
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage.search, "+
+			"and a point-in-time restore needs a relational database",
+		failure.Message,
+	)
 	assert.Empty(t, reader.gets)
 }

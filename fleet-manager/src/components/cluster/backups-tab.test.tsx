@@ -211,8 +211,9 @@ describe("BackupsTab", () => {
     );
     const storage = screen.getByRole("region", { name: "Backup storage" });
     expect(
-      within(storage).getByText("SearchConfig orders-es not found"),
+      within(storage).getByText("SearchConfig orders-es does not exist"),
     ).toBeTruthy();
+    expect(within(storage).getByText("Secondary storage")).toBeTruthy();
   });
 
   it("names the missing link of the PostgreSQL chain", () => {
@@ -228,7 +229,9 @@ describe("BackupsTab", () => {
         restores={[]}
       />,
     );
-    expect(screen.getByText("DatabaseConfig orders-db not found")).toBeTruthy();
+    expect(
+      screen.getByText("DatabaseConfig orders-db does not exist"),
+    ).toBeTruthy();
   });
 
   function pgStorage(

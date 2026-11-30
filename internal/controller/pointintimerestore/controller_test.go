@@ -852,8 +852,10 @@ var _ = Describe("PointInTimeRestore admission", func() {
 		pitr := createRestore(w)
 
 		message := expectHeld(pitr, v1.ReasonInvalidReference)
-		Expect(message).To(ContainSubstring("point-in-time restore"))
-		Expect(message).To(ContainSubstring("Elasticsearch"))
+		Expect(message).To(ContainSubstring(
+			"names the SearchConfig search in spec.storage.search, and a point-in-time restore needs " +
+				"a relational database",
+		))
 	})
 
 	It("holds a DatabaseServerConfig that does not resolve", func() {

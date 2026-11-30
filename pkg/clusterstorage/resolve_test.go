@@ -390,11 +390,11 @@ func TestResolveContractReportsAMissingContract(t *testing.T) {
 
 // Require decides from spec.storage alone, so it takes no reader.
 func TestRequire(t *testing.T) {
-	assert.Nil(t, clusterstorage.Require(searchCluster(), clusterstorage.KindSearch))
-	assert.Nil(t, clusterstorage.Require(clusterOn(nil), clusterstorage.KindSearch))
-	assert.Nil(t, clusterstorage.Require(clusterOn(&v1.ClusterStorage{}), clusterstorage.KindDatabase))
+	assert.Nil(t, clusterstorage.Require(searchCluster(), clusterstorage.KindSearch, "Optimize"))
+	assert.Nil(t, clusterstorage.Require(clusterOn(nil), clusterstorage.KindSearch, "Optimize"))
+	assert.Nil(t, clusterstorage.Require(clusterOn(&v1.ClusterStorage{}), clusterstorage.KindDatabase, "Optimize"))
 
-	failure := clusterstorage.Require(searchCluster(), clusterstorage.KindDatabase)
+	failure := clusterstorage.Require(searchCluster(), clusterstorage.KindDatabase, "a relational backup")
 	require.NotNil(t, failure)
 	assert.Equal(t, clusterstorage.CauseWrongKind, failure.Cause)
 	assert.Equal(t, clusterstorage.KindDatabase, failure.Want)
@@ -403,17 +403,19 @@ func TestRequire(t *testing.T) {
 	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, failure.Key)
 	assert.Equal(
 		t,
-		"SearchConfig apps/orders-search describes a search engine, not a relational database",
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage.search, "+
+			"and a relational backup needs a relational database",
 		failure.Message,
 	)
 
-	failure = clusterstorage.Require(databaseCluster(), clusterstorage.KindSearch)
+	failure = clusterstorage.Require(databaseCluster(), clusterstorage.KindSearch, "Optimize")
 	require.NotNil(t, failure)
 	assert.Equal(t, "DatabaseConfig", failure.Object)
 	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-db"}, failure.Key)
 	assert.Equal(
 		t,
-		"DatabaseConfig apps/orders-db describes a relational database, not a search engine",
+		"CamundaCluster apps/orders names the DatabaseConfig orders-db in spec.storage.database, "+
+			"and Optimize needs a search engine",
 		failure.Message,
 	)
 }
@@ -428,6 +430,23 @@ func TestKindNoun(t *testing.T) {
 	assert.Equal(t, "a search engine", clusterstorage.KindSearch.Noun())
 	assert.Equal(t, "a relational database", clusterstorage.KindDatabase.Noun())
 	assert.Equal(t, `storage of the unknown kind ""`, clusterstorage.Kind("").Noun())
+}
+
+func TestStorageReturnsTheBlockOfItsKindOnly(t *testing.T) {
+	search := &v1.SearchConfigSpec{Endpoint: "https://orders-es-http.apps.svc:9200"}
+	database := &clusterstorage.Database{DatabaseName: "camunda"}
+
+	onSearch := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindSearch}, Search: search}
+	assert.Same(t, search, onSearch.SearchSpec())
+	assert.Nil(t, onSearch.DatabaseChain())
+
+	onDatabase := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase}, Database: database}
+	assert.Same(t, database, onDatabase.DatabaseChain())
+	assert.Nil(t, onDatabase.SearchSpec())
+
+	mixed := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase}, Search: search}
+	assert.Nil(t, mixed.SearchSpec(), "a block of the other kind is not returned")
+	assert.Nil(t, mixed.DatabaseChain(), "a kind with no block returns nil")
 }
 
 // countingReader counts the Gets that pass through it, by the Go type name of

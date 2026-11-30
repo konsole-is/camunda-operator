@@ -68,6 +68,8 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "logicalbackuprdbms"
 
+const consumer = "a relational backup"
+
 const (
 	// clusterKeyIndex indexes backups by the namespace/name of the cluster
 	// they reference, for the serialization pre-check and the cluster watch.

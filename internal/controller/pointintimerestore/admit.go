@@ -317,14 +317,8 @@ func (r *Reconciler) resolve(
 		), nil
 	}
 
-	if wrong := clusterstorage.Require(&cluster, clusterstorage.KindDatabase); wrong != nil {
-		return nil, logicalbackup.InvalidReference(
-			"%s %s stores the data of CamundaCluster %s in %s. A point-in-time "+
-				"restore exists only for a relational database, because an Elasticsearch cluster has "+
-				"no point-in-time recovery. Use a LogicalRestoreElasticsearch or a "+
-				"LogicalRestoreRDBMS instead",
-			wrong.Object, wrong.Key, key, wrong.Got.CamundaType(),
-		), nil
+	if wrong := clusterstorage.Require(&cluster, clusterstorage.KindDatabase, "a point-in-time restore"); wrong != nil {
+		return nil, wrong.PreCheck(v1.ReasonInvalidReference), nil
 	}
 
 	storage, unresolved, err := clusterstorage.Resolve(ctx, r.APIReader, &cluster)

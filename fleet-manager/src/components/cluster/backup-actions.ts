@@ -149,7 +149,7 @@ export type BackUpNow = {
 /**
  * backUpNow gives the state of Back up now. It is off when the page cannot
  * write, without backup storage, without a storage contract or with a
- * missing SearchConfig, and on a suspended cluster, with the remedy of the
+ * missing one, and on a suspended cluster, with the remedy of the
  * suspension. A running restore suspends its cluster, so a suspension while
  * a restore runs does not turn the action off.
  */
@@ -166,9 +166,13 @@ export function backUpNow(context: BackupContext): BackUpNow {
         "The cluster names no storage contract in spec.storage, so the kind of backup is not known.",
     };
   }
-  if (kind === "LogicalBackupElasticsearch" && storage.missing) {
+  if (storage.missing) {
+    const backup =
+      kind === "LogicalBackupElasticsearch"
+        ? "An Elasticsearch backup"
+        : "A PostgreSQL backup";
     return {
-      disabled: `The ${storage.missing} does not exist. An Elasticsearch backup needs it.`,
+      disabled: `The ${storage.missing} does not exist. ${backup} needs it.`,
     };
   }
   if (suspension !== undefined && running?.what !== "Restore") {

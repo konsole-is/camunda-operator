@@ -697,7 +697,9 @@ var _ = Describe("LogicalRestoreRDBMS compatibility", func() {
 		lrr := createRestore(w, backup.Name)
 
 		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonIncompatibleTarget)
-		Expect(reached.Status.FailureMessage).To(ContainSubstring("stores its data in elasticsearch"))
+		Expect(reached.Status.FailureMessage).To(ContainSubstring(
+			"in spec.storage.search, and a relational restore needs a relational database",
+		))
 	})
 
 	It("fails a pair whose backup bucket differs from the target's", func() {

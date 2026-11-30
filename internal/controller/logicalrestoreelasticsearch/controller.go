@@ -77,6 +77,8 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "logicalrestoreelasticsearch"
 
+const consumer = "an Elasticsearch restore"
+
 const (
 	// clusterRefField indexes restores by the namespace and name of their
 	// targetClusterRef, so an event on a cluster wakes the restores that wait

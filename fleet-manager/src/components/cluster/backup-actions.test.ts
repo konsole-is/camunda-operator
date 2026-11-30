@@ -105,7 +105,7 @@ describe("backup rules", () => {
     });
   });
 
-  it("back up now makes a relational backup when the DatabaseConfig of the cluster does not exist", () => {
+  it("back up now is disabled when the DatabaseConfig of the cluster does not exist", () => {
     expect(
       backUpNow(
         context({
@@ -117,7 +117,10 @@ describe("backup rules", () => {
           },
         }),
       ),
-    ).toEqual({ kind: "LogicalBackupRDBMS" });
+    ).toEqual({
+      disabled:
+        "The DatabaseConfig orders-db does not exist. A PostgreSQL backup needs it.",
+    });
   });
 
   it("the manual name is the cluster, manual, and the UTC date and time", () => {
