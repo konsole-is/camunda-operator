@@ -35,19 +35,35 @@ export const ElasticsearchCluster: Story = {
   },
 };
 
+const serverClass = (accepted: boolean) =>
+  ({
+    apiVersion: "core.camunda.io/v1",
+    kind: "DatabaseServerClass",
+    metadata: { name: "cloudnative-pg" },
+    spec: { controller: "camunda.io/cloudnative-pg" },
+    ...(accepted && {
+      status: {
+        conditions: [fixtureCondition("Accepted", "True", "Accepted")],
+      },
+    }),
+  }) as unknown as Resource<"DatabaseServerClass">;
+
 export const DatabaseServerWithArchive: Story = {
   name: "DatabaseServer with an archive",
   args: {
     storage: {
       kind: "DatabaseServer",
       name: "orders-db",
+      serverClass: serverClass(true),
       object: {
         apiVersion: "core.camunda.io/v1",
         kind: "DatabaseServer",
         metadata: { namespace: "team-a", name: "orders-db" },
+        spec: { class: "cloudnative-pg", databaseServerConfig: "orders-db" },
         status: {
           version: "17.5",
-          archive: { reachableFrom: "2026-11-10T09:58:00Z" },
+          reachableFrom: "2026-11-10T09:58:00Z",
+          ignoredFields: ["size.instanceClass"],
           recovery: {
             requestID: "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
             targetTime: "2026-11-15T07:30:00Z",
@@ -55,7 +71,6 @@ export const DatabaseServerWithArchive: Story = {
             contract: "orders-db",
             requestedBy: "orders",
           },
-          volumes: [{ name: "orders-db-1", capacity: "10Gi" }],
           conditions: [
             fixtureCondition(
               "Ready",
@@ -65,6 +80,23 @@ export const DatabaseServerWithArchive: Story = {
             ),
           ],
         },
+      } as unknown as Resource<"DatabaseServer">,
+    },
+  },
+};
+
+export const DatabaseServerOfAClassThatNoControllerServes: Story = {
+  name: "DatabaseServer of a class that no controller serves",
+  args: {
+    storage: {
+      kind: "DatabaseServer",
+      name: "orders-db",
+      serverClass: serverClass(false),
+      object: {
+        apiVersion: "core.camunda.io/v1",
+        kind: "DatabaseServer",
+        metadata: { namespace: "team-a", name: "orders-db" },
+        spec: { class: "cloudnative-pg", databaseServerConfig: "orders-db" },
       } as unknown as Resource<"DatabaseServer">,
     },
   },

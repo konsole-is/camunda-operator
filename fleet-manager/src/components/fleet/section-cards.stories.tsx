@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
-import type { SectionView } from "@/lib/policy/types";
+import type { OptionView, SectionView } from "@/lib/policy/types";
 import { SectionCards } from "./section-cards";
 
 const backupStorage: SectionView = {
@@ -327,5 +327,99 @@ export const RequiredParameterOverInherited: Story = {
     await expect(
       canvas.getByText("No value. The inherited value applies."),
     ).toBeVisible();
+  },
+};
+
+const databaseServer: OptionView = {
+  registration: "database-server",
+  label: "New PostgreSQL server",
+  isDefault: true,
+  parameters: [
+    { name: "class", label: "Class", claimEditable: true },
+    {
+      name: "overrides",
+      label: "Overrides",
+      schema: { type: "object" },
+      claimEditable: true,
+    },
+  ],
+  choices: {
+    parameter: "class",
+    items: [
+      {
+        name: "cloudnative-pg",
+        specs: [
+          { label: "Controller", value: "camunda.io/cloudnative-pg" },
+          { label: "State", value: "Accepted" },
+        ],
+      },
+      {
+        name: "managed",
+        specs: [
+          { label: "Controller", value: "example.com/managed-postgres" },
+          { label: "State", value: "No controller accepted the class" },
+        ],
+      },
+    ],
+  },
+  serverSize: {
+    parameter: "overrides",
+    classParameter: "class",
+    retention: true,
+    offers: {
+      "cloudnative-pg": [
+        {
+          name: "small",
+          description: "For development.",
+          size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+        },
+        {
+          name: "large",
+          description: "For production.",
+          size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+        },
+      ],
+      managed: [],
+    },
+  },
+};
+
+export const DatabaseServerClassAndSize: Story = {
+  name: "Database server class and size",
+  args: {
+    section: {
+      name: "secondary-storage",
+      label: "Secondary storage",
+      selection: "One",
+      required: true,
+      options: [databaseServer],
+    },
+    defaultValue: [
+      {
+        section: "secondary-storage",
+        registration: "database-server",
+        parameters: { class: "cloudnative-pg" },
+      },
+    ],
+  },
+};
+
+export const DatabaseServerClassWithoutSizeOffers: Story = {
+  name: "Database server class without size offers",
+  args: {
+    section: {
+      name: "secondary-storage",
+      label: "Secondary storage",
+      selection: "One",
+      required: true,
+      options: [databaseServer],
+    },
+    defaultValue: [
+      {
+        section: "secondary-storage",
+        registration: "database-server",
+        parameters: { class: "managed" },
+      },
+    ],
   },
 };

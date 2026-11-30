@@ -1730,3 +1730,137 @@ describe("SectionCards", () => {
     });
   });
 });
+
+describe("SectionCards of a built-in database server", () => {
+  const server: OptionView = {
+    registration: "database-server",
+    label: "New PostgreSQL server",
+    isDefault: true,
+    parameters: [
+      { name: "class", label: "Class", claimEditable: true },
+      {
+        name: "overrides",
+        label: "Overrides",
+        schema: { type: "object" },
+        claimEditable: true,
+      },
+    ],
+    choices: {
+      parameter: "class",
+      items: [
+        {
+          name: "cloudnative-pg",
+          specs: [
+            { label: "Controller", value: "camunda.io/cloudnative-pg" },
+            { label: "State", value: "Accepted" },
+          ],
+        },
+        {
+          name: "managed",
+          specs: [
+            { label: "Controller", value: "example.com/managed-postgres" },
+            { label: "State", value: "No controller accepted the class" },
+          ],
+        },
+      ],
+    },
+    serverSize: {
+      parameter: "overrides",
+      classParameter: "class",
+      retention: true,
+      offers: {
+        "cloudnative-pg": [
+          {
+            name: "small",
+            description: "For development.",
+            size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+          },
+          {
+            name: "large",
+            description: "For production.",
+            size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+          },
+        ],
+        managed: [],
+      },
+    },
+  };
+  const storage = (): SectionView => ({
+    name: "secondary-storage",
+    label: "Secondary storage",
+    selection: "One",
+    required: true,
+    options: [server],
+  });
+  const last = (onChange: ReturnType<typeof vi.fn>) =>
+    onChange.mock.calls.at(-1)?.[0];
+
+  it("offers the size offers of the picked class and copies the values of the picked offer", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    const offers = screen.getByRole("group", {
+      name: "Size offers of the class",
+    });
+    await userEvent.click(within(offers).getByRole("radio", { name: /large/ }));
+    expect(screen.queryByLabelText("CPU request")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Storage size"), "20Gi");
+    expect(last(onChange)).toEqual([
+      {
+        section: "secondary-storage",
+        registration: "database-server",
+        parameters: {
+          class: "cloudnative-pg",
+          overrides: {
+            size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+            storageSize: "20Gi",
+          },
+        },
+      },
+    ]);
+  });
+
+  it("gives a class without offers free inputs for CPU and memory", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await userEvent.click(screen.getByRole("radio", { name: /managed/ }));
+    expect(
+      screen.queryByRole("group", { name: "Size offers of the class" }),
+    ).toBeNull();
+    await userEvent.type(screen.getByLabelText("CPU request"), "1");
+    await userEvent.type(screen.getByLabelText("Memory limit"), "4Gi");
+    await userEvent.type(screen.getByLabelText("Instances"), "2");
+    await userEvent.type(screen.getByLabelText("Retention in days"), "7");
+    expect(last(onChange)[0].parameters).toEqual({
+      class: "managed",
+      overrides: {
+        size: {
+          resources: { requests: { cpu: "1" }, limits: { memory: "4Gi" } },
+        },
+        instances: 2,
+        retentionDays: 7,
+      },
+    });
+  });
+
+  it("sends no overrides while every size field is empty, and no retention field without retention", async () => {
+    const onChange = vi.fn();
+    const noRetention = {
+      ...server,
+      serverSize: { ...server.serverSize!, retention: false },
+    };
+    render(
+      <SectionCards
+        section={{ ...storage(), options: [noRetention] }}
+        onChange={onChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole("radio", { name: /managed/ }));
+    await userEvent.type(screen.getByLabelText("Storage size"), "5Gi");
+    await userEvent.clear(screen.getByLabelText("Storage size"));
+    expect(last(onChange)[0].parameters).toEqual({ class: "managed" });
+    expect(screen.queryByLabelText("Retention in days")).toBeNull();
+  });
+});

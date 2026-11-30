@@ -176,12 +176,22 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:spec:
+        f:databaseServerClasses:
+          v:"cloudnative-pg": {}
         f:displayName: {}
         f:namespaceCreation:
           f:allowed: {}
           f:requiredLabelKeys:
             v:"team": {}
         f:parameters:
+          f:database-server:
+            .: {}
+            f:class:
+              .: {}
+              f:claimEditable: {}
+            f:overrides:
+              .: {}
+              f:claimEditable: {}
           f:elasticsearch:
             .: {}
             f:preset:
@@ -201,6 +211,7 @@ metadata:
           f:secondary-storage:
             .: {}
             f:allowed:
+              v:"database-server": {}
               v:"elasticsearch": {}
             f:default: {}
             f:required: {}
@@ -231,6 +242,8 @@ metadata:
   name: apps
   uid: 8c8d205a-c47c-52b8-8b87-3a596cc5028c
 spec:
+  databaseServerClasses:
+  - cloudnative-pg
   deletionPolicy: Delete
   displayName: Apps
   namespaceCreation:
@@ -238,6 +251,11 @@ spec:
     requiredLabelKeys:
     - team
   parameters:
+    database-server:
+      class:
+        claimEditable: true
+      overrides:
+        claimEditable: true
     elasticsearch:
       preset:
         value: small-es
@@ -255,6 +273,7 @@ spec:
     secondary-storage:
       allowed:
       - elasticsearch
+      - database-server
       default: elasticsearch
       required: true
 status:

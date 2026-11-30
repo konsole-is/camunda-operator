@@ -20,6 +20,7 @@ import { givesNoValue, valueProblem } from "@/lib/drafts";
 import { type ValidationError, schemaRules } from "@/lib/schema";
 import { cn } from "@/lib/utils";
 import { ParameterField, RuleHints } from "./parameter-field";
+import { ServerSizeFields } from "./server-size-fields";
 import { Radio } from "@/components/ui/radio";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -50,6 +51,8 @@ function parameterKey(registration: string, parameter: string): string {
  * is a field that is checked against its schema, or, with an allowed list, a
  * select or a checkbox group for an array that shows the labels and submits
  * the names. An array whose choices are whole lists is a select of one name.
+ * The size values of a built-in database server (OptionView.serverSize) get
+ * ServerSizeFields, with the size offers of the class that the option picks.
  * Nothing is preselected in an allowed list unless the environment value is
  * one of its names. A selection holds only the parameters that differ
  * from the policy. A parameter that givesNoValue names stays out of it, so
@@ -380,17 +383,29 @@ function OptionParameters({
           <RuleHints id={`${idPrefix}-choice-rules`} rules={choiceRules} />
         </fieldset>
       )}
-      {rest.map((rule, index) => (
-        <ParameterField
-          key={`${rule.name}-${generations[parameterKey(option.registration, rule.name)] ?? 0}`}
-          id={`${idPrefix}-${index}`}
-          rule={rule}
-          value={values[rule.name]}
-          error={errorOf(rule.name)}
-          inherited={rule.claimEditable && rule.value !== undefined}
-          onValue={(v, parse) => onValue(rule.name, v, parse)}
-        />
-      ))}
+      {rest.map((rule, index) =>
+        option.serverSize?.parameter === rule.name && rule.claimEditable ? (
+          <ServerSizeFields
+            key={rule.name}
+            id={`${idPrefix}-${index}`}
+            serverSize={option.serverSize}
+            serverClass={values[option.serverSize.classParameter]}
+            value={values[rule.name]}
+            error={errorOf(rule.name)}
+            onValue={(v) => onValue(rule.name, v)}
+          />
+        ) : (
+          <ParameterField
+            key={`${rule.name}-${generations[parameterKey(option.registration, rule.name)] ?? 0}`}
+            id={`${idPrefix}-${index}`}
+            rule={rule}
+            value={values[rule.name]}
+            error={errorOf(rule.name)}
+            inherited={rule.claimEditable && rule.value !== undefined}
+            onValue={(v, parse) => onValue(rule.name, v, parse)}
+          />
+        ),
+      )}
       <RuleHints
         id={`${idPrefix}-rules`}
         rules={optionRules}

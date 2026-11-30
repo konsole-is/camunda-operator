@@ -23,9 +23,9 @@ To add a namespace, pick it in **Add a namespace** and select **Add**. Then conf
 !!! warning "A namespace without an environment"
     Once one environment exists, the operator refuses each claim in a namespace without the label. A new cluster there is not created, and an existing cluster takes no change. The list of environments shows a banner with each such namespace. Add the namespace to an environment.
 
-## Platform config, presets, and releases
+## Platform config, presets, classes, and releases
 
-The parts **Platform config**, **Presets**, and **Releases** of the editor set these fields:
+The parts **Platform config**, **Presets**, **Database server classes**, and **Releases** of the editor set these fields:
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -40,8 +40,8 @@ spec:
       - large
     elasticsearchCluster:
       - es-small
-    databaseServer:
-      - pg-small
+  databaseServerClasses:
+    - cloudnative-pg
   releases:
     allowed:
       - camunda-8-9-22
@@ -50,7 +50,9 @@ spec:
   # ... the rest of your environment
 ```
 
-A cluster can use only the presets and the releases that its environment allows. The Elasticsearch and PostgreSQL presets are for the built-in options **New Elasticsearch cluster** and **New PostgreSQL server**. An empty list allows none. The default release must be one of the allowed releases.
+A cluster can use only the presets, the database server classes, and the releases that its environment allows. The Elasticsearch presets are for the built-in option **New Elasticsearch cluster**. The classes are for the built-in option **New PostgreSQL server**, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.
+
+A database server class says which controller runs a PostgreSQL server. The operator ships the class `cloudnative-pg`. The list shows the state of a class that no controller accepted, for example `No controller accepted the class`. A server of such a class gets no status and does not start.
 
 A cluster that names no release uses the default release. A cluster that names no platform config uses the one of the environment. So a change of either default moves such clusters to the new value.
 
