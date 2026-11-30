@@ -1,3 +1,4 @@
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { isDNSSubdomain, SUSPENSION_HOLD_PREFIX } from "@/lib/labels";
 import type { BackupKind } from "@/lib/policy/backups";
 import { parseVersion } from "@/lib/policy/release";
@@ -9,10 +10,6 @@ import type {
   DatabaseView,
   RestoreInterval,
 } from "./backups";
-
-// The backup and restore kinds are all in this group and version. The kind
-// table of src/lib/k8s is server only, and this module runs in the browser.
-const CORE_V1 = "core.camunda.io/v1";
 
 /** DIRECT_NOTE says that the backup and restore writes skip Git. */
 export const DIRECT_NOTE =
@@ -208,7 +205,7 @@ export function backupChange(
     intent: `Back up ${cluster}`,
     apply: [
       {
-        apiVersion: CORE_V1,
+        apiVersion: apiVersionOf(KindMap[kind]),
         kind,
         metadata: { name, namespace },
         spec: { clusterRef: { name: cluster } },
@@ -229,7 +226,9 @@ export function deleteBackupChange(namespace: string, row: BackupRow): Change {
   return {
     intent: `Delete backup ${name}`,
     apply: [],
-    delete: [{ apiVersion: CORE_V1, kind, namespace, name }],
+    delete: [
+      { apiVersion: apiVersionOf(KindMap[kind]), kind, namespace, name },
+    ],
     ...(uid === undefined
       ? {}
       : { uids: { [refKey({ kind, namespace, name })]: uid } }),
@@ -373,7 +372,7 @@ export function restoreChange(
     intent: `Restore ${cluster} from backup ${row.name}`,
     apply: [
       {
-        apiVersion: CORE_V1,
+        apiVersion: apiVersionOf(KindMap[kind]),
         kind,
         metadata: { name, namespace },
         spec: {
@@ -755,7 +754,7 @@ export function pointInTimeChange(
     intent: `Restore ${cluster} to ${timestamp}`,
     apply: [
       {
-        apiVersion: CORE_V1,
+        apiVersion: apiVersionOf(KindMap[kind]),
         kind,
         metadata: { name, namespace },
         spec: { clusterRef: { name: cluster }, timestamp },

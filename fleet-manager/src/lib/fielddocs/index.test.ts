@@ -105,4 +105,33 @@ describe("fieldDocsOf", () => {
       ),
     });
   });
+
+  it("reads the doc of a field in the group of its kind", () => {
+    const docs = fieldDocsOf([
+      {
+        key: "secondary-storage/elasticsearch:spec.parameters",
+        target: {
+          kind: "PluginRequest",
+          section: "secondary-storage",
+          registration: "elasticsearch",
+        },
+        group: "parameters",
+        path: "",
+        label: "",
+        value: undefined,
+        state: { kind: "preset" },
+        docNames: ["spec", "parameters"],
+      },
+    ]);
+    expect(docs).toEqual({
+      "secondary-storage/elasticsearch:spec.parameters": fieldDocFor(
+        "plugins.camunda.io",
+        "PluginRequest",
+        "spec.parameters",
+      ),
+    });
+    expect(
+      docs["secondary-storage/elasticsearch:spec.parameters"],
+    ).toBeDefined();
+  });
 });

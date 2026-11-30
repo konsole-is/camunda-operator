@@ -15,7 +15,12 @@ import {
   pathFrom,
   type Step,
 } from "@/lib/fields";
-import type { KindName, Resource } from "@/lib/k8s/kinds";
+import {
+  apiVersionOf,
+  KindMap,
+  type KindName,
+  type Resource,
+} from "@/lib/k8s/kinds";
 import { CLAIM_LABEL, ENVIRONMENT_LABEL } from "@/lib/labels";
 import { mergeCluster, type Merged } from "@/lib/merge";
 import {
@@ -379,7 +384,7 @@ export function claimClusterOf(
   const platformConfigRef =
     spec.platformConfigRef ?? environment?.spec.platformConfigRef;
   return {
-    apiVersion: "core.camunda.io/v1",
+    apiVersion: apiVersionOf(KindMap.CamundaCluster),
     kind: "CamundaCluster",
     metadata: {
       name: claim.name,
@@ -407,7 +412,7 @@ export function draftOptimize(
 ): Resource<"CamundaOptimize"> | undefined {
   if (!draft.claim.spec.attachments?.optimize) return undefined;
   return {
-    apiVersion: "core.camunda.io/v1",
+    apiVersion: apiVersionOf(KindMap.CamundaOptimize),
     kind: "CamundaOptimize",
     metadata: {
       name: draft.claim.metadata.name,

@@ -1,6 +1,11 @@
 import "server-only";
 import { z } from "zod";
-import { apiVersionOf, KindMap, type KindName } from "@/lib/k8s/kinds";
+import {
+  apiVersionOf,
+  isKindName,
+  KindMap,
+  type KindName,
+} from "@/lib/k8s/kinds";
 import { ENVIRONMENT_LABEL } from "@/lib/labels";
 import {
   type BackupLike,
@@ -573,7 +578,6 @@ const BACKUP_KINDS: readonly string[] = [
   "LogicalBackupElasticsearch",
   "LogicalBackupRDBMS",
 ];
-const BACKUP_API_VERSION = "core.camunda.io/v1";
 const BACKUP_METADATA: readonly string[] = [
   "name",
   "namespace",
@@ -623,8 +627,8 @@ export function backupChangeSchema(cluster: {
         c.delete?.length === 1 &&
         c.create === undefined &&
         ref !== undefined &&
-        ref.apiVersion === BACKUP_API_VERSION &&
         BACKUP_KINDS.includes(ref.kind) &&
+        ref.apiVersion === apiVersionOf(KindMap[ref.kind as KindName]) &&
         ref.namespace === cluster.namespace
       );
     },
@@ -712,7 +716,7 @@ async function backupRefusalOf(
   if (object !== undefined) {
     const taken = await firstExisting(
       BACKUP_KINDS.map((kind) => ({
-        apiVersion: BACKUP_API_VERSION,
+        apiVersion: apiVersionOf(KindMap[kind as KindName]),
         kind,
         namespace,
         name: object.metadata.name,
@@ -788,7 +792,8 @@ function isClusterWrite(
   const { apiVersion, kind, metadata, spec, ...rest } = object;
   return (
     Object.keys(rest).length === 0 &&
-    apiVersion === BACKUP_API_VERSION &&
+    isKindName(kind) &&
+    apiVersion === apiVersionOf(KindMap[kind]) &&
     metadata.namespace === cluster.namespace &&
     Object.keys(metadata).every((key) => BACKUP_METADATA.includes(key)) &&
     specFits(kind, spec, cluster.name)

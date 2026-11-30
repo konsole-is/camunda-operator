@@ -1,4 +1,5 @@
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { LAST_APPLIED_ANNOTATION, referenceNameError } from "@/lib/labels";
 import { IMAGE_FIELDS, type ImageField } from "@/lib/merge";
 import { parseHttpUrl } from "@/lib/planes/identity";
@@ -9,8 +10,8 @@ import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 
-const API_VERSION = "core.camunda.io/v1";
 const KIND = "CamundaPlatformConfig";
+const API_VERSION = apiVersionOf(KindMap[KIND]);
 const OIDC_PATH = "spec.auth.oidc";
 
 // IMAGE_PATTERN is the Pattern of each field of ImagesSpec in

@@ -10,6 +10,7 @@ describeIsomorphic(new URL(".", import.meta.url), [
   "@/lib/environments",
   "@/lib/fields",
   "@/lib/fields/slots",
+  "@/lib/k8s/kinds",
   "@/lib/labels",
   "@/lib/merge",
   "@/lib/policy",

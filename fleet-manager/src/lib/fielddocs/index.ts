@@ -1,6 +1,7 @@
 import "server-only";
 import { type FieldDoc, fieldDocs } from "@/generated/fielddocs";
 import type { ClusterField } from "@/lib/fields";
+import { KindMap } from "@/lib/k8s/kinds";
 
 export { apiReferenceUrl } from "./link";
 
@@ -50,11 +51,8 @@ export function fieldDocsOf(
   const docs: Record<string, FieldDoc> = {};
   for (const field of fields) {
     if (!field.docNames) continue;
-    const doc = nearestFieldDoc(
-      "core.camunda.io",
-      field.target.kind,
-      field.docNames,
-    );
+    const { kind } = field.target;
+    const doc = nearestFieldDoc(KindMap[kind].group, kind, field.docNames);
     if (doc) docs[field.key] = doc;
   }
   return docs;
