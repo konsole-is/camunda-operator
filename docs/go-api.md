@@ -28,6 +28,7 @@ version number: the release `v0.1.0` of the operator publishes the Go tag
 import (
     "k8s.io/apimachinery/pkg/runtime"
 
+    providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
     camundav1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -36,14 +37,20 @@ func newScheme() (*runtime.Scheme, error) {
     if err := camundav1.AddToScheme(scheme); err != nil {
         return nil, err
     }
+    if err := providersv1.AddToScheme(scheme); err != nil {
+        return nil, err
+    }
 
     return scheme, nil
 }
 ```
 
 `camundav1.AddToScheme` registers every kind of the `core.camunda.io/v1` group.
+`providersv1.AddToScheme` registers `ElasticsearchCluster` and
+`ElasticsearchClusterPreset`, the kinds of the `providers.camunda.io/v1` group.
 After that, a controller-runtime client or a typed client can read and write
-the resources.
+the resources. A program that does not read these two kinds needs only
+`camundav1`.
 
 ## The operator module
 

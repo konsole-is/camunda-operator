@@ -82,7 +82,7 @@ This reference has three results:
 Camunda writes the Elasticsearch part of a backup into a snapshot repository. The `ElasticsearchCluster` registers it. Set `spec.snapshotStorageRef` to the same `ObjectStorageConfig` that the cluster references:
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es

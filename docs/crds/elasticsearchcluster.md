@@ -17,7 +17,7 @@ The Elasticsearch pods and their data volumes carry the labels `camunda.io/elast
 The smallest cluster names a preset, a release, and the storage contract to create:
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
@@ -70,7 +70,7 @@ A preset rejects `version`. A cluster that follows a fleet version leaves `spec.
 `spec.version` is the Elasticsearch version, as three segments. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from 9.2. A merged version below 8.19, or 9.0 or 9.1, gives `Ready: False` with reason `InvalidReference`.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
@@ -91,7 +91,7 @@ The storage class of the data volumes cannot change while the ECK resource of th
 Set `spec.snapshotStorageRef` to an `ObjectStorageConfig` to take part in backups. Use the bucket that the `CamundaCluster` references in its `backupStorageRef`.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
@@ -116,7 +116,7 @@ For an `AzureBlob` bucket, the endpoint must have the form `https://<account>.bl
 When `spec.serviceAccount` is set, or when the snapshot bucket uses workload identity, the Elasticsearch pods run under the ServiceAccount `spec.serviceAccount.name`, or `<name>-es` by default. Otherwise they run under the ServiceAccount `default` of the namespace. Unless `spec.serviceAccount.create` is `false`, the operator creates the named account. The account carries the annotations of the bucket identity, see [ObjectStorageConfig](objectstorageconfig.md#authentication). An annotation in `spec.serviceAccount.annotations` wins over the derived one.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
@@ -137,7 +137,7 @@ The cloud reads the annotations of the ServiceAccount when a pod starts. So when
 With `serviceAccount.create: false`, the operator does not create or change the ServiceAccount, and it does not read its annotations. A change to the annotations of that account restarts no pod. After such a change, restart the pods yourself. Add or change a value in `spec.podAnnotations`, and ECK restarts the pods:
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
@@ -160,7 +160,7 @@ The operator generates the password of the user `camunda` once and keeps it. To 
 Elasticsearch serves no Prometheus endpoint itself. With monitoring on, the operator runs the Prometheus `elasticsearch_exporter` in the Deployment `<name>-es-exporter`. It also creates the ServiceMonitor `<name>-es-metrics` when the Kubernetes cluster serves that kind. `MetricsReady` reports the exporter, and it is not part of `Ready`.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
@@ -242,7 +242,7 @@ The [API reference](api-reference.md#elasticsearchcluster) lists every field of 
 ## A production-shaped example
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es
