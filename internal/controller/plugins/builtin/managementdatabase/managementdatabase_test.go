@@ -316,8 +316,8 @@ func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
 			"spec.parameters.size", "the memory limit 1Gi is less than the memory request 2Gi",
 		},
 		{
-			"an override with a negative amount",
-			`"overrides":{"size":{"resources":{"requests":{"cpu":"-1"}}}}`,
+			"a valid size with an override that has a negative amount",
+			`"size":{"instanceClass":"db.t4g.small"},"overrides":{"size":{"resources":{"requests":{"cpu":"-1"}}}}`,
 			"spec.parameters.overrides.size", "the CPU request -1 is negative",
 		},
 	}
@@ -336,6 +336,18 @@ func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
 			assert.Contains(t, failure.Message, tt.message)
 		})
 	}
+}
+
+// An override replaces the size of the registration as a whole, so the
+// server never gets that size.
+func TestManagementDatabasesCheckOnlyTheSizeThatTheServerGets(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+		`"size":{"resources":{"requests":{"memory":"2Gi"},"limits":{"memory":"1Gi"}}},` +
+		`"overrides":{"size":{"instanceClass":"db.t4g.large"}}}`)
+
+	server := previewServer(t, buildFor(t, request))
+	assert.Equal(t, &v1.DatabaseServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
 }
 
 func TestManagementDatabasesLabelEveryBackingObject(t *testing.T) {

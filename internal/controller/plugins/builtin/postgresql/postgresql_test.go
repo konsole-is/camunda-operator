@@ -410,6 +410,19 @@ func TestPostgreSQLRefusesASizeThatTheServerRefuses(t *testing.T) {
 	}
 }
 
+// An override replaces the size of the registration as a whole, so the
+// server never gets that size.
+func TestPostgreSQLChecksOnlyTheSizeThatTheServerGets(t *testing.T) {
+	params := parametersWith(`"size":{"resources":{"requests":{"cpu":"2"},"limits":{"cpu":"1"}}},` +
+		`"overrides":{"size":{"instanceClass":"db.t4g.large"}}`)
+
+	s, err := Handler{}.Build(postgresRequest(params, nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(t, &v1.DatabaseServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
+}
+
 func TestPostgreSQLAcceptsASizeOfZero(t *testing.T) {
 	params := parametersWith(`"size":{"resources":{"requests":{"cpu":"0"}}}`)
 

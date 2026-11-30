@@ -168,10 +168,7 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 		return postgresParameters{}, err
 	}
 
-	if err := adapter.CheckServerSize("spec.parameters.size", p.Size); err != nil {
-		return postgresParameters{}, err
-	}
-	if err := adapter.CheckServerSize("spec.parameters.overrides.size", p.Overrides.Size); err != nil {
+	if err := adapter.CheckServerSize(p.Size, p.Overrides.Size); err != nil {
 		return postgresParameters{}, err
 	}
 

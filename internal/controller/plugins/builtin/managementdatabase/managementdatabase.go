@@ -270,10 +270,7 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 		return managementParameters{}, err
 	}
 
-	if err := adapter.CheckServerSize("spec.parameters.size", p.Size); err != nil {
-		return managementParameters{}, err
-	}
-	if err := adapter.CheckServerSize("spec.parameters.overrides.size", p.Overrides.Size); err != nil {
+	if err := adapter.CheckServerSize(p.Size, p.Overrides.Size); err != nil {
 		return managementParameters{}, err
 	}
 
