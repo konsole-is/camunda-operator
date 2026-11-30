@@ -18,6 +18,7 @@ package databaseserver
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -25,29 +26,49 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// CheckSizeLimits returns an error when a CPU or memory limit of
-// size.resources is less than the request of the same resource. The message
-// names each such resource with both amounts. A size without resources, and a
-// resource with only a request or only a limit, pass.
-func CheckSizeLimits(size v1.DatabaseServerSize) error {
+// CheckSize returns an error when size.resources holds a negative CPU or
+// memory amount, in a request or a limit, or a limit that is less than the
+// request of the same resource. The message names each such amount. Zero is
+// a valid amount. A size without resources passes.
+func CheckSize(size v1.DatabaseServerSize) error {
 	r := size.Resources
-	if r == nil || r.Requests == nil || r.Limits == nil {
+	if r == nil {
 		return nil
 	}
 
-	var problems []string
-	if p := limitBelowRequest("CPU", r.Requests.CPU, r.Limits.CPU); p != "" {
-		problems = append(problems, p)
+	requests, limits := r.Requests, r.Limits
+	if requests == nil {
+		requests = &v1.CPUAndMemory{}
 	}
-	if p := limitBelowRequest("memory", r.Requests.Memory, r.Limits.Memory); p != "" {
-		problems = append(problems, p)
+	if limits == nil {
+		limits = &v1.CPUAndMemory{}
 	}
+
+	problems := []string{
+		negative("CPU request", requests.CPU),
+		negative("memory request", requests.Memory),
+		negative("CPU limit", limits.CPU),
+		negative("memory limit", limits.Memory),
+		limitBelowRequest("CPU", requests.CPU, limits.CPU),
+		limitBelowRequest("memory", requests.Memory, limits.Memory),
+	}
+	problems = slices.DeleteFunc(problems, func(p string) bool { return p == "" })
 
 	if len(problems) == 0 {
 		return nil
 	}
 
 	return errors.New(strings.Join(problems, ", and "))
+}
+
+// negative returns the problem of an amount below zero, or "" when there is
+// none.
+func negative(name string, amount *resource.Quantity) string {
+	if amount == nil || amount.Sign() >= 0 {
+		return ""
+	}
+
+	return "the " + name + " " + amount.String() + " is negative"
 }
 
 // limitBelowRequest returns the problem of a limit that is less than its

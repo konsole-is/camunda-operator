@@ -38,7 +38,8 @@ type DatabaseServerSize struct {
 }
 
 // DatabaseServerResources are the CPU and memory of each database instance.
-// A limit must not be less than its request.
+// An amount must not be negative, and a limit must not be less than its
+// request.
 type DatabaseServerResources struct {
 	// Requests are the CPU and memory that the scheduler keeps free for each
 	// instance.

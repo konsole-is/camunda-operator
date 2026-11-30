@@ -34,7 +34,7 @@ const (
 	// not read, or that holds a value the controller cannot use.
 	ReasonInvalidParameters = "InvalidParameters"
 	// ReasonInvalidSizes is the Accepted reason when a size offer of the
-	// class has a limit that is less than its request.
+	// class has a negative amount, or a limit that is less than its request.
 	ReasonInvalidSizes = "InvalidSizes"
 )
 
@@ -64,9 +64,10 @@ type DatabaseServerClassSpec struct {
 	// of the offer, so a change to an offer changes no server. A class
 	// without sizes offers free input. A class offers at most 32 sizes.
 	//
-	// A limit of an offer must not be less than its request. When one is,
+	// An amount of an offer must not be negative, and a limit must not be
+	// less than its request. When an offer breaks one of these rules,
 	// Accepted is False with the reason InvalidSizes, and the message names
-	// the offer.
+	// the offer, the resource, and the amount.
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=32

@@ -33,7 +33,7 @@ func amount(s string) *resource.Quantity {
 	return &q
 }
 
-func TestCheckSizeLimitsPassesASizeWhoseLimitsAreNotLess(t *testing.T) {
+func TestCheckSizePassesAValidSize(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]v1.DatabaseServerSize{
@@ -52,18 +52,22 @@ func TestCheckSizeLimitsPassesASizeWhoseLimitsAreNotLess(t *testing.T) {
 			Requests: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
 			Limits:   &v1.CPUAndMemory{CPU: amount("2")},
 		}},
+		"zero amounts": {Resources: &v1.DatabaseServerResources{
+			Requests: &v1.CPUAndMemory{CPU: amount("0"), Memory: amount("0")},
+			Limits:   &v1.CPUAndMemory{CPU: amount("0"), Memory: amount("0")},
+		}},
 	}
 
 	for name, size := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.NoError(t, components.CheckSizeLimits(size))
+			assert.NoError(t, components.CheckSize(size))
 		})
 	}
 }
 
-func TestCheckSizeLimitsNamesEachResourceWhoseLimitIsLess(t *testing.T) {
+func TestCheckSizeNamesEachWrongAmount(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -92,13 +96,32 @@ func TestCheckSizeLimitsNamesEachResourceWhoseLimitIsLess(t *testing.T) {
 			want: "the CPU limit 1 is less than the CPU request 2, " +
 				"and the memory limit 1Gi is less than the memory request 2Gi",
 		},
+		"a negative request alone": {
+			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Requests: &v1.CPUAndMemory{CPU: amount("-1")},
+			}},
+			want: "the CPU request -1 is negative",
+		},
+		"a negative limit alone": {
+			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Limits: &v1.CPUAndMemory{Memory: amount("-1Gi")},
+			}},
+			want: "the memory limit -1Gi is negative",
+		},
+		"a negative request and a negative limit": {
+			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Requests: &v1.CPUAndMemory{Memory: amount("-2Gi")},
+				Limits:   &v1.CPUAndMemory{CPU: amount("-500m")},
+			}},
+			want: "the memory request -2Gi is negative, and the CPU limit -500m is negative",
+		},
 	}
 
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := components.CheckSizeLimits(c.size)
+			err := components.CheckSize(c.size)
 
 			require.Error(t, err)
 			assert.Equal(t, c.want, err.Error())

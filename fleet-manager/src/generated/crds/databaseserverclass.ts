@@ -59,9 +59,10 @@ export interface DatabaseServerClassSpec {
    * of the offer, so a change to an offer changes no server. A class
    * without sizes offers free input. A class offers at most 32 sizes.
    *
-   * A limit of an offer must not be less than its request. When one is,
+   * An amount of an offer must not be negative, and a limit must not be
+   * less than its request. When an offer breaks one of these rules,
    * Accepted is False with the reason InvalidSizes, and the message names
-   * the offer.
+   * the offer, the resource, and the amount.
    *
    * @maxItems 32
    *

@@ -109,6 +109,24 @@ var _ = Describe("DatabaseServerClass controller", func() {
 		},
 	)
 
+	It("does not accept a class with an offer that requests a negative amount", func() {
+		settings := newSettings()
+		create(settings)
+		class := newClass(settings.Name)
+		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+			Name: "small",
+			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Requests: &v1.CPUAndMemory{CPU: quantity("-1")},
+			}},
+		}}
+		create(class)
+
+		expectAccepted(
+			class, metav1.ConditionFalse, v1.ReasonInvalidSizes,
+			`Size offer "small": the CPU request -1 is negative.`,
+		)
+	})
+
 	It("records the new generation after a spec change", func() {
 		settings := newSettings()
 		create(settings)

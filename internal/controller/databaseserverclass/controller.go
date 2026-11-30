@@ -61,7 +61,7 @@ type Reconciler struct {
 // Reconcile writes the Accepted condition of a class whose spec.controller is
 // components.ControllerName. Accepted is True when the settings that the
 // class points to resolve and every size offer passes
-// components.CheckSizeLimits. It is False with reason InvalidParameters when
+// components.CheckSize. It is False with reason InvalidParameters when
 // the settings do not resolve, and else with reason InvalidSizes when an offer
 // fails. A class of another controller gets no write. Reconcile returns an
 // error only when a read fails.
@@ -123,12 +123,12 @@ func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass
 	return condition, nil
 }
 
-// invalidSizes returns a sentence for each size offer of class whose limit
-// is less than its request, or "" when every offer passes.
+// invalidSizes returns a sentence for each size offer of class that fails
+// components.CheckSize, or "" when every offer passes.
 func invalidSizes(class *v1.DatabaseServerClass) string {
 	var problems []string
 	for _, offer := range class.Spec.Sizes {
-		if err := components.CheckSizeLimits(offer.Size); err != nil {
+		if err := components.CheckSize(offer.Size); err != nil {
 			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
 		}
 	}
