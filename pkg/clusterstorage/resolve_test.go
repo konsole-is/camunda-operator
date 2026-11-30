@@ -61,12 +61,12 @@ func clusterOn(storage *v1.ClusterStorage) *v1.CamundaCluster {
 	}
 }
 
-func clusterOnSearch(name string) *v1.CamundaCluster {
-	return clusterOn(&v1.ClusterStorage{Search: name})
+func searchCluster() *v1.CamundaCluster {
+	return clusterOn(&v1.ClusterStorage{Search: "orders-search"})
 }
 
-func clusterOnDatabase(name string) *v1.CamundaCluster {
-	return clusterOn(&v1.ClusterStorage{Database: name})
+func databaseCluster() *v1.CamundaCluster {
+	return clusterOn(&v1.ClusterStorage{Database: "orders-db"})
 }
 
 func searchContract() *v1.SearchConfig {
@@ -120,7 +120,7 @@ func names(objects []client.Object) []string {
 func TestResolveSearchContract(t *testing.T) {
 	reader := newReader(t, searchContract())
 
-	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOnSearch("orders-search"))
+	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, searchCluster())
 
 	require.NoError(t, err)
 	require.Nil(t, failure)
@@ -137,7 +137,7 @@ func TestResolveSearchContract(t *testing.T) {
 func TestResolveDatabaseContract(t *testing.T) {
 	reader := newReader(t, databaseConfig(), databaseServer())
 
-	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOnDatabase("orders-db"))
+	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, databaseCluster())
 
 	require.NoError(t, err)
 	require.Nil(t, failure)
@@ -182,14 +182,14 @@ func TestResolveFailures(t *testing.T) {
 			message: "CamundaCluster apps/orders names no storage contract in spec.storage",
 		},
 		"a missing SearchConfig": {
-			cluster: clusterOnSearch("orders-search"),
+			cluster: searchCluster(),
 			cause:   clusterstorage.CauseNotFound,
 			object:  "SearchConfig",
 			key:     "orders-search",
 			message: "SearchConfig apps/orders-search does not exist",
 		},
 		"a missing DatabaseConfig": {
-			cluster: clusterOnDatabase("orders-db"),
+			cluster: databaseCluster(),
 			objects: []client.Object{databaseServer()},
 			cause:   clusterstorage.CauseNotFound,
 			object:  "DatabaseConfig",
@@ -197,7 +197,7 @@ func TestResolveFailures(t *testing.T) {
 			message: "DatabaseConfig apps/orders-db does not exist",
 		},
 		"a missing DatabaseServerConfig": {
-			cluster: clusterOnDatabase("orders-db"),
+			cluster: databaseCluster(),
 			objects: []client.Object{databaseConfig()},
 			cause:   clusterstorage.CauseNotFound,
 			object:  "DatabaseServerConfig",
@@ -246,7 +246,7 @@ func TestResolveReturnsTransientErrors(t *testing.T) {
 		}).
 		Build()
 
-	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, clusterOnDatabase("orders-db"))
+	storage, failure, err := clusterstorage.Resolve(context.Background(), reader, databaseCluster())
 
 	assert.Nil(t, storage)
 	assert.Nil(t, failure)
@@ -259,7 +259,7 @@ func TestResolveReturnsTransientErrors(t *testing.T) {
 func TestLookupReadsOnlyTheNamedContract(t *testing.T) {
 	reader := &countingReader{Reader: newReader(t, databaseConfig())}
 
-	ref, failure, err := clusterstorage.Lookup(context.Background(), reader, clusterOnDatabase("orders-db"))
+	ref, failure, err := clusterstorage.Lookup(context.Background(), reader, databaseCluster())
 
 	require.NoError(t, err)
 	assert.Nil(t, failure)
@@ -270,7 +270,7 @@ func TestLookupReadsOnlyTheNamedContract(t *testing.T) {
 }
 
 func TestLookupReportsAMissingSearchConfig(t *testing.T) {
-	_, failure, err := clusterstorage.Lookup(context.Background(), newReader(t), clusterOnSearch("orders-search"))
+	_, failure, err := clusterstorage.Lookup(context.Background(), newReader(t), searchCluster())
 
 	require.NoError(t, err)
 	require.NotNil(t, failure)
@@ -286,9 +286,9 @@ func TestRefResolveReadsOnlyTheChain(t *testing.T) {
 		cluster *v1.CamundaCluster
 		chain   map[string]int
 	}{
-		"a search engine": {cluster: clusterOnSearch("orders-search"), chain: map[string]int{}},
+		"a search engine": {cluster: searchCluster(), chain: map[string]int{}},
 		"a database": {
-			cluster: clusterOnDatabase("orders-db"),
+			cluster: databaseCluster(),
 			chain:   map[string]int{"DatabaseServerConfig": 1},
 		},
 	}
@@ -326,7 +326,7 @@ func TestLookupFailures(t *testing.T) {
 		cause   clusterstorage.Cause
 	}{
 		"no storage field":   {cluster: clusterOn(nil), cause: clusterstorage.CauseNoReference},
-		"a missing contract": {cluster: clusterOnDatabase("orders-db"), cause: clusterstorage.CauseNotFound},
+		"a missing contract": {cluster: databaseCluster(), cause: clusterstorage.CauseNotFound},
 	}
 
 	for name, tc := range cases {
