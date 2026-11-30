@@ -1146,8 +1146,8 @@ var _ = Describe("CamundaOptimize controller", func() {
 
 	// ManagementAuthConfig is cluster-scoped, so its clientSecretRef can name
 	// a Secret of any namespace and needs a copy in each consuming namespace.
-	// The SearchConfig is namespaced, so its credentials always
-	// resolve in the namespace of the Optimize instance, with no copy.
+	// The SearchConfig is namespaced, so its credentials always resolve in
+	// the namespace of the Optimize instance, with no copy.
 	Context("with the auth Secret in another namespace", func() {
 		It("copies the auth Secret, and resolves the ES credentials directly", func() {
 			source := newNamespace()

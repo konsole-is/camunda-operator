@@ -77,8 +77,8 @@ const (
 )
 
 // optimizeContract is the SearchConfig that the ElasticsearchCluster of
-// this flow publishes. BeforeAll reads it, and every
-// call against Elasticsearch authenticates and trusts through it.
+// this flow publishes. BeforeAll reads it, and every call against
+// Elasticsearch authenticates and trusts through it.
 var optimizeContract v1.SearchConfig
 
 // optimizeElasticsearch is the Elasticsearch of this flow. It is an

@@ -39,7 +39,7 @@ func Registrations(
 	storageOutputs := []pluginsv1alpha1.OutputDecl{
 		{
 			Key:         OutputStorage,
-			Description: "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
+			Description: "The storage contract of the cluster, as a JSON object with one key. The key search names a SearchConfig, and the key database names a DatabaseConfig.",
 		},
 	}
 	databaseOutputs := managementDatabaseOutputs()

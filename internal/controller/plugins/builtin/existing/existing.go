@@ -49,8 +49,8 @@ func OneContract(output, kind string) Handler {
 }
 
 // StorageContract returns the handler of a registration whose parameters
-// {"name": string} name one contract of kind that the request publishes as
-// the output storage, under the key storage.
+// {"name": string} name one contract of kind. The request publishes that
+// contract as the output storage.
 func StorageContract(kind string, storage clusterstorage.Kind) Handler {
 	return Handler{parse: func(parameters *apiextensionsv1.JSON) ([]adapter.ContractRef, error) {
 		p, err := decodeParameters(parameters, "name")

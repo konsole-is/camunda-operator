@@ -93,7 +93,6 @@ func (r *SearchConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	)
 }
 
-// validate checks the credentials Secret and, when set, the CA Secret.
 func (r *SearchConfigReconciler) validate(ctx context.Context, cfg *v1.SearchConfig) (metav1.Condition, error) {
 	creds := cfg.Spec.CredentialsSecretRef
 	msg, err := secretref.CheckKeys(

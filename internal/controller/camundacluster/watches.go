@@ -62,8 +62,7 @@ const (
 	// defaults of a cluster finds the clusters bound to one through it.
 	PlatformConfigRefField = "camundacluster.spec.platformConfigRef"
 	// SearchStorageField is exported: an extension that watches
-	// SearchConfigs finds the clusters that name one in spec.storage.search
-	// through it.
+	// SearchConfigs finds the clusters that name one through it.
 	SearchStorageField     = "camundacluster.spec.storage.search"
 	objectStorageRefsField = "camundacluster.spec.objectStorageRefs"
 	// secretRefsField lists the Secrets that the cluster references on its
@@ -132,10 +131,9 @@ var indexers = map[string]client.IndexerFunc{
 // DatabaseConfigs by namespace, DatabaseServerConfigs for every cluster, and
 // Secrets (metadata only) through enqueueForSecret, which also follows the
 // Secret indexes of the platform configs, the SearchConfigs, and the
-// DatabaseConfigs. The pre-checks put a
-// digest of the Secret keys and the generations of the CRs they read into the
-// config hash, so any of these events rolls the pods whose rendered
-// configuration changed. It also sets EventRecorder, Metrics, and the uncached
+// DatabaseConfigs. The pre-checks put a digest of the Secret keys and the
+// generations of the CRs they read into the config hash, so any of these
+// events rolls the pods whose rendered configuration changed. It also sets EventRecorder, Metrics, and the uncached
 // component client when they are nil.
 func (r *CamundaClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.ClaimNamespace == "" {

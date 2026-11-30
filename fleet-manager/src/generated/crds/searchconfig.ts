@@ -79,8 +79,8 @@ export interface SearchConfigSpec {
    * snapshotStorageRef registers the repository and sets this field in the
    * SearchConfig that it publishes. For an Elasticsearch cluster that this
    * operator does not manage, register the repository yourself and then
-   * set this field. A cluster that takes backups needs it. Without it, the
-   * backup components have no place to write. The name is part of a URL
+   * set this field. A cluster that takes backups needs it, and reports
+   * Ready reason InvalidReference without it. The name is part of a URL
    * path of the Elasticsearch API, so it permits only a small set of
    * characters.
    */

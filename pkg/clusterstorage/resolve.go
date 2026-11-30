@@ -80,8 +80,8 @@ func named(storage *v1.ClusterStorage) (Kind, string) {
 
 // ResolveContract is Resolve from the name of a contract of kind, with no
 // cluster: a SearchConfig for KindSearch, a DatabaseConfig for KindDatabase.
-// Its failures are CauseNotFound for any object of the chain, and its errors
-// are those of Resolve.
+// Its failures are CauseNotFound for any object of the chain. An error is a
+// transient read, or a kind that is neither KindSearch nor KindDatabase.
 func ResolveContract(
 	ctx context.Context,
 	reader client.Reader,
@@ -120,10 +120,9 @@ func readContract(
 }
 
 // Resolve reads the chain behind the contract of r, not the contract again.
-// It checks no kind. A
-// state that the user corrects comes back as a *Failure: CauseNotFound for an
-// object of the chain. An error is a transient read, or a Ref that no read
-// returned.
+// It checks no kind. A state that the user corrects comes back as a
+// *Failure: CauseNotFound for an object of the chain. An error is a transient
+// read, or a Ref that no read returned.
 func (r Ref) Resolve(ctx context.Context, reader client.Reader) (*Storage, *Failure, error) {
 	storage := &Storage{Ref: r}
 

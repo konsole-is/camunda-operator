@@ -1789,9 +1789,8 @@ func expectWaitingForWriter(cluster *v1.CamundaCluster, backend string, writer s
 
 var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func() {
 	// A restore into Elasticsearch holds it through a writer that names the
-	// SearchConfig. A move of the endpoint does not move that
-	// writer, so the next cluster on the contract must wait at the new
-	// endpoint too.
+	// SearchConfig. A move of the endpoint does not move that writer, so the
+	// next cluster on the contract must wait at the new endpoint too.
 	It("waits for a writer of the contract after the endpoint of a deleted holder moves", func() {
 		ns := newNamespace()
 		search := createSearchConfig(ns, true)

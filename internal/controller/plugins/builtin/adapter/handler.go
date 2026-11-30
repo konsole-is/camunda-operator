@@ -166,9 +166,9 @@ func (r ContractRef) OutputValue() string {
 }
 
 // StorageContractRef returns the contract of kind and name that a request
-// publishes as the output storage. Its value is the spec.storage of a
-// CamundaCluster that names the contract as storage. A storage that is
-// neither KindSearch nor KindDatabase is an error.
+// publishes as the output storage. Its value is the JSON of a spec.storage
+// that names the contract. A storage that is neither KindSearch nor
+// KindDatabase is an error.
 func StorageContractRef(storage clusterstorage.Kind, kind, name string) (ContractRef, error) {
 	var value v1.ClusterStorage
 	switch storage {

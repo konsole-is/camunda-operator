@@ -55,8 +55,8 @@ type Input struct {
 	// the zero value when the cluster names none.
 	Platform v1.CamundaPlatformConfigSpec
 	// Storage is the spec of the SearchConfig that the referenced cluster
-	// names, with every Secret reference already
-	// pointed at its copy in the CamundaOptimize namespace.
+	// names, with every Secret reference already pointed at its copy in the
+	// CamundaOptimize namespace.
 	Storage v1.SearchConfigSpec
 	// StorageClaim is the name of the storage claim Lease of the backend that
 	// the referenced cluster writes. It is the camunda.io/storage-claim label

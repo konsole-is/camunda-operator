@@ -368,8 +368,8 @@ spec:
   label: New PostgreSQL server
   mode: Optional
   outputs:
-  - description: 'The storage contract of the cluster, as a JSON object with one key:
-      search names a SearchConfig, database names a DatabaseConfig.'
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
     key: storage
   parameters:
     properties:
@@ -585,8 +585,8 @@ spec:
   label: New Elasticsearch cluster
   mode: Default
   outputs:
-  - description: 'The storage contract of the cluster, as a JSON object with one key:
-      search names a SearchConfig, database names a DatabaseConfig.'
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
     key: storage
   parameters:
     properties:
@@ -738,8 +738,8 @@ spec:
   label: Existing database
   mode: Optional
   outputs:
-  - description: 'The storage contract of the cluster, as a JSON object with one key:
-      search names a SearchConfig, database names a DatabaseConfig.'
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
     key: storage
   parameters:
     properties:
@@ -1120,8 +1120,8 @@ spec:
   label: Existing search engine
   mode: Optional
   outputs:
-  - description: 'The storage contract of the cluster, as a JSON object with one key:
-      search names a SearchConfig, database names a DatabaseConfig.'
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
     key: storage
   parameters:
     properties:
@@ -1648,8 +1648,8 @@ spec:
   label: Secondary storage
   order: 50
   outputs:
-  - description: 'The storage contract of the cluster, as a JSON object with one key:
-      search names a SearchConfig, database names a DatabaseConfig.'
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
     key: storage
   selection: One
   slot: secondaryStorage

@@ -4517,7 +4517,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfigspec"
       },
       "spec.snapshotRepository": {
-        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. An ElasticsearchCluster with a\nsnapshotStorageRef registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it. Without it, the\nbackup components have no place to write. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
+        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. An ElasticsearchCluster with a\nsnapshotStorageRef registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it, and reports\nReady reason InvalidReference without it. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
         "anchor": "#searchconfigspec"
       },
       "status": {

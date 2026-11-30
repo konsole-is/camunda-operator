@@ -136,7 +136,7 @@ func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 }
 
 // The sweep of a deleted cluster does not delete through a pinned
-// SearchConfig that now points at another endpoint, and says so.
+// SearchConfig that points at another endpoint, and says so.
 func TestSweepPinnedSnapshotsRefusesAPinnedSearchConfigThatMoved(t *testing.T) {
 	r, reader, _, backup := storageWorld(
 		t, onSearch("orders-search"), searchConfigAt("orders-search", "https://other-es-http.apps.svc:9200"),

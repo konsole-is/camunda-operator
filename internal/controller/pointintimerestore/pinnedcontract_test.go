@@ -31,7 +31,7 @@ import (
 )
 
 // A DatabaseConfig that was deleted and created again with the same name is
-// another contract, so the chain that the restore validated no longer holds.
+// another contract, so the check of the pinned chain fails.
 func TestPinnedChainFailsForADatabaseConfigCreatedAgain(t *testing.T) {
 	storageWith := func(uid types.UID) *clusterstorage.Storage {
 		config := &v1.DatabaseConfig{

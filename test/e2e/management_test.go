@@ -106,8 +106,7 @@ const (
 	mcKeycloakIdentityDB      = "management-identity-db"
 	mcKeycloakWebModelerDB    = "management-web-modeler-db"
 	// mcKeycloakStorage is the SearchConfig that the ElasticsearchCluster of
-	// the flow publishes. Optimize reads the
-	// exported records from it.
+	// the flow publishes. Optimize reads the exported records from it.
 	mcKeycloakStorage = "camunda-management-storage"
 	// mcOptimizeName is the CamundaOptimize that attaches through the
 	// contract.

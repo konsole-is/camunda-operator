@@ -18,8 +18,8 @@ limitations under the License.
 // ElasticsearchCluster CR publishes. It merges the preset into the spec,
 // validates the merged spec, and assembles the ocf components: the file-realm
 // credentials Secret, the ECK Elasticsearch CR, the SearchConfig, and the
-// optional metrics exporter. Everything here is pure: spec in, resources out, no API calls. The
-// controller in internal/controller drives it.
+// optional metrics exporter. Everything here is pure: spec in, resources
+// out, no API calls. The controller in internal/controller drives it.
 package elasticsearchcluster
 
 import (
