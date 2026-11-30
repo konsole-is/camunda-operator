@@ -109,8 +109,9 @@ type DatabaseStatus struct {
 const ReasonServerIdentityUnknown = "ServerIdentityUnknown"
 
 // ConditionBindingsReady reports whether the credential Secrets and the
-// DatabaseConfig that the Database publishes are applied. It reads Disabled when the Database lost its claim on the
-// logical database name and removed them.
+// DatabaseConfig that the Database publishes are applied. It reads Disabled
+// when the Database lost its claim on the logical database name and removed
+// them.
 const ConditionBindingsReady = "BindingsReady"
 
 // +kubebuilder:object:root=true

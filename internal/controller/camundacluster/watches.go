@@ -127,11 +127,12 @@ var indexers = map[string]client.IndexerFunc{
 // clusters, the Secret index of the presets, and the watches. It owns the
 // workloads, Services, ServiceAccounts, and Secrets (metadata only) it
 // applies, and watches the broker claims by the camunda.io/cluster label.
-// Every reference is watched: platform configs, presets, releases, bindings,
-// and object storage configs through the indexes, DatabaseConfigs by namespace,
-// DatabaseServerConfigs for every cluster, and Secrets (metadata only)
-// through enqueueForSecret, which also follows the Secret indexes of the
-// platform configs, the bindings, and the DatabaseConfigs. The pre-checks put a
+// Every reference is watched: platform configs, presets, releases,
+// SearchConfigs, and object storage configs through the indexes,
+// DatabaseConfigs by namespace, DatabaseServerConfigs for every cluster, and
+// Secrets (metadata only) through enqueueForSecret, which also follows the
+// Secret indexes of the platform configs, the SearchConfigs, and the
+// DatabaseConfigs. The pre-checks put a
 // digest of the Secret keys and the generations of the CRs they read into the
 // config hash, so any of these events rolls the pods whose rendered
 // configuration changed. It also sets EventRecorder, Metrics, and the uncached
@@ -345,7 +346,7 @@ func (r *CamundaClusterReconciler) enqueueInNamespace() handler.EventHandler {
 }
 
 // enqueueAll maps an event to every cluster. DatabaseServerConfigs are few
-// and rarely change, and any cluster on an rdbms binding can depend on one.
+// and rarely change, and any cluster on a DatabaseConfig can depend on one.
 func (r *CamundaClusterReconciler) enqueueAll() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, _ client.Object) []reconcile.Request {
 		set := requestSet{}
@@ -355,10 +356,10 @@ func (r *CamundaClusterReconciler) enqueueAll() handler.EventHandler {
 }
 
 // enqueueForSecret maps a Secret event to every cluster that can reference
-// it: every cluster of the Secret namespace (a same-namespace binding,
+// it: every cluster of the Secret namespace (a same-namespace SearchConfig,
 // DatabaseConfig, or auth Secret lives there), every cluster whose own auth
 // reference names it, every cluster whose platform config or preset
-// references it, every cluster whose binding references it, and every
+// references it, every cluster whose SearchConfig references it, and every
 // cluster in the namespace of a DatabaseConfig that references it. The reads
 // go through the cached client; the Secret watch is metadata-only.
 func (r *CamundaClusterReconciler) enqueueForSecret() handler.EventHandler {
