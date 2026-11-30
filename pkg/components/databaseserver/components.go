@@ -14,12 +14,13 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package databaseserver renders the resources that a DatabaseServer CR
-// publishes. It merges the preset into the spec, validates the merged spec,
-// and assembles the ocf components: the CloudNativePG cluster and its
-// ServiceAccount, the continuous archive, the published DatabaseServerConfig,
-// and the optional PodMonitor. Everything here is pure: spec in, resources
-// out, no API calls. The controller in internal/controller drives it.
+// Package databaseserver renders the resources of a DatabaseServer of the
+// CloudNativePG controller. It resolves the server, the settings of its class,
+// and its release to one value, and assembles the ocf components: the
+// CloudNativePG cluster and its ServiceAccount, the continuous archive, the
+// published DatabaseServerConfig, and the optional PodMonitor. Apart from
+// ResolveSettings, everything here is pure: spec in, resources out, no API
+// calls. The controller in internal/controller drives it.
 package databaseserver
 
 import (
@@ -38,7 +39,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
@@ -64,7 +64,7 @@ const (
 	SuperuserPasswordKey = "password"
 	// RequestedStorageSizeAnnotation and RequestedWALStorageSizeAnnotation
 	// are the annotations of the CloudNativePG cluster that carry the volume
-	// sizes that the merged spec asks for. The cluster keeps a larger volume
+	// sizes that the server asks for. The cluster keeps a larger volume
 	// that is already there, so this is where the requested sizes are
 	// visible. The empty value asks for no write-ahead log volume.
 	RequestedStorageSizeAnnotation    = "camunda.io/requested-storage-size"
@@ -82,14 +82,11 @@ const (
 	// that CloudNativePG writes the superuser credentials to.
 	superuserSecretSuffix = "-superuser"
 	// serviceAccountSuffix appended to the server name yields the
-	// ServiceAccount of the instance pods.
+	// ServiceAccount of the instance pods of a server that names none.
 	serviceAccountSuffix = "-postgres"
-	// defaultInstances is the instance count of a server whose merged spec
-	// leaves it unset.
-	defaultInstances = 1
 )
 
-// RequestedStorage is the volume sizes that the merged spec asks for, before
+// RequestedStorage is the volume sizes that the server asks for, before
 // the controller raises them to the volumes that are already there. A nil WAL
 // asks for no write-ahead log volume.
 type RequestedStorage struct {
@@ -110,7 +107,7 @@ func (r RequestedStorage) annotations() map[string]string {
 	return annotations
 }
 
-// ClusterComponent builds the cluster component from the preset-merged spec:
+// ClusterComponent builds the cluster component from the resolved values:
 // the ServiceAccount of the instance pods and the CloudNativePG cluster that
 // runs the PostgreSQL instances. spec.suspend suspends the component, which
 // hibernates the cluster and keeps its volumes.
@@ -142,31 +139,30 @@ func (r RequestedStorage) annotations() map[string]string {
 // ObjectStore, and a cluster that keeps it writes its write-ahead log into the
 // bucket of whoever holds the name.
 //
-// requested is what the merged spec asked for before the controller kept the
+// requested is what the server asked for before the controller kept the
 // larger volumes. The cluster carries it in RequestedStorageSizeAnnotation and
 // RequestedWALStorageSizeAnnotation.
 //
 // gracePeriod is how long the cluster may take to become ready before
 // ClusterReady reports Degraded or Down. Zero keeps the progress reason.
 func ClusterComponent(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	requested RequestedStorage,
 	archive *ArchiveStorage,
 	archiveTaken string,
-	platform *v1.CamundaPlatformConfigSpec,
 	blocked string,
 	gracePeriod time.Duration,
 ) (*component.Component, *concepts.Data[string], error) {
 	systemIdentifier := concepts.NewData[string]("postgres-system-identifier")
 
-	account, err := serviceaccount.NewBuilder(serviceAccount(server, merged, archive)).Build()
+	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, archive)).Build()
 	if err != nil {
 		return nil, nil, err
 	}
 
-	builder := cnpgcluster.NewBuilder(cluster(server, merged, requested, platform)).
-		WithMutation(clusterMutations(server, merged, archive, archiveTaken)...).
+	builder := cnpgcluster.NewBuilder(cluster(server, values, requested)).
+		WithMutation(clusterMutations(server, values, archive, archiveTaken)...).
 		WithGuard(takenGuard[cnpgv1.Cluster](blocked))
 	cnpgcluster.ExtractInto(builder, systemIdentifier, func(c cnpgv1.Cluster) (string, error) {
 		return c.Status.SystemID, nil
@@ -185,7 +181,7 @@ func ClusterComponent(
 		WithResource(keptServiceAccount{account}, component.BlockOnForeignController()).
 		WithResource(postgres, component.BlockOnForeignController()).
 		WithGracePeriod(gracePeriod).
-		Suspend(merged.Suspend && blocked == "").
+		Suspend(values.Suspend && blocked == "").
 		Build()
 	if err != nil {
 		return nil, nil, err
@@ -218,17 +214,14 @@ func (keptServiceAccount) SuspensionStatus() (concepts.SuspensionStatusWithReaso
 
 // serviceAccount renders the ServiceAccount of the instance pods. Its
 // annotations are the identity of the archive bucket with the annotations of
-// spec.serviceAccount layered over it, so a value the user states wins over
+// identity.serviceAccountAnnotations layered over it, so a value the user states wins over
 // the derived one on the same key.
 func serviceAccount(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	archive *ArchiveStorage,
 ) *corev1.ServiceAccount {
-	var user map[string]string
-	if merged.ServiceAccount != nil {
-		user = merged.ServiceAccount.Annotations
-	}
+	user := values.ServiceAccountAnnotations
 
 	// Not labels.Merge: that helper lets the operator win, because selectors
 	// depend on operator labels. Here the user wins, so an identity stated on
@@ -242,7 +235,7 @@ func serviceAccount(
 
 	return &corev1.ServiceAccount{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:        ServiceAccountName(server),
+			Name:        values.ServiceAccountName,
 			Namespace:   server.Namespace,
 			Labels:      managedLabels(server),
 			Annotations: annotations,
@@ -254,11 +247,11 @@ func serviceAccount(
 // the cluster component renders on it for server.
 func ServiceAccountCarries(
 	account *corev1.ServiceAccount,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	archive *ArchiveStorage,
 ) bool {
-	for key, value := range serviceAccount(server, merged, archive).Annotations {
+	for key, value := range serviceAccount(server, values, archive).Annotations {
 		if account.Annotations[key] != value {
 			return false
 		}
@@ -267,11 +260,16 @@ func ServiceAccountCarries(
 	return true
 }
 
-// ServiceAccountName returns the name of the ServiceAccount of the instance
-// pods. Every CloudNativePG cluster of the server runs under it, the one a
-// rollback builds too, so a workload identity that names it keeps working
-// through a rollback.
+// ServiceAccountName returns the ServiceAccount of the instance pods of
+// server: identity.serviceAccountName, else <server name>-postgres. Every
+// CloudNativePG cluster of the server runs under it, the one a rollback
+// builds too, so a workload identity that names it keeps working through a
+// rollback.
 func ServiceAccountName(server *v1.DatabaseServer) string {
+	if identity := server.Spec.Identity; identity != nil && identity.ServiceAccountName != "" {
+		return identity.ServiceAccountName
+	}
+
 	return server.Name + serviceAccountSuffix
 }
 
@@ -281,10 +279,9 @@ func ServiceAccountName(server *v1.DatabaseServer) string {
 // cluster inherits.
 // clusterMutations layers the optional concerns on top.
 func cluster(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	requested RequestedStorage,
-	platform *v1.CamundaPlatformConfigSpec,
 ) *cnpgv1.Cluster {
 	return &cnpgv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{
@@ -294,24 +291,24 @@ func cluster(
 			Annotations: requested.annotations(),
 		},
 		Spec: cnpgv1.ClusterSpec{
-			Instances:          instances(merged),
-			ImageName:          images.Resolve(platform, images.Postgres, merged.Version),
-			ServiceAccountName: ServiceAccountName(server),
+			Instances:          int(values.Instances),
+			ImageName:          values.ImageRepository + ":" + values.Version,
+			ServiceAccountName: values.ServiceAccountName,
 			// CloudNativePG writes <cluster>-superuser and keeps the password
 			// of the postgres user in step with it. Without this it blanks
 			// that password, and the contract would name a Secret that grants
 			// nothing.
 			EnableSuperuserAccess: new(true),
 			StorageConfiguration: cnpgv1.StorageConfiguration{
-				Size:         merged.StorageSize.String(),
-				StorageClass: merged.StorageClassName,
+				Size:         values.StorageSize.String(),
+				StorageClass: values.StorageClassName,
 			},
 			// CloudNativePG copies this onto every object it creates for the
 			// cluster: the instance pods, the volume claims, and the
 			// services. It is what lets an extension discover them.
 			InheritedMetadata: &cnpgv1.EmbeddedObjectMetadata{
-				Labels:      labels.Merge(merged.PodLabels, discoveryLabels(server)),
-				Annotations: merged.PodAnnotations,
+				Labels:      labels.Merge(values.PodLabels, discoveryLabels(server)),
+				Annotations: values.PodAnnotations,
 			},
 		},
 	}
@@ -321,9 +318,9 @@ func cluster(
 // server: the one status records, or the name of the server before the first
 // reconcile. A recovery replaces the cluster with one under a new name, so
 // every caller derives names from this rather than from server.Name.
-func ClusterName(server *v1.DatabaseServer) string {
-	if server.Status.Cluster != "" {
-		return server.Status.Cluster
+func ClusterName(server *Server) string {
+	if server.Cluster != "" {
+		return server.Cluster
 	}
 
 	return server.Name
@@ -331,43 +328,33 @@ func ClusterName(server *v1.DatabaseServer) string {
 
 // managedLabels returns the labels of a resource that the operator applies for
 // server.
-func managedLabels(server *v1.DatabaseServer) map[string]string {
+func managedLabels(server *Server) map[string]string {
 	return labels.Managed(labels.DatabaseServer(server.Name), componentLabel)
-}
-
-// instances returns the instance count of the merged spec, or the documented
-// default when it names none.
-func instances(merged v1.DatabaseServerSpec) int {
-	if merged.Instances == nil {
-		return defaultInstances
-	}
-
-	return int(*merged.Instances)
 }
 
 // discoveryLabels returns the labels of the pods, volumes, and services that
 // CloudNativePG creates for the cluster. They carry the owner and component,
 // so an extension can discover them, but not the manager label: CloudNativePG
 // manages those objects.
-func discoveryLabels(server *v1.DatabaseServer) map[string]string {
+func discoveryLabels(server *Server) map[string]string {
 	return labels.Discovery(labels.DatabaseServer(server.Name), componentLabel)
 }
 
-// clusterMutations layers the optional concerns of the merged spec onto the
+// clusterMutations layers the optional concerns of the values onto the
 // baseline cluster. Each mutation is gated on its field.
 func clusterMutations(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	archive *ArchiveStorage,
 	archiveTaken string,
 ) []cnpgcluster.Mutation {
 	return []cnpgcluster.Mutation{
 		{
 			Name:    "InstanceResources",
-			Feature: feature.NewBooleanGate(merged.Resources != nil),
+			Feature: feature.NewBooleanGate(values.Resources != nil),
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
-					c.Spec.Resources = *merged.Resources
+					c.Spec.Resources = *values.Resources
 					return nil
 				})
 				return nil
@@ -375,12 +362,12 @@ func clusterMutations(
 		},
 		{
 			Name:    "WriteAheadLogVolume",
-			Feature: feature.NewBooleanGate(merged.WALStorageSize != nil),
+			Feature: feature.NewBooleanGate(values.WALStorageSize != nil),
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
 					c.Spec.WalStorage = &cnpgv1.StorageConfiguration{
-						Size:         merged.WALStorageSize.String(),
-						StorageClass: merged.StorageClassName,
+						Size:         values.WALStorageSize.String(),
+						StorageClass: values.StorageClassName,
 					}
 					return nil
 				})
@@ -389,12 +376,12 @@ func clusterMutations(
 		},
 		{
 			Name:    "SchedulingConstraints",
-			Feature: feature.NewBooleanGate(merged.Scheduling != nil),
+			Feature: feature.NewBooleanGate(values.Scheduling != nil),
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
-					c.Spec.Affinity.NodeAffinity = merged.Scheduling.NodeAffinity
-					c.Spec.Affinity.AdditionalPodAffinity = merged.Scheduling.PodAffinity
-					c.Spec.Affinity.Tolerations = merged.Scheduling.Tolerations
+					c.Spec.Affinity.NodeAffinity = values.Scheduling.NodeAffinity
+					c.Spec.Affinity.AdditionalPodAffinity = values.Scheduling.PodAffinity
+					c.Spec.Affinity.Tolerations = values.Scheduling.Tolerations
 					return nil
 				})
 				return nil
@@ -410,7 +397,7 @@ func clusterMutations(
 			// keeps it archives into the bucket, and under the credentials,
 			// of whoever holds the name.
 			Name:    "ContinuousArchive",
-			Feature: feature.NewBooleanGate(merged.Archive != nil && archiveTaken == ""),
+			Feature: feature.NewBooleanGate(values.Archive != nil && archiveTaken == ""),
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
 					c.Spec.Plugins = []cnpgv1.PluginConfiguration{archivePlugin(server)}
@@ -458,7 +445,7 @@ func takenGuard[T any](reason string) func(T) (concepts.GuardStatusWithReason, e
 
 // ReadWriteHost returns the in-cluster address of the primary instance, the
 // host that the published contract carries.
-func ReadWriteHost(server *v1.DatabaseServer) string {
+func ReadWriteHost(server *Server) string {
 	return ClusterName(server) + readWriteServiceSuffix + "." + server.Namespace + ".svc"
 }
 
@@ -467,7 +454,7 @@ func ReadWriteHost(server *v1.DatabaseServer) string {
 // inverse of ReadWriteHost: the published contract is the record of which
 // cluster the server runs from, so a server whose status was lost reads it
 // back from the contract it published.
-func ClusterFromReadWriteHost(server *v1.DatabaseServer, host string) string {
+func ClusterFromReadWriteHost(server *Server, host string) string {
 	suffix := readWriteServiceSuffix + "." + server.Namespace + ".svc"
 	name, found := strings.CutSuffix(host, suffix)
 	if !found {
@@ -505,7 +492,8 @@ func ClusterTakenMessage(name string, holder *metav1.OwnerReference) string {
 // RecoveryHoldsClusterMessage says that the cluster the server cut over to is
 // gone and that the rollback, not this component, decides what happens next.
 //
-// The component renders the same name once status.cluster carries it. An apply
+// The component renders the same name once the server records it as its
+// cluster. An apply
 // that creates the object again makes the removal invisible: the next look
 // reads the cluster the component just built, waits for a probe of a database
 // nothing recovered, and the rollback never ends. The object it builds carries
@@ -522,7 +510,7 @@ func RecoveryHoldsClusterMessage(name string) string {
 // superuserSecretRef returns a read-only reference to the Secret that
 // CloudNativePG writes the superuser credentials to, for a component that must
 // wait until that Secret exists.
-func superuserSecretRef(server *v1.DatabaseServer) *corev1.Secret {
+func superuserSecretRef(server *Server) *corev1.Secret {
 	return &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      SuperuserSecretName(server),
@@ -534,6 +522,6 @@ func superuserSecretRef(server *v1.DatabaseServer) *corev1.Secret {
 // SuperuserSecretName returns the Secret that CloudNativePG writes the
 // superuser credentials to. The published contract points at it, so no
 // password passes through the operator.
-func SuperuserSecretName(server *v1.DatabaseServer) string {
+func SuperuserSecretName(server *Server) string {
 	return ClusterName(server) + superuserSecretSuffix
 }

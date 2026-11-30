@@ -22,7 +22,6 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -30,15 +29,12 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
-
-// databaseServerPresetRefField indexes DatabaseServers by spec.presetRef, so a
-// preset edit enqueues every server that references it.
-const databaseServerPresetRefField = "databaseserver.spec.presetRef"
 
 // databaseServerReleaseRefField indexes DatabaseServers by spec.releaseRef, so
 // a release edit enqueues every server that references it.
@@ -46,18 +42,6 @@ const databaseServerReleaseRefField = "databaseserver.spec.releaseRef"
 
 // watches registers the controller with every watch it needs.
 func (r *DatabaseServerReconciler) watches(mgr ctrl.Manager) error {
-	if err := mgr.GetFieldIndexer().IndexField(
-		context.Background(), &v1.DatabaseServer{},
-		databaseServerPresetRefField, func(o client.Object) []string {
-			if ref := o.(*v1.DatabaseServer).Spec.PresetRef; ref != "" {
-				return []string{ref}
-			}
-			return nil
-		},
-	); err != nil {
-		return err
-	}
-
 	if err := mgr.GetFieldIndexer().IndexField(
 		context.Background(), &v1.DatabaseServer{},
 		databaseServerReleaseRefField, func(o client.Object) []string {
@@ -71,6 +55,10 @@ func (r *DatabaseServerReconciler) watches(mgr ctrl.Manager) error {
 	}
 
 	if err := refindex.EnsureObjectStorageConfigSecretIndex(mgr); err != nil {
+		return err
+	}
+
+	if err := refindex.EnsureDatabaseServerClassIndex(mgr); err != nil {
 		return err
 	}
 
@@ -109,12 +97,13 @@ func (r *DatabaseServerReconciler) watches(mgr ctrl.Manager) error {
 		Owns(&corev1.Secret{}, builder.OnlyMetadata).
 		Owns(&v1.DatabaseServerConfig{}).
 		Watches(
-			&v1.DatabaseServerPreset{},
+			&v1.DatabaseServerClass{},
 			refindex.Enqueue(
 				mgr.GetClient(), &v1.DatabaseServerList{},
-				databaseServerPresetRefField, refindex.ObjectName,
+				refindex.DatabaseServerClassField, refindex.ObjectName,
 			),
 		).
+		Watches(&providersv1.CloudNativePGSettings{}, r.enqueueForSettings()).
 		Watches(
 			&v1.CamundaRelease{},
 			refindex.Enqueue(
@@ -122,7 +111,6 @@ func (r *DatabaseServerReconciler) watches(mgr ctrl.Manager) error {
 				databaseServerReleaseRefField, refindex.ObjectName,
 			),
 		).
-		Watches(&v1.CamundaPlatformConfig{}, r.enqueueForPlatformConfig()).
 		Watches(&v1.ObjectStorageConfig{}, r.enqueueForArchiveStorage()).
 		Watches(&corev1.Secret{}, r.enqueueForBucketSecret(), builder.OnlyMetadata).
 		Watches(&corev1.PersistentVolumeClaim{}, r.enqueueForDataClaim()).
@@ -140,7 +128,7 @@ func (r *DatabaseServerReconciler) enqueueForBaseBackup() handler.EventHandler {
 			return nil
 		}
 
-		return r.serversMatching(ctx, backup.Namespace, func(server *v1.DatabaseServer) bool {
+		return r.serversMatching(ctx, backup.Namespace, func(server *components.Server) bool {
 			return components.ClusterName(server) == backup.Spec.Cluster.Name
 		})
 	})
@@ -148,7 +136,7 @@ func (r *DatabaseServerReconciler) enqueueForBaseBackup() handler.EventHandler {
 
 // enqueueForDataClaim maps a data volume claim event to the server whose
 // current cluster CloudNativePG labelled it with, so a resize outside the spec
-// updates status.volumes.
+// updates status.provider.volumes.
 func (r *DatabaseServerReconciler) enqueueForDataClaim() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
 		cluster, ok := o.GetLabels()[components.CNPGClusterNameLabel]
@@ -156,7 +144,7 @@ func (r *DatabaseServerReconciler) enqueueForDataClaim() handler.EventHandler {
 			return nil
 		}
 
-		return r.serversMatching(ctx, o.GetNamespace(), func(server *v1.DatabaseServer) bool {
+		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
 			return components.ClusterName(server) == cluster
 		})
 	})
@@ -167,29 +155,53 @@ func (r *DatabaseServerReconciler) enqueueForDataClaim() handler.EventHandler {
 // another owner holds hears of its removal only this way.
 func (r *DatabaseServerReconciler) enqueueForServiceAccount() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		return r.serversMatching(ctx, o.GetNamespace(), func(server *v1.DatabaseServer) bool {
-			return components.ServiceAccountName(server) == o.GetName()
+		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
+			return components.ServiceAccountName(server.DatabaseServer) == o.GetName()
 		})
 	})
 }
 
-// enqueueForPlatformConfig maps a platform config event to every server whose
-// effective reference names it, preset-provided references included.
-func (r *DatabaseServerReconciler) enqueueForPlatformConfig() handler.EventHandler {
+// enqueueForSettings maps a settings event to every server of each class that
+// points to those settings.
+func (r *DatabaseServerReconciler) enqueueForSettings() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		return r.serversMatching(ctx, "", func(server *v1.DatabaseServer) bool {
-			return r.effectiveSpec(ctx, server).PlatformConfigRef == o.GetName()
-		})
+		var classes v1.DatabaseServerClassList
+		if err := r.List(ctx, &classes); err != nil {
+			logf.FromContext(ctx).Error(err, "Could not list classes for a settings event", "settings", o.GetName())
+			return nil
+		}
+
+		var requests []reconcile.Request
+		for i := range classes.Items {
+			class := &classes.Items[i]
+			if !components.PointsTo(class, o.GetName()) {
+				continue
+			}
+
+			var servers v1.DatabaseServerList
+			if err := r.List(
+				ctx, &servers, client.MatchingFields{refindex.DatabaseServerClassField: class.Name},
+			); err != nil {
+				logf.FromContext(ctx).Error(err, "Could not list servers for a settings event", "class", class.Name)
+				return nil
+			}
+			for j := range servers.Items {
+				requests = append(requests, reconcile.Request{
+					NamespacedName: client.ObjectKeyFromObject(&servers.Items[j]),
+				})
+			}
+		}
+
+		return requests
 	})
 }
 
 // enqueueForArchiveStorage maps a bucket event to every server of the bucket
-// namespace whose effective archive names it, preset-provided archives
-// included.
+// namespace whose archive names it.
 func (r *DatabaseServerReconciler) enqueueForArchiveStorage() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		return r.serversMatching(ctx, o.GetNamespace(), func(server *v1.DatabaseServer) bool {
-			return archiveRef(r.effectiveSpec(ctx, server)) == o.GetName()
+		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
+			return specArchiveRef(server.Spec) == o.GetName()
 		})
 	})
 }
@@ -221,21 +233,21 @@ func (r *DatabaseServerReconciler) enqueueForBucketSecret() handler.EventHandler
 			named[refindex.ObjectNamespacedName(&buckets.Items[i])] = true
 		}
 
-		return r.serversMatching(ctx, o.GetNamespace(), func(server *v1.DatabaseServer) bool {
-			ref := archiveRef(r.effectiveSpec(ctx, server))
+		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
+			ref := specArchiveRef(server.Spec)
 			return ref != "" && named[refindex.NamespacedKey(server.Namespace, ref)]
 		})
 	})
 }
 
 // serversMatching returns a request for every server in namespace that match
-// accepts. An empty namespace searches every namespace. The servers are listed
-// in full, because an effective reference can come from a preset and a field
-// index cannot resolve one; fleets are small enough for that.
+// accepts. The servers are listed in full, and fleets are small enough for
+// that. A server whose status.provider does not decode is matched on its spec
+// and an empty state.
 func (r *DatabaseServerReconciler) serversMatching(
 	ctx context.Context,
 	namespace string,
-	match func(*v1.DatabaseServer) bool,
+	match func(*components.Server) bool,
 ) []reconcile.Request {
 	var servers v1.DatabaseServerList
 	if err := r.List(ctx, &servers, client.InNamespace(namespace)); err != nil {
@@ -245,7 +257,11 @@ func (r *DatabaseServerReconciler) serversMatching(
 
 	var requests []reconcile.Request
 	for i := range servers.Items {
-		if match(&servers.Items[i]) {
+		server, err := components.ReadServer(&servers.Items[i])
+		if err != nil {
+			server = &components.Server{DatabaseServer: &servers.Items[i]}
+		}
+		if match(server) {
 			requests = append(requests, reconcile.Request{
 				NamespacedName: client.ObjectKeyFromObject(&servers.Items[i]),
 			})
@@ -255,33 +271,12 @@ func (r *DatabaseServerReconciler) serversMatching(
 	return requests
 }
 
-// effectiveSpec returns the preset-merged spec of server, for the enqueue
-// mappings that must see a reference a preset provides. A preset that does not
-// resolve yields the inline spec: the reconcile reports the dangling reference,
-// and an enqueue is not the place to. The release layer is left out, because a
-// release carries the version alone and no mapping reads it.
-func (r *DatabaseServerReconciler) effectiveSpec(
-	ctx context.Context,
-	server *v1.DatabaseServer,
-) v1.DatabaseServerSpec {
-	if server.Spec.PresetRef == "" {
-		return server.Spec
-	}
-
-	var preset v1.DatabaseServerPreset
-	if err := r.Get(ctx, types.NamespacedName{Name: server.Spec.PresetRef}, &preset); err != nil {
-		return server.Spec
-	}
-
-	return components.MergeSpec(server.Spec, &preset.Spec, nil)
-}
-
-// archiveRef returns the bucket the merged spec archives to, or the empty
-// string when it archives nowhere.
-func archiveRef(merged v1.DatabaseServerSpec) string {
-	if merged.Archive == nil {
+// specArchiveRef returns the bucket that spec archives to, or the empty string
+// when it asks for no point-in-time recovery or names no bucket.
+func specArchiveRef(spec v1.DatabaseServerSpec) string {
+	if spec.PITR == nil || spec.BackupStorage == nil {
 		return ""
 	}
 
-	return merged.Archive.ObjectStorageRef
+	return spec.BackupStorage.ObjectStorageRef
 }

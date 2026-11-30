@@ -153,8 +153,9 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 		}},
 		{"DatabaseServerClass", func() error {
 			return (&databaseserverclass.Reconciler{
-				Client: c,
-				Scheme: scheme,
+				Client:    c,
+				APIReader: reader,
+				Scheme:    scheme,
 			}).SetupWithManager(mgr)
 		}},
 		{"DatabaseConfig", func() error {

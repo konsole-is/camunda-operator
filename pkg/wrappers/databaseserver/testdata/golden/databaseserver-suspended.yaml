@@ -4,8 +4,9 @@ metadata:
   name: orders-pg
   namespace: team-a
 spec:
+  class: cloudnative-pg
   databaseServerConfig: orders-pg
   instances: 2
-  presetRef: small
-  storageSize: 20Gi
+  storage:
+    size: 20Gi
   suspend: true

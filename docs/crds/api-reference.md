@@ -24,7 +24,6 @@ Package v1 contains API Schema definitions for the core v1 API group.
 - [DatabaseServer](#databaseserver)
 - [DatabaseServerClass](#databaseserverclass)
 - [DatabaseServerConfig](#databaseserverconfig)
-- [DatabaseServerPreset](#databaseserverpreset)
 - [LogicalBackupElasticsearch](#logicalbackupelasticsearch)
 - [LogicalBackupRDBMS](#logicalbackuprdbms)
 - [LogicalRestoreElasticsearch](#logicalrestoreelasticsearch)
@@ -70,50 +69,6 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `rotation` _string_ | Rotation is the last admin password rotation that the operator<br />applied. It is the value of spec.auth.basic.passwordRotation, after the<br />preset merge, that produced the password in the admin Secret. A<br />rotation is in progress while that value is not empty and differs from<br />this one. A cleared value does not stop a rotation that has started.<br />That rotation completes, and this field then records the value that<br />started it. A cluster that gets the value from its preset shows none in<br />its own spec. |  | Optional: \{\} <br /> |
-
-
-#### ArchiveBoundary
-
-
-
-ArchiveBoundary is the moment when a server moved its archive to another
-location while no interval was open. Only a base backup that began after
-this moment belongs to the current archive. A base backup that began
-before it wrote to the old location.
-
-
-
-_Appears in:_
-- [DatabaseServerArchiveStatus](#databaseserverarchivestatus)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `at` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | At is when the server moved. |  |  |
-| `location` _string_ | Location is the new location, in the form of ArchiveRecord.Location.<br />The boundary ends when the archive of that location opens a record. It<br />moves when the location moves again. |  |  |
-| `objectStorageRef` _string_ | ObjectStorageRef is the ObjectStorageConfig of that location. It is<br />information for the reader only. |  | Optional: \{\} <br /> |
-
-
-#### ArchiveRecord
-
-
-
-ArchiveRecord is one continuous archive that a server wrote. A recovery
-replays it from a base backup up to the requested point. A restore can
-reach only a point inside the interval of a record.
-
-
-
-_Appears in:_
-- [DatabaseServerArchiveStatus](#databaseserverarchivestatus)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `serverName` _string_ | ServerName is the archive directory in the bucket, equal to the name of<br />the CloudNativePG cluster that wrote it. |  |  |
-| `objectStorageRef` _string_ | ObjectStorageRef is the ObjectStorageConfig, in the namespace of this<br />server, that holds this archive. When the server moves to another<br />bucket, it closes this record and opens a new one. Thus every interval<br />names the bucket that a restore of that interval reads. |  | Optional: \{\} <br /> |
-| `location` _string_ | Location is where in object storage the server wrote this archive: the<br />provider, the bucket, and the path, as one URL. Two intervals hold the<br />same archive only when their locations are equal. The name of an<br />ObjectStorageConfig is not sufficient, because you can edit the object<br />or create it again with the same name. A record without a location gets<br />the current location of the server. |  | Optional: \{\} <br /> |
-| `from` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | From is the earliest point that a recovery from this archive can reach:<br />the time when its first base backup completed. |  |  |
-| `to` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | To is the latest point that a recovery from this archive can reach. It<br />is unset while the server still writes to this archive. |  | Optional: \{\} <br /> |
-| `unverifiedFrom` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | UnverifiedFrom is the point after which this archive can miss parts of<br />the write-ahead log. It is set while CloudNativePG reports that the<br />uploads of the server fail. A restore cannot reach a point after it.<br />When the uploads work again, the plugin uploads the segments that it<br />held back. The field is then cleared, and a restore can reach the whole<br />interval again. Only the record that the server writes to now has it. |  | Optional: \{\} <br /> |
 
 
 #### AttachedClusterStatus
@@ -1178,23 +1133,18 @@ _Appears in:_
 
 
 
-DatabaseServer runs one PostgreSQL instance through the external
-CloudNativePG operator. It archives the instance continuously to an object
-storage bucket. It publishes the connection details as a
-DatabaseServerConfig, which a Database and a PointInTimeRestore use. One or
-more orchestration clusters use the instance, each through its own
-Database.
+DatabaseServer is one PostgreSQL server. The controller that its
+DatabaseServerClass names provides it, and only that controller writes its
+status. A server of a class that no controller serves has no status. The
+server publishes its connection details as a DatabaseServerConfig, which a
+Database and a PointInTimeRestore use. One or more orchestration clusters
+use the server, each through its own Database.
 
-A PointInTimeRestore rolls the whole instance back. It needs a server that
+A PointInTimeRestore rolls the whole server back. It needs a server that
 holds the database of its cluster and nothing else.
 
-The name of the CR is also the name of the CloudNativePG cluster. On
-create, the name must be a DNS-1035 label of at most 46 characters.
-CloudNativePG accepts 50 characters, and a rollback appends up to four
-("-r99"). While the recovery index is below 100, the cluster of a rollback
-gets the full name. Above that, the operator shortens the name to a head
-and a hash. Each archive record adds one to the index: a rollback, an
-archive that is enabled again, and a change of bucket.
+On create, the name must be a DNS-1035 label of at most 46 characters, so
+that each class can name its resources after the server.
 
 
 
@@ -1209,18 +1159,11 @@ archive that is enabled again, and a change of bucket.
 | `status` _[DatabaseServerStatus](#databaseserverstatus)_ | status defines the observed state of DatabaseServer |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerArchiveSpec
+#### DatabaseServerBackupStorage
 
 
 
-DatabaseServerArchiveSpec points a server at the bucket of its continuous
-archive. The archive holds the write-ahead log of every instance, and the
-base backups that a recovery starts from. A server with an archive publishes
-pitr.enabled true on its contract. A server without one publishes false,
-and no point-in-time restore can reach it.
-
-The archive is not the backup model of the operator. BackupSchedule and
-LogicalBackupRDBMS take logical dumps and never use these base backups.
+DatabaseServerBackupStorage names the bucket for the backups of a server.
 
 
 
@@ -1229,28 +1172,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `objectStorageRef` _string_ | ObjectStorageRef names an ObjectStorageConfig in the namespace of this<br />server. The operator writes the archive under a prefix of that bucket<br />that only this server uses. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br /> |
-| `retentionPeriodDays` _integer_ | RetentionPeriodDays is how far into the past a restore can reach. The<br />operator enforces this value on the bucket, and the contract of this<br />server publishes the same value.<br />The maximum is 36500 days, which is a hundred years. The operator counts<br />the reachable window in nanoseconds, and that count overflows at about<br />292 years. The maximum stays well below that limit. |  | Maximum: 36500 <br />Minimum: 1 <br /> |
-| `baseBackupSchedule` _string_ | BaseBackupSchedule is when the server takes a base backup. It is the<br />six-field cron of CloudNativePG (seconds first, in UTC), or one of the<br />descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,<br />@hourly and @every. The first base backup runs as soon as the server is<br />up, whatever the schedule says. A recovery from the archive is possible<br />only after that backup completes.<br />The API server refuses the five-field cron of a Kubernetes CronJob.<br />CloudNativePG reads the first field as seconds, so a five-field value<br />runs at a different time than intended.<br />Each field has the bounds that CloudNativePG accepts. Seconds and<br />minutes take 0-59, and hours take 0-23. The day of the month takes<br />1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes<br />0-6 or SUN-SAT. The schema cannot find a range whose first value is<br />above its second, such as FRI-MON. The operator refuses such a range<br />with Ready reason InvalidReference, before it applies anything.<br />A step has at most three digits. An @every number has at most six<br />digits on each side of the point. These limits are stricter than the<br />parser of CloudNativePG. That parser accepts a longer number, then<br />overflows and stops taking base backups. | 0 0 2 * * * | Pattern: `^(\s*([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?(,([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?(,([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([01]?\d\|2[0-3])(-([01]?\d\|2[0-3]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([01]?\d\|2[0-3])(-([01]?\d\|2[0-3]))?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([1-9]\|[12]\d\|3[01])(-([1-9]\|[12]\d\|3[01]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([1-9]\|[12]\d\|3[01])(-([1-9]\|[12]\d\|3[01]))?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc])(-([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc])(-([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc]))?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii])(-([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii])(-([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii]))?)(/[1-9]\d\{0,2\})?)*\s*\|@((year\|annual\|month\|week\|dai\|hour)ly\|midnight\|every (\d\{1,6\}(\.\d\{1,6\})?[hms])+))$` <br />Optional: \{\} <br /> |
-
-
-#### DatabaseServerArchiveStatus
-
-
-
-DatabaseServerArchiveStatus is the observed state of the archive of a
-server.
-
-
-
-_Appears in:_
-- [DatabaseServerStatus](#databaseserverstatus)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `history` _[ArchiveRecord](#archiverecord) array_ | History lists every archive that the server wrote, oldest first. A<br />recovery uses the record whose interval holds the requested point. The<br />operator never removes a record. Thus a restore can reach back across<br />an earlier recovery for as long as the bucket keeps the objects. When<br />you remove spec.archive, the open record closes and the list stays.<br />When you add an archive again, a new record opens. A move of<br />spec.archive to another bucket does the same. No restore can reach a<br />point in a time without an archive. |  | Optional: \{\} <br /> |
-| `boundary` _[ArchiveBoundary](#archiveboundary)_ | Boundary is the last move of the archive that no record holds yet. The<br />move happens when spec.archive is enabled again on another location,<br />or when the location moves again before a base backup opens a record.<br />It prevents a base backup of the old location from opening the<br />interval of the new location. It is cleared when that interval opens. |  | Optional: \{\} <br /> |
-| `reachableFrom` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ReachableFrom is the oldest point that the objects in the bucket still<br />cover, rounded down to the minute. The bucket can miss up to one minute<br />after it. The retention period removes old objects from the bucket. A<br />longer retention period does not bring back what a shorter one already<br />removed. The window grows to the new retention period only as the<br />archive writes past this point. The server refuses a rollback to a<br />point before it. When it is unset, only the retention period limits<br />the window. |  | Optional: \{\} <br /> |
+| `objectStorageRef` _string_ | ObjectStorageRef names an ObjectStorageConfig in the namespace of the<br />server. The server writes under a prefix of that bucket that only this<br />server uses. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 
 
 #### DatabaseServerClass
@@ -1309,7 +1231,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `controller` _string_ | Controller names the controller that serves the database servers of<br />this class, as a name with a domain prefix, for example<br />camunda.io/cloudnative-pg. The operator serves the class<br />camunda.io/cloudnative-pg. A class that no controller serves gets no<br />status. Controller cannot change after the class is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/[a-z0-9]([-a-z0-9._]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `parametersRef` _[DatabaseServerClassParametersRef](#databaseserverclassparametersref)_ | ParametersRef names a cluster-scoped object that holds the settings of<br />the controller for this class. Its kind depends on the controller. The<br />class camunda.io/cloudnative-pg reads a CloudNativePGSettings of<br />providers.camunda.io. When the object is missing, or is of a kind that<br />the controller does not read, Accepted is False with the reason<br />InvalidParameters. |  | Optional: \{\} <br /> |
-| `sizes` _[DatabaseServerSizeOffer](#databaseserversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most 32 sizes.<br />An amount of an offer must not be negative, and a limit must not be<br />less than its request. When an offer breaks one of these rules,<br />Accepted is False with the reason InvalidSizes. The message names the<br />offer, the resource, and the amount. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
+| `sizes` _[DatabaseServerSizeOffer](#databaseserversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most 32 sizes.<br />An amount of an offer must not be negative, and a limit must not be<br />less than its request. When an offer breaks one of these rules,<br />Accepted is False with the reason InvalidSizes. The message names the<br />offer, the resource, and the amount. The servers of the class do not<br />read the offers, so they keep running. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 
 
 #### DatabaseServerClassStatus
@@ -1403,12 +1325,28 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, or ConnectionFailed. |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerMonitoringSpec
+#### DatabaseServerEncryption
 
 
 
-DatabaseServerMonitoringSpec groups the Prometheus scraping integration of
-a database server.
+DatabaseServerEncryption names the key that encrypts the data of a server
+at rest.
+
+
+
+_Appears in:_
+- [DatabaseServerStorage](#databaseserverstorage)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `keyRef` _string_ | KeyRef names the key, as the class of the server reads it, for example<br />the ARN of a key in AWS KMS. |  | MaxLength: 2048 <br />MinLength: 1 <br />Required: \{\} <br /> |
+
+
+#### DatabaseServerIdentity
+
+
+
+DatabaseServerIdentity is the identity of the workloads of a server.
 
 
 
@@ -1417,44 +1355,24 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `podMonitor` _[PodMonitorSpec](#podmonitorspec)_ | PodMonitor configures the Prometheus PodMonitor over the instance pods. |  | Optional: \{\} <br /> |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. When<br />unset, the class cloudnative-pg uses &lt;server name&gt;-postgres. It cannot<br />be added, changed, or removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
+| `serviceAccountAnnotations` _object (keys:string, values:string)_ | ServiceAccountAnnotations are set on that ServiceAccount. Usually these<br />are workload-identity annotations (IRSA, GCP Workload Identity, and<br />more) that give the workloads access to cloud resources. An annotation<br />set here wins over an annotation that the server adds with the same key. |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerPreset
-
-
-
-DatabaseServerPreset is a cluster-scoped baseline configuration for
-DatabaseServer resources. It has no controller, creates nothing, and
-reports no status. A server reads it through its presetRef. A field set on
-the server replaces the value of the preset for that field completely.
+#### DatabaseServerPITR
 
 
 
-
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `apiVersion` _string_ | `core.camunda.io/v1` | | |
-| `kind` _string_ | `DatabaseServerPreset` | | |
-| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[DatabaseServerPresetSpec](#databaseserverpresetspec)_ | spec defines the desired state of DatabaseServerPreset |  | Required: \{\} <br /> |
-
-
-#### DatabaseServerPresetSpec
-
-
-
-DatabaseServerPresetSpec defines the desired state of DatabaseServerPreset.
+DatabaseServerPITR asks for point-in-time recovery of a server.
 
 
 
 _Appears in:_
-- [DatabaseServerPreset](#databaseserverpreset)
+- [DatabaseServerSpec](#databaseserverspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `server` _[DatabaseServerSpec](#databaseserverspec)_ | Server is the complete configuration baseline that the servers that<br />reference the preset get. It uses the DatabaseServer spec type. A<br />preset must not set the fields that belong to one server only:<br />presetRef, releaseRef, databaseServerConfig, and suspend. It must also<br />not set the version, which belongs to a CamundaRelease. An explicit<br />zero value, such as an empty presetRef or suspend: false, counts as<br />unset. Templated YAML often renders unset fields in this way. A preset<br />can set archive like any other field. One bucket can serve many<br />servers, because every server writes under its own prefix. |  | Required: \{\} <br /> |
+| `retentionDays` _integer_ | RetentionDays is how far into the past a restore can reach. The<br />contract of the server publishes the same value.<br />The maximum is 36500 days, which is a hundred years. The operator counts<br />the reachable window in nanoseconds, and that count overflows at about<br />292 years. The maximum stays well below that limit. |  | Maximum: 36500 <br />Minimum: 1 <br />Required: \{\} <br /> |
 
 
 #### DatabaseServerRecoveryStatus
@@ -1480,11 +1398,7 @@ _Appears in:_
 | `contract` _string_ | Contract is the DatabaseServerConfig that carried the request. The<br />server answers on that contract. Until it answers, it does not change<br />the contract that it publishes. |  |  |
 | `requestedBy` _string_ | RequestedBy is the requestedBy of the request, as the contract carries<br />it. |  |  |
 | `targetTime` _string_ | TargetTime is the targetTime of the request, as the contract carries it. |  |  |
-| `cluster` _string_ | Cluster is the CloudNativePG cluster that the recovery builds. It is<br />empty for a request that the server refused, also when the server had<br />built a cluster before. |  | Optional: \{\} <br /> |
-| `previousCluster` _string_ | PreviousCluster is the cluster that the contract pointed at before the<br />recovery moved it. If a recovery fails after the move, the contract<br />points at this cluster again, because it still holds the data. |  | Optional: \{\} <br /> |
-| `archive` _[RecoveryArchiveRef](#recoveryarchiveref)_ | Archive is the archive that the recovery reads. The server records it<br />before the recovery builds anything. A spec change to another bucket<br />does not move a recovery that is already running. |  | Optional: \{\} <br /> |
 | `startedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | StartedAt is when the server took the request. The server waits up to<br />five minutes from this time for the archive to hold the requested<br />point. |  | Optional: \{\} <br /> |
-| `closedSegment` _string_ | ClosedSegment is the write-ahead log file that the server closed after<br />it took the request. This file and the files before it hold the<br />requested point. The server starts the recovery when the archive holds<br />this file, or after five minutes. The server closes no file for a<br />recovery from an earlier archive. It closes none while ArchiveReady<br />reports ArchiveFailing, while the primary instance does not answer, or<br />while another owner controls the cluster it runs from. |  | Optional: \{\} <br /> |
 | `result` _[RecoveryResult](#recoveryresult)_ | Result is the result that the server published for the request. It is<br />unset while the recovery runs. |  | Enum: [Completed Failed Unavailable] <br />Optional: \{\} <br /> |
 | `message` _string_ | Message is the message that the server published with Result. |  | Optional: \{\} <br /> |
 | `completedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletedAt is when the server answered the request. It is unset while<br />the recovery runs. |  | Optional: \{\} <br /> |
@@ -1509,27 +1423,6 @@ _Appears in:_
 | `limits` _[CPUAndMemory](#cpuandmemory)_ | Limits are the most CPU and memory that each instance can use. |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerServiceAccountSpec
-
-
-
-DatabaseServerServiceAccountSpec configures the ServiceAccount of the
-instance pods. The operator creates it with the name &lt;server name&gt;-postgres.
-Every CloudNativePG cluster of the server runs under it, also the cluster
-that a rollback builds. The operator adds the workload-identity
-annotations of the archive bucket. An annotation set here wins over the
-operator annotation with the same key.
-
-
-
-_Appears in:_
-- [DatabaseServerSpec](#databaseserverspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `annotations` _object (keys:string, values:string)_ | Annotations to set on the ServiceAccount. Usually these are<br />workload-identity annotations (IRSA, GCP Workload Identity, and more)<br />that give the instance pods access to cloud resources. |  | Optional: \{\} <br /> |
-
-
 #### DatabaseServerSize
 
 
@@ -1543,6 +1436,7 @@ set both forms, so that one value suits each kind of class.
 
 _Appears in:_
 - [DatabaseServerSizeOffer](#databaseserversizeoffer)
+- [DatabaseServerSpec](#databaseserverspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -1574,36 +1468,24 @@ _Appears in:_
 
 DatabaseServerSpec defines the desired state of DatabaseServer.
 
-A DatabaseServerPreset uses the same type as its baseline. For this reason,
-the schema marks databaseServerConfig as optional, and the DatabaseServer
-requires it. A preset refuses the fields that belong to one server only.
-A preset also refuses the version, which belongs to a CamundaRelease.
-
 
 
 _Appears in:_
 - [DatabaseServer](#databaseserver)
-- [DatabaseServerPresetSpec](#databaseserverpresetspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `presetRef` _string_ | PresetRef names a cluster-scoped DatabaseServerPreset to use as the<br />configuration baseline. A field set on the server replaces the value of<br />the preset for that field completely. |  | Optional: \{\} <br /> |
-| `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />PostgreSQL major version. It merges over the preset and under this spec.<br />Forbidden in a preset. |  | Optional: \{\} <br /> |
-| `platformConfigRef` _string_ | PlatformConfigRef names a cluster-scoped CamundaPlatformConfig. The<br />server reads only its image settings. spec.images.postgres sets where<br />the server pulls the PostgreSQL image from, for example in an air-gapped<br />cluster. When empty, the server uses the default image repository. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". It selects the image tag. Camunda 8.9 supports PostgreSQL 14 and<br />later. The operator refuses a version below 14, also when it comes<br />from the release. Required unless the resolved release provides it.<br />Forbidden in a preset.<br />The major version of a running server cannot change. The operator<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
-| `instances` _integer_ | Instances is the number of PostgreSQL instances. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
-| `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of each instance. |  | Optional: \{\} <br /> |
-| `storageSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | StorageSize is the size of the data volume of each instance. Required<br />unless the resolved preset provides it. It cannot shrink, because a<br />PostgreSQL data volume cannot become smaller in place. The API server<br />refuses a change of this field in a DatabaseServer to a smaller value.<br />A smaller value is accepted when the field was not set before, or when<br />a preset lowers the size. A server whose volumes are already larger<br />then keeps that size and records a StorageShrinkIgnored event. |  | Optional: \{\} <br /> |
-| `storageClassName` _string_ | StorageClassName is the StorageClass of the data volumes. Defaults to<br />the default StorageClass of the Kubernetes cluster. |  | Optional: \{\} <br /> |
-| `walStorageSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | WALStorageSize puts the write-ahead log on a separate volume of this<br />size. When unset, the log stays on the data volume. It cannot shrink,<br />as storageSize cannot. The server ignores a smaller value from a preset<br />in the same way.<br />You can add it to a running server, but you cannot remove it again.<br />CloudNativePG refuses a cluster that removes the volume. If the field<br />is cleared, on the server or in a preset, the volume keeps its size and<br />the server records a WALStorageKept event. |  | Optional: \{\} <br /> |
-| `serviceAccount` _[DatabaseServerServiceAccountSpec](#databaseserverserviceaccountspec)_ | ServiceAccount configures the ServiceAccount of the instance pods. |  | Optional: \{\} <br /> |
-| `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the instance pods. When<br />set, it replaces the scheduling block of the preset, with no merge. |  | Optional: \{\} <br /> |
-| `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels applied to the instance pods. |  | Optional: \{\} <br /> |
-| `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the instance pods. |  | Optional: \{\} <br /> |
-| `monitoring` _[DatabaseServerMonitoringSpec](#databaseservermonitoringspec)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
-| `databaseServerConfig` _string_ | DatabaseServerConfig names the DatabaseServerConfig that the operator<br />publishes in the namespace of this server. It holds the endpoint, the<br />admin credentials, and the point-in-time recovery capability of the<br />server. Required on a DatabaseServer, forbidden in a preset. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `archive` _[DatabaseServerArchiveSpec](#databaseserverarchivespec)_ | Archive points the server at the bucket that holds its continuous<br />archive. Without it the server takes no part in point-in-time restore. |  | Optional: \{\} <br /> |
-| `suspend` _boolean_ | Suspend stops the PostgreSQL instances and keeps their data volumes.<br />Defaults to false. The operator hibernates the CloudNativePG cluster:<br />it removes the instance pods and keeps the volumes. When you set the<br />field back to false, the instances start again on the same volumes. |  | Optional: \{\} <br /> |
+| `class` _string_ | Class names the cluster-scoped DatabaseServerClass of the server. The<br />controller that the class names provides the server. Class cannot<br />change after the server is created. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
+| `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />PostgreSQL major version. A version on the server wins over the<br />release. |  | Optional: \{\} <br /> |
+| `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses<br />a version below 14, also when it comes from the release. Required<br />unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
+| `size` _[DatabaseServerSize](#databaseserversize)_ | Size is the size of each database instance. A class reads one form of<br />it. A class that runs the database in pods reads size.resources. A class<br />that orders a managed database reads size.instanceClass. A server that<br />lacks the form of its class is not Ready, with the reason<br />SizeFormMissing. An amount must not be negative, and a limit must not be<br />less than its request. |  | Optional: \{\} <br /> |
+| `instances` _integer_ | Instances is the number of database instances. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
+| `storage` _[DatabaseServerStorage](#databaseserverstorage)_ | Storage is the storage of each database instance. A managed database<br />can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
+| `pitr` _[DatabaseServerPITR](#databaseserverpitr)_ | PITR asks for point-in-time recovery. Without it, no point-in-time<br />restore can reach the server, and its contract publishes<br />pitr.enabled false. |  | Optional: \{\} <br /> |
+| `backupStorage` _[DatabaseServerBackupStorage](#databaseserverbackupstorage)_ | BackupStorage names the bucket that a class uses for the backups of the<br />server. A class that keeps its own backups lists this field in<br />status.ignoredFields. The class cloudnative-pg needs it for pitr: a<br />server with pitr and no backupStorage is not Ready, with the reason<br />BackupStorageMissing. |  | Optional: \{\} <br /> |
+| `identity` _[DatabaseServerIdentity](#databaseserveridentity)_ | Identity is the identity of the workloads of the server. |  | Optional: \{\} <br /> |
+| `databaseServerConfig` _string_ | DatabaseServerConfig names the DatabaseServerConfig that the server<br />publishes in its namespace. It holds the endpoint, the admin<br />credentials, and the point-in-time recovery capability of the server. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+| `suspend` _boolean_ | Suspend stops the database instances and keeps their data. Defaults to<br />false. When you set the field back to false, the instances start again<br />on the same data. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseServerStatus
@@ -1619,14 +1501,32 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the PostgreSQL major version that the server runs, as a<br />number such as "17". It comes from the merged spec, so it is correct<br />when the release or the server gives the version. While<br />the operator refuses a version change, it shows the major version of the<br />data directory. It is empty until the operator resolves the references<br />of the server for the first time. |  | Optional: \{\} <br /> |
-| `cluster` _string_ | Cluster is the CloudNativePG cluster that the published contract points<br />at. It is the name of the server until a recovery replaces it. |  | Optional: \{\} <br /> |
-| `systemIdentifier` _string_ | SystemIdentifier is the identity of the PostgreSQL instance behind the<br />contract, as CloudNativePG reports it. A recovery restores the<br />pg_control of its base backup, so the recovered instance keeps the<br />identity and this value does not change. A recovery replaces the<br />endpoint of the contract. |  | Optional: \{\} <br /> |
-| `archive` _[DatabaseServerArchiveStatus](#databaseserverarchivestatus)_ | Archive is the observed state of the continuous archive of the server.<br />It is unset until the server writes an archive. A removal of<br />spec.archive does not clear it. The bucket still holds what the server<br />wrote, and a server that archives again can recover from it. |  | Optional: \{\} <br /> |
+| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the controller of the<br />class processed. |  | Optional: \{\} <br /> |
+| `version` _string_ | Version is the PostgreSQL major version that the server runs, as a<br />number such as "17". It comes from the server or from its release.<br />While the server refuses a version change, it shows the major version<br />of the data directory. It is empty until the controller of the class<br />resolves the references of the server for the first time. |  | Optional: \{\} <br /> |
+| `ignoredFields` _string array_ | IgnoredFields lists each field of the spec that is set and that the<br />class of the server does not use. Each entry is a path from spec, for<br />example size.instanceClass. |  | Optional: \{\} <br /> |
+| `reachableFrom` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ReachableFrom is the earliest point that a point-in-time restore of the<br />server can reach, when the backups still hold it. A restore also cannot<br />reach a point older than spec.pitr.retentionDays. It is unset while no<br />backup can serve a restore. |  | Optional: \{\} <br /> |
+| `objectStorageRefs` _string array_ | ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of<br />the server, whose buckets hold backups of the server. A bucket stays<br />listed after spec.backupStorage moves away from it, because it still<br />holds the backups that the server wrote there. |  | Optional: \{\} <br /> |
 | `recovery` _[DatabaseServerRecoveryStatus](#databaseserverrecoverystatus)_ | Recovery is the recovery request that the server works on now, or the<br />last one it answered. The answer itself is published on the contract,<br />in spec.pitr.lastRecovery. |  | Optional: \{\} <br /> |
-| `volumes` _[VolumeStatus](#volumestatus) array_ | Volumes lists the bound PersistentVolumeClaims of the current cluster<br />and the capacity that each one reports, sorted by name. A server with a<br />write-ahead log volume also shows that claim. A server that does not own<br />the cluster of its derived name shows no claims, because they belong<br />to the other cluster. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check (InvalidReference, MissingSecret, CNPGNotInstalled,<br />BarmanPluginNotInstalled). Otherwise it follows the cluster, the<br />contract, and, when the server has an archive, the archive. The<br />per-component conditions (ClusterReady, ArchiveReady, ContractReady,<br />MonitoringReady) also appear here. MonitoringReady never affects Ready,<br />so a broken PodMonitor does not make the server not ready. ArchiveReady<br />without spec.archive does not affect Ready either. |  | Optional: \{\} <br /> |
+| `provider` _[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#json-v1-apiextensions-k8s-io)_ | Provider is the state that the controller of the class keeps for the<br />server. Only that controller writes and reads it. Its keys are not part<br />of the API, and no other reader can depend on them. |  | Type: object <br />Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,<br />BackupStorageMissing, InvalidReference, and more), or the state of the<br />server. A class controller can report more condition types. The class<br />cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and<br />MonitoringReady. |  | Optional: \{\} <br /> |
+
+
+#### DatabaseServerStorage
+
+
+
+DatabaseServerStorage is the storage of each database instance.
+
+
+
+_Appears in:_
+- [DatabaseServerSpec](#databaseserverspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `size` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Size is the size of the data volume of each instance. A class that runs<br />the database in pods needs it. A server of the class cloudnative-pg<br />without it is not Ready, with the reason StorageSizeMissing.<br />Size can be added later. Once set, it cannot decrease and cannot be<br />removed, because a data volume of PostgreSQL cannot become smaller in<br />place. |  | Optional: \{\} <br /> |
+| `className` _string_ | ClassName is the StorageClass of the data volumes. When unset, the class<br />of the server chooses the StorageClass. ClassName cannot change once<br />set. |  | MaxLength: 253 <br />MinLength: 1 <br />Optional: \{\} <br /> |
+| `encryption` _[DatabaseServerEncryption](#databaseserverencryption)_ | Encryption is the key that encrypts the data at rest, for a class that<br />can use a key of its own. Encryption cannot change once set. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseSpec
@@ -1980,7 +1880,6 @@ _Appears in:_
 | `webModelerRestapi` _string_ | WebModelerRestapi is the image of the Web Modeler restapi process.<br />Defaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub<br />from 8.10 on. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 | `webModelerWebsockets` _string_ | WebModelerWebsockets is the image of the Web Modeler websockets<br />process. Defaults to camunda/web-modeler-websockets below 8.10, and to<br />camunda/hub-websockets from 8.10 on. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 | `keycloak` _string_ | Keycloak is the image of the Keycloak that the operator runs. Defaults<br />to camunda/keycloak. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
-| `postgres` _string_ | Postgres is the image of the PostgreSQL that a DatabaseServer runs.<br />Defaults to ghcr.io/cloudnative-pg/postgresql. The tag is the major<br />version of the server, so a replacement must publish the same tags. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 
 
 #### KeycloakRealmTarget
@@ -3063,7 +2962,6 @@ only when the Kubernetes cluster serves the kind.
 
 _Appears in:_
 - [CloudNativePGMonitoring](#cloudnativepgmonitoring)
-- [DatabaseServerMonitoringSpec](#databaseservermonitoringspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -3270,51 +3168,6 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `clientId` _string_ | ClientID is the client id at the identity provider. |  | MinLength: 1 <br /> |
 | `audience` _string_ | Audience is the audience that the component validates in access tokens.<br />Empty means the client id. |  | Optional: \{\} <br /> |
-
-
-#### RecoveryArchiveIdentity
-
-
-
-RecoveryArchiveIdentity is the workload identity of a bucket: what the pods
-of a consumer use to read the objects in it. A bucket with static
-credentials has none.
-
-
-
-_Appears in:_
-- [RecoveryArchiveRef](#recoveryarchiveref)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `annotations` _object (keys:string, values:string)_ | Annotations are the annotations of the ServiceAccount of the pods. |  | Optional: \{\} <br /> |
-| `podLabels` _object (keys:string, values:string)_ | PodLabels are the labels that the pods need. Only Azure needs one. |  | Optional: \{\} <br /> |
-
-
-#### RecoveryArchiveRef
-
-
-
-RecoveryArchiveRef names the archive that a recovery reads: the directory in
-the bucket, the location of that bucket, and the bucket contract that
-names it. It also holds the archive settings of the server at that moment.
-Until the rollback has an answer, the operator keeps the archive as it
-was. It does not apply an edit of spec.archive in that time: a moved
-bucket, a changed retention or schedule, or a removal.
-
-
-
-_Appears in:_
-- [DatabaseServerRecoveryStatus](#databaseserverrecoverystatus)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `serverName` _string_ | ServerName is the archive directory, equal to the name of the<br />CloudNativePG cluster that wrote it. |  |  |
-| `objectStorageRef` _string_ | ObjectStorageRef is the ObjectStorageConfig, in the namespace of this<br />server, that the archive lives in. |  |  |
-| `location` _string_ | Location is where in object storage the archive is, in the form of<br />ArchiveRecord.Location. A running recovery reads the location that it<br />recorded, so an edit of the ObjectStorageConfig does not move it. |  | Optional: \{\} <br /> |
-| `retentionPeriodDays` _integer_ | RetentionPeriodDays is spec.archive.retentionPeriodDays as it stood<br />when the rollback started. |  | Optional: \{\} <br /> |
-| `baseBackupSchedule` _string_ | BaseBackupSchedule is spec.archive.baseBackupSchedule as it stood when<br />the rollback started. |  | Optional: \{\} <br /> |
-| `identity` _[RecoveryArchiveIdentity](#recoveryarchiveidentity)_ | Identity is the workload identity of that bucket when the rollback<br />started. The pods keep this identity while they read the bucket. It is<br />unset for a bucket with static credentials, and for a bucket that<br />names no identity. |  | Optional: \{\} <br /> |
 
 
 #### RecoveryMode
@@ -3646,7 +3499,6 @@ _Appears in:_
 - [ConnectorsSpec](#connectorsspec)
 - [ConsoleOverrides](#consoleoverrides)
 - [ConsoleSpec](#consolespec)
-- [DatabaseServerSpec](#databaseserverspec)
 - [DumpPodSpec](#dumppodspec)
 - [ElasticsearchClusterSpec](#elasticsearchclusterspec)
 - [GatewaySpec](#gatewayspec)
@@ -3851,7 +3703,6 @@ an auto-resize controller.
 
 _Appears in:_
 - [CamundaClusterStatus](#camundaclusterstatus)
-- [DatabaseServerStatus](#databaseserverstatus)
 - [ElasticsearchClusterStatus](#elasticsearchclusterstatus)
 
 | Field | Description | Default | Validation |
@@ -4278,7 +4129,6 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `camundaCluster` _string array_ | CamundaCluster are the names of the CamundaClusterPresets that a<br />cluster claim can use. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `elasticsearchCluster` _string array_ | ElasticsearchCluster are the names of the ElasticsearchClusterPresets<br />that the built-in Elasticsearch of a claim can use: the parameter<br />preset of the registration elasticsearch. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
-| `databaseServer` _string array_ | DatabaseServer are the names of the DatabaseServerPresets that the<br />built-in PostgreSQL of a claim can use: the parameter preset of the<br />registrations database-server and management-database-server. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
 
 
 #### EnvironmentReleases
@@ -4318,6 +4168,7 @@ _Appears in:_
 | `color` _string_ | Color is the color that the fleet manager shows for the environment,<br />as a hex color such as #2E7D32. It changes nothing for a claim. |  | Pattern: `^#[0-9a-fA-F]\{6\}$` <br />Optional: \{\} <br /> |
 | `platformConfigRef` _string_ | PlatformConfigRef names the CamundaPlatformConfig of a claim of the<br />environment that names none itself. |  | Optional: \{\} <br /> |
 | `presets` _[EnvironmentPresets](#environmentpresets)_ | Presets lists, for each preset kind, the presets that a claim of the<br />environment can use. The claim controller checks a new claim, and a<br />preset change of an existing claim, against the current lists. A list<br />that is empty or not set allows no preset of its kind. A preset that<br />an existing claim already uses stays allowed when a list drops it. |  | Optional: \{\} <br /> |
+| `databaseServerClasses` _string array_ | DatabaseServerClasses are the names of the DatabaseServerClasses that<br />the built-in PostgreSQL of a claim can use: the parameter class of the<br />registrations database-server and management-database-server. The<br />claim controller checks a new claim, and a class change of an existing<br />claim, against the current list. A list that is empty or not set<br />allows no class. A class that an existing claim already uses stays<br />allowed when the list drops it. |  | MaxItems: 64 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `releases` _[EnvironmentReleases](#environmentreleases)_ | Releases lists the CamundaReleases that a claim of the environment can<br />use. The claim controller checks a new claim, and a release change of<br />an existing claim, against the current list. |  | Optional: \{\} <br /> |
 | `sections` _object (keys:string, values:[SectionPolicy](#sectionpolicy))_ | Sections holds the policy of each PluginSection, by section name. A<br />claim of the environment can select only a registration that the<br />policy of its section allows. A section that is not listed offers<br />only the empty option. A change applies to new claims only. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 | `parameters` _object (keys:string, values:[ParameterPolicies](#parameterpolicies))_ | Parameters holds the policy of the parameters of each<br />PluginRegistration, by registration name and then by parameter name.<br />A parameter without a policy keeps the value of its registration, and<br />a claim cannot change it. A change applies to new claims only. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |

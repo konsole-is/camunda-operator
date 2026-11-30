@@ -59,10 +59,9 @@ func TestResolveIsDefaultRepositoryTagPrefixAndVersion(t *testing.T) {
 		WebModelerRestapi,
 		WebModelerWebsockets,
 		Keycloak,
-		Postgres,
 	}
 	for _, img := range all {
-		for _, version := range []string{"8.9.9", "8.10.0", "26.6.4", "17"} {
+		for _, version := range []string{"8.9.9", "8.10.0", "26.6.4"} {
 			t.Run(string(img)+"@"+version, func(t *testing.T) {
 				want := DefaultRepository(img, version) + ":" + TagPrefix(img) + version
 				assert.Equal(t, want, Resolve(nil, img, version))
@@ -74,7 +73,6 @@ func TestResolveIsDefaultRepositoryTagPrefixAndVersion(t *testing.T) {
 func TestTagPrefix(t *testing.T) {
 	assert.Equal(t, "quay-optimized-", TagPrefix(Keycloak))
 	assert.Empty(t, TagPrefix(Camunda))
-	assert.Empty(t, TagPrefix(Postgres))
 }
 
 func TestDefaultRepositoryOfAnUnknownImage(t *testing.T) {
@@ -153,7 +151,6 @@ func TestResolveOverridePerImage(t *testing.T) {
 		{WebModelerRestapi, v1.ImagesSpec{WebModelerRestapi: "mirror.example.com/restapi"}},
 		{WebModelerWebsockets, v1.ImagesSpec{WebModelerWebsockets: "mirror.example.com/websockets"}},
 		{Keycloak, v1.ImagesSpec{Keycloak: "mirror.example.com/keycloak"}},
-		{Postgres, v1.ImagesSpec{Postgres: "mirror.example.com/postgresql"}},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.image), func(t *testing.T) {
@@ -178,7 +175,7 @@ func TestResolveOverrideTrailingSlash(t *testing.T) {
 func TestEveryImageHasARepository(t *testing.T) {
 	all := []Image{
 		Camunda, Connectors, Optimize, Identity,
-		Console, WebModelerRestapi, WebModelerWebsockets, Keycloak, Postgres,
+		Console, WebModelerRestapi, WebModelerWebsockets, Keycloak,
 	}
 	assert.Len(t, repositories, len(all))
 	for _, img := range all {

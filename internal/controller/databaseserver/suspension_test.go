@@ -24,6 +24,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 )
 
 // The tolerance that holds a reconcile when the bucket of a suspended server
@@ -76,7 +77,7 @@ func TestInstancesAreDown(t *testing.T) {
 				server.Status.Conditions = []metav1.Condition{*tt.condition}
 			}
 
-			assert.Equal(t, tt.want, instancesAreDown(&server))
+			assert.Equal(t, tt.want, instancesAreDown(&components.Server{DatabaseServer: &server}))
 		})
 	}
 }

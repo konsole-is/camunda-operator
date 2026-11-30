@@ -76,10 +76,11 @@ var slotSections = []slotSection{
 
 // storage is the BuiltinStorage that the controller passes.
 var storage = BuiltinStorage{
-	ElasticsearchRegistration:  "elasticsearch",
-	ElasticsearchSuffix:        "-es",
-	DatabaseServerRegistration: "database-server",
-	DatabaseServerSuffix:       "-pg",
+	ElasticsearchRegistration:   "elasticsearch",
+	ElasticsearchSuffix:         "-es",
+	DatabaseServerRegistration:  "database-server",
+	DatabaseServerSuffix:        "-pg",
+	DatabaseServerAccountSuffix: "-postgres",
 }
 
 // fullInput is the input of a claim orders in namespace team-a that selects

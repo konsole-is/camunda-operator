@@ -37,7 +37,7 @@ func TestPublishedNamesFollowTheCluster(t *testing.T) {
 	assert.Equal(t, "my-cluster-db-rw.my-cluster-ns.svc", ReadWriteHost(server))
 	assert.Equal(t, "my-cluster-db-superuser", SuperuserSecretName(server))
 
-	server.Status.Cluster = recoveredClusterName
+	server.Cluster = recoveredClusterName
 	assert.Equal(t, recoveredClusterName, ClusterName(server))
 	assert.Equal(t, "my-cluster-db-r1-rw.my-cluster-ns.svc", ReadWriteHost(server))
 	assert.Equal(t, "my-cluster-db-r1-superuser", SuperuserSecretName(server))
@@ -49,14 +49,12 @@ func TestPublishedNamesFollowTheCluster(t *testing.T) {
 func TestPITRCapabilityFollowsTheArchive(t *testing.T) {
 	t.Parallel()
 
-	without := pitrCapability(v1.DatabaseServerSpec{}, "")
+	without := pitrCapability(Resolved{}, "")
 	require.NotNil(t, without)
 	assert.False(t, without.Enabled)
 	assert.Nil(t, without.RetentionPeriodDays)
 
-	archiving := v1.DatabaseServerSpec{
-		Archive: &v1.DatabaseServerArchiveSpec{RetentionPeriodDays: 30},
-	}
+	archiving := Resolved{Archive: &Archive{RetentionPeriodDays: 30}}
 
 	with := pitrCapability(archiving, "")
 	require.NotNil(t, with)
@@ -84,7 +82,7 @@ func TestContractWaitsForTheSuperuserSecret(t *testing.T) {
 
 	comp, err := ContractComponent(
 		archiveServer(),
-		v1.DatabaseServerSpec{DatabaseServerConfig: "my-database-server"},
+		Resolved{DatabaseServerConfig: "my-database-server"},
 		"",
 		"",
 		"",

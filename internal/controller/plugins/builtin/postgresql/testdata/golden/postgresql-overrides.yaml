@@ -8,20 +8,18 @@ metadata:
   name: orders-pg
   namespace: my-cluster-ns
 spec:
+  class: cloudnative-pg
   databaseServerConfig: orders-pg
+  identity:
+    serviceAccountName: orders-pg-postgres
   instances: 3
-  podLabels:
-    team: a
-  presetRef: small
   releaseRef: camunda-8-9
-  resources:
-    limits:
-      memory: 2Gi
-  scheduling:
-    tolerations:
-    - key: pool
-      value: pg
-  storageSize: 30Gi
+  size:
+    resources:
+      limits:
+        memory: 2Gi
+  storage:
+    size: 30Gi
 ---
 apiVersion: core.camunda.io/v1
 kind: Database

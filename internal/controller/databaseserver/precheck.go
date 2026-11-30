@@ -49,23 +49,26 @@ type derivedCluster struct {
 	outage *components.ArchiveOutage
 }
 
-// preCheck resolves the preset and the release, validates the merged spec, and
-// resolves the archive bucket. A failed check returns a
-// *conditions.PreCheckFailure that carries its Ready reason. An operator that
-// started without the CloudNativePG CRDs reports CNPGNotInstalled, and a server
-// that asks for an archive on a cluster without the plugin CRD reports
-// BarmanPluginNotInstalled. A dangling presetRef or releaseRef, an incomplete
-// merge, a version below the floor, and a bucket the plugin cannot address all
-// report InvalidReference. Any other error is a transient API failure.
+// preCheck resolves the settings of the class, the release, and the archive
+// bucket, and reduces them with the spec to the values of the server. A
+// failed check returns a *conditions.PreCheckFailure that carries its Ready
+// reason. An operator that started without the CloudNativePG CRDs reports
+// CNPGNotInstalled, and a server that asks for an archive on a cluster
+// without the plugin CRD reports BarmanPluginNotInstalled. A class whose
+// settings do not resolve reports ClassNotAccepted. A server that the
+// class cannot serve reports the reason of components.Resolve. A dangling
+// releaseRef and a bucket the plugin cannot address report InvalidReference.
+// Any other error is a transient API failure.
 //
 // A bucket that stops resolving under a server whose instances are already
 // down is neither: the result carries holdForSuspension, and the caller stops
 // the reconcile so the server keeps the Suspended it reached.
 func (r *DatabaseServerReconciler) preCheck(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
+	class *v1.DatabaseServerClass,
 ) (resolvedSpec, error) {
-	resolved := resolvedSpec{merged: server.Spec}
+	var resolved resolvedSpec
 
 	if !r.cnpgInstalled {
 		return resolved, &conditions.PreCheckFailure{
@@ -74,19 +77,18 @@ func (r *DatabaseServerReconciler) preCheck(
 		}
 	}
 
-	var presetSpec *v1.DatabaseServerPresetSpec
-	if server.Spec.PresetRef != "" {
-		var preset v1.DatabaseServerPreset
-		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: server.Spec.PresetRef}, &preset); err != nil {
-			if apierrors.IsNotFound(err) {
-				return resolved, &conditions.PreCheckFailure{
-					Reason:  v1.ReasonInvalidReference,
-					Message: fmt.Sprintf("DatabaseServerPreset %q not found", server.Spec.PresetRef),
-				}
-			}
-			return resolved, fmt.Errorf("resolving preset %q: %w", server.Spec.PresetRef, err)
+	// Not AcceptClass: a server never reads the size offers of its class, so
+	// an offer that the class refuses must not stop the server.
+	settings, err := components.ResolveSettings(ctx, r.APIReader, class)
+	var refused *conditions.PreCheckFailure
+	if errors.As(err, &refused) {
+		return resolved, &conditions.PreCheckFailure{
+			Reason:  v1.ReasonClassNotAccepted,
+			Message: fmt.Sprintf("DatabaseServerClass %q is not accepted: %s", class.Name, refused.Message),
 		}
-		presetSpec = &preset.Spec
+	}
+	if err != nil {
+		return resolved, err
 	}
 
 	var releaseSpec *v1.CamundaReleaseSpec
@@ -104,38 +106,28 @@ func (r *DatabaseServerReconciler) preCheck(
 		releaseSpec = &release.Spec
 	}
 
-	resolved.merged = components.MergeSpec(server.Spec, presetSpec, releaseSpec)
-
-	if err := components.ValidateMerged(resolved.merged); err != nil {
-		return resolved, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonInvalidReference,
-			Message: err.Error(),
-		}
+	resolved.values, err = components.Resolve(server.DatabaseServer, settings, releaseSpec)
+	if err != nil {
+		return resolved, err
 	}
 
 	// Not a failure: the server keeps the contract and the archive that the
 	// running recovery depends on, and it reports why. The recovery needs the
 	// contract republished to finish, so holding the components instead holds
 	// the recovery that the hold exists to protect.
-	if hold := recoveryHoldsSpec(server, resolved.merged); hold != nil {
-		running := server.Status.Recovery
+	if hold := recoveryHoldsSpec(server, resolved.values); hold != nil {
+		running := server.Recovery
 		resolved.holdForRecovery = hold
-		resolved.merged.DatabaseServerConfig = running.Contract
+		resolved.values.DatabaseServerConfig = running.Contract
 		if running.Archive != nil {
-			resolved.merged.Archive = heldArchive(running.Archive, resolved.merged.Archive)
+			resolved.values.Archive = heldArchive(running.Archive)
 		}
 	}
-
-	platform, err := r.resolvePlatform(ctx, resolved.merged)
-	if err != nil {
-		return resolved, err
-	}
-	resolved.platform = platform
 
 	// The plugin check stands outside the suspension tolerance below. Nothing
 	// reports that the plugin arrived, so a server held on it would sit with
 	// no reason on its Ready condition until something else wrote the status.
-	if resolved.merged.Archive != nil && !r.barmanInstalled {
+	if resolved.values.Archive != nil && !r.barmanInstalled {
 		return resolved, &conditions.PreCheckFailure{
 			Reason: v1.ReasonBarmanPluginNotInstalled,
 			Message: "The Barman Cloud plugin is not installed on this cluster. " +
@@ -143,7 +135,7 @@ func (r *DatabaseServerReconciler) preCheck(
 		}
 	}
 
-	archive, err := r.resolveArchiveStorage(ctx, server.Namespace, resolved.merged)
+	archive, err := r.resolveArchiveStorage(ctx, server.Namespace, resolved.values)
 	var failure *conditions.PreCheckFailure
 	switch {
 	case err == nil:
@@ -160,7 +152,7 @@ func (r *DatabaseServerReconciler) preCheck(
 	// asked for. A running server whose spec has just turned to suspend still
 	// has instances to take down, and holding it there would leave them
 	// running under a Ready that says otherwise.
-	case resolved.merged.Suspend && errors.As(err, &failure) && instancesAreDown(server):
+	case resolved.values.Suspend && errors.As(err, &failure) && instancesAreDown(server):
 		resolved.holdForSuspension = true
 
 	default:
@@ -180,24 +172,24 @@ func (r *DatabaseServerReconciler) preCheck(
 		// identity of its own, so the hold on that object holds nothing of
 		// the identity. The record is what keeps the pods on the identity
 		// that reads the archive the rollback asked for.
-		resolved.archive.HeldIdentity = server.Status.Recovery.Archive.Identity
+		resolved.archive.HeldIdentity = server.Recovery.Archive.Identity
 	}
 
 	// After every hold above, because a held recovery keeps the server on the
 	// contract that the record names and the name is read for that contract.
-	taken, err := r.contractTaken(ctx, server, resolved.merged)
+	taken, err := r.contractTaken(ctx, server, resolved.values)
 	if err != nil {
 		return resolved, err
 	}
 	resolved.contractTaken = taken
 
 	// Here rather than beside the read of the cluster, which waits for the
-	// recovery to settle status.cluster. The ObjectStore is named after the
+	// recovery to settle status.provider.cluster. The ObjectStore is named after the
 	// server, and no recovery moves that name, so the answer is the same on
 	// either side of the recovery. The recovery is what needs it first: a
 	// rollback reads the archive that this ObjectStore describes, so it is
 	// refused while the object belongs to somebody else.
-	archiveTaken, err := r.archiveTaken(ctx, server, resolved.merged)
+	archiveTaken, err := r.archiveTaken(ctx, server, resolved.values)
 	if err != nil {
 		return resolved, err
 	}
@@ -214,33 +206,7 @@ func (r *DatabaseServerReconciler) preCheck(
 	return resolved, nil
 }
 
-// resolvePlatform reads the platform config that the merged spec names. Only
-// its image settings are read, so a server that names none renders the default
-// repository.
-func (r *DatabaseServerReconciler) resolvePlatform(
-	ctx context.Context,
-	merged v1.DatabaseServerSpec,
-) (*v1.CamundaPlatformConfigSpec, error) {
-	if merged.PlatformConfigRef == "" {
-		return nil, nil
-	}
-
-	var config v1.CamundaPlatformConfig
-	if err := r.Get(ctx, types.NamespacedName{Name: merged.PlatformConfigRef}, &config); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, &conditions.PreCheckFailure{
-				Reason:  v1.ReasonInvalidReference,
-				Message: fmt.Sprintf("CamundaPlatformConfig %q not found", merged.PlatformConfigRef),
-			}
-		}
-
-		return nil, fmt.Errorf("resolving platform config %q: %w", merged.PlatformConfigRef, err)
-	}
-
-	return &config.Spec, nil
-}
-
-// resolveArchiveStorage resolves the archive bucket of the merged spec into
+// resolveArchiveStorage resolves the archive bucket of the resolved values into
 // the contract and, for a contract with static credentials, the keys of its
 // Secret. The bucket is read from namespace, the namespace of the server. It
 // returns nil when the spec names no bucket, which means the server has no
@@ -251,13 +217,13 @@ func (r *DatabaseServerReconciler) resolvePlatform(
 func (r *DatabaseServerReconciler) resolveArchiveStorage(
 	ctx context.Context,
 	namespace string,
-	merged v1.DatabaseServerSpec,
+	values components.Resolved,
 ) (*components.ArchiveStorage, error) {
-	if merged.Archive == nil {
+	if values.Archive == nil {
 		return nil, nil
 	}
 
-	bucketKey := types.NamespacedName{Namespace: namespace, Name: merged.Archive.ObjectStorageRef}
+	bucketKey := types.NamespacedName{Namespace: namespace, Name: values.Archive.ObjectStorageRef}
 
 	// The cached client: the type is watched, so the cache is current, and
 	// every bucket event lands here again anyway.
@@ -311,7 +277,7 @@ func (r *DatabaseServerReconciler) resolveArchiveStorage(
 // resource, made before anything renders, so this read stays even though ocf
 // reads the cluster again before each apply.
 //
-// The caller reads it once the recovery has settled status.cluster. A name
+// The caller reads it once the recovery has settled status.provider.cluster. A name
 // read before that is the name of the cluster the server is leaving, and the
 // answer then guards the wrong object for a whole pass.
 //
@@ -323,7 +289,7 @@ func (r *DatabaseServerReconciler) resolveArchiveStorage(
 // exists to stop.
 func (r *DatabaseServerReconciler) readDerivedCluster(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) (derivedCluster, error) {
 	name := components.ClusterName(server)
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
@@ -355,7 +321,7 @@ func (r *DatabaseServerReconciler) readDerivedCluster(
 // component had just built and wait for a probe that cannot come. Blocking
 // leaves the name absent for the next look, which abandons the rollback and
 // puts the server back on the cluster it came from.
-func clusterGuardReason(server *v1.DatabaseServer, derived derivedCluster) string {
+func clusterGuardReason(server *components.Server, derived derivedCluster) string {
 	if derived.taken != "" || !derived.absent || !cutOver(server) {
 		return derived.taken
 	}
@@ -366,7 +332,7 @@ func clusterGuardReason(server *v1.DatabaseServer, derived derivedCluster) strin
 // contractWithdrawalReason returns why the contract component withdraws the
 // contract, or the empty string when the contract stays. A rollback that cut
 // over keeps it until the rollback is answered.
-func contractWithdrawalReason(server *v1.DatabaseServer, derived derivedCluster) string {
+func contractWithdrawalReason(server *components.Server, derived derivedCluster) string {
 	// The answer goes on the contract. An owner can take the cluster after the
 	// recovery read it, and a withdrawn contract then leaves the rollback with
 	// nothing to answer on, so it is never abandoned.

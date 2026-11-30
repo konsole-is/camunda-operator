@@ -34,6 +34,7 @@ import (
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -41,14 +42,13 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
-// presetStorageSize is the data volume that serverOnPreset puts on the preset.
-// The clamp cases lower it under a running server and read the applied size
-// back.
-const presetStorageSize = "10Gi"
+// settingsStorageSize is the data volume of the servers that serverOnSettings
+// creates.
+const settingsStorageSize = "10Gi"
 
 // serverInNamespace creates a namespace and a minimal DatabaseServer in it,
 // and returns the server. The caller drives the CloudNativePG objects.
-func serverInNamespace(archive *v1.DatabaseServerArchiveSpec) *v1.DatabaseServer {
+func serverInNamespace(archive *components.Archive) *v1.DatabaseServer {
 	GinkgoHelper()
 
 	namespace := "dbs-" + utilrand.String(8)
@@ -64,20 +64,22 @@ func serverInNamespace(archive *v1.DatabaseServerArchiveSpec) *v1.DatabaseServer
 // spec puts two servers on one contract name.
 func serverNamed(
 	namespace, name, contract string,
-	archive *v1.DatabaseServerArchiveSpec,
+	archive *components.Archive,
 ) *v1.DatabaseServer {
 	GinkgoHelper()
 
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: v1.DatabaseServerSpec{
+			Class:                components.ShippedClass,
 			Version:              "17",
+			Size:                 serverSize(),
 			Instances:            new(int32(1)),
-			StorageSize:          new(resource.MustParse("1Gi")),
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: contract,
-			Archive:              archive,
 		},
 	}
+	applyArchive(&server.Spec, archive)
 	createServer(server)
 
 	return server
@@ -96,9 +98,10 @@ func createServer(server *v1.DatabaseServer) {
 
 // serverInBucketNamespace creates the minimal DatabaseServer that archives to
 // bucket, in the namespace bucket lives in. A server resolves
-// spec.archive.objectStorageRef in its own namespace, so the two must match.
+// spec.backupStorage.objectStorageRef in its own namespace, so the two must
+// match.
 func serverInBucketNamespace(
-	bucket *v1.ObjectStorageConfig, archive *v1.DatabaseServerArchiveSpec,
+	bucket *v1.ObjectStorageConfig, archive *components.Archive,
 ) *v1.DatabaseServer {
 	GinkgoHelper()
 
@@ -156,33 +159,29 @@ func boundClaim(namespace, name, capacity string) {
 	Expect(k8sClient.Status().Update(ctx, claim)).To(Succeed())
 }
 
-// serverOnPreset creates a namespace, a cluster-scoped preset that holds a
-// data volume of presetStorageSize and the write-ahead log volume, a
-// cluster-scoped release that holds the version, and a DatabaseServer that
-// inherits both. An empty walStorageSize leaves the write-ahead log on the data
-// volume. It returns the server, the preset, and the release.
-func serverOnPreset(walStorageSize string) (
+// serverOnSettings creates a namespace, cluster-scoped settings that hold the
+// write-ahead log volume, a class that points to them, a cluster-scoped
+// release that holds the version, and a DatabaseServer of that class with a
+// data volume of settingsStorageSize. An empty walStorageSize leaves the
+// write-ahead log on the data volume. It returns the server, the settings,
+// and the release.
+func serverOnSettings(walStorageSize string) (
 	*v1.DatabaseServer,
-	*v1.DatabaseServerPreset,
+	*providersv1.CloudNativePGSettings,
 	*v1.CamundaRelease,
 ) {
 	GinkgoHelper()
 
-	preset := &v1.DatabaseServerPreset{
-		ObjectMeta: metav1.ObjectMeta{Name: "dbsp-" + utilrand.String(8)},
-		Spec: v1.DatabaseServerPresetSpec{
-			Server: v1.DatabaseServerSpec{
-				Instances:   new(int32(1)),
-				StorageSize: new(resource.MustParse(presetStorageSize)),
-			},
-		},
+	settings := &providersv1.CloudNativePGSettings{
+		ObjectMeta: metav1.ObjectMeta{Name: "dbss-" + utilrand.String(8)},
 	}
 	if walStorageSize != "" {
-		preset.Spec.Server.WALStorageSize = new(resource.MustParse(walStorageSize))
+		settings.Spec.WALStorageSize = new(resource.MustParse(walStorageSize))
 	}
-	Expect(k8sClient.Create(ctx, preset)).To(Succeed())
-	DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
+	Expect(k8sClient.Create(ctx, settings)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, settings) })
 
+	class := classOf(settings)
 	release := createDatabaseServerRelease("17")
 
 	namespace := "dbs-" + utilrand.String(8)
@@ -193,14 +192,39 @@ func serverOnPreset(walStorageSize string) (
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
 		Spec: v1.DatabaseServerSpec{
-			PresetRef:            preset.Name,
+			Class:                class.Name,
 			ReleaseRef:           release.Name,
+			Size:                 serverSize(),
+			Instances:            new(int32(1)),
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse(settingsStorageSize))},
 			DatabaseServerConfig: "camunda",
 		},
 	}
 	createServer(server)
 
-	return server, preset, release
+	return server, settings, release
+}
+
+// classOf creates a class of the CloudNativePG controller that points to
+// settings, and registers its deletion.
+func classOf(settings *providersv1.CloudNativePGSettings) *v1.DatabaseServerClass {
+	GinkgoHelper()
+
+	class := &v1.DatabaseServerClass{
+		ObjectMeta: metav1.ObjectMeta{Name: "dbsc-" + utilrand.String(8)},
+		Spec: v1.DatabaseServerClassSpec{
+			Controller: components.ControllerName,
+			ParametersRef: &v1.DatabaseServerClassParametersRef{
+				Group: providersv1.GroupVersion.Group,
+				Kind:  components.SettingsKind,
+				Name:  settings.Name,
+			},
+		},
+	}
+	Expect(k8sClient.Create(ctx, class)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, class) })
+
+	return class
 }
 
 // createDatabaseServerRelease creates a uniquely named CamundaRelease that
@@ -233,13 +257,13 @@ func updateRelease(release *v1.CamundaRelease, mutate func(*v1.CamundaRelease)) 
 	}, timeout, interval).Should(Succeed())
 }
 
-// updatePreset applies mutate to the latest revision of the preset.
-func updatePreset(preset *v1.DatabaseServerPreset, mutate func(*v1.DatabaseServerPreset)) {
+// updateSettings applies mutate to the latest revision of the settings.
+func updateSettings(settings *providersv1.CloudNativePGSettings, mutate func(*providersv1.CloudNativePGSettings)) {
 	GinkgoHelper()
 
 	Eventually(func(g Gomega) {
-		var latest v1.DatabaseServerPreset
-		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
+		var latest providersv1.CloudNativePGSettings
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(settings), &latest)).To(Succeed())
 		mutate(&latest)
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
@@ -335,7 +359,7 @@ func reconcileAgain(server *v1.DatabaseServer, round int) {
 	Eventually(func(g Gomega) {
 		var latest v1.DatabaseServer
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-		latest.Spec.PodLabels = map[string]string{"round": strconv.Itoa(round)}
+		latest.Spec.Size.InstanceClass = "round-" + strconv.Itoa(round)
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		generation = latest.Generation
 	}, timeout, interval).Should(Succeed())
@@ -352,7 +376,7 @@ func makeClusterHealthy(server *v1.DatabaseServer, systemID string) {
 	GinkgoHelper()
 
 	var cluster cnpgv1.Cluster
-	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(server)}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(providerState(server))}
 	Eventually(func() error { return k8sClient.Get(ctx, key, &cluster) }, timeout, interval).Should(Succeed())
 
 	cluster.Status.Phase = cnpgv1.PhaseHealthy
@@ -392,7 +416,7 @@ func writeSuperuserSecret(server *v1.DatabaseServer) {
 
 	Expect(k8sClient.Create(ctx, &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      components.SuperuserSecretName(server),
+			Name:      components.SuperuserSecretName(providerState(server)),
 			Namespace: server.Namespace,
 		},
 		Data: map[string][]byte{"username": []byte("postgres"), "password": []byte("s3cret")},
@@ -422,12 +446,14 @@ func completeBaseBackupBetween(
 
 	backup := &cnpgv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      components.ClusterName(server) + "-" + name,
+			Name:      components.ClusterName(providerState(server)) + "-" + name,
 			Namespace: server.Namespace,
-			Labels:    map[string]string{components.CNPGClusterNameLabel: components.ClusterName(server)},
+			Labels: map[string]string{
+				components.CNPGClusterNameLabel: components.ClusterName(providerState(server)),
+			},
 		},
 		Spec: cnpgv1.BackupSpec{
-			Cluster:             cnpgv1.LocalObjectReference{Name: components.ClusterName(server)},
+			Cluster:             cnpgv1.LocalObjectReference{Name: components.ClusterName(providerState(server))},
 			Method:              cnpgv1.BackupMethodPlugin,
 			PluginConfiguration: &cnpgv1.BackupPluginConfiguration{Name: components.BarmanPluginName},
 		},
@@ -448,12 +474,14 @@ func completeVolumeSnapshotBackup(server *v1.DatabaseServer, name string, at met
 
 	backup := &cnpgv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      components.ClusterName(server) + "-" + name,
+			Name:      components.ClusterName(providerState(server)) + "-" + name,
 			Namespace: server.Namespace,
-			Labels:    map[string]string{components.CNPGClusterNameLabel: components.ClusterName(server)},
+			Labels: map[string]string{
+				components.CNPGClusterNameLabel: components.ClusterName(providerState(server)),
+			},
 		},
 		Spec: cnpgv1.BackupSpec{
-			Cluster: cnpgv1.LocalObjectReference{Name: components.ClusterName(server)},
+			Cluster: cnpgv1.LocalObjectReference{Name: components.ClusterName(providerState(server))},
 			Method:  cnpgv1.BackupMethodVolumeSnapshot,
 		},
 	}
@@ -484,7 +512,7 @@ func suspend(server *v1.DatabaseServer) {
 func hibernate(server *v1.DatabaseServer) {
 	GinkgoHelper()
 
-	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(server)}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(providerState(server))}
 	Eventually(func(g Gomega) {
 		var cluster cnpgv1.Cluster
 		g.Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
@@ -512,13 +540,13 @@ func setVersion(server *v1.DatabaseServer, version string) {
 }
 
 // setArchive puts archive on the latest revision of the server.
-func setArchive(server *v1.DatabaseServer, archive *v1.DatabaseServerArchiveSpec) {
+func setArchive(server *v1.DatabaseServer, archive *components.Archive) {
 	GinkgoHelper()
 
 	Eventually(func(g Gomega) {
 		var latest v1.DatabaseServer
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-		latest.Spec.Archive = archive
+		applyArchive(&latest.Spec, archive)
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }
@@ -538,16 +566,16 @@ func moveBucket(bucket *v1.ObjectStorageConfig, bucketName string) {
 }
 
 // archiveHistory reads the archive history of the reconciled server.
-func archiveHistory(server *v1.DatabaseServer) []v1.ArchiveRecord {
+func archiveHistory(server *v1.DatabaseServer) []components.ArchiveRecord {
 	GinkgoHelper()
 
 	var latest v1.DatabaseServer
 	Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-	if latest.Status.Archive == nil {
-		return nil
+	if archive := providerState(&latest).Archive; archive != nil {
+		return archive.History
 	}
 
-	return latest.Status.Archive.History
+	return nil
 }
 
 // mustCluster reads the CloudNativePG cluster at key, for an assertion about
@@ -618,7 +646,7 @@ func expectConditionReason(
 func reportArchiving(server *v1.DatabaseServer, status metav1.ConditionStatus, since metav1.Time) {
 	GinkgoHelper()
 
-	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(server)}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(providerState(server))}
 	Eventually(func(g Gomega) {
 		var cluster cnpgv1.Cluster
 		g.Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
@@ -791,8 +819,8 @@ var _ = Describe("DatabaseServer controller", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			g.Expect(latest.Status.Cluster).To(Equal("camunda"))
-			g.Expect(latest.Status.SystemIdentifier).To(Equal("7000000000000000042"))
+			g.Expect(providerState(&latest).Cluster).To(Equal("camunda"))
+			g.Expect(providerState(&latest).SystemIdentifier).To(Equal("7000000000000000042"))
 			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
 		}, timeout, interval).Should(Succeed())
 	})
@@ -813,7 +841,7 @@ var _ = Describe("DatabaseServer controller", func() {
 
 	It("archives to a bucket and reports the archive ready after the first base backup", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 			BaseBackupSchedule:  components.DefaultBaseBackupSchedule,
@@ -829,7 +857,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		}, timeout, interval).Should(Succeed())
 		Expect(store.Spec.Configuration.DestinationPath).To(Equal(
 			"s3://" + bucket.Name + "/clusters/databaseserver/" + server.Namespace + "/" +
-				components.ArchiveSegment(server),
+				components.ArchiveSegment(providerState(server)),
 		))
 		Expect(store.Spec.RetentionPolicy).To(Equal("30d"))
 
@@ -877,11 +905,11 @@ var _ = Describe("DatabaseServer controller", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			g.Expect(latest.Status.Archive).NotTo(BeNil())
-			g.Expect(latest.Status.Archive.History).To(HaveLen(1))
-			g.Expect(latest.Status.Archive.History[0].ServerName).To(Equal("camunda"))
-			g.Expect(latest.Status.Archive.History[0].From.Time).To(BeTemporally("==", completedAt.Time))
-			g.Expect(latest.Status.Archive.History[0].To).To(BeNil())
+			g.Expect(providerState(&latest).Archive).NotTo(BeNil())
+			g.Expect(providerState(&latest).Archive.History).To(HaveLen(1))
+			g.Expect(providerState(&latest).Archive.History[0].ServerName).To(Equal("camunda"))
+			g.Expect(providerState(&latest).Archive.History[0].From.Time).To(BeTemporally("==", completedAt.Time))
+			g.Expect(providerState(&latest).Archive.History[0].To).To(BeNil())
 		}, timeout, interval).Should(Succeed())
 
 		Expect(backupLists.countIn(server.Namespace)).To(BeNumerically(">", 0))
@@ -889,7 +917,7 @@ var _ = Describe("DatabaseServer controller", func() {
 
 	It("holds the archive until a base backup of the archive plugin completes", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 			BaseBackupSchedule:  components.DefaultBaseBackupSchedule,
@@ -911,9 +939,9 @@ var _ = Describe("DatabaseServer controller", func() {
 			g.Expect(archive).NotTo(BeNil())
 			g.Expect(archive.Status).To(Equal(metav1.ConditionFalse), archive.Message)
 
-			var history []v1.ArchiveRecord
-			if latest.Status.Archive != nil {
-				history = latest.Status.Archive.History
+			var history []components.ArchiveRecord
+			if providerState(&latest).Archive != nil {
+				history = providerState(&latest).Archive.History
 			}
 			g.Expect(history).To(BeEmpty())
 		}, "2s", interval).Should(Succeed())
@@ -926,15 +954,15 @@ var _ = Describe("DatabaseServer controller", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			g.Expect(latest.Status.Archive).NotTo(BeNil())
-			g.Expect(latest.Status.Archive.History).To(HaveLen(1))
-			g.Expect(latest.Status.Archive.History[0].From.Time).To(BeTemporally("==", completedAt.Time))
+			g.Expect(providerState(&latest).Archive).NotTo(BeNil())
+			g.Expect(providerState(&latest).Archive.History).To(HaveLen(1))
+			g.Expect(providerState(&latest).Archive.History[0].From.Time).To(BeTemporally("==", completedAt.Time))
 		}, timeout, interval).Should(Succeed())
 	})
 
 	It("closes the archive record when the archive block is removed", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -946,14 +974,14 @@ var _ = Describe("DatabaseServer controller", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			g.Expect(latest.Status.Archive).NotTo(BeNil())
-			g.Expect(latest.Status.Archive.History).To(HaveLen(1))
+			g.Expect(providerState(&latest).Archive).NotTo(BeNil())
+			g.Expect(providerState(&latest).Archive.History).To(HaveLen(1))
 		}, timeout, interval).Should(Succeed())
 
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			latest.Spec.Archive = nil
+			applyArchive(&latest.Spec, nil)
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
@@ -962,9 +990,9 @@ var _ = Describe("DatabaseServer controller", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			g.Expect(latest.Status.Archive).NotTo(BeNil())
-			g.Expect(latest.Status.Archive.History).To(HaveLen(1))
-			g.Expect(latest.Status.Archive.History[0].To).NotTo(BeNil())
+			g.Expect(providerState(&latest).Archive).NotTo(BeNil())
+			g.Expect(providerState(&latest).Archive.History).To(HaveLen(1))
+			g.Expect(providerState(&latest).Archive.History[0].To).NotTo(BeNil())
 		}, timeout, interval).Should(Succeed())
 
 		expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionTrue, "Disabled")
@@ -987,7 +1015,7 @@ var _ = Describe("DatabaseServer controller", func() {
 
 	It("keeps the archive on the cluster while the server is suspended", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1046,7 +1074,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// that claims otherwise.
 	It("reports a bucket that goes away before the instances are down", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1068,7 +1096,7 @@ var _ = Describe("DatabaseServer controller", func() {
 
 	It("keeps Suspended when the bucket goes away after the instances are down", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1106,7 +1134,7 @@ var _ = Describe("DatabaseServer controller", func() {
 
 	It("starts a new archive record when the archive comes back", func() {
 		bucket := archiveBucket()
-		archive := &v1.DatabaseServerArchiveSpec{
+		archive := &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		}
@@ -1227,7 +1255,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		// published under the new name while the Secret is away.
 		Expect(k8sClient.Delete(ctx, &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      components.SuperuserSecretName(server),
+				Name:      components.SuperuserSecretName(providerState(server)),
 				Namespace: server.Namespace,
 			},
 		})).To(Succeed())
@@ -1432,7 +1460,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		Expect(k8sClient.Create(ctx, occupant)).To(Succeed())
 
 		bucket := bucketInNamespace(namespace)
-		server := serverNamed(namespace, "camunda", "camunda", &v1.DatabaseServerArchiveSpec{
+		server := serverNamed(namespace, "camunda", "camunda", &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1504,9 +1532,11 @@ var _ = Describe("DatabaseServer controller", func() {
 		server := &v1.DatabaseServer{
 			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
 			Spec: v1.DatabaseServerSpec{
+				Class:                components.ShippedClass,
 				Version:              "17",
+				Size:                 serverSize(),
 				Instances:            new(int32(1)),
-				StorageSize:          new(resource.MustParse("1Gi")),
+				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 				DatabaseServerConfig: "camunda",
 				Suspend:              true,
 			},
@@ -1623,7 +1653,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		Expect(k8sClient.Create(ctx, occupant)).To(Succeed())
 
 		bucket := bucketInNamespace(namespace)
-		server := serverNamed(namespace, "camunda", "camunda", &v1.DatabaseServerArchiveSpec{
+		server := serverNamed(namespace, "camunda", "camunda", &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1780,7 +1810,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		Expect(k8sClient.Create(ctx, occupant)).To(Succeed())
 
 		bucket := bucketInNamespace(namespace)
-		server := serverNamed(namespace, "camunda", "camunda", &v1.DatabaseServerArchiveSpec{
+		server := serverNamed(namespace, "camunda", "camunda", &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1853,7 +1883,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// goes nowhere is a server whose recent points are gone.
 	It("turns the archive False while the write-ahead log uploads fail", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1906,7 +1936,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// of them would report an archive that is running.
 	It("keeps the archive True while a failed upload is inside the grace period", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1928,7 +1958,7 @@ var _ = Describe("DatabaseServer controller", func() {
 
 	It("starts a new archive record when the bucket changes", func() {
 		first := archiveBucket()
-		server := serverInBucketNamespace(first, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(first, &components.Archive{
 			ObjectStorageRef:    first.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -1946,7 +1976,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		// The second contract must live where the server resolves it: its own
 		// namespace, the same one the first contract lives in.
 		second := bucketInNamespace(server.Namespace)
-		setArchive(server, &v1.DatabaseServerArchiveSpec{
+		setArchive(server, &components.Archive{
 			ObjectStorageRef:    second.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2006,7 +2036,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// that ready with it.
 	It("blocks the new archive while only the bucket it left holds a base backup", func() {
 		first := archiveBucket()
-		server := serverInBucketNamespace(first, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(first, &components.Archive{
 			ObjectStorageRef:    first.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2017,7 +2047,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		expectCondition(server, v1.ConditionArchiveReady, metav1.ConditionTrue)
 
 		second := bucketInNamespace(server.Namespace)
-		setArchive(server, &v1.DatabaseServerArchiveSpec{
+		setArchive(server, &components.Archive{
 			ObjectStorageRef:    second.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2026,13 +2056,13 @@ var _ = Describe("DatabaseServer controller", func() {
 		// archive of the new bucket, which holds nothing.
 		Consistently(func(g Gomega) {
 			latest := reconciledServer(server)
-			if latest.Status.Archive == nil || latest.Status.Archive.History[0].To == nil {
+			if providerState(latest).Archive == nil || providerState(latest).Archive.History[0].To == nil {
 				return
 			}
 			ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionArchiveReady)
 			g.Expect(ready).NotTo(BeNil())
 			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse), ready.Message)
-			g.Expect(latest.Status.Archive.History).To(HaveLen(1))
+			g.Expect(providerState(latest).Archive.History).To(HaveLen(1))
 		}, 3*time.Second, "5ms").Should(Succeed())
 
 		expectCondition(server, v1.ConditionArchiveReady, metav1.ConditionFalse)
@@ -2043,7 +2073,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// The interval is compared by the location it was written to.
 	It("closes the record when the bucket moves under one ObjectStorageConfig", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2105,7 +2135,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// one and a restore of that window would read a bucket that holds nothing.
 	It("closes no record while the ObjectStore of the new bucket cannot be applied", func() {
 		first := archiveBucket()
-		server := serverInBucketNamespace(first, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(first, &components.Archive{
 			ObjectStorageRef:    first.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2125,7 +2155,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		DeferCleanup(func() { objectStoreApplies.allow(server.Namespace) })
 
 		second := bucketInNamespace(server.Namespace)
-		setArchive(server, &v1.DatabaseServerArchiveSpec{
+		setArchive(server, &components.Archive{
 			ObjectStorageRef:    second.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2135,7 +2165,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		completeBaseBackup(server, "during", metav1.NewTime(metav1.Now().Rfc3339Copy().Time))
 
 		Consistently(func(g Gomega) {
-			archive := reconciledServer(server).Status.Archive
+			archive := providerState(reconciledServer(server)).Archive
 			g.Expect(archive).NotTo(BeNil())
 			g.Expect(archive.History).To(HaveLen(1))
 			g.Expect(archive.History[0].ObjectStorageRef).To(Equal(first.Name))
@@ -2160,7 +2190,7 @@ var _ = Describe("DatabaseServer controller", func() {
 			g.Expect(store.Spec.Configuration.DestinationPath).
 				To(ContainSubstring("s3://" + second.Name + "/"))
 
-			archive := reconciledServer(server).Status.Archive
+			archive := providerState(reconciledServer(server)).Archive
 			g.Expect(archive.History).To(HaveLen(1))
 			g.Expect(archive.History[0].To).NotTo(BeNil())
 			g.Expect(archive.Boundary).NotTo(BeNil())
@@ -2175,7 +2205,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// location it left.
 	It("keeps the boundary of an archive re-enabled on another location", func() {
 		first := archiveBucket()
-		server := serverInBucketNamespace(first, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(first, &components.Archive{
 			ObjectStorageRef:    first.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2201,14 +2231,14 @@ var _ = Describe("DatabaseServer controller", func() {
 
 		By("recording the move when the archive comes back on another location")
 		second := bucketInNamespace(server.Namespace)
-		setArchive(server, &v1.DatabaseServerArchiveSpec{
+		setArchive(server, &components.Archive{
 			ObjectStorageRef:    second.Name,
 			RetentionPeriodDays: 30,
 		})
 
 		var movedAt metav1.Time
 		Eventually(func(g Gomega) {
-			boundary := reconciledServer(server).Status.Archive.Boundary
+			boundary := providerState(reconciledServer(server)).Archive.Boundary
 			g.Expect(boundary).NotTo(BeNil())
 			g.Expect(boundary.ObjectStorageRef).To(Equal(second.Name))
 			movedAt = boundary.At
@@ -2235,11 +2265,11 @@ var _ = Describe("DatabaseServer controller", func() {
 		expectCondition(server, v1.ConditionArchiveReady, metav1.ConditionTrue)
 		Eventually(func(g Gomega) {
 			latest := reconciledServer(server)
-			g.Expect(latest.Status.Archive.History).To(HaveLen(2))
-			g.Expect(latest.Status.Archive.History[1].ObjectStorageRef).To(Equal(second.Name))
-			g.Expect(latest.Status.Archive.History[1].Location).To(ContainSubstring(second.Name))
+			g.Expect(providerState(latest).Archive.History).To(HaveLen(2))
+			g.Expect(providerState(latest).Archive.History[1].ObjectStorageRef).To(Equal(second.Name))
+			g.Expect(providerState(latest).Archive.History[1].Location).To(ContainSubstring(second.Name))
 			// The record holds the move from here on.
-			g.Expect(latest.Status.Archive.Boundary).To(BeNil())
+			g.Expect(providerState(latest).Archive.Boundary).To(BeNil())
 		}, timeout, interval).Should(Succeed())
 	})
 
@@ -2248,7 +2278,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// backup counts by its end rather than being left out for good.
 	It("opens the first archive record on a backup that recorded no start", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2270,7 +2300,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// A server that never converged has no honest condition to keep, so a
 	// dangling reference under it must be reported rather than tolerated.
 	It("reports a dangling bucket on a server created suspended", func() {
-		server := serverInNamespace(&v1.DatabaseServerArchiveSpec{
+		server := serverInNamespace(&components.Archive{
 			ObjectStorageRef:    "no-such-bucket",
 			RetentionPeriodDays: 30,
 		})
@@ -2294,19 +2324,36 @@ var _ = Describe("DatabaseServer controller", func() {
 	// range that reads downward passes admission. CloudNativePG refuses the
 	// ScheduledBackup it reaches, which stops base backups while the contract
 	// goes on advertising point-in-time recovery.
-	It("reports InvalidReference for a base backup schedule that CloudNativePG refuses", func() {
+	It("reports ClassNotAccepted for a base backup schedule that CloudNativePG refuses", func() {
+		settings := &providersv1.CloudNativePGSettings{
+			ObjectMeta: metav1.ObjectMeta{Name: "dbss-" + utilrand.String(8)},
+			Spec: providersv1.CloudNativePGSettingsSpec{
+				Archive: &providersv1.CloudNativePGArchive{BaseBackupSchedule: "0 0 2 * * FRI-MON"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, settings)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, settings) })
+		class := classOf(settings)
+
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
-			ObjectStorageRef:    bucket.Name,
-			RetentionPeriodDays: 30,
-			BaseBackupSchedule:  "0 0 2 * * FRI-MON",
-		})
+		server := &v1.DatabaseServer{
+			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: bucket.Namespace},
+			Spec: v1.DatabaseServerSpec{
+				Class:                class.Name,
+				Version:              "17",
+				Size:                 serverSize(),
+				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+				DatabaseServerConfig: "camunda",
+			},
+		}
+		applyArchive(&server.Spec, &components.Archive{ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30})
+		createServer(server)
 
 		Eventually(func(g Gomega) {
 			ready := conditionOf(server, v1.ConditionReady)
 			g.Expect(ready).NotTo(BeNil())
 			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
-			g.Expect(ready.Reason).To(Equal(v1.ReasonInvalidReference))
+			g.Expect(ready.Reason).To(Equal(v1.ReasonClassNotAccepted))
 			g.Expect(ready.Message).To(ContainSubstring("0 0 2 * * FRI-MON"))
 		}, timeout, interval).Should(Succeed())
 
@@ -2319,28 +2366,10 @@ var _ = Describe("DatabaseServer controller", func() {
 		}, "1s", interval).Should(Succeed())
 	})
 
-	It("reports InvalidReference for a preset that does not exist", func() {
-		server := serverInNamespace(nil)
-
-		Eventually(func(g Gomega) {
-			var latest v1.DatabaseServer
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			latest.Spec.PresetRef = "no-such-preset"
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-
-		Eventually(func(g Gomega) {
-			ready := conditionOf(server, v1.ConditionReady)
-			g.Expect(ready).NotTo(BeNil())
-			g.Expect(ready.Reason).To(Equal(v1.ReasonInvalidReference))
-			g.Expect(ready.Message).To(ContainSubstring("no-such-preset"))
-		}, timeout, interval).Should(Succeed())
-	})
-
-	// Admission cannot catch this shrink. The CEL transition rules bind the
-	// spec of the server, and lowering a preset never touches it.
-	It("keeps the applied storage size when a preset lowers it", func() {
-		server, preset, _ := serverOnPreset("")
+	// Admission cannot catch this shrink. The CEL transition rule binds
+	// storage.size, and a volume that grew outside the spec never touches it.
+	It("keeps a data volume that grew beyond storage.size", func() {
+		server, _, _ := serverOnSettings("")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000009")
 
@@ -2348,17 +2377,16 @@ var _ = Describe("DatabaseServer controller", func() {
 		Eventually(func(g Gomega) {
 			var cluster cnpgv1.Cluster
 			g.Expect(k8sClient.Get(ctx, clusterKey, &cluster)).To(Succeed())
-			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal(presetStorageSize))
+			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal(settingsStorageSize))
 		}, timeout, interval).Should(Succeed())
 
-		updatePreset(preset, func(p *v1.DatabaseServerPreset) {
-			p.Spec.Server.StorageSize = new(resource.MustParse("1Gi"))
-		})
+		boundClaim(server.Namespace, "camunda-1", "20Gi")
 
-		expectShrinkWarning(server, "storageSize")
-		expectOneEventPerRequest(
-			server, clusterKey, eventReasonStorageShrinkIgnored, components.RequestedStorageSizeAnnotation, "1Gi",
-		)
+		Eventually(func(g Gomega) {
+			var cluster cnpgv1.Cluster
+			g.Expect(k8sClient.Get(ctx, clusterKey, &cluster)).To(Succeed())
+			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal("20Gi"))
+		}, timeout, interval).Should(Succeed())
 
 		// CloudNativePG refuses a cluster whose storage is smaller than the
 		// one it applied, so a server that let the smaller size through stops
@@ -2366,7 +2394,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		Consistently(func(g Gomega) {
 			var cluster cnpgv1.Cluster
 			g.Expect(k8sClient.Get(ctx, clusterKey, &cluster)).To(Succeed())
-			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal(presetStorageSize))
+			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal("20Gi"))
 		}, 2*time.Second, interval).Should(Succeed())
 
 		ready := conditionOf(server, v1.ConditionReady)
@@ -2377,8 +2405,8 @@ var _ = Describe("DatabaseServer controller", func() {
 	// The write-ahead log volume is measured on its own. A clamp that read the
 	// data claims for it raises walStorageSize to the data size, which is
 	// larger here on purpose.
-	It("keeps the applied write-ahead log size when a preset lowers it", func() {
-		server, preset, _ := serverOnPreset("4Gi")
+	It("keeps the applied write-ahead log size when the settings lower it", func() {
+		server, settings, _ := serverOnSettings("4Gi")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000012")
 
@@ -2390,11 +2418,11 @@ var _ = Describe("DatabaseServer controller", func() {
 			g.Expect(cluster.Spec.WalStorage.Size).To(Equal("4Gi"))
 		}, timeout, interval).Should(Succeed())
 
-		updatePreset(preset, func(p *v1.DatabaseServerPreset) {
-			p.Spec.Server.WALStorageSize = new(resource.MustParse("1Gi"))
+		updateSettings(settings, func(s *providersv1.CloudNativePGSettings) {
+			s.Spec.WALStorageSize = new(resource.MustParse("1Gi"))
 		})
 
-		expectShrinkWarning(server, "walStorageSize")
+		expectShrinkWarning(server, "walStorageSize of the settings")
 		expectOneEventPerRequest(
 			server, clusterKey, eventReasonStorageShrinkIgnored, components.RequestedWALStorageSizeAnnotation, "1Gi",
 		)
@@ -2404,7 +2432,7 @@ var _ = Describe("DatabaseServer controller", func() {
 			g.Expect(k8sClient.Get(ctx, clusterKey, &cluster)).To(Succeed())
 			g.Expect(cluster.Spec.WalStorage).NotTo(BeNil())
 			g.Expect(cluster.Spec.WalStorage.Size).To(Equal("4Gi"))
-			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal(presetStorageSize))
+			g.Expect(cluster.Spec.StorageConfiguration.Size).To(Equal(settingsStorageSize))
 		}, 2*time.Second, interval).Should(Succeed())
 
 		ready := conditionOf(server, v1.ConditionReady)
@@ -2413,10 +2441,10 @@ var _ = Describe("DatabaseServer controller", func() {
 	})
 
 	// CloudNativePG refuses a cluster that gives up its write-ahead log volume,
-	// with "walStorage cannot be disabled once configured". A preset that
-	// clears the field must therefore not reach it.
-	It("keeps the write-ahead log volume a preset tries to remove", func() {
-		server, preset, _ := serverOnPreset("4Gi")
+	// with "walStorage cannot be disabled once configured". Settings that
+	// clear the field must therefore not reach it.
+	It("keeps the write-ahead log volume that the settings try to remove", func() {
+		server, settings, _ := serverOnSettings("4Gi")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000015")
 
@@ -2428,8 +2456,8 @@ var _ = Describe("DatabaseServer controller", func() {
 			g.Expect(cluster.Spec.WalStorage.Size).To(Equal("4Gi"))
 		}, timeout, interval).Should(Succeed())
 
-		updatePreset(preset, func(p *v1.DatabaseServerPreset) {
-			p.Spec.Server.WALStorageSize = nil
+		updateSettings(settings, func(s *providersv1.CloudNativePGSettings) {
+			s.Spec.WALStorageSize = nil
 		})
 
 		Eventually(func(g Gomega) {
@@ -2453,8 +2481,8 @@ var _ = Describe("DatabaseServer controller", func() {
 		}, 2*time.Second, interval).Should(Succeed())
 	})
 
-	It("runs the major that the release names, with the shape of the preset", func() {
-		server, _, _ := serverOnPreset("")
+	It("runs the major that the release names, with the shape of the settings", func() {
+		server, _, _ := serverOnSettings("")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000018")
 
@@ -2477,7 +2505,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// The data directory does not exist yet, so nothing refuses the change and
 	// the applied cluster shows which layer won.
 	It("runs its own version over the one the release names", func() {
-		server, _, _ := serverOnPreset("")
+		server, _, _ := serverOnSettings("")
 
 		setVersion(server, "18")
 
@@ -2490,7 +2518,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	})
 
 	It("reports InvalidReference for a dangling releaseRef", func() {
-		server, _, release := serverOnPreset("")
+		server, _, release := serverOnSettings("")
 		Expect(k8sClient.Delete(ctx, release)).To(Succeed())
 
 		Eventually(func(g Gomega) {
@@ -2506,7 +2534,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// the major the data directory runs is on the CloudNativePG cluster rather
 	// than on the spec.
 	It("refuses a major version change and keeps the image the server runs", func() {
-		server, _, release := serverOnPreset("")
+		server, _, release := serverOnSettings("")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000014")
 
@@ -2553,7 +2581,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	// reader who runs kubectl describe sees the refusal rather than a page of
 	// copies of it.
 	It("records the version refusal once while it stands", func() {
-		server, _, release := serverOnPreset("")
+		server, _, release := serverOnSettings("")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000017")
 
@@ -2693,7 +2721,7 @@ var _ = Describe("DatabaseServer controller", func() {
 		}, 2*time.Second, interval).Should(Succeed())
 
 		// The volumes of the occupant are not this server's to report.
-		Expect(reconciledServer(server).Status.Volumes).To(BeEmpty())
+		Expect(providerState(reconciledServer(server)).Volumes).To(BeEmpty())
 
 		// Each of the three reads records an event of its own when it takes a
 		// value off the occupant, so the events say whether anything of that
@@ -2750,7 +2778,7 @@ var _ = Describe("DatabaseServer controller", func() {
 	})
 
 	It("reports InvalidReference for a bucket that does not exist", func() {
-		server := serverInNamespace(&v1.DatabaseServerArchiveSpec{
+		server := serverInNamespace(&components.Archive{
 			ObjectStorageRef:    "no-such-bucket",
 			RetentionPeriodDays: 30,
 		})
@@ -2815,9 +2843,11 @@ var _ = Describe("DatabaseServer controller", func() {
 		server := &v1.DatabaseServer{
 			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
 			Spec: v1.DatabaseServerSpec{
+				Class:                components.ShippedClass,
 				Version:              "17",
+				Size:                 serverSize(),
 				Instances:            new(int32(1)),
-				StorageSize:          new(resource.MustParse("1Gi")),
+				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 				DatabaseServerConfig: "camunda",
 				Suspend:              true,
 			},
@@ -2847,25 +2877,24 @@ var _ = Describe("DatabaseServer controller", func() {
 	// there must leave the server running rather than fail every reconcile
 	// against a kind the API server does not know.
 	It("stays ready with scraping enabled on a cluster without the PodMonitor kind", func() {
-		server := serverInNamespace(nil)
+		server, settings, _ := serverOnSettings("")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000004")
 
 		expectConditionReason(server, v1.ConditionMonitoringReady, metav1.ConditionTrue, "Disabled")
 
-		Eventually(func(g Gomega) {
-			var latest v1.DatabaseServer
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			latest.Spec.Monitoring = &v1.DatabaseServerMonitoringSpec{
+		updateSettings(settings, func(s *providersv1.CloudNativePGSettings) {
+			s.Spec.Monitoring = &providersv1.CloudNativePGMonitoring{
 				PodMonitor: &v1.PodMonitorSpec{Enabled: true},
 			}
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+		})
 
+		// Only a reconcile that read the settings moves the reason off
+		// Disabled.
 		Eventually(func(g Gomega) {
-			var latest v1.DatabaseServer
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
+			monitoring := conditionOf(server, v1.ConditionMonitoringReady)
+			g.Expect(monitoring).NotTo(BeNil())
+			g.Expect(monitoring.Reason).NotTo(Equal("Disabled"))
 		}, timeout, interval).Should(Succeed())
 
 		expectCondition(server, v1.ConditionMonitoringReady, metav1.ConditionTrue)

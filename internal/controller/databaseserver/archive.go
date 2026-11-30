@@ -28,63 +28,52 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 )
 
-// archiveMoved reports whether the archive the server writes now is not the
-// one it wrote before.
-//
-// The location decides it. A record written before the location was recorded
-// is placed by the bucket contract that named it, which is all such a record
-// carries: the same contract reads as the same archive, and another one as a
-// move. A server that has written no archive has not moved.
-func archiveMoved(server *v1.DatabaseServer, ref, location string) bool {
-	previousRef, previousLocation := previousArchive(server)
+// archiveMoved reports whether the archive the server writes now, at
+// location, is not the one it wrote before. The location decides it. A server
+// that has written no archive has not moved, and an empty location, of a
+// bucket that does not resolve, is no move either.
+func archiveMoved(server *components.Server, location string) bool {
+	previous := previousLocation(server)
 
-	switch {
-	case previousRef == "" && previousLocation == "":
-		return false
-	case previousLocation == "":
-		return ref != "" && previousRef != ref
-	default:
-		return location != "" && previousLocation != location
-	}
+	return previous != "" && location != "" && previous != location
 }
 
-// previousArchive returns the bucket contract and the location of the archive
-// the server wrote before this reconcile: the ones an unspent boundary marks,
-// the ones the open record names, or the ones of the last record it wrote.
-func previousArchive(server *v1.DatabaseServer) (ref, location string) {
-	status := server.Status.Archive
+// previousLocation returns the location of the archive the server wrote
+// before this reconcile: the one an unspent boundary marks, the one the open
+// record names, or the one of the last record it wrote.
+func previousLocation(server *components.Server) string {
+	status := server.Archive
 	if status == nil {
-		return "", ""
+		return ""
 	}
 	if status.Boundary != nil {
-		return status.Boundary.ObjectStorageRef, status.Boundary.Location
+		return status.Boundary.Location
 	}
 	if open := openArchiveRecord(server); open != nil {
-		return open.ObjectStorageRef, open.Location
+		return open.Location
 	}
 	if last := len(status.History) - 1; last >= 0 {
-		return status.History[last].ObjectStorageRef, status.History[last].Location
+		return status.History[last].Location
 	}
 
-	return "", ""
+	return ""
 }
 
 // openArchiveRecord returns the archive the server writes now, or nil when it
 // writes none. At most one record is open: closeArchiveRecords closes every
 // one of them, and reconcileArchiveHistory closes the open record before it
 // appends.
-func openArchiveRecord(server *v1.DatabaseServer) *v1.ArchiveRecord {
-	if server.Status.Archive == nil {
+func openArchiveRecord(server *components.Server) *components.ArchiveRecord {
+	if server.Archive == nil {
 		return nil
 	}
 
-	for i := range server.Status.Archive.History {
-		if server.Status.Archive.History[i].To == nil {
-			return &server.Status.Archive.History[i]
+	for i := range server.Archive.History {
+		if server.Archive.History[i].To == nil {
+			return &server.Archive.History[i]
 		}
 	}
 
@@ -99,9 +88,9 @@ func openArchiveRecord(server *v1.DatabaseServer) *v1.ArchiveRecord {
 // the server closed before, and a move it recorded on an earlier reconcile.
 // The second is what covers a server with no interval open, which is where an
 // archive that was disabled and re-enabled elsewhere leaves it.
-func archiveBoundary(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *metav1.Time {
+func archiveBoundary(server *components.Server, values components.Resolved) *metav1.Time {
 	closed := closedArchiveEnd(server)
-	if merged.Archive == nil {
+	if values.Archive == nil {
 		return closed
 	}
 
@@ -116,14 +105,14 @@ func archiveBoundary(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *m
 // closed, or nil when the server has never closed one for it. A closed
 // interval means the server stopped archiving and started again, so everything
 // the new archive holds comes after that point.
-func closedArchiveEnd(server *v1.DatabaseServer) *metav1.Time {
-	if server.Status.Archive == nil {
+func closedArchiveEnd(server *components.Server) *metav1.Time {
+	if server.Archive == nil {
 		return nil
 	}
 
 	var end *metav1.Time
-	for i := range server.Status.Archive.History {
-		record := &server.Status.Archive.History[i]
+	for i := range server.Archive.History {
+		record := &server.Archive.History[i]
 		if record.ServerName != components.ClusterName(server) || record.To == nil {
 			continue
 		}
@@ -137,12 +126,12 @@ func closedArchiveEnd(server *v1.DatabaseServer) *metav1.Time {
 
 // archiveBoundaryOf returns the move of the archive that no record holds yet,
 // or nil when the server has none.
-func archiveBoundaryOf(server *v1.DatabaseServer) *v1.ArchiveBoundary {
-	if server.Status.Archive == nil {
+func archiveBoundaryOf(server *components.Server) *components.ArchiveBoundary {
+	if server.Archive == nil {
 		return nil
 	}
 
-	return server.Status.Archive.Boundary
+	return server.Archive.Boundary
 }
 
 // laterTime returns the later of a and b, or the one that is set when the
@@ -173,11 +162,11 @@ func laterTime(a, b *metav1.Time) *metav1.Time {
 // for no archive takes no base backups, so it reads none.
 func (r *DatabaseServerReconciler) archiveStart(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *components.Server,
+	values components.Resolved,
 	after *metav1.Time,
 ) (*metav1.Time, error) {
-	if merged.Archive == nil {
+	if values.Archive == nil {
 		return nil, nil
 	}
 
@@ -234,7 +223,7 @@ func (r *DatabaseServerReconciler) archiveStart(
 // when it reports on none.
 func reportedArchiveOutage(
 	outage *components.ArchiveOutage,
-	merged v1.DatabaseServerSpec,
+	values components.Resolved,
 ) *components.ArchiveOutage {
 	// An unconfirmed outage is none of them. CloudNativePG raises its condition
 	// on one failed upload, and the plugin uploads the segment again, so a
@@ -247,18 +236,18 @@ func reportedArchiveOutage(
 	// that asks for no archive is the same case: the cluster carries no archive
 	// plugin, and what stands on the condition is what the server archived
 	// before.
-	if outage == nil || !outage.Confirmed || merged.Suspend || !components.Archiving(merged) {
+	if outage == nil || !outage.Confirmed || values.Suspend || !components.Archiving(values) {
 		return nil
 	}
 
 	return outage
 }
 
-// advanceArchiveFloor raises status.archive.reachableFrom to the point the
+// advanceArchiveFloor raises status.provider.archive.reachableFrom to the point the
 // retention period prunes the bucket to at now, truncated to the minute. A
 // server that writes no archive prunes nothing, so its floor stands still.
-func advanceArchiveFloor(server *v1.DatabaseServer, merged v1.DatabaseServerSpec, now metav1.Time) {
-	if merged.Archive == nil {
+func advanceArchiveFloor(server *components.Server, values components.Resolved, now metav1.Time) {
+	if values.Archive == nil {
 		return
 	}
 
@@ -267,24 +256,24 @@ func advanceArchiveFloor(server *v1.DatabaseServer, merged v1.DatabaseServerSpec
 	// reconcile. A server whose reconcile takes a second then never stops.
 	// outOfReach checks the retention period itself, so the floor only has to
 	// hold what a shorter period pruned to.
-	pruned := now.Add(-time.Duration(merged.Archive.RetentionPeriodDays) * day)
+	pruned := now.Add(-time.Duration(values.Archive.RetentionPeriodDays) * day)
 	floor := metav1.NewTime(pruned.Truncate(time.Minute))
-	if server.Status.Archive == nil {
-		server.Status.Archive = &v1.DatabaseServerArchiveStatus{}
+	if server.Archive == nil {
+		server.Archive = &components.ArchiveState{}
 	}
 
 	// The plugin prunes by the retention period that is in force when it runs,
 	// and what it removes is gone. A raised period therefore lowers nothing.
 	// The floor stays at the highest point any past period pruned to, and the
 	// window widens to the new period only as the archive writes past it.
-	if reached := server.Status.Archive.ReachableFrom; reached != nil && !floor.After(reached.Time) {
+	if reached := server.Archive.ReachableFrom; reached != nil && !floor.After(reached.Time) {
 		return
 	}
 
-	server.Status.Archive.ReachableFrom = &floor
+	server.Archive.ReachableFrom = &floor
 }
 
-// reconcileArchiveHistory keeps status.archive.history in step with the spec.
+// reconcileArchiveHistory keeps status.provider.archive.history in step with the spec.
 //
 // While the server archives, the interval of the current archive opens once
 // the archive component reports ready. A recovery reaches only a point inside
@@ -301,7 +290,7 @@ func advanceArchiveFloor(server *v1.DatabaseServer, merged v1.DatabaseServerSpec
 // A spec that moves the archive to another location closes the open record the
 // same way, at the moment the archive arrives there. Each record therefore
 // names one location, and a restore of that interval knows where to read it.
-// With no record open, the move is recorded as status.archive.boundary
+// With no record open, the move is recorded as status.provider.archive.boundary
 // instead, and the next record opens after it.
 //
 // applied says that the ObjectStore of the new location reached the API
@@ -312,12 +301,10 @@ func advanceArchiveFloor(server *v1.DatabaseServer, merged v1.DatabaseServerSpec
 // applies it.
 //
 // A recovery closes the record of the cluster it replaces itself, at the
-// moment the contract moves. What is left here is the record of an archive
-// that another cluster of this server wrote and never closed, which only an
-// operator of an older version can leave behind.
+// moment the contract moves.
 func reconcileArchiveHistory(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *components.Server,
+	values components.Resolved,
 	archiveComp *component.Component,
 	archiveStart *metav1.Time,
 	location string,
@@ -325,27 +312,12 @@ func reconcileArchiveHistory(
 	applied bool,
 	now metav1.Time,
 ) {
-	if merged.Archive == nil {
+	if values.Archive == nil {
 		closeArchiveRecords(server, now)
 		return
 	}
 
 	open := openArchiveRecord(server)
-	if open != nil {
-		// A record from before these fields existed names neither the bucket
-		// nor the location. Nothing else can place it, so it takes what the
-		// server writes to now.
-		if open.ObjectStorageRef == "" {
-			open.ObjectStorageRef = merged.Archive.ObjectStorageRef
-		}
-		// The location is adopted only into a record of the contract the
-		// server writes through now. A record of another contract moved since,
-		// and labelling it with the current location would call the archive it
-		// holds the one the server writes.
-		if open.Location == "" && open.ObjectStorageRef == merged.Archive.ObjectStorageRef {
-			open.Location = location
-		}
-	}
 
 	if moved {
 		if !applied {
@@ -361,7 +333,7 @@ func reconcileArchiveHistory(
 		if open != nil {
 			open.To = &now
 		}
-		markArchiveBoundary(server, now, location, merged.Archive.ObjectStorageRef)
+		markArchiveBoundary(server, now, location, values.Archive.ObjectStorageRef)
 
 		return
 	}
@@ -379,31 +351,31 @@ func reconcileArchiveHistory(
 		open.To = archiveStart
 	}
 
-	if server.Status.Archive == nil {
-		server.Status.Archive = &v1.DatabaseServerArchiveStatus{}
+	if server.Archive == nil {
+		server.Archive = &components.ArchiveState{}
 	}
 	// The record holds the move from here on, so the boundary is spent.
-	server.Status.Archive.Boundary = nil
-	server.Status.Archive.History = append(server.Status.Archive.History, v1.ArchiveRecord{
+	server.Archive.Boundary = nil
+	server.Archive.History = append(server.Archive.History, components.ArchiveRecord{
 		ServerName:       components.ClusterName(server),
-		ObjectStorageRef: merged.Archive.ObjectStorageRef,
+		ObjectStorageRef: values.Archive.ObjectStorageRef,
 		Location:         location,
 		From:             *archiveStart,
 	})
 }
 
 // closeArchiveRecords ends the interval of every archive the server still has
-// open. Only the drop of spec.archive calls it. The server then writes no
+// open. Only the drop of spec.pitr calls it. The server then writes no
 // archive at all, so every open interval is over, including one that another
 // cluster of this server left open.
-func closeArchiveRecords(server *v1.DatabaseServer, at metav1.Time) {
-	if server.Status.Archive == nil {
+func closeArchiveRecords(server *components.Server, at metav1.Time) {
+	if server.Archive == nil {
 		return
 	}
 
-	for i := range server.Status.Archive.History {
-		if server.Status.Archive.History[i].To == nil {
-			server.Status.Archive.History[i].To = &at
+	for i := range server.Archive.History {
+		if server.Archive.History[i].To == nil {
+			server.Archive.History[i].To = &at
 		}
 	}
 }
@@ -414,27 +386,27 @@ func closeArchiveRecords(server *v1.DatabaseServer, at metav1.Time) {
 // record must never stand beside an ArchiveReady that still reports the
 // archive it closed. The write replaces the whole condition list, so it must
 // run only while no other writer sets a condition of a DatabaseServer.
-func (r *DatabaseServerReconciler) recordArchiveMove(ctx context.Context, read, server *v1.DatabaseServer) error {
+func (r *DatabaseServerReconciler) recordArchiveMove(ctx context.Context, read, server *components.Server) error {
 	boundary := archiveBoundaryOf(server)
 	if boundary == nil || equality.Semantic.DeepEqual(archiveBoundaryOf(read), boundary) {
 		return nil
 	}
 
 	before := server.DeepCopy()
-	before.Status.Archive = read.Status.Archive.DeepCopy()
+	before.Archive = read.Archive.DeepCopy()
 	before.Status.Conditions = read.Status.Conditions
 
-	return ownerstatus.Record(ctx, r.Client, r.APIReader, before, server)
+	return r.recordStatus(ctx, before, server)
 }
 
 // markArchiveBoundary records that the archive of the server moved to location
 // at now, with no interval open to hold the move.
-func markArchiveBoundary(server *v1.DatabaseServer, now metav1.Time, location, bucket string) {
-	if server.Status.Archive == nil {
-		server.Status.Archive = &v1.DatabaseServerArchiveStatus{}
+func markArchiveBoundary(server *components.Server, now metav1.Time, location, bucket string) {
+	if server.Archive == nil {
+		server.Archive = &components.ArchiveState{}
 	}
 
-	server.Status.Archive.Boundary = &v1.ArchiveBoundary{
+	server.Archive.Boundary = &components.ArchiveBoundary{
 		At:               now,
 		Location:         location,
 		ObjectStorageRef: bucket,
@@ -449,13 +421,13 @@ func markArchiveBoundary(server *v1.DatabaseServer, now metav1.Time, location, b
 // The mark states what the archive the server writes now is missing, and it is
 // never history. A record that was closed while the uploads were failing loses
 // it here, whichever of the closers ended it.
-func markArchiveOutage(server *v1.DatabaseServer, outage *components.ArchiveOutage) {
-	if server.Status.Archive == nil {
+func markArchiveOutage(server *components.Server, outage *components.ArchiveOutage) {
+	if server.Archive == nil {
 		return
 	}
 
-	for i := range server.Status.Archive.History {
-		record := &server.Status.Archive.History[i]
+	for i := range server.Archive.History {
+		record := &server.Archive.History[i]
 		if record.To != nil {
 			record.UnverifiedFrom = nil
 		}
@@ -480,7 +452,7 @@ func markArchiveOutage(server *v1.DatabaseServer, outage *components.ArchiveOuta
 // same outage, and ocf reports that as Blocked, which reads the same as the
 // wait for the first base backup. This names what CloudNativePG reports and
 // what the archive still holds.
-func stageArchiveOutage(server *v1.DatabaseServer, outage *components.ArchiveOutage) {
+func stageArchiveOutage(server *components.Server, outage *components.ArchiveOutage) {
 	if outage == nil {
 		return
 	}
@@ -496,10 +468,10 @@ func stageArchiveOutage(server *v1.DatabaseServer, outage *components.ArchiveOut
 // zero when it has none to wait out.
 func pendingArchiveOutageWait(
 	outage *components.ArchiveOutage,
-	merged v1.DatabaseServerSpec,
+	values components.Resolved,
 	now time.Time,
 ) time.Duration {
-	if outage == nil || outage.Confirmed || merged.Suspend || !components.Archiving(merged) {
+	if outage == nil || outage.Confirmed || values.Suspend || !components.Archiving(values) {
 		return 0
 	}
 
@@ -514,13 +486,13 @@ func pendingArchiveOutageWait(
 // the cluster it replaces, and the cluster it built can already have opened one
 // of its own by then: its first base backup completes whenever CloudNativePG
 // takes it, before or after the contract moves.
-func closeArchiveRecord(server *v1.DatabaseServer, serverName string, at metav1.Time) {
-	if server.Status.Archive == nil {
+func closeArchiveRecord(server *components.Server, serverName string, at metav1.Time) {
+	if server.Archive == nil {
 		return
 	}
 
-	for i := range server.Status.Archive.History {
-		record := &server.Status.Archive.History[i]
+	for i := range server.Archive.History {
+		record := &server.Archive.History[i]
 		if record.ServerName == serverName && record.To == nil {
 			record.To = &at
 		}

@@ -24,7 +24,6 @@ import (
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -42,9 +41,6 @@ import (
 // spec writes the DatabaseConfig and the Ready conditions itself.
 var _ = Describe("Built-in PostgreSQL requests", func() {
 	It("goes to OutputsReady with the contract, then to Ready with the server and the database", func() {
-		preset := createDatabaseServerPreset(&v1.DatabaseServerArchiveSpec{
-			ObjectStorageRef: "fleet-backups", RetentionPeriodDays: 7,
-		})
 		release := &v1.CamundaRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "release-" + utilrand.String(6)},
 			Spec: v1.CamundaReleaseSpec{
@@ -56,7 +52,8 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		claim := "pg-" + utilrand.String(6)
 		request := newPostgresRequest(
 			claim,
-			`{"preset":"`+preset.Name+`","releaseRef":"`+release.Name+`","overrides":{"instances":2}}`,
+			`{"class":"cloudnative-pg","releaseRef":"`+release.Name+`","storageSize":"10Gi","retentionDays":7,`+
+				`"size":{"resources":{"requests":{"cpu":"1"}}},"overrides":{"instances":2}}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
 			func(r *pluginsv1alpha1.PluginRequest) {
 				r.Spec.Inputs = map[string]string{
@@ -73,19 +70,19 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 			live := liveRequest(g, request)
 			g.Expect(ownedObject(g, &server, name, live)).To(BeTrue())
 			g.Expect(ownedObject(g, &v1.Database{}, claim, live)).To(BeTrue())
-			g.Expect(server.Spec.Archive).To(Equal(&v1.DatabaseServerArchiveSpec{
-				ObjectStorageRef: "orders-backup", RetentionPeriodDays: 7, BaseBackupSchedule: "0 0 2 * * *",
-			}))
+			g.Expect(server.Spec.PITR).To(Equal(&v1.DatabaseServerPITR{RetentionDays: 7}))
+			g.Expect(server.Spec.BackupStorage).
+				To(Equal(&v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"}))
 		}, timeout, interval).Should(Succeed())
 		Expect(
 			server.Labels,
 		).To(HaveKeyWithValue(pluginsv1alpha1.LabelRegistration, pluginstartup.RegistrationDatabaseServer))
 		Expect(server.Labels).To(HaveKeyWithValue(pluginsv1alpha1.LabelRequest, request.Name))
-		Expect(server.Spec.ServiceAccount.Annotations).
+		Expect(server.Spec.Identity.ServiceAccountAnnotations).
 			To(HaveKeyWithValue("eks.amazonaws.com/role-arn", "arn:aws:iam::1:role/pg"))
-		Expect(servercomponents.ValidateMerged(
-			servercomponents.MergeSpec(server.Spec, &preset.Spec, &release.Spec),
-		)).To(Succeed())
+		// The API server accepted the server, and the class cloudnative-pg
+		// serves it.
+		Expect(servercomponents.Resolve(&server, nil, &release.Spec)).Error().NotTo(HaveOccurred())
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionFalse, "Blocked")
 
 		createContract(newDatabaseConfig(claim))
@@ -107,43 +104,11 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		Expect(live.Status.PodSelector.MatchLabels).To(Equal(map[string]string{"camunda.io/database-server": name}))
 	})
 
-	It("builds the server again when the preset that the request names changes", func() {
-		preset := createDatabaseServerPreset(&v1.DatabaseServerArchiveSpec{
-			ObjectStorageRef: "fleet-backups", RetentionPeriodDays: 7,
-		})
-		claim := "pg-" + utilrand.String(6)
-		newPostgresRequest(
-			claim,
-			`{"preset":"`+preset.Name+`","releaseRef":"camunda"}`,
-			pluginsv1alpha1.DeletionPolicyDelete,
-			func(r *pluginsv1alpha1.PluginRequest) {
-				r.Spec.Inputs = map[string]string{pluginstartup.OutputObjectStorageConfig: "orders-backup"}
-			},
-		)
-		name := claim + "-pg"
-		Eventually(func(g Gomega) {
-			g.Expect(serverRetentionDays(g, name)).To(Equal(int32(7)))
-		}, timeout, interval).Should(Succeed())
-
-		Eventually(func() error {
-			var fresh v1.DatabaseServerPreset
-			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &fresh); err != nil {
-				return err
-			}
-			fresh.Spec.Server.Archive.RetentionPeriodDays = 14
-			return k8sClient.Update(ctx, &fresh)
-		}, timeout, interval).Should(Succeed())
-
-		Eventually(func(g Gomega) {
-			g.Expect(serverRetentionDays(g, name)).To(Equal(int32(14)))
-		}, timeout, interval).Should(Succeed())
-	})
-
 	It("keeps a larger storage size and warns about the smaller one", func() {
 		claim := "pg-" + utilrand.String(6)
 		request := newPostgresRequest(
 			claim,
-			`{"preset":"small","releaseRef":"camunda","overrides":{"storageSize":"20Gi"}}`,
+			`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi","overrides":{"storageSize":"20Gi"}}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
 		)
 		name := claim + "-pg"
@@ -157,7 +122,9 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 				return err
 			}
 			fresh.Spec.Parameters = &apiextensionsv1.JSON{
-				Raw: []byte(`{"preset":"small","releaseRef":"camunda","overrides":{"storageSize":"10Gi"}}`),
+				Raw: []byte(
+					`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi","overrides":{"storageSize":"10Gi"}}`,
+				),
 			}
 			return k8sClient.Update(ctx, &fresh)
 		}, timeout, interval).Should(Succeed())
@@ -182,7 +149,7 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		claim := "pg-" + utilrand.String(6)
 		request := newPostgresRequest(
 			claim,
-			`{"preset":"small","releaseRef":"camunda"}`,
+			`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi"}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
 		)
 		server := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: claim + "-pg", Namespace: "default"}}
@@ -218,7 +185,7 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		claim := "pg-" + utilrand.String(6)
 		request := newPostgresRequest(
 			claim,
-			`{"preset":"small","releaseRef":"camunda"}`,
+			`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi"}`,
 			pluginsv1alpha1.DeletionPolicyOrphan,
 		)
 		objects := []client.Object{
@@ -268,21 +235,6 @@ func newPostgresRequest(
 	return newRequest(pluginstartup.RegistrationDatabaseServer, params, policy, append(edits, claimEdit)...)
 }
 
-// createDatabaseServerPreset creates a DatabaseServerPreset with a unique
-// name, a storage size, and archive.
-func createDatabaseServerPreset(archive *v1.DatabaseServerArchiveSpec) *v1.DatabaseServerPreset {
-	GinkgoHelper()
-	preset := &v1.DatabaseServerPreset{
-		ObjectMeta: metav1.ObjectMeta{Name: "preset-" + utilrand.String(6)},
-		Spec: v1.DatabaseServerPresetSpec{Server: v1.DatabaseServerSpec{
-			StorageSize: new(resource.MustParse("10Gi")),
-			Archive:     archive,
-		}},
-	}
-	createContract(preset)
-	return preset
-}
-
 // setBackingReady writes Ready=True on obj of name in default at its current
 // generation. Its controller does not run in this suite.
 func setBackingReady(obj conditions.Owner, name string) {
@@ -303,24 +255,10 @@ func setBackingReady(obj conditions.Owner, name string) {
 	}, timeout, interval).Should(Succeed())
 }
 
-// serverStorageSize returns spec.storageSize of the DatabaseServer name in
-// default, or "" when it is unset.
+// serverStorageSize returns spec.storage.size of the DatabaseServer name in
+// default.
 func serverStorageSize(g Gomega, name string) string {
 	var server v1.DatabaseServer
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: name, Namespace: "default"}, &server)).To(Succeed())
-	if server.Spec.StorageSize == nil {
-		return ""
-	}
-	return server.Spec.StorageSize.String()
-}
-
-// serverRetentionDays returns the archive retention of the DatabaseServer
-// name in default, or 0 when it has no archive.
-func serverRetentionDays(g Gomega, name string) int32 {
-	var server v1.DatabaseServer
-	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: name, Namespace: "default"}, &server)).To(Succeed())
-	if server.Spec.Archive == nil {
-		return 0
-	}
-	return server.Spec.Archive.RetentionPeriodDays
+	return server.Spec.Storage.Size.String()
 }

@@ -892,18 +892,20 @@ func itRunsAPointInTimeRestoreThroughTheDatabaseServer(cluster *v1.CamundaCluste
 		// reconcile, so a look right after the move can miss it.
 		By("reading what the server recorded about the recovery")
 		Eventually(func(g Gomega) {
-			var current v1.DatabaseServer
-			g.Expect(utils.Get(dsResource, server, cluster.Namespace, &current)).To(Succeed())
-			g.Expect(current.Status.Cluster).To(Equal(server + "-r1"))
-			g.Expect(current.Status.Recovery).NotTo(BeNil())
-			g.Expect(current.Status.Recovery.RequestID).To(Equal(requestID))
-			g.Expect(current.Status.Recovery.PreviousCluster).To(Equal(server))
-			g.Expect(current.Status.Recovery.Result).To(Equal(v1.RecoveryResultCompleted))
-			g.Expect(current.Status.SystemIdentifier).To(
+			var read v1.DatabaseServer
+			g.Expect(utils.Get(dsResource, server, cluster.Namespace, &read)).To(Succeed())
+			current := serverState(g, &read)
+			g.Expect(read.Status.Recovery).NotTo(BeNil())
+			g.Expect(current.Cluster).To(Equal(server + "-r1"))
+			g.Expect(current.Recovery).NotTo(BeNil())
+			g.Expect(current.Recovery.RequestID).To(Equal(requestID))
+			g.Expect(current.Recovery.PreviousCluster).To(Equal(server))
+			g.Expect(current.Recovery.Result).To(Equal(v1.RecoveryResultCompleted))
+			g.Expect(current.SystemIdentifier).To(
 				Equal(pinnedIdentifier), "the recovered instance reports another identity",
 			)
-			g.Expect(current.Status.Archive.History).NotTo(BeEmpty())
-			g.Expect(current.Status.Archive.History[0].To).NotTo(
+			g.Expect(current.Archive.History).NotTo(BeEmpty())
+			g.Expect(current.Archive.History[0].To).NotTo(
 				BeNil(), "the archive of the superseded cluster is still open",
 			)
 		}, 2*time.Minute, 5*time.Second).Should(Succeed())
@@ -950,11 +952,12 @@ func itRunsAPointInTimeRestoreThroughTheDatabaseServer(cluster *v1.CamundaCluste
 		Eventually(func(g Gomega) {
 			expectReady(g, dsResource, server, cluster.Namespace, v1.ReasonHealthy)
 
-			var current v1.DatabaseServer
-			g.Expect(utils.Get(dsResource, server, cluster.Namespace, &current)).To(Succeed())
-			g.Expect(current.Status.Archive.History).To(HaveLen(2))
-			g.Expect(current.Status.Archive.History[1].ServerName).To(Equal(server + "-r1"))
-			g.Expect(current.Status.Archive.History[1].To).To(BeNil())
+			var read v1.DatabaseServer
+			g.Expect(utils.Get(dsResource, server, cluster.Namespace, &read)).To(Succeed())
+			current := serverState(g, &read)
+			g.Expect(current.Archive.History).To(HaveLen(2))
+			g.Expect(current.Archive.History[1].ServerName).To(Equal(server + "-r1"))
+			g.Expect(current.Archive.History[1].To).To(BeNil())
 		}, dsReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("running the recovered instance under the ServiceAccount the server had before")

@@ -74,13 +74,14 @@ var imageVariables = map[string][]images.Image{
 	"CAMUNDA_CONSOLE_VERSION":     {images.Console},
 	"CAMUNDA_WEB_MODELER_VERSION": {images.WebModelerRestapi, images.WebModelerWebsockets},
 	"KEYCLOAK_VERSION":            {images.Keycloak},
-	"POSTGRES_VERSION":            {images.Postgres},
 }
 
 // versionOnly maps a variable to the table name of a version whose image
-// pkg/images does not resolve. ECK picks the Elasticsearch image.
+// pkg/images does not resolve. ECK picks the Elasticsearch image, and the
+// settings of a database server class pick the PostgreSQL image.
 var versionOnly = map[string]string{
 	"ELASTICSEARCH_VERSION": "elasticsearch",
+	"POSTGRES_VERSION":      "postgres",
 }
 
 // skipped is every variable that the table does not hold: the releases of the

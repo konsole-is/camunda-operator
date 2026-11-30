@@ -25,6 +25,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 )
 
 // A recovery that has to be given up needs a cluster to give the server back
@@ -35,17 +36,15 @@ import (
 func TestAbandonRecoveryNeedsSomewhereToGoBack(t *testing.T) {
 	t.Parallel()
 
-	server := &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"},
-		Status: v1.DatabaseServerStatus{
-			Cluster: "camunda-r1",
-			Recovery: &v1.DatabaseServerRecoveryStatus{
-				RequestID:   "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
-				Contract:    "camunda",
-				RequestedBy: "camunda-ns/pitr-1",
-				TargetTime:  "2026-08-20T14:30:00Z",
-				Cluster:     "camunda-r1",
-			},
+	server := &components.Server{
+		DatabaseServer: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"}},
+		Cluster:        "camunda-r1",
+		Recovery: &components.Recovery{
+			RequestID:   "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
+			Contract:    "camunda",
+			RequestedBy: "camunda-ns/pitr-1",
+			TargetTime:  "2026-08-20T14:30:00Z",
+			Cluster:     "camunda-r1",
 		},
 	}
 	contract := &v1.DatabaseServerConfig{
@@ -56,7 +55,7 @@ func TestAbandonRecoveryNeedsSomewhereToGoBack(t *testing.T) {
 		context.Background(),
 		server,
 		contract,
-		recordedRequest(server.Status.Recovery),
+		recordedRequest(server.Recovery),
 		"camunda-ns/camunda-r1 was removed",
 	)
 
@@ -65,6 +64,6 @@ func TestAbandonRecoveryNeedsSomewhereToGoBack(t *testing.T) {
 
 	// The server stays where it was, so nothing after this reads the cluster
 	// it abandons as the one to keep.
-	assert.Equal(t, "camunda-r1", server.Status.Cluster)
-	assert.Nil(t, server.Status.Recovery.CompletedAt)
+	assert.Equal(t, "camunda-r1", server.Cluster)
+	assert.Nil(t, server.Recovery.CompletedAt)
 }

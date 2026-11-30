@@ -76,10 +76,10 @@ var ErrArchiveInAnotherLocation = errors.New(
 // a recovery in between counts those too, which skips a number and takes
 // nothing away. The one name the count can land on that is already taken is
 // the cluster that runs now, and the next number is used instead.
-func RecoveryClusterName(server *v1.DatabaseServer) string {
+func RecoveryClusterName(server *Server) string {
 	archives := 0
-	if server.Status.Archive != nil {
-		archives = len(server.Status.Archive.History)
+	if server.Archive != nil {
+		archives = len(server.Archive.History)
 	}
 
 	name := recoveryName(server.Name, archives)
@@ -119,23 +119,15 @@ func recoveryName(server string, n int) string {
 // given one ObjectStore, and that one describes location. The comparison is on
 // the location rather than on the name, because an ObjectStorageConfig can be
 // edited in place, and removed and created again, without its name changing.
-// A record that names no location was written before the field existed and is
-// taken as the current one.
-//
-// A record written before the location was recorded carries only the contract
-// that named it. It is the archive the server writes now when that contract is
-// the one it writes through, and it is unplaceable when it is not: the
-// contract has moved since, and nothing says where its objects went.
 //
 // The error wraps ErrNoArchiveHolds when no interval holds target, and
-// ErrArchiveInAnotherLocation when one holds it somewhere else, or somewhere
-// that cannot be placed. Both are refusals of the request rather than failures
-// of the recovery.
+// ErrArchiveInAnotherLocation when one holds it somewhere else. Both are
+// refusals of the request rather than failures of the recovery.
 func SelectArchive(
-	history []v1.ArchiveRecord,
+	history []ArchiveRecord,
 	target time.Time,
 	location, bucket string,
-) (v1.ArchiveRecord, error) {
+) (ArchiveRecord, error) {
 	// Newest first: the intervals never overlap, and a record that a later
 	// recovery superseded is the answer only when nothing newer holds the
 	// point.
@@ -144,22 +136,8 @@ func SelectArchive(
 			continue
 		}
 		if record.To == nil || target.Before(record.To.Time) {
-			if record.ObjectStorageRef == "" {
-				record.ObjectStorageRef = bucket
-			}
-			if record.Location == "" && record.ObjectStorageRef == bucket {
-				record.Location = location
-			}
-			if record.Location == "" {
-				return v1.ArchiveRecord{}, fmt.Errorf(
-					"%w. It was written through ObjectStorageConfig %q, which the server no "+
-						"longer archives through, and its location was not recorded. Nothing "+
-						"says where those objects are",
-					ErrArchiveInAnotherLocation, record.ObjectStorageRef,
-				)
-			}
 			if record.Location != location {
-				return v1.ArchiveRecord{}, fmt.Errorf(
+				return ArchiveRecord{}, fmt.Errorf(
 					"%w. It is at %q (ObjectStorageConfig %q), and the server archives to %q "+
 						"(ObjectStorageConfig %q) now. Reading the archive of an earlier "+
 						"location is not supported yet",
@@ -172,7 +150,7 @@ func SelectArchive(
 		}
 	}
 
-	return v1.ArchiveRecord{}, fmt.Errorf(
+	return ArchiveRecord{}, fmt.Errorf(
 		"%w. It archived %s, and %s lies in none of those windows",
 		ErrNoArchiveHolds, describeArchives(history), target.UTC().Format(time.RFC3339),
 	)
@@ -180,7 +158,7 @@ func SelectArchive(
 
 // describeArchives names the windows of history for a refusal message, oldest
 // first.
-func describeArchives(history []v1.ArchiveRecord) string {
+func describeArchives(history []ArchiveRecord) string {
 	if len(history) == 0 {
 		return "nothing"
 	}
@@ -208,29 +186,28 @@ func describeArchives(history []v1.ArchiveRecord) string {
 // under its own name, so it never writes over the archive it recovered from.
 // target is RFC 3339 with a zone, as the contract carries it.
 //
-// The name comes from status.recovery.cluster, which the server records
+// The name comes from the cluster of the recovery, which the server records
 // before it builds anything. Rendering it is an error while that is empty.
 // requested is the same as for ClusterComponent.
 func RecoveryCluster(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	requested RequestedStorage,
 	archive *ArchiveStorage,
 	archiveTaken string,
-	platform *v1.CamundaPlatformConfigSpec,
-	source v1.ArchiveRecord,
+	source ArchiveRecord,
 	target string,
 ) (*cnpgv1.Cluster, error) {
-	if server.Status.Recovery == nil || server.Status.Recovery.Cluster == "" {
+	if server.Recovery == nil || server.Recovery.Cluster == "" {
 		return nil, errors.New("the server records no recovery cluster to build")
 	}
-	name := server.Status.Recovery.Cluster
+	name := server.Recovery.Cluster
 
-	baseline := cluster(server, merged, requested, platform)
+	baseline := cluster(server, values, requested)
 	baseline.Name = name
 
 	resource, err := cnpgcluster.NewBuilder(baseline).
-		WithMutation(clusterMutations(server, merged, archive, archiveTaken)...).
+		WithMutation(clusterMutations(server, values, archive, archiveTaken)...).
 		WithMutation(recoveryMutation(server, name, source, target)).
 		Build()
 	if err != nil {
@@ -259,9 +236,9 @@ func RecoveryCluster(
 // archive plugin entry those wrote and repoints it at the archive of this
 // cluster.
 func recoveryMutation(
-	server *v1.DatabaseServer,
+	server *Server,
 	name string,
-	source v1.ArchiveRecord,
+	source ArchiveRecord,
 	target string,
 ) cnpgcluster.Mutation {
 	return cnpgcluster.Mutation{
@@ -280,7 +257,7 @@ func recoveryMutation(
 						Name: BarmanPluginName,
 						Parameters: map[string]string{
 							// The one ObjectStore of the server, which
-							// describes the bucket spec.archive names now.
+							// describes the bucket spec.backupStorage names now.
 							// SelectArchive refuses a source of any other
 							// bucket, so this is the bucket source is in.
 							"barmanObjectName": ObjectStoreName(server),

@@ -14,9 +14,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package databaseserver_test
+package serversize_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,7 +25,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 // amount returns a pointer to the parsed quantity s.
@@ -33,11 +34,13 @@ func amount(s string) *resource.Quantity {
 	return &q
 }
 
-func TestCheckSizePassesAValidSize(t *testing.T) {
+func TestCheckPassesAValidSize(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]v1.DatabaseServerSize{
-		"no resources": {InstanceClass: "db.t4g.medium"},
+		"no resources":                       {InstanceClass: "db.t4g.medium"},
+		"resources without amounts":          {Resources: &v1.DatabaseServerResources{}},
+		"an instance class of 63 characters": {InstanceClass: strings.Repeat("a", 63)},
 		"requests only": {Resources: &v1.DatabaseServerResources{
 			Requests: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
 		}},
@@ -62,12 +65,12 @@ func TestCheckSizePassesAValidSize(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.NoError(t, components.CheckSize(size))
+			assert.NoError(t, serversize.Check(size))
 		})
 	}
 }
 
-func TestCheckSizeNamesEachWrongAmount(t *testing.T) {
+func TestCheckNamesEachWrongAmount(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -96,6 +99,22 @@ func TestCheckSizeNamesEachWrongAmount(t *testing.T) {
 			want: "the CPU limit 1 is less than the CPU request 2, " +
 				"and the memory limit 1Gi is less than the memory request 2Gi",
 		},
+		"no form": {
+			size: v1.DatabaseServerSize{},
+			want: "size needs resources, instanceClass, or both",
+		},
+		"an instance class with a character the pattern refuses": {
+			size: v1.DatabaseServerSize{InstanceClass: "db_t4g"},
+			want: `instanceClass "db_t4g" does not match ` + serversize.InstanceClassPattern,
+		},
+		"an uppercase instance class": {
+			size: v1.DatabaseServerSize{InstanceClass: "DB.T4G.MEDIUM"},
+			want: `instanceClass "DB.T4G.MEDIUM" does not match ` + serversize.InstanceClassPattern,
+		},
+		"an instance class of 64 characters": {
+			size: v1.DatabaseServerSize{InstanceClass: strings.Repeat("a", 64)},
+			want: "instanceClass is 64 characters long, and the most is 63",
+		},
 		"a negative request alone": {
 			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
 				Requests: &v1.CPUAndMemory{CPU: amount("-1")},
@@ -121,7 +140,7 @@ func TestCheckSizeNamesEachWrongAmount(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := components.CheckSize(c.size)
+			err := serversize.Check(c.size)
 
 			require.Error(t, err)
 			assert.Equal(t, c.want, err.Error())

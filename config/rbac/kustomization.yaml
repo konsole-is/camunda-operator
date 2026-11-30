@@ -58,9 +58,6 @@ resources:
 - camundarelease_admin_role.yaml
 - camundarelease_editor_role.yaml
 - camundarelease_viewer_role.yaml
-- databaseserverpreset_admin_role.yaml
-- databaseserverpreset_editor_role.yaml
-- databaseserverpreset_viewer_role.yaml
 - databaseserver_admin_role.yaml
 - databaseserver_editor_role.yaml
 - databaseserver_viewer_role.yaml

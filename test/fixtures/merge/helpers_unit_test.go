@@ -151,10 +151,9 @@ func TestCheckFixture(t *testing.T) {
 		f       fixture
 		wantErr bool
 	}{
-		{"a valid case", "databaseserver", valid, false},
+		{"a valid case", "elasticsearchcluster", valid, false},
 		{"a camundacluster case with a release", "camundacluster", withRelease, false},
 		{"an elasticsearchcluster case with a release", "elasticsearchcluster", withRelease, true},
-		{"a databaseserver case with a release", "databaseserver", withRelease, true},
 		{"another schema version", "camundacluster", fixture{SchemaVersion: 2, Name: "n", Rule: "r"}, true},
 		{"no name", "camundacluster", fixture{SchemaVersion: schemaVersion, Rule: "r"}, true},
 		{"no rule", "camundacluster", fixture{SchemaVersion: schemaVersion, Name: "n"}, true},

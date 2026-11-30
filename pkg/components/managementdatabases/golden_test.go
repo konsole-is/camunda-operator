@@ -49,7 +49,7 @@ func TestBackingGoldenStorageClass(t *testing.T) {
 	t.Parallel()
 
 	v := goldenValues(planedatabases.Identity)
-	v.StorageClassName = "encrypted"
+	v.StorageClassName = new("encrypted")
 	assertBackingGolden(t, "testdata/golden/storage-class.yaml", v)
 }
 

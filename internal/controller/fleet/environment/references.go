@@ -26,13 +26,13 @@ import (
 
 // The kinds of the cluster-scoped objects that an Environment names.
 const (
-	kindPlatformConfig       = "CamundaPlatformConfig"
-	kindClusterPreset        = "CamundaClusterPreset"
-	kindElasticsearchPreset  = "ElasticsearchClusterPreset"
-	kindDatabaseServerPreset = "DatabaseServerPreset"
-	kindRelease              = "CamundaRelease"
-	kindSection              = "PluginSection"
-	kindRegistration         = "PluginRegistration"
+	kindPlatformConfig      = "CamundaPlatformConfig"
+	kindClusterPreset       = "CamundaClusterPreset"
+	kindElasticsearchPreset = "ElasticsearchClusterPreset"
+	kindDatabaseServerClass = "DatabaseServerClass"
+	kindRelease             = "CamundaRelease"
+	kindSection             = "PluginSection"
+	kindRegistration        = "PluginRegistration"
 )
 
 // kindOrder is the order of the spec fields, so the message lists the
@@ -41,7 +41,7 @@ var kindOrder = []string{
 	kindPlatformConfig,
 	kindClusterPreset,
 	kindElasticsearchPreset,
-	kindDatabaseServerPreset,
+	kindDatabaseServerClass,
 	kindRelease,
 	kindSection,
 	kindRegistration,
@@ -70,7 +70,7 @@ func references(spec *fleetv1alpha1.EnvironmentSpec) []reference {
 	add(kindPlatformConfig, spec.PlatformConfigRef)
 	add(kindClusterPreset, spec.Presets.CamundaCluster...)
 	add(kindElasticsearchPreset, spec.Presets.ElasticsearchCluster...)
-	add(kindDatabaseServerPreset, spec.Presets.DatabaseServer...)
+	add(kindDatabaseServerClass, spec.DatabaseServerClasses...)
 	if spec.Releases != nil {
 		add(kindRelease, spec.Releases.Allowed...)
 		add(kindRelease, spec.Releases.Default)

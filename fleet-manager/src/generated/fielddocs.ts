@@ -2412,10 +2412,6 @@ export const fieldDocs: FieldDocs = {
         "description": "Optimize is the image of Optimize. Defaults to camunda/optimize.",
         "anchor": "#imagesspec"
       },
-      "spec.images.postgres": {
-        "description": "Postgres is the image of the PostgreSQL that a DatabaseServer runs.\nDefaults to ghcr.io/cloudnative-pg/postgresql. The tag is the major\nversion of the server, so a replacement must publish the same tags.",
-        "anchor": "#imagesspec"
-      },
       "spec.images.webModelerRestapi": {
         "description": "WebModelerRestapi is the image of the Web Modeler restapi process.\nDefaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub\nfrom 8.10 on.",
         "anchor": "#imagesspec"
@@ -2692,237 +2688,145 @@ export const fieldDocs: FieldDocs = {
         "description": "spec defines the desired state of DatabaseServer",
         "anchor": "#databaseserver"
       },
-      "spec.archive": {
-        "description": "Archive points the server at the bucket that holds its continuous\narchive. Without it the server takes no part in point-in-time restore.",
+      "spec.backupStorage": {
+        "description": "BackupStorage names the bucket that a class uses for the backups of the\nserver. A class that keeps its own backups lists this field in\nstatus.ignoredFields. The class cloudnative-pg needs it for pitr: a\nserver with pitr and no backupStorage is not Ready, with the reason\nBackupStorageMissing.",
         "anchor": "#databaseserverspec"
       },
-      "spec.archive.baseBackupSchedule": {
-        "description": "BaseBackupSchedule is when the server takes a base backup. It is the\nsix-field cron of CloudNativePG (seconds first, in UTC), or one of the\ndescriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,\n@hourly and @every. The first base backup runs as soon as the server is\nup, whatever the schedule says. A recovery from the archive is possible\nonly after that backup completes.\n\nThe API server refuses the five-field cron of a Kubernetes CronJob.\nCloudNativePG reads the first field as seconds, so a five-field value\nruns at a different time than intended.\n\nEach field has the bounds that CloudNativePG accepts. Seconds and\nminutes take 0-59, and hours take 0-23. The day of the month takes\n1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes\n0-6 or SUN-SAT. The schema cannot find a range whose first value is\nabove its second, such as FRI-MON. The operator refuses such a range\nwith Ready reason InvalidReference, before it applies anything.\n\nA step has at most three digits. An @every number has at most six\ndigits on each side of the point. These limits are stricter than the\nparser of CloudNativePG. That parser accepts a longer number, then\noverflows and stops taking base backups.",
-        "anchor": "#databaseserverarchivespec"
+      "spec.backupStorage.objectStorageRef": {
+        "description": "ObjectStorageRef names an ObjectStorageConfig in the namespace of the\nserver. The server writes under a prefix of that bucket that only this\nserver uses.",
+        "anchor": "#databaseserverbackupstorage"
       },
-      "spec.archive.objectStorageRef": {
-        "description": "ObjectStorageRef names an ObjectStorageConfig in the namespace of this\nserver. The operator writes the archive under a prefix of that bucket\nthat only this server uses.",
-        "anchor": "#databaseserverarchivespec"
-      },
-      "spec.archive.retentionPeriodDays": {
-        "description": "RetentionPeriodDays is how far into the past a restore can reach. The\noperator enforces this value on the bucket, and the contract of this\nserver publishes the same value.\n\nThe maximum is 36500 days, which is a hundred years. The operator counts\nthe reachable window in nanoseconds, and that count overflows at about\n292 years. The maximum stays well below that limit.",
-        "anchor": "#databaseserverarchivespec"
+      "spec.class": {
+        "description": "Class names the cluster-scoped DatabaseServerClass of the server. The\ncontroller that the class names provides the server. Class cannot\nchange after the server is created.",
+        "anchor": "#databaseserverspec"
       },
       "spec.databaseServerConfig": {
-        "description": "DatabaseServerConfig names the DatabaseServerConfig that the operator\npublishes in the namespace of this server. It holds the endpoint, the\nadmin credentials, and the point-in-time recovery capability of the\nserver. Required on a DatabaseServer, forbidden in a preset.",
+        "description": "DatabaseServerConfig names the DatabaseServerConfig that the server\npublishes in its namespace. It holds the endpoint, the admin\ncredentials, and the point-in-time recovery capability of the server.",
         "anchor": "#databaseserverspec"
+      },
+      "spec.identity": {
+        "description": "Identity is the identity of the workloads of the server.",
+        "anchor": "#databaseserverspec"
+      },
+      "spec.identity.serviceAccountAnnotations": {
+        "description": "ServiceAccountAnnotations are set on that ServiceAccount. Usually these\nare workload-identity annotations (IRSA, GCP Workload Identity, and\nmore) that give the workloads access to cloud resources. An annotation\nset here wins over an annotation that the server adds with the same key.",
+        "anchor": "#databaseserveridentity"
+      },
+      "spec.identity.serviceAccountName": {
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class cloudnative-pg uses <server name>-postgres. It cannot\nbe added, changed, or removed after the server is created.",
+        "anchor": "#databaseserveridentity"
       },
       "spec.instances": {
-        "description": "Instances is the number of PostgreSQL instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
+        "description": "Instances is the number of database instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
         "anchor": "#databaseserverspec"
       },
-      "spec.monitoring": {
-        "description": "Monitoring configures the Prometheus scraping integration.",
+      "spec.pitr": {
+        "description": "PITR asks for point-in-time recovery. Without it, no point-in-time\nrestore can reach the server, and its contract publishes\npitr.enabled false.",
         "anchor": "#databaseserverspec"
       },
-      "spec.monitoring.podMonitor": {
-        "description": "PodMonitor configures the Prometheus PodMonitor over the instance pods.",
-        "anchor": "#databaseservermonitoringspec"
-      },
-      "spec.monitoring.podMonitor.annotations": {
-        "description": "Annotations are extra annotations applied to the PodMonitor.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.monitoring.podMonitor.enabled": {
-        "description": "Enabled creates the PodMonitor when true. Defaults to false.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.monitoring.podMonitor.interval": {
-        "description": "Interval is how often Prometheus scrapes the pods, as a Prometheus\nduration such as 30s. Empty leaves the interval to the Prometheus\nconfiguration.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.monitoring.podMonitor.labels": {
-        "description": "Labels are extra labels applied to the PodMonitor.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.platformConfigRef": {
-        "description": "PlatformConfigRef names a cluster-scoped CamundaPlatformConfig. The\nserver reads only its image settings. spec.images.postgres sets where\nthe server pulls the PostgreSQL image from, for example in an air-gapped\ncluster. When empty, the server uses the default image repository.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.podAnnotations": {
-        "description": "PodAnnotations are extra annotations applied to the instance pods.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.podLabels": {
-        "description": "PodLabels are extra labels applied to the instance pods.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.presetRef": {
-        "description": "PresetRef names a cluster-scoped DatabaseServerPreset to use as the\nconfiguration baseline. A field set on the server replaces the value of\nthe preset for that field completely.",
-        "anchor": "#databaseserverspec"
+      "spec.pitr.retentionDays": {
+        "description": "RetentionDays is how far into the past a restore can reach. The\ncontract of the server publishes the same value.\n\nThe maximum is 36500 days, which is a hundred years. The operator counts\nthe reachable window in nanoseconds, and that count overflows at about\n292 years. The maximum stays well below that limit.",
+        "anchor": "#databaseserverpitr"
       },
       "spec.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nPostgreSQL major version. It merges over the preset and under this spec.\nForbidden in a preset.",
+        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nPostgreSQL major version. A version on the server wins over the\nrelease.",
         "anchor": "#databaseserverspec"
       },
-      "spec.resources": {
-        "description": "Resources are the CPU and memory of each instance.",
+      "spec.size": {
+        "description": "Size is the size of each database instance. A class reads one form of\nit. A class that runs the database in pods reads size.resources. A class\nthat orders a managed database reads size.instanceClass. A server that\nlacks the form of its class is not Ready, with the reason\nSizeFormMissing. An amount must not be negative, and a limit must not be\nless than its request.",
         "anchor": "#databaseserverspec"
       },
-      "spec.scheduling": {
-        "description": "Scheduling holds the scheduling constraints of the instance pods. When\nset, it replaces the scheduling block of the preset, with no merge.",
+      "spec.size.instanceClass": {
+        "description": "InstanceClass is the instance type of a managed database, as the cloud\nprovider names it, for example db.t4g.medium.",
+        "anchor": "#databaseserversize"
+      },
+      "spec.size.resources": {
+        "description": "Resources are the CPU and memory of each database instance.",
+        "anchor": "#databaseserversize"
+      },
+      "spec.size.resources.limits": {
+        "description": "Limits are the most CPU and memory that each instance can use.",
+        "anchor": "#databaseserverresources"
+      },
+      "spec.size.resources.limits.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.size.resources.limits.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.size.resources.requests": {
+        "description": "Requests are the CPU and memory that the scheduler keeps free for each\ninstance.",
+        "anchor": "#databaseserverresources"
+      },
+      "spec.size.resources.requests.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.size.resources.requests.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.storage": {
+        "description": "Storage is the storage of each database instance. A managed database\ncan run without it. Storage cannot be removed once set.",
         "anchor": "#databaseserverspec"
       },
-      "spec.scheduling.nodeAffinity": {
-        "description": "NodeAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
+      "spec.storage.className": {
+        "description": "ClassName is the StorageClass of the data volumes. When unset, the class\nof the server chooses the StorageClass. ClassName cannot change once\nset.",
+        "anchor": "#databaseserverstorage"
       },
-      "spec.scheduling.podAffinity": {
-        "description": "PodAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
+      "spec.storage.encryption": {
+        "description": "Encryption is the key that encrypts the data at rest, for a class that\ncan use a key of its own. Encryption cannot change once set.",
+        "anchor": "#databaseserverstorage"
       },
-      "spec.scheduling.tolerations": {
-        "description": "Tolerations for the pods.",
-        "anchor": "#schedulingspec"
+      "spec.storage.encryption.keyRef": {
+        "description": "KeyRef names the key, as the class of the server reads it, for example\nthe ARN of a key in AWS KMS.",
+        "anchor": "#databaseserverencryption"
       },
-      "spec.serviceAccount": {
-        "description": "ServiceAccount configures the ServiceAccount of the instance pods.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.serviceAccount.annotations": {
-        "description": "Annotations to set on the ServiceAccount. Usually these are\nworkload-identity annotations (IRSA, GCP Workload Identity, and more)\nthat give the instance pods access to cloud resources.",
-        "anchor": "#databaseserverserviceaccountspec"
-      },
-      "spec.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.storageSize": {
-        "description": "StorageSize is the size of the data volume of each instance. Required\nunless the resolved preset provides it. It cannot shrink, because a\nPostgreSQL data volume cannot become smaller in place. The API server\nrefuses a change of this field in a DatabaseServer to a smaller value.\nA smaller value is accepted when the field was not set before, or when\na preset lowers the size. A server whose volumes are already larger\nthen keeps that size and records a StorageShrinkIgnored event.",
-        "anchor": "#databaseserverspec"
+      "spec.storage.size": {
+        "description": "Size is the size of the data volume of each instance. A class that runs\nthe database in pods needs it. A server of the class cloudnative-pg\nwithout it is not Ready, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume of PostgreSQL cannot become smaller in\nplace.",
+        "anchor": "#databaseserverstorage"
       },
       "spec.suspend": {
-        "description": "Suspend stops the PostgreSQL instances and keeps their data volumes.\nDefaults to false. The operator hibernates the CloudNativePG cluster:\nit removes the instance pods and keeps the volumes. When you set the\nfield back to false, the instances start again on the same volumes.",
+        "description": "Suspend stops the database instances and keeps their data. Defaults to\nfalse. When you set the field back to false, the instances start again\non the same data.",
         "anchor": "#databaseserverspec"
       },
       "spec.version": {
-        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". It selects the image tag. Camunda 8.9 supports PostgreSQL 14 and\nlater. The operator refuses a version below 14, also when it comes\nfrom the release. Required unless the resolved release provides it.\nForbidden in a preset.\n\nThe major version of a running server cannot change. The operator\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.walStorageSize": {
-        "description": "WALStorageSize puts the write-ahead log on a separate volume of this\nsize. When unset, the log stays on the data volume. It cannot shrink,\nas storageSize cannot. The server ignores a smaller value from a preset\nin the same way.\n\nYou can add it to a running server, but you cannot remove it again.\nCloudNativePG refuses a cluster that removes the volume. If the field\nis cleared, on the server or in a preset, the volume keeps its size and\nthe server records a WALStorageKept event.",
+        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses\na version below 14, also when it comes from the release. Required\nunless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
         "anchor": "#databaseserverspec"
       },
       "status": {
         "description": "status defines the observed state of DatabaseServer",
         "anchor": "#databaseserver"
       },
-      "status.archive": {
-        "description": "Archive is the observed state of the continuous archive of the server.\nIt is unset until the server writes an archive. A removal of\nspec.archive does not clear it. The bucket still holds what the server\nwrote, and a server that archives again can recover from it.",
-        "anchor": "#databaseserverstatus"
-      },
-      "status.archive.boundary": {
-        "description": "Boundary is the last move of the archive that no record holds yet. The\nmove happens when spec.archive is enabled again on another location,\nor when the location moves again before a base backup opens a record.\nIt prevents a base backup of the old location from opening the\ninterval of the new location. It is cleared when that interval opens.",
-        "anchor": "#databaseserverarchivestatus"
-      },
-      "status.archive.boundary.at": {
-        "description": "At is when the server moved.",
-        "anchor": "#archiveboundary"
-      },
-      "status.archive.boundary.location": {
-        "description": "Location is the new location, in the form of ArchiveRecord.Location.\nThe boundary ends when the archive of that location opens a record. It\nmoves when the location moves again.",
-        "anchor": "#archiveboundary"
-      },
-      "status.archive.boundary.objectStorageRef": {
-        "description": "ObjectStorageRef is the ObjectStorageConfig of that location. It is\ninformation for the reader only.",
-        "anchor": "#archiveboundary"
-      },
-      "status.archive.history": {
-        "description": "History lists every archive that the server wrote, oldest first. A\nrecovery uses the record whose interval holds the requested point. The\noperator never removes a record. Thus a restore can reach back across\nan earlier recovery for as long as the bucket keeps the objects. When\nyou remove spec.archive, the open record closes and the list stays.\nWhen you add an archive again, a new record opens. A move of\nspec.archive to another bucket does the same. No restore can reach a\npoint in a time without an archive.",
-        "anchor": "#databaseserverarchivestatus"
-      },
-      "status.archive.history.from": {
-        "description": "From is the earliest point that a recovery from this archive can reach:\nthe time when its first base backup completed.",
-        "anchor": "#archiverecord"
-      },
-      "status.archive.history.location": {
-        "description": "Location is where in object storage the server wrote this archive: the\nprovider, the bucket, and the path, as one URL. Two intervals hold the\nsame archive only when their locations are equal. The name of an\nObjectStorageConfig is not sufficient, because you can edit the object\nor create it again with the same name. A record without a location gets\nthe current location of the server.",
-        "anchor": "#archiverecord"
-      },
-      "status.archive.history.objectStorageRef": {
-        "description": "ObjectStorageRef is the ObjectStorageConfig, in the namespace of this\nserver, that holds this archive. When the server moves to another\nbucket, it closes this record and opens a new one. Thus every interval\nnames the bucket that a restore of that interval reads.",
-        "anchor": "#archiverecord"
-      },
-      "status.archive.history.serverName": {
-        "description": "ServerName is the archive directory in the bucket, equal to the name of\nthe CloudNativePG cluster that wrote it.",
-        "anchor": "#archiverecord"
-      },
-      "status.archive.history.to": {
-        "description": "To is the latest point that a recovery from this archive can reach. It\nis unset while the server still writes to this archive.",
-        "anchor": "#archiverecord"
-      },
-      "status.archive.history.unverifiedFrom": {
-        "description": "UnverifiedFrom is the point after which this archive can miss parts of\nthe write-ahead log. It is set while CloudNativePG reports that the\nuploads of the server fail. A restore cannot reach a point after it.\nWhen the uploads work again, the plugin uploads the segments that it\nheld back. The field is then cleared, and a restore can reach the whole\ninterval again. Only the record that the server writes to now has it.",
-        "anchor": "#archiverecord"
-      },
-      "status.archive.reachableFrom": {
-        "description": "ReachableFrom is the oldest point that the objects in the bucket still\ncover, rounded down to the minute. The bucket can miss up to one minute\nafter it. The retention period removes old objects from the bucket. A\nlonger retention period does not bring back what a shorter one already\nremoved. The window grows to the new retention period only as the\narchive writes past this point. The server refuses a rollback to a\npoint before it. When it is unset, only the retention period limits\nthe window.",
-        "anchor": "#databaseserverarchivestatus"
-      },
-      "status.cluster": {
-        "description": "Cluster is the CloudNativePG cluster that the published contract points\nat. It is the name of the server until a recovery replaces it.",
-        "anchor": "#databaseserverstatus"
-      },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, MissingSecret, CNPGNotInstalled,\nBarmanPluginNotInstalled). Otherwise it follows the cluster, the\ncontract, and, when the server has an archive, the archive. The\nper-component conditions (ClusterReady, ArchiveReady, ContractReady,\nMonitoringReady) also appear here. MonitoringReady never affects Ready,\nso a broken PodMonitor does not make the server not ready. ArchiveReady\nwithout spec.archive does not affect Ready either.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nBackupStorageMissing, InvalidReference, and more), or the state of the\nserver. A class controller can report more condition types. The class\ncloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and\nMonitoringReady.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.ignoredFields": {
+        "description": "IgnoredFields lists each field of the spec that is set and that the\nclass of the server does not use. Each entry is a path from spec, for\nexample size.instanceClass.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.objectStorageRefs": {
+        "description": "ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of\nthe server, whose buckets hold backups of the server. A bucket stays\nlisted after spec.backupStorage moves away from it, because it still\nholds the backups that the server wrote there.",
         "anchor": "#databaseserverstatus"
       },
       "status.observedGeneration": {
-        "description": "ObservedGeneration is the last generation that the operator processed.",
+        "description": "ObservedGeneration is the last generation that the controller of the\nclass processed.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.provider": {
+        "description": "Provider is the state that the controller of the class keeps for the\nserver. Only that controller writes and reads it. Its keys are not part\nof the API, and no other reader can depend on them.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.reachableFrom": {
+        "description": "ReachableFrom is the earliest point that a point-in-time restore of the\nserver can reach, when the backups still hold it. A restore also cannot\nreach a point older than spec.pitr.retentionDays. It is unset while no\nbackup can serve a restore.",
         "anchor": "#databaseserverstatus"
       },
       "status.recovery": {
         "description": "Recovery is the recovery request that the server works on now, or the\nlast one it answered. The answer itself is published on the contract,\nin spec.pitr.lastRecovery.",
         "anchor": "#databaseserverstatus"
-      },
-      "status.recovery.archive": {
-        "description": "Archive is the archive that the recovery reads. The server records it\nbefore the recovery builds anything. A spec change to another bucket\ndoes not move a recovery that is already running.",
-        "anchor": "#databaseserverrecoverystatus"
-      },
-      "status.recovery.archive.baseBackupSchedule": {
-        "description": "BaseBackupSchedule is spec.archive.baseBackupSchedule as it stood when\nthe rollback started.",
-        "anchor": "#recoveryarchiveref"
-      },
-      "status.recovery.archive.identity": {
-        "description": "Identity is the workload identity of that bucket when the rollback\nstarted. The pods keep this identity while they read the bucket. It is\nunset for a bucket with static credentials, and for a bucket that\nnames no identity.",
-        "anchor": "#recoveryarchiveref"
-      },
-      "status.recovery.archive.identity.annotations": {
-        "description": "Annotations are the annotations of the ServiceAccount of the pods.",
-        "anchor": "#recoveryarchiveidentity"
-      },
-      "status.recovery.archive.identity.podLabels": {
-        "description": "PodLabels are the labels that the pods need. Only Azure needs one.",
-        "anchor": "#recoveryarchiveidentity"
-      },
-      "status.recovery.archive.location": {
-        "description": "Location is where in object storage the archive is, in the form of\nArchiveRecord.Location. A running recovery reads the location that it\nrecorded, so an edit of the ObjectStorageConfig does not move it.",
-        "anchor": "#recoveryarchiveref"
-      },
-      "status.recovery.archive.objectStorageRef": {
-        "description": "ObjectStorageRef is the ObjectStorageConfig, in the namespace of this\nserver, that the archive lives in.",
-        "anchor": "#recoveryarchiveref"
-      },
-      "status.recovery.archive.retentionPeriodDays": {
-        "description": "RetentionPeriodDays is spec.archive.retentionPeriodDays as it stood\nwhen the rollback started.",
-        "anchor": "#recoveryarchiveref"
-      },
-      "status.recovery.archive.serverName": {
-        "description": "ServerName is the archive directory, equal to the name of the\nCloudNativePG cluster that wrote it.",
-        "anchor": "#recoveryarchiveref"
-      },
-      "status.recovery.closedSegment": {
-        "description": "ClosedSegment is the write-ahead log file that the server closed after\nit took the request. This file and the files before it hold the\nrequested point. The server starts the recovery when the archive holds\nthis file, or after five minutes. The server closes no file for a\nrecovery from an earlier archive. It closes none while ArchiveReady\nreports ArchiveFailing, while the primary instance does not answer, or\nwhile another owner controls the cluster it runs from.",
-        "anchor": "#databaseserverrecoverystatus"
-      },
-      "status.recovery.cluster": {
-        "description": "Cluster is the CloudNativePG cluster that the recovery builds. It is\nempty for a request that the server refused, also when the server had\nbuilt a cluster before.",
-        "anchor": "#databaseserverrecoverystatus"
       },
       "status.recovery.completedAt": {
         "description": "CompletedAt is when the server answered the request. It is unset while\nthe recovery runs.",
@@ -2934,10 +2838,6 @@ export const fieldDocs: FieldDocs = {
       },
       "status.recovery.message": {
         "description": "Message is the message that the server published with Result.",
-        "anchor": "#databaseserverrecoverystatus"
-      },
-      "status.recovery.previousCluster": {
-        "description": "PreviousCluster is the cluster that the contract pointed at before the\nrecovery moved it. If a recovery fails after the move, the contract\npoints at this cluster again, because it still holds the data.",
         "anchor": "#databaseserverrecoverystatus"
       },
       "status.recovery.requestID": {
@@ -2960,25 +2860,9 @@ export const fieldDocs: FieldDocs = {
         "description": "TargetTime is the targetTime of the request, as the contract carries it.",
         "anchor": "#databaseserverrecoverystatus"
       },
-      "status.systemIdentifier": {
-        "description": "SystemIdentifier is the identity of the PostgreSQL instance behind the\ncontract, as CloudNativePG reports it. A recovery restores the\npg_control of its base backup, so the recovered instance keeps the\nidentity and this value does not change. A recovery replaces the\nendpoint of the contract.",
-        "anchor": "#databaseserverstatus"
-      },
       "status.version": {
-        "description": "Version is the PostgreSQL major version that the server runs, as a\nnumber such as \"17\". It comes from the merged spec, so it is correct\nwhen the release or the server gives the version. While\nthe operator refuses a version change, it shows the major version of the\ndata directory. It is empty until the operator resolves the references\nof the server for the first time.",
+        "description": "Version is the PostgreSQL major version that the server runs, as a\nnumber such as \"17\". It comes from the server or from its release.\nWhile the server refuses a version change, it shows the major version\nof the data directory. It is empty until the controller of the class\nresolves the references of the server for the first time.",
         "anchor": "#databaseserverstatus"
-      },
-      "status.volumes": {
-        "description": "Volumes lists the bound PersistentVolumeClaims of the current cluster\nand the capacity that each one reports, sorted by name. A server with a\nwrite-ahead log volume also shows that claim. A server that does not own\nthe cluster of its derived name shows no claims, because they belong\nto the other cluster.",
-        "anchor": "#databaseserverstatus"
-      },
-      "status.volumes.capacity": {
-        "description": "Capacity is the storage capacity that the bound claim reports.",
-        "anchor": "#volumestatus"
-      },
-      "status.volumes.name": {
-        "description": "Name is the name of the PersistentVolumeClaim.",
-        "anchor": "#volumestatus"
       }
     },
     "DatabaseServerClass": {
@@ -3007,7 +2891,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverclassparametersref"
       },
       "spec.sizes": {
-        "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most 32 sizes.\n\nAn amount of an offer must not be negative, and a limit must not be\nless than its request. When an offer breaks one of these rules,\nAccepted is False with the reason InvalidSizes. The message names the\noffer, the resource, and the amount.",
+        "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most 32 sizes.\n\nAn amount of an offer must not be negative, and a limit must not be\nless than its request. When an offer breaks one of these rules,\nAccepted is False with the reason InvalidSizes. The message names the\noffer, the resource, and the amount. The servers of the class do not\nread the offers, so they keep running.",
         "anchor": "#databaseserverclassspec"
       },
       "spec.sizes.description": {
@@ -3199,132 +3083,6 @@ export const fieldDocs: FieldDocs = {
       "status.systemIdentifier": {
         "description": "SystemIdentifier is the identity of the PostgreSQL instance behind this\nendpoint, as the server reported it on the last probe. It identifies\nthe server itself. Thus two contracts that describe one server with\ndifferent hosts publish the same value. The operator uses it to keep\neach logical database unique. A change to the endpoint or to\nadminCredentialsSecretRef clears it.",
         "anchor": "#databaseserverconfigstatus"
-      }
-    },
-    "DatabaseServerPreset": {
-      "spec": {
-        "description": "spec defines the desired state of DatabaseServerPreset",
-        "anchor": "#databaseserverpreset"
-      },
-      "spec.server": {
-        "description": "Server is the complete configuration baseline that the servers that\nreference the preset get. It uses the DatabaseServer spec type. A\npreset must not set the fields that belong to one server only:\npresetRef, releaseRef, databaseServerConfig, and suspend. It must also\nnot set the version, which belongs to a CamundaRelease. An explicit\nzero value, such as an empty presetRef or suspend: false, counts as\nunset. Templated YAML often renders unset fields in this way. A preset\ncan set archive like any other field. One bucket can serve many\nservers, because every server writes under its own prefix.",
-        "anchor": "#databaseserverpresetspec"
-      },
-      "spec.server.archive": {
-        "description": "Archive points the server at the bucket that holds its continuous\narchive. Without it the server takes no part in point-in-time restore.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.archive.baseBackupSchedule": {
-        "description": "BaseBackupSchedule is when the server takes a base backup. It is the\nsix-field cron of CloudNativePG (seconds first, in UTC), or one of the\ndescriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,\n@hourly and @every. The first base backup runs as soon as the server is\nup, whatever the schedule says. A recovery from the archive is possible\nonly after that backup completes.\n\nThe API server refuses the five-field cron of a Kubernetes CronJob.\nCloudNativePG reads the first field as seconds, so a five-field value\nruns at a different time than intended.\n\nEach field has the bounds that CloudNativePG accepts. Seconds and\nminutes take 0-59, and hours take 0-23. The day of the month takes\n1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes\n0-6 or SUN-SAT. The schema cannot find a range whose first value is\nabove its second, such as FRI-MON. The operator refuses such a range\nwith Ready reason InvalidReference, before it applies anything.\n\nA step has at most three digits. An @every number has at most six\ndigits on each side of the point. These limits are stricter than the\nparser of CloudNativePG. That parser accepts a longer number, then\noverflows and stops taking base backups.",
-        "anchor": "#databaseserverarchivespec"
-      },
-      "spec.server.archive.objectStorageRef": {
-        "description": "ObjectStorageRef names an ObjectStorageConfig in the namespace of this\nserver. The operator writes the archive under a prefix of that bucket\nthat only this server uses.",
-        "anchor": "#databaseserverarchivespec"
-      },
-      "spec.server.archive.retentionPeriodDays": {
-        "description": "RetentionPeriodDays is how far into the past a restore can reach. The\noperator enforces this value on the bucket, and the contract of this\nserver publishes the same value.\n\nThe maximum is 36500 days, which is a hundred years. The operator counts\nthe reachable window in nanoseconds, and that count overflows at about\n292 years. The maximum stays well below that limit.",
-        "anchor": "#databaseserverarchivespec"
-      },
-      "spec.server.databaseServerConfig": {
-        "description": "DatabaseServerConfig names the DatabaseServerConfig that the operator\npublishes in the namespace of this server. It holds the endpoint, the\nadmin credentials, and the point-in-time recovery capability of the\nserver. Required on a DatabaseServer, forbidden in a preset.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.instances": {
-        "description": "Instances is the number of PostgreSQL instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.monitoring": {
-        "description": "Monitoring configures the Prometheus scraping integration.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.monitoring.podMonitor": {
-        "description": "PodMonitor configures the Prometheus PodMonitor over the instance pods.",
-        "anchor": "#databaseservermonitoringspec"
-      },
-      "spec.server.monitoring.podMonitor.annotations": {
-        "description": "Annotations are extra annotations applied to the PodMonitor.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.server.monitoring.podMonitor.enabled": {
-        "description": "Enabled creates the PodMonitor when true. Defaults to false.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.server.monitoring.podMonitor.interval": {
-        "description": "Interval is how often Prometheus scrapes the pods, as a Prometheus\nduration such as 30s. Empty leaves the interval to the Prometheus\nconfiguration.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.server.monitoring.podMonitor.labels": {
-        "description": "Labels are extra labels applied to the PodMonitor.",
-        "anchor": "#podmonitorspec"
-      },
-      "spec.server.platformConfigRef": {
-        "description": "PlatformConfigRef names a cluster-scoped CamundaPlatformConfig. The\nserver reads only its image settings. spec.images.postgres sets where\nthe server pulls the PostgreSQL image from, for example in an air-gapped\ncluster. When empty, the server uses the default image repository.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.podAnnotations": {
-        "description": "PodAnnotations are extra annotations applied to the instance pods.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.podLabels": {
-        "description": "PodLabels are extra labels applied to the instance pods.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.presetRef": {
-        "description": "PresetRef names a cluster-scoped DatabaseServerPreset to use as the\nconfiguration baseline. A field set on the server replaces the value of\nthe preset for that field completely.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nPostgreSQL major version. It merges over the preset and under this spec.\nForbidden in a preset.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.resources": {
-        "description": "Resources are the CPU and memory of each instance.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.scheduling": {
-        "description": "Scheduling holds the scheduling constraints of the instance pods. When\nset, it replaces the scheduling block of the preset, with no merge.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.scheduling.nodeAffinity": {
-        "description": "NodeAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.server.scheduling.podAffinity": {
-        "description": "PodAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.server.scheduling.tolerations": {
-        "description": "Tolerations for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.server.serviceAccount": {
-        "description": "ServiceAccount configures the ServiceAccount of the instance pods.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.serviceAccount.annotations": {
-        "description": "Annotations to set on the ServiceAccount. Usually these are\nworkload-identity annotations (IRSA, GCP Workload Identity, and more)\nthat give the instance pods access to cloud resources.",
-        "anchor": "#databaseserverserviceaccountspec"
-      },
-      "spec.server.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.storageSize": {
-        "description": "StorageSize is the size of the data volume of each instance. Required\nunless the resolved preset provides it. It cannot shrink, because a\nPostgreSQL data volume cannot become smaller in place. The API server\nrefuses a change of this field in a DatabaseServer to a smaller value.\nA smaller value is accepted when the field was not set before, or when\na preset lowers the size. A server whose volumes are already larger\nthen keeps that size and records a StorageShrinkIgnored event.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.suspend": {
-        "description": "Suspend stops the PostgreSQL instances and keeps their data volumes.\nDefaults to false. The operator hibernates the CloudNativePG cluster:\nit removes the instance pods and keeps the volumes. When you set the\nfield back to false, the instances start again on the same volumes.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.version": {
-        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". It selects the image tag. Camunda 8.9 supports PostgreSQL 14 and\nlater. The operator refuses a version below 14, also when it comes\nfrom the release. Required unless the resolved release provides it.\nForbidden in a preset.\n\nThe major version of a running server cannot change. The operator\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
-        "anchor": "#databaseserverspec"
-      },
-      "spec.server.walStorageSize": {
-        "description": "WALStorageSize puts the write-ahead log on a separate volume of this\nsize. When unset, the log stays on the data volume. It cannot shrink,\nas storageSize cannot. The server ignores a smaller value from a preset\nin the same way.\n\nYou can add it to a running server, but you cannot remove it again.\nCloudNativePG refuses a cluster that removes the volume. If the field\nis cleared, on the server or in a preset, the volume keeps its size and\nthe server records a WALStorageKept event.",
-        "anchor": "#databaseserverspec"
       }
     },
     "LogicalBackupElasticsearch": {
@@ -5634,6 +5392,10 @@ export const fieldDocs: FieldDocs = {
         "description": "Color is the color that the fleet manager shows for the environment,\nas a hex color such as #2E7D32. It changes nothing for a claim.",
         "anchor": "#environmentspec"
       },
+      "spec.databaseServerClasses": {
+        "description": "DatabaseServerClasses are the names of the DatabaseServerClasses that\nthe built-in PostgreSQL of a claim can use: the parameter class of the\nregistrations database-server and management-database-server. The\nclaim controller checks a new claim, and a class change of an existing\nclaim, against the current list. A list that is empty or not set\nallows no class. A class that an existing claim already uses stays\nallowed when the list drops it.",
+        "anchor": "#environmentspec"
+      },
       "spec.deletionPolicy": {
         "description": "DeletionPolicy is the deletion policy of a claim of the environment\nthat sets none itself. Delete deletes the resources of its plugin\nrequests with the claim. Orphan keeps them. Unset means Delete. A\nchange applies to new claims only.",
         "anchor": "#environmentspec"
@@ -5672,10 +5434,6 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.presets.camundaCluster": {
         "description": "CamundaCluster are the names of the CamundaClusterPresets that a\ncluster claim can use.",
-        "anchor": "#environmentpresets"
-      },
-      "spec.presets.databaseServer": {
-        "description": "DatabaseServer are the names of the DatabaseServerPresets that the\nbuilt-in PostgreSQL of a claim can use: the parameter preset of the\nregistrations database-server and management-database-server.",
         "anchor": "#environmentpresets"
       },
       "spec.presets.elasticsearchCluster": {

@@ -62,9 +62,8 @@ func TestClusterGracePeriod(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server, preset, release := goldenMinimalDatabaseServer()
-			merged := MergeSpec(server.Spec, preset, release)
-			comp, _, err := ClusterComponent(server, merged, RequestedStorage{}, nil, "", nil, "", gracePeriod)
+			server, values := goldenMinimalDatabaseServer().resolve(t)
+			comp, _, err := ClusterComponent(server, values, RequestedStorage{}, nil, "", "", gracePeriod)
 			require.NoError(t, err)
 
 			var existing []client.Object
@@ -79,7 +78,7 @@ func TestClusterGracePeriod(t *testing.T) {
 				})
 			}
 
-			cond := reconcileCreating(t, server, comp, tt.since, existing...)
+			cond := reconcileCreating(t, server.DatabaseServer, comp, tt.since, existing...)
 
 			assert.Equal(t, metav1.ConditionFalse, cond.Status)
 			assert.Equal(t, string(tt.wantReason), cond.Reason)
@@ -91,13 +90,12 @@ func TestClusterGracePeriod(t *testing.T) {
 // grace period the condition reports Down, and the message still names that
 // owner, so the user can find it.
 func TestClusterGracePeriodKeepsTheOwnerOfAForeignServiceAccount(t *testing.T) {
-	server, preset, release := goldenMinimalDatabaseServer()
-	merged := MergeSpec(server.Spec, preset, release)
-	comp, _, err := ClusterComponent(server, merged, RequestedStorage{}, nil, "", nil, "", 30*time.Minute)
+	server, values := goldenMinimalDatabaseServer().resolve(t)
+	comp, _, err := ClusterComponent(server, values, RequestedStorage{}, nil, "", "", 30*time.Minute)
 	require.NoError(t, err)
 
 	foreign := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{
-		Name:      ServiceAccountName(server),
+		Name:      values.ServiceAccountName,
 		Namespace: server.Namespace,
 		OwnerReferences: []metav1.OwnerReference{{
 			APIVersion: v1.GroupVersion.String(),
@@ -108,7 +106,7 @@ func TestClusterGracePeriodKeepsTheOwnerOfAForeignServiceAccount(t *testing.T) {
 		}},
 	}}
 
-	cond := reconcileCreating(t, server, comp, time.Hour, foreign)
+	cond := reconcileCreating(t, server.DatabaseServer, comp, time.Hour, foreign)
 
 	assert.Equal(t, string(component.Down), cond.Reason)
 	assert.Contains(t, cond.Message, "DatabaseServer holder")

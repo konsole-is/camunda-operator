@@ -171,8 +171,11 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("database-server", "database-server", wantRegistration{
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
-			required: []string{"preset", "releaseRef"}, properties: []string{"preset", "releaseRef", "overrides"},
-			claimEditable: []string{"overrides"}, inputs: storageIn,
+			required: []string{"class", "releaseRef"},
+			properties: []string{
+				"class", "releaseRef", "size", "instances", "storageSize", "retentionDays", "overrides",
+			},
+			claimEditable: []string{"class", "overrides"}, inputs: storageIn,
 			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
 		}),
 		Entry("existing-search", "existing-search", wantRegistration{
@@ -192,9 +195,13 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("management-database-server", "management-database-server", wantRegistration{
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeDefault,
-			required: []string{"preset"}, properties: []string{"preset", "version", "databases"},
-			inputs:  map[string]string{"storageClassName": "volume-encryption/storageClassName"},
-			outputs: databaseOut, deletionPolicies: bothPolicies,
+			required: []string{"class"},
+			properties: []string{
+				"class", "version", "databases", "size", "instances", "storageSize", "overrides",
+			},
+			claimEditable: []string{"class", "overrides"},
+			inputs:        map[string]string{"storageClassName": "volume-encryption/storageClassName"},
+			outputs:       databaseOut, deletionPolicies: bothPolicies,
 		}),
 		Entry("existing-database-configs", "existing-database-configs", wantRegistration{
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeOptional,

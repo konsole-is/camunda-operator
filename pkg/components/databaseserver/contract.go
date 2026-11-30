@@ -69,8 +69,8 @@ import (
 // otherwise. The published contract then declares no point-in-time-recovery
 // capability, because the server archives nothing while that name is held.
 func ContractComponent(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	withdrawn string,
 	contractTaken string,
 	archiveTaken string,
@@ -82,7 +82,7 @@ func ContractComponent(
 
 	contract, err := databaseserverconfig.NewBuilder(&v1.DatabaseServerConfig{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      merged.DatabaseServerConfig,
+			Name:      values.DatabaseServerConfig,
 			Namespace: server.Namespace,
 			Labels:    managedLabels(server),
 		},
@@ -95,7 +95,7 @@ func ContractComponent(
 				UsernameKey: SuperuserUsernameKey,
 				PasswordKey: SuperuserPasswordKey,
 			},
-			PITR: pitrCapability(merged, archiveTaken),
+			PITR: pitrCapability(values, archiveTaken),
 		},
 	}).WithGuard(takenGuard[v1.DatabaseServerConfig](contractTaken)).Build()
 	if err != nil {
@@ -120,20 +120,21 @@ func ContractComponent(
 // without an archive. It archives nothing while the name is held, and a
 // rollback reads the archive of that ObjectStore, so a capability here sends a
 // restore to the archive of another server.
-func pitrCapability(merged v1.DatabaseServerSpec, archiveTaken string) *v1.PITRCapability {
-	if merged.Archive == nil || archiveTaken != "" {
+func pitrCapability(values Resolved, archiveTaken string) *v1.PITRCapability {
+	if values.Archive == nil || archiveTaken != "" {
 		return &v1.PITRCapability{Enabled: false, Recovery: v1.RecoveryModeExternal}
 	}
 
 	return &v1.PITRCapability{
 		Enabled:             true,
-		RetentionPeriodDays: new(merged.Archive.RetentionPeriodDays),
+		RetentionPeriodDays: new(values.Archive.RetentionPeriodDays),
 		Recovery:            v1.RecoveryModeOperator,
 	}
 }
 
-// ContractTakenMessage says that a DatabaseServerConfig of the name the merged
-// spec asks for exists and is not this server's, and what to do about it.
+// ContractTakenMessage says that a DatabaseServerConfig of the name that the
+// resolved values ask for exists and is not this server's, and what to do
+// about it.
 // holder is the owner that controls it, and it is nil when nothing controls
 // it. The guard of the contract and the ContractReady condition of the server
 // both read it, so the reason a user acts on is written once.

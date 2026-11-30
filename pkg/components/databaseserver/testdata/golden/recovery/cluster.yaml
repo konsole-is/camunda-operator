@@ -41,7 +41,10 @@ spec:
   postgresql:
     syncReplicaElectionConstraint:
       enabled: false
-  resources: {}
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
   serviceAccountName: my-cluster-db-postgres
   storage:
     size: 64Gi

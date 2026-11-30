@@ -75,7 +75,7 @@ const (
 )
 
 // ArchiveStorage is the resolved archive bucket of a server: the
-// ObjectStorageConfig that spec.archive names, and the keys read from its
+// ObjectStorageConfig that spec.backupStorage names, and the keys read from its
 // Secret when it holds static credentials. A nil ArchiveStorage means the spec
 // names no bucket, so the server has no archive and no point-in-time restore
 // can reach it.
@@ -88,7 +88,7 @@ type ArchiveStorage struct {
 	// HeldIdentity is the identity that a running rollback recorded, or nil.
 	// It wins over the identity of Config, which is the identity of wherever
 	// the contract points now.
-	HeldIdentity *v1.RecoveryArchiveIdentity
+	HeldIdentity *RecoveryArchiveIdentity
 }
 
 // ArchiveOutage is the report of CloudNativePG that the write-ahead log of a
@@ -182,8 +182,8 @@ type barmanArchive struct {
 // then still where it was, whatever the spec asks for, so the caller records
 // no move.
 func ArchiveComponent(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	archive *ArchiveStorage,
 	archiveStart *metav1.Time,
 	outage *ArchiveOutage,
@@ -198,7 +198,7 @@ func ArchiveComponent(
 	}
 
 	destination := concepts.NewData[string]("archive-destination-path")
-	storeBuilder := barmanobjectstore.NewBuilder(objectStore(server, merged, resolved))
+	storeBuilder := barmanobjectstore.NewBuilder(objectStore(server, values, resolved))
 	barmanobjectstore.ExtractInto(
 		storeBuilder, destination,
 		func(o barmanobjectstore.ObjectStore) (string, error) {
@@ -211,7 +211,7 @@ func ArchiveComponent(
 		return nil, nil, err
 	}
 
-	baseBackup, err := cnpgscheduledbackup.NewBuilder(scheduledBackup(server, merged)).Build()
+	baseBackup, err := cnpgscheduledbackup.NewBuilder(scheduledBackup(server, values)).Build()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -223,7 +223,7 @@ func ArchiveComponent(
 	recoverable, err := cnpgcluster.NewBuilder(&cnpgv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{Name: ClusterName(server), Namespace: server.Namespace},
 	}).
-		WithGuard(archiveGuard(server, archiveStart, outage, merged.Suspend)).
+		WithGuard(archiveGuard(server, archiveStart, outage, values.Suspend)).
 		Build()
 	if err != nil {
 		return nil, nil, err
@@ -232,7 +232,7 @@ func ArchiveComponent(
 	comp, err := component.NewComponentBuilder().
 		WithName("archive").
 		WithConditionType(v1.ConditionArchiveReady).
-		WithFeatureGate(feature.NewBooleanGate(Archiving(merged))).
+		WithFeatureGate(feature.NewBooleanGate(Archiving(values))).
 		WithResource(
 			settings,
 			component.GatedBy(feature.NewBooleanGate(len(archiveSecretData(resolved)) > 0)),
@@ -262,7 +262,7 @@ func ArchiveComponent(
 // archive. The Barman Cloud plugin reads every one of them from a Secret key,
 // including the region of an S3 bucket, so the Secret exists for a bucket that
 // authenticates through workload identity too.
-func archiveSecret(server *v1.DatabaseServer, resolved *barmanArchive) *corev1.Secret {
+func archiveSecret(server *Server, resolved *barmanArchive) *corev1.Secret {
 	return &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      ArchiveSecretName(server),
@@ -276,7 +276,7 @@ func archiveSecret(server *v1.DatabaseServer, resolved *barmanArchive) *corev1.S
 
 // ArchiveSecretName returns the Secret that carries the bucket settings of the
 // archive into the Barman Cloud plugin.
-func ArchiveSecretName(server *v1.DatabaseServer) string {
+func ArchiveSecretName(server *Server) string {
 	return server.Name + archiveSecretSuffix
 }
 
@@ -294,8 +294,8 @@ func archiveSecretData(resolved *barmanArchive) map[string][]byte {
 // lives, how the plugin authenticates, how long a base backup and the
 // write-ahead log that follows it are kept, and that both are compressed.
 func objectStore(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	resolved *barmanArchive,
 ) *barmanobjectstore.ObjectStore {
 	store := &barmanobjectstore.ObjectStore{
@@ -314,7 +314,7 @@ func objectStore(
 					Compression: barmanobjectstore.CompressionTypeGzip,
 				},
 			},
-			RetentionPolicy: retentionPolicy(merged),
+			RetentionPolicy: retentionPolicy(values),
 		},
 	}
 
@@ -332,7 +332,7 @@ func objectStore(
 // archive of the server. It stays the name of the server across a recovery:
 // one bucket location holds every archive the server has written, and the
 // serverName parameter of the cluster is what separates them.
-func ObjectStoreName(server *v1.DatabaseServer) string { return server.Name }
+func ObjectStoreName(server *Server) string { return server.Name }
 
 // destinationPath returns the bucket URL that holds the archives of the
 // server, in the form the Barman Cloud plugin addresses the provider, or the
@@ -345,15 +345,15 @@ func destinationPath(resolved *barmanArchive) string {
 	return resolved.destinationPath
 }
 
-// retentionPolicy renders spec.archive.retentionPeriodDays as the barman
+// retentionPolicy renders spec.pitr.retentionDays as the barman
 // retention policy the plugin enforces. It is the same number the contract of
 // the server publishes, so what the operator declares is what it enforces.
-func retentionPolicy(merged v1.DatabaseServerSpec) string {
-	if merged.Archive == nil {
+func retentionPolicy(values Resolved) string {
+	if values.Archive == nil {
 		return ""
 	}
 
-	return strconv.Itoa(int(merged.Archive.RetentionPeriodDays)) + "d"
+	return strconv.Itoa(int(values.Archive.RetentionPeriodDays)) + "d"
 }
 
 // scheduledBackup renders the ScheduledBackup that takes the base backups of
@@ -365,10 +365,10 @@ func retentionPolicy(merged v1.DatabaseServerSpec) string {
 // A suspended server carries a suspended schedule. Its instances are gone, so
 // every slot the schedule reaches would otherwise start a backup that cannot
 // run and fail it.
-func scheduledBackup(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *cnpgv1.ScheduledBackup {
+func scheduledBackup(server *Server, values Resolved) *cnpgv1.ScheduledBackup {
 	schedule := DefaultBaseBackupSchedule
-	if merged.Archive != nil && merged.Archive.BaseBackupSchedule != "" {
-		schedule = merged.Archive.BaseBackupSchedule
+	if values.Archive != nil && values.Archive.BaseBackupSchedule != "" {
+		schedule = values.Archive.BaseBackupSchedule
 	}
 
 	return &cnpgv1.ScheduledBackup{
@@ -379,7 +379,7 @@ func scheduledBackup(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *c
 		},
 		Spec: cnpgv1.ScheduledBackupSpec{
 			Schedule:            schedule,
-			Suspend:             new(merged.Suspend),
+			Suspend:             new(values.Suspend),
 			Immediate:           new(true),
 			Method:              cnpgv1.BackupMethodPlugin,
 			PluginConfiguration: &cnpgv1.BackupPluginConfiguration{Name: BarmanPluginName},
@@ -391,7 +391,7 @@ func scheduledBackup(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *c
 // BaseBackupName returns the name of the ScheduledBackup that takes the base
 // backups of the current cluster. It follows the cluster, so a recovery gets
 // a schedule of its own.
-func BaseBackupName(server *v1.DatabaseServer) string { return ClusterName(server) }
+func BaseBackupName(server *Server) string { return ClusterName(server) }
 
 // archiveGuard blocks the archive while it cannot be recovered from. Two
 // things block it: no base backup of the archive the server writes now has
@@ -410,7 +410,7 @@ func BaseBackupName(server *v1.DatabaseServer) string { return ClusterName(serve
 // before its first backup at False for as long as the suspension lasts. The
 // guard engages again when the server comes back.
 func archiveGuard(
-	server *v1.DatabaseServer,
+	server *Server,
 	archiveStart *metav1.Time,
 	outage *ArchiveOutage,
 	suspended bool,
@@ -450,10 +450,10 @@ func archiveGuard(
 	}
 }
 
-// Archiving reports whether the merged spec asks for an archive. It is the one
+// Archiving reports whether the server asks for an archive. It is the one
 // place that decides the question, so every reader of the rule answers the
 // same.
-func Archiving(merged v1.DatabaseServerSpec) bool { return merged.Archive != nil }
+func Archiving(values Resolved) bool { return values.Archive != nil }
 
 // ArchiveOutageOf returns what CloudNativePG reports about the write-ahead log
 // uploads of cluster at now, or nil when it reports nothing wrong. A cluster
@@ -514,7 +514,7 @@ func ValidateArchiveStorage(config *v1.ObjectStorageConfig) error {
 	// The server only names the archive Secret and the object prefix, and
 	// neither can make a bucket unservable, so a nameless one answers the
 	// question.
-	_, err := (&ArchiveStorage{Config: config}).resolve(&v1.DatabaseServer{})
+	_, err := (&ArchiveStorage{Config: config}).resolve(&Server{DatabaseServer: &v1.DatabaseServer{}})
 
 	return err
 }
@@ -524,12 +524,12 @@ func ValidateArchiveStorage(config *v1.ObjectStorageConfig) error {
 // prefix that holds this server alone. It is the empty string when the server
 // references no bucket.
 //
-// status.archive.history compares intervals by it. The ObjectStorageConfig
+// The archive history compares intervals by it. The ObjectStorageConfig
 // that a record names can be edited in place, or removed and created again
 // under its name, and neither shows in the name. It is the canonical location
 // rather than the URL the plugin is given, because the endpoint and the region
 // select the service that answers and neither reaches that URL.
-func (a *ArchiveStorage) ArchiveLocation(server *v1.DatabaseServer) string {
+func (a *ArchiveStorage) ArchiveLocation(server *Server) string {
 	if a == nil || a.Config == nil {
 		return ""
 	}
@@ -541,7 +541,7 @@ func (a *ArchiveStorage) ArchiveLocation(server *v1.DatabaseServer) string {
 // this server: its name, a dash, and the first eight hex characters of the
 // SHA-256 of its UID. Two servers of one name and different UIDs get different
 // directories.
-func ArchiveSegment(server *v1.DatabaseServer) string {
+func ArchiveSegment(server *Server) string {
 	sum := sha256.Sum256([]byte(server.UID))
 
 	return server.Name + "-" + hex.EncodeToString(sum[:4])
@@ -550,7 +550,7 @@ func ArchiveSegment(server *v1.DatabaseServer) string {
 // archivePlugin returns the plugin entry that makes the cluster archive its
 // write-ahead log. serverName is the cluster name, so a recovered cluster
 // writes its own archive instead of overwriting the one it recovered from.
-func archivePlugin(server *v1.DatabaseServer) cnpgv1.PluginConfiguration {
+func archivePlugin(server *Server) cnpgv1.PluginConfiguration {
 	return cnpgv1.PluginConfiguration{
 		Name:          BarmanPluginName,
 		IsWALArchiver: new(true),
@@ -564,13 +564,13 @@ func archivePlugin(server *v1.DatabaseServer) cnpgv1.PluginConfiguration {
 // Identity returns the workload identity the pods present for the bucket, or
 // nil when there is none. It comes from HeldIdentity while the archive is
 // held, and from Config otherwise. A rollback records it when it starts.
-func (a *ArchiveStorage) Identity() *v1.RecoveryArchiveIdentity {
+func (a *ArchiveStorage) Identity() *RecoveryArchiveIdentity {
 	annotations, identityLabels := a.identityAnnotations(), a.podLabels()
 	if len(annotations) == 0 && len(identityLabels) == 0 {
 		return nil
 	}
 
-	return &v1.RecoveryArchiveIdentity{Annotations: annotations, PodLabels: identityLabels}
+	return &RecoveryArchiveIdentity{Annotations: annotations, PodLabels: identityLabels}
 }
 
 // identityAnnotations returns the ServiceAccount annotations that bind the
@@ -617,7 +617,7 @@ func (a *ArchiveStorage) podLabels() map[string]string {
 // therefore a bucket every renderer here can render, by construction rather
 // than by two switches agreeing. Every renderer of one build shares one call,
 // so no two of them can disagree about the bucket either.
-func (a *ArchiveStorage) resolve(server *v1.DatabaseServer) (*barmanArchive, error) {
+func (a *ArchiveStorage) resolve(server *Server) (*barmanArchive, error) {
 	if a == nil || a.Config == nil {
 		return nil, errors.New("the server references no bucket")
 	}
@@ -703,7 +703,7 @@ func (a *ArchiveStorage) resolve(server *v1.DatabaseServer) (*barmanArchive, err
 // contract, and the prefix that holds this server alone.
 func (a *ArchiveStorage) setDestinationPath(
 	resolved *barmanArchive,
-	server *v1.DatabaseServer,
+	server *Server,
 ) {
 	segments := []string{resolved.destinationRoot}
 	if base := a.Config.BasePath(); base != "" {
@@ -716,7 +716,7 @@ func (a *ArchiveStorage) setDestinationPath(
 // resolveOrNil resolves the bucket and drops the reason it could not. The
 // renderers use it: a bucket that does not resolve renders nothing, and the
 // pre-check has already reported why to the user.
-func (a *ArchiveStorage) resolveOrNil(server *v1.DatabaseServer) *barmanArchive {
+func (a *ArchiveStorage) resolveOrNil(server *Server) *barmanArchive {
 	resolved, err := a.resolve(server)
 	if err != nil {
 		return nil

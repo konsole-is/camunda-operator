@@ -28,16 +28,9 @@ import (
 func TestMonitoringEnabled(t *testing.T) {
 	t.Parallel()
 
-	assert.False(t, MonitoringEnabled(v1.DatabaseServerSpec{}))
-	assert.False(t, MonitoringEnabled(v1.DatabaseServerSpec{
-		Monitoring: &v1.DatabaseServerMonitoringSpec{},
-	}))
-	assert.False(t, MonitoringEnabled(v1.DatabaseServerSpec{
-		Monitoring: &v1.DatabaseServerMonitoringSpec{PodMonitor: &v1.PodMonitorSpec{}},
-	}))
-	assert.True(t, MonitoringEnabled(v1.DatabaseServerSpec{
-		Monitoring: &v1.DatabaseServerMonitoringSpec{PodMonitor: &v1.PodMonitorSpec{Enabled: true}},
-	}))
+	assert.False(t, MonitoringEnabled(Resolved{}))
+	assert.False(t, MonitoringEnabled(Resolved{PodMonitor: &v1.PodMonitorSpec{}}))
+	assert.True(t, MonitoringEnabled(Resolved{PodMonitor: &v1.PodMonitorSpec{Enabled: true}}))
 }
 
 // The PodMonitor selects the instance pods by the label CloudNativePG puts on
@@ -47,18 +40,16 @@ func TestPodMonitorSelectsTheInstancePods(t *testing.T) {
 	t.Parallel()
 
 	server := archiveServer()
-	server.Status.Cluster = recoveredClusterName
-	merged := v1.DatabaseServerSpec{
-		Monitoring: &v1.DatabaseServerMonitoringSpec{
-			PodMonitor: &v1.PodMonitorSpec{
-				Enabled:  true,
-				Labels:   map[string]string{"release": "prometheus", "camunda.io/component": "not-postgres"},
-				Interval: "30s",
-			},
+	server.Cluster = recoveredClusterName
+	values := Resolved{
+		PodMonitor: &v1.PodMonitorSpec{
+			Enabled:  true,
+			Labels:   map[string]string{"release": "prometheus", "camunda.io/component": "not-postgres"},
+			Interval: "30s",
 		},
 	}
 
-	monitor := podMonitor(server, merged)
+	monitor := podMonitor(server, values)
 
 	assert.Equal(t, "my-cluster-db-metrics", monitor.Name)
 	assert.Equal(

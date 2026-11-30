@@ -36,6 +36,8 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserver"
+	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverclass"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
 
@@ -62,6 +64,7 @@ var _ = BeforeSuite(func() {
 	})
 
 	ctx, k8sClient = env.Ctx, env.Client
+	Expect(databaseserverclass.NewShipped(k8sClient).Apply(ctx)).To(Succeed())
 })
 
 var _ = AfterSuite(func() {
@@ -74,9 +77,13 @@ var _ = Describe("DatabaseServer without the CloudNativePG CRDs", func() {
 		server := &v1.DatabaseServer{
 			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "default"},
 			Spec: v1.DatabaseServerSpec{
-				Version:              "17",
+				Class:   components.ShippedClass,
+				Version: "17",
+				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
+				}},
 				Instances:            new(int32(1)),
-				StorageSize:          new(resource.MustParse("1Gi")),
+				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 				DatabaseServerConfig: "camunda",
 			},
 		}

@@ -86,7 +86,9 @@ func TestKeepAppliedWALSize(t *testing.T) {
 
 			recorder := events.NewFakeRecorder(4)
 			r := &DatabaseServerReconciler{EventRecorder: recorder}
-			server := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "my-db", Namespace: "ns"}}
+			server := &components.Server{
+				DatabaseServer: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "my-db", Namespace: "ns"}},
+			}
 
 			got := r.keepAppliedWALSize(server, tt.requested, tt.existing, false)
 
@@ -115,15 +117,15 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 
 	tests := []struct {
 		name      string
-		merged    v1.DatabaseServerSpec
+		values    components.Resolved
 		requested map[string]string
 		hold      bool
 		reason    string
 	}{
 		{
 			name: "a smaller data volume, first asked for",
-			merged: v1.DatabaseServerSpec{
-				StorageSize:    new(resource.MustParse("1Gi")),
+			values: components.Resolved{
+				StorageSize:    resource.MustParse("1Gi"),
 				WALStorageSize: new(resource.MustParse("2Gi")),
 			},
 			requested: map[string]string{components.RequestedStorageSizeAnnotation: "4Gi"},
@@ -131,16 +133,16 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 		},
 		{
 			name: "a smaller data volume, already applied",
-			merged: v1.DatabaseServerSpec{
-				StorageSize:    new(resource.MustParse("1Gi")),
+			values: components.Resolved{
+				StorageSize:    resource.MustParse("1Gi"),
 				WALStorageSize: new(resource.MustParse("2Gi")),
 			},
 			requested: map[string]string{components.RequestedStorageSizeAnnotation: "1024Mi"},
 		},
 		{
 			name: "a smaller data volume, with no cluster applied",
-			merged: v1.DatabaseServerSpec{
-				StorageSize:    new(resource.MustParse("1Gi")),
+			values: components.Resolved{
+				StorageSize:    resource.MustParse("1Gi"),
 				WALStorageSize: new(resource.MustParse("2Gi")),
 			},
 			requested: nil,
@@ -148,8 +150,8 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 		},
 		{
 			name: "a smaller data volume, while the server is held for suspension",
-			merged: v1.DatabaseServerSpec{
-				StorageSize:    new(resource.MustParse("1Gi")),
+			values: components.Resolved{
+				StorageSize:    resource.MustParse("1Gi"),
 				WALStorageSize: new(resource.MustParse("2Gi")),
 			},
 			requested: map[string]string{components.RequestedStorageSizeAnnotation: "4Gi"},
@@ -157,8 +159,8 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 		},
 		{
 			name: "no write-ahead log volume, first asked for",
-			merged: v1.DatabaseServerSpec{
-				StorageSize: new(resource.MustParse("4Gi")),
+			values: components.Resolved{
+				StorageSize: resource.MustParse("4Gi"),
 			},
 			requested: map[string]string{
 				components.RequestedStorageSizeAnnotation:    "4Gi",
@@ -168,8 +170,8 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 		},
 		{
 			name: "no write-ahead log volume, already applied",
-			merged: v1.DatabaseServerSpec{
-				StorageSize: new(resource.MustParse("4Gi")),
+			values: components.Resolved{
+				StorageSize: resource.MustParse("4Gi"),
 			},
 			requested: map[string]string{
 				components.RequestedStorageSizeAnnotation:    "4Gi",
@@ -178,8 +180,8 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 		},
 		{
 			name: "a smaller write-ahead log volume, already applied",
-			merged: v1.DatabaseServerSpec{
-				StorageSize:    new(resource.MustParse("4Gi")),
+			values: components.Resolved{
+				StorageSize:    resource.MustParse("4Gi"),
 				WALStorageSize: new(resource.MustParse("1Gi")),
 			},
 			requested: map[string]string{
@@ -195,20 +197,22 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 
 			recorder := events.NewFakeRecorder(4)
 			r := &DatabaseServerReconciler{EventRecorder: recorder}
-			server := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "my-db", Namespace: "ns"}}
+			server := &components.Server{
+				DatabaseServer: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "my-db", Namespace: "ns"}},
+			}
 			volumes := serverVolumes{
 				appliedData: new(resource.MustParse("4Gi")),
 				appliedWAL:  new(resource.MustParse("2Gi")),
 				requested:   tt.requested,
 			}
-			resolved := resolvedSpec{merged: tt.merged, holdForSuspension: tt.hold}
+			resolved := resolvedSpec{values: tt.values, holdForSuspension: tt.hold}
 
 			r.keepAppliedStorageSize(server, &resolved, volumes)
 
-			assert.Equal(t, "4Gi", resolved.merged.StorageSize.String())
-			assert.Equal(t, "2Gi", resolved.merged.WALStorageSize.String())
-			assert.Equal(t, tt.merged.StorageSize, resolved.requested.Data)
-			assert.Equal(t, tt.merged.WALStorageSize, resolved.requested.WAL)
+			assert.Equal(t, "4Gi", resolved.values.StorageSize.String())
+			assert.Equal(t, "2Gi", resolved.values.WALStorageSize.String())
+			assert.Equal(t, tt.values.StorageSize.String(), resolved.requested.Data.String())
+			assert.Equal(t, tt.values.WALStorageSize, resolved.requested.WAL)
 
 			if tt.reason == "" {
 				assert.Empty(t, recorder.Events)
@@ -227,9 +231,11 @@ func TestKeepAppliedStorageSizeReportsARequestTheClusterDoesNotCarry(t *testing.
 func TestVolumeClaimsReadsTheRequestLive(t *testing.T) {
 	t.Parallel()
 
-	server := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "ns", UID: "server-uid"}}
+	server := &components.Server{DatabaseServer: &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "ns", UID: "server-uid"},
+	}}
 	stale := &cnpgv1.Cluster{
-		ObjectMeta: ownedClusterMeta(server),
+		ObjectMeta: ownedClusterMeta(server.DatabaseServer),
 		Spec:       cnpgv1.ClusterSpec{StorageConfiguration: cnpgv1.StorageConfiguration{Size: "4Gi"}},
 	}
 	applied := stale.DeepCopy()

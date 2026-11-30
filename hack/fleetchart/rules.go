@@ -37,7 +37,6 @@ var appRules = []grant{
 	{"fleet.camunda.io", "environments", writeVerbs},
 	{"core.camunda.io", "camundaclusterpresets", writeVerbs},
 	{"providers.camunda.io", "elasticsearchclusterpresets", writeVerbs},
-	{"core.camunda.io", "databaseserverpresets", writeVerbs},
 	{"core.camunda.io", "camundareleases", writeVerbs},
 	{"core.camunda.io", "camundaplatformconfigs", writeVerbs},
 	{"core.camunda.io", "objectstorageconfigs", writeVerbs},

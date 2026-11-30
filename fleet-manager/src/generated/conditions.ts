@@ -105,12 +105,6 @@ export const coreDatabaseServerConfigConditionTypes = [
 ] as const;
 export type CoreDatabaseServerConfigConditionType = (typeof coreDatabaseServerConfigConditionTypes)[number];
 
-export const coreDatabaseServerPresetConditionTypes = [
-  "MirroredSecretsReady",
-  "Ready",
-] as const;
-export type CoreDatabaseServerPresetConditionType = (typeof coreDatabaseServerPresetConditionTypes)[number];
-
 export const coreLogicalBackupElasticsearchConditionTypes = [
   "MirroredSecretsReady",
   "Ready",

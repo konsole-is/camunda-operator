@@ -48,7 +48,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 		By("closing the segment of the point")
 		var segment string
 		Eventually(func(g Gomega) {
-			recovery := reconciledServer(server).Status.Recovery
+			recovery := providerState(reconciledServer(server)).Recovery
 			g.Expect(recovery).NotTo(BeNil())
 			g.Expect(recovery.StartedAt).NotTo(BeNil())
 			g.Expect(recovery.ClosedSegment).NotTo(BeEmpty())
@@ -66,7 +66,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 		By("building the cluster once the archive holds it")
 		primaries.releaseArchive(server.Namespace)
 		expectRecoveryCluster(server)
-		Expect(reconciledServer(server).Status.Recovery.ClosedSegment).To(Equal(segment))
+		Expect(providerState(reconciledServer(server)).Recovery.ClosedSegment).To(Equal(segment))
 	})
 
 	It("builds the recovered cluster when the archive does not get the segment in time", func() {
@@ -82,7 +82,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 
 		// The archive can still hold an older point, so the recovery decides,
 		// and the request stays open for it.
-		recovery := reconciledServer(server).Status.Recovery
+		recovery := providerState(reconciledServer(server)).Recovery
 		Expect(recovery.ClosedSegment).NotTo(BeEmpty())
 		Expect(recovery.CompletedAt).To(BeNil())
 		Expect(publishedContract(Default, server).Spec.PITR.LastRecovery).To(BeNil())
@@ -108,7 +108,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 			return k8sClient.Get(ctx, key, &recovered)
 		}, timeout, interval).Should(Succeed())
 
-		recovery := reconciledServer(server).Status.Recovery
+		recovery := providerState(reconciledServer(server)).Recovery
 		Expect(recovery.ClosedSegment).To(BeEmpty())
 		Expect(primaries.closedIn(server.Namespace)).To(BeZero())
 	})
@@ -124,7 +124,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 			return k8sClient.Get(ctx, key, &recovered)
 		}, timeout+suiteArchiveWait, interval).Should(Succeed())
 
-		recovery := reconciledServer(server).Status.Recovery
+		recovery := providerState(reconciledServer(server)).Recovery
 		Expect(recovery.ClosedSegment).To(BeEmpty())
 		Expect(recovery.StartedAt).NotTo(BeNil())
 		// Both times are whole seconds, so one second of the wait can hide in
@@ -151,7 +151,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 		completeBaseBackup(
 			reconciledServer(server), "base-2", metav1.NewTime(closedAt.Add(time.Minute).Truncate(time.Second)),
 		)
-		Eventually(func() []v1.ArchiveRecord {
+		Eventually(func() []components.ArchiveRecord {
 			return archiveHistory(server)
 		}, timeout, interval).Should(HaveLen(2))
 
@@ -163,7 +163,7 @@ var _ = Describe("DatabaseServer recovery from the archive it writes now", func(
 			return k8sClient.Get(ctx, key, &cnpgv1.Cluster{})
 		}, timeout, interval).Should(Succeed())
 
-		recovery := reconciledServer(server).Status.Recovery
+		recovery := providerState(reconciledServer(server)).Recovery
 		Expect(recovery.RequestID).To(Equal(request.RequestID))
 		Expect(recovery.ClosedSegment).To(BeEmpty())
 		Expect(primaries.closedIn(server.Namespace)).To(Equal(closed))
@@ -238,12 +238,14 @@ func TestAwaitArchivedTargetQueriesOnlyThePrimaryOfItsOwnCluster(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			waiting := server.DeepCopy()
-			source := v1.ArchiveRecord{ServerName: "camunda", Location: "s3://archive/camunda"}
-			waiting.Status.Archive = &v1.DatabaseServerArchiveStatus{History: []v1.ArchiveRecord{source}}
-			waiting.Status.Recovery = &v1.DatabaseServerRecoveryStatus{
-				StartedAt:     new(metav1.Now()),
-				ClosedSegment: tc.segment,
+			source := components.ArchiveRecord{ServerName: "camunda", Location: "s3://archive/camunda"}
+			waiting := &components.Server{
+				DatabaseServer: server.DeepCopy(),
+				Archive:        &components.ArchiveState{History: []components.ArchiveRecord{source}},
+				Recovery: &components.Recovery{
+					StartedAt:     new(metav1.Now()),
+					ClosedSegment: tc.segment,
+				},
 			}
 
 			objects := []client.Object{&corev1.Secret{ObjectMeta: metav1.ObjectMeta{
@@ -258,7 +260,7 @@ func TestAwaitArchivedTargetQueriesOnlyThePrimaryOfItsOwnCluster(t *testing.T) {
 
 			assert.Equal(t, tc.waits, reconciler.awaitArchivedTarget(t.Context(), waiting, source))
 			assert.Equal(t, tc.queries, wal.queries)
-			assert.Equal(t, tc.recorded, waiting.Status.Recovery.ClosedSegment)
+			assert.Equal(t, tc.recorded, waiting.Recovery.ClosedSegment)
 		})
 	}
 }

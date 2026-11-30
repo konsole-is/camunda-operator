@@ -36,11 +36,15 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// archiveAt returns an archive record of serverName that opens at from and
-// closes at to. A nil to leaves it open. The record names no bucket, as a
-// record written before the field existed does.
-func archiveAt(serverName, from string, to *string) v1.ArchiveRecord {
-	record := v1.ArchiveRecord{ServerName: serverName, From: atTime(from)}
+// archiveAt returns an archive record of serverName in bucket-a that opens at
+// from and closes at to. A nil to leaves it open.
+func archiveAt(serverName, from string, to *string) ArchiveRecord {
+	record := ArchiveRecord{
+		ServerName:       serverName,
+		ObjectStorageRef: "bucket-a",
+		Location:         locationOf("bucket-a"),
+		From:             atTime(from),
+	}
 	if to != nil {
 		end := atTime(*to)
 		record.To = &end
@@ -55,7 +59,7 @@ const fixtureServerName = "camunda"
 
 // archiveInBucket returns archiveAt with the bucket that holds the record, and
 // the location that bucket resolves to.
-func archiveInBucket(bucket, from string, to *string) v1.ArchiveRecord {
+func archiveInBucket(bucket, from string, to *string) ArchiveRecord {
 	record := archiveAt(fixtureServerName, from, to)
 	record.ObjectStorageRef = bucket
 	record.Location = locationOf(bucket)
@@ -81,10 +85,10 @@ func atTime(value string) metav1.Time {
 
 // recoveryHistory is a server that archived under its own name, was recovered
 // once, and archives under the recovered name now.
-func recoveryHistory() []v1.ArchiveRecord {
+func recoveryHistory() []ArchiveRecord {
 	closed := "2026-08-10T00:00:00Z"
 
-	return []v1.ArchiveRecord{
+	return []ArchiveRecord{
 		archiveAt("camunda", "2026-08-01T00:00:00Z", &closed),
 		archiveAt("camunda-r1", closed, nil),
 	}
@@ -95,7 +99,7 @@ func TestSelectArchive(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		history []v1.ArchiveRecord
+		history []ArchiveRecord
 		target  string
 		bucket  string
 		want    string
@@ -133,7 +137,7 @@ func TestSelectArchive(t *testing.T) {
 		},
 		{
 			name:    "a point after an archive that closed is refused",
-			history: []v1.ArchiveRecord{archiveAt("camunda", "2026-08-01T00:00:00Z", new("2026-08-10T00:00:00Z"))},
+			history: []ArchiveRecord{archiveAt("camunda", "2026-08-01T00:00:00Z", new("2026-08-10T00:00:00Z"))},
 			target:  "2026-08-11T00:00:00Z",
 			wantErr: "camunda from 2026-08-01T00:00:00Z to 2026-08-10T00:00:00Z",
 		},
@@ -145,7 +149,7 @@ func TestSelectArchive(t *testing.T) {
 		},
 		{
 			name: "a point in the bucket the server archives to now is answered",
-			history: []v1.ArchiveRecord{
+			history: []ArchiveRecord{
 				archiveInBucket("bucket-b", "2026-08-01T00:00:00Z", nil),
 			},
 			bucket: "bucket-b",
@@ -186,7 +190,7 @@ func TestSelectArchiveInAnotherLocation(t *testing.T) {
 	t.Parallel()
 
 	closed := "2026-08-10T00:00:00Z"
-	history := []v1.ArchiveRecord{
+	history := []ArchiveRecord{
 		archiveInBucket("bucket-a", "2026-08-01T00:00:00Z", &closed),
 		archiveInBucket("bucket-b", closed, nil),
 	}
@@ -211,7 +215,7 @@ func TestSelectArchiveInAnotherLocationUnderOneName(t *testing.T) {
 	t.Parallel()
 
 	moved := archiveInBucket("bucket-a", "2026-08-01T00:00:00Z", nil)
-	history := []v1.ArchiveRecord{moved}
+	history := []ArchiveRecord{moved}
 
 	_, err := SelectArchive(
 		history, atTime("2026-08-05T12:00:00Z").Time,
@@ -223,63 +227,37 @@ func TestSelectArchiveInAnotherLocationUnderOneName(t *testing.T) {
 	assert.Contains(t, err.Error(), "s3://moved-bucket/")
 }
 
-// A record written before the location was recorded carries only the bucket
-// contract. It is the archive the server writes now when that contract is the
-// one it writes through. When the contract is another one, the record moved
-// since and nothing says where its objects went, so it cannot answer either.
-func TestSelectArchiveAdoptsALocationOnlyUnderItsOwnContract(t *testing.T) {
-	t.Parallel()
-
-	legacy := archiveAt(fixtureServerName, "2026-08-01T00:00:00Z", nil)
-	legacy.ObjectStorageRef = "bucket-a"
-	target := atTime("2026-08-05T12:00:00Z").Time
-
-	got, err := SelectArchive(
-		[]v1.ArchiveRecord{legacy}, target, locationOf("bucket-a"), "bucket-a",
-	)
-	require.NoError(t, err)
-	assert.Equal(t, locationOf("bucket-a"), got.Location)
-
-	_, err = SelectArchive(
-		[]v1.ArchiveRecord{legacy}, target, locationOf("bucket-b"), "bucket-b",
-	)
-	require.ErrorIs(t, err, ErrArchiveInAnotherLocation)
-	assert.Contains(t, err.Error(), `ObjectStorageConfig "bucket-a"`)
-	assert.Contains(t, err.Error(), "was not recorded")
-	assert.NotContains(t, err.Error(), locationOf("bucket-b"))
-}
-
 func TestRecoveryClusterName(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name   string
-		status v1.DatabaseServerStatus
-		want   string
+		name  string
+		state Server
+		want  string
 	}{
 		{
 			name: "the first recovery of a server that wrote one archive is r1",
-			status: v1.DatabaseServerStatus{
+			state: Server{
 				Cluster: "camunda",
-				Archive: &v1.DatabaseServerArchiveStatus{
-					History: []v1.ArchiveRecord{archiveAt("camunda", "2026-08-01T00:00:00Z", nil)},
+				Archive: &ArchiveState{
+					History: []ArchiveRecord{archiveAt("camunda", "2026-08-01T00:00:00Z", nil)},
 				},
 			},
 			want: "camunda-r1",
 		},
 		{
 			name: "a server that wrote two archives recovers into r2",
-			status: v1.DatabaseServerStatus{
+			state: Server{
 				Cluster: "camunda-r1",
-				Archive: &v1.DatabaseServerArchiveStatus{History: recoveryHistory()},
+				Archive: &ArchiveState{History: recoveryHistory()},
 			},
 			want: "camunda-r2",
 		},
 		{
 			name: "a count that lands on the cluster that runs now takes the next number",
-			status: v1.DatabaseServerStatus{
+			state: Server{
 				Cluster: "camunda-r2",
-				Archive: &v1.DatabaseServerArchiveStatus{History: recoveryHistory()},
+				Archive: &ArchiveState{History: recoveryHistory()},
 			},
 			want: "camunda-r3",
 		},
@@ -289,9 +267,9 @@ func TestRecoveryClusterName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := &v1.DatabaseServer{
+			server := &tt.state
+			server.DatabaseServer = &v1.DatabaseServer{
 				ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"},
-				Status:     tt.status,
 			}
 
 			assert.Equal(t, tt.want, RecoveryClusterName(server))
@@ -305,13 +283,13 @@ func TestRecoveryClusterNameFitsAService(t *testing.T) {
 	t.Parallel()
 
 	long := strings.Repeat("a", 60)
-	server := &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{Name: long, Namespace: "my-cluster-ns"},
-		Status: v1.DatabaseServerStatus{
-			Cluster: long,
-			Archive: &v1.DatabaseServerArchiveStatus{
-				History: []v1.ArchiveRecord{archiveAt(long, "2026-08-01T00:00:00Z", nil)},
-			},
+	server := &Server{
+		DatabaseServer: &v1.DatabaseServer{
+			ObjectMeta: metav1.ObjectMeta{Name: long, Namespace: "my-cluster-ns"},
+		},
+		Cluster: long,
+		Archive: &ArchiveState{
+			History: []ArchiveRecord{archiveAt(long, "2026-08-01T00:00:00Z", nil)},
 		},
 	}
 
@@ -322,7 +300,7 @@ func TestRecoveryClusterNameFitsAService(t *testing.T) {
 
 	// The bound is on the name of the server, so the number of the recovery
 	// survives it and two recoveries of one server never share a name.
-	server.Status.Cluster = name
+	server.Cluster = name
 	assert.NotEqual(t, name, RecoveryClusterName(server))
 }
 
@@ -372,21 +350,15 @@ func TestRecoveryNameFitsCloudNativePG(t *testing.T) {
 // recoveryServer is the server of the recovery cases: it archives to a bucket
 // with static keys, it runs from its original cluster, and it records the
 // recovery it is about to build.
-func recoveryServer() (
-	*v1.DatabaseServer,
-	*v1.DatabaseServerPresetSpec,
-	*v1.CamundaReleaseSpec,
-	*ArchiveStorage,
-) {
-	server, preset, release := goldenMinimalDatabaseServer()
-	server.Spec.Archive = archiveSpec()
-	server.Status = v1.DatabaseServerStatus{
-		Cluster: server.Name,
-		Archive: &v1.DatabaseServerArchiveStatus{
-			History: []v1.ArchiveRecord{archiveAt(server.Name, "2026-08-01T00:00:00Z", nil)},
-		},
+func recoveryServer(t *testing.T) (*Server, Resolved, *ArchiveStorage) {
+	t.Helper()
+
+	server, values := withArchive(goldenMinimalDatabaseServer()).resolve(t)
+	server.Cluster = server.Name
+	server.Archive = &ArchiveState{
+		History: []ArchiveRecord{archiveAt(server.Name, "2026-08-01T00:00:00Z", nil)},
 	}
-	server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{
+	server.Recovery = &Recovery{
 		RequestID:   "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
 		Contract:    "my-database-server",
 		RequestedBy: "my-cluster-ns/pitr-1",
@@ -401,7 +373,7 @@ func recoveryServer() (
 		}),
 	}
 
-	return server, preset, release, archive
+	return server, values, archive
 }
 
 // The recovered cluster carries the whole shape of the running one, plus the
@@ -410,12 +382,11 @@ func recoveryServer() (
 func TestRecoveryClusterGolden(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release, archive := recoveryServer()
-	source := server.Status.Archive.History[0]
+	server, values, archive := recoveryServer(t)
+	source := server.Archive.History[0]
 
-	merged := MergeSpec(server.Spec, preset, release)
 	recovered, err := RecoveryCluster(
-		server, merged, requestedOf(merged), archive, "", nil, source, "2026-08-20T14:30:00Z",
+		server, values, requestedOf(values), archive, "", source, "2026-08-20T14:30:00Z",
 	)
 	require.NoError(t, err)
 
@@ -465,13 +436,12 @@ func (r recoveryPreview) Preview() ([]client.Object, error) {
 func TestRecoveryClusterNeedsTheRecordFirst(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release, archive := recoveryServer()
-	source := server.Status.Archive.History[0]
-	server.Status.Recovery = nil
+	server, values, archive := recoveryServer(t)
+	source := server.Archive.History[0]
+	server.Recovery = nil
 
 	_, err := RecoveryCluster(
-		server, MergeSpec(server.Spec, preset, release), RequestedStorage{},
-		archive, "", nil, source, "2026-08-20T14:30:00Z",
+		server, values, RequestedStorage{}, archive, "", source, "2026-08-20T14:30:00Z",
 	)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "records no recovery cluster")
@@ -538,9 +508,8 @@ func TestHeldIdentityStaysOnBothClusters(t *testing.T) {
 	const held = "arn:aws:iam::123456789012:role/held"
 	const moved = "arn:aws:iam::123456789012:role/moved"
 
-	server, preset, release, _ := recoveryServer()
-	merged := MergeSpec(server.Spec, preset, release)
-	source := server.Status.Archive.History[0]
+	server, values, _ := recoveryServer(t)
+	source := server.Archive.History[0]
 
 	archive := &ArchiveStorage{
 		Config: archiveBucket(v1.S3StorageAuth{
@@ -550,13 +519,13 @@ func TestHeldIdentityStaysOnBothClusters(t *testing.T) {
 		// The pod label of an Azure identity is here on an S3 contract on
 		// purpose: no S3 contract renders one, so a label that survives can
 		// only have come from the record.
-		HeldIdentity: &v1.RecoveryArchiveIdentity{
+		HeldIdentity: &RecoveryArchiveIdentity{
 			Annotations: map[string]string{v1.IRSARoleARNAnnotation: held},
 			PodLabels:   map[string]string{v1.AzureWorkloadIdentityUseLabel: "true"},
 		},
 	}
 
-	clusterComp, _, err := ClusterComponent(server, merged, RequestedStorage{}, archive, "", nil, "", 0)
+	clusterComp, _, err := ClusterComponent(server, values, RequestedStorage{}, archive, "", "", 0)
 	require.NoError(t, err)
 	objects, err := clusterComp.Preview()
 	require.NoError(t, err)
@@ -566,11 +535,11 @@ func TestHeldIdentityStaysOnBothClusters(t *testing.T) {
 	running, ok := objects[1].(*cnpgv1.Cluster)
 	require.True(t, ok)
 
-	assert.Equal(t, ServiceAccountName(server), account.Name)
+	assert.Equal(t, values.ServiceAccountName, account.Name)
 	assert.Equal(t, held, account.Annotations[v1.IRSARoleARNAnnotation])
 
 	recovered, err := RecoveryCluster(
-		server, merged, RequestedStorage{}, archive, "", nil, source, "2026-08-20T14:30:00Z",
+		server, values, RequestedStorage{}, archive, "", source, "2026-08-20T14:30:00Z",
 	)
 	require.NoError(t, err)
 

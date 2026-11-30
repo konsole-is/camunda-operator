@@ -1,17 +1,15 @@
 {
   "schemaVersion": 1,
-  "name": "A PostgreSQL preset that the policy fixes and the Environment does not list is refused",
+  "name": "A PostgreSQL class that the claim sets and the Environment does not list is refused",
   "input": {
     "environment": {
       "metadata": {
         "name": "dev"
       },
       "spec": {
-        "presets": {
-          "databaseServer": [
-            "small"
-          ]
-        }
+        "databaseServerClasses": [
+          "cloudnative-pg"
+        ]
       }
     },
     "policy": {
@@ -25,8 +23,8 @@
       },
       "parameters": {
         "database-server": {
-          "preset": {
-            "value": "large"
+          "class": {
+            "claimEditable": true
           }
         }
       }
@@ -34,14 +32,17 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "database-server"
+        "registration": "database-server",
+        "parameters": {
+          "class": "aws-rds"
+        }
       }
     ]
   },
   "result": {
     "refusal": {
       "reason": "NotAllowed",
-      "message": "DatabaseServerPreset \"large\" of spec.parameters.database-server.preset is not in spec.presets.databaseServer of Environment \"dev\""
+      "message": "DatabaseServerClass \"aws-rds\" is not in spec.databaseServerClasses of Environment \"dev\""
     }
   }
 }

@@ -8,9 +8,11 @@ metadata:
   name: ops-db
   namespace: ops-ns
 spec:
+  class: cloudnative-pg
   databaseServerConfig: ops-db
-  presetRef: small
-  storageClassName: encrypted
+  storage:
+    className: encrypted
+    size: 20Gi
   version: "17"
 ---
 apiVersion: core.camunda.io/v1

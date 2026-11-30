@@ -57,10 +57,10 @@ var _ = Describe("Claims on the built-in storage", func() {
 	})
 
 	It("creates a cluster with spec.storage.database for a claim on database-server", func() {
-		preset := createDatabaseServerPreset(nil)
-		namespace := newClaimNamespace(preset.Name)
+		namespace := newClaimNamespace("cloudnative-pg")
 		claim := createStorageClaim(
-			namespace, pluginstartup.RegistrationDatabaseServer, `{"preset":"`+preset.Name+`"}`,
+			namespace, pluginstartup.RegistrationDatabaseServer,
+			`{"class":"cloudnative-pg"}`,
 		)
 		server := claim.Name + pluginstartup.BackingSuffixDatabaseServer
 
@@ -120,12 +120,17 @@ func createClaimFixtures() {
 }
 
 // newClaimNamespace creates an Environment that allows the four built-in
-// storage registrations, with the claim-editable preset or name, and a
-// namespace of it. It deletes the Environment after the spec, because an
-// Environment refuses each claim in a namespace without its label.
-func newClaimNamespace(preset string) string {
+// storage registrations, with the claim-editable preset, class, or name, and
+// a namespace of it. It lists choice as the one Elasticsearch preset and the
+// one database server class. It deletes the Environment after the spec,
+// because an Environment refuses each claim in a namespace without its label.
+func newClaimNamespace(choice string) string {
 	GinkgoHelper()
 	editable := fleetv1alpha1.ParameterPolicies{"preset": {ClaimEditable: true}}
+	editableClass := fleetv1alpha1.ParameterPolicies{
+		"class":       {ClaimEditable: true},
+		"storageSize": {Value: &apiextensionsv1.JSON{Raw: []byte(`"10Gi"`)}},
+	}
 	editableName := fleetv1alpha1.ParameterPolicies{"name": {ClaimEditable: true}}
 	environment := &fleetv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{Name: "env-" + utilrand.String(6)},
@@ -133,9 +138,9 @@ func newClaimNamespace(preset string) string {
 			PlatformConfigRef: claimPlatformName,
 			Presets: fleetv1alpha1.EnvironmentPresets{
 				CamundaCluster:       []string{claimPresetName},
-				ElasticsearchCluster: []string{preset},
-				DatabaseServer:       []string{preset},
+				ElasticsearchCluster: []string{choice},
 			},
+			DatabaseServerClasses: []string{choice},
 			Releases: &fleetv1alpha1.EnvironmentReleases{
 				Allowed: []string{claimReleaseName},
 				Default: claimReleaseName,
@@ -150,7 +155,7 @@ func newClaimNamespace(preset string) string {
 			},
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
 				pluginstartup.RegistrationElasticsearch:    editable,
-				pluginstartup.RegistrationDatabaseServer:   editable,
+				pluginstartup.RegistrationDatabaseServer:   editableClass,
 				pluginstartup.RegistrationExistingSearch:   editableName,
 				pluginstartup.RegistrationExistingDatabase: editableName,
 			},

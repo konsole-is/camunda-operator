@@ -48,6 +48,18 @@ type EnvironmentSpec struct {
 	// an existing claim already uses stays allowed when a list drops it.
 	// +optional
 	Presets EnvironmentPresets `json:"presets,omitzero"`
+	// DatabaseServerClasses are the names of the DatabaseServerClasses that
+	// the built-in PostgreSQL of a claim can use: the parameter class of the
+	// registrations database-server and management-database-server. The
+	// claim controller checks a new claim, and a class change of an existing
+	// claim, against the current list. A list that is empty or not set
+	// allows no class. A class that an existing claim already uses stays
+	// allowed when the list drops it.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=64
+	// +kubebuilder:validation:items:MinLength=1
+	// +optional
+	DatabaseServerClasses []string `json:"databaseServerClasses,omitempty"`
 	// Releases lists the CamundaReleases that a claim of the environment can
 	// use. The claim controller checks a new claim, and a release change of
 	// an existing claim, against the current list.
@@ -99,13 +111,6 @@ type EnvironmentPresets struct {
 	// +kubebuilder:validation:items:MinLength=1
 	// +optional
 	ElasticsearchCluster []string `json:"elasticsearchCluster,omitempty"`
-	// DatabaseServer are the names of the DatabaseServerPresets that the
-	// built-in PostgreSQL of a claim can use: the parameter preset of the
-	// registrations database-server and management-database-server.
-	// +listType=set
-	// +kubebuilder:validation:items:MinLength=1
-	// +optional
-	DatabaseServer []string `json:"databaseServer,omitempty"`
 }
 
 // EnvironmentReleases lists the releases that the claims of an environment

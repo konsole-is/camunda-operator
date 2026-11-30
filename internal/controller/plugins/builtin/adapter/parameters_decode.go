@@ -27,7 +27,9 @@ import (
 	sigsjson "sigs.k8s.io/json"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 // DecodeFields decodes each value of values into the target of its key in
@@ -61,6 +63,28 @@ func DecodeStrict(raw *apiextensionsv1.JSON, target any) error {
 	}
 
 	return errors.Join(strict...)
+}
+
+// CheckServerSize checks the size that a server gets from the parameters:
+// override, the size in overrides, when it is set, else base, the size of
+// the registration. An override replaces base as a whole, so base is not
+// checked then. A size that serversize.Check refuses returns a
+// *conditions.PreCheckFailure with reason InvalidParameters, whose message
+// names the parameter that the size came from. No size passes.
+func CheckServerSize(base, override *v1.DatabaseServerSize) error {
+	field, size := "spec.parameters.size", base
+	if override != nil {
+		field, size = "spec.parameters.overrides.size", override
+	}
+	if size == nil {
+		return nil
+	}
+
+	if err := serversize.Check(*size); err != nil {
+		return InvalidParameter(field, err)
+	}
+
+	return nil
 }
 
 // InvalidParameter returns the failure with reason InvalidParameters that

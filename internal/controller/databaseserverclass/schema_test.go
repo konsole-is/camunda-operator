@@ -149,10 +149,52 @@ var _ = Describe("CloudNativePGSettings schema", func() {
 		Expect(latest.Spec.Archive).To(Equal(&providersv1.CloudNativePGArchive{BaseBackupSchedule: "0 0 2 * * *"}))
 	})
 
-	It("refuses the five-field cron of a Kubernetes CronJob", func() {
-		settings := newSettings()
-		settings.Spec.Archive = &providersv1.CloudNativePGArchive{BaseBackupSchedule: "0 2 * * *"}
+	DescribeTable(
+		"admission of the base backup schedule",
+		func(schedule string, accepted bool) {
+			settings := newSettings()
+			settings.Spec.Archive = &providersv1.CloudNativePGArchive{BaseBackupSchedule: schedule}
 
-		Expect(k8sClient.Create(ctx, settings)).To(MatchError(ContainSubstring("spec.archive.baseBackupSchedule")))
+			err := k8sClient.Create(ctx, settings)
+			if accepted {
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() { _ = k8sClient.Delete(ctx, settings) })
+			} else {
+				Expect(err).To(MatchError(ContainSubstring("spec.archive.baseBackupSchedule")))
+			}
+		},
+		Entry("accepts the documented default", "0 0 2 * * *", true),
+		Entry("accepts a step", "0 */15 * * * *", true),
+		Entry("accepts a named weekday", "0 0 3 * * SUN", true),
+		// CloudNativePG reads the first field as seconds, so the five-field
+		// cron of a Kubernetes CronJob runs at a different time from the one
+		// its author meant.
+		Entry("refuses the five-field cron of a Kubernetes CronJob", "0 2 * * *", false),
+		Entry("refuses a word", "0 0 2 * * daily", false),
+		Entry("refuses seven fields", "0 0 2 * * * 2026", false),
+		Entry("accepts a descriptor", "@daily", true),
+		Entry("accepts a schedule that a manifest indented", "  0 0 2 * * *  ", true),
+		// Each field is bounded to what CloudNativePG takes there, so a value
+		// that reads plausibly but names no hour, no weekday, or no second is
+		// refused rather than left to stop the base backups.
+		Entry("refuses an hour of 24", "0 0 24 * * *", false),
+		Entry("refuses a weekday of 7", "0 0 2 * * 7", false),
+		Entry("refuses a month name in the seconds field", "JAN 0 0 * * *", false),
+		// A number long enough to overflow the parser of CloudNativePG stops
+		// the base backups, which is what the bounds on the field exist to
+		// prevent. The numbers a schedule is written with are far shorter.
+		Entry("refuses an @every interval of twenty-four digits", "@every 999999999999999999999999h", false),
+		Entry("refuses a step of twenty digits", "0 0 2 * * */99999999999999999999", false),
+		Entry("accepts a fractional @every interval", "@every 1.5h", true),
+		Entry("accepts a step in the weekday field", "0 0 2 * * */2", true),
+	)
+
+	It("refuses a scrape interval that is not a Prometheus duration", func() {
+		settings := newSettings()
+		settings.Spec.Monitoring = &providersv1.CloudNativePGMonitoring{
+			PodMonitor: &v1.PodMonitorSpec{Enabled: true, Interval: "every 30 seconds"},
+		}
+
+		Expect(k8sClient.Create(ctx, settings)).To(MatchError(ContainSubstring("interval")))
 	})
 })

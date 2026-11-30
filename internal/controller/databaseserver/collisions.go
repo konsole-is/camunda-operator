@@ -35,8 +35,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
-// contractTaken says why the DatabaseServerConfig the merged spec names is not
-// this server's to publish, and returns the empty string when it is: the
+// contractTaken says why the DatabaseServerConfig that the resolved values
+// name is not this server's to publish, and returns the empty string when it is: the
 // object does not exist, or this server controls it.
 //
 // A contract that exists and carries no controller is taken, the way a
@@ -52,14 +52,14 @@ import (
 // report the wait and never the holder.
 func (r *DatabaseServerReconciler) contractTaken(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *components.Server,
+	values components.Resolved,
 ) (string, error) {
-	if merged.DatabaseServerConfig == "" {
+	if values.DatabaseServerConfig == "" {
 		return "", nil
 	}
 
-	key := types.NamespacedName{Namespace: server.Namespace, Name: merged.DatabaseServerConfig}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: values.DatabaseServerConfig}
 
 	var contract v1.DatabaseServerConfig
 	if err := r.APIReader.Get(ctx, key, &contract); err != nil {
@@ -78,7 +78,7 @@ func (r *DatabaseServerReconciler) contractTaken(
 		return "", nil
 	}
 
-	return components.ContractTakenMessage(merged.DatabaseServerConfig, holder), nil
+	return components.ContractTakenMessage(values.DatabaseServerConfig, holder), nil
 }
 
 // archiveTaken says why the Barman Cloud ObjectStore of the name the server
@@ -101,10 +101,10 @@ func (r *DatabaseServerReconciler) contractTaken(
 // object holds the name.
 func (r *DatabaseServerReconciler) archiveTaken(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *components.Server,
+	values components.Resolved,
 ) (string, error) {
-	if !components.Archiving(merged) {
+	if !components.Archiving(values) {
 		return "", nil
 	}
 
@@ -133,9 +133,9 @@ func (r *DatabaseServerReconciler) archiveTaken(
 // exists, nothing controls it, or this server controls it.
 func (r *DatabaseServerReconciler) serviceAccountTaken(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) (string, error) {
-	key := types.NamespacedName{Namespace: server.Namespace, Name: components.ServiceAccountName(server)}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: components.ServiceAccountName(server.DatabaseServer)}
 
 	var account corev1.ServiceAccount
 	if err := r.APIReader.Get(ctx, key, &account); err != nil {
@@ -176,11 +176,11 @@ func (r *DatabaseServerReconciler) serviceAccountTaken(
 // The list is cached: the contract is owned and watched.
 func (r *DatabaseServerReconciler) removeSupersededContracts(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *components.Server,
+	values components.Resolved,
 ) error {
 	answering := ""
-	if running := server.Status.Recovery; running != nil {
+	if running := server.Recovery; running != nil {
 		if running.CompletedAt == nil {
 			return nil
 		}
@@ -200,14 +200,14 @@ func (r *DatabaseServerReconciler) removeSupersededContracts(
 	// superuser Secret is missing and it publishes nothing then, so a sweep
 	// on that look leaves the server with no contract at all.
 	if !slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
-		return published.Name == merged.DatabaseServerConfig && ownedByServer(server, &published)
+		return published.Name == values.DatabaseServerConfig && ownedByServer(server, &published)
 	}) {
 		return nil
 	}
 
 	for i := range contracts.Items {
 		superseded := &contracts.Items[i]
-		if superseded.Name == merged.DatabaseServerConfig || superseded.Name == answering ||
+		if superseded.Name == values.DatabaseServerConfig || superseded.Name == answering ||
 			!ownedByServer(server, superseded) {
 			continue
 		}
@@ -221,7 +221,7 @@ func (r *DatabaseServerReconciler) removeSupersededContracts(
 
 // stageTakenNames reports every derived name of the server that somebody else
 // holds, on the condition of the component that writes that object.
-func stageTakenNames(server *v1.DatabaseServer, resolved resolvedSpec) {
+func stageTakenNames(server *components.Server, resolved resolvedSpec) {
 	taken := []struct {
 		conditionType string
 		reason        string
@@ -244,7 +244,7 @@ func stageTakenNames(server *v1.DatabaseServer, resolved resolvedSpec) {
 // and the object it stopped at, which carries no remedy and reads the same as
 // every other wait. The callers here name what happened and what to do about
 // it, which is what the user acts on.
-func stageFailure(server *v1.DatabaseServer, conditionType, reason, message string) {
+func stageFailure(server *components.Server, conditionType, reason, message string) {
 	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
 		Type:               conditionType,
 		Status:             metav1.ConditionFalse,

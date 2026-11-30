@@ -37,6 +37,8 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserver"
+	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverclass"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
 
@@ -63,6 +65,7 @@ var _ = BeforeSuite(func() {
 	})
 
 	ctx, k8sClient = env.Ctx, env.Client
+	Expect(databaseserverclass.NewShipped(k8sClient).Apply(ctx)).To(Succeed())
 })
 
 var _ = AfterSuite(func() {
@@ -70,26 +73,33 @@ var _ = AfterSuite(func() {
 	Eventually(env.Stop, time.Minute, time.Second).Should(Succeed())
 })
 
-// server returns a DatabaseServer with the given archive block.
-func server(name string, archive *v1.DatabaseServerArchiveSpec) *v1.DatabaseServer {
-	return &v1.DatabaseServer{
+// server returns a DatabaseServer of the shipped class. A non-empty bucket
+// asks for point-in-time recovery into it.
+func server(name, bucket string) *v1.DatabaseServer {
+	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
 		Spec: v1.DatabaseServerSpec{
-			Version:              "17",
+			Class:   components.ShippedClass,
+			Version: "17",
+			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
+			}},
 			Instances:            new(int32(1)),
-			StorageSize:          new(resource.MustParse("1Gi")),
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: name,
-			Archive:              archive,
 		},
 	}
+	if bucket != "" {
+		server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 30}
+		server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: bucket}
+	}
+
+	return server
 }
 
 var _ = Describe("DatabaseServer without the Barman Cloud plugin", func() {
 	It("reports BarmanPluginNotInstalled on a server that asks for an archive", func() {
-		archived := server("archived", &v1.DatabaseServerArchiveSpec{
-			ObjectStorageRef:    "backups",
-			RetentionPeriodDays: 30,
-		})
+		archived := server("archived", "backups")
 		Expect(k8sClient.Create(ctx, archived)).To(Succeed())
 
 		Eventually(func(g Gomega) {
@@ -104,7 +114,7 @@ var _ = Describe("DatabaseServer without the Barman Cloud plugin", func() {
 	})
 
 	It("runs a server that asks for no archive", func() {
-		plain := server("plain", nil)
+		plain := server("plain", "")
 		Expect(k8sClient.Create(ctx, plain)).To(Succeed())
 
 		Eventually(func(g Gomega) {

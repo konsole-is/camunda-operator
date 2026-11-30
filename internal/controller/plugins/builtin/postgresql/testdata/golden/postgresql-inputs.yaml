@@ -8,17 +8,20 @@ metadata:
   name: orders-pg
   namespace: my-cluster-ns
 spec:
-  archive:
-    baseBackupSchedule: 0 0 3 * * *
+  backupStorage:
     objectStorageRef: orders-backup
-    retentionPeriodDays: 7
+  class: cloudnative-pg
   databaseServerConfig: orders-pg
-  presetRef: small
-  releaseRef: camunda-8-9
-  serviceAccount:
-    annotations:
+  identity:
+    serviceAccountAnnotations:
       eks.amazonaws.com/role-arn: arn:aws:iam::1:role/orders
-  storageClassName: encrypted
+    serviceAccountName: orders-pg-postgres
+  pitr:
+    retentionDays: 7
+  releaseRef: camunda-8-9
+  storage:
+    className: encrypted
+    size: 20Gi
 ---
 apiVersion: core.camunda.io/v1
 kind: Database

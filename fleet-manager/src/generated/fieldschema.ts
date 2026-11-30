@@ -18,10 +18,10 @@ export interface FieldSchema {
 
 /**
  * SchemaRoot is the part of an object that holds a field: spec.cluster or
- * spec.attachments.optimize of a CamundaClusterClaim, spec.cluster of an
- * ElasticsearchClusterPreset, or spec.server of a DatabaseServerPreset.
+ * spec.attachments.optimize of a CamundaClusterClaim, or spec.cluster of an
+ * ElasticsearchClusterPreset.
  */
-export type SchemaRoot = "cluster" | "optimize" | "elasticsearch" | "databaseServer";
+export type SchemaRoot = "cluster" | "optimize" | "elasticsearch";
 
 /**
  * FieldSchemas holds the FieldSchema of each field path under each root. A
@@ -604,103 +604,6 @@ export const fieldSchemas: FieldSchemas = {
       "type": "string"
     },
     "zeebe.storageSize": {
-      "intOrString": true
-    }
-  },
-  "databaseServer": {
-    "archive": {
-      "type": "object"
-    },
-    "archive.baseBackupSchedule": {
-      "type": "string"
-    },
-    "archive.objectStorageRef": {
-      "type": "string"
-    },
-    "archive.retentionPeriodDays": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 36500,
-      "format": "int32"
-    },
-    "databaseServerConfig": {
-      "type": "string"
-    },
-    "instances": {
-      "type": "integer",
-      "minimum": 1,
-      "format": "int32"
-    },
-    "monitoring": {
-      "type": "object"
-    },
-    "monitoring.podMonitor": {
-      "type": "object"
-    },
-    "monitoring.podMonitor.annotations": {
-      "type": "object"
-    },
-    "monitoring.podMonitor.enabled": {
-      "type": "boolean"
-    },
-    "monitoring.podMonitor.interval": {
-      "type": "string"
-    },
-    "monitoring.podMonitor.labels": {
-      "type": "object"
-    },
-    "platformConfigRef": {
-      "type": "string"
-    },
-    "podAnnotations": {
-      "type": "object"
-    },
-    "podLabels": {
-      "type": "object"
-    },
-    "presetRef": {
-      "type": "string"
-    },
-    "releaseRef": {
-      "type": "string"
-    },
-    "resources": {
-      "type": "object"
-    },
-    "scheduling": {
-      "type": "object"
-    },
-    "scheduling.nodeAffinity": {
-      "type": "object"
-    },
-    "scheduling.podAffinity": {
-      "type": "object"
-    },
-    "scheduling.tolerations": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "serviceAccount": {
-      "type": "object"
-    },
-    "serviceAccount.annotations": {
-      "type": "object"
-    },
-    "storageClassName": {
-      "type": "string"
-    },
-    "storageSize": {
-      "intOrString": true
-    },
-    "suspend": {
-      "type": "boolean"
-    },
-    "version": {
-      "type": "string"
-    },
-    "walStorageSize": {
       "intOrString": true
     }
   },

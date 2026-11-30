@@ -117,7 +117,9 @@ func newPlaneRequest(databases string, policy pluginsv1alpha1.DeletionPolicy) (*
 			},
 			Target:         pluginsv1alpha1.TargetRef{Kind: "CamundaManagementCluster", Name: plane},
 			DeletionPolicy: policy,
-			Parameters:     &apiextensionsv1.JSON{Raw: []byte(`{"preset":"small","databases":` + databases + `}`)},
+			Parameters: &apiextensionsv1.JSON{
+				Raw: []byte(`{"class":"cloudnative-pg","storageSize":"10Gi","databases":` + databases + `}`),
+			},
 		},
 	}
 

@@ -28,7 +28,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 )
 
@@ -47,12 +46,6 @@ func TestElasticsearchClusterFixtures(t *testing.T) {
 	runFixtures(t, "elasticsearchcluster", elasticsearchcluster.MergeSpec)
 }
 
-func TestDatabaseServerFixtures(t *testing.T) {
-	t.Parallel()
-
-	runFixtures(t, "databaseserver", databaseserver.MergeSpec)
-}
-
 // Not parallel: with -update, the fixture tests rewrite the files that this
 // test reads, and Go runs them only after every sequential test ends.
 func TestFixturesCoverEveryMergeRule(t *testing.T) {
@@ -62,7 +55,6 @@ func TestFixturesCoverEveryMergeRule(t *testing.T) {
 	}{
 		{"camundacluster", "camundaclusterpreset.md"},
 		{"elasticsearchcluster", "elasticsearchclusterpreset.md"},
-		{"databaseserver", "databaseserverpreset.md"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.kind, func(t *testing.T) {
