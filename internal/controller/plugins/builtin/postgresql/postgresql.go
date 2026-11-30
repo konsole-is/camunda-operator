@@ -87,7 +87,10 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 		return adapter.Served{}, err
 	}
 
-	contract := postgresContract(request)
+	contract, err := postgresContract(request)
+	if err != nil {
+		return adapter.Served{}, err
+	}
 	outputs, _, err := adapter.OutputsComponent([]adapter.ContractRef{contract}, request.Namespace)
 	if err != nil {
 		return adapter.Served{}, err
@@ -318,7 +321,7 @@ func backingComponent(
 
 // postgresContract returns the DatabaseConfig that the Database of request
 // publishes.
-func postgresContract(request *pluginsv1alpha1.PluginRequest) adapter.ContractRef {
+func postgresContract(request *pluginsv1alpha1.PluginRequest) (adapter.ContractRef, error) {
 	return adapter.StorageContractRef(
 		clusterstorage.KindDatabase, adapter.KindDatabaseConfig, request.Spec.ClaimRef.Name,
 	)
@@ -352,7 +355,12 @@ func (Handler) Contracts(request *pluginsv1alpha1.PluginRequest) []adapter.Contr
 		return nil
 	}
 
-	return []adapter.ContractRef{postgresContract(request)}
+	contract, err := postgresContract(request)
+	if err != nil {
+		return nil
+	}
+
+	return []adapter.ContractRef{contract}
 }
 
 // Backing returns the DatabaseServer, the Database, and the

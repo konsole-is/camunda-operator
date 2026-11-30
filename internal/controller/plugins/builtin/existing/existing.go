@@ -58,7 +58,12 @@ func StorageContract(kind string, storage clusterstorage.Kind) Handler {
 			return nil, err
 		}
 
-		return []adapter.ContractRef{adapter.StorageContractRef(storage, kind, p["name"])}, nil
+		ref, err := adapter.StorageContractRef(storage, kind, p["name"])
+		if err != nil {
+			return nil, err
+		}
+
+		return []adapter.ContractRef{ref}, nil
 	}}
 }
 

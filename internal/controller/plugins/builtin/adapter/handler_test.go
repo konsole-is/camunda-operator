@@ -20,18 +20,26 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 func TestStorageContractRefValue(t *testing.T) {
-	ref := StorageContractRef(clusterstorage.KindDatabase, KindDatabaseConfig, "orders")
+	ref, err := StorageContractRef(clusterstorage.KindDatabase, KindDatabaseConfig, "orders")
+	require.NoError(t, err)
 
 	assert.Equal(t, pluginstartup.OutputStorage, ref.Output)
 	assert.Equal(t, KindDatabaseConfig, ref.Kind)
 	assert.Equal(t, "orders", ref.Name)
 	assert.JSONEq(t, `{"database":"orders"}`, ref.OutputValue())
+}
+
+func TestStorageContractRefRefusesAnUnknownKind(t *testing.T) {
+	_, err := StorageContractRef(clusterstorage.Kind("opensearch"), KindSearchConfig, "orders")
+
+	assert.Error(t, err)
 }
 
 func TestOutputValueIsTheNameWithoutAValue(t *testing.T) {

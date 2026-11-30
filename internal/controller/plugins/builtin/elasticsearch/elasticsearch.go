@@ -82,7 +82,10 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 		return adapter.Served{}, err
 	}
 
-	contract := elasticsearchContract(request)
+	contract, err := elasticsearchContract(request)
+	if err != nil {
+		return adapter.Served{}, err
+	}
 	outputs, _, err := adapter.OutputsComponent([]adapter.ContractRef{contract}, request.Namespace)
 	if err != nil {
 		return adapter.Served{}, err
@@ -271,7 +274,12 @@ func (Handler) Contracts(request *pluginsv1alpha1.PluginRequest) []adapter.Contr
 		return nil
 	}
 
-	return []adapter.ContractRef{elasticsearchContract(request)}
+	contract, err := elasticsearchContract(request)
+	if err != nil {
+		return nil
+	}
+
+	return []adapter.ContractRef{contract}
 }
 
 // Backing implements adapter.Handler.
@@ -290,7 +298,7 @@ func elasticsearchClusterName(request *pluginsv1alpha1.PluginRequest) string {
 
 // elasticsearchContract returns the SearchConfig that the cluster of request
 // publishes.
-func elasticsearchContract(request *pluginsv1alpha1.PluginRequest) adapter.ContractRef {
+func elasticsearchContract(request *pluginsv1alpha1.PluginRequest) (adapter.ContractRef, error) {
 	return adapter.StorageContractRef(
 		clusterstorage.KindSearch, adapter.KindSearchConfig, elasticsearchClusterName(request),
 	)

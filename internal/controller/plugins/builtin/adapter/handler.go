@@ -21,6 +21,7 @@ package adapter
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -29,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -163,13 +165,27 @@ func (r ContractRef) OutputValue() string {
 	return r.Name
 }
 
-// StorageContractRef returns the contract kind name that a request publishes
-// as the output storage: the JSON object {"<storage>": "<name>"} that fills
-// spec.storage of a CamundaCluster.
-func StorageContractRef(storage clusterstorage.Kind, kind, name string) ContractRef {
-	value, _ := json.Marshal(map[clusterstorage.Kind]string{storage: name})
+// StorageContractRef returns the contract of kind and name that a request
+// publishes as the output storage. Its value is the spec.storage of a
+// CamundaCluster that names the contract as storage. A storage that is
+// neither KindSearch nor KindDatabase is an error.
+func StorageContractRef(storage clusterstorage.Kind, kind, name string) (ContractRef, error) {
+	var value v1.ClusterStorage
+	switch storage {
+	case clusterstorage.KindSearch:
+		value.Search = name
+	case clusterstorage.KindDatabase:
+		value.Database = name
+	default:
+		return ContractRef{}, fmt.Errorf("no storage output for the storage kind %q", storage)
+	}
 
-	return ContractRef{Output: pluginstartup.OutputStorage, Kind: kind, Name: name, Value: string(value)}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return ContractRef{}, fmt.Errorf("encoding the storage output of %s %q: %w", kind, name, err)
+	}
+
+	return ContractRef{Output: pluginstartup.OutputStorage, Kind: kind, Name: name, Value: string(raw)}, nil
 }
 
 // BackingLabels returns the labels of each object that a built-in handler
