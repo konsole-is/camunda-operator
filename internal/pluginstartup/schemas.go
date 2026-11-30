@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 // The parameter schemas of the built-in registrations, in OpenAPI v3. The
@@ -82,22 +83,25 @@ const (
 
 	databaseServerCPUAndMemory = `{"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}`
 
-	databaseServerSizeProperty = `{
-      "type": "object",
-      "title": "Size",
-      "description": "The size of each instance, as spec.size of a DatabaseServer. A class that runs pods reads resources, and a class that orders a managed database reads instanceClass.",
-      "properties": {
-        "resources": {"type": "object", "description": "The CPU and memory of each instance.", "properties": {"requests": ` + databaseServerCPUAndMemory + `, "limits": ` + databaseServerCPUAndMemory + `}},
-        "instanceClass": {"type": "string", "description": "The instance type of a managed database, for example db.t4g.medium."}
-      }
-    }`
-
 	databaseServerInstancesProperty = `{"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of PostgreSQL instances."}`
 
 	databaseServerStorageSizeProperty = `{"type": "string", "title": "Storage size", "description": "The volume size of each instance, for example 20Gi. A class that runs pods needs it, and a managed database can run without it. The size only grows, and it is not removed once the server has one."}`
 
 	databaseServerRetentionProperty = `{"type": "integer", "format": "int32", "minimum": 1, "maximum": 36500, "title": "Retention", "description": "How many days into the past a point-in-time restore can reach. It applies only with a bucket from the backup storage section."}`
 )
+
+// databaseServerSizeProperty is the size property of the database server
+// registrations. The shape of instanceClass comes from serversize, which
+// states the rule of the DatabaseServer schema.
+var databaseServerSizeProperty = `{
+      "type": "object",
+      "title": "Size",
+      "description": "The size of each instance, as spec.size of a DatabaseServer. A class that runs pods reads resources, and a class that orders a managed database reads instanceClass.",
+      "properties": {
+        "resources": {"type": "object", "description": "The CPU and memory of each instance.", "properties": {"requests": ` + databaseServerCPUAndMemory + `, "limits": ` + databaseServerCPUAndMemory + `}},
+        "instanceClass": {"type": "string", "pattern": ` + strconv.Quote(serversize.InstanceClassPattern) + `, "maxLength": ` + strconv.Itoa(serversize.InstanceClassMaxLength) + `, "description": "The instance type of a managed database, for example db.t4g.medium."}
+      }
+    }`
 
 // The parameter schemas of the management database registrations. They
 // list the components of planedatabases.All.

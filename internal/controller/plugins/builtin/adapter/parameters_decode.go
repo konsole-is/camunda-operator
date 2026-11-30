@@ -66,17 +66,11 @@ func DecodeStrict(raw *apiextensionsv1.JSON, target any) error {
 }
 
 // CheckServerSize returns a *conditions.PreCheckFailure with reason
-// InvalidParameters, whose message names field, when the API server refuses
-// size on a DatabaseServer: a size with neither resources nor instanceClass,
-// a negative amount, or a limit that is less than its request. A nil size
-// passes.
+// InvalidParameters, whose message names field, when serversize.Check refuses
+// size. A nil size passes.
 func CheckServerSize(field string, size *v1.DatabaseServerSize) error {
 	if size == nil {
 		return nil
-	}
-
-	if size.Resources == nil && size.InstanceClass == "" {
-		return InvalidParameter(field, errors.New("size needs resources, instanceClass, or both"))
 	}
 
 	if err := serversize.Check(*size); err != nil {

@@ -20,6 +20,8 @@ package serversize
 
 import (
 	"errors"
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -28,31 +30,46 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// Check returns an error when size.resources holds a negative CPU or
-// memory amount, in a request or a limit, or a limit that is less than the
-// request of the same resource. The message names each such amount. Zero is
-// a valid amount. A size without resources passes.
+// InstanceClassPattern is the pattern that size.instanceClass must match. The
+// marker on the field in api/v1 states the same pattern.
+const InstanceClassPattern = `^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`
+
+// InstanceClassMaxLength is the most characters that size.instanceClass can
+// have. The marker on the field in api/v1 states the same length.
+const InstanceClassMaxLength = 63
+
+var instanceClassFormat = regexp.MustCompile(InstanceClassPattern)
+
+// Check returns an error when the schema of a DatabaseServer refuses size: a
+// size with neither resources nor instanceClass, an instanceClass that is
+// longer than InstanceClassMaxLength or does not match InstanceClassPattern, a
+// negative CPU or memory amount, in a request or a limit, or a limit that is
+// less than the request of the same resource. The message names each problem.
+// Zero is a valid amount.
 func Check(size v1.DatabaseServerSize) error {
-	r := size.Resources
-	if r == nil {
-		return nil
+	if size.Resources == nil && size.InstanceClass == "" {
+		return errors.New("size needs resources, instanceClass, or both")
 	}
 
-	requests, limits := r.Requests, r.Limits
-	if requests == nil {
-		requests = &v1.CPUAndMemory{}
-	}
-	if limits == nil {
-		limits = &v1.CPUAndMemory{}
-	}
+	problems := []string{instanceClassProblem(size.InstanceClass)}
+	if r := size.Resources; r != nil {
+		requests, limits := r.Requests, r.Limits
+		if requests == nil {
+			requests = &v1.CPUAndMemory{}
+		}
+		if limits == nil {
+			limits = &v1.CPUAndMemory{}
+		}
 
-	problems := []string{
-		negative("CPU request", requests.CPU),
-		negative("memory request", requests.Memory),
-		negative("CPU limit", limits.CPU),
-		negative("memory limit", limits.Memory),
-		limitBelowRequest("CPU", requests.CPU, limits.CPU),
-		limitBelowRequest("memory", requests.Memory, limits.Memory),
+		problems = append(
+			problems,
+			negative("CPU request", requests.CPU),
+			negative("memory request", requests.Memory),
+			negative("CPU limit", limits.CPU),
+			negative("memory limit", limits.Memory),
+			limitBelowRequest("CPU", requests.CPU, limits.CPU),
+			limitBelowRequest("memory", requests.Memory, limits.Memory),
+		)
 	}
 	problems = slices.DeleteFunc(problems, func(p string) bool { return p == "" })
 
@@ -61,6 +78,26 @@ func Check(size v1.DatabaseServerSize) error {
 	}
 
 	return errors.New(strings.Join(problems, ", and "))
+}
+
+// instanceClassProblem returns the problem of an instance class that is too
+// long or of the wrong shape, or "" when there is none. An empty class has
+// none.
+func instanceClassProblem(class string) string {
+	switch {
+	case class == "":
+		return ""
+	case len(class) > InstanceClassMaxLength:
+		return fmt.Sprintf(
+			"instanceClass is %d characters long, and the most is %d",
+			len(class),
+			InstanceClassMaxLength,
+		)
+	case !instanceClassFormat.MatchString(class):
+		return fmt.Sprintf("instanceClass %q does not match %s", class, InstanceClassPattern)
+	}
+
+	return ""
 }
 
 // negative returns the problem of an amount below zero, or "" when there is

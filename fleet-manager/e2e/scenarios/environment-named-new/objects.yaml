@@ -206,6 +206,8 @@ metadata:
                     f:instanceClass:
                       .: {}
                       f:description: {}
+                      f:maxLength: {}
+                      f:pattern: {}
                       f:type: {}
                     f:resources:
                       .: {}
@@ -270,6 +272,8 @@ metadata:
                 f:instanceClass:
                   .: {}
                   f:description: {}
+                  f:maxLength: {}
+                  f:pattern: {}
                   f:type: {}
                 f:resources:
                   .: {}
@@ -413,6 +417,8 @@ spec:
               instanceClass:
                 description: The instance type of a managed database, for example
                   db.t4g.medium.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
                 type: string
               resources:
                 description: The CPU and memory of each instance.
@@ -467,6 +473,8 @@ spec:
         properties:
           instanceClass:
             description: The instance type of a managed database, for example db.t4g.medium.
+            maxLength: 63
+            pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
             type: string
           resources:
             description: The CPU and memory of each instance.
@@ -1322,6 +1330,8 @@ metadata:
                     f:instanceClass:
                       .: {}
                       f:description: {}
+                      f:maxLength: {}
+                      f:pattern: {}
                       f:type: {}
                     f:resources:
                       .: {}
@@ -1372,6 +1382,8 @@ metadata:
                 f:instanceClass:
                   .: {}
                   f:description: {}
+                  f:maxLength: {}
+                  f:pattern: {}
                   f:type: {}
                 f:resources:
                   .: {}
@@ -1524,6 +1536,8 @@ spec:
               instanceClass:
                 description: The instance type of a managed database, for example
                   db.t4g.medium.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
                 type: string
               resources:
                 description: The CPU and memory of each instance.
@@ -1564,6 +1578,8 @@ spec:
         properties:
           instanceClass:
             description: The instance type of a managed database, for example db.t4g.medium.
+            maxLength: 63
+            pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
             type: string
           resources:
             description: The CPU and memory of each instance.
