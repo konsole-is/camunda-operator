@@ -3007,7 +3007,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverclassparametersref"
       },
       "spec.sizes": {
-        "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most six sizes.",
+        "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most 32 sizes.\n\nA limit of an offer must not be less than its request. When one is,\nAccepted is False with the reason InvalidSizes, and the message names\nthe offer.",
         "anchor": "#databaseserverclassspec"
       },
       "spec.sizes.description": {
@@ -3059,7 +3059,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverclass"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state of the class. The Accepted\ncondition has the reasons Accepted and InvalidParameters.",
+        "description": "Conditions represent the current state of the class. The Accepted\ncondition has the reasons Accepted, InvalidParameters, and InvalidSizes.",
         "anchor": "#databaseserverclassstatus"
       },
       "status.observedGeneration": {

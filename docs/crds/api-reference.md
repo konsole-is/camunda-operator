@@ -1309,7 +1309,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `controller` _string_ | Controller names the controller that serves the database servers of<br />this class, as a name with a domain prefix, for example<br />camunda.io/cloudnative-pg. The operator serves the class<br />camunda.io/cloudnative-pg. A class that no controller serves gets no<br />status. Controller cannot change after the class is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/[a-z0-9]([-a-z0-9._]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `parametersRef` _[DatabaseServerClassParametersRef](#databaseserverclassparametersref)_ | ParametersRef names a cluster-scoped object that holds the settings of<br />the controller for this class. Its kind depends on the controller. The<br />class camunda.io/cloudnative-pg reads a CloudNativePGSettings of<br />providers.camunda.io. When the object is missing, or is of a kind that<br />the controller does not read, Accepted is False with the reason<br />InvalidParameters. |  | Optional: \{\} <br /> |
-| `sizes` _[DatabaseServerSizeOffer](#databaseserversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most six sizes. |  | MaxItems: 6 <br />Optional: \{\} <br /> |
+| `sizes` _[DatabaseServerSizeOffer](#databaseserversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most 32 sizes.<br />A limit of an offer must not be less than its request. When one is,<br />Accepted is False with the reason InvalidSizes, and the message names<br />the offer. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 
 
 #### DatabaseServerClassStatus
@@ -1327,7 +1327,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the controller of the<br />class processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state of the class. The Accepted<br />condition has the reasons Accepted and InvalidParameters. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state of the class. The Accepted<br />condition has the reasons Accepted, InvalidParameters, and InvalidSizes. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseServerConfig
@@ -1495,7 +1495,7 @@ _Appears in:_
 
 
 DatabaseServerResources are the CPU and memory of each database instance.
-A limit is never less than its request.
+A limit must not be less than its request.
 
 
 

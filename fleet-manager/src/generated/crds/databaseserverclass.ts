@@ -57,9 +57,13 @@ export interface DatabaseServerClassSpec {
    * description, and a size. A tool such as the fleet manager copies the
    * values of an offer into a new server. A server does not keep the name
    * of the offer, so a change to an offer changes no server. A class
-   * without sizes offers free input. A class offers at most six sizes.
+   * without sizes offers free input. A class offers at most 32 sizes.
    *
-   * @maxItems 6
+   * A limit of an offer must not be less than its request. When one is,
+   * Accepted is False with the reason InvalidSizes, and the message names
+   * the offer.
+   *
+   * @maxItems 32
    *
    * Items: DatabaseServerSizeOffer is one size that a class offers.
    */
@@ -123,7 +127,7 @@ export interface DatabaseServerClassSpec {
 export interface DatabaseServerClassStatus {
   /**
    * Conditions represent the current state of the class. The Accepted
-   * condition has the reasons Accepted and InvalidParameters.
+   * condition has the reasons Accepted, InvalidParameters, and InvalidSizes.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
