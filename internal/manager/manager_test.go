@@ -50,6 +50,7 @@ func TestSchemeRecognizesEveryKindTheManagerReconciles(t *testing.T) {
 	for _, gvk := range []schema.GroupVersionKind{
 		corev1.SchemeGroupVersion.WithKind("Secret"),
 		v1.GroupVersion.WithKind("CamundaManagementCluster"),
+		v1.GroupVersion.WithKind("DatabaseServerClass"),
 		pluginsv1alpha1.GroupVersion.WithKind("PluginSection"),
 		pluginsv1alpha1.GroupVersion.WithKind("PluginRegistration"),
 		pluginsv1alpha1.GroupVersion.WithKind("PluginRequest"),
@@ -59,6 +60,7 @@ func TestSchemeRecognizesEveryKindTheManagerReconciles(t *testing.T) {
 		fleetv1alpha1.GroupVersion.WithKind("CamundaManagementClusterClaim"),
 		providersv1.GroupVersion.WithKind("ElasticsearchCluster"),
 		providersv1.GroupVersion.WithKind("ElasticsearchClusterPreset"),
+		providersv1.GroupVersion.WithKind("CloudNativePGSettings"),
 		esv1.GroupVersion.WithKind("Elasticsearch"),
 		monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.PodMonitorsKind),
 		keycloak.GroupVersion.WithKind("Keycloak"),

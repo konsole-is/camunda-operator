@@ -37,6 +37,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverclass"
 	"github.com/konsole-is/camunda-operator/internal/manager"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/internal/reconcilers"
@@ -109,6 +110,11 @@ func generate(ctx context.Context, sc *scenario) (_ map[string][]unstructured.Un
 	// order.
 	if err := pluginstartup.New(c, version.Version(), operatorAccount).Apply(ctx); err != nil {
 		return nil, fmt.Errorf("applying the built-in plugin objects: %w", err)
+	}
+	// The shipped class and its settings also exist before the seed, so the
+	// class reports Accepted in the same order in each run.
+	if err := databaseserverclass.NewShipped(c).Apply(ctx); err != nil {
+		return nil, fmt.Errorf("creating the shipped database server class: %w", err)
 	}
 
 	namespace := &unstructured.Unstructured{}

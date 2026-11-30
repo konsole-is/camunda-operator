@@ -257,4 +257,19 @@ resources:
   kind: ElasticsearchClusterPreset
   path: github.com/konsole-is/camunda-operator/api/providers/v1
   version: v1
+- api:
+    crdVersion: v1
+  controller: true
+  domain: camunda.io
+  group: core
+  kind: DatabaseServerClass
+  path: github.com/konsole-is/camunda-operator/api/v1
+  version: v1
+- api:
+    crdVersion: v1
+  domain: camunda.io
+  group: providers
+  kind: CloudNativePGSettings
+  path: github.com/konsole-is/camunda-operator/api/providers/v1
+  version: v1
 version: "3"

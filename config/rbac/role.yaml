@@ -143,6 +143,7 @@ rules:
   - camundaplatformconfigs/status
   - databaseconfigs/status
   - databases/status
+  - databaseserverclasses/status
   - databaseserverconfigs/status
   - databaseservers/status
   - logicalbackupelasticsearches/status
@@ -184,6 +185,15 @@ rules:
   - pointintimerestores/finalizers
   verbs:
   - update
+- apiGroups:
+  - core.camunda.io
+  resources:
+  - databaseserverclasses
+  verbs:
+  - create
+  - get
+  - list
+  - watch
 - apiGroups:
   - elasticsearch.k8s.elastic.co
   resources:
@@ -335,6 +345,15 @@ rules:
   - list
   - patch
   - update
+  - watch
+- apiGroups:
+  - providers.camunda.io
+  resources:
+  - cloudnativepgsettings
+  verbs:
+  - create
+  - get
+  - list
   - watch
 - apiGroups:
   - providers.camunda.io

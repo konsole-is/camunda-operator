@@ -21,8 +21,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/robfig/cron/v3"
-
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -31,15 +29,6 @@ import (
 // until the vendor ends support
 // (https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/).
 const MinimumPostgresMajor = 14
-
-// baseBackupScheduleParser reads a base backup schedule with the field set
-// that CloudNativePG gives its own parser: seconds, minutes, hours, day of
-// month, month, and day of week, where the parser also takes a value without
-// the last field, plus the @ descriptors.
-var baseBackupScheduleParser = cron.NewParser(
-	cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.DowOptional |
-		cron.Descriptor,
-)
 
 // MergeSpec resolves a DatabaseServer spec against its baselines: the preset,
 // then the release over it, then spec over both. A field set by a higher layer
@@ -178,25 +167,6 @@ func checkVersionFloor(version string) error {
 	major, err := strconv.Atoi(version)
 	if err != nil || major < MinimumPostgresMajor {
 		return unsupported
-	}
-
-	return nil
-}
-
-// checkBaseBackupSchedule rejects a schedule that CloudNativePG cannot read.
-//
-// The pattern on the field bounds every field of the schedule, and a pattern
-// cannot compare the two ends of a range. A range that reads downward, such as
-// FRI-MON or 23-1, therefore passes admission. CloudNativePG refuses it when
-// it reads the ScheduledBackup, so base backups stop while the server goes on
-// offering point-in-time recovery. Reading it here puts the refusal on Ready,
-// before anything is applied.
-func checkBaseBackupSchedule(schedule string) error {
-	if _, err := baseBackupScheduleParser.Parse(schedule); err != nil {
-		return fmt.Errorf(
-			"archive.baseBackupSchedule %q is not a schedule CloudNativePG can read: %w",
-			schedule, err,
-		)
 	}
 
 	return nil
