@@ -274,9 +274,10 @@ rules:
   resourceNames:
   - database-server
   - elasticsearch
+  - existing-database
   - existing-database-configs
   - existing-object-storage
-  - existing-secondary-storage
+  - existing-search
   - management-database-server
   resources:
   - pluginregistrations

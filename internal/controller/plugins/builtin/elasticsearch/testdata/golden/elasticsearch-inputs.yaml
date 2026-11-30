@@ -10,7 +10,7 @@ metadata:
 spec:
   presetRef: small
   releaseRef: camunda-8-9
-  secondaryStorageConfig: orders-es
+  searchConfig: orders-es
   serviceAccount:
     name: orders-es-es
   snapshotStorageRef: orders-backup

@@ -29,6 +29,7 @@ import (
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
@@ -45,6 +46,20 @@ type Handler struct {
 // output.
 func OneContract(output, kind string) Handler {
 	return Handler{parse: oneContract(output, kind)}
+}
+
+// StorageContract returns the handler of a registration whose parameters
+// {"name": string} name one contract of kind that the request publishes as
+// the output storage, under the key storage.
+func StorageContract(kind string, storage clusterstorage.Kind) Handler {
+	return Handler{parse: func(parameters *apiextensionsv1.JSON) ([]adapter.ContractRef, error) {
+		p, err := decodeParameters(parameters, "name")
+		if err != nil {
+			return nil, err
+		}
+
+		return []adapter.ContractRef{adapter.StorageContractRef(storage, kind, p["name"])}, nil
+	}}
 }
 
 // DatabaseConfigs returns the handler of existing-database-configs, which
@@ -72,7 +87,7 @@ func (e Handler) Build(request *pluginsv1alpha1.PluginRequest, _ adapter.LiveObj
 		Report: func() adapter.Report {
 			rep := adapter.Report{Outputs: map[string]string{}}
 			for i, ref := range refs {
-				rep.Outputs[ref.Output] = ref.Name
+				rep.Outputs[ref.Output] = ref.OutputValue()
 				rep.Summary = append(rep.Summary, adapter.SummaryItem(ref.Kind, ref.Name, cells[i]))
 			}
 			return rep

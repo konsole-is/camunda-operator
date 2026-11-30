@@ -161,14 +161,21 @@ func newObjectStorageConfig() *v1.ObjectStorageConfig {
 	}
 }
 
-// newSecondaryStorageConfig returns an RDBMS SecondaryStorageConfig with a
-// unique name in default.
-func newSecondaryStorageConfig() *v1.SecondaryStorageConfig {
-	return &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + utilrand.String(8), Namespace: "default"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "my-camunda-db"},
+// newSearchConfig returns a SearchConfig with a unique name in default.
+func newSearchConfig() *v1.SearchConfig {
+	return newSearchConfigNamed("search-" + utilrand.String(8))
+}
+
+// newSearchConfigNamed returns the SearchConfig name in default.
+func newSearchConfigNamed(name string) *v1.SearchConfig {
+	return &v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://" + name + "-es-http.default.svc:9200",
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: name + "-es-user", UsernameKey: "username", PasswordKey: "password",
+			},
 		},
 	}
 }

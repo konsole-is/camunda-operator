@@ -84,7 +84,7 @@ func TestRequestsInputTrustsTheBuiltinStorageOnTheCloudIdentity(t *testing.T) {
 
 func TestRequestsInputAddsNoAccountWithoutBuiltinStorage(t *testing.T) {
 	in := fullInput(t)
-	in.Claim.Spec.Plugins[2].Registration = "existing-secondary-storage"
+	in.Claim.Spec.Plugins[2].Registration = "existing-search"
 
 	assert.Nil(t, RequestsInput(in).AdditionalServiceAccounts)
 }

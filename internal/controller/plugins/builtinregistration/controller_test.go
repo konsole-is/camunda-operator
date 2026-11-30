@@ -98,7 +98,7 @@ var _ = Describe("Built-in registration controller", func() {
 	})
 
 	It("writes Ready again after it is removed", func() {
-		name := pluginstartup.RegistrationExistingSecondaryStorage
+		name := pluginstartup.RegistrationExistingSearch
 		eventuallyReady(name)
 
 		// The removal lands only on the copy that the server holds now, so a

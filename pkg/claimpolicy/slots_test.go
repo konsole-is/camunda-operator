@@ -17,9 +17,11 @@ limitations under the License.
 package claimpolicy
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
@@ -58,13 +60,31 @@ func TestSlotFieldsFixtures(t *testing.T) {
 	})
 }
 
+func TestSlotFieldsFillTheStorageObject(t *testing.T) {
+	t.Parallel()
+
+	idx := slices.IndexFunc(slotTable, func(f slotField) bool {
+		return f.claimKind == clusterClaim && f.slot == pluginsv1alpha1.SlotSecondaryStorage
+	})
+	require.GreaterOrEqual(t, idx, 0)
+	storage := slotTable[idx]
+	assert.Equal(t, PathStorage, storage.path)
+
+	value, err := storage.value(`{"search":"orders-search"}`)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"search":"orders-search"}`, string(value.Raw))
+
+	_, err = storage.value(`"orders-search"`)
+	assert.ErrorIs(t, err, errNotAnObject)
+}
+
 func TestOutputKeysAreTheOutputsOfTheCoreSections(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, pluginstartup.OutputServiceAccountAnnotations, outputServiceAccountAnnotations)
 	assert.Equal(t, pluginstartup.OutputStorageClassName, outputStorageClassName)
 	assert.Equal(t, pluginstartup.OutputObjectStorageConfig, outputObjectStorageConfig)
-	assert.Equal(t, pluginstartup.OutputSecondaryStorageConfig, outputSecondaryStorageConfig)
+	assert.Equal(t, pluginstartup.OutputStorage, outputStorage)
 	assert.Equal(t, pluginstartup.OutputExternalURL, outputExternalURL)
 	assert.Equal(t, pluginstartup.OutputOptimizeURL, outputOptimizeURL)
 	assert.Equal(t, pluginstartup.OutputManagementHost, outputManagementHost)

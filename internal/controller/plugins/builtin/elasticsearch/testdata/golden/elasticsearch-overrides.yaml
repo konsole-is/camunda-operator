@@ -20,5 +20,5 @@ spec:
     tolerations:
     - key: pool
       value: es
-  secondaryStorageConfig: orders-es
+  searchConfig: orders-es
   storageSize: 80Gi

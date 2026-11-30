@@ -105,9 +105,9 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginrequests/finalizers,verbs=update
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=get;list;watch
 // A new handler adds its registration here: REG-RBAC and the Grant admission policy check serve.
-// +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=serve,resourceNames=database-server;elasticsearch;existing-object-storage;existing-secondary-storage;existing-database-configs;management-database-server
+// +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=serve,resourceNames=database-server;elasticsearch;existing-object-storage;existing-search;existing-database;existing-database-configs;management-database-server
 // +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusters,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs;secondarystorageconfigs;databaseconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs;searchconfigs;databaseconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseservers;databases,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverpresets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
@@ -464,9 +464,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&pluginsv1alpha1.PluginRequest{}, builder.WithPredicates(predicate.NewPredicateFuncs(r.serves))).
 		Owns(&v1.ElasticsearchCluster{})
 	for kind, obj := range map[string]client.Object{
-		adapter.KindObjectStorageConfig:    &v1.ObjectStorageConfig{},
-		adapter.KindSecondaryStorageConfig: &v1.SecondaryStorageConfig{},
-		adapter.KindDatabaseConfig:         &v1.DatabaseConfig{},
+		adapter.KindObjectStorageConfig: &v1.ObjectStorageConfig{},
+		adapter.KindSearchConfig:        &v1.SearchConfig{},
+		adapter.KindDatabaseConfig:      &v1.DatabaseConfig{},
 	} {
 		b = b.Watches(
 			obj,

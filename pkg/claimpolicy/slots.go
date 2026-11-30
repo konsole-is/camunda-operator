@@ -47,7 +47,7 @@ const (
 	PathConnectorsServiceAccountAnnotations = "spec.connectors.serviceAccount.annotations"
 	PathZeebeStorageClassName               = "spec.zeebe.storageClassName"
 	PathBackupStorageRef                    = "spec.backupStorageRef"
-	PathStorageRef                          = "spec.storageRef"
+	PathStorage                             = "spec.storage"
 	PathKeycloakExternalURL                 = "spec.identityProvider.keycloak.externalUrl"
 	PathIdentityExternalURL                 = "spec.identity.externalUrl"
 	PathConsoleExternalURL                  = "spec.console.externalUrl"
@@ -72,7 +72,7 @@ const (
 	outputServiceAccountAnnotations = "serviceAccountAnnotations"
 	outputStorageClassName          = "storageClassName"
 	outputObjectStorageConfig       = "objectStorageConfig"
-	outputSecondaryStorageConfig    = "secondaryStorageConfig"
+	outputStorage                   = "storage"
 	outputExternalURL               = "externalUrl"
 	outputOptimizeURL               = "optimizeUrl"
 	outputManagementHost            = "managementHost"
@@ -140,7 +140,7 @@ var slotTable = append([]slotField{
 	},
 	{
 		claimKind: clusterClaim, slot: pluginsv1alpha1.SlotSecondaryStorage,
-		kind: KindCamundaCluster, path: PathStorageRef, output: outputSecondaryStorageConfig,
+		kind: KindCamundaCluster, path: PathStorage, output: outputStorage, object: true,
 	},
 	{
 		claimKind: clusterClaim, slot: pluginsv1alpha1.SlotExternalAccess,

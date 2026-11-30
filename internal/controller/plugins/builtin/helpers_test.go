@@ -96,7 +96,7 @@ func fakeReader(t *testing.T, objs ...client.Object) client.Client {
 		WithObjects(objs...).
 		WithStatusSubresource(
 			&v1.ObjectStorageConfig{},
-			&v1.SecondaryStorageConfig{},
+			&v1.SearchConfig{},
 			&v1.DatabaseConfig{},
 			&v1.DatabaseServer{},
 			&v1.Database{},

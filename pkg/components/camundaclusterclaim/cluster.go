@@ -61,7 +61,7 @@ var slotSetters = map[string]slotSetter{
 		return &s.Zeebe.StorageClassName
 	}),
 	claimpolicy.PathBackupStorageRef: setter(func(s *v1.CamundaClusterSpec) *string { return &s.BackupStorageRef }),
-	claimpolicy.PathStorageRef:       setter(func(s *v1.CamundaClusterSpec) **v1.ClusterStorage { return &s.Storage }),
+	claimpolicy.PathStorage:          setter(func(s *v1.CamundaClusterSpec) **v1.ClusterStorage { return &s.Storage }),
 }
 
 // clusterComponent builds the component of the CamundaCluster of the claim.

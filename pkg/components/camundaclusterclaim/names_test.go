@@ -66,9 +66,9 @@ func TestAdditionalServiceAccounts(t *testing.T) {
 			want: []string{"orders-pg-postgres"},
 		},
 		{
-			name: "existing secondary storage",
+			name: "an existing search engine",
 			selections: []fleetv1alpha1.PluginSelection{
-				{Section: "secondary-storage", Registration: "existing-secondary-storage"},
+				{Section: "secondary-storage", Registration: "existing-search"},
 			},
 		},
 		{name: "no selection"},

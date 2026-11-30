@@ -89,7 +89,8 @@ const (
 	SlotVolumeEncryption Slot = "volumeEncryption"
 	// SlotBackupStorage fills the backup storage reference of the cluster.
 	SlotBackupStorage Slot = "backupStorage"
-	// SlotSecondaryStorage fills the secondary storage reference of the cluster.
+	// SlotSecondaryStorage fills spec.storage of the cluster: the storage
+	// contract that it names.
 	SlotSecondaryStorage Slot = "secondaryStorage"
 	// SlotExternalAccess fills the external URLs of a cluster or a
 	// management cluster.

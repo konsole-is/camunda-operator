@@ -70,11 +70,19 @@ const (
   }
 }`
 
-	existingSecondaryStorageParameters = `{
+	existingSearchParameters = `{
   "type": "object",
   "required": ["name"],
   "properties": {
-    "name": {"type": "string", "minLength": 1, "title": "Name", "description": "The name of a SecondaryStorageConfig in the namespace of the claim."}
+    "name": {"type": "string", "minLength": 1, "title": "Name", "description": "The name of a SearchConfig in the namespace of the claim."}
+  }
+}`
+
+	existingDatabaseParameters = `{
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "name": {"type": "string", "minLength": 1, "title": "Name", "description": "The name of a DatabaseConfig in the namespace of the claim."}
   }
 }`
 

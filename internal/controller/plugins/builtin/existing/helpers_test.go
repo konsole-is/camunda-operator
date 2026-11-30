@@ -33,6 +33,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 var testServiceAccount = pluginsv1alpha1.ServiceAccountRef{Namespace: "camunda-system", Name: "camunda-operator"}
@@ -86,7 +87,7 @@ func fakeReader(t *testing.T, objs ...client.Object) client.Client {
 		WithObjects(objs...).
 		WithStatusSubresource(
 			&v1.ObjectStorageConfig{},
-			&v1.SecondaryStorageConfig{},
+			&v1.SearchConfig{},
 			&v1.DatabaseConfig{},
 			&v1.DatabaseServer{},
 			&v1.Database{},
@@ -107,8 +108,10 @@ func handlerFor(name string) Handler {
 	switch name {
 	case pluginstartup.RegistrationExistingObjectStorage:
 		return OneContract(pluginstartup.OutputObjectStorageConfig, adapter.KindObjectStorageConfig)
-	case pluginstartup.RegistrationExistingSecondaryStorage:
-		return OneContract(pluginstartup.OutputSecondaryStorageConfig, adapter.KindSecondaryStorageConfig)
+	case pluginstartup.RegistrationExistingSearch:
+		return StorageContract(adapter.KindSearchConfig, clusterstorage.KindSearch)
+	case pluginstartup.RegistrationExistingDatabase:
+		return StorageContract(adapter.KindDatabaseConfig, clusterstorage.KindDatabase)
 	default:
 		return DatabaseConfigs()
 	}

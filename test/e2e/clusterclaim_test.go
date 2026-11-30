@@ -158,7 +158,7 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 				g,
 				requests[pluginstartup.SectionSecondaryStorage],
 				clusterClaimNamespace,
-				pluginstartup.OutputSecondaryStorageConfig,
+				pluginstartup.OutputStorage,
 			)
 			g.Expect(json.Unmarshal([]byte(output), &storage)).To(Succeed())
 		}, time.Minute, 5*time.Second).Should(Succeed())

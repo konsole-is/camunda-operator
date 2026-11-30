@@ -89,7 +89,7 @@ func TestBuildGivesTheHandlerTheLiveObjects(t *testing.T) {
 
 func TestLiveAsReportsAnObjectOfAnotherType(t *testing.T) {
 	live := adapter.LiveObjects{
-		{Kind: "ElasticsearchCluster", Name: "orders-es"}: &v1.SecondaryStorageConfig{},
+		{Kind: "ElasticsearchCluster", Name: "orders-es"}: &v1.SearchConfig{},
 	}
 
 	_, ok := adapter.LiveAs[*v1.ElasticsearchCluster](live, "ElasticsearchCluster", "orders-es")

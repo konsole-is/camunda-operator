@@ -32,7 +32,7 @@ import (
 var _ = Describe("CamundaClusterClaim watches", func() {
 	It("leaves NoEnvironment when the namespace gets its label", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 		})
 		createEnvironment(environment)
 		claim := newClaim(newNamespace(nil))
@@ -65,7 +65,7 @@ var _ = Describe("CamundaClusterClaim watches", func() {
 		}
 		create(section)
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 		})
 		environment.Spec.Sections[section.Name] = fleetv1alpha1.SectionPolicy{
 			Required: true,

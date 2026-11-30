@@ -61,6 +61,11 @@ const (
 	registrationVersioned = "test-versioned"
 	// registrationDeleteOnly supports only the deletion policy Delete.
 	registrationDeleteOnly = "test-delete-only"
+	// registrationTwoContracts gives a storage output that names a search
+	// engine and a database.
+	registrationTwoContracts = "test-two-contracts"
+	// registrationNoContract gives a storage output that names no contract.
+	registrationNoContract = "test-no-contract"
 
 	camundaRoleARN      = `{"eks.amazonaws.com/role-arn":"arn:camunda"}`
 	connectorsRoleARN   = `{"eks.amazonaws.com/role-arn":"arn:connectors"}`
@@ -103,6 +108,8 @@ func createFixtures() {
 		volumes,
 		testRegistration(registrationConnectors, pluginstartup.SectionConnectorsPermissions),
 		testRegistration(registrationAccess, pluginstartup.SectionAccess),
+		testRegistration(registrationTwoContracts, pluginstartup.SectionSecondaryStorage),
+		testRegistration(registrationNoContract, pluginstartup.SectionSecondaryStorage),
 		versioned,
 	} {
 		Expect(k8sClient.Create(ctx, registration)).To(Succeed())
@@ -139,12 +146,16 @@ func createFixtures() {
 		pluginstartup.OutputExternalURL: accessURL,
 		pluginstartup.OutputOptimizeURL: optimizeURL,
 	})
-	plugin.serve(pluginstartup.RegistrationExistingSecondaryStorage, map[string]string{
-		pluginstartup.OutputSecondaryStorageConfig: existingStorageName,
+	plugin.serve(pluginstartup.RegistrationExistingSearch, map[string]string{
+		pluginstartup.OutputStorage: `{"search":"` + existingStorageName + `"}`,
 	})
 	plugin.serve(pluginstartup.RegistrationElasticsearch, map[string]string{
-		pluginstartup.OutputSecondaryStorageConfig: "orders-es",
+		pluginstartup.OutputStorage: `{"search":"orders-es"}`,
 	})
+	plugin.serve(registrationTwoContracts, map[string]string{
+		pluginstartup.OutputStorage: `{"search":"a","database":"b"}`,
+	})
+	plugin.serve(registrationNoContract, map[string]string{pluginstartup.OutputStorage: `{}`})
 }
 
 // testRegistration returns a registration that serves section, declares
@@ -246,8 +257,8 @@ func elasticsearchSelection(preset string) fleetv1alpha1.PluginSelection {
 }
 
 // newClaim returns a claim orders in namespace that names the suite preset,
-// release, and platform config, and selects existing-secondary-storage
-// before selections, so that its cluster has spec.storage.
+// release, and platform config, and selects existing-search before
+// selections, so that its cluster has spec.storage.
 func newClaim(namespace string, selections ...fleetv1alpha1.PluginSelection) *fleetv1alpha1.CamundaClusterClaim {
 	return &fleetv1alpha1.CamundaClusterClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: namespace},
@@ -256,7 +267,7 @@ func newClaim(namespace string, selections ...fleetv1alpha1.PluginSelection) *fl
 			ReleaseRef:        releaseName,
 			PlatformConfigRef: platformConfigName,
 			Plugins: append([]fleetv1alpha1.PluginSelection{
-				selection(pluginstartup.SectionSecondaryStorage, pluginstartup.RegistrationExistingSecondaryStorage),
+				selection(pluginstartup.SectionSecondaryStorage, pluginstartup.RegistrationExistingSearch),
 			}, selections...),
 		},
 	}

@@ -76,7 +76,7 @@ var _ = Describe("CamundaClusterClaim precheck", func() {
 		Entry(
 			"a preset that the Environment does not allow", func() *fleetv1alpha1.CamundaClusterClaim {
 				environment := allowingEnvironment(map[string][]string{
-					pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+					pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 				})
 				environment.Spec.Presets.CamundaCluster = nil
 				createEnvironment(environment)
@@ -131,7 +131,7 @@ var _ = Describe("CamundaClusterClaim precheck", func() {
 			"the Orphan default of the Environment with a registration that does not list Orphan",
 			func() *fleetv1alpha1.CamundaClusterClaim {
 				environment := allowingEnvironment(map[string][]string{
-					pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+					pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 					pluginstartup.SectionEncryptionKey:    {registrationDeleteOnly},
 				})
 				environment.Spec.DeletionPolicy = pluginsv1alpha1.DeletionPolicyOrphan

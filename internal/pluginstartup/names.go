@@ -40,7 +40,8 @@ const (
 	RegistrationElasticsearch            = "elasticsearch"
 	RegistrationDatabaseServer           = "database-server"
 	RegistrationManagementDatabaseServer = "management-database-server"
-	RegistrationExistingSecondaryStorage = "existing-secondary-storage"
+	RegistrationExistingSearch           = "existing-search"
+	RegistrationExistingDatabase         = "existing-database"
 	RegistrationExistingObjectStorage    = "existing-object-storage"
 	RegistrationExistingDatabaseConfigs  = "existing-database-configs"
 )
@@ -68,7 +69,7 @@ const (
 	OutputFormat                    = "format"
 	OutputStorageClassName          = "storageClassName"
 	OutputObjectStorageConfig       = "objectStorageConfig"
-	OutputSecondaryStorageConfig    = "secondaryStorageConfig"
+	OutputStorage                   = "storage"
 	OutputExternalURL               = "externalUrl"
 	OutputGRPCHost                  = "grpcHost"
 	OutputOptimizeURL               = "optimizeUrl"

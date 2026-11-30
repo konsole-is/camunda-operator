@@ -33,7 +33,7 @@ import (
 )
 
 var _ = Describe("Built-in requests and the Ready state of their registration", func() {
-	const registration = pluginstartup.RegistrationExistingSecondaryStorage
+	const registration = pluginstartup.RegistrationExistingSearch
 
 	BeforeEach(func() {
 		DeferCleanup(setRegistrationReady, registration, metav1.ConditionTrue)
@@ -41,7 +41,7 @@ var _ = Describe("Built-in requests and the Ready state of their registration", 
 
 	It("serves a request only once its registration is Ready", func() {
 		setRegistrationReady(registration, metav1.ConditionFalse)
-		contract := newSecondaryStorageConfig()
+		contract := newSearchConfig()
 		createContract(contract)
 		request := newRequest(registration, `{"name":"`+contract.Name+`"}`, pluginsv1alpha1.DeletionPolicyDelete)
 
@@ -57,11 +57,11 @@ var _ = Describe("Built-in requests and the Ready state of their registration", 
 
 		live := expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
 		Expect(live.Finalizers).To(ContainElement(pluginsv1alpha1.FinalizerCleanup))
-		Expect(live.Status.Outputs).To(Equal(secondaryOutput(contract.Name)))
+		Expect(live.Status.Outputs).To(Equal(searchOutput(contract.Name)))
 	})
 
 	It("holds the status of a served request while Ready is behind the generation of the registration", func() {
-		first, second := newSecondaryStorageConfig(), newSecondaryStorageConfig()
+		first, second := newSearchConfig(), newSearchConfig()
 		createContract(first)
 		createContract(second)
 		request := newRequest(registration, `{"name":"`+first.Name+`"}`, pluginsv1alpha1.DeletionPolicyDelete)
@@ -87,7 +87,7 @@ var _ = Describe("Built-in requests and the Ready state of their registration", 
 		Expect(held.Generation).To(BeNumerically(">", served.Generation))
 		outputsReady := meta.FindStatusCondition(held.Status.Conditions, pluginsv1alpha1.ConditionOutputsReady)
 		Expect(outputsReady.ObservedGeneration).To(Equal(served.Generation))
-		Expect(held.Status.Outputs).To(Equal(secondaryOutput(first.Name)))
+		Expect(held.Status.Outputs).To(Equal(searchOutput(first.Name)))
 		Consistently(func(g Gomega) {
 			g.Expect(liveRequest(g, request).Status).To(Equal(held.Status))
 		}, 2*time.Second, interval).Should(Succeed())
@@ -95,11 +95,11 @@ var _ = Describe("Built-in requests and the Ready state of their registration", 
 		setRegistrationReady(registration, metav1.ConditionTrue)
 
 		live := expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
-		Expect(live.Status.Outputs).To(Equal(secondaryOutput(second.Name)))
+		Expect(live.Status.Outputs).To(Equal(searchOutput(second.Name)))
 	})
 
 	It("resumes a served request whose label changed once its registration is Ready", func() {
-		first, second := newSecondaryStorageConfig(), newSecondaryStorageConfig()
+		first, second := newSearchConfig(), newSearchConfig()
 		createContract(first)
 		createContract(second)
 		request := newRequest(registration, `{"name":"`+first.Name+`"}`, pluginsv1alpha1.DeletionPolicyDelete)
@@ -116,16 +116,16 @@ var _ = Describe("Built-in requests and the Ready state of their registration", 
 			return k8sClient.Update(ctx, live)
 		}, timeout, interval).Should(Succeed())
 		expectProbeServed()
-		Expect(liveRequest(Default, request).Status.Outputs).To(Equal(secondaryOutput(first.Name)))
+		Expect(liveRequest(Default, request).Status.Outputs).To(Equal(searchOutput(first.Name)))
 
 		setRegistrationReady(registration, metav1.ConditionTrue)
 
 		live := expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
-		Expect(live.Status.Outputs).To(Equal(secondaryOutput(second.Name)))
+		Expect(live.Status.Outputs).To(Equal(searchOutput(second.Name)))
 	})
 
 	It("finishes the deletion of a served request while its registration is not Ready", func() {
-		contract := newSecondaryStorageConfig()
+		contract := newSearchConfig()
 		createContract(contract)
 		request := newRequest(registration, `{"name":"`+contract.Name+`"}`, pluginsv1alpha1.DeletionPolicyDelete)
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
@@ -151,8 +151,8 @@ func bumpRegistration(name string) {
 	}, timeout, interval).Should(Succeed())
 }
 
-// secondaryOutput returns the outputs of an existing-secondary-storage
-// request for the contract name.
-func secondaryOutput(name string) map[string]string {
-	return map[string]string{pluginstartup.OutputSecondaryStorageConfig: name}
+// searchOutput returns the outputs of an existing-search request for the
+// SearchConfig name.
+func searchOutput(name string) map[string]string {
+	return map[string]string{pluginstartup.OutputStorage: `{"search":"` + name + `"}`}
 }

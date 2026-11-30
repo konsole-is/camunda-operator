@@ -96,8 +96,8 @@ func Sections() []pluginsv1alpha1.PluginSection {
 			AppliesTo:   cluster,
 			Outputs: []pluginsv1alpha1.OutputDecl{
 				{
-					Key:         OutputSecondaryStorageConfig,
-					Description: "The name of the SecondaryStorageConfig that the cluster reads.",
+					Key:         OutputStorage,
+					Description: "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
 				},
 			},
 		}),

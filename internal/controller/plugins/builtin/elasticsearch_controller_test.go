@@ -76,17 +76,13 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 		}, timeout, interval).Should(Succeed())
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionFalse, "Blocked")
 
-		createContract(&v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "my-camunda-db"},
-			},
-		})
+		createContract(newSearchConfigNamed(name))
 
 		live := expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
 		Expect(meta.IsStatusConditionTrue(live.Status.Conditions, v1.ConditionReady)).To(BeFalse())
-		Expect(live.Status.Outputs).To(Equal(map[string]string{pluginstartup.OutputSecondaryStorageConfig: name}))
+		Expect(live.Status.Outputs).To(Equal(map[string]string{
+			pluginstartup.OutputStorage: `{"search":"` + name + `"}`,
+		}))
 
 		setClusterReady(name)
 

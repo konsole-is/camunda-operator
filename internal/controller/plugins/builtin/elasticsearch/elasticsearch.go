@@ -36,6 +36,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	escomponents "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/pluginbacking"
@@ -45,7 +46,7 @@ import (
 // Handler serves the built-in registration elasticsearch. It applies
 // the ElasticsearchCluster <claim>-es, from the preset, the release, and the
 // overrides of the parameters and from the inputs, and publishes the
-// SecondaryStorageConfig of the same name. An override never lowers the
+// SearchConfig of the same name. An override never lowers the
 // live storage size.
 type Handler struct{}
 
@@ -96,7 +97,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 				summary = append(summary, *shrink)
 			}
 			return adapter.Report{
-				Outputs: map[string]string{contract.Output: contract.Name},
+				Outputs: map[string]string{contract.Output: contract.OutputValue()},
 				Summary: summary,
 				Resources: []pluginsv1alpha1.ResourceRef{{
 					Kind:     adapter.KindElasticsearchCluster,
@@ -264,7 +265,7 @@ func (Handler) Cleanup(
 	return adapter.Cleanup{Backing: backing, Remaining: []client.Object{cluster}}, nil
 }
 
-// Contracts returns the SecondaryStorageConfig of the cluster.
+// Contracts returns the SearchConfig of the cluster.
 func (Handler) Contracts(request *pluginsv1alpha1.PluginRequest) []adapter.ContractRef {
 	if _, err := decodeElasticsearchParameters(request.Spec.Parameters); err != nil {
 		return nil
@@ -287,14 +288,12 @@ func elasticsearchClusterName(request *pluginsv1alpha1.PluginRequest) string {
 	return request.Spec.ClaimRef.Name + pluginstartup.BackingSuffixElasticsearch
 }
 
-// elasticsearchContract returns the SecondaryStorageConfig that the cluster
-// of request publishes.
+// elasticsearchContract returns the SearchConfig that the cluster of request
+// publishes.
 func elasticsearchContract(request *pluginsv1alpha1.PluginRequest) adapter.ContractRef {
-	return adapter.ContractRef{
-		Output: pluginstartup.OutputSecondaryStorageConfig,
-		Kind:   adapter.KindSecondaryStorageConfig,
-		Name:   elasticsearchClusterName(request),
-	}
+	return adapter.StorageContractRef(
+		clusterstorage.KindSearch, adapter.KindSearchConfig, elasticsearchClusterName(request),
+	)
 }
 
 // decodeElasticsearchParameters decodes parameters with no unknown field.

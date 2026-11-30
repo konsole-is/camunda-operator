@@ -105,13 +105,14 @@ func TestElasticsearchNamesTheClusterAfterTheClaim(t *testing.T) {
 			"app.kubernetes.io/managed-by":    "camunda-operator",
 		}, cluster.Labels,
 	)
-	assert.Equal(t, map[string]string{pluginstartup.OutputSecondaryStorageConfig: "orders-es"}, s.Report().Outputs)
+	assert.Equal(t, map[string]string{pluginstartup.OutputStorage: `{"search":"orders-es"}`}, s.Report().Outputs)
 	assert.Equal(
 		t, []adapter.ContractRef{
 			{
-				Output: pluginstartup.OutputSecondaryStorageConfig,
-				Kind:   adapter.KindSecondaryStorageConfig,
+				Output: pluginstartup.OutputStorage,
+				Kind:   adapter.KindSearchConfig,
 				Name:   "orders-es",
+				Value:  `{"search":"orders-es"}`,
 			},
 		}, Handler{}.Contracts(request),
 	)

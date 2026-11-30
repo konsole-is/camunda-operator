@@ -36,10 +36,10 @@ func Registrations(
 		{Name: OutputObjectStorageConfig, From: SectionBackupStorage + "/" + OutputObjectStorageConfig},
 		{Name: OutputServiceAccountAnnotations, From: SectionCloudIdentity + "/" + OutputServiceAccountAnnotations},
 	}
-	secondaryStorageOutputs := []pluginsv1alpha1.OutputDecl{
+	storageOutputs := []pluginsv1alpha1.OutputDecl{
 		{
-			Key:         OutputSecondaryStorageConfig,
-			Description: "The name of the SecondaryStorageConfig that the cluster reads.",
+			Key:         OutputStorage,
+			Description: "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
 		},
 	}
 	databaseOutputs := managementDatabaseOutputs()
@@ -56,7 +56,7 @@ func Registrations(
 			Parameters:    schema(elasticsearchParameters),
 			ClaimEditable: []string{"overrides"},
 			Inputs:        storageInputs,
-			Outputs:       secondaryStorageOutputs,
+			Outputs:       storageOutputs,
 		}},
 		{RegistrationDatabaseServer, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:      []string{SectionSecondaryStorage},
@@ -66,15 +66,23 @@ func Registrations(
 			Parameters:    schema(databaseServerParameters),
 			ClaimEditable: []string{"overrides"},
 			Inputs:        storageInputs,
-			Outputs:       secondaryStorageOutputs,
+			Outputs:       storageOutputs,
 		}},
-		{RegistrationExistingSecondaryStorage, pluginsv1alpha1.PluginRegistrationSpec{
+		{RegistrationExistingSearch, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:    []string{SectionSecondaryStorage},
-			Label:       "Existing secondary storage",
-			Description: "Uses a SecondaryStorageConfig that is already in the namespace.",
+			Label:       "Existing search engine",
+			Description: "Uses a SearchConfig that is already in the namespace.",
 			Mode:        pluginsv1alpha1.ModeOptional,
-			Parameters:  schema(existingSecondaryStorageParameters),
-			Outputs:     secondaryStorageOutputs,
+			Parameters:  schema(existingSearchParameters),
+			Outputs:     storageOutputs,
+		}},
+		{RegistrationExistingDatabase, pluginsv1alpha1.PluginRegistrationSpec{
+			Sections:    []string{SectionSecondaryStorage},
+			Label:       "Existing database",
+			Description: "Uses a DatabaseConfig that is already in the namespace.",
+			Mode:        pluginsv1alpha1.ModeOptional,
+			Parameters:  schema(existingDatabaseParameters),
+			Outputs:     storageOutputs,
 		}},
 		{RegistrationExistingObjectStorage, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:    []string{SectionBackupStorage},

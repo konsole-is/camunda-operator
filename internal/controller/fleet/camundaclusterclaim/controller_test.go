@@ -233,7 +233,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 			g.Expect(current.Status.Requests).To(ConsistOf(
 				fleetv1alpha1.RequestStatus{
 					Section:      pluginstartup.SectionSecondaryStorage,
-					Registration: pluginstartup.RegistrationExistingSecondaryStorage,
+					Registration: pluginstartup.RegistrationExistingSearch,
 					Name:         "orders-secondary-storage",
 					OutputsReady: metav1.ConditionTrue,
 					Ready:        metav1.ConditionTrue,
@@ -252,7 +252,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 
 	It("keeps status.resolvedPolicy when the Environment changes", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 		})
 		createEnvironment(environment)
 		claim := newClaim(newNamespace(map[string]string{fleetv1alpha1.LabelEnvironment: environment.Name}))
@@ -270,7 +270,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 		environment.Spec.DeletionPolicy = pluginsv1alpha1.DeletionPolicyOrphan
 		environment.Spec.Sections[pluginstartup.SectionSecondaryStorage] = fleetv1alpha1.SectionPolicy{
 			Allowed: []string{
-				pluginstartup.RegistrationElasticsearch, pluginstartup.RegistrationExistingSecondaryStorage,
+				pluginstartup.RegistrationElasticsearch, pluginstartup.RegistrationExistingSearch,
 			},
 		}
 		Expect(k8sClient.Update(ctx, environment)).To(Succeed())
@@ -295,7 +295,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 
 	It("writes the same requests on each pass when the Environment gives a parameter null", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 			pluginstartup.SectionEncryptionKey:    {registrationKey},
 		})
 		environment.Spec.Parameters = map[string]fleetv1alpha1.ParameterPolicies{
@@ -342,6 +342,28 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 			g.Expect(ready.Message).To(ContainSubstring("spec.storage is required"))
 		}, timeout, interval).Should(Succeed())
 	})
+
+	DescribeTable(
+		"reports the API server message for a storage output that does not name one contract",
+		func(registration string) {
+			claim := newClaim(newNamespace(nil))
+			claim.Spec.Plugins = []fleetv1alpha1.PluginSelection{
+				selection(pluginstartup.SectionSecondaryStorage, registration),
+			}
+			create(claim)
+
+			Eventually(func(g Gomega) {
+				ready := meta.FindStatusCondition(latest(g, claim).Status.Conditions, fleetv1alpha1.ConditionClusterReady)
+				g.Expect(ready).NotTo(BeNil())
+				g.Expect(ready.Status).NotTo(Equal(metav1.ConditionTrue))
+				g.Expect(ready.Message).To(ContainSubstring("spec.storage must name exactly one of database and search"))
+			}, timeout, interval).Should(Succeed())
+			_, err := clusterOf(claim)
+			Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		},
+		Entry("a storage output that names two contracts", registrationTwoContracts),
+		Entry("a storage output that names no contract", registrationNoContract),
+	)
 
 	It("does not take over a CamundaCluster that another owner controls", func() {
 		claim := newClaim(newNamespace(nil))
