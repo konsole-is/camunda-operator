@@ -13,4 +13,4 @@ metadata:
 spec:
   presetRef: standard
   releaseRef: camunda-8-9
-  secondaryStorageConfig: my-storage-config
+  searchConfig: my-storage-config

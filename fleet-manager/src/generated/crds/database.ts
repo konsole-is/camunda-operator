@@ -6,8 +6,8 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
 /**
  * Database creates a logical database and its users on an existing
  * PostgreSQL server with SQL. It publishes the result as a DatabaseConfig in
- * its own namespace, and, when set, as a SecondaryStorageConfig. When you
- * delete a Database, Kubernetes deletes the published contracts and Secrets.
+ * its own namespace. When you delete a Database, Kubernetes deletes the
+ * published DatabaseConfig and Secrets.
  * The logical database and the SQL users stay on the server.
  */
 export interface Database {
@@ -63,14 +63,6 @@ export interface DatabaseSpec {
    * namespace on the same instance.
    */
   databaseName: string;
-  /**
-   * SecondaryStorageConfig, when set, makes the operator also create a
-   * SecondaryStorageConfig of type rdbms with this name in the namespace of
-   * this Database. It references the DatabaseConfig. Omit it for a database
-   * that is not Camunda secondary storage (Keycloak, Identity, Web
-   * Modeler).
-   */
-  secondaryStorageConfig?: string;
   /**
    * ServerRef names the DatabaseServerConfig, in this namespace, of the
    * server on which the operator creates the database.

@@ -470,7 +470,13 @@ export const fieldSchemas: FieldSchemas = {
     "serviceAccount.name": {
       "type": "string"
     },
-    "storageRef": {
+    "storage": {
+      "type": "object"
+    },
+    "storage.database": {
+      "type": "string"
+    },
+    "storage.search": {
       "type": "string"
     },
     "suspend": {
@@ -780,7 +786,7 @@ export const fieldSchemas: FieldSchemas = {
         "type": "object"
       }
     },
-    "secondaryStorageConfig": {
+    "searchConfig": {
       "type": "string"
     },
     "secureSettings": {

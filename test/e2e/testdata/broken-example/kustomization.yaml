@@ -1,5 +1,5 @@
 # The camunda-cluster/elasticsearch inventory with one reference broken: the
-# storageRef of the CamundaCluster names a SecondaryStorageConfig that nothing
+# storage.search of the CamundaCluster names a SearchConfig that nothing
 # publishes. Everything else is the inventory as it ships, the
 # ElasticsearchCluster that publishes my-storage-config included.
 #
@@ -19,5 +19,5 @@ patches:
     name: my-cluster
   patch: |
     - op: replace
-      path: /spec/storageRef
+      path: /spec/storage/search
       value: no-such-storage

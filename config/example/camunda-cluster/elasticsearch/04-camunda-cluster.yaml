@@ -1,5 +1,5 @@
-# The orchestration cluster. storageRef names the SecondaryStorageConfig that
-# the ElasticsearchCluster publishes.
+# The orchestration cluster. storage.search names the SearchConfig that the
+# ElasticsearchCluster publishes.
 #
 # Every size and the version are inline here. Compare with
 # config/example/camunda-cluster/rdbms/05-camunda-cluster.yaml, which inherits
@@ -14,7 +14,8 @@ spec:
   # renovate: datasource=docker depName=camunda/camunda
   version: "8.9.28"
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
   zeebe:
     replicas: 1
     partitions: 1

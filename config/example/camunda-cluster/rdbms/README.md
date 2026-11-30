@@ -80,10 +80,10 @@ files in their number order:
 
 - `my-db` publishes the `DatabaseServerConfig` `my-db-server`. It names the
   superuser Secret `my-db-superuser` that CloudNativePG writes.
-- `my-camunda-db` publishes the `DatabaseConfig` `my-camunda-db` and the
-  `SecondaryStorageConfig` `my-storage-config`. It creates the database
-  `camunda` and the Secret `my-camunda-db-credentials`.
-- The inventory holds no contract file, because the operator writes all three.
+- `my-camunda-db` publishes the `DatabaseConfig` `my-camunda-db`, which the
+  cluster names in `spec.storage.database`. It creates the database `camunda`
+  and the Secret `my-camunda-db-credentials`.
+- The inventory holds no contract file, because the operator writes both.
 - `my-cluster-gateway` is the Service of the cluster, on port 8080.
 - `my-cluster-camunda-admin` is the Secret with the first administrator. Read
   the keys `username` and `password` from it to log in.
@@ -91,7 +91,7 @@ files in their number order:
 ## Add a second cluster
 
 The preset and the release are the point. A second cluster of the same shape
-is `05-camunda-cluster.yaml` again with another name, another `storageRef`,
+is `05-camunda-cluster.yaml` again with another name, another `storage`,
 and its own `Database`. The sizing stays in `small`, and the versions stay in
 `camunda-8-9`.
 

@@ -122,7 +122,8 @@ metadata:
   namespace: my-cluster-ns
 spec:
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
   externalUrl: "https://my-cluster.camunda.example.com"
   auth:
     admin:

@@ -19,5 +19,6 @@ spec:
   presetRef: small
   releaseRef: camunda-8-9
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
   externalUrl: "https://my-cluster.camunda.example.com"
