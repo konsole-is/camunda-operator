@@ -19,14 +19,14 @@ package elasticsearchcluster
 import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/internal/readycondition"
 )
 
 // DefaultSuspendMutationHandler sets spec.suspend, which stops the
 // Elasticsearch cluster and keeps its data volumes.
 func DefaultSuspendMutationHandler(m *Mutator) error {
-	m.Edit(func(esc *apiv1.ElasticsearchCluster) error {
+	m.Edit(func(esc *providersv1.ElasticsearchCluster) error {
 		esc.Spec.Suspend = true
 
 		return nil
@@ -38,12 +38,14 @@ func DefaultSuspendMutationHandler(m *Mutator) error {
 // DefaultSuspensionStatusHandler reports Suspended once the applied
 // ElasticsearchCluster asks for suspension, the operator observed that
 // generation, and Ready is True with the reason Suspended.
-func DefaultSuspensionStatusHandler(esc *apiv1.ElasticsearchCluster) (concepts.SuspensionStatusWithReason, error) {
+func DefaultSuspensionStatusHandler(
+	esc *providersv1.ElasticsearchCluster,
+) (concepts.SuspensionStatusWithReason, error) {
 	return readycondition.Suspension(observed(esc), esc.Spec.Suspend), nil
 }
 
 // DefaultDeleteOnSuspendHandler keeps the ElasticsearchCluster on
 // suspension. spec.suspend already stops it and keeps its volumes.
-func DefaultDeleteOnSuspendHandler(_ *apiv1.ElasticsearchCluster) bool {
+func DefaultDeleteOnSuspendHandler(_ *providersv1.ElasticsearchCluster) bool {
 	return false
 }

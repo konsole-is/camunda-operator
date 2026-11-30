@@ -33,6 +33,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
@@ -122,15 +123,15 @@ func elasticsearchClusterFor(
 	request *pluginsv1alpha1.PluginRequest,
 	p elasticsearchParameters,
 	live adapter.LiveObjects,
-) (cluster *v1.ElasticsearchCluster, shrink *pluginsv1alpha1.SummaryItem, err error) {
+) (cluster *providersv1.ElasticsearchCluster, shrink *pluginsv1alpha1.SummaryItem, err error) {
 	name := elasticsearchClusterName(request)
-	cluster = &v1.ElasticsearchCluster{
+	cluster = &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: request.Namespace,
 			Labels:    adapter.BackingLabels(request),
 		},
-		Spec: v1.ElasticsearchClusterSpec{
+		Spec: providersv1.ElasticsearchClusterSpec{
 			PresetRef:          p.Preset,
 			ReleaseRef:         p.ReleaseRef,
 			SearchConfig:       name,
@@ -147,7 +148,11 @@ func elasticsearchClusterFor(
 		cluster.Spec.StorageClassName = &class
 	}
 
-	if current, ok := adapter.LiveAs[*v1.ElasticsearchCluster](live, adapter.KindElasticsearchCluster, name); ok {
+	if current, ok := adapter.LiveAs[*providersv1.ElasticsearchCluster](
+		live,
+		adapter.KindElasticsearchCluster,
+		name,
+	); ok {
 		cluster.Spec.StorageSize, shrink = adapter.KeepLiveStorageSize(
 			cluster.Spec.StorageSize, current.Spec.StorageSize, current.Status.Volumes,
 		)
@@ -165,7 +170,10 @@ func elasticsearchClusterFor(
 // With the bucket input or the annotations input, it pins the name that the
 // cloud identity request trusts, so that a preset cannot move the account
 // away from it. Without both, it is nil and the preset decides.
-func serviceAccountFor(cluster *v1.ElasticsearchCluster, inputs map[string]string) (*v1.ServiceAccountSpec, error) {
+func serviceAccountFor(
+	cluster *providersv1.ElasticsearchCluster,
+	inputs map[string]string,
+) (*v1.ServiceAccountSpec, error) {
 	annotations, err := adapter.DecodeAnnotations(inputs)
 	if err != nil {
 		return nil, err
@@ -175,7 +183,7 @@ func serviceAccountFor(cluster *v1.ElasticsearchCluster, inputs map[string]strin
 	}
 
 	return &v1.ServiceAccountSpec{
-		Name:        escomponents.ServiceAccountName(cluster, v1.ElasticsearchClusterSpec{}),
+		Name:        escomponents.ServiceAccountName(cluster, providersv1.ElasticsearchClusterSpec{}),
 		Annotations: annotations,
 	}, nil
 }
@@ -183,12 +191,12 @@ func serviceAccountFor(cluster *v1.ElasticsearchCluster, inputs map[string]strin
 // backingComponent returns the component that writes cluster for a request in
 // lifecycle, and the cell that holds the live cluster once it is read.
 func backingComponent(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	lifecycle pluginbacking.Lifecycle,
-) (*component.Component, *concepts.Data[v1.ElasticsearchCluster], error) {
-	cell := concepts.NewData[v1.ElasticsearchCluster]("cluster")
+) (*component.Component, *concepts.Data[providersv1.ElasticsearchCluster], error) {
+	cell := concepts.NewData[providersv1.ElasticsearchCluster]("cluster")
 	b := eswrapper.NewBuilder(cluster)
-	eswrapper.ExtractInto(b, cell, func(c v1.ElasticsearchCluster) (v1.ElasticsearchCluster, error) {
+	eswrapper.ExtractInto(b, cell, func(c providersv1.ElasticsearchCluster) (providersv1.ElasticsearchCluster, error) {
 		return c, nil
 	})
 	res, err := b.Build()
@@ -211,7 +219,7 @@ func backingComponent(
 // elasticsearchSummary returns the summary of a request from the
 // ElasticsearchCluster as the backing component last read it. ok is false
 // before the first read.
-func elasticsearchSummary(cluster v1.ElasticsearchCluster, ok bool) []pluginsv1alpha1.SummaryItem {
+func elasticsearchSummary(cluster providersv1.ElasticsearchCluster, ok bool) []pluginsv1alpha1.SummaryItem {
 	headline := pluginsv1alpha1.SummaryItem{Label: "Elasticsearch", Severity: pluginsv1alpha1.SeverityWarning}
 	if !ok {
 		headline.Value = "waiting"
@@ -257,7 +265,7 @@ func (Handler) Cleanup(
 	policy pluginsv1alpha1.DeletionPolicy,
 	_ adapter.LiveObjects,
 ) (adapter.Cleanup, error) {
-	cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{
+	cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{
 		Name: elasticsearchClusterName(request), Namespace: request.Namespace,
 	}}
 	backing, _, err := backingComponent(cluster.DeepCopy(), pluginbacking.Deleting(policy))
@@ -286,7 +294,7 @@ func (Handler) Contracts(request *pluginsv1alpha1.PluginRequest) []adapter.Contr
 func (Handler) Backing(request *pluginsv1alpha1.PluginRequest) []adapter.BackingRef {
 	return []adapter.BackingRef{{
 		Kind: adapter.KindElasticsearchCluster,
-		Object: &v1.ElasticsearchCluster{
+		Object: &providersv1.ElasticsearchCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: elasticsearchClusterName(request), Namespace: request.Namespace},
 		},
 	}}

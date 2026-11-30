@@ -25,19 +25,20 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
 // validElasticsearchClusterPreset returns the minimal example of the CRD doc
 // with a unique name.
-func validElasticsearchClusterPreset() *v1.ElasticsearchClusterPreset {
+func validElasticsearchClusterPreset() *providersv1.ElasticsearchClusterPreset {
 	replicas := int32(3)
 	storageSize := resource.MustParse("64Gi")
 
-	return &v1.ElasticsearchClusterPreset{
+	return &providersv1.ElasticsearchClusterPreset{
 		ObjectMeta: metav1.ObjectMeta{Name: "escp-" + utilrand.String(8)},
-		Spec: v1.ElasticsearchClusterPresetSpec{
-			Cluster: v1.ElasticsearchClusterSpec{
+		Spec: providersv1.ElasticsearchClusterPresetSpec{
+			Cluster: providersv1.ElasticsearchClusterSpec{
 				Replicas:    &replicas,
 				StorageSize: &storageSize,
 			},
@@ -47,7 +48,7 @@ func validElasticsearchClusterPreset() *v1.ElasticsearchClusterPreset {
 
 // realisticElasticsearchClusterPreset returns the realistic example of the
 // CRD doc with a unique name.
-func realisticElasticsearchClusterPreset() *v1.ElasticsearchClusterPreset {
+func realisticElasticsearchClusterPreset() *providersv1.ElasticsearchClusterPreset {
 	preset := validElasticsearchClusterPreset()
 	replicas := int32(5)
 	storageSize := resource.MustParse("256Gi")
@@ -80,7 +81,7 @@ func realisticElasticsearchClusterPreset() *v1.ElasticsearchClusterPreset {
 var _ = Describe("ElasticsearchClusterPreset schema", func() {
 	DescribeTable(
 		"admission",
-		func(build func() *v1.ElasticsearchClusterPreset, mutate func(*v1.ElasticsearchClusterPreset), wantErr string) {
+		func(build func() *providersv1.ElasticsearchClusterPreset, mutate func(*providersv1.ElasticsearchClusterPreset), wantErr string) {
 			obj := build()
 			mutate(obj)
 			err := k8sClient.Create(ctx, obj)
@@ -93,48 +94,48 @@ var _ = Describe("ElasticsearchClusterPreset schema", func() {
 		},
 		Entry(
 			"accepts the minimal doc example",
-			validElasticsearchClusterPreset, func(*v1.ElasticsearchClusterPreset) {}, "",
+			validElasticsearchClusterPreset, func(*providersv1.ElasticsearchClusterPreset) {}, "",
 		),
 		Entry(
 			"accepts the realistic doc example",
-			realisticElasticsearchClusterPreset, func(*v1.ElasticsearchClusterPreset) {}, "",
+			realisticElasticsearchClusterPreset, func(*providersv1.ElasticsearchClusterPreset) {}, "",
 		),
 		Entry(
 			"rejects presetRef inside a preset",
-			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
+			validElasticsearchClusterPreset, func(o *providersv1.ElasticsearchClusterPreset) {
 				o.Spec.Cluster.PresetRef = "other"
 			}, "instance-bound",
 		),
 		Entry(
 			"rejects a releaseRef inside a preset",
-			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
+			validElasticsearchClusterPreset, func(o *providersv1.ElasticsearchClusterPreset) {
 				o.Spec.Cluster.ReleaseRef = "camunda-8-9-4"
 			}, "instance-bound",
 		),
 		Entry(
 			"rejects a version inside a preset",
-			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
+			validElasticsearchClusterPreset, func(o *providersv1.ElasticsearchClusterPreset) {
 				o.Spec.Cluster.Version = "9.2.4"
 			}, "belongs to a CamundaRelease",
 		),
 		Entry(
 			"rejects searchConfig inside a preset",
-			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
+			validElasticsearchClusterPreset, func(o *providersv1.ElasticsearchClusterPreset) {
 				o.Spec.Cluster.SearchConfig = "my-storage-config"
 			}, "instance-bound",
 		),
 		Entry(
 			"rejects suspend inside a preset",
-			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
+			validElasticsearchClusterPreset, func(o *providersv1.ElasticsearchClusterPreset) {
 				o.Spec.Cluster.Suspend = true
 			}, "instance-bound",
 		),
 		Entry(
 			"accepts monitoring inside a preset",
-			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
-				o.Spec.Cluster.Monitoring = &v1.MonitoringSpec{
+			validElasticsearchClusterPreset, func(o *providersv1.ElasticsearchClusterPreset) {
+				o.Spec.Cluster.Monitoring = &providersv1.MonitoringSpec{
 					ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
-					Exporter: &v1.ExporterSpec{
+					Exporter: &providersv1.ExporterSpec{
 						Image: "registry.example.com/mirror/elasticsearch-exporter:v1.9.0",
 					},
 				}
@@ -159,7 +160,7 @@ var _ = Describe("ElasticsearchClusterPreset schema", func() {
 	// instance-bound deny list must not trip on them.
 	It("tolerates explicit zero values for instance-bound fields", func() {
 		obj := &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": "core.camunda.io/v1",
+			"apiVersion": providersv1.GroupVersion.String(),
 			"kind":       "ElasticsearchClusterPreset",
 			"metadata":   map[string]any{"name": "escp-" + utilrand.String(8)},
 			"spec": map[string]any{
@@ -182,7 +183,7 @@ var _ = Describe("ElasticsearchClusterPreset schema", func() {
 	// three-segment pattern of the field refuses it before the CEL rule runs.
 	It("rejects an empty-string version by the pattern", func() {
 		obj := &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": "core.camunda.io/v1",
+			"apiVersion": providersv1.GroupVersion.String(),
 			"kind":       "ElasticsearchClusterPreset",
 			"metadata":   map[string]any{"name": "escp-" + utilrand.String(8)},
 			"spec": map[string]any{
@@ -199,7 +200,7 @@ var _ = Describe("ElasticsearchClusterPreset schema", func() {
 
 	It("rejects an empty-string searchConfig by the name pattern", func() {
 		obj := &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": "core.camunda.io/v1",
+			"apiVersion": providersv1.GroupVersion.String(),
 			"kind":       "ElasticsearchClusterPreset",
 			"metadata":   map[string]any{"name": "escp-" + utilrand.String(8)},
 			"spec": map[string]any{

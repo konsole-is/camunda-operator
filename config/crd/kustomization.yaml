@@ -5,8 +5,6 @@ resources:
 - bases/core.camunda.io_camundaclusters.yaml
 - bases/core.camunda.io_camundaplatformconfigs.yaml
 - bases/core.camunda.io_camundaclusterpresets.yaml
-- bases/core.camunda.io_elasticsearchclusters.yaml
-- bases/core.camunda.io_elasticsearchclusterpresets.yaml
 - bases/core.camunda.io_databases.yaml
 - bases/core.camunda.io_databaseserverconfigs.yaml
 - bases/core.camunda.io_databaseconfigs.yaml
@@ -31,6 +29,8 @@ resources:
 - bases/fleet.camunda.io_environments.yaml
 - bases/fleet.camunda.io_camundaclusterclaims.yaml
 - bases/fleet.camunda.io_camundamanagementclusterclaims.yaml
+- bases/providers.camunda.io_elasticsearchclusters.yaml
+- bases/providers.camunda.io_elasticsearchclusterpresets.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

@@ -6,7 +6,7 @@
 #
 # version is rejected here too. It belongs to a CamundaRelease, which
 # config/example/releases holds.
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset
 metadata:
   name: standard

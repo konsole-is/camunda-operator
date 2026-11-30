@@ -25,6 +25,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
 )
@@ -33,7 +34,7 @@ import (
 // elasticsearch component renders for cluster and storage.
 func nodePodTemplate(
 	t *testing.T,
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	storage *SnapshotStorage,
 ) corev1.PodTemplateSpec {
 	t.Helper()
@@ -56,7 +57,7 @@ func nodePodTemplate(
 
 // annotatedCluster returns the minimal cluster with an account that carries
 // annotations.
-func annotatedCluster(annotations map[string]string) *v1.ElasticsearchCluster {
+func annotatedCluster(annotations map[string]string) *providersv1.ElasticsearchCluster {
 	cluster, _, _ := goldenMinimalElasticsearchCluster()
 	cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Annotations: annotations}
 	return cluster

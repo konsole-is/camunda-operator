@@ -34,6 +34,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -133,10 +134,10 @@ func oidcPlatformConfig() *v1.CamundaPlatformConfig {
 
 var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaClusterOIDC), func() {
 	var (
-		elasticsearch = &v1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		elasticsearch = &providersv1.ElasticsearchCluster{
+			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: ccOIDCNamespace},
-			Spec: v1.ElasticsearchClusterSpec{
+			Spec: providersv1.ElasticsearchClusterSpec{
 				Version:      os.Getenv(envElasticsearchVersion),
 				Replicas:     new(int32(1)),
 				StorageSize:  new(resource.MustParse(esStorageSize)),

@@ -35,6 +35,7 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
@@ -152,6 +153,7 @@ var operatorGroups = []string{
 	v1.GroupVersion.Group,
 	fleetv1alpha1.GroupVersion.Group,
 	pluginsv1alpha1.GroupVersion.Group,
+	providersv1.GroupVersion.Group,
 }
 
 var _ = AfterSuite(func(ctx SpecContext) {

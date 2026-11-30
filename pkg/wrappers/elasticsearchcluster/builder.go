@@ -3,7 +3,7 @@ package elasticsearchcluster
 import (
 	"fmt"
 
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/generic"
@@ -15,7 +15,7 @@ import (
 // data extractions. Build() validates the configuration and returns an initialized
 // Resource ready for use in a reconciliation loop.
 type Builder struct {
-	base *generic.WorkloadBuilder[*apiv1.ElasticsearchCluster, *Mutator]
+	base *generic.WorkloadBuilder[*providersv1.ElasticsearchCluster, *Mutator]
 }
 
 // NewBuilder initializes a new Builder with the provided ElasticsearchCluster object.
@@ -26,12 +26,12 @@ type Builder struct {
 //
 // The provided ElasticsearchCluster must have a Name set and a Namespace set, which is
 // validated during the Build() call.
-func NewBuilder(obj *apiv1.ElasticsearchCluster) *Builder {
-	identityFunc := func(o *apiv1.ElasticsearchCluster) string {
-		return fmt.Sprintf("core.camunda.io/v1/ElasticsearchCluster/%s/%s", o.Namespace, o.Name)
+func NewBuilder(obj *providersv1.ElasticsearchCluster) *Builder {
+	identityFunc := func(o *providersv1.ElasticsearchCluster) string {
+		return fmt.Sprintf("providers.camunda.io/v1/ElasticsearchCluster/%s/%s", o.Namespace, o.Name)
 	}
 
-	base := generic.NewWorkloadBuilder[*apiv1.ElasticsearchCluster, *Mutator](
+	base := generic.NewWorkloadBuilder[*providersv1.ElasticsearchCluster, *Mutator](
 		obj,
 		identityFunc,
 		NewMutator,
@@ -68,7 +68,7 @@ func (b *Builder) WithMutation(ms ...Mutation) *Builder {
 // condition of the ElasticsearchCluster. This handler is required by the generic layer, so it is registered
 // in NewBuilder and can only be replaced, never cleared.
 func (b *Builder) WithCustomConvergeStatus(
-	handler func(concepts.ConvergingOperation, *apiv1.ElasticsearchCluster) (concepts.AliveStatusWithReason, error),
+	handler func(concepts.ConvergingOperation, *providersv1.ElasticsearchCluster) (concepts.AliveStatusWithReason, error),
 ) *Builder {
 	b.base.WithCustomConvergeStatus(handler)
 	return b
@@ -79,7 +79,7 @@ func (b *Builder) WithCustomConvergeStatus(
 //
 // The default behavior uses DefaultGraceStatusHandler.
 func (b *Builder) WithCustomGraceStatus(
-	handler func(*apiv1.ElasticsearchCluster) (concepts.GraceStatusWithReason, error),
+	handler func(*providersv1.ElasticsearchCluster) (concepts.GraceStatusWithReason, error),
 ) *Builder {
 	b.base.WithCustomGraceStatus(handler)
 	return b
@@ -89,7 +89,7 @@ func (b *Builder) WithCustomGraceStatus(
 //
 // The default behavior uses DefaultSuspensionStatusHandler.
 func (b *Builder) WithCustomSuspendStatus(
-	handler func(*apiv1.ElasticsearchCluster) (concepts.SuspensionStatusWithReason, error),
+	handler func(*providersv1.ElasticsearchCluster) (concepts.SuspensionStatusWithReason, error),
 ) *Builder {
 	b.base.WithCustomSuspendStatus(handler)
 	return b
@@ -108,7 +108,7 @@ func (b *Builder) WithCustomSuspendMutation(handler func(*Mutator) error) *Build
 // ElasticsearchCluster when the component is suspended.
 //
 // The default behavior uses DefaultDeleteOnSuspendHandler.
-func (b *Builder) WithCustomSuspendDeletionDecision(handler func(*apiv1.ElasticsearchCluster) bool) *Builder {
+func (b *Builder) WithCustomSuspendDeletionDecision(handler func(*providersv1.ElasticsearchCluster) bool) *Builder {
 	b.base.WithCustomSuspendDeletionDecision(handler)
 	return b
 }
@@ -118,7 +118,7 @@ func (b *Builder) WithCustomSuspendDeletionDecision(handler func(*apiv1.Elastics
 // resources registered after it are skipped until the guard clears.
 // Passing nil clears any previously registered guard.
 func (b *Builder) WithGuard(
-	guard func(apiv1.ElasticsearchCluster) (concepts.GuardStatusWithReason, error),
+	guard func(providersv1.ElasticsearchCluster) (concepts.GuardStatusWithReason, error),
 ) *Builder {
 	b.base.WithGuard(generic.WrapGuard(guard))
 	return b
@@ -177,6 +177,6 @@ func (b *Builder) Build() (*Resource, error) {
 // Extracting several values means several ExtractInto calls, one per cell. This is a
 // package-level function because Go methods cannot introduce the extra type
 // parameter V.
-func ExtractInto[V any](b *Builder, cell *concepts.Data[V], fn func(apiv1.ElasticsearchCluster) (V, error)) {
+func ExtractInto[V any](b *Builder, cell *concepts.Data[V], fn func(providersv1.ElasticsearchCluster) (V, error)) {
 	generic.ExtractInto(&b.base.BaseBuilder, cell, generic.WrapExtraction(fn))
 }

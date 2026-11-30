@@ -32,6 +32,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	escomponents "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
@@ -148,7 +149,7 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 		Eventually(func(g Gomega) {
 			expectCondition(
 				g, esResource, elasticsearch, cluster.Namespace,
-				v1.ConditionSnapshotRepositoryReady, v1.ReasonHealthy,
+				providersv1.ConditionSnapshotRepositoryReady, v1.ReasonHealthy,
 			)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -248,7 +249,7 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 // named elasticsearch registers. Both flows run their Elasticsearch in the
 // namespace of their cluster.
 func esRepository(cluster *v1.CamundaCluster, elasticsearch string) string {
-	return escomponents.RepositoryName(&v1.ElasticsearchCluster{
+	return escomponents.RepositoryName(&providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: elasticsearch, Namespace: cluster.Namespace},
 	})
 }

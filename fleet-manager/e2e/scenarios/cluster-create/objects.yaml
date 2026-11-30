@@ -96,29 +96,6 @@ metadata:
 spec:
   version: 8.9.0
 ---
-apiVersion: core.camunda.io/v1
-kind: ElasticsearchClusterPreset
-metadata:
-  creationTimestamp: "2026-01-01T00:00:00Z"
-  generation: 1
-  managedFields:
-  - apiVersion: core.camunda.io/v1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:spec:
-        f:cluster:
-          f:replicas: {}
-          f:storageSize: {}
-    manager: kubectl
-    operation: Apply
-    time: "2026-01-01T00:00:00Z"
-  name: small-es
-  uid: d793925c-3e20-5190-a9bd-4ad542b91fda
-spec:
-  cluster:
-    replicas: 1
-    storageSize: 16Gi
----
 apiVersion: fleet.camunda.io/v1alpha1
 kind: Environment
 metadata:
@@ -1693,6 +1670,29 @@ spec:
     key: storageClassName
   selection: One
   slot: volumeEncryption
+---
+apiVersion: providers.camunda.io/v1
+kind: ElasticsearchClusterPreset
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: providers.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        f:cluster:
+          f:replicas: {}
+          f:storageSize: {}
+    manager: kubectl
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: small-es
+  uid: d793925c-3e20-5190-a9bd-4ad542b91fda
+spec:
+  cluster:
+    replicas: 1
+    storageSize: 16Gi
 ---
 apiVersion: v1
 kind: Namespace

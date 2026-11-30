@@ -36,6 +36,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -187,10 +188,10 @@ func basicPlatform(name string) *v1.CamundaPlatformConfig {
 
 var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), func() {
 	var (
-		elasticsearch = &v1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		elasticsearch = &providersv1.ElasticsearchCluster{
+			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: ccNamespace},
-			Spec: v1.ElasticsearchClusterSpec{
+			Spec: providersv1.ElasticsearchClusterSpec{
 				Version:            os.Getenv(envElasticsearchVersion),
 				Replicas:           new(int32(1)),
 				StorageSize:        new(resource.MustParse(esStorageSize)),

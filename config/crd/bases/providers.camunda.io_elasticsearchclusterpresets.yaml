@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: elasticsearchclusterpresets.core.camunda.io
+  name: elasticsearchclusterpresets.providers.camunda.io
 spec:
-  group: core.camunda.io
+  group: providers.camunda.io
   names:
     kind: ElasticsearchClusterPreset
     listKind: ElasticsearchClusterPresetList

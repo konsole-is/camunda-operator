@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -103,7 +104,7 @@ func TestMetricsGracePeriod(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cluster, preset, release := goldenMinimalElasticsearchCluster()
 			merged := MergeSpec(cluster.Spec, preset, release)
-			merged.Monitoring = &v1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
+			merged.Monitoring = &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
 			comp, err := MetricsComponent(cluster, merged, false, gracePeriod)
 			require.NoError(t, err)
 
@@ -120,7 +121,7 @@ func TestMetricsGracePeriod(t *testing.T) {
 // since. It returns the condition that the component staged.
 func reconcileCreating(
 	t *testing.T,
-	owner *v1.ElasticsearchCluster,
+	owner *providersv1.ElasticsearchCluster,
 	comp *component.Component,
 	since time.Duration,
 	existing ...client.Object,

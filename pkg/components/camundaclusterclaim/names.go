@@ -23,6 +23,7 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
@@ -67,8 +68,13 @@ func AdditionalServiceAccounts(
 ) []string {
 	var accounts []string
 	if slices.ContainsFunc(selections, registered(storage.ElasticsearchRegistration)) {
-		backing := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: claim + storage.ElasticsearchSuffix}}
-		accounts = append(accounts, elasticsearchcluster.ServiceAccountName(backing, v1.ElasticsearchClusterSpec{}))
+		backing := &providersv1.ElasticsearchCluster{
+			ObjectMeta: metav1.ObjectMeta{Name: claim + storage.ElasticsearchSuffix},
+		}
+		accounts = append(
+			accounts,
+			elasticsearchcluster.ServiceAccountName(backing, providersv1.ElasticsearchClusterSpec{}),
+		)
 	}
 	if slices.ContainsFunc(selections, registered(storage.DatabaseServerRegistration)) {
 		backing := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: claim + storage.DatabaseServerSuffix}}

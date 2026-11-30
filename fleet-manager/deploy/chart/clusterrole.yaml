@@ -13,7 +13,6 @@ rules:
   - apiGroups: [core.camunda.io]
     resources:
       - camundaclusterpresets
-      - elasticsearchclusterpresets
       - databaseserverpresets
       - camundareleases
       - camundaplatformconfigs
@@ -29,6 +28,9 @@ rules:
       - pointintimerestores
       - backupschedules
     verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [providers.camunda.io]
+    resources: [elasticsearchclusterpresets]
+    verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [""]
     resources: [namespaces]
     verbs: [get, list, watch, create, patch]
@@ -43,9 +45,11 @@ rules:
       - camundaclusters
       - camundamanagementclusters
       - camundaoptimizes
-      - elasticsearchclusters
       - databaseservers
       - databases
+    verbs: [get, list, watch]
+  - apiGroups: [providers.camunda.io]
+    resources: [elasticsearchclusters]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]

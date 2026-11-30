@@ -44,22 +44,6 @@ resources:
   controller: true
   domain: camunda.io
   group: core
-  kind: ElasticsearchCluster
-  path: github.com/konsole-is/camunda-operator/api/v1
-  version: v1
-- api:
-    crdVersion: v1
-  domain: camunda.io
-  group: core
-  kind: ElasticsearchClusterPreset
-  path: github.com/konsole-is/camunda-operator/api/v1
-  version: v1
-- api:
-    crdVersion: v1
-    namespaced: true
-  controller: true
-  domain: camunda.io
-  group: core
   kind: Database
   path: github.com/konsole-is/camunda-operator/api/v1
   version: v1
@@ -256,5 +240,21 @@ resources:
   group: core
   kind: SearchConfig
   path: github.com/konsole-is/camunda-operator/api/v1
+  version: v1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: camunda.io
+  group: providers
+  kind: ElasticsearchCluster
+  path: github.com/konsole-is/camunda-operator/api/providers/v1
+  version: v1
+- api:
+    crdVersion: v1
+  domain: camunda.io
+  group: providers
+  kind: ElasticsearchClusterPreset
+  path: github.com/konsole-is/camunda-operator/api/providers/v1
   version: v1
 version: "3"

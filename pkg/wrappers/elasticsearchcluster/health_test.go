@@ -24,15 +24,16 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
 // clusterWithReady returns an observed ElasticsearchCluster with the given Ready
 // condition, or none when status is empty.
-func clusterWithReady(status metav1.ConditionStatus, reason string) *apiv1.ElasticsearchCluster {
-	esc := &apiv1.ElasticsearchCluster{
+func clusterWithReady(status metav1.ConditionStatus, reason string) *providersv1.ElasticsearchCluster {
+	esc := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders-es", Namespace: "team-a", Generation: 1},
-		Status:     apiv1.ElasticsearchClusterStatus{ObservedGeneration: 1},
+		Status:     providersv1.ElasticsearchClusterStatus{ObservedGeneration: 1},
 	}
 	if status != "" {
 		esc.Status.Conditions = []metav1.Condition{{
@@ -48,7 +49,7 @@ func TestDefaultConvergingStatusHandler(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		cluster *apiv1.ElasticsearchCluster
+		cluster *providersv1.ElasticsearchCluster
 		want    concepts.AliveConvergingStatus
 	}{
 		{
@@ -96,7 +97,7 @@ func TestDefaultGraceStatusHandler(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		cluster *apiv1.ElasticsearchCluster
+		cluster *providersv1.ElasticsearchCluster
 		want    concepts.GraceStatus
 	}{
 		{

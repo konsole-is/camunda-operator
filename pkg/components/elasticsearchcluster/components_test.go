@@ -33,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
@@ -56,6 +57,7 @@ func goldenScheme(t *testing.T) *runtime.Scheme {
 	require.NoError(t, esv1.AddToScheme(scheme))
 	require.NoError(t, monitoringv1.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
+	require.NoError(t, providersv1.AddToScheme(scheme))
 
 	return scheme
 }
@@ -64,20 +66,20 @@ func goldenScheme(t *testing.T) *runtime.Scheme {
 // with a deterministic name, resolved against the "standard" preset and the
 // "camunda-8-9" release of the doc.
 func goldenMinimalElasticsearchCluster() (
-	*v1.ElasticsearchCluster,
-	*v1.ElasticsearchClusterPresetSpec,
+	*providersv1.ElasticsearchCluster,
+	*providersv1.ElasticsearchClusterPresetSpec,
 	*v1.CamundaReleaseSpec,
 ) {
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster-es", Namespace: "my-cluster-ns"},
-		Spec: v1.ElasticsearchClusterSpec{
+		Spec: providersv1.ElasticsearchClusterSpec{
 			PresetRef:    "standard",
 			ReleaseRef:   "camunda-8-9",
 			SearchConfig: "my-storage-config",
 		},
 	}
-	preset := &v1.ElasticsearchClusterPresetSpec{
-		Cluster: v1.ElasticsearchClusterSpec{
+	preset := &providersv1.ElasticsearchClusterPresetSpec{
+		Cluster: providersv1.ElasticsearchClusterSpec{
 			Replicas:    new(int32(3)),
 			StorageSize: new(resource.MustParse("64Gi")),
 		},
@@ -93,10 +95,10 @@ func goldenMinimalElasticsearchCluster() (
 // goldenRealisticElasticsearchCluster is the realistic example of the CRD doc
 // with a deterministic name. It adds every optional rendering input (service
 // account, extra env, pod annotations), so the goldens pin all of them.
-func goldenRealisticElasticsearchCluster() *v1.ElasticsearchCluster {
-	return &v1.ElasticsearchCluster{
+func goldenRealisticElasticsearchCluster() *providersv1.ElasticsearchCluster {
+	return &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster-es", Namespace: "my-cluster-ns"},
-		Spec: v1.ElasticsearchClusterSpec{
+		Spec: providersv1.ElasticsearchClusterSpec{
 			Version:  "9.2.4",
 			Replicas: new(int32(3)),
 			Resources: &corev1.ResourceRequirements{
@@ -128,7 +130,7 @@ func goldenRealisticElasticsearchCluster() *v1.ElasticsearchCluster {
 				}},
 			},
 			SearchConfig: "my-storage-config",
-			Monitoring: &v1.MonitoringSpec{
+			Monitoring: &providersv1.MonitoringSpec{
 				ServiceMonitor: &v1.ServiceMonitorSpec{
 					Enabled: true,
 					Labels:  map[string]string{"release": "prometheus"},
@@ -147,8 +149,8 @@ func goldenRealisticElasticsearchCluster() *v1.ElasticsearchCluster {
 func assertElasticsearchClusterGoldens(
 	t *testing.T,
 	dir string,
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	storage *SnapshotStorage,
 ) {
 	t.Helper()
@@ -292,9 +294,9 @@ func TestElasticsearchClusterGoldenSnapshotCredentials(t *testing.T) {
 
 	cluster, preset, release := goldenMinimalElasticsearchCluster()
 	cluster.Spec.SnapshotStorageRef = goldenBucketName
-	cluster.Spec.SecureSettings = []v1.SecureSettingsSource{{
+	cluster.Spec.SecureSettings = []providersv1.SecureSettingsSource{{
 		SecretName: "extra-keystore-entries",
-		Entries:    []v1.SecureSettingEntry{{Key: "someKey", Path: "some.secure.setting"}},
+		Entries:    []providersv1.SecureSettingEntry{{Key: "someKey", Path: "some.secure.setting"}},
 	}}
 	cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Name: "es-prod"}
 	storage := &SnapshotStorage{
@@ -351,7 +353,7 @@ func TestForeignServiceAccountIsNamedButNotRendered(t *testing.T) {
 func TestPublishedRepositoryName(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-es", Namespace: "my-ns"},
 	}
 	storage := &SnapshotStorage{Config: snapshotBucket(v1.S3StorageAuth{

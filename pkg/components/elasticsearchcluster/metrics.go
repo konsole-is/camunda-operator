@@ -29,7 +29,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/servicemonitor"
 )
@@ -76,8 +76,8 @@ const (
 // long the exporter may take to become ready before MetricsReady reports
 // Degraded or Down. Zero keeps the progress reason.
 func MetricsComponent(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	serviceMonitorSupported bool,
 	gracePeriod time.Duration,
 ) (*component.Component, error) {
@@ -102,7 +102,7 @@ func MetricsComponent(
 	// fails.
 	return component.NewComponentBuilder().
 		WithName("metrics").
-		WithConditionType(v1.ConditionMetricsReady).
+		WithConditionType(providersv1.ConditionMetricsReady).
 		WithFeatureGate(feature.NewBooleanGate(MonitoringEnabled(merged))).
 		WithResource(exporter, component.DeleteOnlyIfOwned()).
 		WithResource(metrics, component.DeleteOnlyIfOwned()).
@@ -116,7 +116,10 @@ func MetricsComponent(
 // to the ECK HTTPS service with the Camunda user from the file-realm Secret,
 // checks TLS against the CA that ECK publishes, and serves metrics in plain
 // HTTP on the metrics port.
-func exporterDeployment(cluster *v1.ElasticsearchCluster, merged v1.ElasticsearchClusterSpec) *appsv1.Deployment {
+func exporterDeployment(
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
+) *appsv1.Deployment {
 	image := DefaultExporterImage
 	var resources corev1.ResourceRequirements
 	if merged.Monitoring != nil && merged.Monitoring.Exporter != nil {
@@ -200,7 +203,7 @@ func exporterDeployment(cluster *v1.ElasticsearchCluster, merged v1.Elasticsearc
 // exporterLabels returns the labels of the exporter Deployment and its
 // Service. They differ from the Elasticsearch labels in the component, so the
 // ServiceMonitor selects the exporter and not the Elasticsearch pods.
-func exporterLabels(cluster *v1.ElasticsearchCluster) map[string]string {
+func exporterLabels(cluster *providersv1.ElasticsearchCluster) map[string]string {
 	return labels.Managed(labels.ElasticsearchCluster(cluster.Name), exporterComponentLabel)
 }
 
@@ -208,12 +211,12 @@ func exporterLabels(cluster *v1.ElasticsearchCluster) map[string]string {
 // select the exporter pods by, and that the ServiceMonitor selects the Service
 // by. A selector is immutable on a Deployment, so it carries only the owner
 // and component.
-func exporterSelector(cluster *v1.ElasticsearchCluster) map[string]string {
+func exporterSelector(cluster *providersv1.ElasticsearchCluster) map[string]string {
 	return labels.Discovery(labels.ElasticsearchCluster(cluster.Name), exporterComponentLabel)
 }
 
 // metricsService renders the Service that exposes the exporter metrics port.
-func metricsService(cluster *v1.ElasticsearchCluster) *corev1.Service {
+func metricsService(cluster *providersv1.ElasticsearchCluster) *corev1.Service {
 	return &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      cluster.Name + metricsServiceSuffix,
@@ -235,7 +238,10 @@ func metricsService(cluster *v1.ElasticsearchCluster) *corev1.Service {
 // serviceMonitor renders the ServiceMonitor that scrapes the metrics Service.
 // The exporter serves plain HTTP inside the cluster, so the endpoint needs no
 // auth and no TLS.
-func serviceMonitor(cluster *v1.ElasticsearchCluster, merged v1.ElasticsearchClusterSpec) *monitoringv1.ServiceMonitor {
+func serviceMonitor(
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
+) *monitoringv1.ServiceMonitor {
 	var userLabels, annotations map[string]string
 	if merged.Monitoring != nil && merged.Monitoring.ServiceMonitor != nil {
 		userLabels = merged.Monitoring.ServiceMonitor.Labels
@@ -257,7 +263,7 @@ func serviceMonitor(cluster *v1.ElasticsearchCluster, merged v1.ElasticsearchClu
 }
 
 // MonitoringEnabled reports whether the spec asks for Prometheus scraping.
-func MonitoringEnabled(merged v1.ElasticsearchClusterSpec) bool {
+func MonitoringEnabled(merged providersv1.ElasticsearchClusterSpec) bool {
 	return merged.Monitoring != nil &&
 		merged.Monitoring.ServiceMonitor != nil &&
 		merged.Monitoring.ServiceMonitor.Enabled

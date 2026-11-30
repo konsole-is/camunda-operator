@@ -29,6 +29,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -58,7 +59,7 @@ var _ = Describe("ElasticsearchCluster objects of the user", func() {
 			g.Expect(ownedBy(account, cluster.Name)).To(BeTrue())
 		})
 
-		updateElasticsearchCluster(cluster, func(c *v1.ElasticsearchCluster) { c.Spec.ServiceAccount = nil })
+		updateElasticsearchCluster(cluster, func(c *providersv1.ElasticsearchCluster) { c.Spec.ServiceAccount = nil })
 
 		Eventually(func(g Gomega) {
 			err := k8sClient.Get(ctx, key, &corev1.ServiceAccount{})
@@ -98,10 +99,10 @@ var _ = Describe("ElasticsearchCluster objects of the user", func() {
 		createElasticsearchCluster(cluster)
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			g.Expect(latest.Status.Conditions).To(ContainElement(And(
-				HaveField("Type", v1.ConditionMetricsReady),
+				HaveField("Type", providersv1.ConditionMetricsReady),
 				HaveField("Reason", string(component.Disabled)),
 			)))
 		}, timeout, interval).Should(Succeed())

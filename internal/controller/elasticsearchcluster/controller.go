@@ -48,6 +48,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
@@ -133,7 +134,7 @@ type ElasticsearchClusterReconciler struct {
 	// EndpointFor returns the Elasticsearch endpoint of a cluster. Nil means
 	// the in-cluster HTTPS Service that components.HTTPEndpoint names. Tests
 	// point it at a fake, because no Service resolves inside envtest.
-	EndpointFor func(*v1.ElasticsearchCluster) string
+	EndpointFor func(*providersv1.ElasticsearchCluster) string
 
 	// RetryInterval overrides how long the controller waits on something no
 	// watch reports. Zero means defaultRetryInterval; tests shorten it.
@@ -152,10 +153,10 @@ type ElasticsearchClusterReconciler struct {
 	registeredRepositories sync.Map
 }
 
-// +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusters,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusters/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusters/finalizers,verbs=update
-// +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusterpresets,verbs=get;list;watch
+// +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusters,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusters/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusters/finalizers,verbs=update
+// +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusterpresets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundareleases,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs,verbs=get;list;watch
@@ -180,10 +181,10 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 	ctx context.Context,
 	req ctrl.Request,
 ) (result ctrl.Result, err error) {
-	var cluster v1.ElasticsearchCluster
+	var cluster providersv1.ElasticsearchCluster
 	if err := r.Get(ctx, req.NamespacedName, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
-			observability.Forget(r.Metrics, new(v1.ElasticsearchCluster).GetKind(), req.NamespacedName)
+			observability.Forget(r.Metrics, new(providersv1.ElasticsearchCluster).GetKind(), req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
 
@@ -208,7 +209,7 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 		// The repository condition cannot be trusted through a failed
 		// pre-check: the bucket resolution it depends on just failed, and a
 		// True left standing would assert a registration nobody can verify.
-		meta.RemoveStatusCondition(cluster.GetStatusConditions(), v1.ConditionSnapshotRepositoryReady)
+		meta.RemoveStatusCondition(cluster.GetStatusConditions(), providersv1.ConditionSnapshotRepositoryReady)
 		r.forgetSnapshotRepository(&cluster)
 		conditions.Stage(&cluster, conditions.Failed(&cluster, failure))
 
@@ -300,20 +301,20 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 // InvalidReference. Any other error is a transient API failure.
 func (r *ElasticsearchClusterReconciler) preCheck(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
-) (v1.ElasticsearchClusterSpec, *components.SnapshotStorage, error) {
+	cluster *providersv1.ElasticsearchCluster,
+) (providersv1.ElasticsearchClusterSpec, *components.SnapshotStorage, error) {
 	merged := cluster.Spec
 
 	if !r.eckInstalled {
 		return merged, nil, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonECKNotInstalled,
+			Reason:  providersv1.ReasonECKNotInstalled,
 			Message: "ECK Elasticsearch CRD not found when the operator started. Install ECK, then restart the operator",
 		}
 	}
 
-	var presetSpec *v1.ElasticsearchClusterPresetSpec
+	var presetSpec *providersv1.ElasticsearchClusterPresetSpec
 	if cluster.Spec.PresetRef != "" {
-		var preset v1.ElasticsearchClusterPreset
+		var preset providersv1.ElasticsearchClusterPreset
 		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: cluster.Spec.PresetRef}, &preset); err != nil {
 			if apierrors.IsNotFound(err) {
 				return merged, nil, &conditions.PreCheckFailure{
@@ -388,8 +389,8 @@ func (r *ElasticsearchClusterReconciler) retryInterval() time.Duration {
 // CR does not carry the request, except while the cluster is suspended or the
 // CR has another owner. It returns the size for the requested size annotation.
 func (r *ElasticsearchClusterReconciler) keepAppliedStorageSize(
-	cluster *v1.ElasticsearchCluster,
-	merged *v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged *providersv1.ElasticsearchClusterSpec,
 	volumes dataVolumes,
 ) *resource.Quantity {
 	requested := merged.StorageSize
@@ -482,8 +483,8 @@ func (d dataVolumes) classRequestApplied(class *string) bool {
 // carry the request, except while the cluster is suspended or the CR has
 // another owner. It returns the class for the requested class annotation.
 func (r *ElasticsearchClusterReconciler) keepAppliedStorageClass(
-	cluster *v1.ElasticsearchCluster,
-	merged *v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged *providersv1.ElasticsearchClusterSpec,
 	volumes dataVolumes,
 ) *string {
 	requested := merged.StorageClassName
@@ -534,8 +535,8 @@ func className(class *string) string {
 // rotate it, delete the Secret.
 func (r *ElasticsearchClusterReconciler) buildComponents(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	requested components.RequestedStorage,
 	storage *components.SnapshotStorage,
 ) (core []*component.Component, metrics *component.Component, err error) {
@@ -611,7 +612,7 @@ func (r *ElasticsearchClusterReconciler) serviceMonitorSupported() bool {
 // not a component, so conditions.Aggregate cannot see it, and a cluster whose
 // backups cannot be written is not ready.
 func readyWithRepository(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	repository metav1.Condition,
 	core []*component.Component,
 ) metav1.Condition {
@@ -620,7 +621,7 @@ func readyWithRepository(
 		// The cluster has no repository, now or any more. Drop a condition
 		// left over from a bucket that the spec used to reference, so status
 		// never asserts something the spec no longer asks for.
-		meta.RemoveStatusCondition(cluster.GetStatusConditions(), v1.ConditionSnapshotRepositoryReady)
+		meta.RemoveStatusCondition(cluster.GetStatusConditions(), providersv1.ConditionSnapshotRepositoryReady)
 		return ready
 	}
 
@@ -637,7 +638,7 @@ func readyWithRepository(
 // prefix.
 func (r *ElasticsearchClusterReconciler) dataVolumes(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 ) (dataVolumes, error) {
 	var claims corev1.PersistentVolumeClaimList
 	if err := r.List(
@@ -749,9 +750,9 @@ func (r *ElasticsearchClusterReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	}
 
 	if err := mgr.GetFieldIndexer().IndexField(
-		context.Background(), &v1.ElasticsearchCluster{},
+		context.Background(), &providersv1.ElasticsearchCluster{},
 		elasticsearchClusterPresetRefField, func(o client.Object) []string {
-			if ref := o.(*v1.ElasticsearchCluster).Spec.PresetRef; ref != "" {
+			if ref := o.(*providersv1.ElasticsearchCluster).Spec.PresetRef; ref != "" {
 				return []string{ref}
 			}
 			return nil
@@ -761,9 +762,9 @@ func (r *ElasticsearchClusterReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	}
 
 	if err := mgr.GetFieldIndexer().IndexField(
-		context.Background(), &v1.ElasticsearchCluster{},
+		context.Background(), &providersv1.ElasticsearchCluster{},
 		elasticsearchClusterReleaseRefField, func(o client.Object) []string {
-			if ref := o.(*v1.ElasticsearchCluster).Spec.ReleaseRef; ref != "" {
+			if ref := o.(*providersv1.ElasticsearchCluster).Spec.ReleaseRef; ref != "" {
 				return []string{ref}
 			}
 			return nil
@@ -777,7 +778,7 @@ func (r *ElasticsearchClusterReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	}
 
 	controller := ctrl.NewControllerManagedBy(mgr).
-		For(&v1.ElasticsearchCluster{})
+		For(&providersv1.ElasticsearchCluster{})
 	if r.eckInstalled {
 		controller = controller.Owns(&esv1.Elasticsearch{})
 	} else {
@@ -792,16 +793,16 @@ func (r *ElasticsearchClusterReconciler) SetupWithManager(mgr ctrl.Manager) erro
 		Owns(&appsv1.Deployment{}).
 		Owns(&corev1.Service{}).
 		Watches(
-			&v1.ElasticsearchClusterPreset{},
+			&providersv1.ElasticsearchClusterPreset{},
 			refindex.Enqueue(
-				mgr.GetClient(), &v1.ElasticsearchClusterList{},
+				mgr.GetClient(), &providersv1.ElasticsearchClusterList{},
 				elasticsearchClusterPresetRefField, refindex.ObjectName,
 			),
 		).
 		Watches(
 			&v1.CamundaRelease{},
 			refindex.Enqueue(
-				mgr.GetClient(), &v1.ElasticsearchClusterList{},
+				mgr.GetClient(), &providersv1.ElasticsearchClusterList{},
 				elasticsearchClusterReleaseRefField, refindex.ObjectName,
 			),
 		).
