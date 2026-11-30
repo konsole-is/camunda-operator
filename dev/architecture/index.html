@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3253,6 +3253,7 @@ To call the cluster, a feature reads the status of the <code>CamundaCluster</cod
 <p>The resource that provides a backend writes the contract. The resource that uses the backend reads the contract by name.
 An <code>ElasticsearchCluster</code> writes a <code>SearchConfig</code>. A <code>Database</code> writes a <code>DatabaseConfig</code>. A <code>CamundaManagementCluster</code> writes a <code>ManagementAuthConfig</code>. A <code>CamundaCluster</code> reads the <code>SearchConfig</code> or the <code>DatabaseConfig</code> that <code>spec.storage</code> names, and does not know who wrote it.</p>
 <p>You can also write a contract by hand, or let another tool write it. An Elasticsearch cluster that the operator does not manage, or a bucket that another tool provisions, looks the same to the consumer.</p>
+<p>The group <code>providers.camunda.io</code> holds the kinds of a backend that runs through an operator that this operator does not install. Today these are <code>ElasticsearchCluster</code>, which runs Elasticsearch through ECK, and its preset. The backend publishes a contract of the core group <code>core.camunda.io</code>. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.</p>
 <p>The operator validates every contract and reports the result on <code>Ready</code>. It checks that the referenced Secrets and resources exist. For a <code>DatabaseServerConfig</code>, it also connects to the server. It provisions nothing from a contract.</p>
 <p><a href="../crds/#how-the-kinds-relate">How the kinds relate</a> shows which kind writes and reads each contract.</p>
 <h2 id="references-and-namespaces">References and namespaces<a class="headerlink" href="#references-and-namespaces" title="Permanent link">&para;</a></h2>

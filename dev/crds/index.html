@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2916,7 +2916,7 @@
 
 
 <h1 id="crd-reference">CRD reference<a class="headerlink" href="#crd-reference" title="Permanent link">&para;</a></h1>
-<p>The operator defines the custom resources below in the API groups <code>core.camunda.io/v1</code>, <code>plugins.camunda.io/v1alpha1</code>, and <code>fleet.camunda.io/v1alpha1</code>.
+<p>The operator defines the custom resources below in the API groups <code>core.camunda.io/v1</code>, <code>providers.camunda.io/v1</code>, <code>plugins.camunda.io/v1alpha1</code>, and <code>fleet.camunda.io/v1alpha1</code>.
 Each page opens with what the kind is and a minimal manifest. Then it covers one topic per section. It ends with the status conditions, the validation rules, and examples.</p>
 <p>The <a href="api-reference/">API reference</a> lists every type and field of these API groups on one page, with its default and its validation. Each kind page links its entry there. The page is generated from the API types, so it matches the CRDs of the same release.</p>
 <p>Some kinds need an operator that this operator does not install. <code>ElasticsearchCluster</code> needs the ECK operator. <code>DatabaseServer</code> needs the CloudNativePG operator, and <code>spec.archive</code> also needs the Barman Cloud plugin and cert-manager. <code>CamundaManagementCluster</code> with <code>spec.identityProvider.keycloak</code> needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See <a href="../installation/#requirements">Installation</a>.</p>
@@ -2989,6 +2989,7 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 </tr>
 </tbody>
 </table>
+<p><code>ElasticsearchCluster</code> and <code>ElasticsearchClusterPreset</code> are in the group <code>providers.camunda.io/v1</code>. The other kinds of this section are in <code>core.camunda.io/v1</code>. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a <a href="#contracts">contract</a> of the core group. An <code>ElasticsearchCluster</code> runs Elasticsearch through ECK and publishes a <code>SearchConfig</code>.</p>
 <h2 id="contracts">Contracts<a class="headerlink" href="#contracts" title="Permanent link">&para;</a></h2>
 <p>A contract is a resource that carries connection details and credential references from the resource that provides a backend to the resources that use it. The operator validates it and reports <code>Ready</code>. It provisions nothing from it. You can write a contract by hand or let a resource above write it.</p>
 <table>

@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3295,7 +3295,7 @@
 </span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span>--namespace<span class="w"> </span>camunda-operator-system
 </span></code></pre></div>
 <p>Without <code>--set</code> or <code>-f</code>, Helm keeps the values of the last release. If you pass a value, Helm uses the chart defaults for all the values you do not pass. In that case, pass every value of the install again. Do not use <code>--reuse-values</code>, because it keeps the image tags of the old chart.</p>
-<p>The CRDs carry the annotation <code>helm.sh/resource-policy: keep</code>. Helm updates them in place and never deletes them.</p>
+<p>With the default <code>crd.keep: true</code>, the CRDs carry the annotation <code>helm.sh/resource-policy: keep</code>. Helm updates them in place and never deletes them. With <code>crd.keep: false</code>, Helm deletes a CRD that the new chart no longer has, and Kubernetes deletes every resource of that CRD.</p>
 <p>To upgrade a manifest install, apply the <code>install.yaml</code> of the new release with <code>--server-side</code>, as in <a href="#install-without-helm">Install without Helm</a>. Make the same mirror edits again before you apply.</p>
 <h3 id="upgrade-the-barman-cloud-plugin-first">Upgrade the Barman Cloud plugin first<a class="headerlink" href="#upgrade-the-barman-cloud-plugin-first" title="Permanent link">&para;</a></h3>
 <p>From this release, a <code>DatabaseServer</code> with an archive needs the Barman Cloud plugin 0.16 or later. Upgrade the plugin before you upgrade the operator:</p>
@@ -3339,8 +3339,8 @@
 <p>Delete the CRDs by name. The CRD manifests carry no labels, so a label selector does not match them:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>-f<span class="w"> </span>https://github.com/konsole-is/camunda-operator/releases/download/v&lt;version&gt;/crds.yaml
 </span></code></pre></div>
-<p>Without the release file, delete every CRD in the <code>core.camunda.io</code> group:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">crds</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>crd<span class="w"> </span>-o<span class="w"> </span>name<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'\.core\.camunda\.io$'</span><span class="k">)</span>
+<p>Without the release file, delete every CRD of the operator. They are in the groups <code>core.camunda.io</code>, <code>providers.camunda.io</code>, <code>plugins.camunda.io</code>, and <code>fleet.camunda.io</code>:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">crds</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>crd<span class="w"> </span>-o<span class="w"> </span>name<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'\.(core|providers|plugins|fleet)\.camunda\.io$'</span><span class="k">)</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">"</span><span class="nv">$crds</span><span class="s2">"</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span><span class="w"> </span>kubectl<span class="w"> </span>delete<span class="w"> </span><span class="nv">$crds</span><span class="p">;</span><span class="w"> </span><span class="k">fi</span>
 </span></code></pre></div>
 <h2 id="install-from-source">Install from source<a class="headerlink" href="#install-from-source" title="Permanent link">&para;</a></h2>
