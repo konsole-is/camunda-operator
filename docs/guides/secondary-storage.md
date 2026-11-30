@@ -32,7 +32,7 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
 1. Create an `ElasticsearchCluster`. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. [Node count](../crds/searchconfig.md#node-count) has the rule.
 
     ```yaml
-    apiVersion: core.camunda.io/v1
+    apiVersion: providers.camunda.io/v1
     kind: ElasticsearchCluster
     metadata:
       name: my-cluster-es

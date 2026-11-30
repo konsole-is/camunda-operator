@@ -168,7 +168,7 @@ spec:
           cpu: 500m
           memory: 512Mi
 ---
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset
 metadata:
   name: standard
@@ -338,7 +338,7 @@ If `Ready` stays `False`, the reason names the problem. [Status](crds/camundaman
 The orchestration cluster stores its data in Elasticsearch. Create the `ElasticsearchCluster` first. It publishes the `SearchConfig` `my-storage-config`, which the cluster names in `spec.storage.search`.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es

@@ -1,6 +1,6 @@
 # CRD reference
 
-The operator defines the custom resources below in the API groups `core.camunda.io/v1`, `plugins.camunda.io/v1alpha1`, and `fleet.camunda.io/v1alpha1`.
+The operator defines the custom resources below in the API groups `core.camunda.io/v1`, `providers.camunda.io/v1`, `plugins.camunda.io/v1alpha1`, and `fleet.camunda.io/v1alpha1`.
 Each page opens with what the kind is and a minimal manifest. Then it covers one topic per section. It ends with the status conditions, the validation rules, and examples.
 
 The [API reference](api-reference.md) lists every type and field of these API groups on one page, with its default and its validation. Each kind page links its entry there. The page is generated from the API types, so it matches the CRDs of the same release.
@@ -25,6 +25,8 @@ Some kinds need an operator that this operator does not install. `ElasticsearchC
 | [DatabaseServer](databaseserver.md) | Namespaced | A PostgreSQL server run by CloudNativePG, published as a `DatabaseServerConfig`. It can archive to a bucket. |
 | [DatabaseServerPreset](databaseserverpreset.md) | Cluster | A baseline spec that database servers inherit. It has no status. Other kinds read it. |
 | [Database](database.md) | Namespaced | A logical database and its users on an existing PostgreSQL server, published as a `DatabaseConfig`. |
+
+`ElasticsearchCluster` and `ElasticsearchClusterPreset` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. An `ElasticsearchCluster` runs Elasticsearch through ECK and publishes a `SearchConfig`.
 
 ## Contracts
 
