@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // A pass of the restore reads each object of the storage of its target once.
@@ -61,6 +62,30 @@ func TestResolveDatabaseReadsTheChainAgain(t *testing.T) {
 	)
 
 	assert.Equal(t, chainReads, reader.gets)
+}
+
+// The database step refuses a target that names a search engine before it
+// reads any storage contract.
+func TestResolveDatabaseRefusesASearchTargetBeforeAnyRead(t *testing.T) {
+	reader := storageReader(t)
+	r := &Reconciler{APIReader: reader}
+	cluster := clusterOn(&v1.ClusterStorage{Search: "orders-search"})
+
+	_, failure, err := r.resolveDatabase(
+		context.Background(),
+		&resolution{cluster: cluster, backup: &backup{}, storage: &clusterstorage.Storage{}},
+	)
+
+	require.NoError(t, err)
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Equal(
+		t,
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage, so the restore "+
+			"cannot run on a relational database",
+		failure.Message,
+	)
+	assert.Empty(t, reader.gets)
 }
 
 // storageObjects are the storage contracts of namespace apps: the

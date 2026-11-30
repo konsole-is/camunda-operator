@@ -120,7 +120,7 @@ func readContract(
 }
 
 // Resolve reads the chain behind the contract of r, not the contract again.
-// It checks no kind, so a caller that needs one kind calls Require first. A
+// It checks no kind. A
 // state that the user corrects comes back as a *Failure: CauseNotFound for an
 // object of the chain. An error is a transient read, or a Ref that no read
 // returned.

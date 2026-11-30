@@ -498,22 +498,23 @@ func (r *Reconciler) backfillStorageSizes(
 }
 
 // resolveStorage resolves the search contract that the cluster names. An
-// unset reference or a contract that is gone wraps errNoStorage. A
-// DatabaseConfig comes back with no Search. Any other error is a transient
-// read.
+// unset reference or a contract that is gone wraps errNoStorage. A cluster on
+// a database comes back with no Search, and nothing is read for it. Any other
+// error is a transient read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
 ) (*clusterstorage.Storage, error) {
+	if wrong := clusterstorage.Require(cluster, clusterstorage.KindSearch); wrong != nil {
+		return &clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: wrong.Got, Key: wrong.Key}}, nil
+	}
+
 	ref, failure, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)
 	if err != nil {
 		return nil, err
 	}
 	if failure != nil {
 		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
-	}
-	if ref.Kind != clusterstorage.KindSearch {
-		return &clusterstorage.Storage{Ref: ref}, nil
 	}
 
 	storage, failure, err := ref.Resolve(ctx, r.APIReader)

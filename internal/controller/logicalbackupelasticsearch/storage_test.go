@@ -92,14 +92,6 @@ func searchConfigAt(name, endpoint string) *v1.SearchConfig {
 	}
 }
 
-// databaseConfig is the DatabaseConfig apps/orders-db.
-func databaseConfig() *v1.DatabaseConfig {
-	return &v1.DatabaseConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-db"},
-		Spec:       v1.DatabaseConfigSpec{ServerRef: "orders-pg", DatabaseName: "camunda"},
-	}
-}
-
 // A running step fails on a destination that moved, and the failure says how
 // it moved: to another contract, or to another endpoint of the pinned one.
 func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
@@ -122,10 +114,8 @@ func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 			reads:     map[string]int{"SearchConfig": 1},
 		},
 		"the cluster moved to a relational database": {
-			storage:   &v1.ClusterStorage{Database: "orders-db"},
-			contracts: []client.Object{databaseConfig()},
-			reason:    `the storage contract of the cluster changed from "orders-search" to "orders-db" mid-run`,
-			reads:     map[string]int{"DatabaseConfig": 1},
+			storage: &v1.ClusterStorage{Database: "orders-db"},
+			reason:  `the storage contract of the cluster changed from "orders-search" to "orders-db" mid-run`,
 		},
 	}
 
@@ -159,9 +149,10 @@ func TestSweepPinnedSnapshotsRefusesAPinnedSearchConfigThatMoved(t *testing.T) {
 }
 
 // A backup that never started deletes nothing, so a cluster on a relational
-// database releases its finalizer, with the reason in the event.
+// database releases its finalizer, with the reason in the event, and nothing
+// of its storage is read.
 func TestFinalizerReleasesAnUnpinnedBackupOfAClusterOnADatabase(t *testing.T) {
-	r, reader, cluster, backup := storageWorld(t, &v1.ClusterStorage{Database: "orders-db"}, databaseConfig())
+	r, reader, cluster, backup := storageWorld(t, &v1.ClusterStorage{Database: "orders-db"})
 	backup.Status.Storage = nil
 	recorder := r.EventRecorder.(*events.FakeRecorder)
 
@@ -172,7 +163,7 @@ func TestFinalizerReleasesAnUnpinnedBackupOfAClusterOnADatabase(t *testing.T) {
 	assert.True(t, released)
 	require.Len(t, recorder.Events, 1)
 	assert.Contains(t, <-recorder.Events, "DatabaseConfig apps/orders-db is not a search contract")
-	assert.Equal(t, map[string]int{"DatabaseConfig": 1}, reader.gets)
+	assert.Empty(t, reader.gets)
 }
 
 // The storage of a running step and the pinned storage of the finalizer each

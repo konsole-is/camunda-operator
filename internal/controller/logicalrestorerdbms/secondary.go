@@ -308,11 +308,11 @@ func (r *Reconciler) resolveDatabase(
 	ctx context.Context,
 	resolved *resolution,
 ) (*databaseResolution, *conditions.PreCheckFailure, error) {
-	if resolved.storage.Require(clusterstorage.KindDatabase) != nil {
+	if wrong := clusterstorage.Require(resolved.cluster, clusterstorage.KindDatabase); wrong != nil {
 		return nil, logicalbackup.InvalidReference(
-			"%s %s no longer describes a relational backend",
-			resolved.storage.ObjectKind(),
-			resolved.storage.Key,
+			"CamundaCluster %s/%s names the %s %s in spec.storage, so the restore cannot run on a "+
+				"relational database",
+			resolved.cluster.Namespace, resolved.cluster.Name, wrong.Object, wrong.Key.Name,
 		), nil
 	}
 

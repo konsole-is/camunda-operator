@@ -110,14 +110,7 @@ func PreCheck(ctx context.Context, req PreCheckRequest) (*PreCheckResult, error)
 		}
 	}
 
-	storage, failure, err := clusterstorage.Lookup(ctx, req.Reader, &cluster)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return nil, failure.PreCheck(v1.ReasonInvalidReference)
-	}
-	if failure := storage.Require(req.Kind); failure != nil {
+	if failure := clusterstorage.Require(&cluster, req.Kind); failure != nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason: v1.ReasonStorageTypeMismatch,
 			Message: fmt.Sprintf(
@@ -125,6 +118,14 @@ func PreCheck(ctx context.Context, req PreCheckRequest) (*PreCheckResult, error)
 				namespace, req.Ref.Name, failure.Got.CamundaType(),
 			),
 		}
+	}
+
+	storage, failure, err := clusterstorage.Lookup(ctx, req.Reader, &cluster)
+	if err != nil {
+		return nil, err
+	}
+	if failure != nil {
+		return nil, failure.PreCheck(v1.ReasonInvalidReference)
 	}
 
 	var bucket v1.ObjectStorageConfig

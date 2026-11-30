@@ -31,6 +31,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
 
@@ -72,6 +73,28 @@ func TestPreCheckReadsOnlyTheNamedContract(t *testing.T) {
 			assert.Equal(t, tc.gets, reader.gets)
 		})
 	}
+}
+
+// The pre-check reads nothing for a cluster on the other kind of storage, so a
+// DatabaseConfig that is gone reports the wrong kind for an Elasticsearch
+// backup.
+func TestPreCheckReadsNothingForTheWrongKind(t *testing.T) {
+	reader := storageReader(t, clusterOn(&v1.ClusterStorage{Database: "gone-db"}), &v1.ObjectStorageConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-bucket"},
+	})
+
+	_, err := logicalbackup.PreCheck(context.Background(), logicalbackup.PreCheckRequest{
+		Reader:     reader,
+		Ref:        v1.ClusterRef{Name: "orders"},
+		Namespace:  "apps",
+		Kind:       clusterstorage.KindSearch,
+		InProgress: func(context.Context) (string, error) { return "", nil },
+	})
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+	assert.Empty(t, reader.gets)
 }
 
 // storageObjects are the storage contracts of namespace apps: the

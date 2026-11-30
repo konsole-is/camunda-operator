@@ -121,7 +121,6 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=managementauthconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseconfigs,verbs=get
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=pods,verbs=list

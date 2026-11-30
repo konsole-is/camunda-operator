@@ -28,15 +28,15 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// Optimize reads the contract that its cluster names once and nothing behind
-// it, on a search engine and on a database alike.
+// Optimize reads the SearchConfig that its cluster names once and nothing
+// behind it, and reads nothing for a cluster on a database.
 func TestPreCheckReadsTheNamedContractOnce(t *testing.T) {
 	cases := map[string]struct {
 		onDatabase bool
 		gets       map[string]int
 	}{
 		"a search engine": {gets: map[string]int{"SearchConfig": 1}},
-		"a database":      {onDatabase: true, gets: map[string]int{"DatabaseConfig": 1}},
+		"a database":      {onDatabase: true},
 	}
 
 	for name, tc := range cases {

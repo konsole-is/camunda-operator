@@ -53,6 +53,30 @@ func TestResolveDumpReadsOnlyTheChain(t *testing.T) {
 	assert.Equal(t, chainReads, reader.gets)
 }
 
+// The running step refuses a cluster that names a search engine before it
+// reads any storage contract.
+func TestResolveRunningRefusesASearchClusterBeforeAnyRead(t *testing.T) {
+	reader := storageReader(t, clusterOn(&v1.ClusterStorage{Search: "orders-search"}))
+	r := &LogicalBackupRDBMSReconciler{APIReader: reader}
+	backup := &v1.LogicalBackupRDBMS{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},
+		Spec:       v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
+	}
+
+	_, failure, err := r.resolveRunning(context.Background(), backup)
+
+	require.NoError(t, err)
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Equal(
+		t,
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage, so the dump "+
+			"cannot run on a relational database",
+		failure.Message,
+	)
+	assert.Empty(t, reader.gets)
+}
+
 // storageObjects are the storage contracts of namespace apps: the
 // SearchConfig orders-search, and the DatabaseConfig orders-db with its
 // DatabaseServerConfig orders-pg.

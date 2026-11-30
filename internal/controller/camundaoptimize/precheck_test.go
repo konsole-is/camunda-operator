@@ -18,6 +18,7 @@ package camundaoptimize
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -423,6 +424,32 @@ func TestPreCheckReportsStorageTypeMismatchForABrokenDatabaseChain(t *testing.T)
 	var failure *conditions.PreCheckFailure
 	require.ErrorAs(t, err, &failure)
 	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+}
+
+// A cluster that names a DatabaseConfig is the wrong kind before anything is
+// read, so a DatabaseConfig that is gone reports the wrong kind too.
+func TestPreCheckReportsStorageTypeMismatchForAGoneDatabaseConfig(t *testing.T) {
+	scheme, cluster, objects := storageClaimGateFixture(t)
+	cluster.Spec.Storage = &v1.ClusterStorage{Database: "my-database"}
+	objects = slices.DeleteFunc(objects, func(obj client.Object) bool {
+		_, ok := obj.(*v1.SearchConfig)
+		return ok
+	})
+	c := storageClaimPodClient(t, scheme, objects...)
+	reader := &countingReader{Reader: c}
+	r := &Reconciler{Client: c, APIReader: reader, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+	var optimize v1.CamundaOptimize
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+	))
+
+	_, err := r.preCheck(context.Background(), &optimize)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+	assert.Empty(t, reader.gets)
 }
 
 // onBrokenDatabaseChain moves cluster of the storage claim gate fixture onto

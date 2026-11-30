@@ -90,29 +90,39 @@ type Ref struct {
 }
 
 // ObjectKind returns the API kind of the contract, "SearchConfig" or
-// "DatabaseConfig", or "storage contract" for a Ref that holds no object.
+// "DatabaseConfig", or "storage contract" for a Ref of no known kind.
 func (r Ref) ObjectKind() string {
-	if r.Object == nil {
+	switch {
+	case r.Object != nil:
+		return kindOf(r.Object)
+	case r.Kind == KindSearch:
+		return "SearchConfig"
+	case r.Kind == KindDatabase:
+		return "DatabaseConfig"
+	default:
 		return "storage contract"
 	}
-
-	return kindOf(r.Object)
 }
 
-// Require returns nil when r is of kind, and a CauseWrongKind failure that
-// names the contract otherwise.
-func (r Ref) Require(kind Kind) *Failure {
-	if r.Kind == kind {
+// Require returns a CauseWrongKind failure that names the contract when
+// cluster names a contract of another kind than kind in spec.storage, and nil
+// otherwise, also when it names none. It reads nothing, so a caller that
+// works on one kind calls it before Lookup or Resolve.
+func Require(cluster *v1.CamundaCluster, kind Kind) *Failure {
+	got, name := named(cluster.Spec.Storage)
+	if name == "" || got == kind {
 		return nil
 	}
 
+	ref := Ref{Kind: got, Key: types.NamespacedName{Namespace: cluster.Namespace, Name: name}}
+
 	return &Failure{
 		Cause:   CauseWrongKind,
-		Object:  r.ObjectKind(),
-		Key:     r.Key,
+		Object:  ref.ObjectKind(),
+		Key:     ref.Key,
 		Want:    kind,
-		Got:     r.Kind,
-		Message: fmt.Sprintf("%s %s describes %s, not %s", r.ObjectKind(), r.Key, r.Kind.Noun(), kind.Noun()),
+		Got:     got,
+		Message: fmt.Sprintf("%s %s describes %s, not %s", ref.ObjectKind(), ref.Key, got.Noun(), kind.Noun()),
 	}
 }
 

@@ -164,17 +164,20 @@ func (r *LogicalBackupRDBMSReconciler) resolveRunning(
 		return nil, failure, err
 	}
 
+	if wrong := clusterstorage.Require(cluster, clusterstorage.KindDatabase); wrong != nil {
+		return nil, logicalbackup.InvalidReference(
+			"CamundaCluster %s/%s names the %s %s in spec.storage, so the dump cannot run on a "+
+				"relational database",
+			cluster.Namespace, cluster.Name, wrong.Object, wrong.Key.Name,
+		), nil
+	}
+
 	storage, unresolved, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)
 	if err != nil {
 		return nil, nil, err
 	}
 	if unresolved != nil {
 		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
-	}
-	if storage.Require(clusterstorage.KindDatabase) != nil {
-		return nil, logicalbackup.InvalidReference(
-			"%s %s no longer describes a relational backend", storage.ObjectKind(), storage.Key,
-		), nil
 	}
 
 	// The same invariants that admission checked, right before createJob
