@@ -152,6 +152,23 @@ describe("sizeProblems", () => {
         },
       ],
     ],
+    [
+      "an exponent of more than two digits",
+      { resources: { requests: { cpu: `1e${"9".repeat(309)}` } } },
+      [
+        {
+          field: "cpuRequest",
+          message: `The CPU request 1e${"9".repeat(309)} is not an amount, such as 500m, 2, or 4Gi.`,
+        },
+      ],
+    ],
+    [
+      "a limit with the largest exponent against a request with the smallest",
+      {
+        resources: { requests: { cpu: "1e-99" }, limits: { cpu: "1e99" } },
+      },
+      [],
+    ],
   ])("names each wrong value: %s", (_, size, want) => {
     expect(sizeProblems(size)).toEqual(want);
   });

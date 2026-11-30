@@ -1,7 +1,7 @@
 // This module runs in the browser and on the server, so it imports nothing.
 
 const QUANTITY =
-  /^([+-]?)(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+)|(Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E))?$/;
+  /^([+-]?)(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d{1,2})|(Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E))?$/;
 
 const DECIMAL: Record<string, number> = {
   n: -9,
@@ -33,7 +33,8 @@ export type ExactQuantity = { digits: bigint; ten: number; two: number };
 /**
  * exactQuantity returns the exact value of a Kubernetes quantity, such as
  * "700m", "0.7", "1e3", or "4Gi", or undefined when value is not a quantity.
- * A number counts as its decimal text.
+ * A number counts as its decimal text. An exponent of more than two digits
+ * is not a quantity here, because its exact value does not fit in memory.
  */
 export function exactQuantity(value: unknown): ExactQuantity | undefined {
   const text =
