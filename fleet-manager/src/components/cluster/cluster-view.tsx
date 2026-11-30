@@ -889,7 +889,7 @@ export function ClusterView({
             <BackupsTab
               storage={backupStorage}
               backups={backupRowsOf(live, backups, clock)}
-              restores={restoreRowsOf(live, restores)}
+              restores={restoreRowsOf(live, restores, clock)}
               actions={slot("cluster.backups.actions")}
               rowActions={rowActionsOf(slots, managed, context)}
               unread={unread}

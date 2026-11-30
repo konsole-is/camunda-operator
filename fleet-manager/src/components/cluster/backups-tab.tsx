@@ -355,6 +355,7 @@ function RestoresSection({
               <TableHead>Type</TableHead>
               <TableHead>Source</TableHead>
               <TableHead>Started</TableHead>
+              <TableHead>Duration</TableHead>
               <TableHead>Phase</TableHead>
             </TableRow>
           </TableHeader>
@@ -365,6 +366,7 @@ function RestoresSection({
                 <TableCell className="text-text-2">{row.label}</TableCell>
                 <TableCell className="text-text-2">{row.source}</TableCell>
                 <TableCell className="text-text-2">{row.started}</TableCell>
+                <TableCell className="tabular-nums">{row.duration}</TableCell>
                 <TableCell className="whitespace-normal">
                   <Tone tone={row.tone}>{row.phase}</Tone>
                   {row.failureMessage && (

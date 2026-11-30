@@ -302,16 +302,20 @@ describe("restoreRowsOf", () => {
         },
       ),
     );
-    const rows = restoreRowsOf(cluster, [
-      ...finished,
-      restore("LogicalRestoreRDBMS", "running", "RestoringPrimaryStorage", {
-        created: "2026-10-01T00:00:00Z",
-      }),
-      restore("LogicalRestoreRDBMS", "other", "Pending", {
-        created: "2026-10-09T00:00:00Z",
-        cluster: "payments",
-      }),
-    ]);
+    const rows = restoreRowsOf(
+      cluster,
+      [
+        ...finished,
+        restore("LogicalRestoreRDBMS", "running", "RestoringPrimaryStorage", {
+          created: "2026-10-01T00:00:00Z",
+        }),
+        restore("LogicalRestoreRDBMS", "other", "Pending", {
+          created: "2026-10-09T00:00:00Z",
+          cluster: "payments",
+        }),
+      ],
+      now,
+    );
     expect(rows.map((r) => r.name)).toEqual([
       "running",
       "done-7",
@@ -326,16 +330,20 @@ describe("restoreRowsOf", () => {
   });
 
   it("a PointInTimeRestore names its point, a logical restore its backup", () => {
-    const rows = restoreRowsOf(cluster, [
-      restore("PointInTimeRestore", "pitr", "RestoringDatabase", {
-        created: "2026-10-18T10:00:00Z",
-        timestamp: "2026-10-18T09:30:00Z",
-      }),
-      restore("LogicalRestoreElasticsearch", "logical", "Pending", {
-        created: "2026-10-18T09:00:00Z",
-        backup: "nightly-1",
-      }),
-    ]);
+    const rows = restoreRowsOf(
+      cluster,
+      [
+        restore("PointInTimeRestore", "pitr", "RestoringDatabase", {
+          created: "2026-10-18T10:00:00Z",
+          timestamp: "2026-10-18T09:30:00Z",
+        }),
+        restore("LogicalRestoreElasticsearch", "logical", "Pending", {
+          created: "2026-10-18T09:00:00Z",
+          backup: "nightly-1",
+        }),
+      ],
+      now,
+    );
     expect(rows).toMatchObject([
       {
         kind: "PointInTimeRestore",
@@ -359,13 +367,48 @@ describe("restoreRowsOf", () => {
     const failed = restore("LogicalRestoreRDBMS", "f", "Failed");
     (failed.status as { failureMessage?: string }).failureMessage =
       "The backup is gone";
-    const rows = restoreRowsOf(cluster, [
-      restore("LogicalRestoreRDBMS", "p", undefined),
-      failed,
-    ]);
+    const rows = restoreRowsOf(
+      cluster,
+      [restore("LogicalRestoreRDBMS", "p", undefined), failed],
+      now,
+    );
     expect(rows).toMatchObject([
       { name: "p", phase: "Pending", running: true },
       { name: "f", failureMessage: "The backup is gone" },
+    ]);
+  });
+
+  it("a finished restore took the time to its completion, and a running one counts to now", () => {
+    const ended = (
+      kind: RestoreObject["kind"],
+      name: string,
+      phase: string,
+      completionTime?: string,
+    ) => {
+      const r = restore(kind, name, phase, { created: "2026-10-18T10:00:00Z" });
+      Object.assign(r.status!, { completionTime });
+      return r;
+    };
+    const rows = restoreRowsOf(
+      cluster,
+      [
+        ended("LogicalRestoreRDBMS", "running", "Pending"),
+        ended("PointInTimeRestore", "a", "Completed", "2026-10-18T10:21:00Z"),
+        ended(
+          "LogicalRestoreElasticsearch",
+          "b",
+          "Failed",
+          "2026-10-18T10:00:45Z",
+        ),
+        ended("LogicalRestoreRDBMS", "c", "Failed"),
+      ],
+      "2026-10-18T11:05:00Z",
+    );
+    expect(rows.map((r) => [r.name, r.duration])).toEqual([
+      ["running", "1h 5m"],
+      ["a", "21m"],
+      ["b", "45s"],
+      ["c", "-"],
     ]);
   });
 });

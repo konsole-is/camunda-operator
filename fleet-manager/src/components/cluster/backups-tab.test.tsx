@@ -43,6 +43,7 @@ const restoreRow: RestoreRow = {
   label: "Point-in-time restore",
   source: "To 2026-10-18 09:30 UTC",
   started: "2026-10-18 10:00 UTC",
+  duration: "21m",
   phase: "Failed",
   tone: "bad",
   running: false,
@@ -154,6 +155,7 @@ describe("BackupsTab", () => {
       "pitr-1",
       "Point-in-time restore",
       "To 2026-10-18 09:30 UTC",
+      "21m",
       "Failed",
       "No WAL after the point",
     ]) {
