@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 function elasticsearch(status?: object): Resource<"ElasticsearchCluster"> {
   return {
-    apiVersion: "core.camunda.io/v1",
+    apiVersion: "providers.camunda.io/v1",
     kind: "ElasticsearchCluster",
     metadata: { namespace: "team-a", name: "orders-es" },
     spec: {},

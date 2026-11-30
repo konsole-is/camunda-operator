@@ -281,7 +281,7 @@ describe("presetImpact of an Elasticsearch or PostgreSQL preset", () => {
     spec: object,
   ): Resource<"ElasticsearchCluster"> =>
     ({
-      apiVersion: "core.camunda.io/v1",
+      apiVersion: "providers.camunda.io/v1",
       kind: "ElasticsearchCluster",
       metadata: { namespace: "search", name },
       spec: { presetRef: "standard", ...spec },

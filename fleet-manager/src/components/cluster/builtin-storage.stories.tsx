@@ -18,7 +18,7 @@ export const ElasticsearchCluster: Story = {
       kind: "ElasticsearchCluster",
       name: "orders-es",
       object: {
-        apiVersion: "core.camunda.io/v1",
+        apiVersion: "providers.camunda.io/v1",
         kind: "ElasticsearchCluster",
         metadata: { namespace: "team-a", name: "orders-es" },
         status: {

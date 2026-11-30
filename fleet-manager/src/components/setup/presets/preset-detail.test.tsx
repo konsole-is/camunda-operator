@@ -350,7 +350,7 @@ describe("PresetDetail", () => {
         objects: [
           {
             ref: {
-              apiVersion: "core.camunda.io/v1",
+              apiVersion: "providers.camunda.io/v1",
               kind: "ElasticsearchClusterPreset",
               name: "standard",
             },

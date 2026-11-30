@@ -81,7 +81,7 @@ export const PodsMayRoll: Story = {
         ...sources,
         elasticsearchClusters: [
           {
-            apiVersion: "core.camunda.io/v1",
+            apiVersion: "providers.camunda.io/v1",
             kind: "ElasticsearchCluster",
             metadata: { namespace: "search", name: "logs" },
             spec: { presetRef: "standard" },

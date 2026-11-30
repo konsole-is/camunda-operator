@@ -1,4 +1,4 @@
-import type { Resource } from "@/lib/k8s/kinds";
+import { apiVersionOf, KindMap, type Resource } from "@/lib/k8s/kinds";
 import {
   CLAIM_LABEL,
   DESCRIPTION_ANNOTATION,
@@ -24,7 +24,7 @@ function preset<
   metadata: Partial<Resource<K>["metadata"]> = {},
 ): Resource<K> {
   return {
-    apiVersion: CORE,
+    apiVersion: apiVersionOf(KindMap[kind]),
     kind,
     metadata: { name, resourceVersion, uid: `uid-${name}`, ...metadata },
     spec,

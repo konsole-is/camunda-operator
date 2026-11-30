@@ -104,7 +104,7 @@ test("New preset creates an Elasticsearch preset with one field", async ({
   const created = await kubeRequest<ElasticsearchClusterPreset>(
     scenario.admin,
     "GET",
-    "/apis/core.camunda.io/v1/elasticsearchclusterpresets/search-lab",
+    "/apis/providers.camunda.io/v1/elasticsearchclusterpresets/search-lab",
   );
   expect(created.spec).toEqual({ cluster: { replicas: 2 } });
 });

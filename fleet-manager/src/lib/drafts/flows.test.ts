@@ -155,7 +155,7 @@ type Case = {
 
 function preset(name: string): ElasticsearchClusterPreset {
   return {
-    apiVersion: "core.camunda.io/v1",
+    apiVersion: "providers.camunda.io/v1",
     kind: "ElasticsearchClusterPreset",
     metadata: { name },
     spec: { cluster: { replicas: 1 } },
