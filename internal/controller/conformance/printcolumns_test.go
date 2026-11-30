@@ -26,12 +26,8 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// The JSONPaths of the three columns that every kind reporting Ready prints.
-const (
-	readyStatusPath = `.status.conditions[?(@.type=="Ready")].status`
-	readyReasonPath = `.status.conditions[?(@.type=="Ready")].reason`
-	creationPath    = ".metadata.creationTimestamp"
-)
+// creationPath is the JSONPath of the Age column that every kind prints last.
+const creationPath = ".metadata.creationTimestamp"
 
 // phaseFirstKinds are the one-shot kinds that run once and stop. Their
 // status.phase is the outcome, and their Ready condition restates it, so the
@@ -42,6 +38,12 @@ var phaseFirstKinds = map[string]bool{
 	"LogicalRestoreElasticsearch": true,
 	"LogicalRestoreRDBMS":         true,
 	"PointInTimeRestore":          true,
+}
+
+// conditionFirstKinds are the kinds that report a condition other than Ready
+// as their state. That condition and its reason lead the row.
+var conditionFirstKinds = map[string]string{
+	"DatabaseServerClass": "Accepted",
 }
 
 // crdBase is the part of a generated CRD that carries the printer columns.
@@ -109,7 +111,11 @@ func TestEveryCRDPrintsTheStateItReports(t *testing.T) {
 				case phaseFirstKinds[crd.Spec.Names.Kind]:
 					assert.Equal(t, "Phase", columns[0].Name)
 				case version.reportsConditions():
-					assertReadyLeads(t, columns)
+					conditionType := "Ready"
+					if leading, ok := conditionFirstKinds[crd.Spec.Names.Kind]; ok {
+						conditionType = leading
+					}
+					assertConditionLeads(t, columns, conditionType)
 				}
 			})
 		}
@@ -117,7 +123,7 @@ func TestEveryCRDPrintsTheStateItReports(t *testing.T) {
 }
 
 // reportsConditions reports whether the status of the version carries
-// conditions, which is what a Ready column reads.
+// conditions, which is what a condition column reads.
 func (v crdVersion) reportsConditions() bool {
 	status, ok := v.Schema.OpenAPIV3Schema.Properties["status"]
 	if !ok {
@@ -129,17 +135,18 @@ func (v crdVersion) reportsConditions() bool {
 	return ok
 }
 
-// assertReadyLeads asserts the uniform shape: Ready and its reason open the
-// row, and at most one column of the default width stands between the reason
-// and the age.
-func assertReadyLeads(t *testing.T, columns []printerColumn) {
+// assertConditionLeads asserts the uniform shape: the condition of
+// conditionType and its reason open the row, and at most one column of the
+// default width stands between the reason and the age.
+func assertConditionLeads(t *testing.T, columns []printerColumn, conditionType string) {
 	t.Helper()
 
+	path := `.status.conditions[?(@.type=="` + conditionType + `")]`
 	require.GreaterOrEqual(t, len(columns), 3)
-	assert.Equal(t, "Ready", columns[0].Name)
-	assert.Equal(t, readyStatusPath, columns[0].JSONPath)
+	assert.Equal(t, conditionType, columns[0].Name)
+	assert.Equal(t, path+".status", columns[0].JSONPath)
 	assert.Equal(t, "Reason", columns[1].Name)
-	assert.Equal(t, readyReasonPath, columns[1].JSONPath)
+	assert.Equal(t, path+".reason", columns[1].JSONPath)
 
 	var wide int
 	for _, column := range columns[2 : len(columns)-1] {

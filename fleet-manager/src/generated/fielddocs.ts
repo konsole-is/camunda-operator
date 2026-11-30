@@ -2981,6 +2981,92 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#volumestatus"
       }
     },
+    "DatabaseServerClass": {
+      "spec": {
+        "description": "spec defines the desired state of DatabaseServerClass",
+        "anchor": "#databaseserverclass"
+      },
+      "spec.controller": {
+        "description": "Controller names the controller that serves the database servers of\nthis class, as a name with a domain prefix, for example\ncamunda.io/cloudnative-pg. The operator serves the class\ncamunda.io/cloudnative-pg. A class that no controller serves gets no\nstatus. Controller cannot change after the class is created.",
+        "anchor": "#databaseserverclassspec"
+      },
+      "spec.parametersRef": {
+        "description": "ParametersRef names a cluster-scoped object that holds the settings of\nthe controller for this class. Its kind depends on the controller. The\nclass camunda.io/cloudnative-pg reads a CloudNativePGSettings of\nproviders.camunda.io. When the object is missing, or is of a kind that\nthe controller does not read, Accepted is False with the reason\nInvalidParameters.",
+        "anchor": "#databaseserverclassspec"
+      },
+      "spec.parametersRef.group": {
+        "description": "Group is the API group of the settings object, for example\nproviders.camunda.io.",
+        "anchor": "#databaseserverclassparametersref"
+      },
+      "spec.parametersRef.kind": {
+        "description": "Kind is the kind of the settings object, for example\nCloudNativePGSettings.",
+        "anchor": "#databaseserverclassparametersref"
+      },
+      "spec.parametersRef.name": {
+        "description": "Name is the name of the settings object.",
+        "anchor": "#databaseserverclassparametersref"
+      },
+      "spec.sizes": {
+        "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most six sizes.",
+        "anchor": "#databaseserverclassspec"
+      },
+      "spec.sizes.description": {
+        "description": "Description tells a person what the offer is for, for example \"For\ndevelopment\".",
+        "anchor": "#databaseserversizeoffer"
+      },
+      "spec.sizes.name": {
+        "description": "Name identifies the offer in the class, for example small.",
+        "anchor": "#databaseserversizeoffer"
+      },
+      "spec.sizes.size": {
+        "description": "Size is the size that the offer gives a server.",
+        "anchor": "#databaseserversizeoffer"
+      },
+      "spec.sizes.size.instanceClass": {
+        "description": "InstanceClass is the instance type of a managed database, as the cloud\nprovider names it, for example db.t4g.medium.",
+        "anchor": "#databaseserversize"
+      },
+      "spec.sizes.size.resources": {
+        "description": "Resources are the CPU and memory of each database instance.",
+        "anchor": "#databaseserversize"
+      },
+      "spec.sizes.size.resources.limits": {
+        "description": "Limits are the most CPU and memory that each instance can use.",
+        "anchor": "#databaseserverresources"
+      },
+      "spec.sizes.size.resources.limits.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.sizes.size.resources.limits.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.sizes.size.resources.requests": {
+        "description": "Requests are the CPU and memory that the scheduler keeps free for each\ninstance.",
+        "anchor": "#databaseserverresources"
+      },
+      "spec.sizes.size.resources.requests.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.sizes.size.resources.requests.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "status": {
+        "description": "status defines the observed state of DatabaseServerClass",
+        "anchor": "#databaseserverclass"
+      },
+      "status.conditions": {
+        "description": "Conditions represent the current state of the class. The Accepted\ncondition has the reasons Accepted and InvalidParameters.",
+        "anchor": "#databaseserverclassstatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the controller of the\nclass processed.",
+        "anchor": "#databaseserverclassstatus"
+      }
+    },
     "DatabaseServerConfig": {
       "spec": {
         "description": "spec defines the desired state of DatabaseServerConfig",
@@ -6049,6 +6135,80 @@ export const fieldDocs: FieldDocs = {
     }
   },
   "providers.camunda.io": {
+    "CloudNativePGSettings": {
+      "spec": {
+        "description": "spec defines the settings of CloudNativePGSettings",
+        "anchor": "#cloudnativepgsettings"
+      },
+      "spec.archive": {
+        "description": "Archive configures the continuous archive of a server that asks for\npoint-in-time recovery.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.archive.baseBackupSchedule": {
+        "description": "BaseBackupSchedule is when the server takes a base backup. It is the\nsix-field cron of CloudNativePG (seconds first, in UTC), or one of the\ndescriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,\n@hourly and @every. The first base backup runs as soon as the server is\nup, whatever the schedule says. A recovery from the archive is possible\nonly after that backup completes.\n\nThe API server refuses the five-field cron of a Kubernetes CronJob.\nCloudNativePG reads the first field as seconds, so a five-field value\nruns at a different time than intended.\n\nEach field has the bounds that CloudNativePG accepts. Seconds and\nminutes take 0-59, and hours take 0-23. The day of the month takes\n1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes\n0-6 or SUN-SAT. The schema cannot find a range whose first value is\nabove its second, such as FRI-MON. The operator refuses such a range:\neach class that points to these settings reports Accepted False with\nthe reason InvalidParameters.\n\nA step has at most three digits. An @every number has at most six\ndigits on each side of the point. These limits are stricter than the\nparser of CloudNativePG. That parser accepts a longer number, then\noverflows and stops taking base backups.",
+        "anchor": "#cloudnativepgarchive"
+      },
+      "spec.imageRepository": {
+        "description": "ImageRepository is the repository of the PostgreSQL image, for example\na mirror in an air-gapped cluster. The tag is the major version of the\nserver, so a replacement must publish the same tags.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.monitoring": {
+        "description": "Monitoring configures the Prometheus scraping integration.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.monitoring.podMonitor": {
+        "description": "PodMonitor configures the Prometheus PodMonitor over the instance pods.",
+        "anchor": "#cloudnativepgmonitoring"
+      },
+      "spec.monitoring.podMonitor.annotations": {
+        "description": "Annotations are extra annotations applied to the PodMonitor.",
+        "anchor": "#podmonitorspec"
+      },
+      "spec.monitoring.podMonitor.enabled": {
+        "description": "Enabled creates the PodMonitor when true. Defaults to false.",
+        "anchor": "#podmonitorspec"
+      },
+      "spec.monitoring.podMonitor.interval": {
+        "description": "Interval is how often Prometheus scrapes the pods, as a Prometheus\nduration such as 30s. Empty leaves the interval to the Prometheus\nconfiguration.",
+        "anchor": "#podmonitorspec"
+      },
+      "spec.monitoring.podMonitor.labels": {
+        "description": "Labels are extra labels applied to the PodMonitor.",
+        "anchor": "#podmonitorspec"
+      },
+      "spec.podAnnotations": {
+        "description": "PodAnnotations are extra annotations applied to the instance pods.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.podLabels": {
+        "description": "PodLabels are extra labels applied to the instance pods.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the instance pods.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.storageClassName": {
+        "description": "StorageClassName is the StorageClass of the data volumes. A server that\nnames a StorageClass of its own uses that one. When both are unset, the\nvolumes use the default StorageClass of the Kubernetes cluster.",
+        "anchor": "#cloudnativepgsettingsspec"
+      },
+      "spec.walStorageSize": {
+        "description": "WALStorageSize puts the write-ahead log of each instance on a separate\nvolume of this size. When unset, the log stays on the data volume.",
+        "anchor": "#cloudnativepgsettingsspec"
+      }
+    },
     "ElasticsearchCluster": {
       "spec": {
         "description": "spec defines the desired state of ElasticsearchCluster",

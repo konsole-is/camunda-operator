@@ -2311,6 +2311,64 @@ spec:
   version: 8.9.0
 ---
 apiVersion: core.camunda.io/v1
+kind: DatabaseServerClass
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        .: {}
+        f:controller: {}
+        f:parametersRef:
+          .: {}
+          f:group: {}
+          f:kind: {}
+          f:name: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: cloudnative-pg
+  uid: d0b9845f-2ff4-55cc-b502-9a2590a6aae7
+spec:
+  controller: camunda.io/cloudnative-pg
+  parametersRef:
+    group: providers.camunda.io
+    kind: CloudNativePGSettings
+    name: default
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The controller camunda.io/cloudnative-pg serves the class
+    observedGeneration: 1
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 1
+---
+apiVersion: core.camunda.io/v1
 kind: SearchConfig
 metadata:
   creationTimestamp: "2026-01-01T00:00:00Z"
@@ -4816,6 +4874,31 @@ spec:
     key: storageClassName
   selection: One
   slot: volumeEncryption
+---
+apiVersion: providers.camunda.io/v1
+kind: CloudNativePGSettings
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: providers.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        .: {}
+        f:archive:
+          .: {}
+          f:baseBackupSchedule: {}
+        f:imageRepository: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: default
+  uid: 8accb7be-f71d-5adf-99e5-8cf98b8f82f4
+spec:
+  archive:
+    baseBackupSchedule: 0 0 2 * * *
+  imageRepository: ghcr.io/cloudnative-pg/postgresql
 ---
 apiVersion: v1
 kind: Namespace

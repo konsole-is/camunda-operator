@@ -22,6 +22,7 @@ Package v1 contains API Schema definitions for the core v1 API group.
 - [Database](#database)
 - [DatabaseConfig](#databaseconfig)
 - [DatabaseServer](#databaseserver)
+- [DatabaseServerClass](#databaseserverclass)
 - [DatabaseServerConfig](#databaseserverconfig)
 - [DatabaseServerPreset](#databaseserverpreset)
 - [LogicalBackupElasticsearch](#logicalbackupelasticsearch)
@@ -423,6 +424,23 @@ _Appears in:_
 | `passwordRotation` _string_ | PasswordRotation requests one rotation of the admin password. Set it<br />to a value that differs from the applied one, for example a date. The<br />operator generates a new password and sets it on the admin user of the<br />running cluster. Then it publishes the password in the admin Secret.<br />The connectors Deployment restarts with the new password. An empty<br />value never rotates. A suspended cluster rotates after it resumes.<br />status.adminPassword.rotation shows the applied value. A preset can set<br />this field. Then every cluster that references the preset rotates, and<br />each of these clusters reports its own status. |  | MaxLength: 253 <br />Optional: \{\} <br /> |
 
 
+
+
+#### CPUAndMemory
+
+
+
+CPUAndMemory is an amount of CPU and of memory, as Kubernetes quantities.
+
+
+
+_Appears in:_
+- [DatabaseServerResources](#databaseserverresources)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `cpu` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | CPU is an amount of CPU, for example 500m or 2. |  | Optional: \{\} <br /> |
+| `memory` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Memory is an amount of memory, for example 2Gi. |  | Optional: \{\} <br /> |
 
 
 #### CamundaCluster
@@ -1235,6 +1253,83 @@ _Appears in:_
 | `reachableFrom` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ReachableFrom is the oldest point that the objects in the bucket still<br />cover, rounded down to the minute. The bucket can miss up to one minute<br />after it. The retention period removes old objects from the bucket. A<br />longer retention period does not bring back what a shorter one already<br />removed. The window grows to the new retention period only as the<br />archive writes past this point. The server refuses a rollback to a<br />point before it. When it is unset, only the retention period limits<br />the window. |  | Optional: \{\} <br /> |
 
 
+#### DatabaseServerClass
+
+
+
+DatabaseServerClass is a cluster-scoped kind that names the controller that
+serves a kind of database server, and the settings of that controller. The
+operator creates the class cloudnative-pg with the settings default of
+CloudNativePGSettings at its start, when they do not exist.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `core.camunda.io/v1` | | |
+| `kind` _string_ | `DatabaseServerClass` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[DatabaseServerClassSpec](#databaseserverclassspec)_ | spec defines the desired state of DatabaseServerClass |  | Required: \{\} <br /> |
+| `status` _[DatabaseServerClassStatus](#databaseserverclassstatus)_ | status defines the observed state of DatabaseServerClass |  | Optional: \{\} <br /> |
+
+
+#### DatabaseServerClassParametersRef
+
+
+
+DatabaseServerClassParametersRef names the cluster-scoped settings object of
+a class.
+
+
+
+_Appears in:_
+- [DatabaseServerClassSpec](#databaseserverclassspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `group` _string_ | Group is the API group of the settings object, for example<br />providers.camunda.io. |  | MaxLength: 253 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `kind` _string_ | Kind is the kind of the settings object, for example<br />CloudNativePGSettings. |  | MaxLength: 63 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `name` _string_ | Name is the name of the settings object. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
+
+
+#### DatabaseServerClassSpec
+
+
+
+DatabaseServerClassSpec defines the desired state of DatabaseServerClass.
+
+
+
+_Appears in:_
+- [DatabaseServerClass](#databaseserverclass)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `controller` _string_ | Controller names the controller that serves the database servers of<br />this class, as a name with a domain prefix, for example<br />camunda.io/cloudnative-pg. The operator serves the class<br />camunda.io/cloudnative-pg. A class that no controller serves gets no<br />status. Controller cannot change after the class is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/[a-z0-9]([-a-z0-9._]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+| `parametersRef` _[DatabaseServerClassParametersRef](#databaseserverclassparametersref)_ | ParametersRef names a cluster-scoped object that holds the settings of<br />the controller for this class. Its kind depends on the controller. The<br />class camunda.io/cloudnative-pg reads a CloudNativePGSettings of<br />providers.camunda.io. When the object is missing, or is of a kind that<br />the controller does not read, Accepted is False with the reason<br />InvalidParameters. |  | Optional: \{\} <br /> |
+| `sizes` _[DatabaseServerSizeOffer](#databaseserversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most six sizes. |  | MaxItems: 6 <br />Optional: \{\} <br /> |
+
+
+#### DatabaseServerClassStatus
+
+
+
+DatabaseServerClassStatus is the observed state of a DatabaseServerClass.
+Only the controller that the class names writes it.
+
+
+
+_Appears in:_
+- [DatabaseServerClass](#databaseserverclass)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the controller of the<br />class processed. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state of the class. The Accepted<br />condition has the reasons Accepted and InvalidParameters. |  | Optional: \{\} <br /> |
+
+
 #### DatabaseServerConfig
 
 
@@ -1395,6 +1490,24 @@ _Appears in:_
 | `completedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletedAt is when the server answered the request. It is unset while<br />the recovery runs. |  | Optional: \{\} <br /> |
 
 
+#### DatabaseServerResources
+
+
+
+DatabaseServerResources are the CPU and memory of each database instance.
+A limit is never less than its request.
+
+
+
+_Appears in:_
+- [DatabaseServerSize](#databaseserversize)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `requests` _[CPUAndMemory](#cpuandmemory)_ | Requests are the CPU and memory that the scheduler keeps free for each<br />instance. |  | Optional: \{\} <br /> |
+| `limits` _[CPUAndMemory](#cpuandmemory)_ | Limits are the most CPU and memory that each instance can use. |  | Optional: \{\} <br /> |
+
+
 #### DatabaseServerServiceAccountSpec
 
 
@@ -1414,6 +1527,44 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `annotations` _object (keys:string, values:string)_ | Annotations to set on the ServiceAccount. Usually these are<br />workload-identity annotations (IRSA, GCP Workload Identity, and more)<br />that give the instance pods access to cloud resources. |  | Optional: \{\} <br /> |
+
+
+#### DatabaseServerSize
+
+
+
+DatabaseServerSize is the size of a database server. It has two forms. A
+class that runs the database in pods reads resources. A class that orders
+a managed database from a cloud provider reads instanceClass. A size can
+set both forms, so that one value suits each kind of class.
+
+
+
+_Appears in:_
+- [DatabaseServerSizeOffer](#databaseserversizeoffer)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `resources` _[DatabaseServerResources](#databaseserverresources)_ | Resources are the CPU and memory of each database instance. |  | Optional: \{\} <br /> |
+| `instanceClass` _string_ | InstanceClass is the instance type of a managed database, as the cloud<br />provider names it, for example db.t4g.medium. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+
+
+#### DatabaseServerSizeOffer
+
+
+
+DatabaseServerSizeOffer is one size that a class offers.
+
+
+
+_Appears in:_
+- [DatabaseServerClassSpec](#databaseserverclassspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | Name identifies the offer in the class, for example small. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+| `description` _string_ | Description tells a person what the offer is for, for example "For<br />development". |  | MaxLength: 256 <br />Optional: \{\} <br /> |
+| `size` _[DatabaseServerSize](#databaseserversize)_ | Size is the size that the offer gives a server. |  | Required: \{\} <br /> |
 
 
 #### DatabaseServerSpec
@@ -2910,6 +3061,7 @@ only when the Kubernetes cluster serves the kind.
 
 
 _Appears in:_
+- [CloudNativePGMonitoring](#cloudnativepgmonitoring)
 - [DatabaseServerMonitoringSpec](#databaseservermonitoringspec)
 
 | Field | Description | Default | Validation |
@@ -3489,6 +3641,7 @@ block of its preset. The two blocks never merge field by field.
 _Appears in:_
 - [BackupDumpSpec](#backupdumpspec)
 - [CamundaClusterSpec](#camundaclusterspec)
+- [CloudNativePGSettingsSpec](#cloudnativepgsettingsspec)
 - [ConnectorsSpec](#connectorsspec)
 - [ConsoleOverrides](#consoleoverrides)
 - [ConsoleSpec](#consolespec)
@@ -5220,9 +5373,90 @@ does not install, and publishes a contract of the core group. No kind of
 the core group imports a type of this package.
 
 ### Resource Types
+- [CloudNativePGSettings](#cloudnativepgsettings)
 - [ElasticsearchCluster](#elasticsearchcluster)
 - [ElasticsearchClusterPreset](#elasticsearchclusterpreset)
 
+
+
+#### CloudNativePGArchive
+
+
+
+CloudNativePGArchive configures the continuous archive of the servers.
+
+
+
+_Appears in:_
+- [CloudNativePGSettingsSpec](#cloudnativepgsettingsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `baseBackupSchedule` _string_ | BaseBackupSchedule is when the server takes a base backup. It is the<br />six-field cron of CloudNativePG (seconds first, in UTC), or one of the<br />descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,<br />@hourly and @every. The first base backup runs as soon as the server is<br />up, whatever the schedule says. A recovery from the archive is possible<br />only after that backup completes.<br />The API server refuses the five-field cron of a Kubernetes CronJob.<br />CloudNativePG reads the first field as seconds, so a five-field value<br />runs at a different time than intended.<br />Each field has the bounds that CloudNativePG accepts. Seconds and<br />minutes take 0-59, and hours take 0-23. The day of the month takes<br />1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes<br />0-6 or SUN-SAT. The schema cannot find a range whose first value is<br />above its second, such as FRI-MON. The operator refuses such a range:<br />each class that points to these settings reports Accepted False with<br />the reason InvalidParameters.<br />A step has at most three digits. An @every number has at most six<br />digits on each side of the point. These limits are stricter than the<br />parser of CloudNativePG. That parser accepts a longer number, then<br />overflows and stops taking base backups. | 0 0 2 * * * | Pattern: `^(\s*([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?(,([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?(,([*?]\|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([01]?\d\|2[0-3])(-([01]?\d\|2[0-3]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([01]?\d\|2[0-3])(-([01]?\d\|2[0-3]))?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([1-9]\|[12]\d\|3[01])(-([1-9]\|[12]\d\|3[01]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([1-9]\|[12]\d\|3[01])(-([1-9]\|[12]\d\|3[01]))?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc])(-([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc])(-([1-9]\|1[0-2]\|[Jj]([Aa][Nn]\|[Uu][LlNn])\|[Ff][Ee][Bb]\|[Mm][Aa][RrYy]\|[Aa]([Pp][Rr]\|[Uu][Gg])\|[Ss][Ee][Pp]\|[Oo][Cc][Tt]\|[Nn][Oo][Vv]\|[Dd][Ee][Cc]))?)(/[1-9]\d\{0,2\})?)*\s+([*?]\|([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii])(-([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii]))?)(/[1-9]\d\{0,2\})?(,([*?]\|([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii])(-([0-6]\|[Ss]([Uu][Nn]\|[Aa][Tt])\|[Mm][Oo][Nn]\|[Tt]([Uu][Ee]\|[Hh][Uu])\|[Ww][Ee][Dd]\|[Ff][Rr][Ii]))?)(/[1-9]\d\{0,2\})?)*\s*\|@((year\|annual\|month\|week\|dai\|hour)ly\|midnight\|every (\d\{1,6\}(\.\d\{1,6\})?[hms])+))$` <br />Optional: \{\} <br /> |
+
+
+#### CloudNativePGMonitoring
+
+
+
+CloudNativePGMonitoring groups the Prometheus scraping integration of the
+servers.
+
+
+
+_Appears in:_
+- [CloudNativePGSettingsSpec](#cloudnativepgsettingsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `podMonitor` _[PodMonitorSpec](#podmonitorspec)_ | PodMonitor configures the Prometheus PodMonitor over the instance pods. |  | Optional: \{\} <br /> |
+
+
+#### CloudNativePGSettings
+
+
+
+CloudNativePGSettings is a cluster-scoped kind that holds the settings of
+the CloudNativePG controller. A DatabaseServerClass points to it with
+parametersRef. It has no status. A change reaches each server of each class
+that points to it at the next reconcile of the server. The operator creates
+the settings default at its start when they do not exist.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `providers.camunda.io/v1` | | |
+| `kind` _string_ | `CloudNativePGSettings` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[CloudNativePGSettingsSpec](#cloudnativepgsettingsspec)_ | spec defines the settings of CloudNativePGSettings |  | Required: \{\} <br /> |
+
+
+#### CloudNativePGSettingsSpec
+
+
+
+CloudNativePGSettingsSpec defines the settings that the CloudNativePG
+controller applies to each database server of a class that points to
+them.
+
+
+
+_Appears in:_
+- [CloudNativePGSettings](#cloudnativepgsettings)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `imageRepository` _string_ | ImageRepository is the repository of the PostgreSQL image, for example<br />a mirror in an air-gapped cluster. The tag is the major version of the<br />server, so a replacement must publish the same tags. | ghcr.io/cloudnative-pg/postgresql | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
+| `storageClassName` _string_ | StorageClassName is the StorageClass of the data volumes. A server that<br />names a StorageClass of its own uses that one. When both are unset, the<br />volumes use the default StorageClass of the Kubernetes cluster. |  | Optional: \{\} <br /> |
+| `walStorageSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | WALStorageSize puts the write-ahead log of each instance on a separate<br />volume of this size. When unset, the log stays on the data volume. |  | Optional: \{\} <br /> |
+| `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the instance pods. |  | Optional: \{\} <br /> |
+| `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels applied to the instance pods. |  | Optional: \{\} <br /> |
+| `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the instance pods. |  | Optional: \{\} <br /> |
+| `monitoring` _[CloudNativePGMonitoring](#cloudnativepgmonitoring)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
+| `archive` _[CloudNativePGArchive](#cloudnativepgarchive)_ | Archive configures the continuous archive of a server that asks for<br />point-in-time recovery. | \{  \} | Optional: \{\} <br /> |
 
 
 #### ElasticsearchCluster

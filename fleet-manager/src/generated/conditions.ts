@@ -92,6 +92,13 @@ export const coreDatabaseServerConditionTypes = [
 ] as const;
 export type CoreDatabaseServerConditionType = (typeof coreDatabaseServerConditionTypes)[number];
 
+export const coreDatabaseServerClassConditionTypes = [
+  "Accepted",
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreDatabaseServerClassConditionType = (typeof coreDatabaseServerClassConditionTypes)[number];
+
 export const coreDatabaseServerConfigConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
@@ -223,6 +230,11 @@ export type PluginsPluginSectionConditionType = (typeof pluginsPluginSectionCond
 export const providersSharedConditionTypes = [
 ] as const;
 export type ProvidersSharedConditionType = (typeof providersSharedConditionTypes)[number];
+
+export const providersCloudNativePGSettingsConditionTypes = [
+  "Ready",
+] as const;
+export type ProvidersCloudNativePGSettingsConditionType = (typeof providersCloudNativePGSettingsConditionTypes)[number];
 
 export const providersElasticsearchClusterConditionTypes = [
   "CredentialsReady",
