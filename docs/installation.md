@@ -177,7 +177,7 @@ To upgrade a manifest install, apply the `install.yaml` of the new release with 
 
 ### Upgrade the Barman Cloud plugin first
 
-From this release, a `DatabaseServer` with `spec.pitr` needs the Barman Cloud plugin 0.16 or later. Upgrade the plugin before you upgrade the operator:
+From this release, a `DatabaseServer` with an archive needs the Barman Cloud plugin 0.16 or later. Upgrade the plugin before you upgrade the operator:
 
 ```bash
 kubectl apply --server-side -f https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.16.0/manifest.yaml

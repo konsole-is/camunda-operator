@@ -364,7 +364,7 @@ The operator applies two objects in the namespace of the request:
 | [`DatabaseServer`](databaseserver.md) | `<claim>-pg`, here `orders-pg` | The `DatabaseServerConfig` `<claim>-pg` |
 | [`Database`](database.md) | `<claim>`, here `orders`, with the logical database `camunda` | The `DatabaseConfig` `<claim>` |
 
-The server is of the [DatabaseServerClass](databaseserverclass.md) that `class` names, and takes its PostgreSQL major version from the release. `size`, `instances`, and `storageSize` set `spec.size`, `spec.instances`, and `spec.storage.size` of the server. Each field in `overrides` replaces the parameter of the same name. The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
+The server is of the [DatabaseServerClass](databaseserverclass.md) that `class` names, and takes its PostgreSQL major version from the release. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `size`, `instances`, and `storageSize` set `spec.size`, `spec.instances`, and `spec.storage.size` of the server. Each field in `overrides` replaces the parameter of the same name. The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
 
 The inputs come from other sections of the claim. Each input is optional:
 
@@ -460,7 +460,7 @@ spec:
   # ... the rest of your request
 ```
 
-`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
+`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
 
 A parameter that the registration does not know, or a value of the wrong type, gives `OutputsReady` and `Ready` `False` with reason `InvalidParameters`. The message names the parameter.
 

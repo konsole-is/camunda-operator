@@ -166,8 +166,18 @@ spec:
     database-server:
       class:
         value: cloudnative-pg
+      size:
+        value:
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+      storageSize:
+        value: 20Gi
   # ... the rest of your environment
 ```
+
+A server of the class `cloudnative-pg` needs the parameters `size`, with `resources`, and `storageSize`.
 
 A claim that uses a preset or a class outside its list is refused with `NotAllowed`. A list that is empty or not set allows no preset of its kind, and no class. So an `Environment` that allows `elasticsearch` needs `presets.elasticsearchCluster`. An `Environment` that allows `database-server` or `management-database-server` needs `databaseServerClasses`.
 

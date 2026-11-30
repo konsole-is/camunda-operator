@@ -58,7 +58,7 @@ If the settings object does not exist, or is of a kind that the controller does 
 
 ## Sizes
 
-`spec.sizes` lists the sizes that the class offers, at most 32. Each offer has a name, a description, and a size in the form of `spec.size` of a server. A tool such as the [fleet manager](../fleet-manager/install.md) copies the values of an offer into a new server. A class without sizes offers free input.
+`spec.sizes` lists the sizes that the class offers, at most 32. Each offer has a name, a description, and a size in the form of `spec.size` of a server. An offer is a suggestion for a person or a tool that creates a server. The values of the chosen offer are copied into `spec.size` of the server. A class without sizes offers free input.
 
 ```yaml
 apiVersion: core.camunda.io/v1

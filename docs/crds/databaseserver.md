@@ -51,7 +51,7 @@ my-db   True    Healthy   cloudnative-pg   12m
 
 Only the controller that the class names writes the status of the server. A server of a class that does not exist has no status, and its `READY` column stays empty. The same is true for a class whose controller does not run. Create the class, or install the plugin that serves it.
 
-If the controller cannot use the class, the server reports `Ready` `False` with reason `ClassNotAccepted`. The message names the class and the cause. The instances that run do not change.
+If the settings of the class do not resolve, the server reports `Ready` `False` with reason `ClassNotAccepted`. For example, the settings object is missing, or it holds a value that the controller cannot use. The message names the class and the cause. The instances that run do not change. A class with an invalid size offer is not accepted either, but its servers keep running.
 
 ```yaml
 status:
@@ -235,19 +235,13 @@ The answer arrives in `spec.pitr.lastRecovery` on the same contract. [DatabaseSe
 
 ### What a rollback does
 
-First, the server waits until the bucket holds the requested point. For a point in the archive that the server writes now, the server closes the current file of its write-ahead log. Then it waits up to 5 minutes until the bucket holds that file. Usually the wait takes some seconds. The server does not wait for a point in an earlier archive, because that archive is complete. It also does not wait while `ArchiveReady` reports `ArchiveFailing`, because no file reaches the bucket then. It does not wait either when another owner controls the cluster that the server runs from. If the primary instance does not answer, the server tries again for up to 5 minutes.
-
-After the wait, the operator builds a new CloudNativePG cluster from the archive. It does this also when the bucket did not get the file in time, or when the primary instance did not answer. The bucket can still hold an older point. If the bucket does not hold the point, CloudNativePG tries the recovery again for some minutes. If the point is still missing, the rollback ends with `result: Failed`, and the server keeps running from the old cluster. Repair the bucket or its credentials, then ask again.
-
-The new cluster has the name of the server and a suffix, for example `my-db-r1` for the first rollback of `my-db`.
+Before the rollback, the server waits up to 5 minutes until the bucket holds the requested point. Then the operator builds a new CloudNativePG cluster from the archive. The new cluster has the name of the server and a suffix, for example `my-db-r1` for the first rollback of `my-db`.
 
 When the new cluster is healthy, the contract points at it, and the operator removes the old cluster and its volumes. The contract then carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
 
+If the bucket does not hold the point, the rollback ends with `result: Failed`, and the server keeps running from the old cluster. Repair the bucket or its credentials, then ask again.
+
 The new cluster writes an archive of its own in the same bucket. The old archive stays, so a later restore can reach a point before the rollback. The new cluster runs under the same ServiceAccount, `my-db-postgres`, so the bucket keeps its trust in the pods. See [Authentication to the bucket](#authentication-to-the-bucket).
-
-If another owner already has a CloudNativePG cluster of that name, the rollback ends with `result: Failed`. The message names the cluster.
-
-If another owner takes the new cluster after the contract points at it, the rollback also ends with `result: Failed`. The server keeps the contract until it gives this answer. Then the contract points at the old cluster again, and the server runs from it.
 
 While a rollback runs, an edit of `spec.databaseServerConfig`, `spec.pitr`, `spec.backupStorage`, or the bucket waits until the rollback is answered. Until then, `Ready` reports `InvalidReference`, and the message says what to put back.
 
@@ -363,8 +357,6 @@ The server never writes on an object that another owner holds under a name that 
 - A ServiceAccount of the name `my-db-postgres` that another owner controls: `ClusterReady` reports `Blocked`. The server does not write its CloudNativePG cluster, and it refuses rollbacks.
 - The archive Secret, the base backup schedule, or the `PodMonitor` under another owner: `ArchiveReady` or `MonitoringReady` reports `False`.
 
-While the server is suspended, a ServiceAccount under another owner does not change `ClusterReady`, which reports `Suspended`. The collision shows when you resume the server.
-
 Remove the other object, or give this server a name of its own. The server then continues with the archives that it had. While the `ObjectStore` name was held, the server wrote no archive, so no restore can reach a point in that time.
 
 ## Deletion
@@ -405,12 +397,12 @@ status:
       reason: Disabled
 ```
 
-Every class controller reports `Ready` with the reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `BackupStorageMissing`. The other condition types and reasons below are those of the class `cloudnative-pg`.
+The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `BackupStorageMissing` mean the same for every class. A class reports `StorageSizeMissing` and `BackupStorageMissing` only when it needs that field, and the class `cloudnative-pg` needs both. The other condition types and reasons below are those of the class `cloudnative-pg`.
 
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
 | `Ready` | `Healthy` | Every part of the server is in its desired state. | Nothing. |
-| `Ready` | `ClassNotAccepted` | The controller cannot use the class, for example because its settings are missing. The message names the cause. | See [The class](#the-class). |
+| `Ready` | `ClassNotAccepted` | The settings of the class do not resolve, for example because they are missing. The message names the cause. | See [The class](#the-class). |
 | `Ready` | `SizeFormMissing` | The server does not set the form of `size` that its class reads. The message names the field. | Set `size.resources` for the class `cloudnative-pg`. |
 | `Ready` | `StorageSizeMissing` | The class needs `storage.size`, and the server sets none. | Set `storage.size`. |
 | `Ready` | `BackupStorageMissing` | The server sets `pitr` and no `backupStorage`. | Set `backupStorage.objectStorageRef`, or remove `pitr`. |

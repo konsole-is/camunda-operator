@@ -65,11 +65,13 @@ Write the status of each of your servers. `kubectl get databaseserver` shows `Re
 - `status.version`, the PostgreSQL major that the server runs, such as `17`.
 - `status.ignoredFields`, each field that is set and that your class does not use, as a path from `spec`.
 
+The PostgreSQL major comes from `spec.version`. Without it, read `spec.databaseServer.version` of the [CamundaRelease](../crds/camundarelease.md) that `spec.releaseRef` names. A server of the built-in option `database-server` sets only `releaseRef`. The operator supports PostgreSQL 14 and later. When no version resolves, or it is below 14, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`.
+
 When a check of the server fails, set `Ready` to `False` with a reason of the API. The message names the field:
 
 | Reason | When |
 | --- | --- |
-| `ClassNotAccepted` | The class is not accepted, for example because its settings are missing. Do not change what runs. |
+| `ClassNotAccepted` | The settings of the class do not resolve, for example because they are missing. Do not change what runs. An invalid size offer is not a reason to stop a server. |
 | `SizeFormMissing` | The server does not set the form of `size` that your class reads. A managed database reads `size.instanceClass`. |
 | `StorageSizeMissing` | Your class needs `storage.size`, and the server sets none. |
 | `BackupStorageMissing` | The server sets `pitr`, your class needs `backupStorage` for it, and the server sets none. |
@@ -102,6 +104,8 @@ The built-in options of a claim read the same status. The summary of the request
 
 Publish a [DatabaseServerConfig](../crds/databaseserverconfig.md) with the name of `spec.databaseServerConfig`, in the namespace of the server. It carries `engine: postgres`, the host, the port, and `adminCredentialsSecretRef`. That Secret is in the same namespace, with the keys `username` and `password`. Make the server the controller owner of the contract, so the contract goes with the server.
 
+Apply only the fields that you own, with server-side apply and a field manager of your own. Never replace the whole object. A `PointInTimeRestore` writes `spec.recovery` on the same contract with its own field manager, `camunda-operator/pointintimerestore-recovery`. A replace erases that request.
+
 ```yaml
 apiVersion: core.camunda.io/v1
 kind: DatabaseServerConfig
@@ -118,7 +122,7 @@ spec:
 
 Do not write a contract of that name that another owner holds. The class `cloudnative-pg` then reports the reason `ContractTaken`. When `spec.databaseServerConfig` changes, publish the contract under the new name and remove the old one.
 
-The operator checks each contract: it connects with the admin credentials and reports `Ready` on the contract. A person sees the result with `kubectl get databaseserverconfig`. A `Database` on the contract waits with reason `ServerIdentityUnknown` until the check passes.
+The operator checks each contract: it connects to the host and port with the admin credentials and reports `Ready` on the contract. So the operator must be able to reach that host over the network. A person sees the result with `kubectl get databaseserverconfig`. A `Database` on the contract waits with reason `ServerIdentityUnknown` until the check passes.
 
 ## Serve a recovery request
 
@@ -145,7 +149,7 @@ status:
 
 Set `status.reachableFrom` to the earliest point that a restore can reach. Set `status.objectStorageRefs` to the `ObjectStorageConfig` objects whose buckets hold backups of the server. A class that keeps its backups in the cloud and not in a bucket lists `backupStorage` in `status.ignoredFields`.
 
-A person waits on the restore. It holds until your answer arrives, as [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back) describes.
+The answer must repeat `requestID`, `requestedBy`, and `targetTime` of the request exactly. After `result: Completed`, the restore continues only when the contract is `Ready` for its current generation and has `status.systemIdentifier`. So point `spec.host` at the recovered server, with admin credentials that work there. Until then, the restore waits, as [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back) describes.
 
 ## Suspend
 
@@ -153,7 +157,7 @@ A person waits on the restore. It holds until your answer arrives, as [Who rolls
 
 ## Delete
 
-When a person deletes a server, remove what you created for it, the contract included. Owner references let Kubernetes remove the objects in the cluster. Say in the docs of your plugin what happens to the data at the provider. The class `cloudnative-pg` removes the instances and their volumes, and keeps the objects in the bucket.
+When a person deletes a server, remove what you created for it, the contract included. Give each object that you create in Kubernetes an owner reference to the server. Kubernetes then removes these objects with the server. The class `cloudnative-pg` works this way. A resource outside Kubernetes, such as a database at a cloud, needs a finalizer on the server. Name it after your controller. Remove the resource first, then the finalizer. Say in the docs of your plugin what happens to the data at the provider. The class `cloudnative-pg` removes the instances and their volumes, and keeps the objects in the bucket.
 
 ## What the API server refuses
 
@@ -181,7 +185,7 @@ rules:
   resources: ["databaseserverclasses", "databaseservers", "camundareleases", "objectstorageconfigs"]
   verbs: ["get", "list", "watch"]
 - apiGroups: ["core.camunda.io"]
-  resources: ["databaseserverclasses"]
+  resources: ["databaseserverclasses", "databaseservers"]
   verbs: ["update", "patch"]
 - apiGroups: ["core.camunda.io"]
   resources: ["databaseserverclasses/status", "databaseservers/status"]
@@ -216,7 +220,7 @@ subjects:
   name: managed-postgres-controller
 ```
 
-The `update` and `patch` verbs on the classes write the finalizer. The `secrets` rule is for the admin credentials that the contract names. Add the rules for the other objects that your controller writes.
+The `update` and `patch` verbs on the classes and the servers write the finalizers. The `/finalizers` rule lets the controller set owner references that block the deletion of the owner, on a cluster that checks this permission. The `secrets` rule is for the admin credentials that the contract names. Add the rules for the other objects that your controller writes.
 
 ## Classes and plugin requests
 
