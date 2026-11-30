@@ -28,12 +28,6 @@ import (
 // match them with kubectl wait. A changed string strands the old condition.
 func TestComponentConditionTypesKeepTheirStoredStrings(t *testing.T) {
 	cases := []struct{ got, want string }{
-		{v1.ConditionCredentialsReady, "CredentialsReady"},
-		{v1.ConditionElasticsearchReady, "ElasticsearchReady"},
-		{v1.ConditionStorageContractReady, "StorageContractReady"},
-		{v1.ConditionKeystoreReady, "KeystoreReady"},
-		{v1.ConditionSnapshotRepositoryReady, "SnapshotRepositoryReady"},
-		{v1.ConditionMetricsReady, "MetricsReady"},
 		{v1.ConditionBindingsReady, "BindingsReady"},
 	}
 

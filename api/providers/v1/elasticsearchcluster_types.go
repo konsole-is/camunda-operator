@@ -20,6 +20,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	camundav1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
 // SecureSettingEntry projects one key of a Secret to a named entry of the
@@ -66,7 +68,7 @@ type MonitoringSpec struct {
 	// ServiceMonitor configures the exporter and the Prometheus
 	// ServiceMonitor.
 	// +optional
-	ServiceMonitor *ServiceMonitorSpec `json:"serviceMonitor,omitempty"`
+	ServiceMonitor *camundav1.ServiceMonitorSpec `json:"serviceMonitor,omitempty"`
 	// Exporter tunes the exporter Deployment.
 	// +optional
 	Exporter *ExporterSpec `json:"exporter,omitempty"`
@@ -132,7 +134,7 @@ type ElasticsearchClusterSpec struct {
 	// account only when the cluster owns it, because the operator created it
 	// or took it over. An account of that name that you created stays.
 	// +optional
-	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
+	ServiceAccount *camundav1.ServiceAccountSpec `json:"serviceAccount,omitempty"`
 	// ExtraEnv are extra environment variables for every Elasticsearch node.
 	// +optional
 	ExtraEnv []corev1.EnvVar `json:"extraEnv,omitempty"`
@@ -151,7 +153,7 @@ type ElasticsearchClusterSpec struct {
 	// Scheduling holds the scheduling constraints of the Elasticsearch pods.
 	// When set, it replaces the scheduling block of the preset, with no merge.
 	// +optional
-	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
+	Scheduling *camundav1.SchedulingSpec `json:"scheduling,omitempty"`
 	// SnapshotStorageRef names an ObjectStorageConfig, in the namespace of
 	// this cluster, for the bucket of the snapshot repository of this
 	// cluster. When it is set, the operator does all the Elasticsearch work
@@ -184,7 +186,7 @@ type ElasticsearchClusterSpec struct {
 	// volumes when the ElasticsearchCluster is deleted. Suspension always
 	// keeps them.
 	// +optional
-	PersistentVolumeClaimRetentionPolicy *PersistentVolumeClaimRetentionPolicy `json:"persistentVolumeClaimRetentionPolicy,omitempty"`
+	PersistentVolumeClaimRetentionPolicy *camundav1.PersistentVolumeClaimRetentionPolicy `json:"persistentVolumeClaimRetentionPolicy,omitempty"`
 	// Suspend stops the Elasticsearch cluster and keeps its data volumes.
 	// Defaults to false. The operator deletes the ECK Elasticsearch resource
 	// and keeps the volumes. When you set the field back to false, the
@@ -246,7 +248,7 @@ type ElasticsearchClusterStatus struct {
 	// +listType=map
 	// +listMapKey=name
 	// +optional
-	Volumes []VolumeStatus `json:"volumes,omitempty"`
+	Volumes []camundav1.VolumeStatus `json:"volumes,omitempty"`
 	// SnapshotRepository is the snapshot repository that the operator
 	// registered in Elasticsearch for this cluster. The published
 	// SearchConfig holds the same name. It is empty until the first
