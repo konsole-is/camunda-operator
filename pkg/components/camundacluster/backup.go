@@ -133,11 +133,8 @@ func backupEnv(in Input, p Process) rendered {
 		return r
 	}
 
-	if in.Storage.Kind == clusterstorage.KindSearch && in.Storage.Search != nil {
-		r.env = append(r.env, camundaconfig.Var(
-			camundaconfig.KeyBackupRepositoryName,
-			in.Storage.Search.SnapshotRepository,
-		))
+	if es := in.Storage.SearchSpec(); es != nil {
+		r.env = append(r.env, camundaconfig.Var(camundaconfig.KeyBackupRepositoryName, es.SnapshotRepository))
 	}
 
 	relational := in.Storage.Kind == clusterstorage.KindDatabase

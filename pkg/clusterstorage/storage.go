@@ -171,6 +171,24 @@ type Storage struct {
 	Read Objects
 }
 
+// SearchSpec returns Search when s is of KindSearch, and nil otherwise.
+func (s Storage) SearchSpec() *v1.SearchConfigSpec {
+	if s.Kind != KindSearch {
+		return nil
+	}
+
+	return s.Search
+}
+
+// DatabaseChain returns Database when s is of KindDatabase, and nil otherwise.
+func (s Storage) DatabaseChain() *Database {
+	if s.Kind != KindDatabase {
+		return nil
+	}
+
+	return s.Database
+}
+
 // ReadObjects returns the objects that the reads of s returned, each once:
 // the contract first, then the chain behind it.
 func (s Storage) ReadObjects() []client.Object {

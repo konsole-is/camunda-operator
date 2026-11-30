@@ -432,6 +432,23 @@ func TestKindNoun(t *testing.T) {
 	assert.Equal(t, `storage of the unknown kind ""`, clusterstorage.Kind("").Noun())
 }
 
+func TestStorageReturnsTheBlockOfItsKindOnly(t *testing.T) {
+	search := &v1.SearchConfigSpec{Endpoint: "https://orders-es-http.apps.svc:9200"}
+	database := &clusterstorage.Database{DatabaseName: "camunda"}
+
+	onSearch := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindSearch}, Search: search}
+	assert.Same(t, search, onSearch.SearchSpec())
+	assert.Nil(t, onSearch.DatabaseChain())
+
+	onDatabase := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase}, Database: database}
+	assert.Same(t, database, onDatabase.DatabaseChain())
+	assert.Nil(t, onDatabase.SearchSpec())
+
+	mixed := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase}, Search: search}
+	assert.Nil(t, mixed.SearchSpec(), "a block of the other kind is not returned")
+	assert.Nil(t, mixed.DatabaseChain(), "a kind with no block returns nil")
+}
+
 // countingReader counts the Gets that pass through it, by the Go type name of
 // the object, which is its kind.
 type countingReader struct {

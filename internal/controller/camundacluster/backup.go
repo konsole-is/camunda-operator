@@ -25,7 +25,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
@@ -222,10 +221,8 @@ func (res *resolver) checkBucketCredentials(ctx context.Context, bucket *v1.Obje
 // cluster; a hand-written contract needs it set by hand, after the repository
 // is registered.
 func (res *resolver) requireSnapshotRepository(in *components.Input) error {
-	if in.Storage.Kind != clusterstorage.KindSearch || in.Storage.Search == nil {
-		return nil
-	}
-	if in.Storage.Search.SnapshotRepository != "" {
+	es := in.Storage.SearchSpec()
+	if es == nil || es.SnapshotRepository != "" {
 		return nil
 	}
 
