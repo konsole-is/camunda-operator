@@ -24,7 +24,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -81,6 +80,10 @@ const (
 	optimizeURL         = "https://orders.example.com/optimize"
 	existingStorageName = "existing-es"
 )
+
+// touchAnnotation is the annotation that a spec changes to wake the claim
+// controller. No controller reads it.
+const touchAnnotation = "test.camunda.io/touch"
 
 // createFixtures creates the core sections, the built-in and test
 // registrations, a preset, a release, and a platform config, and tells the
@@ -336,7 +339,7 @@ func expectNewPass(claim *fleetv1alpha1.CamundaClusterClaim) {
 		if c.Annotations == nil {
 			c.Annotations = map[string]string{}
 		}
-		c.Annotations["test.camunda.io/touch"] = utilrand.String(8)
+		c.Annotations[touchAnnotation] = utilrand.String(8)
 	})
 	Eventually(func() int {
 		return len(witness.recorded(client.ObjectKeyFromObject(claim)))
@@ -511,25 +514,35 @@ func setManagement(claim *fleetv1alpha1.CamundaClusterClaim, version string) {
 
 // consumeSanction removes the downgrade annotation from the CamundaCluster
 // of claim with a merge patch, as the operator does once the cluster runs
-// the target, until a pass of the claim after the patch leaves it off. No
-// controller of the suite reconciles a CamundaCluster, so the spec plays
-// its part.
+// the target, until the first apply of the cluster by the claim after the
+// patch leaves it off. No controller of the suite reconciles a
+// CamundaCluster, so the spec plays its part.
 func consumeSanction(claim *fleetv1alpha1.CamundaClusterClaim) {
 	GinkgoHelper()
-	patch := []byte(`{"metadata":{"annotations":{"` + clustercomponents.AllowVersionDowngradeAnnotation + `":null}}}`)
-	// A pass that another event woke can read the cluster before the patch and
-	// write the annotation back, so the patch repeats.
+	key := client.ObjectKeyFromObject(claim)
+	applies := func() int { return len(witness.downgrades(key)) }
+
 	Eventually(func(g Gomega) {
-		applies := len(witness.recorded(client.ObjectKeyFromObject(claim)))
+		before := applies()
 		cluster, err := clusterOf(claim)
 		g.Expect(err).NotTo(HaveOccurred())
-		g.Expect(k8sClient.Patch(ctx, cluster, client.RawPatch(types.MergePatchType, patch))).To(Succeed())
+		// The touch changes the cluster also when the annotation is gone, so
+		// the patch always wakes a pass.
+		spent := cluster.DeepCopy()
+		delete(spent.Annotations, clustercomponents.AllowVersionDowngradeAnnotation)
+		metav1.SetMetaDataAnnotation(&spent.ObjectMeta, touchAnnotation, utilrand.String(8))
+		g.Expect(k8sClient.Patch(ctx, spent, client.MergeFrom(cluster))).To(Succeed())
 
-		g.Eventually(func() int {
-			return len(witness.recorded(client.ObjectKeyFromObject(claim)))
-		}, timeout, interval).Should(BeNumerically(">", applies))
-		g.Consistently(func(g Gomega) {
-			g.Expect(downgradeAnnotation(g, claim)).To(BeEmpty())
-		}, consistently, interval).Should(Succeed())
+		// Only a pass that read the patched cluster applies it without the
+		// annotation. A pass that read it before the patch writes the annotation
+		// back, and the pass that this write wakes reads it. The next patch
+		// waits for that pass, because that pass writes over a patch that lands
+		// while it applies.
+		g.Eventually(applies, timeout, interval).Should(BeNumerically(">", before))
+		first := witness.downgrades(key)[before]
+		if first != "" {
+			g.Eventually(applies, timeout, interval).Should(BeNumerically(">", before+1))
+		}
+		g.Expect(first).To(BeEmpty(), "a pass that read the cluster before the patch wrote the annotation back")
 	}, timeout, interval).Should(Succeed())
 }
