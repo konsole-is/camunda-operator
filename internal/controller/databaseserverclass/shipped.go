@@ -63,7 +63,12 @@ func (s *Shipped) Start(ctx context.Context) error {
 			log.Info("Created the shipped DatabaseServerClass and CloudNativePGSettings where absent")
 			return nil
 		}
-		log.Error(err, "Failed to create the shipped DatabaseServerClass and CloudNativePGSettings", "retryAfter", delay)
+		log.Error(
+			err,
+			"Failed to create the shipped DatabaseServerClass and CloudNativePGSettings",
+			"retryAfter",
+			delay,
+		)
 
 		select {
 		case <-ctx.Done():
