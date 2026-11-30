@@ -14,8 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package reconcilers registers every reconciler of the operator and the
-// startup writer of the plugin objects with a manager. cmd/main.go and
+// Package reconcilers registers every reconciler of the operator and its
+// start tasks with a manager. cmd/main.go and
 // hack/fleetscenarios both call Setup, so the page scenarios of the fleet
 // manager run the reconcilers that the manager runs. A new controller
 // registers here, never in cmd/main.go.
@@ -36,6 +36,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/database"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserver"
+	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverclass"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
@@ -81,7 +82,9 @@ type Options struct {
 // first reconciler that cannot register, and its error names the kind of
 // that reconciler. It also adds the Writer of internal/pluginstartup, which
 // writes the core PluginSections and the built-in PluginRegistrations at
-// each start. Setup refuses an opts.ServiceAccount with an empty namespace
+// each start, and the start task of internal/controller/databaseserverclass,
+// which creates the shipped DatabaseServerClass and its settings when they
+// are absent. Setup refuses an opts.ServiceAccount with an empty namespace
 // or name.
 func Setup(mgr ctrl.Manager, opts Options) error {
 	if opts.ServiceAccount.Namespace == "" || opts.ServiceAccount.Name == "" {
@@ -146,6 +149,12 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				APIReader:    reader,
 				Scheme:       scheme,
 				GracePeriods: opts.GracePeriods,
+			}).SetupWithManager(mgr)
+		}},
+		{"DatabaseServerClass", func() error {
+			return (&databaseserverclass.Reconciler{
+				Client: c,
+				Scheme: scheme,
 			}).SetupWithManager(mgr)
 		}},
 		{"DatabaseConfig", func() error {
@@ -269,6 +278,10 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 
 	if err := mgr.Add(pluginstartup.New(c, opts.OperatorVersion, opts.ServiceAccount)); err != nil {
 		return fmt.Errorf("setting up the plugin startup writer: %w", err)
+	}
+
+	if err := mgr.Add(databaseserverclass.NewShipped(c)); err != nil {
+		return fmt.Errorf("setting up the shipped database server class: %w", err)
 	}
 
 	return nil
