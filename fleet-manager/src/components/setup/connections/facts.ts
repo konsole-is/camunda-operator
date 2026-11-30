@@ -13,7 +13,7 @@ export type ContractObject =
   | DatabaseConfig
   | ManagementAuthConfig;
 
-/** NODE_COUNT_HINT says what nodeCount of an Elasticsearch contract changes. */
+/** NODE_COUNT_HINT says what nodeCount of a SearchConfig changes. */
 export const NODE_COUNT_HINT =
   "Sets the index replicas when the cluster sets no replica count.";
 
@@ -57,7 +57,7 @@ const SEARCH_ENGINE: Record<SearchConfig["spec"]["engine"], string> = {
   elasticsearch: "Elasticsearch",
 };
 
-/** searchEngineLabel returns the name of the search engine engine as a user reads it, or engine for an engine it does not know. */
+/** searchEngineLabel returns the name of a SearchConfig engine as a user reads it, or the value itself for an engine that it does not know. */
 export function searchEngineLabel(engine: string): string {
   return Object.hasOwn(SEARCH_ENGINE, engine)
     ? SEARCH_ENGINE[engine as SearchConfig["spec"]["engine"]]
