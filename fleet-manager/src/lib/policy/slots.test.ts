@@ -81,9 +81,12 @@ describe("slotFields", () => {
       ],
     });
     expect(storage("orders-es")).toEqual({
-      error: expect.stringContaining(
-        'output storage of section "secondary-storage"',
-      ),
+      error:
+        'output storage of section "secondary-storage": the value is not JSON',
+    });
+    expect(storage('{"search":7}')).toEqual({
+      error:
+        'output storage of section "secondary-storage": the search value is not a name',
     });
   });
 

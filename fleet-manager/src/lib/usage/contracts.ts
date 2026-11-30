@@ -19,7 +19,10 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
-import { storageContractOf } from "@/lib/clusters/storage-contract";
+import {
+  parseStorageOutput,
+  storageContractOf,
+} from "@/lib/clusters/storage-contract";
 import {
   MANAGEMENT_CLUSTER_LABEL,
   MANAGEMENT_CLUSTER_NAMESPACE_LABEL,
@@ -35,7 +38,6 @@ import {
   byCodeUnit,
   decodeObject,
   environmentNameOf,
-  isObject,
   nameOf,
   own,
   readyOutputs,
@@ -343,7 +345,7 @@ export function contractUsage(
             {
               kind: storage.kind,
               name: storage.name,
-              field: `spec.storage.${storage.kind === "SearchConfig" ? "search" : "database"}`,
+              field: `spec.storage.${storage.key}`,
             },
           ]
         : []),
@@ -614,9 +616,9 @@ const OUTPUT_CONTRACTS: Readonly<Record<string, readonly ContractKind[]>> = {
   webModelerDatabaseConfig: ["DatabaseConfig"],
 };
 
-// outputContract returns the contract that value of output names. The
-// value of the storage output is a JSON object that names one contract by
-// its key. Any other value is the name of the contract.
+// outputContract returns the contract that value of output names: for the
+// storage output, the contract of parseStorageOutput, else the contract of
+// that name.
 function outputContract(
   output: string,
   value: string,
@@ -624,21 +626,10 @@ function outputContract(
   const kinds = own(OUTPUT_CONTRACTS, output);
   if (!kinds) return undefined;
   if (output !== "storage") return [kinds[0], value];
-  let storage: unknown;
-  try {
-    storage = JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-  const ref = isObject(storage)
-    ? storageContractOf({
-        storage: {
-          search: nameOf(storage.search),
-          database: nameOf(storage.database),
-        },
-      })
+  const parsed = parseStorageOutput(value);
+  return "contract" in parsed
+    ? [parsed.contract.kind, parsed.contract.name]
     : undefined;
-  return ref && [ref.kind, ref.name];
 }
 
 // outputContracts returns the contracts that the status outputs of request

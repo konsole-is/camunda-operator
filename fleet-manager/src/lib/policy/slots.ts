@@ -1,5 +1,6 @@
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
+import { parseStorageOutput } from "@/lib/clusters/storage-contract";
 import { SLOT_FIELDS, type SlotField, type SlotKind } from "@/lib/fields/slots";
 import { readyOutputs } from "./inputs";
 import { byCodeUnit, isObject, NOT_AN_OBJECT } from "./json";
@@ -30,7 +31,8 @@ export function slotOf(section: PluginSection): Slot | undefined {
  * a plane fills five URLs from one host.
  *
  * It refuses with InvalidReference a selection in a section that does not
- * exist. An object output that is not a JSON object is an error.
+ * exist. An object output that is not a JSON object is an error, as is a
+ * storage output that parseStorageOutput refuses.
  */
 export function slotFields(
   kind: ClaimKind,
@@ -56,12 +58,12 @@ export function slotFields(
       };
       if (row.output in outputs) {
         const value = valueOf(row, outputs[row.output]);
-        if (value === undefined) {
+        if ("error" in value) {
           return {
-            error: `output ${row.output} of section "${s.section}": ${NOT_AN_OBJECT}`,
+            error: `output ${row.output} of section "${s.section}": ${value.error}`,
           };
         }
-        field.value = value;
+        field.value = value.value;
       }
       fields.push(field);
     }
@@ -105,13 +107,21 @@ export function sectionOf(
   };
 }
 
-// valueOf returns undefined for an object output that is not a JSON object.
-function valueOf(row: SlotField, output: string): unknown {
-  if (!row.object) return (row.prefix ?? "") + output + (row.suffix ?? "");
+function valueOf(
+  row: SlotField,
+  output: string,
+): { value: unknown } | { error: string } {
+  if (!row.object)
+    return { value: (row.prefix ?? "") + output + (row.suffix ?? "") };
+  if (row.slot === "secondaryStorage") {
+    const parsed = parseStorageOutput(output);
+    if ("failure" in parsed) return { error: parsed.message };
+    return { value: { [parsed.contract.key]: parsed.contract.name } };
+  }
   try {
     const object: unknown = JSON.parse(output);
-    return isObject(object) ? object : undefined;
+    return isObject(object) ? { value: object } : { error: NOT_AN_OBJECT };
   } catch {
-    return undefined;
+    return { error: NOT_AN_OBJECT };
   }
 }

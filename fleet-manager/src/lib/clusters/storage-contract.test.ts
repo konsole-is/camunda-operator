@@ -1,17 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { storageContractOf, storageTypeOf } from "./storage-contract";
+import {
+  parseStorageOutput,
+  storageContractOf,
+  storageTypeOf,
+} from "./storage-contract";
 
 describe("storageContractOf", () => {
   it("names the SearchConfig of a cluster on a search engine", () => {
     expect(storageContractOf({ storage: { search: "a" } })).toEqual({
+      key: "search",
       kind: "SearchConfig",
+      type: "elasticsearch",
       name: "a",
     });
   });
 
   it("names the DatabaseConfig of a cluster on a database", () => {
     expect(storageContractOf({ storage: { database: "b" } })).toEqual({
+      key: "database",
       kind: "DatabaseConfig",
+      type: "rdbms",
       name: "b",
     });
   });
@@ -28,5 +36,61 @@ describe("storageTypeOf", () => {
     expect(storageTypeOf({ storage: { search: "a" } })).toBe("elasticsearch");
     expect(storageTypeOf({ storage: { database: "b" } })).toBe("rdbms");
     expect(storageTypeOf({})).toBeUndefined();
+  });
+});
+
+describe("parseStorageOutput", () => {
+  it("reads a search engine", () => {
+    expect(parseStorageOutput('{"search":"orders-es"}')).toEqual({
+      contract: {
+        key: "search",
+        kind: "SearchConfig",
+        type: "elasticsearch",
+        name: "orders-es",
+      },
+    });
+  });
+
+  it("reads a database", () => {
+    expect(parseStorageOutput('{"database":"orders-db"}')).toEqual({
+      contract: {
+        key: "database",
+        kind: "DatabaseConfig",
+        type: "rdbms",
+        name: "orders-db",
+      },
+    });
+  });
+
+  it("ignores a key that names no contract next to one that does", () => {
+    expect(parseStorageOutput('{"search":"orders-es","note":1}')).toEqual({
+      contract: {
+        key: "search",
+        kind: "SearchConfig",
+        type: "elasticsearch",
+        name: "orders-es",
+      },
+    });
+  });
+
+  it.each([
+    ["orders-es", "NotJSON", "the value is not JSON"],
+    ['"orders-es"', "NotAnObject", "the value is not a JSON object"],
+    ["null", "NotAnObject", "the value is not a JSON object"],
+    ['["orders-es"]', "NotAnObject", "the value is not a JSON object"],
+    [
+      '{"other":"x"}',
+      "NoContract",
+      "the value names neither search nor database",
+    ],
+    [
+      '{"search":"a","database":"b"}',
+      "TwoContracts",
+      "the value names both search and database",
+    ],
+    ['{"search":7}', "NotAName", "the search value is not a name"],
+    ['{"database":""}', "NotAName", "the database value is not a name"],
+  ])("refuses %s with %s", (text, failure, message) => {
+    expect(parseStorageOutput(text)).toEqual({ failure, message });
   });
 });
