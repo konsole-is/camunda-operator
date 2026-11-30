@@ -27,6 +27,8 @@ import (
 	sigsjson "sigs.k8s.io/json"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
@@ -61,6 +63,27 @@ func DecodeStrict(raw *apiextensionsv1.JSON, target any) error {
 	}
 
 	return errors.Join(strict...)
+}
+
+// CheckServerSize returns a *conditions.PreCheckFailure with reason
+// InvalidParameters, whose message names field, when the API server refuses
+// size on a DatabaseServer: a size with neither resources nor instanceClass,
+// a negative amount, or a limit that is less than its request. A nil size
+// passes.
+func CheckServerSize(field string, size *v1.DatabaseServerSize) error {
+	if size == nil {
+		return nil
+	}
+
+	if size.Resources == nil && size.InstanceClass == "" {
+		return InvalidParameter(field, errors.New("size needs resources, instanceClass, or both"))
+	}
+
+	if err := databaseserver.CheckSize(*size); err != nil {
+		return InvalidParameter(field, err)
+	}
+
+	return nil
 }
 
 // InvalidParameter returns the failure with reason InvalidParameters that

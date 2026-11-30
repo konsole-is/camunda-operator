@@ -236,8 +236,9 @@ func (v sizeValues) merged(overrides sizeValues) sizeValues {
 }
 
 // decodeManagementParameters decodes parameters with no unknown field. A
-// value that does not decode returns a *conditions.PreCheckFailure with
-// reason InvalidParameters, whose message names the field. An absent version
+// value that does not decode, and a size that adapter.CheckServerSize
+// refuses, return a *conditions.PreCheckFailure with reason
+// InvalidParameters, whose message names the field. An absent version
 // is pluginstartup.ManagementDatabaseServerVersion. The databases have no
 // duplicates and follow the order of planedatabases.All.
 func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementParameters, error) {
@@ -266,6 +267,13 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 		"instances":   &p.Overrides.Instances,
 		"storageSize": &p.Overrides.StorageSize,
 	}); err != nil {
+		return managementParameters{}, err
+	}
+
+	if err := adapter.CheckServerSize("spec.parameters.size", p.Size); err != nil {
+		return managementParameters{}, err
+	}
+	if err := adapter.CheckServerSize("spec.parameters.overrides.size", p.Overrides.Size); err != nil {
 		return managementParameters{}, err
 	}
 

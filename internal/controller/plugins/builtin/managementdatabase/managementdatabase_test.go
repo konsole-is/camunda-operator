@@ -305,6 +305,39 @@ func TestManagementDatabasesRefuseAnUnknownParameter(t *testing.T) {
 	assert.Nil(t, Handler{}.Contracts(request))
 }
 
+// The API server refuses such a size at every apply, so the request is
+// refused first, with a message that names the parameter.
+func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
+	tests := []struct{ name, size, field, message string }{
+		{"no form", `"size":{}`, "spec.parameters.size", "resources, instanceClass, or both"},
+		{
+			"a limit below its request",
+			`"size":{"resources":{"requests":{"memory":"2Gi"},"limits":{"memory":"1Gi"}}}`,
+			"spec.parameters.size", "the memory limit 1Gi is less than the memory request 2Gi",
+		},
+		{
+			"an override with a negative amount",
+			`"overrides":{"size":{"resources":{"requests":{"cpu":"-1"}}}}`,
+			"spec.parameters.overrides.size", "the CPU request -1 is negative",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := planeRequest(`["identity"]`)
+			request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` + tt.size + `}`)
+
+			_, err := Handler{}.Build(request, nil)
+
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+			assert.Contains(t, failure.Message, tt.field+" ")
+			assert.Contains(t, failure.Message, tt.message)
+		})
+	}
+}
+
 func TestManagementDatabasesLabelEveryBackingObject(t *testing.T) {
 	request := planeRequest(`["keycloak","identity","webModeler"]`)
 	objs, err := buildFor(t, request).Backing.Preview()

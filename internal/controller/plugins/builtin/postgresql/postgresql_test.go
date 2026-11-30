@@ -367,6 +367,56 @@ func TestPostgreSQLRefusesParametersThatDoNotDecode(t *testing.T) {
 	}
 }
 
+// The API server refuses such a size at every apply, so the request is
+// refused first, with a message that names the parameter.
+func TestPostgreSQLRefusesASizeThatTheServerRefuses(t *testing.T) {
+	tests := []struct{ name, params, field, message string }{
+		{"no form", parametersWith(`"size":{}`), "spec.parameters.size", "resources, instanceClass, or both"},
+		{
+			"a limit below its request",
+			parametersWith(`"size":{"resources":{"requests":{"cpu":"2"},"limits":{"cpu":"1"}}}`),
+			"spec.parameters.size", "the CPU limit 1 is less than the CPU request 2",
+		},
+		{
+			"a negative amount",
+			parametersWith(`"size":{"resources":{"requests":{"memory":"-1Gi"}}}`),
+			"spec.parameters.size", "the memory request -1Gi is negative",
+		},
+		{
+			"an override with no form",
+			parametersWith(`"overrides":{"size":{}}`),
+			"spec.parameters.overrides.size", "resources, instanceClass, or both",
+		},
+		{
+			"an override with a negative amount",
+			parametersWith(
+				`"size":{"instanceClass":"db.t4g.small"},"overrides":{"size":{"resources":{"limits":{"cpu":"-1"}}}}`,
+			),
+			"spec.parameters.overrides.size",
+			"the CPU limit -1 is negative",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Handler{}.Build(postgresRequest(tt.params, nil), nil)
+
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+			assert.Contains(t, failure.Message, tt.field+" ")
+			assert.Contains(t, failure.Message, tt.message)
+		})
+	}
+}
+
+func TestPostgreSQLAcceptsASizeOfZero(t *testing.T) {
+	params := parametersWith(`"size":{"resources":{"requests":{"cpu":"0"}}}`)
+
+	_, err := Handler{}.Build(postgresRequest(params, nil), nil)
+	require.NoError(t, err)
+}
+
 func TestPostgreSQLRefusesAnnotationsThatAreNotAnObject(t *testing.T) {
 	for _, value := range []string{`["a"]`, `{"a":1}`, `role`, `null`, `{"a":null}`} {
 		t.Run(value, func(t *testing.T) {
