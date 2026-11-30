@@ -18,7 +18,7 @@ describe("presetDeleteChange", () => {
           name: "spare",
         },
         {
-          apiVersion: "core.camunda.io/v1",
+          apiVersion: "providers.camunda.io/v1",
           kind: "ElasticsearchClusterPreset",
           name: "standard",
         },

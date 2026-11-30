@@ -1,4 +1,3 @@
-import "server-only";
 import type {
   EventsV1Event,
   KubernetesObject,
@@ -113,6 +112,7 @@ type JSONValue<T> = T extends Date
 
 const core = "core.camunda.io";
 const plugins = "plugins.camunda.io";
+const providers = "providers.camunda.io";
 const gateway = "gateway.networking.k8s.io";
 
 /**
@@ -194,13 +194,13 @@ export const KindMap = {
     scope: "Cluster",
   },
   ElasticsearchCluster: {
-    group: core,
+    group: providers,
     version: "v1",
     plural: "elasticsearchclusters",
     scope: "Namespaced",
   },
   ElasticsearchClusterPreset: {
-    group: core,
+    group: providers,
     version: "v1",
     plural: "elasticsearchclusterpresets",
     scope: "Cluster",

@@ -539,7 +539,7 @@ const esRequest = fixtureRequest("secondary-storage", {
 
 function elasticsearch(name: string, namespace = "team-a") {
   return {
-    apiVersion: "core.camunda.io/v1",
+    apiVersion: "providers.camunda.io/v1",
     kind: "ElasticsearchCluster",
     metadata: { namespace, name },
     spec: {},

@@ -2348,7 +2348,7 @@ function attachmentData(): ClusterCreateData {
     accessRequests: [],
     elasticsearchPresets: [
       {
-        apiVersion: "core.camunda.io/v1",
+        apiVersion: "providers.camunda.io/v1",
         kind: "ElasticsearchClusterPreset",
         metadata: { name: "search-small" },
         spec: { cluster: { replicas: 1 } },

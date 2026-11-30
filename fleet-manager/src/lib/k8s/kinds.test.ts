@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, parseAllDocuments } from "yaml";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { valueImports } from "../../../test/imports/scan";
 import {
   KindMap,
   collectionPath,
@@ -80,6 +81,14 @@ describe("KindMap", () => {
       }
     },
   );
+
+  it("imports no value, so a client component can import it", () => {
+    const source = fs.readFileSync(
+      fileURLToPath(new URL("./kinds.ts", import.meta.url)),
+      "utf8",
+    );
+    expect(valueImports(source)).toEqual([]);
+  });
 
   it("builds the collection path of core and group kinds", () => {
     expect(collectionPath(KindMap.Secret)).toBe("/api/v1/secrets");

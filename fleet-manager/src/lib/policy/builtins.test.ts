@@ -78,7 +78,7 @@ function esPreset(
   cluster: ElasticsearchClusterPreset["spec"]["cluster"],
 ): ElasticsearchClusterPreset {
   return {
-    apiVersion: "core.camunda.io/v1",
+    apiVersion: "providers.camunda.io/v1",
     kind: "ElasticsearchClusterPreset",
     metadata: { name },
     spec: { cluster },

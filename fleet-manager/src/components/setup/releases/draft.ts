@@ -2,6 +2,7 @@ import type {
   CamundaRelease,
   CamundaReleaseSpec,
 } from "@/generated/crds/camundarelease";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { LAST_APPLIED_ANNOTATION, referenceNameError } from "@/lib/labels";
 import { equalJSON } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
@@ -12,8 +13,8 @@ import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 import { usedByText } from "./rows";
 
-const API_VERSION = "core.camunda.io/v1";
 const KIND = "CamundaRelease";
+const API_VERSION = apiVersionOf(KindMap[KIND]);
 
 /** RELEASE_CHANGE_NOTICE is the notice above the save of a release that exists. */
 export const RELEASE_CHANGE_NOTICE =

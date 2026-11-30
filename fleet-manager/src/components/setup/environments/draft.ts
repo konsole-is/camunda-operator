@@ -7,6 +7,7 @@ import {
   isLabelValue,
   LAST_APPLIED_ANNOTATION,
 } from "@/lib/labels";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { APP_FIELD_MANAGER, child, fieldManagers } from "@/lib/merge";
 import type { ValidationError } from "@/lib/schema";
 import { deleteChangeOf } from "@/lib/write/delete";
@@ -15,8 +16,8 @@ import { refKey } from "@/lib/write/refs";
 import { allowedErrors } from "./settings";
 import type { Change, KubeObject } from "@/lib/write/types";
 
-const API_VERSION = "fleet.camunda.io/v1alpha1";
 const KIND = "Environment";
+const API_VERSION = apiVersionOf(KindMap[KIND]);
 const MAX_REQUIRED_LABEL_KEYS = 16;
 const MAX_FIXED_LABELS = 32;
 const MAX_ALLOWED_RELEASES = 64;
