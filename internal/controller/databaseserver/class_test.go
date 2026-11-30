@@ -181,6 +181,67 @@ var _ = Describe("DatabaseServer class", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("serves a server once its class exists", func() {
+		settings := &providersv1.CloudNativePGSettings{
+			ObjectMeta: metav1.ObjectMeta{Name: "dbss-" + utilrand.String(8)},
+		}
+		Expect(k8sClient.Create(ctx, settings)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, settings) })
+		className := "dbsc-" + utilrand.String(8)
+		server := serverInNewNamespace(className, func(*v1.DatabaseServerSpec) {})
+
+		Consistently(func(g Gomega) {
+			var latest v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+			g.Expect(latest.Status).To(Equal(v1.DatabaseServerStatus{}), "a server without a class got a status")
+		}, 2*time.Second, interval).Should(Succeed())
+
+		By("creating the class")
+		class := &v1.DatabaseServerClass{
+			ObjectMeta: metav1.ObjectMeta{Name: className},
+			Spec: v1.DatabaseServerClassSpec{
+				Controller: components.ControllerName,
+				ParametersRef: &v1.DatabaseServerClassParametersRef{
+					Group: providersv1.GroupVersion.Group,
+					Kind:  components.SettingsKind,
+					Name:  settings.Name,
+				},
+			},
+		}
+		Expect(k8sClient.Create(ctx, class)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, class) })
+
+		expectClusterInstances(server, 1)
+	})
+
+	It("keeps serving the servers of a class that is being deleted", func() {
+		const holder = "example.com/hold"
+		server, _, _ := serverOnSettings("")
+		expectClusterInstances(server, 1)
+
+		By("deleting the class while a finalizer holds it")
+		var class v1.DatabaseServerClass
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: server.Spec.Class}, &class)).To(Succeed())
+		original := class.DeepCopy()
+		class.Finalizers = append(class.Finalizers, holder)
+		Expect(k8sClient.Patch(ctx, &class, client.MergeFrom(original))).To(Succeed())
+		DeferCleanup(func() {
+			var latest v1.DatabaseServerClass
+			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(&class), &latest); err != nil {
+				return
+			}
+			held := latest.DeepCopy()
+			latest.Finalizers = nil
+			_ = k8sClient.Patch(ctx, &latest, client.MergeFrom(held))
+		})
+		Expect(k8sClient.Delete(ctx, &class)).To(Succeed())
+
+		By("asking for a second instance")
+		Expect(update(server, func(s *v1.DatabaseServer) { s.Spec.Instances = new(int32(2)) })).To(Succeed())
+
+		expectClusterInstances(server, 2)
+	})
+
 	// A server never reads the size offers of its class.
 	It("keeps serving a server whose class holds an invalid size offer", func() {
 		server, _, _ := serverOnSettings("")

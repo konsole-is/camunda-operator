@@ -432,6 +432,30 @@ var _ = Describe("DatabaseServer schema", func() {
 		})).To(MatchError(ContainSubstring("storage.encryption cannot change once set")))
 	})
 
+	// A server that omits version takes it from its release. An empty string
+	// is not the same thing, and the bare-major pattern of the field refuses
+	// it. A typed client drops the empty string, so the spec sends it raw.
+	It("rejects an empty-string version by the pattern", func() {
+		obj := &unstructured.Unstructured{Object: map[string]any{
+			"apiVersion": "core.camunda.io/v1",
+			"kind":       "DatabaseServer",
+			"metadata": map[string]any{
+				"name":      "dbs-" + utilrand.String(8),
+				"namespace": schemaTestNamespace,
+			},
+			"spec": map[string]any{
+				"class":                schemaTestClass,
+				"version":              "",
+				"databaseServerConfig": "my-database-server",
+			},
+		}}
+
+		Expect(k8sClient.Create(ctx, obj)).To(MatchError(SatisfyAll(
+			ContainSubstring("spec.version"),
+			ContainSubstring("should match"),
+		)))
+	})
+
 	It("rejects a change of the storage class once set", func() {
 		obj := createdDatabaseServer()
 
