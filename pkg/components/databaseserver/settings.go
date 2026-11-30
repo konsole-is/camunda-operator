@@ -28,6 +28,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 const (
@@ -58,7 +59,7 @@ var baseBackupScheduleParser = cron.NewParser(
 // controller when the controller accepts the class. A class that it does not
 // accept returns a *conditions.PreCheckFailure: the failures of
 // ResolveSettings, or reason v1.ReasonInvalidSizes when a size offer fails
-// CheckSize. Any other error is a failed read. A server reads only the
+// serversize.Check. Any other error is a failed read. A server reads only the
 // settings, so it resolves them with ResolveSettings and does not depend on
 // the offers.
 func AcceptClass(
@@ -73,7 +74,7 @@ func AcceptClass(
 
 	var problems []string
 	for _, offer := range class.Spec.Sizes {
-		if err := CheckSize(offer.Size); err != nil {
+		if err := serversize.Check(offer.Size); err != nil {
 			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
 		}
 	}

@@ -28,8 +28,8 @@ import (
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 // DecodeFields decodes each value of values into the target of its key in
@@ -79,7 +79,7 @@ func CheckServerSize(field string, size *v1.DatabaseServerSize) error {
 		return InvalidParameter(field, errors.New("size needs resources, instanceClass, or both"))
 	}
 
-	if err := databaseserver.CheckSize(*size); err != nil {
+	if err := serversize.Check(*size); err != nil {
 		return InvalidParameter(field, err)
 	}
 

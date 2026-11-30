@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package databaseserver_test
+package serversize_test
 
 import (
 	"testing"
@@ -24,7 +24,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 // amount returns a pointer to the parsed quantity s.
@@ -33,7 +33,7 @@ func amount(s string) *resource.Quantity {
 	return &q
 }
 
-func TestCheckSizePassesAValidSize(t *testing.T) {
+func TestCheckPassesAValidSize(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]v1.DatabaseServerSize{
@@ -62,12 +62,12 @@ func TestCheckSizePassesAValidSize(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.NoError(t, components.CheckSize(size))
+			assert.NoError(t, serversize.Check(size))
 		})
 	}
 }
 
-func TestCheckSizeNamesEachWrongAmount(t *testing.T) {
+func TestCheckNamesEachWrongAmount(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -121,7 +121,7 @@ func TestCheckSizeNamesEachWrongAmount(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := components.CheckSize(c.size)
+			err := serversize.Check(c.size)
 
 			require.Error(t, err)
 			assert.Equal(t, c.want, err.Error())

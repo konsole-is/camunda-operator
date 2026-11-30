@@ -14,7 +14,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package databaseserver
+// Package serversize checks the size of a DatabaseServer by the rules that
+// its schema states, for every class.
+package serversize
 
 import (
 	"errors"
@@ -26,11 +28,11 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// CheckSize returns an error when size.resources holds a negative CPU or
+// Check returns an error when size.resources holds a negative CPU or
 // memory amount, in a request or a limit, or a limit that is less than the
 // request of the same resource. The message names each such amount. Zero is
 // a valid amount. A size without resources passes.
-func CheckSize(size v1.DatabaseServerSize) error {
+func Check(size v1.DatabaseServerSize) error {
 	r := size.Resources
 	if r == nil {
 		return nil
