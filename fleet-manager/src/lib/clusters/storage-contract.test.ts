@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseStorageOutput,
   storageContractOf,
+  storageOutputNames,
   storageTypeOf,
 } from "./storage-contract";
 
@@ -109,18 +110,25 @@ describe("parseStorageOutput", () => {
       "TwoContracts",
       "the value names both search and database",
     ],
+    [
+      '{"Search":"orders-es","search":""}',
+      "NoContract",
+      "the value names neither search nor database",
+    ],
   ])("refuses %s with %s", (text, failure, message) => {
     expect(parseStorageOutput(text)).toEqual({ failure, message });
   });
 
-  // The claim controller decodes the output into v1.ClusterStorage with
-  // encoding/json and makes a cluster from each of these.
+  // The claim controller sorts the keys, decodes them with encoding/json,
+  // and makes a cluster on orders-es from each of these.
   it.each([
     '{"search":"orders-es","database":""}',
     '{"search":"orders-es","database":null}',
     '{"Search":"orders-es"}',
     '{"\u017fearch":"orders-es"}',
-    '{"search":"other","SEARCH":"orders-es"}',
+    '{"search":"orders-es","SEARCH":"other"}',
+    '{"SEARCH":"other","search":"orders-es"}',
+    '{"search":"orders-es","SEARCH":null}',
   ])("reads %s as the SearchConfig orders-es", (text) => {
     expect(parseStorageOutput(text)).toEqual({
       contract: {
@@ -131,4 +139,31 @@ describe("parseStorageOutput", () => {
       },
     });
   });
+});
+
+describe("storageOutputNames", () => {
+  it("names each contract under a key that matches search or database", () => {
+    expect(
+      storageOutputNames(
+        '{"search":"a","SEARCH":"b","Database":"c","note":"d","search2":"e"}',
+      ),
+    ).toEqual([
+      { kind: "SearchConfig", name: "a" },
+      { kind: "SearchConfig", name: "b" },
+      { kind: "DatabaseConfig", name: "c" },
+    ]);
+  });
+
+  it("names no contract for an empty or a non-string value", () => {
+    expect(
+      storageOutputNames('{"search":"","database":null,"SEARCH":7}'),
+    ).toEqual([]);
+  });
+
+  it.each(["orders-es", '"orders-es"', "null", '["orders-es"]'])(
+    "names no contract for %s, which is not a JSON object",
+    (text) => {
+      expect(storageOutputNames(text)).toEqual([]);
+    },
+  );
 });

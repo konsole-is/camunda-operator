@@ -491,21 +491,39 @@ describe("applyContractChange", () => {
       ];
       cache.lists.SearchConfig = [
         ...(cache.lists.SearchConfig ?? []),
-        {
+        ...["orders-es", "other-es"].map((name) => ({
           kind: "SearchConfig",
           metadata: {
             namespace: "camunda-system",
-            name: "orders-es",
+            name,
             resourceVersion: "41",
           },
           spec: {
             engine: "elasticsearch",
-            endpoint: "https://orders-es:9200",
-            credentialsSecretRef: { name: "orders-es-user" },
+            endpoint: `https://${name}:9200`,
+            credentialsSecretRef: { name: `${name}-user` },
+          },
+        })),
+      ];
+      cache.lists.DatabaseConfig = [
+        ...(cache.lists.DatabaseConfig ?? []),
+        {
+          kind: "DatabaseConfig",
+          metadata: {
+            namespace: "camunda-system",
+            name: "orders-db",
+            resourceVersion: "41",
+          },
+          spec: {
+            databaseName: "orders",
+            serverRef: "orders-pg",
+            credentialsSecretRef: { name: "orders-db-user" },
           },
         },
       ];
     });
+    const usedBy = (kind: string, name: string) =>
+      `Delete is possible when no resource uses ${kind} camunda-system/${name}. Used by PluginRequest camunda-system/orders-storage.`;
 
     // The claim controller makes a cluster on orders-es from each output.
     it.each([
@@ -522,9 +540,46 @@ describe("applyContractChange", () => {
             remove("SearchConfig", "camunda-system", "orders-es"),
             "Forbidden",
           ),
-        ).toEqual([
-          "Delete is possible when no resource uses SearchConfig camunda-system/orders-es. Used by PluginRequest camunda-system/orders-storage.",
-        ]);
+        ).toEqual([usedBy("SearchConfig", "orders-es")]);
+      },
+    );
+
+    it.each([
+      [
+        '{"search":"orders-es","SEARCH":"other-es"}',
+        [
+          ["SearchConfig", "orders-es"],
+          ["SearchConfig", "other-es"],
+        ],
+      ],
+      [
+        '{"search":"orders-es","database":"orders-db"}',
+        [
+          ["SearchConfig", "orders-es"],
+          ["DatabaseConfig", "orders-db"],
+        ],
+      ],
+    ])(
+      "refuses a delete of each contract that the output %s names under any key",
+      async (storage, contracts) => {
+        cache.lists.PluginRequest = [request(storage)];
+        for (const [kind, name] of contracts) {
+          expect(
+            await refusedWith(
+              remove(kind, "camunda-system", name),
+              "Forbidden",
+            ),
+          ).toEqual([usedBy(kind, name)]);
+        }
+      },
+    );
+
+    it.each(["orders-es", '["orders-es"]'])(
+      "deletes the SearchConfig when the output %s is not a JSON object",
+      async (storage) => {
+        cache.lists.PluginRequest = [request(storage)];
+        const change = remove("SearchConfig", "camunda-system", "orders-es");
+        expect((await applyContractChange(change)).ok).toBe(true);
       },
     );
   });

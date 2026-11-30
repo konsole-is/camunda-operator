@@ -20,8 +20,8 @@ import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
 import {
-  parseStorageOutput,
   storageContractOf,
+  storageOutputNames,
 } from "@/lib/clusters/storage-contract";
 import {
   MANAGEMENT_CLUSTER_LABEL,
@@ -616,20 +616,17 @@ const OUTPUT_CONTRACTS: Readonly<Record<string, readonly ContractKind[]>> = {
   webModelerDatabaseConfig: ["DatabaseConfig"],
 };
 
-// outputContract returns the contract that value of output names: for the
-// storage output, the contract of parseStorageOutput, else the contract of
-// that name.
-function outputContract(
+// outputContractsOf returns the contracts that value of output names. For the
+// storage output, these are all the names of storageOutputNames, so a
+// contract stays in use whichever one the claim controller picks.
+function outputContractsOf(
   output: string,
   value: string,
-): [ContractKind, string] | undefined {
+): [ContractKind, string][] {
   const kinds = own(OUTPUT_CONTRACTS, output);
-  if (!kinds) return undefined;
-  if (output !== "storage") return [kinds[0], value];
-  const parsed = parseStorageOutput(value);
-  return "contract" in parsed
-    ? [parsed.contract.kind, parsed.contract.name]
-    : undefined;
+  if (!kinds) return [];
+  if (output !== "storage") return [[kinds[0], value]];
+  return storageOutputNames(value).map(({ kind, name }) => [kind, name]);
 }
 
 // outputContracts returns the contracts that the status outputs of request
@@ -651,11 +648,12 @@ function outputContracts(
   );
   return [...outputKeys].flatMap((output) => {
     const value = own(outputs, output);
-    const contract = value ? outputContract(output, value) : undefined;
-    if (!contract) return [];
-    const [kind, name] = contract;
-    if (writtenBy(request, kind, name, sources)) return [];
-    return [{ kind, name, field: `status.outputs.${output}` }];
+    if (!value) return [];
+    return outputContractsOf(output, value).flatMap(([kind, name]) =>
+      writtenBy(request, kind, name, sources)
+        ? []
+        : [{ kind, name, field: `status.outputs.${output}` }],
+    );
   });
 }
 

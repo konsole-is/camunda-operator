@@ -75,12 +75,15 @@ export function parseStorageOutput(
       failure: "NotAnObject",
       message: "the value is not a JSON object",
     };
-  // The claim controller decodes the text into v1.ClusterStorage with
+  // The claim controller sorts the keys (slotField.value of
+  // pkg/claimpolicy) and decodes the text into v1.ClusterStorage with
   // encoding/json: a key matches its field without regard to case, the last
-  // match wins, and null or "" leaves the field unset.
+  // match wins, null leaves the field as it is, and "" unsets it.
+  const object = value as Record<string, unknown>;
   const names: Partial<Record<"search" | "database", string>> = {};
-  for (const [field, name] of Object.entries(value)) {
+  for (const field of Object.keys(object).sort()) {
     const key = storageKeyOf(field);
+    const name = object[field];
     if (key === undefined || name === null) continue;
     if (typeof name !== "string")
       return { failure: "NotAName", message: `the ${key} value is not a name` };
@@ -102,6 +105,30 @@ export function parseStorageOutput(
     };
   const [{ key, name }] = found;
   return { contract: { ...(key === "search" ? SEARCH : DATABASE), name } };
+}
+
+/**
+ * storageOutputNames returns each contract that the text of a storage output
+ * names under a key that matches search or database without regard to case,
+ * also when parseStorageOutput refuses the text. It returns none for a text
+ * that is not a JSON object.
+ */
+export function storageOutputNames(
+  text: string,
+): { kind: "SearchConfig" | "DatabaseConfig"; name: string }[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return [];
+  return Object.entries(value).flatMap(([field, name]) => {
+    const key = storageKeyOf(field);
+    if (key === undefined || typeof name !== "string" || name === "") return [];
+    return [{ kind: key === "search" ? SEARCH.kind : DATABASE.kind, name }];
+  });
 }
 
 // storageKeyOf folds case as encoding/json does, where the long s (U+017F)
