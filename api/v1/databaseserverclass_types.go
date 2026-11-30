@@ -66,8 +66,8 @@ type DatabaseServerClassSpec struct {
 	//
 	// An amount of an offer must not be negative, and a limit must not be
 	// less than its request. When an offer breaks one of these rules,
-	// Accepted is False with the reason InvalidSizes, and the message names
-	// the offer, the resource, and the amount.
+	// Accepted is False with the reason InvalidSizes. The message names the
+	// offer, the resource, and the amount.
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=32
