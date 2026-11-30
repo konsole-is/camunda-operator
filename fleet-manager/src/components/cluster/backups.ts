@@ -486,8 +486,9 @@ function archiveOf(
   return view;
 }
 
-// restoreWindow is the one interval that a rollback can reach. The operator
-// refuses a point before reachableFrom or before the retention period.
+// restoreWindow is the one interval that a rollback can reach without a
+// break. Before reachableFrom, the archive can hold a stretch that the
+// operator refuses, so the window never starts earlier.
 function restoreWindow(
   server: Resource<"DatabaseServer">,
   retentionDays: number,

@@ -244,13 +244,119 @@ func TestReachableFromIsStableBetweenPasses(t *testing.T) {
 	second, _ := NeutralArchive(state)
 	require.NotNil(t, first)
 	assert.Equal(t, first, second)
-	assert.Equal(t, atTime("2026-08-01T00:00:00Z"), *first, "the first record of the current location")
+	assert.Equal(t, atTime("2026-08-01T00:00:00Z"), *first, "the span runs through the recovery on 2026-08-10")
 	assert.Equal(t, []string{"old-backups", "orders-backups"}, buckets)
 
 	// The bucket removed older objects, so the floor of the bucket wins.
 	state.Archive.ReachableFrom = new(atTime("2026-08-03T00:00:00Z"))
 	floor, _ := NeutralArchive(state)
 	assert.Equal(t, atTime("2026-08-03T00:00:00Z"), *floor)
+}
+
+// A reader takes status.reachableFrom as the start of one span up to now, so
+// the point must not lie before a stretch that a recovery refuses.
+func TestReachableFromStartsTheUnbrokenSpan(t *testing.T) {
+	t.Parallel()
+
+	const (
+		bucketA = "s3://a/orders-db"
+		bucketB = "s3://b/orders-db"
+	)
+	record := func(server, location, from, to string) ArchiveRecord {
+		r := ArchiveRecord{ServerName: server, Location: location, From: atTime(from)}
+		if to != "" {
+			r.To = new(atTime(to))
+		}
+
+		return r
+	}
+
+	tests := []struct {
+		name     string
+		history  []ArchiveRecord
+		boundary *ArchiveBoundary
+		floor    string
+		want     string
+	}{
+		{
+			name:    "one open record",
+			history: []ArchiveRecord{record("orders-db", bucketA, "2026-08-01T00:00:00Z", "")},
+			want:    "2026-08-01T00:00:00Z",
+		},
+		{
+			name: "back at a location after another one",
+			history: []ArchiveRecord{
+				record("orders-db", bucketA, "2026-08-01T00:00:00Z", "2026-08-05T00:00:00Z"),
+				record("orders-db", bucketB, "2026-08-05T00:00:00Z", "2026-08-10T00:00:00Z"),
+				record("orders-db", bucketA, "2026-08-10T00:00:00Z", ""),
+			},
+			want: "2026-08-10T00:00:00Z",
+		},
+		{
+			name: "a recovery that adjoins the record it replaces",
+			history: []ArchiveRecord{
+				record("orders-db", bucketA, "2026-08-01T00:00:00Z", "2026-08-10T00:00:00Z"),
+				record("orders-db-r1", bucketA, "2026-08-10T00:00:00Z", ""),
+			},
+			want: "2026-08-01T00:00:00Z",
+		},
+		{
+			name: "a recovery whose record starts before the one it replaces ends",
+			history: []ArchiveRecord{
+				record("orders-db", bucketA, "2026-08-01T00:00:00Z", "2026-08-10T00:00:00Z"),
+				record("orders-db-r1", bucketA, "2026-08-08T00:00:00Z", ""),
+			},
+			want: "2026-08-01T00:00:00Z",
+		},
+		{
+			name: "a gap at one location",
+			history: []ArchiveRecord{
+				record("orders-db", bucketA, "2026-08-01T00:00:00Z", "2026-08-05T00:00:00Z"),
+				record("orders-db", bucketA, "2026-08-07T00:00:00Z", ""),
+			},
+			want: "2026-08-07T00:00:00Z",
+		},
+		{
+			name: "no open record, and a boundary back at an earlier location",
+			history: []ArchiveRecord{
+				record("orders-db", bucketA, "2026-08-01T00:00:00Z", "2026-08-03T00:00:00Z"),
+				record("orders-db-r1", bucketA, "2026-08-03T00:00:00Z", "2026-08-05T00:00:00Z"),
+				record("orders-db-r1", bucketB, "2026-08-05T00:00:00Z", "2026-08-10T00:00:00Z"),
+			},
+			boundary: &ArchiveBoundary{At: atTime("2026-08-11T00:00:00Z"), Location: bucketA},
+			want:     "2026-08-01T00:00:00Z",
+		},
+		{
+			name:    "the floor of the bucket above the start",
+			history: []ArchiveRecord{record("orders-db", bucketA, "2026-08-01T00:00:00Z", "")},
+			floor:   "2026-08-03T00:00:00Z",
+			want:    "2026-08-03T00:00:00Z",
+		},
+		{
+			name: "the floor of the bucket below the start",
+			history: []ArchiveRecord{
+				record("orders-db", bucketB, "2026-08-01T00:00:00Z", "2026-08-05T00:00:00Z"),
+				record("orders-db", bucketA, "2026-08-05T00:00:00Z", ""),
+			},
+			floor: "2026-08-02T00:00:00Z",
+			want:  "2026-08-05T00:00:00Z",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			archive := &ArchiveState{History: tt.history, Boundary: tt.boundary}
+			if tt.floor != "" {
+				archive.ReachableFrom = new(atTime(tt.floor))
+			}
+
+			got, _ := NeutralArchive(ProviderStatus{Archive: archive})
+			require.NotNil(t, got)
+			assert.Equal(t, atTime(tt.want), *got)
+		})
+	}
 }
 
 func TestReachableFromIsUnsetWithoutAnOpenArchive(t *testing.T) {

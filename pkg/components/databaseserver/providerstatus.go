@@ -369,11 +369,11 @@ func WriteProviderStatus(server *v1.DatabaseServer, state ProviderStatus) error 
 }
 
 // NeutralArchive returns what state says about the backups of a server in
-// the neutral fields of the status: the earliest point that a restore can
-// reach, and the sorted ObjectStorageConfigs whose buckets hold an archive of
-// the server. The point is nil when the server writes no archive now. It
-// depends on state alone, so it does not move between two passes that change
-// nothing.
+// the neutral fields of the status: the start of the span that a restore can
+// reach without a break, and the sorted ObjectStorageConfigs whose buckets
+// hold an archive of the server. The point is nil when the server writes no
+// archive now. It depends on state alone, so it does not move between two
+// passes that change nothing.
 func NeutralArchive(state ProviderStatus) (*metav1.Time, []string) {
 	archive := state.Archive
 	if archive == nil {
@@ -395,37 +395,57 @@ func NeutralArchive(state ProviderStatus) (*metav1.Time, []string) {
 	return reachableFrom(archive), buckets
 }
 
-// reachableFrom returns the later of the first point that an archive of the
-// current location holds and the floor of the bucket. The current location is
-// the one of the open record, or of the boundary while no record is open. A
-// recovery reads only that location.
+// reachableFrom returns the later of the floor of the bucket and the start of
+// the span of records that ends in the current record with no gap. A recovery
+// reads only the current location, so a record at another location ends the
+// span, also when an older record at the current location lies before it. It
+// returns nil when there is no current record.
 func reachableFrom(archive *ArchiveState) *metav1.Time {
-	location := ""
-	for _, record := range archive.History {
-		if record.To == nil {
-			location = record.Location
-		}
-	}
-	if location == "" && archive.Boundary != nil {
-		location = archive.Boundary.Location
-	}
-	if location == "" {
+	current := currentRecord(archive)
+	if current < 0 {
 		return nil
 	}
 
-	var first *metav1.Time
-	for _, record := range archive.History {
-		if record.Location == location && (first == nil || record.From.Before(first)) {
-			first = record.From.DeepCopy()
-		}
+	history := archive.History
+	start := current
+	for start > 0 && reaches(history[start-1], history[start]) {
+		start--
 	}
-	if first == nil {
-		return nil
-	}
+	first := history[start].From.DeepCopy()
 
 	if floor := archive.ReachableFrom; floor != nil && floor.After(first.Time) {
 		return floor.DeepCopy()
 	}
 
 	return first
+}
+
+// currentRecord returns the index in the history of the open record, or of
+// the latest record at the location of the boundary while no record is open.
+// It returns -1 when there is neither.
+func currentRecord(archive *ArchiveState) int {
+	for i, record := range slices.Backward(archive.History) {
+		if record.To == nil {
+			return i
+		}
+	}
+
+	if archive.Boundary == nil {
+		return -1
+	}
+
+	for i, record := range slices.Backward(archive.History) {
+		if record.Location == archive.Boundary.Location {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// reaches reports whether earlier and later form one span that a recovery can
+// read. A recovery that replaces the cluster closes the record of the old
+// cluster where the new one starts, or after it, so an overlap is one span.
+func reaches(earlier, later ArchiveRecord) bool {
+	return earlier.Location == later.Location && (earlier.To == nil || !earlier.To.Before(&later.From))
 }

@@ -279,8 +279,11 @@ export interface DatabaseServerStatus {
     [k: string]: unknown;
   };
   /**
-   * ReachableFrom is the earliest point that a point-in-time restore of the
-   * server can reach, when the backups still hold it. A restore also cannot
+   * ReachableFrom is the start of the latest span in which a point-in-time
+   * restore of the server can reach points without a break. The span runs up
+   * to now, except after the backups move to another location, until the
+   * first base backup there completes. A restore can reach some older points
+   * too, but a gap lies between those and this span. A restore also cannot
    * reach a point older than spec.pitr.retentionDays. It is unset while no
    * backup can serve a restore.
    */

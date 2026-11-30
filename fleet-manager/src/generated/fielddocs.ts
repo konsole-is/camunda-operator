@@ -2821,7 +2821,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverstatus"
       },
       "status.reachableFrom": {
-        "description": "ReachableFrom is the earliest point that a point-in-time restore of the\nserver can reach, when the backups still hold it. A restore also cannot\nreach a point older than spec.pitr.retentionDays. It is unset while no\nbackup can serve a restore.",
+        "description": "ReachableFrom is the start of the latest span in which a point-in-time\nrestore of the server can reach points without a break. The span runs up\nto now, except after the backups move to another location, until the\nfirst base backup there completes. A restore can reach some older points\ntoo, but a gap lies between those and this span. A restore also cannot\nreach a point older than spec.pitr.retentionDays. It is unset while no\nbackup can serve a restore.",
         "anchor": "#databaseserverstatus"
       },
       "status.recovery": {
