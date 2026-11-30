@@ -46,14 +46,6 @@ func archiveRecord(to *metav1.Time) components.ArchiveRecord {
 	}
 }
 
-// legacyArchiveRecord is a record from before the location was recorded. It
-// carries the bucket contract that named it and nothing else.
-func legacyArchiveRecord(ref string, to *metav1.Time) components.ArchiveRecord {
-	return components.ArchiveRecord{
-		ServerName: "camunda", ObjectStorageRef: ref, From: archiveOpenedAt, To: to,
-	}
-}
-
 // archivingServerWith returns a server whose archive status holds history and
 // boundary.
 func archivingServerWith(
@@ -68,8 +60,7 @@ func archivingServerWith(
 }
 
 // A move is what closes an interval and opens the next one. The location
-// decides it, and a record from before the location was recorded is placed by
-// the bucket contract that named it, which is all such a record carries.
+// decides it.
 func TestArchiveMoved(t *testing.T) {
 	t.Parallel()
 
@@ -80,32 +71,27 @@ func TestArchiveMoved(t *testing.T) {
 		name     string
 		history  []components.ArchiveRecord
 		boundary *components.ArchiveBoundary
-		ref      string
 		location string
 		want     bool
 	}{
 		{
 			name:     "no archive written yet",
-			ref:      "bucket",
 			location: locationA,
 		},
 		{
 			name:     "the archive of the location the spec names is open",
 			history:  []components.ArchiveRecord{archiveRecord(nil)},
-			ref:      "bucket",
 			location: locationA,
 		},
 		{
 			name:     "the spec moved the archive, and the record is still open",
 			history:  []components.ArchiveRecord{archiveRecord(nil)},
-			ref:      "bucket",
 			location: locationB,
 			want:     true,
 		},
 		{
 			name:     "the archive was re-enabled elsewhere, with every record closed",
 			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
-			ref:      "bucket",
 			location: locationB,
 			want:     true,
 		},
@@ -113,14 +99,12 @@ func TestArchiveMoved(t *testing.T) {
 			name:     "the recorded move still names the location the spec does",
 			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
 			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
-			ref:      "bucket",
 			location: locationB,
 		},
 		{
 			name:     "the archive moved again before a record opened",
 			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
 			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
-			ref:      "bucket",
 			location: locationC,
 			want:     true,
 		},
@@ -128,35 +112,12 @@ func TestArchiveMoved(t *testing.T) {
 			name:     "the archive moved back before a record opened",
 			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
 			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
-			ref:      "bucket",
 			location: locationA,
 			want:     true,
 		},
 		{
 			name:    "the bucket does not resolve",
 			history: []components.ArchiveRecord{archiveRecord(nil)},
-			ref:     "bucket",
-		},
-		// The location says nothing about these two, so the contract that
-		// named the record is all there is to place it by.
-		{
-			name:     "a record from before the location was recorded, under its own contract",
-			history:  []components.ArchiveRecord{legacyArchiveRecord("bucket", nil)},
-			ref:      "bucket",
-			location: locationB,
-		},
-		{
-			name:     "a record from before the location was recorded, under another contract",
-			history:  []components.ArchiveRecord{legacyArchiveRecord("bucket-before", &closedAt)},
-			ref:      "bucket",
-			location: locationB,
-			want:     true,
-		},
-		{
-			name:     "a record with neither a location nor a contract",
-			history:  []components.ArchiveRecord{legacyArchiveRecord("", &closedAt)},
-			ref:      "bucket",
-			location: locationB,
 		},
 	}
 
@@ -166,7 +127,7 @@ func TestArchiveMoved(t *testing.T) {
 
 			server := archivingServerWith(tt.history, tt.boundary)
 
-			assert.Equal(t, tt.want, archiveMoved(server, tt.ref, tt.location))
+			assert.Equal(t, tt.want, archiveMoved(server, tt.location))
 		})
 	}
 }
@@ -528,40 +489,11 @@ func TestHeldArchive(t *testing.T) {
 				BaseBackupSchedule:  "0 0 2 * * *",
 			},
 		},
-		// A record written before the settings were recorded carries neither.
-		{
-			name: "falls back to the spec for the settings an older record lacks",
-			recorded: &components.RecoveryArchiveRef{
-				ServerName:       "camunda",
-				ObjectStorageRef: "backups",
-				Location:         locationA,
-			},
-			spec: &components.Archive{
-				ObjectStorageRef:    "other",
-				RetentionPeriodDays: 7,
-				BaseBackupSchedule:  "0 0 5 * * *",
-			},
-			want: components.Archive{
-				ObjectStorageRef:    "backups",
-				RetentionPeriodDays: 7,
-				BaseBackupSchedule:  "0 0 5 * * *",
-			},
-		},
-		{
-			name: "renders no retention when neither the older record nor the spec holds one",
-			recorded: &components.RecoveryArchiveRef{
-				ServerName:       "camunda",
-				ObjectStorageRef: "backups",
-				Location:         locationA,
-			},
-			spec: nil,
-			want: components.Archive{ObjectStorageRef: "backups"},
-		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := heldArchive(tt.recorded, tt.spec)
+			got := heldArchive(tt.recorded)
 
 			require.NotNil(t, got)
 			assert.Equal(t, tt.want, *got)
@@ -569,11 +501,8 @@ func TestHeldArchive(t *testing.T) {
 	}
 }
 
-// A rollback that a spec removed the archive under is held only while the
-// record can describe that archive. An older record that carries no retention
-// cannot: rendering it would put "0d" on the ObjectStore, which the CRD
-// refuses, and publish a retention that the contract refuses. The removal
-// applies instead, and the rollback is refused.
+// A rollback that a spec removed the archive under holds the archive until
+// the rollback is answered.
 func TestRecoveryHoldsSpecOnArchiveRemoval(t *testing.T) {
 	server := func(retentionDays int32) *components.Server {
 		return &components.Server{DatabaseServer: &v1.DatabaseServer{}, Recovery: &components.Recovery{
@@ -593,5 +522,4 @@ func TestRecoveryHoldsSpecOnArchiveRemoval(t *testing.T) {
 	assert.Equal(t, v1.ReasonInvalidReference, hold.Reason)
 	assert.Contains(t, hold.Message, "Put spec.pitr and spec.backupStorage back")
 
-	assert.Nil(t, recoveryHoldsSpec(server(0), values))
 }

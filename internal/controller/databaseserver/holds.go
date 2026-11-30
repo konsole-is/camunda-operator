@@ -62,12 +62,7 @@ func recoveryHoldsSpec(
 		return nil
 	}
 
-	// A record that carries no retention was written before the settings were
-	// recorded, and nothing else holds them. Holding the removal against it
-	// would render "0d" on the ObjectStore and publish a retention the
-	// contract refuses, so the removal applies and the rollback is refused
-	// instead. That takes nothing out of the bucket.
-	if values.Archive == nil && running.Archive.RetentionPeriodDays > 0 {
+	if values.Archive == nil {
 		return &conditions.PreCheckFailure{
 			Reason: v1.ReasonInvalidReference,
 			Message: fmt.Sprintf(
@@ -78,10 +73,6 @@ func recoveryHoldsSpec(
 				running.RequestedBy, running.Archive.ObjectStorageRef,
 			),
 		}
-	}
-
-	if values.Archive == nil {
-		return nil
 	}
 
 	if running.Archive.ObjectStorageRef != values.Archive.ObjectStorageRef {
@@ -98,7 +89,7 @@ func recoveryHoldsSpec(
 
 	// heldArchive is the rule: whatever it puts back is what the spec or the
 	// settings of the class moved.
-	if held := heldArchive(running.Archive, values.Archive); *held != *values.Archive {
+	if held := heldArchive(running.Archive); *held != *values.Archive {
 		return &conditions.PreCheckFailure{
 			Reason: v1.ReasonInvalidReference,
 			Message: fmt.Sprintf(
@@ -120,30 +111,12 @@ func recoveryHoldsSpec(
 // them comes from the record, so no edit of spec.pitr reaches the archive a
 // rollback reads. It is also what decides that the spec moved one of them, so
 // the block the server renders and the edit it reports never disagree.
-//
-// A record written before the settings were recorded carries neither of them,
-// and the spec fills what it still has. A removal is not held against such a
-// record at all: see recoveryHoldsSpec.
-func heldArchive(
-	recorded *components.RecoveryArchiveRef,
-	spec *components.Archive,
-) *components.Archive {
-	block := components.Archive{
+func heldArchive(recorded *components.RecoveryArchiveRef) *components.Archive {
+	return &components.Archive{
 		ObjectStorageRef:    recorded.ObjectStorageRef,
 		RetentionPeriodDays: recorded.RetentionPeriodDays,
 		BaseBackupSchedule:  recorded.BaseBackupSchedule,
 	}
-
-	if spec != nil {
-		if block.RetentionPeriodDays < 1 {
-			block.RetentionPeriodDays = spec.RetentionPeriodDays
-		}
-		if block.BaseBackupSchedule == "" {
-			block.BaseBackupSchedule = spec.BaseBackupSchedule
-		}
-	}
-
-	return &block
 }
 
 // instancesAreDown reports whether CloudNativePG has taken the instances of the

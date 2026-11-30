@@ -34,10 +34,10 @@ import (
 )
 
 // eventReasonStorageShrinkIgnored is the Warning event that the controller
-// records when a values volume size is below the size that is already there
-// and the applied cluster does not carry that request yet, except while the
-// server is held for suspension. It keeps the size that is there, because
-// PostgreSQL volumes cannot be reduced in place.
+// records when a volume size of the resolved values is below the size that is
+// already there and the applied cluster does not carry that request yet,
+// except while the server is held for suspension. It keeps the size that is
+// there, because PostgreSQL volumes cannot be reduced in place.
 const eventReasonStorageShrinkIgnored = "StorageShrinkIgnored"
 
 // eventReasonWALStorageKept is the Warning event that the controller records
@@ -176,18 +176,18 @@ func parsedSize(size string) *resource.Quantity {
 	return &quantity
 }
 
-// keepAppliedStorageSize raises each volume size of the values back to the
-// size that is already there, and keeps a write-ahead log volume that the
-// values no longer ask for.
+// keepAppliedStorageSize raises each volume size of the resolved values back
+// to the size that is already there, and keeps a write-ahead log volume that
+// the resolved values no longer ask for.
 //
 // It guards against the changes that admission cannot see: a volume that grew
 // outside the spec, and a walStorageSize that the settings of the class lower
 // or clear. CloudNativePG refuses a cluster whose storage is smaller than the
 // one it applied, so a size that reaches it stops the server from converging.
 //
-// It sets resolved.requested to the sizes that the values asked for. It
-// records a Warning event only for a request that the applied cluster does not
-// carry yet.
+// It sets resolved.requested to the sizes that the resolved values asked for.
+// It records a Warning event only for a request that the applied cluster does
+// not carry yet.
 func (r *DatabaseServerReconciler) keepAppliedStorageSize(
 	server *components.Server,
 	resolved *resolvedSpec,

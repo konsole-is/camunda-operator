@@ -78,8 +78,8 @@ type resolvedSpec struct {
 	// conditions alone: see preCheck.
 	holdForSuspension bool
 	// holdForRecovery says that the spec moved the contract, or moved or
-	// removed the archive, that the running recovery depends on. The values
-	// spec then keeps what the recovery recorded, and Ready reports why: see
+	// removed the archive, that the running recovery depends on. The resolved
+	// values then keep what the recovery recorded, and Ready reports why: see
 	// preCheck.
 	holdForRecovery *conditions.PreCheckFailure
 	// holdArchive says that the archive moved under a recovery that still
@@ -87,10 +87,11 @@ type resolvedSpec struct {
 	// ObjectStore keeps describing the archive the recovery asked for: see
 	// recoveryHoldsLocation.
 	holdArchive bool
-	// contractTaken says why the DatabaseServerConfig the values names is
-	// not this server's to publish, and it is empty when the name is free or
-	// the contract is the server's own. The contract component blocks the
-	// apply on it and ContractReady reports ContractTaken: see contractTaken.
+	// contractTaken says why the DatabaseServerConfig that the resolved values
+	// name is not this server's to publish, and it is empty when the name is
+	// free or the contract is the server's own. The contract component blocks
+	// the apply on it and ContractReady reports ContractTaken: see
+	// contractTaken.
 	contractTaken string
 	// archiveTaken says why the Barman Cloud ObjectStore of the name the
 	// server derives is not this server's to write, and it is empty when the
@@ -124,8 +125,8 @@ type resolvedSpec struct {
 	// component, it reports ArchiveFailing, and it marks the open archive
 	// record: see reportedArchiveOutage.
 	archiveOutage *components.ArchiveOutage
-	// requested is what the values asked for before keepAppliedStorageSize
-	// raised it to the volumes that are there.
+	// requested is what the resolved values asked for before
+	// keepAppliedStorageSize raised it to the volumes that are there.
 	requested components.RequestedStorage
 }
 
@@ -295,7 +296,7 @@ func (r *DatabaseServerReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 
 	// Before anything renders, and before the recovery below builds from the
-	// values. A refused major change is not a stop: the values keeps
+	// values. A refused major change is not a stop: the resolved values keep
 	// the major the data directory runs, everything below reconciles on it,
 	// and Ready reports the refusal further down.
 	refusedVersion, err := r.keepRunningVersion(ctx, server, &resolved.values)
@@ -316,8 +317,8 @@ func (r *DatabaseServerReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 
 	// Before the recovery below: the cluster a rollback builds carries the
-	// volume sizes of the values, and it must not come back smaller than
-	// the server it replaces.
+	// volume sizes of the resolved values, and it must not come back smaller
+	// than the server it replaces.
 	r.keepAppliedStorageSize(server, &resolved, volumes)
 
 	// Before the hold below: a suspended server refuses a recovery request,
@@ -340,8 +341,7 @@ func (r *DatabaseServerReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	// A held archive has moved nowhere. Nothing applies the location the spec
 	// resolves to now, so it is decided again on the reconcile after the hold
 	// lifts, against the location that is applied by then.
-	moved := !resolved.holdArchive &&
-		archiveMoved(server, archiveRef(resolved.values), resolved.archiveLocation)
+	moved := !resolved.holdArchive && archiveMoved(server, resolved.archiveLocation)
 
 	var archiveStart *metav1.Time
 	if !moved {

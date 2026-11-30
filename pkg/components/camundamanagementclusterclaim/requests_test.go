@@ -75,7 +75,7 @@ func TestWithDatabasesSetsTheParameterOnTheDatabaseSectionOnly(t *testing.T) {
 		{
 			Section:      databaseSection,
 			Registration: "management-database-server",
-			Parameters:   &apiextensionsv1.JSON{Raw: []byte(`{"preset":"small","databases":["x"]}`)},
+			Parameters:   &apiextensionsv1.JSON{Raw: []byte(`{"class":"cloudnative-pg","databases":["x"]}`)},
 		},
 		{
 			Section:      accessSection,
@@ -87,11 +87,11 @@ func TestWithDatabasesSetsTheParameterOnTheDatabaseSectionOnly(t *testing.T) {
 	got, err := WithDatabases(params, sections, []string{"identity"})
 
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"preset":"small","databases":["identity"]}`, string(got[0].Parameters.Raw))
+	assert.JSONEq(t, `{"class":"cloudnative-pg","databases":["identity"]}`, string(got[0].Parameters.Raw))
 	assert.Equal(t, `{"hostnamePattern":"a"}`, string(got[1].Parameters.Raw))
 	assert.JSONEq(
 		t,
-		`{"preset":"small","databases":["x"]}`,
+		`{"class":"cloudnative-pg","databases":["x"]}`,
 		string(params[0].Parameters.Raw),
 		"the input is not changed",
 	)

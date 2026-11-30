@@ -165,7 +165,7 @@ func CheckAllowed(in AllowedInput) error {
 		}
 	}
 
-	return checkStoragePresets(in)
+	return checkStorageChoices(in)
 }
 
 func checkRefs(in AllowedInput) error {
@@ -195,7 +195,7 @@ func checkRefs(in AllowedInput) error {
 	return nil
 }
 
-func checkStoragePresets(in AllowedInput) error {
+func checkStorageChoices(in AllowedInput) error {
 	if in.Environment == nil {
 		return nil
 	}

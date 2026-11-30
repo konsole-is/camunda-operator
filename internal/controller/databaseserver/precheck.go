@@ -120,7 +120,7 @@ func (r *DatabaseServerReconciler) preCheck(
 		resolved.holdForRecovery = hold
 		resolved.values.DatabaseServerConfig = running.Contract
 		if running.Archive != nil {
-			resolved.values.Archive = heldArchive(running.Archive, resolved.values.Archive)
+			resolved.values.Archive = heldArchive(running.Archive)
 		}
 	}
 
@@ -206,7 +206,7 @@ func (r *DatabaseServerReconciler) preCheck(
 	return resolved, nil
 }
 
-// resolveArchiveStorage resolves the archive bucket of the values into
+// resolveArchiveStorage resolves the archive bucket of the resolved values into
 // the contract and, for a contract with static credentials, the keys of its
 // Secret. The bucket is read from namespace, the namespace of the server. It
 // returns nil when the spec names no bucket, which means the server has no

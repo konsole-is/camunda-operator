@@ -271,16 +271,6 @@ func (r *DatabaseServerReconciler) serversMatching(
 	return requests
 }
 
-// archiveRef returns the bucket that values archive to, or the empty string
-// when they archive nowhere.
-func archiveRef(values components.Resolved) string {
-	if values.Archive == nil {
-		return ""
-	}
-
-	return values.Archive.ObjectStorageRef
-}
-
 // specArchiveRef returns the bucket that spec archives to, or the empty string
 // when it asks for no point-in-time recovery or names no bucket.
 func specArchiveRef(spec v1.DatabaseServerSpec) string {

@@ -35,8 +35,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
-// contractTaken says why the DatabaseServerConfig the values names is not
-// this server's to publish, and returns the empty string when it is: the
+// contractTaken says why the DatabaseServerConfig that the resolved values
+// name is not this server's to publish, and returns the empty string when it is: the
 // object does not exist, or this server controls it.
 //
 // A contract that exists and carries no controller is taken, the way a

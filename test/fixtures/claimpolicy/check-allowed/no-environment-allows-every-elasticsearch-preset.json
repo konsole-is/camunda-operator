@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "Without an Environment, every Elasticsearch and PostgreSQL preset passes",
+  "name": "Without an Environment, every Elasticsearch preset passes",
   "input": {
     "policy": {
       "sections": {

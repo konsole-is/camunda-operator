@@ -132,8 +132,9 @@ func pitrCapability(values Resolved, archiveTaken string) *v1.PITRCapability {
 	}
 }
 
-// ContractTakenMessage says that a DatabaseServerConfig of the name the values
-// spec asks for exists and is not this server's, and what to do about it.
+// ContractTakenMessage says that a DatabaseServerConfig of the name that the
+// resolved values ask for exists and is not this server's, and what to do
+// about it.
 // holder is the owner that controls it, and it is nil when nothing controls
 // it. The guard of the contract and the ContractReady condition of the server
 // both read it, so the reason a user acts on is written once.

@@ -119,18 +119,10 @@ func recoveryName(server string, n int) string {
 // given one ObjectStore, and that one describes location. The comparison is on
 // the location rather than on the name, because an ObjectStorageConfig can be
 // edited in place, and removed and created again, without its name changing.
-// A record that names no location was written before the field existed and is
-// taken as the current one.
-//
-// A record written before the location was recorded carries only the contract
-// that named it. It is the archive the server writes now when that contract is
-// the one it writes through, and it is unplaceable when it is not: the
-// contract has moved since, and nothing says where its objects went.
 //
 // The error wraps ErrNoArchiveHolds when no interval holds target, and
-// ErrArchiveInAnotherLocation when one holds it somewhere else, or somewhere
-// that cannot be placed. Both are refusals of the request rather than failures
-// of the recovery.
+// ErrArchiveInAnotherLocation when one holds it somewhere else. Both are
+// refusals of the request rather than failures of the recovery.
 func SelectArchive(
 	history []ArchiveRecord,
 	target time.Time,
@@ -144,20 +136,6 @@ func SelectArchive(
 			continue
 		}
 		if record.To == nil || target.Before(record.To.Time) {
-			if record.ObjectStorageRef == "" {
-				record.ObjectStorageRef = bucket
-			}
-			if record.Location == "" && record.ObjectStorageRef == bucket {
-				record.Location = location
-			}
-			if record.Location == "" {
-				return ArchiveRecord{}, fmt.Errorf(
-					"%w. It was written through ObjectStorageConfig %q, which the server no "+
-						"longer archives through, and its location was not recorded. Nothing "+
-						"says where those objects are",
-					ErrArchiveInAnotherLocation, record.ObjectStorageRef,
-				)
-			}
 			if record.Location != location {
 				return ArchiveRecord{}, fmt.Errorf(
 					"%w. It is at %q (ObjectStorageConfig %q), and the server archives to %q "+

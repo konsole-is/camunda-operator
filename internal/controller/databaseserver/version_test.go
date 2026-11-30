@@ -34,8 +34,8 @@ import (
 )
 
 // The name of the cluster is derived, so a cluster under it can hold the data
-// directory of somebody else. Reading the major off that one pins the values
-// spec to a version this server never ran, and Ready then reports a refused
+// directory of somebody else. Reading the major off that one pins the resolved
+// values to a version this server never ran, and Ready then reports a refused
 // version where the name being held is what the reader has to act on.
 func TestKeepRunningVersionReadsOnlyAClusterTheServerOwns(t *testing.T) {
 	t.Parallel()

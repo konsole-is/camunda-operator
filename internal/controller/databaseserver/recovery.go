@@ -142,8 +142,8 @@ func (r *DatabaseServerReconciler) reconcileRecovery(
 			TargetTime:  request.TargetTime,
 			Cluster:     components.RecoveryClusterName(server),
 			StartedAt:   new(metav1.Now()),
-			// recoverySource refuses a request the values has no archive
-			// for, so the block is here on every path that records one.
+			// recoverySource refuses a request when the resolved values have
+			// no archive, so the block is here on every path that records one.
 			Archive: recordedArchive(source, *resolved.values.Archive, resolved.archive),
 		}
 		r.EventRecorder.Eventf(
@@ -203,9 +203,9 @@ func cutOver(server *components.Server) bool {
 //
 // The record wins while a recovery is unanswered. A spec that is repointed at
 // another contract mid-recovery abandons the cluster that is building and
-// leaves whoever asked with no answer. preCheck keeps the values on this
-// contract in that case, and Ready reports why. The record always names a
-// contract this server published, so the ownership test never hides one.
+// leaves whoever asked with no answer. preCheck keeps the resolved values on
+// this contract in that case, and Ready reports why. The record always names
+// a contract this server published, so the ownership test never hides one.
 //
 // The read is cached: the contract is owned and watched, so every write to it
 // comes back here.
@@ -560,7 +560,7 @@ func recoverySource(
 	// The retention of a recovery that is already running is the one it
 	// recorded, for the same reason the archive is.
 	retention := values.Archive.RetentionPeriodDays
-	if pinned && recorded.Archive.RetentionPeriodDays > 0 {
+	if pinned {
 		retention = recorded.Archive.RetentionPeriodDays
 	}
 
@@ -605,9 +605,9 @@ func recoverySource(
 // still there: the record that is open has no end, and the bucket drops
 // everything older than the retention period.
 //
-// reachableFrom is status.provider.archive.reachableFrom, the floor that the prunes of
-// a shorter retention period left. It is nil for a server that archived before
-// that field existed, and the retention period alone bounds that one.
+// reachableFrom is status.provider.archive.reachableFrom, the floor that the
+// prunes of a shorter retention period left. It is nil while no floor is
+// recorded, and the retention period alone bounds the reach then.
 func outOfReach(
 	now, target time.Time,
 	retentionDays int32,

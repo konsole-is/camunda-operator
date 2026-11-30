@@ -27,7 +27,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -85,10 +84,6 @@ func (r *DatabaseServerReconciler) awaitArchivedTarget(
 	recovery := server.Recovery
 	now := time.Now()
 
-	// A record that an older operator wrote has no start.
-	if recovery.StartedAt == nil {
-		recovery.StartedAt = new(metav1.NewTime(now))
-	}
 	log := logf.FromContext(ctx).WithValues("cluster", recovery.Cluster, "targetTime", recovery.TargetTime)
 
 	if !now.Before(recovery.StartedAt.Add(r.archiveWait())) {

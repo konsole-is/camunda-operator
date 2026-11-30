@@ -31,45 +31,35 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 )
 
-// archiveMoved reports whether the archive the server writes now is not the
-// one it wrote before.
-//
-// The location decides it. A record written before the location was recorded
-// is placed by the bucket contract that named it, which is all such a record
-// carries: the same contract reads as the same archive, and another one as a
-// move. A server that has written no archive has not moved.
-func archiveMoved(server *components.Server, ref, location string) bool {
-	previousRef, previousLocation := previousArchive(server)
+// archiveMoved reports whether the archive the server writes now, at
+// location, is not the one it wrote before. The location decides it. A server
+// that has written no archive has not moved, and an empty location, of a
+// bucket that does not resolve, is no move either.
+func archiveMoved(server *components.Server, location string) bool {
+	previous := previousLocation(server)
 
-	switch {
-	case previousRef == "" && previousLocation == "":
-		return false
-	case previousLocation == "":
-		return ref != "" && previousRef != ref
-	default:
-		return location != "" && previousLocation != location
-	}
+	return previous != "" && location != "" && previous != location
 }
 
-// previousArchive returns the bucket contract and the location of the archive
-// the server wrote before this reconcile: the ones an unspent boundary marks,
-// the ones the open record names, or the ones of the last record it wrote.
-func previousArchive(server *components.Server) (ref, location string) {
+// previousLocation returns the location of the archive the server wrote
+// before this reconcile: the one an unspent boundary marks, the one the open
+// record names, or the one of the last record it wrote.
+func previousLocation(server *components.Server) string {
 	status := server.Archive
 	if status == nil {
-		return "", ""
+		return ""
 	}
 	if status.Boundary != nil {
-		return status.Boundary.ObjectStorageRef, status.Boundary.Location
+		return status.Boundary.Location
 	}
 	if open := openArchiveRecord(server); open != nil {
-		return open.ObjectStorageRef, open.Location
+		return open.Location
 	}
 	if last := len(status.History) - 1; last >= 0 {
-		return status.History[last].ObjectStorageRef, status.History[last].Location
+		return status.History[last].Location
 	}
 
-	return "", ""
+	return ""
 }
 
 // openArchiveRecord returns the archive the server writes now, or nil when it
@@ -311,9 +301,7 @@ func advanceArchiveFloor(server *components.Server, values components.Resolved, 
 // applies it.
 //
 // A recovery closes the record of the cluster it replaces itself, at the
-// moment the contract moves. What is left here is the record of an archive
-// that another cluster of this server wrote and never closed, which only an
-// operator of an older version can leave behind.
+// moment the contract moves.
 func reconcileArchiveHistory(
 	server *components.Server,
 	values components.Resolved,
@@ -330,21 +318,6 @@ func reconcileArchiveHistory(
 	}
 
 	open := openArchiveRecord(server)
-	if open != nil {
-		// A record from before these fields existed names neither the bucket
-		// nor the location. Nothing else can place it, so it takes what the
-		// server writes to now.
-		if open.ObjectStorageRef == "" {
-			open.ObjectStorageRef = values.Archive.ObjectStorageRef
-		}
-		// The location is adopted only into a record of the contract the
-		// server writes through now. A record of another contract moved since,
-		// and labelling it with the current location would call the archive it
-		// holds the one the server writes.
-		if open.Location == "" && open.ObjectStorageRef == values.Archive.ObjectStorageRef {
-			open.Location = location
-		}
-	}
 
 	if moved {
 		if !applied {
