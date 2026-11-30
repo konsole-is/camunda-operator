@@ -29,7 +29,7 @@ describe("PlatformList", () => {
   it("shows each config with its auth method, its user count, and its status", () => {
     render(<PlatformListLive initial={platformFixtures()} />);
 
-    expect(cellsOf(/oidc-prod/)).toEqual(["oidc-prod", "OIDC", "5", "Ready"]);
+    expect(cellsOf(/oidc-prod/)).toEqual(["oidc-prod", "OIDC", "4", "Ready"]);
     expect(cellsOf(/basic-lab/)).toEqual(["basic-lab", "Basic", "0", "Ready"]);
     expect(cellsOf(/broken/)[3]).toContain("MissingSecret");
   });
@@ -53,24 +53,24 @@ describe("PlatformList", () => {
   });
 
   it("shows a read error above the rows", () => {
-    failing.kind = "DatabaseServer";
+    failing.kind = "CamundaManagementClusterClaim";
     render(<PlatformListLive initial={platformFixtures()} />);
 
     expect(screen.getByRole("alert").textContent).toBe(
-      "Could not read DatabaseServer: DatabaseServer is forbidden",
+      "Could not read CamundaManagementClusterClaim: CamundaManagementClusterClaim is forbidden",
     );
     expect(screen.getByRole("row", { name: /oidc-prod/ })).toBeDefined();
   });
 
   it("shows no user count and names the kind while a kind that can use a config cannot be read", () => {
-    failing.kind = "DatabaseServer";
+    failing.kind = "CamundaManagementClusterClaim";
     render(<PlatformListLive initial={platformFixtures()} />);
 
     expect(cellsOf(/basic-lab/)[2]).toBe("Not known");
     expect(cellsOf(/oidc-prod/)[2]).toBe("Not known");
     expect(
       screen.getByText(
-        "The users are not known while the fleet manager cannot read DatabaseServer.",
+        "The users are not known while the fleet manager cannot read CamundaManagementClusterClaim.",
       ),
     ).toBeDefined();
   });

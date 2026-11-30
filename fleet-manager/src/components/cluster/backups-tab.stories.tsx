@@ -61,7 +61,6 @@ function input(over: Partial<BackupStorageInput>): BackupStorageInput {
     databaseConfigs: [],
     databaseServerConfigs: [],
     databaseServers: [],
-    databaseServerPresets: [],
     databases: [],
     schedules: [],
     now,

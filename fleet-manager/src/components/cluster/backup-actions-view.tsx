@@ -453,10 +453,7 @@ function ConfirmLines({
 
 function intervalText(interval: RestoreInterval): string {
   const to = interval.to ? secondText(interval.to) : "now";
-  const text = `${secondText(interval.from)} to ${to}`;
-  return interval.failing
-    ? `${text}. Uploads are failing after this point.`
-    : text;
+  return `${secondText(interval.from)} to ${to}`;
 }
 
 function DeleteAction({

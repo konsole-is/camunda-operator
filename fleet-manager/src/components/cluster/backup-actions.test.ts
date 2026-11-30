@@ -551,13 +551,13 @@ describe("restore rules", () => {
     const archive: RestoreInterval[] = [
       { from: ago(10), to: ago(8) },
       { from: ago(9), to: ago(6) },
-      { from: ago(5), to: ago(2), failing: true },
+      { from: ago(5), to: ago(2) },
       { from: ago(1) },
     ];
     expect(pointInTimeWindow(archive, "P7D", NOW)).toEqual({
       intervals: [
         { from: ago(7), to: ago(6) },
-        { from: ago(5), to: ago(2), failing: true },
+        { from: ago(5), to: ago(2) },
         { from: ago(1) },
       ],
     });
@@ -570,13 +570,9 @@ describe("restore rules", () => {
   });
 
   it("an interval that ends at now keeps its end, which no point reaches", () => {
-    const window = pointInTimeWindow(
-      [{ from: ago(1), to: NOW, failing: true }],
-      "P7D",
-      NOW,
-    );
+    const window = pointInTimeWindow([{ from: ago(1), to: NOW }], "P7D", NOW);
     expect(window).toEqual({
-      intervals: [{ from: ago(1), to: NOW, failing: true }],
+      intervals: [{ from: ago(1), to: NOW }],
     });
     const intervals = "intervals" in window ? window.intervals : [];
     expect(pointInTimeError(NOW, intervals, NOW)).toBe(

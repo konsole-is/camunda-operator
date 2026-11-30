@@ -23,8 +23,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ThreeKindsUsedAndUnused: Story = {
-  name: "Three kinds, used and unused",
+export const BothKindsUsedAndUnused: Story = {
+  name: "Both kinds, used and unused",
 };
 
 export const NoPreset: Story = {

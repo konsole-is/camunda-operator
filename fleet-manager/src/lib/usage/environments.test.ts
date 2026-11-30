@@ -85,6 +85,7 @@ const environments = [
     },
     releases: { allowed: ["8.9.1"] },
     platformConfigRef: "shared",
+    databaseServerClasses: ["cloudnative-pg"],
   }),
   env("lab", {}),
 ];
@@ -101,6 +102,11 @@ describe("allowedIn", () => {
       allowedIn(environments, "ElasticsearchClusterPreset", "small"),
     ).toEqual([]));
 
+  it("reads spec.databaseServerClasses for a database server class", () =>
+    expect(
+      allowedIn(environments, "DatabaseServerClass", "cloudnative-pg"),
+    ).toEqual(["production"]));
+
   it("reads releases.allowed for a release", () =>
     expect(allowedIn(environments, "CamundaRelease", "8.9.1")).toEqual([
       "production",
@@ -113,8 +119,8 @@ describe("allowedIn", () => {
   it("names none for an empty name", () =>
     expect(
       allowedIn(
-        [env("odd", { presets: { databaseServer: [""] } })],
-        "DatabaseServerPreset",
+        [env("odd", { databaseServerClasses: [""] })],
+        "DatabaseServerClass",
         "",
       ),
     ).toEqual([]));

@@ -7,7 +7,6 @@ import { PresetEditor } from "./preset-editor";
 const sources = presetFixtures();
 const medium = sources.clusterPresets[0];
 const es = sources.elasticsearchPresets[0];
-const pg = sources.databasePresets[1];
 
 const meta = {
   title: "setup/presets/PresetEditor",
@@ -44,15 +43,6 @@ export const ElasticsearchPreset: Story = {
     await expect(
       canvas.getByRole("list", { name: "Merge rules of Elasticsearch" }),
     ).toBeVisible();
-  },
-};
-
-export const PostgreSQLPreset: Story = {
-  name: "PostgreSQL preset",
-  args: {
-    kind: "DatabaseServerPreset",
-    draft: presetDraftOf(pg),
-    live: pg.spec.server,
   },
 };
 

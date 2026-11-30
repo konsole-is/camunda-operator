@@ -163,7 +163,7 @@ const data = {
   ],
   accessRequests: [],
   authConfigs: [],
-  databaseServerPresets: [],
+  databaseServerClasses: [],
   databaseConfigs: [],
   planes: { clusters: [], claims: [], namespaces: [], environments: [] },
   images: {

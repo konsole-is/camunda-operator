@@ -9,7 +9,7 @@ import type { PluginSection } from "@/generated/crds/pluginsection";
 import { accessPatterns, renderHosts } from "@/lib/claims/hosts";
 import { templateData } from "@/lib/claims/templates";
 import { renderJSON } from "@/lib/gotemplate";
-import type { OptionPick } from "@/lib/policy";
+import { type OptionPick, storageChoicesOf } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
 import { AllowedEditor } from "./allowed-editor";
 import { emptyPreviewText, previewClaims, previewSection } from "./preview";
@@ -17,7 +17,6 @@ import {
   type NamedValue,
   type OptionSettings,
   type ParameterSetting,
-  presetsOf,
   withParameterPolicy,
 } from "./settings";
 import type { EnvironmentSources } from "./sources";
@@ -27,9 +26,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 type Spec = Environment["spec"];
 
-const PRESET_WORDS = {
-  ElasticsearchClusterPreset: "Elasticsearch",
-  DatabaseServerPreset: "PostgreSQL",
+// The note of a parameter whose environment list allows no object.
+const NO_CHOICE = {
+  ElasticsearchClusterPreset:
+    "No Elasticsearch preset is allowed. A new claim that picks this option is refused until you check one under Presets.",
+  DatabaseServerClass:
+    "No database server class is allowed. A new claim that picks this option is refused until you check one under Database server classes.",
 } as const;
 
 const NEEDS_VALUE =
@@ -204,12 +206,12 @@ function ParameterSettingRow({
     environment.metadata.name ?? "",
     option.registration,
   );
-  const presetWords = setting.presetKind && PRESET_WORDS[setting.presetKind];
-  const presets = setting.presetKind ? presetsOf(spec, setting.presetKind) : [];
+  const choiceKind = setting.choiceKind;
+  const choices = choiceKind ? storageChoicesOf(spec, choiceKind) : [];
   // A value that the list no longer holds shows, with its error, so the
   // admin can see it and pick another.
   const retained =
-    typeof setting.value === "string" && !presets.includes(setting.value)
+    typeof setting.value === "string" && !choices.includes(setting.value)
       ? [{ name: setting.value, label: `${setting.value} (not allowed)` }]
       : [];
   const [generation, setGeneration] = useState(0);
@@ -249,10 +251,10 @@ function ParameterSettingRow({
             label: setting.label,
             claimEditable: true,
             ...(setting.schema && { schema: setting.schema }),
-            ...(presetWords && {
+            ...(choiceKind && {
               allowed: [
                 ...retained,
-                ...presets.map((name) => ({ name, label: name })),
+                ...choices.map((name) => ({ name, label: name })),
               ],
             }),
           }}
@@ -286,11 +288,8 @@ function ParameterSettingRow({
           Use the value of the registration
         </Button>
       )}
-      {presetWords && presets.length === 0 && (
-        <p className="text-xs text-warn">
-          No {presetWords} preset is allowed. A new claim that picks this option
-          is refused until you check one under Presets.
-        </p>
+      {choiceKind && choices.length === 0 && (
+        <p className="text-xs text-warn">{NO_CHOICE[choiceKind]}</p>
       )}
       {option.allowedBySection && setting.needsValue && (
         <p className="text-xs text-warn">

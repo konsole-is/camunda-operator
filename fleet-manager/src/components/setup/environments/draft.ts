@@ -48,9 +48,13 @@ export function draftOf(
  * It keeps sections and parameters as they are.
  */
 export function specOf(draft: EnvironmentDraft): Environment["spec"] {
-  const { presets, releases, namespaceCreation, ...rest } = structuredClone(
-    draft.spec,
-  );
+  const {
+    presets,
+    releases,
+    namespaceCreation,
+    databaseServerClasses,
+    ...rest
+  } = structuredClone(draft.spec);
   const spec: Environment["spec"] = {};
   for (const [key, value] of Object.entries(rest)) {
     if (value !== "" && value !== undefined)
@@ -59,9 +63,10 @@ export function specOf(draft: EnvironmentDraft): Environment["spec"] {
   const compactPresets = compact({
     camundaCluster: presets?.camundaCluster,
     elasticsearchCluster: presets?.elasticsearchCluster,
-    databaseServer: presets?.databaseServer,
   });
   if (compactPresets) spec.presets = compactPresets;
+  if (databaseServerClasses?.length)
+    spec.databaseServerClasses = databaseServerClasses;
   const compactReleases = compact({
     allowed: releases?.allowed,
     default: releases?.default,

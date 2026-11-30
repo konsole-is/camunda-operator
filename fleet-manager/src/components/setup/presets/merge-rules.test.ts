@@ -30,15 +30,6 @@ describe("cannotSet", () => {
         "version",
       ]),
     );
-    expect(new Set(cannotSet("DatabaseServerPreset"))).toEqual(
-      new Set([
-        "presetRef",
-        "releaseRef",
-        "databaseServerConfig",
-        "suspend",
-        "version",
-      ]),
-    );
   });
 });
 
@@ -175,12 +166,15 @@ describe("presetParts", () => {
 
   it("shows no field that a preset cannot set", () => {
     expect(
-      presetParts("DatabaseServerPreset", { suspend: true, presetRef: "x" }),
+      presetParts("ElasticsearchClusterPreset", {
+        suspend: true,
+        presetRef: "x",
+      }),
     ).toEqual([]);
   });
 
   it("has no part for an empty body", () => {
-    expect(presetParts("DatabaseServerPreset", undefined)).toEqual([]);
+    expect(presetParts("ElasticsearchClusterPreset", undefined)).toEqual([]);
     expect(presetParts("CamundaClusterPreset", {})).toEqual([]);
   });
 });

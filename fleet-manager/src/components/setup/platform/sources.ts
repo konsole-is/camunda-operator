@@ -8,8 +8,6 @@ import type { CamundaManagementCluster } from "@/generated/crds/camundamanagemen
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
-import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { Environment } from "@/generated/crds/environment";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh } from "@/lib/k8s/hooks";
@@ -31,9 +29,7 @@ export type PlatformSources = {
   namespaces: V1Namespace[];
   clusters: CamundaCluster[];
   planes: CamundaManagementCluster[];
-  databaseServers: DatabaseServer[];
   clusterPresets: CamundaClusterPreset[];
-  databasePresets: DatabaseServerPreset[];
   releases: CamundaRelease[];
   clusterClaims: CamundaClusterClaim[];
   planeClaims: CamundaManagementClusterClaim[];
@@ -61,9 +57,7 @@ export function usePlatformSources(
     namespaces: useLive("Namespace", initial.namespaces),
     clusters: useLive("CamundaCluster", initial.clusters),
     planes: useLive("CamundaManagementCluster", initial.planes),
-    databaseServers: useLive("DatabaseServer", initial.databaseServers),
     clusterPresets: useLive("CamundaClusterPreset", initial.clusterPresets),
-    databasePresets: useLive("DatabaseServerPreset", initial.databasePresets),
     releases: useLive("CamundaRelease", initial.releases),
     clusterClaims: useLive("CamundaClusterClaim", initial.clusterClaims),
     planeClaims: useLive("CamundaManagementClusterClaim", initial.planeClaims),
@@ -83,9 +77,7 @@ export function usePlatformSources(
     namespaces: results.namespaces.items,
     clusters: results.clusters.items,
     planes: results.planes.items,
-    databaseServers: results.databaseServers.items,
     clusterPresets: results.clusterPresets.items,
-    databasePresets: results.databasePresets.items,
     releases: results.releases.items,
     clusterClaims: results.clusterClaims.items,
     planeClaims: results.planeClaims.items,

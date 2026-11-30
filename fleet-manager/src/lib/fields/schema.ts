@@ -27,20 +27,15 @@ export const SCHEMA_ROOT_NAMES: Readonly<
   cluster: ["spec", "cluster"],
   optimize: ["spec", "attachments", "optimize"],
   elasticsearch: ["spec", "cluster"],
-  databaseServer: ["spec", "server"],
 };
 
 /**
  * schemaRootOf returns the root of the field schema that describes group:
- * the root of the same name for "optimize", "elasticsearch", and
- * "databaseServer", and "cluster" for every other group.
+ * the root of the same name for "optimize" and "elasticsearch", and
+ * "cluster" for every other group.
  */
 export function schemaRootOf(group: SchemaGroup): SchemaRoot {
-  return group === "optimize" ||
-    group === "elasticsearch" ||
-    group === "databaseServer"
-    ? group
-    : "cluster";
+  return group === "optimize" || group === "elasticsearch" ? group : "cluster";
 }
 
 /** fieldSchemaOf returns the schema of path under root, or undefined. It reads own properties only. */

@@ -5,16 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
 import type { CamundaClusterPresetSpec } from "@/generated/crds/camundaclusterpreset";
 import type { CamundaReleaseSpec } from "@/generated/crds/camundarelease";
-import type { DatabaseServerSpec } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPresetSpec } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchClusterSpec } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPresetSpec } from "@/generated/crds/elasticsearchclusterpreset";
-import {
-  mergeCluster,
-  mergeDatabaseServer,
-  mergeElasticsearch,
-  type Merged,
-} from "@/lib/merge";
+import { mergeCluster, mergeElasticsearch, type Merged } from "@/lib/merge";
 import {
   loadMergeFixtures,
   sourceProblems,
@@ -44,15 +37,17 @@ const validCase = {
 
 describe("loadMergeFixtures", () => {
   it("reads every case of the kind in file name order", async () => {
-    const dir = await fixtureDir("databaseserver", {
+    const dir = await fixtureDir("elasticsearchcluster", {
       "b.json": { ...validCase, name: "second" },
       "a.json": { ...validCase, name: "first" },
     });
 
-    const fixtures = loadMergeFixtures("databaseserver", dir);
+    const fixtures = loadMergeFixtures("elasticsearchcluster", dir);
 
     expect(fixtures.map((f) => f.name)).toEqual(["first", "second"]);
-    expect(fixtures[0].file).toBe(path.join(dir, "databaseserver", "a.json"));
+    expect(fixtures[0].file).toBe(
+      path.join(dir, "elasticsearchcluster", "a.json"),
+    );
   });
 
   it("refuses a schemaVersion that it does not know and names the file", async () => {
@@ -66,12 +61,12 @@ describe("loadMergeFixtures", () => {
   });
 
   it("refuses a release in a case of a storage kind", async () => {
-    const dir = await fixtureDir("databaseserver", {
+    const dir = await fixtureDir("elasticsearchcluster", {
       "release.json": { ...validCase, release: { version: "8.9.4" } },
     });
 
-    expect(() => loadMergeFixtures("databaseserver", dir)).toThrow(
-      /release\.json: a databaseserver case must not have a release/,
+    expect(() => loadMergeFixtures("elasticsearchcluster", dir)).toThrow(
+      /release\.json: a elasticsearchcluster case must not have a release/,
     );
   });
 
@@ -149,14 +144,6 @@ const runs: Array<[MergeKind, MergeRun]> = [
       mergeElasticsearch(
         f.preset as unknown as ElasticsearchClusterPresetSpec | undefined,
         f.spec as unknown as ElasticsearchClusterSpec,
-      ),
-  ],
-  [
-    "databaseserver",
-    (f) =>
-      mergeDatabaseServer(
-        f.preset as unknown as DatabaseServerPresetSpec | undefined,
-        f.spec as unknown as DatabaseServerSpec,
       ),
   ],
 ];

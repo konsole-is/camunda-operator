@@ -54,8 +54,6 @@ describe("PlatformPage", () => {
       "CamundaManagementClusterClaim",
       "CamundaPlatformConfig",
       "CamundaRelease",
-      "DatabaseServer",
-      "DatabaseServerPreset",
       "Environment",
       "Namespace",
     ]);

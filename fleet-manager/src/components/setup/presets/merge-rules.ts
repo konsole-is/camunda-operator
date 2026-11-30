@@ -3,7 +3,6 @@ import {
   authRules,
   child,
   clusterRules,
-  databaseServerRules,
   elasticsearchRules,
   type FieldPath,
   type Rule,
@@ -58,8 +57,6 @@ export function rulesOf(kind: PresetKind): Rules {
       return clusterRules;
     case "ElasticsearchClusterPreset":
       return elasticsearchRules;
-    case "DatabaseServerPreset":
-      return databaseServerRules;
   }
 }
 

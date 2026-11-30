@@ -23,9 +23,7 @@ const KINDS = [
   "Namespace",
   "CamundaCluster",
   "CamundaManagementCluster",
-  "DatabaseServer",
   "CamundaClusterPreset",
-  "DatabaseServerPreset",
   "CamundaRelease",
   "CamundaClusterClaim",
   "CamundaManagementClusterClaim",
@@ -40,9 +38,9 @@ describe("usePlatformSources", () => {
     );
     expect(result.current.stale).toEqual(KINDS);
 
-    watch.fresh = KINDS.filter((k) => k !== "DatabaseServerPreset");
+    watch.fresh = KINDS.filter((k) => k !== "CamundaClusterPreset");
     rerender();
-    expect(result.current.stale).toEqual(["DatabaseServerPreset"]);
+    expect(result.current.stale).toEqual(["CamundaClusterPreset"]);
   });
 
   it("gives the error of each failed watch with its kind", () => {

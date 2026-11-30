@@ -511,8 +511,7 @@ export type PointInTimeWindow =
 /**
  * pointInTimeWindow cuts archive, the window of the WAL archive, to the
  * retention window in which Zeebe keeps its backups (P7D when unset) and
- * to now. An interval keeps its failing mark while its end stays. It
- * gives unavailable for a retention window that is not days and time, for
+ * to now. It gives unavailable for a retention window that is not days and time, for
  * an empty archive, and when no interval is left.
  */
 export function pointInTimeWindow(
@@ -541,7 +540,6 @@ export function pointInTimeWindow(
     };
     if (interval.to !== undefined && to <= nowMs) {
       cut.to = interval.to;
-      if (interval.failing) cut.failing = true;
     }
     return [cut];
   });

@@ -94,15 +94,15 @@ describe("inheritingRows", () => {
 
   it("has no environment for a namespace without one", () => {
     const fixtures = presetFixtures();
-    fixtures.databaseServers = [
+    fixtures.elasticsearchClusters = [
       {
-        apiVersion: "core.camunda.io/v1",
-        kind: "DatabaseServer",
-        metadata: { namespace: "platform", name: "db" },
-        spec: { presetRef: "small", version: "17" },
-      } as Resource<"DatabaseServer">,
+        apiVersion: "providers.camunda.io/v1",
+        kind: "ElasticsearchCluster",
+        metadata: { namespace: "platform", name: "search" },
+        spec: { presetRef: "standard" },
+      } as Resource<"ElasticsearchCluster">,
     ];
-    const [row] = inheritingRows(fixtures.databasePresets[0], fixtures);
+    const [row] = inheritingRows(fixtures.elasticsearchPresets[0], fixtures);
     expect(row.environment).toBeUndefined();
     expect(row.ownFields).toEqual([]);
   });
@@ -131,7 +131,7 @@ describe("inheritingUnread", () => {
   it("names nothing when only other kinds are not read", () => {
     const errors = [{ kind: "CamundaCluster", message: "forbidden" }];
     expect(
-      inheritingUnread("DatabaseServerPreset", errors, ["Environment"]),
+      inheritingUnread("ElasticsearchClusterPreset", errors, ["Environment"]),
     ).toEqual([]);
   });
 });

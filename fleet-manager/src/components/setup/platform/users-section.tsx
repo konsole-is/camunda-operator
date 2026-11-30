@@ -43,15 +43,6 @@ export function UsersSection({
       items: users.planes.map((p) => ({ key: refOf(p), content: refOf(p) })),
     },
     {
-      title: "Database servers",
-      items: users.databaseServers.map(({ server, preset }) => ({
-        key: refOf(server),
-        content: preset
-          ? `${refOf(server)} from the preset ${preset}`
-          : refOf(server),
-      })),
-    },
-    {
       title: "Claims without a cluster or management plane yet",
       items: [...users.clusterClaims, ...users.planeClaims].map((c) => ({
         key: `${c.kind}/${refOf(c)}`,

@@ -17,6 +17,7 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import { controlledBy, requestPolicy } from "@/lib/claims/deletion";
 import { resourceFate, type ResourceRow } from "@/lib/claims/resources";
 import type { SectionComponent } from "@/lib/claims/sections";
+import { type ClassState, classState } from "@/lib/databaseservers/classes";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import type { Resource } from "@/lib/k8s/kinds";
 import {
@@ -129,7 +130,12 @@ export type RequestDetail = {
   usedBy: string[];
 };
 
-/** BuiltinStorage is the object that the request of built-in storage made. object is absent when it is not in the namespace. */
+/**
+ * BuiltinStorage is the object that the request of built-in storage made.
+ * object is absent when it is not in the namespace. serverClass is the
+ * DatabaseServerClass that a DatabaseServer names, absent when it does not
+ * exist.
+ */
 export type BuiltinStorage =
   | {
       kind: "ElasticsearchCluster";
@@ -140,6 +146,7 @@ export type BuiltinStorage =
       kind: "DatabaseServer";
       name: string;
       object?: Resource<"DatabaseServer">;
+      serverClass?: Resource<"DatabaseServerClass">;
     };
 
 // CONNECTING are the built-in options that connect contracts that exist
@@ -269,13 +276,14 @@ export function requestDetail(input: {
 /**
  * builtinStorageOf returns the ElasticsearchCluster or DatabaseServer that
  * the first such row of status.resources of request names, looked up in
- * the namespace of request. It returns undefined for a request without
- * such a row.
+ * the namespace of request, with the class of a DatabaseServer from
+ * classes. It returns undefined for a request without such a row.
  */
 export function builtinStorageOf(
   request: Resource<"PluginRequest">,
   elasticsearchClusters: readonly Resource<"ElasticsearchCluster">[],
   databaseServers: readonly Resource<"DatabaseServer">[],
+  classes: readonly Resource<"DatabaseServerClass">[],
 ): BuiltinStorage | undefined {
   const rows = itemsOf(
     request.status?.resources,
@@ -304,7 +312,14 @@ export function builtinStorageOf(
     return { kind: row.kind, name: row.name, ...(object && { object }) };
   }
   const object = named(databaseServers);
-  return { kind: "DatabaseServer", name: row.name, ...(object && { object }) };
+  const serverClass =
+    object && classes.find((c) => c.metadata?.name === object.spec.class);
+  return {
+    kind: "DatabaseServer",
+    name: row.name,
+    ...(object && { object }),
+    ...(serverClass && { serverClass }),
+  };
 }
 
 /** VolumeRow is one volume of built-in storage, with its capacity as text. */
@@ -312,15 +327,19 @@ export type VolumeRow = { name: string; capacity: string };
 
 /**
  * StorageFacts is what the status of built-in storage holds: a field that
- * the status does not hold is absent. The snapshot repository is set only
- * for an ElasticsearchCluster, and the archive and recovery only for a
- * DatabaseServer. errors name each value of the wrong type, and that value
- * is absent.
+ * the status does not hold is absent. The snapshot repository and the
+ * volumes are set only for an ElasticsearchCluster. The class, its state,
+ * the earliest restore point (status.reachableFrom), the fields that the
+ * class does not use (status.ignoredFields), and the recovery are set only
+ * for a DatabaseServer. errors name each value of the wrong type, and that
+ * value is absent.
  */
 export type StorageFacts = {
   version?: string;
   snapshotRepository?: string;
-  archive?: { reachableFrom?: string; boundary?: string };
+  serverClass?: { name: string; state: ClassState };
+  reachableFrom?: string;
+  ignoredFields?: string[];
   recovery?: { requestID?: string; targetTime?: string; startedAt?: string };
   volumes: (VolumeRow | Invalid)[];
   conditions: ConditionRow[];
@@ -353,28 +372,26 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
   if (storage.kind === "ElasticsearchCluster") {
     const repository = text(read, "snapshotRepository", "snapshot repository");
     if (repository !== undefined) facts.snapshotRepository = repository;
+    facts.volumes = itemsOf(read.volumes, isVolume, "Volume", "volumes").map(
+      (item) =>
+        isInvalid(item)
+          ? item
+          : { name: item.name, capacity: String(item.capacity) },
+    );
   } else {
-    if (isRecord(read.archive)) {
-      const reachableFrom = text(
-        read.archive,
-        "reachableFrom",
-        "archive start",
-      );
-      const boundary = read.archive.boundary;
-      const boundaryText =
-        isRecord(boundary) &&
-        typeof boundary.at === "string" &&
-        typeof boundary.location === "string"
-          ? `${boundary.at}, ${boundary.location}`
-          : undefined;
-      if (boundary !== undefined && boundaryText === undefined)
-        errors.push("The archive boundary is not valid.");
-      facts.archive = {
-        ...(reachableFrom !== undefined && { reachableFrom }),
-        ...(boundaryText !== undefined && { boundary: boundaryText }),
-      };
-    } else if (read.archive !== undefined) {
-      errors.push("The archive is not an object.");
+    const name = storage.object?.spec.class;
+    if (name)
+      facts.serverClass = { name, state: classState(storage.serverClass) };
+    const reachableFrom = text(read, "reachableFrom", "earliest restore point");
+    if (reachableFrom !== undefined) facts.reachableFrom = reachableFrom;
+    const ignored = read.ignoredFields;
+    if (
+      Array.isArray(ignored) &&
+      ignored.every((f): f is string => typeof f === "string")
+    ) {
+      if (ignored.length > 0) facts.ignoredFields = ignored;
+    } else if (ignored !== undefined) {
+      errors.push("The ignored fields are not a list of texts.");
     }
     if (read.recovery !== undefined && !isRecord(read.recovery))
       errors.push("The recovery is not an object.");
@@ -389,12 +406,6 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
       };
     }
   }
-  facts.volumes = itemsOf(read.volumes, isVolume, "Volume", "volumes").map(
-    (item) =>
-      isInvalid(item)
-        ? item
-        : { name: item.name, capacity: String(item.capacity) },
-  );
   const conditions = conditionsOf(read.conditions);
   if ("error" in conditions) errors.push(conditions.error);
   else facts.conditions = conditions.conditions;

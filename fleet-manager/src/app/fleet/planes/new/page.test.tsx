@@ -31,7 +31,7 @@ const data: Record<string, unknown[]> = {
   PluginRegistration: [],
   PluginRequest: [],
   ManagementAuthConfig: [],
-  DatabaseServerPreset: [],
+  DatabaseServerClass: [],
   DatabaseConfig: [],
 };
 
@@ -107,7 +107,7 @@ describe("NewPlanePage", () => {
       "CamundaPlatformConfig",
       "CamundaRelease",
       "DatabaseConfig",
-      "DatabaseServerPreset",
+      "DatabaseServerClass",
       "Environment",
       "ManagementAuthConfig",
       "Namespace",

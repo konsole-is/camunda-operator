@@ -17,12 +17,12 @@ import { presetFixtures } from "./fixtures";
 
 const sources = presetFixtures();
 const medium = sources.clusterPresets[0];
-const standardPg = sources.databasePresets[1];
+const standardEs = sources.elasticsearchPresets[0];
 
 describe("presetDraftOf", () => {
   it("holds the body and the description of the preset", () => {
-    expect(presetDraftOf(standardPg)).toEqual({
-      body: standardPg.spec.server,
+    expect(presetDraftOf(standardEs)).toEqual({
+      body: standardEs.spec.cluster,
       description: "",
     });
     expect(presetDraftOf(medium).description).toBe(
@@ -38,26 +38,27 @@ describe("presetDraftOf", () => {
 describe("presetUpdateChange", () => {
   it("applies the edited body and description with the precondition and no force", () => {
     const draft = {
-      body: { ...standardPg.spec.server, instances: 3 },
-      description: "  Two replicas for the plane  ",
+      body: { ...standardEs.spec.cluster, replicas: 5 },
+      description: "  Five nodes for search  ",
     };
-    expect(presetUpdateChange(standardPg, draft)).toEqual({
+    expect(presetUpdateChange(standardEs, draft)).toEqual({
       intent: "Change the preset standard",
       apply: [
         {
-          apiVersion: "core.camunda.io/v1",
-          kind: "DatabaseServerPreset",
+          apiVersion: "providers.camunda.io/v1",
+          kind: "ElasticsearchClusterPreset",
           metadata: {
             name: "standard",
             annotations: {
-              [DESCRIPTION_ANNOTATION]: "Two replicas for the plane",
+              [DESCRIPTION_ANNOTATION]: "Five nodes for search",
             },
           },
-          spec: { server: { ...standardPg.spec.server, instances: 3 } },
+          spec: { cluster: { ...standardEs.spec.cluster, replicas: 5 } },
         },
       ],
       preconditions: {
-        [refKey({ kind: "DatabaseServerPreset", name: "standard" })]: "14",
+        [refKey({ kind: "ElasticsearchClusterPreset", name: "standard" })]:
+          "12",
       },
     });
   });
@@ -128,12 +129,12 @@ describe("presetChangeCount", () => {
 });
 
 describe("presetUpdateChange over the empty values of another tool", () => {
-  // presetWith is the preset standard with a description and an instance
-  // count that kubectl set.
+  // presetWith is the preset standard with a description and a node count
+  // that kubectl set.
   const presetWith = (description: string) => ({
-    ...standardPg,
+    ...standardEs,
     metadata: {
-      ...standardPg.metadata,
+      ...standardEs.metadata,
       annotations: { [DESCRIPTION_ANNOTATION]: description },
       managedFields: [
         {
@@ -143,42 +144,44 @@ describe("presetUpdateChange over the empty values of another tool", () => {
             "f:metadata": {
               "f:annotations": { [`f:${DESCRIPTION_ANNOTATION}`]: {} },
             },
-            "f:spec": { "f:server": { "f:instances": {} } },
+            "f:spec": { "f:cluster": { "f:replicas": {} } },
           },
         },
       ],
     },
   });
-  const rows = (live: typeof standardPg, draft: PresetDraft) => {
+  const rows = (live: typeof standardEs, draft: PresetDraft) => {
     const change = presetUpdateChange(live, draft);
     const { changed, cleared } = foreignFields(
       live as unknown as KubeObject,
       change.apply[0],
-      change.keep?.[refKey({ kind: "DatabaseServerPreset", name: "standard" })],
+      change.keep?.[
+        refKey({ kind: "ElasticsearchClusterPreset", name: "standard" })
+      ],
     );
     return {
       changed: changed.map((f) => f.path),
       cleared: cleared.map((f) => f.path),
     };
   };
-  const moreInstances = (live: typeof standardPg): PresetDraft => {
+  const moreNodes = (live: typeof standardEs): PresetDraft => {
     const draft = presetDraftOf(live);
-    return { ...draft, body: { ...draft.body, instances: 3 } };
+    return { ...draft, body: { ...draft.body, replicas: 5 } };
   };
 
   it("shows only the changed field", () => {
     const live = presetWith("");
-    expect(rows(live, moreInstances(live))).toEqual({
-      changed: ["spec.server.instances"],
+    expect(rows(live, moreNodes(live))).toEqual({
+      changed: ["spec.cluster.replicas"],
       cleared: [],
     });
   });
 
   it("still shows a description that the edit cleared", () => {
     const live = presetWith("Two replicas");
-    expect(
-      rows(live, { ...moreInstances(live), description: "" }).cleared,
-    ).toEqual([`metadata.annotations.${DESCRIPTION_ANNOTATION}`]);
+    expect(rows(live, { ...moreNodes(live), description: "" }).cleared).toEqual(
+      [`metadata.annotations.${DESCRIPTION_ANNOTATION}`],
+    );
   });
 });
 
@@ -213,7 +216,6 @@ describe("createChange", () => {
       "cluster",
       { replicas: 1 },
     ],
-    ["DatabaseServerPreset", "core.camunda.io/v1", "server", { instances: 1 }],
   ] as const)(
     "creates a %s in %s with its body under spec.%s",
     (kind, apiVersion, field, body) => {
@@ -243,7 +245,7 @@ describe("createChange", () => {
   });
 
   it("writes the trimmed description as the annotation", () => {
-    const change = createChange("DatabaseServerPreset", "lab", {
+    const change = createChange("ElasticsearchClusterPreset", "lab", {
       body: {},
       description: "  For labs. ",
     });

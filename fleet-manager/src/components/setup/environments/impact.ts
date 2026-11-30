@@ -6,34 +6,31 @@ import {
   ENVIRONMENT_LABEL,
 } from "@/lib/labels";
 import {
-  BUILTIN_OPTIONS,
   byCodeUnit,
   decodeObject,
   type ClaimKind,
   equalJSON,
   nameOf,
-  own,
   parseVersion,
   type PluginSelection,
-  PRESET_LISTS,
   releaseAllowed,
   resolve,
   type ResolvedPolicy,
+  type StorageChoiceKind,
+  storageChoiceOf,
+  storageChoicesOf,
 } from "@/lib/policy";
 import { specOf, type EnvironmentDraft } from "./draft";
 import { labelledNamespaces } from "./rows";
 import type { EnvironmentSources } from "./sources";
-
-/** StoragePresetKind is the preset kind of the built-in Elasticsearch or PostgreSQL. */
-export type StoragePresetKind = keyof typeof PRESET_LISTS;
 
 /** ClaimRef names one claim of either kind. */
 export type ClaimRef = { kind: ClaimKind; namespace: string; name: string };
 
 /**
  * ReferenceWarning is a claim that an edit touches although it keeps its
- * recorded policy. removed: the edit no longer allows the release or the
- * preset of the claim. followsDefault: the claim names no release or no
+ * recorded policy. removed: the edit no longer allows the release, the
+ * preset, or the database server class of the claim. followsDefault: the claim names no release or no
  * platform config, so it moves to the new default, name. refused is set
  * when the new default release has a version below the running version of
  * the cluster that no approval allows, or more than one minor above it in
@@ -44,7 +41,7 @@ export type ClaimRef = { kind: ClaimKind; namespace: string; name: string };
 export type ReferenceWarning =
   | {
       claim: ClaimRef;
-      kind: "CamundaRelease" | "CamundaClusterPreset" | StoragePresetKind;
+      kind: "CamundaRelease" | "CamundaClusterPreset" | StorageChoiceKind;
       name: string;
       removed: true;
     }
@@ -150,7 +147,7 @@ export function environmentImpact(
       ...warningsOf(ref, claim, before, edited).map((w) =>
         refusedMove(w, claim, runningVersion(claim, before, s), s),
       ),
-      ...storagePresetWarnings(ref, claim, before, edited, s),
+      ...storageChoiceWarnings(ref, claim, before, edited, s),
     );
   }
   if (!live && s.environments.length === 0 && unread.length === 0) {
@@ -302,8 +299,8 @@ function warningsOf(
   return warnings;
 }
 
-// A live request keeps its preset.
-function storagePresetWarnings(
+// A live request keeps its preset or class.
+function storageChoiceWarnings(
   ref: ClaimRef,
   claim: Claim,
   live: Environment,
@@ -323,17 +320,23 @@ function storagePresetWarnings(
     registrations: s.registrations,
     selections,
   });
-  const presets = [
+  const parameterOf = (registration: string) =>
+    storageChoiceOf(registration)?.parameter ?? "";
+  const choices = [
     ...requests.map((r) => ({
       registration: r.spec.registration,
-      preset: decodeObject(r.spec.parameters)?.preset,
+      value: decodeObject(r.spec.parameters)?.[
+        parameterOf(r.spec.registration)
+      ],
     })),
     ...selections
       .map((selection, i) => ({
         selection,
-        preset:
+        value:
           "value" in resolved
-            ? resolved.value.requests?.[i]?.parameters?.preset
+            ? resolved.value.requests?.[i]?.parameters?.[
+                parameterOf(selection.registration)
+              ]
             : undefined,
       }))
       .filter(
@@ -344,23 +347,17 @@ function storagePresetWarnings(
               r.spec.registration === selection.registration,
           ),
       )
-      .map(({ selection, preset }) => ({
+      .map(({ selection, value }) => ({
         registration: selection.registration,
-        preset,
+        value,
       })),
   ];
-  return presets.flatMap(({ registration, preset }): ReferenceWarning[] => {
-    const kind = own(BUILTIN_OPTIONS, registration)?.lists.preset;
-    const name = nameOf(preset);
-    if (
-      (kind !== "ElasticsearchClusterPreset" &&
-        kind !== "DatabaseServerPreset") ||
-      name === undefined
-    )
-      return [];
-    const list = PRESET_LISTS[kind];
+  return choices.flatMap(({ registration, value }): ReferenceWarning[] => {
+    const kind = storageChoiceOf(registration)?.kind;
+    const name = nameOf(value);
+    if (kind === undefined || name === undefined) return [];
     const allows = (environment: Environment) =>
-      (environment.spec.presets?.[list] ?? []).includes(name);
+      storageChoicesOf(environment.spec, kind).includes(name);
     return allows(live) && !allows(edited)
       ? [{ claim: ref, kind, name, removed: true }]
       : [];
@@ -439,7 +436,7 @@ export function withoutKept(
         ? kept.releases?.allowed
         : w.kind === "CamundaClusterPreset"
           ? kept.presets?.camundaCluster
-          : kept.presets?.[PRESET_LISTS[w.kind]];
+          : storageChoicesOf(kept, w.kind);
     return (list ?? []).includes(w.name);
   };
   return { ...impact, warnings: impact.warnings.filter((w) => !still(w)) };

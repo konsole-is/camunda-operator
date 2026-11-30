@@ -256,7 +256,7 @@ describe("BackupsTab", () => {
     };
   }
 
-  it("shows a failing archive with the intervals of its window and the gaps between them", () => {
+  it("shows a failing archive with the one interval of its window", () => {
     render(
       <BackupsTab
         storage={pgStorage(
@@ -267,15 +267,7 @@ describe("BackupsTab", () => {
               label: "ArchiveFailing",
               message: "The upload of WAL failed",
             },
-            window: [
-              { from: "2026-09-18T12:00:00Z", to: "2026-09-20T15:20:40Z" },
-              { from: "2026-09-22T06:00:00Z", to: "2026-09-30T00:00:00Z" },
-              {
-                from: "2026-09-30T00:00:00Z",
-                to: "2026-10-18T10:00:00Z",
-                failing: true,
-              },
-            ],
+            window: [{ from: "2026-09-18T12:00:00Z" }],
           },
         )}
         backups={[]}
@@ -294,13 +286,7 @@ describe("BackupsTab", () => {
       within(storage)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "2026-09-18 12:00 UTC to 2026-09-20 15:20 UTC",
-      "No restore point in this gap",
-      "2026-09-22 06:00 UTC to 2026-09-30 00:00 UTC",
-      "2026-09-30 00:00 UTC to 2026-10-18 10:00 UTC" +
-        "Uploads are failing after this point",
-    ]);
+    ).toEqual(["2026-09-18 12:00 UTC to now"]);
   });
 
   it("shows an open interval as running to now", () => {

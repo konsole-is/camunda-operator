@@ -36,16 +36,12 @@ export function presetUsage(
 }
 
 /** PresetKind is a kind of preset. */
-export type PresetKind =
-  | "CamundaClusterPreset"
-  | "ElasticsearchClusterPreset"
-  | "DatabaseServerPreset";
+export type PresetKind = "CamundaClusterPreset" | "ElasticsearchClusterPreset";
 
 /** PresetUserKind is a kind of object that can name a preset, in the order that presetUsers sorts by. */
 export type PresetUserKind =
   | "CamundaCluster"
   | "ElasticsearchCluster"
-  | "DatabaseServer"
   | "CamundaClusterClaim"
   | "CamundaManagementClusterClaim"
   | "PluginRequest";
@@ -70,7 +66,6 @@ type Referring = Named & { spec: { presetRef?: string } };
 export type PresetUsageSources = {
   clusters: readonly Referring[];
   elasticsearchClusters: readonly Referring[];
-  databaseServers: readonly Referring[];
   clusterClaims: readonly (Selecting & Referring)[];
   planeClaims: readonly Selecting[];
   requests: readonly (Named & {
@@ -84,7 +79,6 @@ export type PresetUsageSources = {
 const USER_ORDER: readonly PresetUserKind[] = [
   "CamundaCluster",
   "ElasticsearchCluster",
-  "DatabaseServer",
   "CamundaClusterClaim",
   "CamundaManagementClusterClaim",
   "PluginRequest",
@@ -92,17 +86,14 @@ const USER_ORDER: readonly PresetUserKind[] = [
 
 /**
  * presetResources returns the resources of the kind that kind is the preset
- * of (CamundaCluster, ElasticsearchCluster, or DatabaseServer) whose
+ * of (CamundaCluster or ElasticsearchCluster) whose
  * spec.presetRef is name. They are sorted by namespace, then name, by code
  * unit. An empty name matches nothing.
  */
 export function presetResources(
   kind: PresetKind,
   name: string,
-  sources: Pick<
-    PresetUsageSources,
-    "clusters" | "elasticsearchClusters" | "databaseServers"
-  >,
+  sources: Pick<PresetUsageSources, "clusters" | "elasticsearchClusters">,
 ): PresetUser[] {
   if (name === "") return [];
   const [userKind, list] = resourcesOf(kind, sources);
@@ -199,18 +190,13 @@ function claimUse(
 
 function resourcesOf(
   kind: PresetKind,
-  sources: Pick<
-    PresetUsageSources,
-    "clusters" | "elasticsearchClusters" | "databaseServers"
-  >,
+  sources: Pick<PresetUsageSources, "clusters" | "elasticsearchClusters">,
 ): [PresetUserKind, readonly Referring[]] {
   switch (kind) {
     case "CamundaClusterPreset":
       return ["CamundaCluster", sources.clusters];
     case "ElasticsearchClusterPreset":
       return ["ElasticsearchCluster", sources.elasticsearchClusters];
-    case "DatabaseServerPreset":
-      return ["DatabaseServer", sources.databaseServers];
   }
 }
 

@@ -44,7 +44,7 @@ describe("platformRows", () => {
     ).toEqual([
       ["basic-lab", "basic", 0, "Healthy"],
       ["broken", "basic", 1, "MissingSecret"],
-      ["oidc-prod", "oidc", 5, "Healthy"],
+      ["oidc-prod", "oidc", 4, "Healthy"],
     ]);
   });
 
@@ -73,7 +73,7 @@ describe("platformRows", () => {
       stale: ["Namespace", "CamundaPlatformConfig"],
     });
 
-    expect(rows.map((r) => r.users)).toEqual([0, 1, 5]);
+    expect(rows.map((r) => r.users)).toEqual([0, 1, 4]);
   });
 });
 
@@ -81,7 +81,7 @@ describe("unreadMinorKinds", () => {
   const reads = {
     errors: [
       { kind: "CamundaRelease", message: "forbidden" },
-      { kind: "DatabaseServer", message: "forbidden" },
+      { kind: "CamundaClusterClaim", message: "forbidden" },
       { kind: "CamundaManagementCluster", message: "forbidden" },
     ],
     stale: ["CamundaRelease", "CamundaClusterPreset", "Environment"],
@@ -89,7 +89,6 @@ describe("unreadMinorKinds", () => {
   const noUsers = {
     clusters: [],
     planes: [],
-    databaseServers: [],
     clusterClaims: [],
     planeClaims: [],
     environments: [],
@@ -117,12 +116,12 @@ describe("unreadUserKinds", () => {
     expect(
       unreadUserKinds({
         errors: [
-          { kind: "DatabaseServer", message: "forbidden" },
+          { kind: "CamundaClusterClaim", message: "forbidden" },
           { kind: "CamundaRelease", message: "forbidden" },
         ],
-        stale: ["DatabaseServer", "Environment", "Namespace"],
+        stale: ["CamundaClusterClaim", "Environment", "Namespace"],
       }),
-    ).toEqual(["DatabaseServer", "Environment"]);
+    ).toEqual(["CamundaClusterClaim", "Environment"]);
   });
 });
 
@@ -173,15 +172,5 @@ describe("userMinors", () => {
     };
 
     expect(minorsOf(sources)).toEqual(["8.9", "8.10"]);
-  });
-
-  it("userMinors leaves database servers out", () => {
-    const sources = platformFixtures();
-    const users = usersOf("oidc-prod", sources);
-
-    expect(users.databaseServers).toHaveLength(1);
-    expect(userMinors({ ...users, clusters: [], planes: [] }, sources)).toEqual(
-      [],
-    );
   });
 });

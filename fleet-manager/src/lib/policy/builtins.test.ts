@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
+import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
@@ -85,17 +85,73 @@ function esPreset(
   };
 }
 
-function dbPreset(
+const SERVER_SCHEMA = {
+  type: "object",
+  required: ["class", "releaseRef"],
+  properties: {
+    class: { type: "string", title: "Class" },
+    releaseRef: { type: "string", title: "Release" },
+    overrides: {
+      type: "object",
+      title: "Overrides",
+      properties: {
+        size: { type: "object" },
+        instances: { type: "integer" },
+        storageSize: { type: "string" },
+        retentionDays: { type: "integer" },
+      },
+    },
+  },
+};
+
+function dbClass(
   name: string,
-  server: DatabaseServerPreset["spec"]["server"],
-): DatabaseServerPreset {
+  spec: Partial<DatabaseServerClass["spec"]> = {},
+  accepted?: "True" | "False",
+): DatabaseServerClass {
   return {
     apiVersion: "core.camunda.io/v1",
-    kind: "DatabaseServerPreset",
+    kind: "DatabaseServerClass",
     metadata: { name },
-    spec: { server },
+    spec: { controller: "camunda.io/cloudnative-pg", ...spec },
+    ...(accepted && {
+      status: {
+        conditions: [
+          {
+            type: "Accepted",
+            status: accepted,
+            reason: accepted === "True" ? "Accepted" : "InvalidParameters",
+            message: accepted === "True" ? "" : "The settings are missing",
+            lastTransitionTime: "2026-11-10T00:00:00Z",
+          },
+        ],
+      },
+    }),
   };
 }
+
+const SMALL_SIZE = {
+  name: "small",
+  description: "For development.",
+  size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+};
+const CLASSES = [
+  dbClass("cloudnative-pg", { sizes: [SMALL_SIZE] }, "True"),
+  dbClass("broken", {}, "False"),
+  dbClass("unserved", { controller: "example.com/nobody" }),
+];
+
+const pgEnvironment = (classes?: string[]) =>
+  environment({
+    sections: { "secondary-storage": { allowed: ["database-server"] } },
+    parameters: {
+      "database-server": {
+        class: { claimEditable: true },
+        overrides: { claimEditable: true },
+      },
+    },
+    ...(classes && { databaseServerClasses: classes }),
+  });
 
 function storageConfig(name: string, namespace: string): SearchConfig {
   return {
@@ -245,35 +301,109 @@ describe("builtinOption", () => {
     ]);
   });
 
-  it("gives the facts of a PostgreSQL preset", () => {
-    const pg = builtin("database-server", { claimEditable: ["preset"] });
+  describe("of a built-in database server", () => {
+    const pg = builtin("database-server", {
+      parameters: SERVER_SCHEMA,
+      claimEditable: ["class", "overrides"],
+    });
+    const optionIn = (env: Environment | undefined) =>
+      builtinOption(optionOf(pg, env), [pg], {
+        environment: env,
+        objects: { DatabaseServerClass: CLASSES },
+      });
 
-    const option = builtinOption(optionOf(pg, undefined), [pg], {
-      environment: undefined,
-      objects: {
-        DatabaseServerPreset: [
-          dbPreset("pg", {
-            instances: 2,
-            resources: { requests: { cpu: "500m", memory: "1Gi" } },
-            storageSize: "10Gi",
-          }),
+    it("offers the classes that the Environment lists, in its order, each with its controller and its state", () => {
+      expect(
+        optionIn(
+          pgEnvironment(["unserved", "gone", "cloudnative-pg", "broken"]),
+        ).choices,
+      ).toEqual({
+        parameter: "class",
+        items: [
+          {
+            name: "unserved",
+            specs: [
+              { label: "Controller", value: "example.com/nobody" },
+              { label: "State", value: "No controller accepted the class" },
+            ],
+          },
+          {
+            name: "cloudnative-pg",
+            specs: [
+              { label: "Controller", value: "camunda.io/cloudnative-pg" },
+              { label: "State", value: "Accepted" },
+            ],
+          },
+          {
+            name: "broken",
+            specs: [
+              { label: "Controller", value: "camunda.io/cloudnative-pg" },
+              { label: "State", value: "The settings are missing" },
+            ],
+          },
         ],
-      },
+      });
     });
 
-    expect(option.choices).toEqual({
-      parameter: "preset",
-      items: [
-        {
-          name: "pg",
-          specs: [
-            { label: "Instances", value: "2" },
-            { label: "CPU", value: "500m" },
-            { label: "Memory", value: "1Gi" },
-            { label: "Storage", value: "10Gi" },
-          ],
+    it("offers every class by name without an Environment", () => {
+      expect(optionIn(undefined).choices?.items.map((i) => i.name)).toEqual([
+        "broken",
+        "cloudnative-pg",
+        "unserved",
+      ]);
+    });
+
+    it.each([
+      ["lists no class", []],
+      ["has no class list", undefined],
+      ["names only unknown classes", ["x"]],
+    ])("disables the option when the Environment %s", (_, classes) => {
+      expect(optionIn(pgEnvironment(classes)).disabledReason).toBe(
+        "No DatabaseServerClass is offered",
+      );
+    });
+
+    it("gives the overrides the size offers of each class, and retention", () => {
+      expect(optionIn(undefined).serverSize).toEqual({
+        parameter: "overrides",
+        classParameter: "class",
+        retention: true,
+        offers: { "cloudnative-pg": [SMALL_SIZE], broken: [], unserved: [] },
+      });
+    });
+
+    it("gives no retention to an overrides schema without retentionDays", () => {
+      const plane = builtin("management-database-server", {
+        parameters: {
+          type: "object",
+          properties: {
+            class: { type: "string" },
+            overrides: {
+              type: "object",
+              properties: { storageSize: { type: "string" } },
+            },
+          },
         },
-      ],
+        claimEditable: ["class", "overrides"],
+      });
+      const option = builtinOption(optionOf(plane, undefined), [plane], {
+        environment: undefined,
+        objects: { DatabaseServerClass: CLASSES },
+      });
+      expect(option.serverSize?.retention).toBe(false);
+    });
+
+    it("gives no size values while the overrides are locked", () => {
+      const locked = builtin("database-server", {
+        parameters: SERVER_SCHEMA,
+        claimEditable: ["class"],
+      });
+      expect(
+        builtinOption(optionOf(locked, undefined), [locked], {
+          environment: undefined,
+          objects: { DatabaseServerClass: CLASSES },
+        }).serverSize,
+      ).toBeUndefined();
     });
   });
 
@@ -439,7 +569,7 @@ describe("builtinOption", () => {
       parameters: {
         type: "object",
         properties: {
-          preset: { type: "string" },
+          class: { type: "string" },
           version: { type: "string" },
           databases: { type: "array" },
         },
@@ -452,7 +582,7 @@ describe("builtinOption", () => {
       ctx(undefined),
     );
 
-    expect(option.parameters.map((r) => r.name)).toEqual(["preset", "version"]);
+    expect(option.parameters.map((r) => r.name)).toEqual(["class", "version"]);
   });
 });
 
@@ -462,12 +592,6 @@ describe("bucketNote", () => {
     ElasticsearchClusterPreset: [
       esPreset("with-snapshots", { snapshotStorageRef: "preset-bucket" }),
       esPreset("no-snapshots", { replicas: 1 }),
-    ],
-    DatabaseServerPreset: [
-      dbPreset("with-archive", {
-        archive: { objectStorageRef: "preset-bucket", retentionPeriodDays: 7 },
-      }),
-      dbPreset("no-archive", { instances: 1 }),
     ],
   };
   const locked = (registration: string, preset: string): BuiltinContext => ({
@@ -494,15 +618,16 @@ describe("bucketNote", () => {
   );
 
   it.each([
-    ["with-archive", BUCKET, "Archive: From Backup storage"],
-    ["no-archive", BUCKET, "Archive: No archive"],
-    ["with-archive", [], "Archive: From the preset"],
-    ["no-archive", [], "Archive: No archive"],
+    [BUCKET, "Archive: From Backup storage"],
+    [[], "Archive: No archive"],
   ])(
-    "says the archive bucket of PostgreSQL with preset %s and backup storage %j",
-    (preset, selections, note) => {
+    "says the archive bucket of PostgreSQL with backup storage %j",
+    (selections, note) => {
       expect(
-        bucketNote(pg, selections, SECTIONS, locked("database-server", preset)),
+        bucketNote(pg, selections, SECTIONS, {
+          environment: undefined,
+          objects,
+        }),
       ).toBe(note);
     },
   );
@@ -513,25 +638,15 @@ describe("bucketNote", () => {
     ).toBe("Snapshots: From Backup storage");
   });
 
-  it.each([
-    ["Elasticsearch without backup storage", es, []],
-    ["PostgreSQL without backup storage", pg, []],
-    ["PostgreSQL with backup storage", pg, BUCKET],
-  ])(
-    "gives no line for %s while the preset is not known",
-    (_, registration, selections) => {
-      expect(
-        bucketNote(registration, selections, SECTIONS, {
-          environment: undefined,
-          objects,
-        }),
-      ).toBeUndefined();
-    },
-  );
+  it("gives no line for Elasticsearch without backup storage while the preset is not known", () => {
+    expect(
+      bucketNote(es, [], SECTIONS, { environment: undefined, objects }),
+    ).toBeUndefined();
+  });
 
   it("gives no line for a preset that does not exist", () => {
     expect(
-      bucketNote(pg, [], SECTIONS, locked("database-server", "gone")),
+      bucketNote(es, [], SECTIONS, locked("elasticsearch", "gone")),
     ).toBeUndefined();
   });
 
@@ -539,8 +654,8 @@ describe("bucketNote", () => {
     const context = {
       environment: environment({
         parameters: {
-          "database-server": {
-            preset: { claimEditable: true, value: "no-archive" },
+          elasticsearch: {
+            preset: { claimEditable: true, value: "no-snapshots" },
           },
         },
       }),
@@ -548,30 +663,30 @@ describe("bucketNote", () => {
     };
     const picked = {
       section: "secondary-storage",
-      registration: "database-server",
-      parameters: { preset: "with-archive" },
+      registration: "elasticsearch",
+      parameters: { preset: "with-snapshots" },
     };
 
-    expect(bucketNote(pg, [picked], SECTIONS, context)).toBe(
-      "Archive: From the preset",
+    expect(bucketNote(es, [picked], SECTIONS, context)).toBe(
+      "Snapshots: From the preset",
     );
   });
 
   it("ignores the pick of a locked preset", () => {
     const picked = {
       section: "secondary-storage",
-      registration: "database-server",
-      parameters: { preset: "with-archive" },
+      registration: "elasticsearch",
+      parameters: { preset: "with-snapshots" },
     };
 
     expect(
       bucketNote(
-        pg,
+        es,
         [picked],
         SECTIONS,
-        locked("database-server", "no-archive"),
+        locked("elasticsearch", "no-snapshots"),
       ),
-    ).toBe("Archive: No archive");
+    ).toBe("Snapshots: No snapshots");
   });
 
   it("gives nothing for a registration without a bucket entry", () => {

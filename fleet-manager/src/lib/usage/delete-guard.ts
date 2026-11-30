@@ -44,15 +44,6 @@ export const PRESET_DELETE_KINDS: Record<PresetKind, readonly KindName[]> = {
     "CamundaManagementClusterClaim",
     "PluginRequest",
   ],
-  DatabaseServerPreset: [
-    "Environment",
-    "Namespace",
-    "PluginRegistration",
-    "DatabaseServer",
-    "CamundaClusterClaim",
-    "CamundaManagementClusterClaim",
-    "PluginRequest",
-  ],
 };
 
 /**
@@ -168,8 +159,6 @@ export function releaseDeleteBlock(
 export const PLATFORM_USER_KINDS: readonly KindName[] = [
   "CamundaCluster",
   "CamundaManagementCluster",
-  "DatabaseServer",
-  "DatabaseServerPreset",
   "CamundaClusterClaim",
   "CamundaManagementClusterClaim",
   "Environment",
@@ -177,7 +166,7 @@ export const PLATFORM_USER_KINDS: readonly KindName[] = [
 
 /** PLATFORM_IN_USE_TEXT says why the delete of a platform config that something uses is not possible. */
 export const PLATFORM_IN_USE_TEXT =
-  "Delete is possible when no cluster, management plane, database server, claim, or environment uses this config.";
+  "Delete is possible when no cluster, management plane, claim, or environment uses this config.";
 
 /**
  * platformDeleteBlock returns why the CamundaPlatformConfig name cannot be
@@ -201,7 +190,6 @@ export function platformDeleteBlock(
   const users = [
     ...found.clusters.map((c) => `CamundaCluster ${ref(c)}`),
     ...found.planes.map((p) => `CamundaManagementCluster ${ref(p)}`),
-    ...found.databaseServers.map((d) => `DatabaseServer ${ref(d.server)}`),
     ...found.clusterClaims.map((c) => `CamundaClusterClaim ${ref(c)}`),
     ...found.planeClaims.map((c) => `CamundaManagementClusterClaim ${ref(c)}`),
     ...found.environments.map((e) => `Environment ${e}`),

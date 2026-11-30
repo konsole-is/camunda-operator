@@ -165,29 +165,13 @@ function RestoreWindow({ window }: { window: RestoreInterval[] }) {
   if (window.length === 0) return <>No restore point yet</>;
   return (
     <ul className="flex flex-col gap-0.5">
-      {window.map((interval, i) => (
-        <Fragment key={interval.from}>
-          {i > 0 && !adjoins(window[i - 1], interval) && (
-            <li className="text-xs text-muted">No restore point in this gap</li>
-          )}
-          <li>
-            {dateTime(interval.from)} to{" "}
-            {interval.to ? dateTime(interval.to) : "now"}
-            {interval.failing && (
-              <span className="block text-xs text-warn">
-                Uploads are failing after this point
-              </span>
-            )}
-          </li>
-        </Fragment>
+      {window.map((interval) => (
+        <li key={interval.from}>
+          {dateTime(interval.from)} to{" "}
+          {interval.to ? dateTime(interval.to) : "now"}
+        </li>
       ))}
     </ul>
-  );
-}
-
-function adjoins(before: RestoreInterval, after: RestoreInterval): boolean {
-  return (
-    before.to !== undefined && Date.parse(before.to) === Date.parse(after.from)
   );
 }
 

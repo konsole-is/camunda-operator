@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
 import { BACKUP_SCHEDULE_LABEL } from "@/lib/labels";
@@ -8,7 +7,6 @@ import {
   type RestoreObject,
   backupRowsOf,
   newestBackupRowOf,
-  archiveLocation,
   backupStorageOf,
   bucketLocation,
   duration,
@@ -421,7 +419,6 @@ function input(
     databaseConfigs: [],
     databaseServerConfigs: [],
     databaseServers: [],
-    databaseServerPresets: [],
     databases: [],
     schedules: [],
     now,
@@ -521,26 +518,16 @@ function rdbmsChain(
               "DatabaseServer",
               "orders-pg",
               over.server ?? {
+                class: "cloudnative-pg",
                 databaseServerConfig: "orders-pg",
-                archive: { objectStorageRef: "wal", retentionPeriodDays: 30 },
+                pitr: { retentionDays: 30 },
+                backupStorage: { objectStorageRef: "wal" },
               },
               over.serverStatus ?? {
                 conditions: [
                   { type: "ArchiveReady", status: "True", reason: "Archiving" },
                 ],
-                archive: {
-                  history: [
-                    {
-                      serverName: "orders-pg",
-                      from: "2026-09-01T00:00:00Z",
-                      to: "2026-09-20T15:20:40Z",
-                    },
-                    {
-                      serverName: "orders-pg-r2",
-                      from: "2026-09-22T06:00:00Z",
-                    },
-                  ],
-                },
+                reachableFrom: "2026-09-01T00:00:00Z",
               },
               { uid: "uid-orders-pg" },
             ),
@@ -548,11 +535,9 @@ function rdbmsChain(
   });
 }
 
-// The retention period of 30 days cuts the closed record at 2026-09-18 12:00.
-const chainWindow = [
-  { from: "2026-09-18T12:00:00.000Z", to: "2026-09-20T15:20:40Z" },
-  { from: "2026-09-22T06:00:00Z" },
-];
+// The retention period of 30 days starts the window at 2026-09-18 12:00,
+// after reachableFrom.
+const chainWindow = [{ from: "2026-09-18T12:00:00.000Z" }];
 
 const publisher = {
   apiVersion: "core.camunda.io/v1",
@@ -660,154 +645,103 @@ describe("backupStorageOf", () => {
     });
   });
 
-  it("starts the window at the open record when it is later than reachableFrom", () => {
+  it("starts the window at status.reachableFrom when it is later than the retention cutoff", () => {
     const storage = backupStorageOf(
       rdbmsChain({
         serverStatus: {
-          archive: {
-            history: [
-              { serverName: "orders-pg", from: "2026-10-01T00:00:00Z" },
-            ],
-            reachableFrom: "2026-09-25T09:58:00Z",
-          },
+          conditions: [{ type: "ArchiveReady", status: "True" }],
+          reachableFrom: "2026-10-01T08:00:00Z",
         },
       }),
     );
     expect(
       storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([{ from: "2026-10-01T00:00:00Z" }]);
+    ).toEqual([{ from: "2026-10-01T08:00:00Z" }]);
   });
 
-  it("ends the window at unverifiedFrom while uploads fail", () => {
+  it("has no restore point without status.reachableFrom", () => {
     const storage = backupStorageOf(
       rdbmsChain({
         serverStatus: {
-          conditions: [
-            {
-              type: "ArchiveReady",
-              status: "False",
-              reason: "ArchiveFailing",
-              message: "The upload of WAL failed",
+          conditions: [{ type: "ArchiveReady", status: "True" }],
+        },
+      }),
+    );
+    expect(
+      storage.kind === "rdbms" && storage.database?.archive?.window,
+    ).toEqual([]);
+  });
+
+  it("reads no key of status.provider", () => {
+    const storage = backupStorageOf(
+      rdbmsChain({
+        serverStatus: {
+          provider: {
+            archive: {
+              reachableFrom: "2026-09-01T00:00:00Z",
+              history: [
+                { serverName: "orders-pg", from: "2026-09-01T00:00:00Z" },
+              ],
             },
-          ],
-          archive: {
-            history: [
-              {
-                serverName: "orders-pg",
-                from: "2026-09-20T15:20:40Z",
-                unverifiedFrom: "2026-10-18T10:00:00Z",
-              },
-            ],
-            reachableFrom: "2026-09-25T09:58:00Z",
-          },
-        },
-      }),
-    );
-    expect(storage.kind === "rdbms" && storage.database?.archive).toMatchObject(
-      {
-        state: {
-          tone: "bad",
-          label: "ArchiveFailing",
-          message: "The upload of WAL failed",
-        },
-        window: [
-          {
-            from: "2026-09-25T09:58:00Z",
-            to: "2026-10-18T10:00:00Z",
-            failing: true,
-          },
-        ],
-      },
-    );
-  });
-
-  it("offers a closed record inside the retention period", () => {
-    const storage = backupStorageOf(
-      rdbmsChain({
-        serverStatus: {
-          archive: {
-            history: [
-              {
-                serverName: "orders-pg",
-                from: "2026-09-01T00:00:00Z",
-                to: "2026-09-20T00:00:00Z",
-              },
-            ],
           },
         },
       }),
     );
     expect(
       storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([
-      { from: "2026-09-18T12:00:00.000Z", to: "2026-09-20T00:00:00Z" },
-    ]);
+    ).toEqual([]);
   });
 
-  it("starts the window at the retention cutoff when the open record is older", () => {
+  it("a server without a status is Waiting and has no restore point", () => {
+    const storage = backupStorageOf(rdbmsChain({ serverStatus: {} }));
+    expect(storage.kind === "rdbms" && storage.database?.archive).toEqual({
+      server: "orders-pg",
+      state: { tone: "warn", label: "Waiting" },
+      bucket: { name: "wal", location: "gs://acme-wal" },
+      window: [],
+    });
+  });
+
+  it("a server without spec.pitr shows the archive as Off and no window", () => {
     const storage = backupStorageOf(
       rdbmsChain({
         server: {
+          class: "cloudnative-pg",
           databaseServerConfig: "orders-pg",
-          archive: { objectStorageRef: "wal", retentionPeriodDays: 7 },
+          backupStorage: { objectStorageRef: "wal" },
         },
-        serverStatus: {
-          archive: {
-            history: [
-              { serverName: "orders-pg", from: "2026-01-01T00:00:00Z" },
-            ],
-          },
-        },
-      }),
-    );
-    expect(
-      storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([{ from: "2026-10-11T12:00:00.000Z" }]);
-  });
-
-  it("takes the archive of the DatabaseServerPreset when the server sets none", () => {
-    const data = rdbmsChain({
-      server: { databaseServerConfig: "orders-pg", presetRef: "pg" },
-    });
-    data.databaseServerPresets = [
-      {
-        kind: "DatabaseServerPreset",
-        metadata: { name: "pg" },
-        spec: {
-          server: {
-            archive: { objectStorageRef: "wal", retentionPeriodDays: 30 },
-          },
-        },
-      } as unknown as Resource<"DatabaseServerPreset">,
-    ];
-    const storage = backupStorageOf(data);
-    expect(storage.kind === "rdbms" && storage.database?.archive).toMatchObject(
-      {
-        state: { tone: "ok", label: "Archiving" },
-        bucket: { name: "wal", location: "gs://acme-wal" },
-        window: chainWindow,
-      },
-    );
-  });
-
-  it("an archive without ArchiveReady is Waiting", () => {
-    const storage = backupStorageOf(rdbmsChain({ serverStatus: {} }));
-    expect(
-      storage.kind === "rdbms" && storage.database?.archive?.state,
-    ).toEqual({ tone: "warn", label: "Waiting" });
-  });
-
-  it("a server without spec.archive shows the archive as Off and no window", () => {
-    const storage = backupStorageOf(
-      rdbmsChain({
-        server: { databaseServerConfig: "orders-pg" },
-        serverStatus: {},
       }),
     );
     expect(storage.kind === "rdbms" && storage.database?.archive).toEqual({
       server: "orders-pg",
       state: { tone: "muted", label: "Off" },
     });
+  });
+
+  it("names no bucket for a server with spec.pitr and no backup storage", () => {
+    const storage = backupStorageOf(
+      rdbmsChain({
+        server: {
+          class: "cloudnative-pg",
+          databaseServerConfig: "orders-pg",
+          pitr: { retentionDays: 30 },
+        },
+      }),
+    );
+    const archive = storage.kind === "rdbms" && storage.database?.archive;
+    expect(archive && archive.bucket).toBeUndefined();
+    expect(archive && archive.window).toEqual(chainWindow);
+  });
+
+  it("names a bucket that is not found without its location", () => {
+    const data = rdbmsChain();
+    data.objectStorage = data.objectStorage.filter(
+      (o) => o.metadata?.name !== "wal",
+    );
+    const storage = backupStorageOf(data);
+    expect(
+      storage.kind === "rdbms" && storage.database?.archive?.bucket,
+    ).toEqual({ name: "wal" });
   });
 
   it("ignores a DatabaseServer that requests the config but does not control it", () => {
@@ -817,8 +751,10 @@ describe("backupStorageOf", () => {
         "DatabaseServer",
         "intruder",
         {
+          class: "cloudnative-pg",
           databaseServerConfig: "orders-pg",
-          archive: { objectStorageRef: "backups" },
+          pitr: { retentionDays: 7 },
+          backupStorage: { objectStorageRef: "backups" },
         },
         {},
         { uid: "uid-intruder" },
@@ -832,53 +768,6 @@ describe("backupStorageOf", () => {
         bucket: { name: "wal" },
       },
     );
-  });
-
-  it("names a missing DatabaseServerPreset in place of the archive state", () => {
-    const storage = backupStorageOf(
-      rdbmsChain({
-        server: { databaseServerConfig: "orders-pg", presetRef: "pg" },
-      }),
-    );
-    expect(storage.kind === "rdbms" && storage.database?.archive).toEqual({
-      server: "orders-pg",
-      state: { tone: "bad", label: 'DatabaseServerPreset "pg" not found' },
-    });
-  });
-
-  it("has an empty window when the retention cutoff is after unverifiedFrom", () => {
-    const storage = backupStorageOf(
-      rdbmsChain({
-        server: {
-          databaseServerConfig: "orders-pg",
-          archive: { objectStorageRef: "wal", retentionPeriodDays: 7 },
-        },
-        serverStatus: {
-          archive: {
-            history: [
-              {
-                serverName: "orders-pg",
-                from: "2026-09-01T00:00:00Z",
-                unverifiedFrom: "2026-10-01T00:00:00Z",
-              },
-            ],
-          },
-        },
-      }),
-    );
-    expect(
-      storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([]);
-  });
-
-  it("drops a closed record that reachableFrom pruned", () => {
-    const data = rdbmsChain();
-    data.databaseServers[0].status!.archive!.reachableFrom =
-      "2026-09-25T09:58:00Z";
-    const storage = backupStorageOf(data);
-    expect(
-      storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([{ from: "2026-09-25T09:58:00Z" }]);
   });
 
   it.each([
@@ -895,205 +784,6 @@ describe("backupStorageOf", () => {
       expect(archive?.window).toBeUndefined();
     },
   );
-
-  it("offers only the records at the current location of the archive", () => {
-    const current = "gs://acme-wal/databaseserver/team-a/orders-pg-bb8f6134";
-    const storage = backupStorageOf(
-      rdbmsChain({
-        serverStatus: {
-          archive: {
-            history: [
-              {
-                serverName: "orders-pg",
-                location:
-                  "s3://old/databaseserver/team-a/orders-pg-bb8f6134 (region r)",
-                from: "2026-09-19T00:00:00Z",
-                to: "2026-09-20T00:00:00Z",
-              },
-              {
-                serverName: "orders-pg-r1",
-                objectStorageRef: "backups",
-                from: "2026-09-21T00:00:00Z",
-                to: "2026-09-22T00:00:00Z",
-              },
-              {
-                serverName: "orders-pg-r2",
-                objectStorageRef: "wal",
-                from: "2026-09-23T00:00:00Z",
-                to: "2026-09-24T00:00:00Z",
-              },
-              {
-                serverName: "orders-pg-r3",
-                location: current,
-                from: "2026-09-25T00:00:00Z",
-              },
-            ],
-          },
-        },
-      }),
-    );
-    expect(
-      storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([
-      { from: "2026-09-23T00:00:00Z", to: "2026-09-24T00:00:00Z" },
-      { from: "2026-09-25T00:00:00Z" },
-    ]);
-  });
-
-  it("offers no record while the archive bucket is not found", () => {
-    const data = rdbmsChain();
-    data.objectStorage = [s3Backups];
-    const storage = backupStorageOf(data);
-    expect(
-      storage.kind === "rdbms" && storage.database?.archive?.window,
-    ).toEqual([]);
-  });
-
-  describe("while a rollback is unfinished", () => {
-    const recovery = (archive: object, over: object = {}) => ({
-      requestID: "r1",
-      contract: "orders-pg",
-      requestedBy: "PointInTimeRestore/undo",
-      targetTime: "2026-10-17T15:30:00Z",
-      archive: { serverName: "orders-pg", ...archive },
-      ...over,
-    });
-    const status = (rec: object) => ({
-      conditions: [
-        { type: "ArchiveReady", status: "True", reason: "Archiving" },
-      ],
-      archive: {
-        history: [{ serverName: "orders-pg", from: "2026-10-01T00:00:00Z" }],
-      },
-      recovery: rec,
-    });
-    const archiveOf = (data: BackupStorageInput) => {
-      const storage = backupStorageOf(data);
-      return storage.kind === "rdbms" ? storage.database?.archive : undefined;
-    };
-
-    it("keeps the recorded archive when the spec removes it", () => {
-      expect(
-        archiveOf(
-          rdbmsChain({
-            server: { databaseServerConfig: "orders-pg" },
-            serverStatus: status(
-              recovery({ objectStorageRef: "wal", retentionPeriodDays: 7 }),
-            ),
-          }),
-        ),
-      ).toMatchObject({
-        state: { label: "Archiving" },
-        bucket: { name: "wal" },
-        window: [{ from: "2026-10-11T12:00:00.000Z" }],
-      });
-    });
-
-    it("keeps the recorded bucket and retention when the spec changes them", () => {
-      expect(
-        archiveOf(
-          rdbmsChain({
-            server: {
-              databaseServerConfig: "orders-pg",
-              archive: { objectStorageRef: "backups", retentionPeriodDays: 30 },
-            },
-            serverStatus: status(
-              recovery({ objectStorageRef: "wal", retentionPeriodDays: 7 }),
-            ),
-          }),
-        ),
-      ).toMatchObject({
-        bucket: { name: "wal" },
-        window: [{ from: "2026-10-11T12:00:00.000Z" }],
-      });
-    });
-
-    it("takes the retention of the spec for a record without one", () => {
-      expect(
-        archiveOf(
-          rdbmsChain({
-            serverStatus: status(recovery({ objectStorageRef: "wal" })),
-          }),
-        )?.window,
-      ).toEqual([{ from: "2026-10-01T00:00:00Z" }]);
-    });
-
-    it("lets the spec remove the archive against a record without a retention", () => {
-      expect(
-        archiveOf(
-          rdbmsChain({
-            server: { databaseServerConfig: "orders-pg" },
-            serverStatus: status(recovery({ objectStorageRef: "wal" })),
-          }),
-        ),
-      ).toEqual({
-        server: "orders-pg",
-        state: { tone: "muted", label: "Off" },
-      });
-    });
-
-    it("keeps the recorded location when the bucket moved in place", () => {
-      const held = "gs://acme-wal-old/databaseserver/team-a/orders-pg-bb8f6134";
-      const data = rdbmsChain({
-        serverStatus: {
-          ...status(
-            recovery({
-              objectStorageRef: "wal",
-              retentionPeriodDays: 30,
-              location: held,
-            }),
-          ),
-          archive: {
-            history: [
-              {
-                serverName: "orders-pg",
-                location: held,
-                from: "2026-10-01T00:00:00Z",
-              },
-            ],
-          },
-        },
-      });
-      expect(archiveOf(data)).toMatchObject({
-        bucket: { name: "wal", location: held },
-        window: [{ from: "2026-10-01T00:00:00Z" }],
-      });
-    });
-
-    it("uses the live location for a record without a location", () => {
-      expect(
-        archiveOf(
-          rdbmsChain({
-            serverStatus: status(
-              recovery({ objectStorageRef: "wal", retentionPeriodDays: 30 }),
-            ),
-          }),
-        ),
-      ).toMatchObject({
-        bucket: { name: "wal", location: "gs://acme-wal" },
-        window: [{ from: "2026-10-01T00:00:00Z" }],
-      });
-    });
-
-    it("follows the spec once the rollback completed", () => {
-      expect(
-        archiveOf(
-          rdbmsChain({
-            server: { databaseServerConfig: "orders-pg" },
-            serverStatus: status(
-              recovery(
-                { objectStorageRef: "wal", retentionPeriodDays: 7 },
-                { completedAt: "2026-10-17T15:41:00Z" },
-              ),
-            ),
-          }),
-        ),
-      ).toEqual({
-        server: "orders-pg",
-        state: { tone: "muted", label: "Off" },
-      });
-    });
-  });
 
   it("an external server shows the pitr of its DatabaseServerConfig and no archive", () => {
     const storage = backupStorageOf(rdbmsChain({ owned: false }));
@@ -1313,59 +1003,6 @@ describe("backupStorageOf", () => {
       ["weekly", "weekly-1"],
     ]);
   });
-});
-
-describe("archiveLocation", () => {
-  const server = obj("DatabaseServer", "orders-pg", {}, undefined, {
-    uid: "uid-orders-pg",
-  });
-  const tree = "databaseserver/team-a/orders-pg-bb8f6134";
-  it.each([
-    [
-      { type: "S3", s3: { bucketName: "b", basePath: "/p/", region: "r" } },
-      `s3://b/p/${tree} (region r)`,
-    ],
-    [
-      {
-        type: "S3",
-        s3: { bucketName: "b", region: "r", endpoint: "http://minio:9000/" },
-      },
-      `s3://b/${tree} (endpoint http://minio:9000)`,
-    ],
-    [{ type: "GCS", gcs: { bucketName: "b" } }, `gs://b/${tree}`],
-    [
-      { type: "AzureBlob", azureBlob: { accountName: "acct", container: "c" } },
-      `azblob://acct/c/${tree} (endpoint https://acct.blob.core.windows.net)`,
-    ],
-    [
-      {
-        type: "AzureBlob",
-        azureBlob: {
-          accountName: "acct",
-          container: "c",
-          basePath: "p",
-          endpoint: "http://azurite:10000/acct/",
-        },
-      },
-      `azblob://acct/c/p/${tree} (endpoint http://azurite:10000/acct)`,
-    ],
-  ])("archiveLocation in %j is %s", (spec, want) => {
-    expect(archiveLocation(osc("x", spec), server)).toBe(want);
-  });
-
-  it.each(["uid-orders-pg", "8f7c1e2a-4b3d-4e5f-9a6b-7c8d9e0f1a2b", ""])(
-    "names the server directory with the SHA-256 of the UID %j, as node:crypto computes it",
-    (uid) => {
-      const hash = createHash("sha256").update(uid).digest("hex");
-      const named = obj("DatabaseServer", "orders-pg", {}, undefined, { uid });
-      expect(
-        archiveLocation(
-          osc("x", { type: "GCS", gcs: { bucketName: "b" } }),
-          named,
-        ),
-      ).toBe(`gs://b/databaseserver/team-a/orders-pg-${hash.slice(0, 8)}`);
-    },
-  );
 });
 
 describe("bucketLocation", () => {

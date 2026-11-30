@@ -332,7 +332,7 @@ describe("storageErrors", () => {
     };
     const reported = {
       "management-database": [
-        { path: "management-database-server/preset", message: "required" },
+        { path: "management-database-server/class", message: "required" },
       ],
       "dns-zone": [{ path: "route53/zone", message: "required" }],
     };
@@ -846,7 +846,7 @@ describe("storageErrors and a live choice that is gone", () => {
         "management-database-server",
         "New PostgreSQL server",
         {
-          preset: { type: "string", title: "Preset" },
+          class: { type: "string", title: "Class" },
           version: {
             type: "string",
             title: "PostgreSQL version",
@@ -859,7 +859,7 @@ describe("storageErrors and a live choice that is gone", () => {
             items: { type: "string" },
           },
         },
-        ["preset"],
+        ["class"],
       ),
     ],
   });
@@ -872,16 +872,16 @@ describe("storageErrors and a live choice that is gone", () => {
       },
     },
   };
-  const presetSpec = {
-    parameters: { "management-database-server": { preset: editable } },
+  const classSpec = {
+    parameters: { "management-database-server": { class: editable } },
   };
   const config = (name: string) => ({
     metadata: { namespace: "platform", name },
     spec: {},
   });
-  const preset = (name: string) => ({
+  const serverClass = (name: string) => ({
     metadata: { name },
-    spec: { server: { instances: 1 } },
+    spec: { controller: "camunda.io/cloudnative-pg" },
   });
   const errorsOf = (d: PlaneDraft, c: PlaneContext, objects: object) =>
     storageErrors(d, c, {}, planeSectionViews(d, c, objects), objects);
@@ -929,23 +929,23 @@ describe("storageErrors and a live choice that is gone", () => {
     ]);
   });
 
-  it("refuses a picked preset that the Environment no longer lists while another one is left", () => {
+  it("refuses a picked class that the Environment no longer lists while another one is left", () => {
     const d = draft({
       storage: {
         "management-database": [
-          { ...database, parameters: { preset: "small" } },
+          { ...database, parameters: { class: "small" } },
         ],
       },
     });
     const objects = {
-      DatabaseServerPreset: [preset("small"), preset("large")],
+      DatabaseServerClass: [serverClass("small"), serverClass("large")],
     };
     expect(
       errorsOf(
         d,
         live({
-          ...presetSpec,
-          presets: { databaseServer: ["small", "large"] },
+          ...classSpec,
+          databaseServerClasses: ["small", "large"],
         }),
         objects,
       ),
@@ -953,50 +953,50 @@ describe("storageErrors and a live choice that is gone", () => {
     expect(
       errorsOf(
         d,
-        live({ ...presetSpec, presets: { databaseServer: ["large"] } }),
+        live({ ...classSpec, databaseServerClasses: ["large"] }),
         objects,
       ),
     ).toEqual([
-      "small is not available for Preset of New PostgreSQL server. Choose another.",
+      "small is not available for Class of New PostgreSQL server. Choose another.",
     ]);
   });
 
-  it("asks for a required preset that the selection leaves out once the Environment gives no value", () => {
+  it("asks for a required class that the selection leaves out once the Environment gives no value", () => {
     const d = draft({ storage: { "management-database": [database] } });
-    const objects = { DatabaseServerPreset: [preset("large")] };
+    const objects = { DatabaseServerClass: [serverClass("large")] };
     const withValue = {
       parameters: {
         "management-database-server": {
-          preset: { claimEditable: true, value: "large" },
+          class: { claimEditable: true, value: "large" },
         },
       },
-      presets: { databaseServer: ["large"] },
+      databaseServerClasses: ["large"],
     };
     expect(errorsOf(d, live(withValue), objects)).toEqual([]);
     expect(
       errorsOf(
         d,
-        live({ ...presetSpec, presets: { databaseServer: ["large"] } }),
+        live({ ...classSpec, databaseServerClasses: ["large"] }),
         objects,
       ),
-    ).toEqual(["Choose a Preset for New PostgreSQL server."]);
+    ).toEqual(["Choose a Class for New PostgreSQL server."]);
   });
 
   it("refuses a policy list of names that has more items than its schema allows", () => {
     const d = draft({
       storage: {
         "management-database": [
-          { ...database, parameters: { preset: "large" } },
+          { ...database, parameters: { class: "large" } },
         ],
       },
     });
-    const objects = { DatabaseServerPreset: [preset("large")] };
+    const objects = { DatabaseServerClass: [serverClass("large")] };
     const zone = (name: string) => ({ name, label: name, value: name });
     const withZones = (value: string[]) =>
       live({
         parameters: {
           "management-database-server": {
-            preset: editable,
+            class: editable,
             zones: {
               claimEditable: true,
               allowed: [zone("a"), zone("b")],
@@ -1004,7 +1004,7 @@ describe("storageErrors and a live choice that is gone", () => {
             },
           },
         },
-        presets: { databaseServer: ["large"] },
+        databaseServerClasses: ["large"],
       });
     expect(errorsOf(d, withZones(["a"]), objects)).toEqual([]);
     expect(errorsOf(d, withZones(["a", "b"]), objects)).toEqual([
@@ -1012,22 +1012,22 @@ describe("storageErrors and a live choice that is gone", () => {
     ]);
   });
 
-  it("refuses a preset that an allowed name of the Environment gives once the Environment no longer lists it", () => {
+  it("refuses a class that an allowed name of the Environment gives once the Environment no longer lists it", () => {
     const d = draft({
       storage: {
         "management-database": [
-          { ...database, parameters: { preset: "small-option" } },
+          { ...database, parameters: { class: "small-option" } },
         ],
       },
     });
     const objects = {
-      DatabaseServerPreset: [preset("small"), preset("large")],
+      DatabaseServerClass: [serverClass("small"), serverClass("large")],
     };
-    const withPresets = (listed: string[]) =>
+    const withClasses = (listed: string[]) =>
       live({
         parameters: {
           "management-database-server": {
-            preset: {
+            class: {
               claimEditable: true,
               allowed: [
                 { name: "small-option", label: "Small", value: "small" },
@@ -1035,54 +1035,54 @@ describe("storageErrors and a live choice that is gone", () => {
             },
           },
         },
-        presets: { databaseServer: listed },
+        databaseServerClasses: listed,
       });
-    expect(errorsOf(d, withPresets(["small", "large"]), objects)).toEqual([]);
-    expect(errorsOf(d, withPresets(["large"]), objects)).toEqual([
-      'DatabaseServerPreset "small" is not in spec.presets.databaseServer of Environment "production"',
+    expect(errorsOf(d, withClasses(["small", "large"]), objects)).toEqual([]);
+    expect(errorsOf(d, withClasses(["large"]), objects)).toEqual([
+      'DatabaseServerClass "small" is not in spec.databaseServerClasses of Environment "production"',
     ]);
   });
 
-  it("refuses a preset that a locked policy value gives once the preset is deleted", () => {
+  it("refuses a class that a locked policy value gives once the class is deleted", () => {
     const d = draft({
       storage: { "management-database": [database] },
     });
     const c = live({
       parameters: {
-        "management-database-server": { preset: { value: "small" } },
+        "management-database-server": { class: { value: "small" } },
       },
-      presets: { databaseServer: ["small", "large"] },
+      databaseServerClasses: ["small", "large"],
     });
     expect(
       errorsOf(d, c, {
-        DatabaseServerPreset: [preset("small"), preset("large")],
+        DatabaseServerClass: [serverClass("small"), serverClass("large")],
       }),
     ).toEqual([]);
-    expect(errorsOf(d, c, { DatabaseServerPreset: [preset("large")] })).toEqual(
-      [
-        "The DatabaseServerPreset small that the policy gives Preset does not exist. Ask your admin to change the policy of the Environment.",
-      ],
-    );
+    expect(
+      errorsOf(d, c, { DatabaseServerClass: [serverClass("large")] }),
+    ).toEqual([
+      "The DatabaseServerClass small that the policy gives Class does not exist. Ask your admin to change the policy of the Environment.",
+    ]);
   });
 
   it("refuses a policy value that its schema refuses", () => {
     const d = draft({
       storage: {
         "management-database": [
-          { ...database, parameters: { preset: "large" } },
+          { ...database, parameters: { class: "large" } },
         ],
       },
     });
-    const objects = { DatabaseServerPreset: [preset("large")] };
+    const objects = { DatabaseServerClass: [serverClass("large")] };
     const withVersion = (value: string) =>
       live({
         parameters: {
           "management-database-server": {
-            preset: editable,
+            class: editable,
             version: { claimEditable: true, value },
           },
         },
-        presets: { databaseServer: ["large"] },
+        databaseServerClasses: ["large"],
       });
     expect(errorsOf(d, withVersion("17"), objects)).toEqual([]);
     expect(errorsOf(d, withVersion("not-a-version"), objects)).toEqual([
@@ -1094,22 +1094,22 @@ describe("storageErrors and a live choice that is gone", () => {
     const d = draft({
       storage: {
         "management-database": [
-          { ...database, parameters: { preset: "large" } },
+          { ...database, parameters: { class: "large" } },
         ],
       },
     });
     const c = live({
       parameters: {
         "management-database-server": {
-          preset: editable,
+          class: editable,
           version: { claimEditable: true, value: "" },
         },
       },
-      presets: { databaseServer: ["large"] },
+      databaseServerClasses: ["large"],
     });
-    expect(errorsOf(d, c, { DatabaseServerPreset: [preset("large")] })).toEqual(
-      ["Fix the PostgreSQL version of New PostgreSQL server."],
-    );
+    expect(
+      errorsOf(d, c, { DatabaseServerClass: [serverClass("large")] }),
+    ).toEqual(["Fix the PostgreSQL version of New PostgreSQL server."]);
   });
 
   it("passes a database registration whose schema requires the databases that the controller sets", () => {
@@ -1178,7 +1178,7 @@ describe("storageErrors and a live choice that is gone", () => {
     const d = draft({
       storage: {
         "management-database": [
-          { ...database, parameters: { preset: "large" } },
+          { ...database, parameters: { class: "large" } },
         ],
       },
     });
@@ -1186,13 +1186,13 @@ describe("storageErrors and a live choice that is gone", () => {
       live({
         parameters: {
           "management-database-server": {
-            preset: editable,
+            class: editable,
             version: { value },
           },
         },
-        presets: { databaseServer: ["large"] },
+        databaseServerClasses: ["large"],
       });
-    const objects = { DatabaseServerPreset: [preset("large")] };
+    const objects = { DatabaseServerClass: [serverClass("large")] };
     expect(errorsOf(d, withVersion("17"), objects)).toEqual([]);
     expect(errorsOf(d, withVersion("not-a-version"), objects)).toEqual([
       expect.stringMatching(

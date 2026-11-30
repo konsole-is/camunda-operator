@@ -196,7 +196,7 @@ function data(over: Partial<ClusterPageData> = {}): ClusterPageData {
       databaseConfigs: [],
       databaseServerConfigs: [],
       databaseServers: [],
-      databaseServerPresets: [],
+      databaseServerClasses: [],
       databases: [],
       schedules: [],
     },
@@ -650,8 +650,10 @@ const noBackupStorage = data().backupStorage;
 
 function pgPage(
   server: object = {
+    class: "cloudnative-pg",
     databaseServerConfig: "orders-pg",
-    archive: { objectStorageRef: "wal", retentionPeriodDays: 30 },
+    pitr: { retentionDays: 30 },
+    backupStorage: { objectStorageRef: "wal" },
   },
   status?: object,
 ): ClusterPageData {
@@ -729,21 +731,12 @@ function pgPage(
                 reason: "Archiving",
               },
             ],
-            archive: {
-              history: [
-                {
-                  serverName: "orders-pg",
-                  from: "2026-09-10T00:00:00Z",
-                  to: "2026-09-20T00:00:00Z",
-                },
-                { serverName: "orders-pg-r1", from: "2026-10-11T00:00:00Z" },
-              ],
-            },
+            reachableFrom: "2026-09-10T00:00:00Z",
           },
           { uid: "uid-orders-pg" },
         ),
       ],
-      databaseServerPresets: [],
+      databaseServerClasses: [],
       databases: [],
       schedules: [],
     },
@@ -839,7 +832,7 @@ describe("Backups tab", () => {
     expect(within(restores).getByText("RestoringPrimaryStorage")).toBeTruthy();
   });
 
-  it("a PostgreSQL cluster with point-in-time restore on shows its server, archive, and the intervals of its window", () => {
+  it("a PostgreSQL cluster with point-in-time restore on shows its server, archive, and the one interval of its window", () => {
     render(
       view({
         initial: pgPage(),
@@ -858,11 +851,7 @@ describe("Backups tab", () => {
       within(storage)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "2026-09-18 12:00 UTC to 2026-09-20 00:00 UTC",
-      "No restore point in this gap",
-      "2026-10-11 00:00 UTC to now",
-    ]);
+    ).toEqual(["2026-09-18 12:00 UTC to now"]);
   });
 
   // serverUseSeen renders the page of initial on the Backups tab and gives
@@ -1069,16 +1058,12 @@ describe("Backups tab", () => {
         view({
           initial: pgPage(
             {
+              class: "cloudnative-pg",
               databaseServerConfig: "orders-pg",
-              archive: { objectStorageRef: "wal", retentionPeriodDays: 7 },
+              pitr: { retentionDays: 7 },
+              backupStorage: { objectStorageRef: "wal" },
             },
-            {
-              archive: {
-                history: [
-                  { serverName: "orders-pg", from: "2026-01-01T00:00:00Z" },
-                ],
-              },
-            },
+            { reachableFrom: "2026-01-01T00:00:00Z" },
           ),
         }),
       );
@@ -1097,16 +1082,12 @@ describe("Backups tab", () => {
     try {
       const page = pgPage(
         {
+          class: "cloudnative-pg",
           databaseServerConfig: "orders-pg",
-          archive: { objectStorageRef: "wal", retentionPeriodDays: 7 },
+          pitr: { retentionDays: 7 },
+          backupStorage: { objectStorageRef: "wal" },
         },
-        {
-          archive: {
-            history: [
-              { serverName: "orders-pg", from: "2026-01-01T00:00:00Z" },
-            ],
-          },
-        },
+        { reachableFrom: "2026-01-01T00:00:00Z" },
       );
       window.history.replaceState(null, "", "?tab=endpoints");
       const { rerender } = render(view({ initial: page }));
@@ -1130,10 +1111,10 @@ describe("Backups tab", () => {
     expect(live.calls).toContainEqual({ kind: "Database", opts: {} });
   });
 
-  it("watches the DatabaseServerPresets of every namespace", () => {
+  it("watches the DatabaseServerClasses of the cluster", () => {
     render(view());
     expect(
-      live.calls.find((c) => c.kind === "DatabaseServerPreset")?.opts,
+      live.calls.find((c) => c.kind === "DatabaseServerClass")?.opts,
     ).toEqual({});
   });
 

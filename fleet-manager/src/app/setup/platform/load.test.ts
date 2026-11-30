@@ -31,8 +31,6 @@ describe("loadPlatformSources", () => {
       "CamundaManagementClusterClaim",
       "CamundaPlatformConfig",
       "CamundaRelease",
-      "DatabaseServer",
-      "DatabaseServerPreset",
       "Environment",
       "Namespace",
     ]);
@@ -45,12 +43,15 @@ describe("loadPlatformSources", () => {
   });
 
   it("gives no objects and a read error for a kind whose read fails", async () => {
-    failing.kind = "DatabaseServer";
+    failing.kind = "CamundaManagementCluster";
     const sources = await loadPlatformSources();
-    expect(sources.databaseServers).toEqual([]);
+    expect(sources.planes).toEqual([]);
     expect(sources.clusters).toHaveLength(1);
     expect(sources.readErrors).toEqual([
-      { kind: "DatabaseServer", message: "DatabaseServer is forbidden" },
+      {
+        kind: "CamundaManagementCluster",
+        message: "CamundaManagementCluster is forbidden",
+      },
     ]);
   });
 });

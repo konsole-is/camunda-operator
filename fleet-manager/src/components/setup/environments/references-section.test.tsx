@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
@@ -129,7 +130,7 @@ describe("ReferencesSection", () => {
     expect(list.textContent).toContain("At most 64 allowed releases.");
   });
 
-  it("says that an empty list allows no Elasticsearch and no PostgreSQL preset", () => {
+  it("says that an empty list allows no Elasticsearch preset and no database server class", () => {
     renderEditor("production");
     expect(
       screen.getByText(
@@ -138,9 +139,38 @@ describe("ReferencesSection", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "No PostgreSQL preset is allowed, so the built-in PostgreSQL of a new claim can use none.",
+        "No class is allowed, so the built-in PostgreSQL of a new claim can use none.",
       ),
     ).toBeTruthy();
+  });
+
+  it("offers the database server classes with the state of a class that no controller accepted, and saves the choice", async () => {
+    const { applyChange } = renderEditor("production");
+    const list = screen.getByRole("group", { name: "Database server classes" });
+    expect(within(list).getByText("cloudnative-pg")).toBeTruthy();
+    expect(
+      within(within(list).getByText("managed").closest("label")!).getByText(
+        "No controller accepted the class",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(
+        within(list).getByText("cloudnative-pg").closest("label")!,
+      ).queryByText(/accepted/),
+    ).toBeNull();
+    fireEvent.click(
+      within(
+        within(list).getByText("cloudnative-pg").closest("label")!,
+      ).getByRole("checkbox"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    const save = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toHaveProperty("disabled", false));
+    fireEvent.click(save);
+    await waitFor(() => expect(applyChange).toHaveBeenCalledTimes(1));
+    expect(applyChange.mock.calls[0][0].apply[0].spec).toMatchObject({
+      databaseServerClasses: ["cloudnative-pg"],
+    });
   });
 
   it("says that an empty list allows no release and no cluster preset", () => {

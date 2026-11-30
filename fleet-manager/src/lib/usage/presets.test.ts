@@ -51,12 +51,11 @@ const sources: PresetUsageSources = {
   elasticsearchClusters: [
     named("team-a", "orders-es", { presetRef: "standard" }),
   ],
-  databaseServers: [named("team-a", "orders-db", { presetRef: "standard" })],
   clusterClaims: [
     named("team-b", "billing", { presetRef: "large" }),
     named("team-a", "orders", {
       presetRef: "medium",
-      plugins: [selection("database-server", { preset: "small" })],
+      plugins: [selection("elasticsearch", { preset: "small" })],
     }),
     named("team-d", "twice", {
       presetRef: "medium",
@@ -66,11 +65,7 @@ const sources: PresetUsageSources = {
       ],
     }),
   ],
-  planeClaims: [
-    named("platform", "plane", {
-      plugins: [selection("management-database-server", { preset: "small" })],
-    }),
-  ],
+  planeClaims: [],
   requests: [
     named("team-c", "search-abc12", {
       registration: "elasticsearch",
@@ -97,10 +92,8 @@ describe("presetResources", () => {
 
   it("ignores a resource of another kind with the same presetRef", () => {
     expect(
-      presetResources("DatabaseServerPreset", "standard", sources).map(
-        (u) => u.kind,
-      ),
-    ).toEqual(["DatabaseServer"]);
+      presetResources("CamundaClusterPreset", "standard", sources),
+    ).toEqual([]);
   });
 
   it("matches nothing for an empty name", () => {
@@ -128,15 +121,10 @@ describe("presetUsers", () => {
     ]);
   });
 
-  it("counts a built-in storage selection by its preset parameter, in both claim kinds", () => {
-    expect(presetUsers("DatabaseServerPreset", "small", sources)).toEqual([
-      { kind: "CamundaClusterClaim", namespace: "team-a", name: "orders" },
-      {
-        kind: "CamundaManagementClusterClaim",
-        namespace: "platform",
-        name: "plane",
-      },
-    ]);
+  it("counts a built-in storage selection by its preset parameter", () => {
+    expect(presetUsers("ElasticsearchClusterPreset", "small", sources)).toEqual(
+      [{ kind: "CamundaClusterClaim", namespace: "team-a", name: "orders" }],
+    );
   });
 
   it("counts a request of a built-in storage registration by its preset parameter", () => {
@@ -152,14 +140,12 @@ describe("presetUsers", () => {
   });
 
   it("does not count a selection of a registration whose preset is of another kind", () => {
-    expect(presetUsers("ElasticsearchClusterPreset", "small", sources)).toEqual(
-      [],
-    );
+    expect(presetUsers("CamundaClusterPreset", "small", sources)).toEqual([]);
   });
 
   describe("with a preset from the policy of the claim", () => {
     const defaults = {
-      metadata: { name: "database-server" },
+      metadata: { name: "elasticsearch" },
       spec: {
         sections: ["storage"],
         mode: "Default",
@@ -168,28 +154,29 @@ describe("presetUsers", () => {
     } as PluginRegistration;
     const claim = (resolvedPolicy?: ResolvedPolicy) => ({
       ...named("team-e", "plain", {
-        plugins: [{ section: "storage", registration: "database-server" }],
+        plugins: [{ section: "storage", registration: "elasticsearch" }],
       }),
       ...(resolvedPolicy && { status: { resolvedPolicy } }),
     });
     const recorded = (preset: string): ResolvedPolicy => ({
       deletionPolicy: "Delete",
-      parameters: { "database-server": { preset: { value: preset } } },
+      parameters: { elasticsearch: { preset: { value: preset } } },
     });
     const users = (
       name: string,
-      planeClaims: PresetUsageSources["planeClaims"],
+      clusterClaims: PresetUsageSources["clusterClaims"],
     ) =>
-      presetUsers("DatabaseServerPreset", name, {
+      presetUsers("ElasticsearchClusterPreset", name, {
         ...sources,
-        clusterClaims: [],
-        planeClaims,
+        clusterClaims,
+        planeClaims: [],
+        requests: [],
         namespaces: [{ metadata: { name: "team-e" } }],
         environments: [],
         registrations: [defaults],
       });
     const plain = {
-      kind: "CamundaManagementClusterClaim",
+      kind: "CamundaClusterClaim",
       namespace: "team-e",
       name: "plain",
     };
@@ -212,7 +199,7 @@ describe("presetUsers", () => {
       const resolvedPolicy: ResolvedPolicy = {
         deletionPolicy: "Delete",
         parameters: {
-          "database-server": {
+          elasticsearch: {
             preset: { value: "recorded", claimEditable: true },
           },
         },
@@ -222,7 +209,7 @@ describe("presetUsers", () => {
           plugins: [
             {
               section: "storage",
-              registration: "database-server",
+              registration: "elasticsearch",
               parameters: { preset: "picked" },
             },
           ],
@@ -240,15 +227,16 @@ describe("presetUsers", () => {
         metadata: { name: "production" },
         spec: {
           parameters: {
-            "database-server": { preset: { value: "from-environment" } },
+            elasticsearch: { preset: { value: "from-environment" } },
           },
         },
       } as Environment;
       const inEnvironment = (name: string) =>
-        presetUsers("DatabaseServerPreset", name, {
+        presetUsers("ElasticsearchClusterPreset", name, {
           ...sources,
-          clusterClaims: [],
-          planeClaims: [claim()],
+          clusterClaims: [claim()],
+          planeClaims: [],
+          requests: [],
           namespaces: [
             {
               metadata: {
@@ -398,11 +386,11 @@ describe("presetUsers", () => {
 
   it("matches nothing for an empty name", () => {
     expect(
-      presetUsers("DatabaseServerPreset", "", {
+      presetUsers("ElasticsearchClusterPreset", "", {
         ...sources,
-        planeClaims: [
-          named("platform", "plane", {
-            plugins: [selection("management-database-server", { preset: "" })],
+        clusterClaims: [
+          named("team-a", "bare", {
+            plugins: [selection("elasticsearch", { preset: "" })],
           }),
         ],
       }),

@@ -66,10 +66,6 @@ export function useConnectionSources(
     initial.elasticsearchPresets,
   );
   const databaseServers = useLive("DatabaseServer", initial.databaseServers);
-  const databasePresets = useLive(
-    "DatabaseServerPreset",
-    initial.databasePresets,
-  );
   const databases = useLive("Database", initial.databases);
   const databaseConfigs = useLive("DatabaseConfig", initial.databaseConfigs);
   const searchConfigs = useLive("SearchConfig", initial.searchConfigs);
@@ -111,7 +107,6 @@ export function useConnectionSources(
     elasticsearchClusters,
     elasticsearchPresets,
     databaseServers,
-    databasePresets,
     databases,
     databaseConfigs,
     searchConfigs,
@@ -148,7 +143,6 @@ export function useConnectionSources(
     elasticsearchClusters: elasticsearchClusters.items,
     elasticsearchPresets: elasticsearchPresets.items,
     databaseServers: databaseServers.items,
-    databasePresets: databasePresets.items,
     databases: databases.items,
     databaseConfigs: databaseConfigs.items,
     searchConfigs: searchConfigs.items,

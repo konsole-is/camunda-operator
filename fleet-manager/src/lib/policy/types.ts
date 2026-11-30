@@ -23,9 +23,10 @@ export type SectionView = {
  * OptionView is one registration of a section. isDefault marks the option
  * that the environment preselects. disabledReason, when set, says why the
  * option cannot be chosen, for example "Needs an encryption key". choices
- * are the presets or resources of the registration, and parameter names the
- * parameter that a pick sets. schema is the parameter schema of the
- * registration. SectionCards shows the rules of its root.
+ * are the presets, classes, or resources of the registration, and parameter
+ * names the parameter that a pick sets. schema is the parameter schema of
+ * the registration. SectionCards shows the rules of its root. serverSize is
+ * set on a built-in database server option.
  */
 export type OptionView = {
   registration: string;
@@ -39,6 +40,34 @@ export type OptionView = {
   choices?: {
     parameter: string;
     items: { name: string; specs?: { label: string; value: string }[] }[];
+  };
+  serverSize?: ServerSize;
+};
+
+/**
+ * ServerSize marks the parameter of a built-in database server option that
+ * holds the size values of a claim. parameter names that parameter (an
+ * object of size, instances, storageSize, and with retention also
+ * retentionDays), classParameter names the class parameter, and offers holds
+ * the size offers of each DatabaseServerClass by class name.
+ */
+export type ServerSize = {
+  parameter: string;
+  classParameter: string;
+  retention: boolean;
+  offers: Record<string, SizeOffer[]>;
+};
+
+/** SizeOffer is one entry of spec.sizes of a DatabaseServerClass. */
+export type SizeOffer = {
+  name: string;
+  description?: string;
+  size: {
+    instanceClass?: string;
+    resources?: {
+      requests?: { cpu?: number | string; memory?: number | string };
+      limits?: { cpu?: number | string; memory?: number | string };
+    };
   };
 };
 

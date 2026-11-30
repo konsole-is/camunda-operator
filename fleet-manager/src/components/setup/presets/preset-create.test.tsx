@@ -195,27 +195,9 @@ describe("PresetCreate", () => {
     ]);
   });
 
-  it("creates an empty PostgreSQL preset under spec.server", async () => {
-    const u = user();
-    setup();
-    await u.click(screen.getByRole("radio", { name: "PostgreSQL" }));
-    expect(
-      within(
-        screen.getByRole("list", { name: "Fields a preset cannot set" }),
-      ).getByText("databaseServerConfig"),
-    ).toBeTruthy();
-    await u.type(nameField(), "db-two");
-    await u.type(spinbutton("PostgreSQL settings", "instances"), "15");
-    await create(u);
-    expect(fakeWriter.applied[0].apply[0].spec).toEqual({
-      server: { instances: 15 },
-    });
-  });
-
   it.each([
     ["Cluster", "CamundaClusterPreset", "medium"],
     ["Elasticsearch", "ElasticsearchClusterPreset", "standard"],
-    ["PostgreSQL", "DatabaseServerPreset", "standard"],
   ] as const)(
     "creates a copy of a %s preset with the body of its source only",
     async (label, kind, source) => {
@@ -323,40 +305,31 @@ describe("PresetCreate", () => {
   it("keeps the typed name and description and replaces the body when the copy source changes", async () => {
     const u = user();
     setup();
-    await u.click(screen.getByRole("radio", { name: "PostgreSQL" }));
-    await u.type(nameField(), "next-db");
-    await u.type(screen.getByLabelText("Description"), "For databases.");
-    await u.selectOptions(copyFrom(), "small");
-    expect(spinbutton("PostgreSQL settings", "instances").value).toBe("1");
-    await u.selectOptions(copyFrom(), "standard");
-    expect(spinbutton("PostgreSQL settings", "instances").value).toBe("2");
-    expect(
-      (
-        within(field("PostgreSQL settings", "walStorageSize")).getByRole(
-          "textbox",
-        ) as HTMLInputElement
-      ).value,
-    ).toBe("5Gi");
-    expect((nameField() as HTMLInputElement).value).toBe("next-db");
+    await u.type(nameField(), "next-cluster");
+    await u.type(screen.getByLabelText("Description"), "For clusters.");
+    await u.selectOptions(copyFrom(), "spare");
+    expect(spinbutton("Brokers settings", "replicas").value).toBe("1");
+    await u.selectOptions(copyFrom(), "medium");
+    expect(spinbutton("Brokers settings", "replicas").value).toBe("3");
+    expect((nameField() as HTMLInputElement).value).toBe("next-cluster");
     expect(
       (screen.getByLabelText("Description") as HTMLInputElement).value,
-    ).toBe("For databases.");
+    ).toBe("For clusters.");
   });
 
   it("Discard after a copy goes back to the copy and keeps Copy from", async () => {
     const u = user();
     setup();
-    await u.click(screen.getByRole("radio", { name: "PostgreSQL" }));
-    await u.selectOptions(copyFrom(), "standard");
-    await u.type(nameField(), "next-db");
-    await u.clear(spinbutton("PostgreSQL settings", "instances"));
-    await u.type(spinbutton("PostgreSQL settings", "instances"), "12");
+    await u.selectOptions(copyFrom(), "medium");
+    await u.type(nameField(), "next-cluster");
+    await u.clear(spinbutton("Brokers settings", "replicas"));
+    await u.type(spinbutton("Brokers settings", "replicas"), "12");
 
     await u.click(screen.getByRole("button", { name: "Discard" }));
 
-    expect(copyFrom().value).toBe("standard");
+    expect(copyFrom().value).toBe("medium");
     expect(nameField().value).toBe("");
-    expect(spinbutton("PostgreSQL settings", "instances").value).toBe("2");
+    expect(spinbutton("Brokers settings", "replicas").value).toBe("3");
   });
 
   it("starts empty when the kind changes after a copy", async () => {
@@ -364,17 +337,17 @@ describe("PresetCreate", () => {
     setup();
     await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
     await u.selectOptions(copyFrom(), "standard");
-    await u.click(screen.getByRole("radio", { name: "PostgreSQL" }));
+    await u.click(screen.getByRole("radio", { name: "Cluster" }));
     expect(copyFrom().value).toBe("");
     expect([...copyFrom().options].map((o) => o.text)).toEqual([
       "Nothing, start empty",
-      "small",
-      "standard",
+      "medium",
+      "spare",
     ]);
-    expect(spinbutton("PostgreSQL settings", "instances").value).toBe("");
-    await u.type(nameField(), "db-three");
+    expect(spinbutton("Brokers settings", "replicas").value).toBe("");
+    await u.type(nameField(), "cluster-three");
     await create(u);
-    expect(fakeWriter.applied[0].apply[0].spec).toEqual({ server: {} });
+    expect(fakeWriter.applied[0].apply[0].spec).toEqual({ cluster: {} });
   });
 
   it("checks the name against the presets of the chosen kind", async () => {
@@ -410,10 +383,10 @@ describe("PresetCreate", () => {
     await u.type(spinbutton("Elasticsearch settings", "replicas"), "-3");
     expect(screen.getAllByText("Enter 1 or more").length).toBeGreaterThan(0);
     expect(reviewButton().disabled).toBe(true);
-    await u.click(screen.getByRole("radio", { name: "PostgreSQL" }));
+    await u.click(screen.getByRole("radio", { name: "Cluster" }));
     expect(screen.queryByText("Enter 1 or more")).toBeNull();
     expect(reviewButton().disabled).toBe(false);
-    await u.type(spinbutton("PostgreSQL settings", "instances"), "15");
+    await u.type(spinbutton("Brokers settings", "replicas"), "15");
     expect(reviewButton().disabled).toBe(false);
   });
 
@@ -425,32 +398,32 @@ describe("PresetCreate", () => {
           {
             code: "Stale",
             message:
-              "The DatabaseServerPreset db-four exists already. Pick another name.",
+              "The ElasticsearchClusterPreset search-four exists already. Pick another name.",
           },
         ],
       },
     ];
     const u = user();
     setup();
-    await u.click(screen.getByRole("radio", { name: "PostgreSQL" }));
-    await u.type(nameField(), "db-four");
+    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
+    await u.type(nameField(), "search-four");
     await create(u);
     expect(
       await screen.findByText(
-        "The DatabaseServerPreset db-four exists already. Pick another name.",
+        "The ElasticsearchClusterPreset search-four exists already. Pick another name.",
         { exact: false },
       ),
     ).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
     await u.click(screen.getByRole("button", { name: "Back" }));
     expect(nameField().matches(":disabled")).toBe(false);
-    expect(nameField().value).toBe("db-four");
+    expect(nameField().value).toBe("search-four");
   });
 
   it("disables the form while changes are off", () => {
     setup({ mode: undefined });
     expect(screen.getByText(CHANGES_OFF)).toBeTruthy();
-    for (const label of ["Cluster", "Elasticsearch", "PostgreSQL"])
+    for (const label of ["Cluster", "Elasticsearch"])
       expect(
         screen.getByRole("radio", { name: label }).matches(":disabled"),
       ).toBe(true);

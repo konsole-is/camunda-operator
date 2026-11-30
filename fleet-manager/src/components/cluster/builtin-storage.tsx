@@ -16,16 +16,19 @@ const NOT_REPORTED = "Not reported yet";
 
 /**
  * BuiltinStorage shows the ElasticsearchCluster or DatabaseServer of a
- * request of built-in storage, with what its status holds: the version,
- * the snapshot repository or the archive and the recovery, the volumes,
- * and the conditions. A field that the status does not hold says "Not
- * reported yet". unread holds the kinds that the page could not read or
- * that are out of date: while it holds the kind of storage, the box names
- * that kind, and for an object that it has, it shows the conditions as Not
- * known, gives Not known in place of "Not reported yet", and says nothing
- * of missing volumes. An object that is not
- * in the namespace shows nothing, unless its kind is unread. now is the
- * time that the ages count to.
+ * request of built-in storage, with what its status holds. For an
+ * ElasticsearchCluster: the version, the snapshot repository, and the
+ * volumes. For a DatabaseServer: its class with the state of the class, the
+ * version, the earliest restore point, the recovery, and the fields that
+ * the class does not use. Then the conditions. A field that the status does
+ * not hold says "Not reported yet". unread holds the kinds that the page
+ * could not read or that are out of date: while it holds the kind of
+ * storage, the box names that kind, and for an object that it has, it
+ * shows the conditions as Not known, gives Not known in place of "Not
+ * reported yet", and says nothing of missing volumes. While it holds
+ * DatabaseServerClass, the state of the class is Not known. An object that
+ * is not in the namespace shows nothing, unless its kind is unread. now is
+ * the time that the ages count to.
  */
 export function BuiltinStorage({
   storage,
@@ -52,6 +55,20 @@ export function BuiltinStorage({
             </p>
           ))}
           <Terms>
+            {facts.serverClass && (
+              <Term label="Class">
+                {facts.serverClass.name}
+                {unread.includes("DatabaseServerClass") ? (
+                  <span className="block text-xs text-muted">Not known</span>
+                ) : (
+                  !facts.serverClass.state.accepted && (
+                    <span className="block text-xs text-warn">
+                      {facts.serverClass.state.text}
+                    </span>
+                  )
+                )}
+              </Term>
+            )}
             <Term label="Version">{facts.version ?? missing}</Term>
             {storage.kind === "ElasticsearchCluster" ? (
               <Term label="Snapshot repository">
@@ -59,12 +76,9 @@ export function BuiltinStorage({
               </Term>
             ) : (
               <>
-                <Term label="Archive from">
-                  {facts.archive?.reachableFrom ?? missing}
+                <Term label="Earliest restore point">
+                  {facts.reachableFrom ?? missing}
                 </Term>
-                {facts.archive?.boundary && (
-                  <Term label="Archive boundary">{facts.archive.boundary}</Term>
-                )}
                 <Term label="Recovery request">
                   {facts.recovery?.requestID ?? missing}
                 </Term>
@@ -78,10 +92,22 @@ export function BuiltinStorage({
                     {facts.recovery.startedAt}
                   </Term>
                 )}
+                {facts.ignoredFields && (
+                  <Term label="Not used by the class">
+                    <ul aria-label="Fields that the class does not use">
+                      {facts.ignoredFields.map((field) => (
+                        <li key={field} className="font-mono text-xs">
+                          spec.{field}
+                        </li>
+                      ))}
+                    </ul>
+                  </Term>
+                )}
               </>
             )}
           </Terms>
-          {facts.volumes.length > 0 ? (
+          {storage.kind === "DatabaseServer" ? null : facts.volumes.length >
+            0 ? (
             <table aria-label="Volumes" className="w-full text-sm">
               <TableHeader>
                 <TableRow>

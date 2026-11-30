@@ -7,7 +7,6 @@ import type { CamundaOptimize } from "@/generated/crds/camundaoptimize";
 import type { Database } from "@/generated/crds/database";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
@@ -32,7 +31,7 @@ import {
 } from "@/lib/labels";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import { ownerName } from "@/lib/labels/owner-name";
-import { mergeDatabaseServer, mergeElasticsearch } from "@/lib/merge";
+import { mergeElasticsearch } from "@/lib/merge";
 import {
   BUILTIN_OPTIONS,
   byCodeUnit,
@@ -197,7 +196,6 @@ export type ContractUserSources = {
   elasticsearchClusters: readonly ElasticsearchCluster[];
   elasticsearchPresets: readonly ElasticsearchClusterPreset[];
   databaseServers: readonly DatabaseServer[];
-  databasePresets: readonly DatabaseServerPreset[];
   databases: readonly Database[];
   databaseConfigs: readonly DatabaseConfig[];
   searchConfigs: readonly SearchConfig[];
@@ -395,47 +393,25 @@ export function contractUsage(
     );
   }
   for (const server of sources.databaseServers) {
-    const preset = sources.databasePresets.find(
-      (p) => p.metadata.name === server.spec.presetRef,
-    );
-    const merged = mergeDatabaseServer(preset?.spec, server.spec);
-    const archive = server.status?.archive;
-    add(
-      "DatabaseServer",
-      server,
-      [
-        {
-          kind: "ObjectStorageConfig",
-          name: merged.spec.archive?.objectStorageRef,
-          field: "spec.archive.objectStorageRef",
-          // spec.archive merges as one block, so the block has the source.
-          fromPreset: merged.source["spec.archive"] === "preset",
-        },
-        {
-          kind: "ObjectStorageConfig",
-          name: archive?.boundary?.objectStorageRef,
-          field: "status.archive.boundary.objectStorageRef",
-        },
-        ...(archive?.history ?? []).map((record): Reference => ({
-          kind: "ObjectStorageConfig",
-          name: record.objectStorageRef,
-          field: "status.archive.history.objectStorageRef",
-        })),
-        {
-          kind: "ObjectStorageConfig",
-          name: server.status?.recovery?.archive?.objectStorageRef,
-          field: "status.recovery.archive.objectStorageRef",
-        },
-        {
-          kind: "DatabaseServerConfig",
-          name: server.status?.recovery?.completedAt
-            ? undefined
-            : server.status?.recovery?.contract,
-          field: "status.recovery.contract",
-        },
-      ],
-      preset?.metadata.name,
-    );
+    add("DatabaseServer", server, [
+      {
+        kind: "ObjectStorageConfig",
+        name: server.spec.backupStorage?.objectStorageRef,
+        field: "spec.backupStorage.objectStorageRef",
+      },
+      ...(server.status?.objectStorageRefs ?? []).map((name): Reference => ({
+        kind: "ObjectStorageConfig",
+        name,
+        field: "status.objectStorageRefs",
+      })),
+      {
+        kind: "DatabaseServerConfig",
+        name: server.status?.recovery?.completedAt
+          ? undefined
+          : server.status?.recovery?.contract,
+        field: "status.recovery.contract",
+      },
+    ]);
   }
   for (const backup of sources.elasticsearchBackups) {
     add("LogicalBackupElasticsearch", backup, [
@@ -799,7 +775,6 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "CamundaCluster",
     "CamundaClusterClaim",
     "DatabaseServer",
-    "DatabaseServerPreset",
     "ElasticsearchCluster",
     "ElasticsearchClusterPreset",
     "LogicalBackupElasticsearch",

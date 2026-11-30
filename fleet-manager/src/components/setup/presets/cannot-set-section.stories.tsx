@@ -15,8 +15,3 @@ export const ElasticsearchPreset: Story = {
   name: "Elasticsearch preset",
   args: { kind: "ElasticsearchClusterPreset" },
 };
-
-export const PostgreSQLPreset: Story = {
-  name: "PostgreSQL preset",
-  args: { kind: "DatabaseServerPreset" },
-};

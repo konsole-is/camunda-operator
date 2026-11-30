@@ -1,5 +1,6 @@
 "use client";
 
+import { classState } from "@/lib/databaseservers/classes";
 import type { ValidationError } from "@/lib/schema";
 import type { EnvironmentDraft } from "./draft";
 import {
@@ -15,9 +16,10 @@ const namesOf = (objects: readonly { metadata?: { name?: string } }[]) =>
   objects.map((o) => o.metadata?.name ?? "");
 
 /**
- * ReferencesSection edits the platform config, the three preset lists, the
- * allowed releases, and the default release. A name of the spec that no
- * object has shows "Not found". The default release offers the checked
+ * ReferencesSection edits the platform config, the two preset lists, the
+ * database server classes, the allowed releases, and the default release.
+ * A name of the spec that no object has shows "Not found", and a class that
+ * no controller accepted shows its state. The default release offers the checked
  * releases, and keeps a default that is no longer checked so that its error
  * shows.
  */
@@ -82,13 +84,16 @@ export function ReferencesSection({
           noneText="No Elasticsearch preset is allowed, so the built-in Elasticsearch of a new claim can use none."
           onChange={(list) => presets("elasticsearchCluster", list)}
         />
+      </EditorSection>
+      <EditorSection title="Database server classes">
         <NameChecklist
-          legend="PostgreSQL presets"
-          available={namesOf(sources.databasePresets)}
-          selected={spec.presets?.databaseServer ?? []}
-          empty="No PostgreSQL preset exists."
-          noneText="No PostgreSQL preset is allowed, so the built-in PostgreSQL of a new claim can use none."
-          onChange={(list) => presets("databaseServer", list)}
+          legend="Database server classes"
+          available={namesOf(sources.databaseServerClasses)}
+          selected={spec.databaseServerClasses ?? []}
+          empty="No database server class exists."
+          noneText="No class is allowed, so the built-in PostgreSQL of a new claim can use none."
+          notes={classNotes(sources.databaseServerClasses)}
+          onChange={(list) => onSpec({ ...spec, databaseServerClasses: list })}
         />
       </EditorSection>
       <EditorSection title="Releases">
@@ -125,5 +130,17 @@ export function ReferencesSection({
         </p>
       </EditorSection>
     </>
+  );
+}
+
+// classNotes gives each class that is not accepted its state.
+function classNotes(
+  classes: EnvironmentSources["databaseServerClasses"],
+): Record<string, string> {
+  return Object.fromEntries(
+    classes.flatMap((cls) => {
+      const state = classState(cls);
+      return state.accepted ? [] : [[cls.metadata.name ?? "", state.text]];
+    }),
   );
 }
