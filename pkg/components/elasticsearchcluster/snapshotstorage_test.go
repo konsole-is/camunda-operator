@@ -25,6 +25,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
@@ -35,7 +36,7 @@ import (
 func keystoreData(t *testing.T, storage *SnapshotStorage) map[string][]byte {
 	t.Helper()
 
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
 	}
 	comp, err := KeystoreComponent(cluster, storage)
@@ -173,7 +174,7 @@ func TestNoKeystoreForAnS3OrGCSBucketUnderWorkloadIdentity(t *testing.T) {
 func TestRepositoryConfigOfEachStorageType(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
 	}
 
@@ -223,7 +224,7 @@ func TestRepositoryNameReadsBackAsTheBasePathOfItsRegistration(t *testing.T) {
 	t.Parallel()
 
 	bucket := s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity})
-	clusters := []*v1.ElasticsearchCluster{
+	clusters := []*providersv1.ElasticsearchCluster{
 		{ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "first"}},
 		{ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "second"}},
 	}
@@ -247,7 +248,7 @@ func TestRepositoryNameReadsBackAsTheBasePathOfItsRegistration(t *testing.T) {
 func TestRepositoryBasePathReadsOnlyTheNamesThisOperatorRegisters(t *testing.T) {
 	t.Parallel()
 
-	dotted := &v1.ElasticsearchCluster{
+	dotted := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my.cluster", Namespace: "my-ns"},
 	}
 
@@ -279,7 +280,7 @@ func TestRepositoryBasePathReadsOnlyTheNamesThisOperatorRegisters(t *testing.T) 
 func TestRepositoryConfigOfAnEndpointWithoutARegion(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
 	}
 
@@ -605,7 +606,7 @@ func TestAzurePublicEndpointConfiguresNothing(t *testing.T) {
 func TestAMismatchedContractRendersNothing(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
 	}
 	storage := &SnapshotStorage{Config: &v1.ObjectStorageConfig{

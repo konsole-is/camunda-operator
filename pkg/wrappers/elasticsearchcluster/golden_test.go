@@ -26,6 +26,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -35,10 +36,10 @@ var updateGolden = flag.Bool("update-golden", false, "update golden files")
 
 // goldenCluster returns the ElasticsearchCluster that a built-in adapter
 // applies.
-func goldenCluster() *apiv1.ElasticsearchCluster {
-	return &apiv1.ElasticsearchCluster{
+func goldenCluster() *providersv1.ElasticsearchCluster {
+	return &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders-es", Namespace: "team-a"},
-		Spec: apiv1.ElasticsearchClusterSpec{
+		Spec: providersv1.ElasticsearchClusterSpec{
 			PresetRef:    "small",
 			Replicas:     new(int32(3)),
 			StorageSize:  new(resource.MustParse("50Gi")),
@@ -82,6 +83,7 @@ func goldenScheme(t *testing.T) *runtime.Scheme {
 
 	scheme := runtime.NewScheme()
 	require.NoError(t, apiv1.AddToScheme(scheme))
+	require.NoError(t, providersv1.AddToScheme(scheme))
 
 	return scheme
 }

@@ -2,7 +2,7 @@
 package elasticsearchcluster
 
 import (
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 )
@@ -13,7 +13,7 @@ type Mutation feature.Mutation[*Mutator]
 
 type featurePlan struct {
 	metadataEdits []func(*editors.ObjectMetaEditor) error
-	objectEdits   []func(*apiv1.ElasticsearchCluster) error
+	objectEdits   []func(*providersv1.ElasticsearchCluster) error
 }
 
 // Mutator is a high-level helper for modifying ElasticsearchCluster objects.
@@ -30,7 +30,7 @@ type featurePlan struct {
 //
 // Mutator implements editors.ObjectMutator.
 type Mutator struct {
-	obj *apiv1.ElasticsearchCluster
+	obj *providersv1.ElasticsearchCluster
 
 	plans  []featurePlan
 	active *featurePlan
@@ -38,7 +38,7 @@ type Mutator struct {
 
 // NewMutator creates a new Mutator for the given ElasticsearchCluster.
 // The constructor creates the initial feature scope automatically.
-func NewMutator(obj *apiv1.ElasticsearchCluster) *Mutator {
+func NewMutator(obj *providersv1.ElasticsearchCluster) *Mutator {
 	m := &Mutator{
 		obj: obj,
 	}
@@ -76,7 +76,7 @@ func (m *Mutator) EditObjectMetadata(edit func(*editors.ObjectMetaEditor) error)
 // within the same feature, in registration order.
 //
 // A nil edit function is ignored.
-func (m *Mutator) Edit(edit func(*apiv1.ElasticsearchCluster) error) {
+func (m *Mutator) Edit(edit func(*providersv1.ElasticsearchCluster) error) {
 	if edit == nil {
 		return
 	}

@@ -19,7 +19,7 @@ package elasticsearchcluster
 import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/internal/readycondition"
 )
 
@@ -36,13 +36,13 @@ import (
 // Ready of an older generation, is Creating on the first apply and Updating
 // afterwards.
 func DefaultConvergingStatusHandler(
-	op concepts.ConvergingOperation, esc *apiv1.ElasticsearchCluster,
+	op concepts.ConvergingOperation, esc *providersv1.ElasticsearchCluster,
 ) (concepts.AliveStatusWithReason, error) {
 	return readycondition.Converging(op, observed(esc)), nil
 }
 
 // observed is the part of the ElasticsearchCluster that the handlers read.
-func observed(esc *apiv1.ElasticsearchCluster) readycondition.Object {
+func observed(esc *providersv1.ElasticsearchCluster) readycondition.Object {
 	return readycondition.Object{
 		Kind:               "ElasticsearchCluster",
 		Generation:         esc.Generation,
@@ -54,6 +54,6 @@ func observed(esc *apiv1.ElasticsearchCluster) readycondition.Object {
 // DefaultGraceStatusHandler grades an ElasticsearchCluster that is still not
 // converged after the grace period: Ready=True is Healthy, Ready=False with
 // the reason Degraded is Degraded, and anything else is Down.
-func DefaultGraceStatusHandler(esc *apiv1.ElasticsearchCluster) (concepts.GraceStatusWithReason, error) {
+func DefaultGraceStatusHandler(esc *providersv1.ElasticsearchCluster) (concepts.GraceStatusWithReason, error) {
 	return readycondition.Grace(observed(esc)), nil
 }

@@ -33,7 +33,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 
-	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 )
 
 // timeout and interval bound the Eventually polling of every envtest assertion.
@@ -81,7 +81,7 @@ var _ = BeforeSuite(func() {
 			Client:      mgr.GetClient(),
 			APIReader:   mgr.GetAPIReader(),
 			Scheme:      mgr.GetScheme(),
-			EndpointFor: func(*v1.ElasticsearchCluster) string { return elasticsearch.URL() },
+			EndpointFor: func(*providersv1.ElasticsearchCluster) string { return elasticsearch.URL() },
 			// Short, so the tests exercise the unwatched-dependency requeue
 			// (ECK Secrets, foreign ServiceAccounts) inside their timeout.
 			RetryInterval: 500 * time.Millisecond,

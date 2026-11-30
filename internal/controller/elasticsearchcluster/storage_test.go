@@ -30,6 +30,7 @@ import (
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 )
@@ -44,7 +45,7 @@ func TestDataVolumesReadsTheRequestLive(t *testing.T) {
 	require.NoError(t, scheme.AddToScheme(s))
 	require.NoError(t, esv1.AddToScheme(s))
 
-	cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
+	cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
 	stale := &esv1.Elasticsearch{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
 	applied := stale.DeepCopy()
 	applied.Annotations = map[string]string{
@@ -71,14 +72,14 @@ func TestKeepAppliedStorageSizeRecordsNothingUnderAForeignCR(t *testing.T) {
 	s := runtime.NewScheme()
 	require.NoError(t, scheme.AddToScheme(s))
 	require.NoError(t, esv1.AddToScheme(s))
-	require.NoError(t, v1.AddToScheme(s))
+	require.NoError(t, providersv1.AddToScheme(s))
 
-	cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: "cluster-uid"}}
+	cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: "cluster-uid"}}
 	foreign := &esv1.Elasticsearch{ObjectMeta: metav1.ObjectMeta{
 		Name:      "es",
 		Namespace: "ns",
 		OwnerReferences: []metav1.OwnerReference{{
-			APIVersion: v1.GroupVersion.String(),
+			APIVersion: providersv1.GroupVersion.String(),
 			Kind:       "ElasticsearchCluster",
 			Name:       "other",
 			UID:        "other-uid",
@@ -102,7 +103,7 @@ func TestKeepAppliedStorageSizeRecordsNothingUnderAForeignCR(t *testing.T) {
 	volumes, err := r.dataVolumes(t.Context(), cluster)
 	require.NoError(t, err)
 
-	merged := v1.ElasticsearchClusterSpec{StorageSize: new(resource.MustParse("1Gi"))}
+	merged := providersv1.ElasticsearchClusterSpec{StorageSize: new(resource.MustParse("1Gi"))}
 	r.keepAppliedStorageSize(cluster, &merged, volumes)
 
 	assert.Empty(t, recorder.Events)
@@ -185,8 +186,8 @@ func TestKeepAppliedStorageSize(t *testing.T) {
 
 			recorder := events.NewFakeRecorder(1)
 			r := &ElasticsearchClusterReconciler{EventRecorder: recorder}
-			cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
-			merged := v1.ElasticsearchClusterSpec{
+			cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
+			merged := providersv1.ElasticsearchClusterSpec{
 				StorageSize: new(resource.MustParse(tt.requested)),
 				Suspend:     tt.suspend,
 			}
@@ -303,8 +304,8 @@ func TestKeepAppliedStorageClass(t *testing.T) {
 
 			recorder := events.NewFakeRecorder(1)
 			r := &ElasticsearchClusterReconciler{EventRecorder: recorder}
-			cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
-			merged := v1.ElasticsearchClusterSpec{StorageClassName: tt.requested, Suspend: tt.suspend}
+			cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
+			merged := providersv1.ElasticsearchClusterSpec{StorageClassName: tt.requested, Suspend: tt.suspend}
 
 			requested := r.keepAppliedStorageClass(cluster, &merged, tt.volumes)
 

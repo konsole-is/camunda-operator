@@ -37,6 +37,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -59,8 +60,8 @@ func newElasticsearchClusterNamespace() string {
 
 // smallClusterSpec is a single-node shape that presets use as their cluster
 // block. It carries no version, which a preset rejects.
-func smallClusterSpec() v1.ElasticsearchClusterSpec {
-	return v1.ElasticsearchClusterSpec{
+func smallClusterSpec() providersv1.ElasticsearchClusterSpec {
+	return providersv1.ElasticsearchClusterSpec{
 		Replicas:    new(int32(1)),
 		StorageSize: new(resource.MustParse("1Gi")),
 	}
@@ -68,11 +69,11 @@ func smallClusterSpec() v1.ElasticsearchClusterSpec {
 
 // createElasticsearchClusterPreset creates a uniquely named preset with the
 // given cluster baseline and registers its deletion.
-func createElasticsearchClusterPreset(spec v1.ElasticsearchClusterSpec) *v1.ElasticsearchClusterPreset {
+func createElasticsearchClusterPreset(spec providersv1.ElasticsearchClusterSpec) *providersv1.ElasticsearchClusterPreset {
 	GinkgoHelper()
-	preset := &v1.ElasticsearchClusterPreset{
+	preset := &providersv1.ElasticsearchClusterPreset{
 		ObjectMeta: metav1.ObjectMeta{Name: "escp-" + utilrand.String(8)},
-		Spec:       v1.ElasticsearchClusterPresetSpec{Cluster: spec},
+		Spec:       providersv1.ElasticsearchClusterPresetSpec{Cluster: spec},
 	}
 	Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 	DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
@@ -97,7 +98,7 @@ func createElasticsearchRelease(version string) *v1.CamundaRelease {
 
 // createElasticsearchCluster creates cluster in its own fresh namespace,
 // unless the test assigned one already, and registers its deletion.
-func createElasticsearchCluster(cluster *v1.ElasticsearchCluster) {
+func createElasticsearchCluster(cluster *providersv1.ElasticsearchCluster) {
 	GinkgoHelper()
 	if cluster.Namespace == "" {
 		cluster.Namespace = newElasticsearchClusterNamespace()
@@ -109,13 +110,13 @@ func createElasticsearchCluster(cluster *v1.ElasticsearchCluster) {
 // expectElasticsearchClusterReady polls until the Ready condition of cluster
 // has the given status and its reason and message match the given matchers.
 func expectElasticsearchClusterReady(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	status metav1.ConditionStatus,
 	reason, message types.GomegaMatcher,
 ) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var latest v1.ElasticsearchCluster
+		var latest providersv1.ElasticsearchCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 		ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
 		g.Expect(ready).NotTo(BeNil())
@@ -127,7 +128,7 @@ func expectElasticsearchClusterReady(
 
 // fetchOwnedElasticsearch polls until the ECK CR with the name of cluster
 // exists, and returns it.
-func fetchOwnedElasticsearch(cluster *v1.ElasticsearchCluster) *esv1.Elasticsearch {
+func fetchOwnedElasticsearch(cluster *providersv1.ElasticsearchCluster) *esv1.Elasticsearch {
 	GinkgoHelper()
 	var es esv1.Elasticsearch
 	Eventually(func(g Gomega) {
@@ -140,7 +141,7 @@ func fetchOwnedElasticsearch(cluster *v1.ElasticsearchCluster) *esv1.Elasticsear
 // stamps status.observedGeneration with the current generation of the CR, so
 // the handlers of the wrapper trust the reported state. envtest runs no ECK
 // operator, so the specs drive health transitions this way.
-func updateECKStatus(cluster *v1.ElasticsearchCluster, mutate func(*esv1.Elasticsearch)) {
+func updateECKStatus(cluster *providersv1.ElasticsearchCluster, mutate func(*esv1.Elasticsearch)) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		var es esv1.Elasticsearch
@@ -155,7 +156,7 @@ func updateECKStatus(cluster *v1.ElasticsearchCluster, mutate func(*esv1.Elastic
 // carries DeleteOnScaledownOnly: the suspend mutation switches the policy
 // before the CR is deleted, and the specs stamp the ECK status only after
 // that generation exists.
-func expectRetainingPolicy(cluster *v1.ElasticsearchCluster) {
+func expectRetainingPolicy(cluster *providersv1.ElasticsearchCluster) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		var latest esv1.Elasticsearch
@@ -166,7 +167,7 @@ func expectRetainingPolicy(cluster *v1.ElasticsearchCluster) {
 
 // expectRequestedStorageSize polls until the applied ECK CR of cluster
 // carries size as its requested storage size annotation.
-func expectRequestedStorageSize(cluster *v1.ElasticsearchCluster, size string) {
+func expectRequestedStorageSize(cluster *providersv1.ElasticsearchCluster, size string) {
 	GinkgoHelper()
 
 	Eventually(func(g Gomega) {
@@ -176,7 +177,7 @@ func expectRequestedStorageSize(cluster *v1.ElasticsearchCluster, size string) {
 	}, timeout, interval).Should(Succeed())
 }
 
-func expectRequestedStorageClass(cluster *v1.ElasticsearchCluster, class *string) {
+func expectRequestedStorageClass(cluster *providersv1.ElasticsearchCluster, class *string) {
 	GinkgoHelper()
 
 	Eventually(func(g Gomega) {
@@ -210,12 +211,12 @@ func expectClaimsAcceptedByECK(g Gomega, before, es *esv1.Elasticsearch) {
 
 // reconcileClusterAgain edits the pod labels of cluster and waits until status
 // reports that generation, so one more reconcile has run.
-func reconcileClusterAgain(cluster *v1.ElasticsearchCluster) {
+func reconcileClusterAgain(cluster *providersv1.ElasticsearchCluster) {
 	GinkgoHelper()
 
 	var generation int64
 	Eventually(func(g Gomega) {
-		var latest v1.ElasticsearchCluster
+		var latest providersv1.ElasticsearchCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 		latest.Spec.PodLabels = map[string]string{"round": utilrand.String(4)}
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -223,7 +224,7 @@ func reconcileClusterAgain(cluster *v1.ElasticsearchCluster) {
 	}, timeout, interval).Should(Succeed())
 
 	Eventually(func(g Gomega) {
-		var latest v1.ElasticsearchCluster
+		var latest providersv1.ElasticsearchCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 		g.Expect(latest.Status.ObservedGeneration).To(BeNumerically(">=", generation))
 	}, timeout, interval).Should(Succeed())
@@ -232,7 +233,7 @@ func reconcileClusterAgain(cluster *v1.ElasticsearchCluster) {
 // countEvents returns how many times an event with reason was recorded for
 // cluster. The recorder folds repeats of one event into one object and
 // counts them in its series.
-func countEvents(g Gomega, cluster *v1.ElasticsearchCluster, reason string) int32 {
+func countEvents(g Gomega, cluster *providersv1.ElasticsearchCluster, reason string) int32 {
 	GinkgoHelper()
 
 	var recorded corev1.EventList
@@ -257,7 +258,7 @@ func countEvents(g Gomega, cluster *v1.ElasticsearchCluster, reason string) int3
 // StorageShrinkIgnored event for cluster, then asserts that the applied ECK
 // data volume claim still requests applied and that Ready does not report
 // InvalidReference.
-func expectStorageShrinkIgnored(cluster *v1.ElasticsearchCluster, applied string) {
+func expectStorageShrinkIgnored(cluster *providersv1.ElasticsearchCluster, applied string) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		var events corev1.EventList
@@ -281,7 +282,7 @@ func expectStorageShrinkIgnored(cluster *v1.ElasticsearchCluster, applied string
 	// The status flush ends that reconcile, after the apply, so Ready is
 	// polled as well.
 	Eventually(func(g Gomega) {
-		var latest v1.ElasticsearchCluster
+		var latest providersv1.ElasticsearchCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 		ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
 		g.Expect(ready).NotTo(BeNil())
@@ -291,10 +292,10 @@ func expectStorageShrinkIgnored(cluster *v1.ElasticsearchCluster, applied string
 
 // expectVolumes polls until status.volumes of cluster lists exactly the
 // given claim names with the given capacities, in name order.
-func expectVolumes(cluster *v1.ElasticsearchCluster, want map[string]string) {
+func expectVolumes(cluster *providersv1.ElasticsearchCluster, want map[string]string) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var latest v1.ElasticsearchCluster
+		var latest providersv1.ElasticsearchCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 		g.Expect(latest.Status.Volumes).To(HaveLen(len(want)))
 		for i, volume := range latest.Status.Volumes {
@@ -307,7 +308,7 @@ func expectVolumes(cluster *v1.ElasticsearchCluster, want map[string]string) {
 // createDataClaim creates a data claim of cluster with the given ordinal, as
 // ECK would name and label it, bound with the given capacity, and registers
 // its deletion.
-func createDataClaim(cluster *v1.ElasticsearchCluster, ordinal, capacity string) *corev1.PersistentVolumeClaim {
+func createDataClaim(cluster *providersv1.ElasticsearchCluster, ordinal, capacity string) *corev1.PersistentVolumeClaim {
 	GinkgoHelper()
 	claim := &corev1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{
@@ -398,7 +399,7 @@ func azureBucketSpec(endpoint string, credentials *v1.AzureBlobCredentials) v1.O
 // servingClusterWithBucket creates a cluster in namespace that references the
 // bucket and whose ECK Secrets are in place, so the reconciler reaches the
 // registration.
-func servingClusterWithBucket(namespace, bucket string) *v1.ElasticsearchCluster {
+func servingClusterWithBucket(namespace, bucket string) *providersv1.ElasticsearchCluster {
 	GinkgoHelper()
 	preset := createElasticsearchClusterPreset(smallClusterSpec())
 	cluster := validElasticsearchCluster()
@@ -413,13 +414,13 @@ func servingClusterWithBucket(namespace, bucket string) *v1.ElasticsearchCluster
 
 // expectRepositoryRegistered waits for the cluster to report a healthy
 // snapshot repository.
-func expectRepositoryRegistered(cluster *v1.ElasticsearchCluster) {
+func expectRepositoryRegistered(cluster *providersv1.ElasticsearchCluster) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var fetched v1.ElasticsearchCluster
+		var fetched providersv1.ElasticsearchCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 		condition := meta.FindStatusCondition(
-			fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+			fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 		)
 		g.Expect(condition).NotTo(BeNil())
 		g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
@@ -445,7 +446,7 @@ func createObjectStorageConfig(namespace string, spec v1.ObjectStorageConfigSpec
 // cluster: the elastic user's password, and the CA that verifies the suite's
 // TLS fake — the same CA path the reconciler walks against a real ECK
 // cluster.
-func createECKSecrets(cluster *v1.ElasticsearchCluster) {
+func createECKSecrets(cluster *providersv1.ElasticsearchCluster) {
 	GinkgoHelper()
 	for name, data := range map[string]map[string][]byte{
 		esv1.ElasticUserSecret(cluster.Name):   {"elastic": []byte("elastic-password")},
@@ -462,7 +463,7 @@ func createECKSecrets(cluster *v1.ElasticsearchCluster) {
 
 // expectControlledBy asserts that obj carries a controller owner reference to
 // cluster. Deletion then garbage-collects it without a finalizer.
-func expectControlledBy(obj client.Object, cluster *v1.ElasticsearchCluster) {
+func expectControlledBy(obj client.Object, cluster *providersv1.ElasticsearchCluster) {
 	GinkgoHelper()
 	controller := metav1.GetControllerOf(obj)
 	Expect(controller).NotTo(BeNil())
@@ -536,6 +537,27 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 			SatisfyAny(Equal(string(component.AliveCreating)), Equal(string(component.AliveUpdating))),
 			HavePrefix("elasticsearch: "),
 		)
+	})
+
+	It("names its owner in providers.camunda.io/v1 on the SearchConfig it publishes", func() {
+		preset := createElasticsearchClusterPreset(smallClusterSpec())
+		cluster := validElasticsearchCluster()
+		cluster.Spec.PresetRef = preset.Name
+		createElasticsearchCluster(cluster)
+
+		var contract v1.SearchConfig
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(
+				ctx, client.ObjectKey{
+					Namespace: cluster.Namespace, Name: cluster.Spec.SearchConfig,
+				}, &contract,
+			)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		owner := metav1.GetControllerOf(&contract)
+		Expect(owner).NotTo(BeNil())
+		Expect(owner.APIVersion).To(Equal(providersv1.GroupVersion.String()))
+		Expect(owner.Kind).To(Equal("ElasticsearchCluster"))
 	})
 
 	It("mirrors the Elasticsearch component onto Ready as ECK health and pod readiness change", func() {
@@ -723,7 +745,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		// The published name comes from the record of what converged, so the
 		// cluster reports the same repository the contract carries.
-		var fetched v1.ElasticsearchCluster
+		var fetched providersv1.ElasticsearchCluster
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 		Expect(fetched.Status.SnapshotRepository).To(Equal(components.RepositoryName(cluster)))
 	})
@@ -746,10 +768,10 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		By("waiting until registration converged")
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			condition := meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
@@ -770,10 +792,10 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		By("waiting until the registration failed")
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			condition := meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Reason).To(Equal(v1.ReasonConnectionFailed))
@@ -789,10 +811,10 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		By("letting Elasticsearch answer, with nothing else written")
 		elasticsearch.DropNext("repository", 0)
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			condition := meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
@@ -818,10 +840,10 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		createElasticsearchCluster(cluster)
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			condition := meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
@@ -851,17 +873,17 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		// The reconciler writes the cluster too, so the update re-reads on a
 		// conflict.
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			fetched.Spec.PodLabels = map[string]string{"touched": "true"}
 			g.Expect(k8sClient.Update(ctx, &fetched)).To(Succeed())
 			generation = fetched.Generation
 		}, timeout, interval).Should(Succeed())
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			condition := meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.ObservedGeneration).To(Equal(generation))
@@ -905,7 +927,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		setPresetRef := func(ref string) {
 			GinkgoHelper()
 			Eventually(func(g Gomega) {
-				var fetched v1.ElasticsearchCluster
+				var fetched providersv1.ElasticsearchCluster
 				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 				fetched.Spec.PresetRef = ref
 				g.Expect(k8sClient.Update(ctx, &fetched)).To(Succeed())
@@ -915,7 +937,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		By("failing the pre-check on a dangling presetRef")
 		setPresetRef("missing-" + preset.Name)
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			ready := meta.FindStatusCondition(fetched.Status.Conditions, v1.ConditionReady)
 			g.Expect(ready).NotTo(BeNil())
@@ -934,7 +956,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 	// consumer of either would read snapshots that the other wrote.
 	It("gives two clusters of one name in two namespaces two repositories", func() {
 		name := "esc-" + utilrand.String(8)
-		serving := func() *v1.ElasticsearchCluster {
+		serving := func() *providersv1.ElasticsearchCluster {
 			namespace := newElasticsearchClusterNamespace()
 			bucket := createObjectStorageConfig(namespace, s3BucketSpec(nil))
 			preset := createElasticsearchClusterPreset(smallClusterSpec())
@@ -950,7 +972,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 			return cluster
 		}
 
-		clusters := []*v1.ElasticsearchCluster{serving(), serving()}
+		clusters := []*providersv1.ElasticsearchCluster{serving(), serving()}
 		Expect(components.RepositoryName(clusters[0])).NotTo(Equal(components.RepositoryName(clusters[1])))
 
 		// Both clusters keep reconciling. Neither registration moves to the
@@ -1073,11 +1095,11 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		createElasticsearchCluster(cluster)
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			g.Expect(fetched.Status.Conditions).NotTo(BeEmpty())
 			g.Expect(meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)).To(BeNil())
 		}, timeout, interval).Should(Succeed())
 	})
@@ -1094,25 +1116,25 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		createElasticsearchCluster(cluster)
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			g.Expect(meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)).NotTo(BeNil())
 		}, timeout, interval).Should(Succeed())
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			fetched.Spec.SnapshotStorageRef = ""
 			g.Expect(k8sClient.Update(ctx, &fetched)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
 		Eventually(func(g Gomega) {
-			var after v1.ElasticsearchCluster
+			var after providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &after)).To(Succeed())
 			g.Expect(meta.FindStatusCondition(
-				after.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				after.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)).To(BeNil())
 		}, timeout, interval).Should(Succeed())
 	})
@@ -1155,7 +1177,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		Expect(k8sClient.Delete(ctx, credentials)).To(Succeed())
 
 		Consistently(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			ready := meta.FindStatusCondition(fetched.Status.Conditions, v1.ConditionReady)
 			g.Expect(ready).NotTo(BeNil())
@@ -1178,10 +1200,10 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		createElasticsearchCluster(cluster)
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			condition := meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
@@ -1190,14 +1212,14 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			ready := meta.FindStatusCondition(fetched.Status.Conditions, v1.ConditionReady)
 			g.Expect(ready).NotTo(BeNil())
 			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
 			g.Expect(ready.Reason).To(Equal(v1.ReasonInvalidReference))
 			g.Expect(meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)).To(BeNil())
 		}, timeout, interval).Should(Succeed())
 	})
@@ -1344,17 +1366,17 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		createElasticsearchCluster(cluster)
 
 		Eventually(func(g Gomega) {
-			var fetched v1.ElasticsearchCluster
+			var fetched providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
 			g.Expect(fetched.Status.Conditions).NotTo(BeEmpty())
 			g.Expect(meta.FindStatusCondition(
-				fetched.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+				fetched.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 			)).To(BeNil())
 		}, timeout, interval).Should(Succeed())
 	})
 
 	It("names every missing field of an incomplete merge", func() {
-		preset := createElasticsearchClusterPreset(v1.ElasticsearchClusterSpec{})
+		preset := createElasticsearchClusterPreset(providersv1.ElasticsearchClusterSpec{})
 		cluster := validElasticsearchCluster()
 		cluster.Spec.PresetRef = preset.Name
 		createElasticsearchCluster(cluster)
@@ -1380,7 +1402,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		By("publishing it in status.version, which the Version column reads")
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			g.Expect(latest.Status.Version).To(Equal("9.2.4"))
 		}, timeout, interval).Should(Succeed())
@@ -1478,7 +1500,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		Expect(es.Spec.VolumeClaimDeletePolicy).To(Equal(esv1.DeleteOnScaledownAndClusterDeletionPolicy))
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.Suspend = true
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1506,7 +1528,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		)
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.Suspend = false
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1570,7 +1592,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		fetchOwnedElasticsearch(cluster)
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchClusterPreset
+			var latest providersv1.ElasticsearchClusterPreset
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
 			latest.Spec.Cluster.Replicas = new(int32(2))
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1591,7 +1613,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		fetchOwnedElasticsearch(cluster)
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchClusterPreset
+			var latest providersv1.ElasticsearchClusterPreset
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
 			latest.Spec.Cluster.StorageSize = new(resource.MustParse("512Mi"))
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1608,7 +1630,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		By("recording a new event for a different size")
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchClusterPreset
+			var latest providersv1.ElasticsearchClusterPreset
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
 			latest.Spec.Cluster.StorageSize = new(resource.MustParse("256Mi"))
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1628,7 +1650,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		// Admission cannot catch this shrink. storageSize was unset inline
 		// before, so the CEL transition rule does not fire.
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.StorageSize = new(resource.MustParse("512Mi"))
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1667,7 +1689,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		// Suspend: the ECK CR goes away, the claim stays.
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.Suspend = true
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1681,13 +1703,13 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		// Shrink the preset while suspended, then resume.
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchClusterPreset
+			var latest providersv1.ElasticsearchClusterPreset
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
 			latest.Spec.Cluster.StorageSize = new(resource.MustParse("512Mi"))
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.Suspend = false
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1708,7 +1730,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		setSuspend := func(suspend bool) {
 			GinkgoHelper()
 			Eventually(func(g Gomega) {
-				var latest v1.ElasticsearchCluster
+				var latest providersv1.ElasticsearchCluster
 				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 				latest.Spec.Suspend = suspend
 				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1720,7 +1742,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		setSuspend(true)
 		expectRetainingPolicy(cluster)
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchClusterPreset
+			var latest providersv1.ElasticsearchClusterPreset
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
 			latest.Spec.Cluster.StorageSize = new(resource.MustParse("512Mi"))
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1758,10 +1780,10 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		applied := fetchOwnedElasticsearch(cluster)
 		Expect(applied.Spec.NodeSets[0].VolumeClaimTemplates[0].Spec.StorageClassName).To(Equal(new("class-a")))
 
-		updatePreset := func(mutate func(*v1.ElasticsearchClusterSpec)) {
+		updatePreset := func(mutate func(*providersv1.ElasticsearchClusterSpec)) {
 			GinkgoHelper()
 			Eventually(func(g Gomega) {
-				var latest v1.ElasticsearchClusterPreset
+				var latest providersv1.ElasticsearchClusterPreset
 				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preset), &latest)).To(Succeed())
 				mutate(&latest.Spec.Cluster)
 				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1783,13 +1805,13 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		}
 
 		By("changing the class in the preset: the claim keeps its class, with one event")
-		updatePreset(func(c *v1.ElasticsearchClusterSpec) { c.StorageClassName = new("class-b") })
+		updatePreset(func(c *providersv1.ElasticsearchClusterSpec) { c.StorageClassName = new("class-b") })
 		reconcileClusterAgain(cluster)
 		expectKeptClass(1)
 		expectRequestedStorageClass(cluster, new("class-b"))
 
 		By("applying a later preset change to the ECK CR")
-		updatePreset(func(c *v1.ElasticsearchClusterSpec) { c.Replicas = new(int32(2)) })
+		updatePreset(func(c *providersv1.ElasticsearchClusterSpec) { c.Replicas = new(int32(2)) })
 		Eventually(func(g Gomega) {
 			var es esv1.Elasticsearch
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &es)).To(Succeed())
@@ -1798,14 +1820,14 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		expectKeptClass(1)
 
 		By("removing the class from the preset: the annotation goes, with one more event")
-		updatePreset(func(c *v1.ElasticsearchClusterSpec) { c.StorageClassName = nil })
+		updatePreset(func(c *providersv1.ElasticsearchClusterSpec) { c.StorageClassName = nil })
 		expectRequestedStorageClass(cluster, nil)
 		reconcileClusterAgain(cluster)
 		expectKeptClass(2)
 
 		By("setting an inline class: the claim keeps its class, with one more event")
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.StorageClassName = new("class-c")
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1840,7 +1862,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		preset := createElasticsearchClusterPreset(smallClusterSpec())
 		cluster := validElasticsearchCluster()
 		cluster.Spec.PresetRef = preset.Name
-		cluster.Spec.Monitoring = &v1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
+		cluster.Spec.Monitoring = &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
 		createElasticsearchCluster(cluster)
 		fetchOwnedElasticsearch(cluster)
 
@@ -1871,7 +1893,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		// Disabling monitoring flips the feature gate: the component deletes
 		// its resources and reports Disabled, which Ready leaves out.
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.Monitoring.ServiceMonitor.Enabled = false
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
@@ -1880,9 +1902,9 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		Eventually(func(g Gomega) {
 			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, exporterKey, &appsv1.Deployment{}))).To(BeTrue())
 			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, metricsKey, &corev1.Service{}))).To(BeTrue())
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
-			metricsCond := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionMetricsReady)
+			metricsCond := meta.FindStatusCondition(latest.Status.Conditions, providersv1.ConditionMetricsReady)
 			g.Expect(metricsCond).NotTo(BeNil())
 			g.Expect(metricsCond.Reason).To(Equal(string(component.Disabled)))
 			ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
@@ -1900,7 +1922,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		expectObservedGeneration := func() {
 			GinkgoHelper()
 			Eventually(func(g Gomega) {
-				var latest v1.ElasticsearchCluster
+				var latest providersv1.ElasticsearchCluster
 				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 				g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
 			}, timeout, interval).Should(Succeed())
@@ -1908,7 +1930,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		expectObservedGeneration()
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			latest.Spec.PodLabels = map[string]string{"team": "platform"}
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())

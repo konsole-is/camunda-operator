@@ -29,6 +29,7 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
@@ -115,14 +116,14 @@ func repositoryRig(t *testing.T) (*ElasticsearchClusterReconciler, *esadmintest.
 
 	r := &ElasticsearchClusterReconciler{
 		APIReader:   fake.NewClientBuilder().WithScheme(s).WithObjects(password, ca).Build(),
-		EndpointFor: func(*v1.ElasticsearchCluster) string { return search.URL() },
+		EndpointFor: func(*providersv1.ElasticsearchCluster) string { return search.URL() },
 	}
 
 	return r, search
 }
 
-func repositoryCluster(uid types.UID) *v1.ElasticsearchCluster {
-	return &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: uid}}
+func repositoryCluster(uid types.UID) *providersv1.ElasticsearchCluster {
+	return &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: uid}}
 }
 
 func repositoryStorage() *components.SnapshotStorage {

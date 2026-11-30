@@ -34,6 +34,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/test/envtest"
@@ -71,9 +72,9 @@ var _ = AfterSuite(func() {
 
 var _ = Describe("ElasticsearchCluster without the ECK CRDs", func() {
 	It("starts the manager and reports ECKNotInstalled on the cluster", func() {
-		cluster := &v1.ElasticsearchCluster{
+		cluster := &providersv1.ElasticsearchCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "default"},
-			Spec: v1.ElasticsearchClusterSpec{
+			Spec: providersv1.ElasticsearchClusterSpec{
 				Version:      "9.2.0",
 				Replicas:     new(int32(1)),
 				StorageSize:  new(resource.MustParse("1Gi")),
@@ -83,12 +84,12 @@ var _ = Describe("ElasticsearchCluster without the ECK CRDs", func() {
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 
 		Eventually(func(g Gomega) {
-			var latest v1.ElasticsearchCluster
+			var latest providersv1.ElasticsearchCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
 			g.Expect(ready).NotTo(BeNil())
 			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
-			g.Expect(ready.Reason).To(Equal(v1.ReasonECKNotInstalled))
+			g.Expect(ready.Reason).To(Equal(providersv1.ReasonECKNotInstalled))
 			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
 		}, envtest.Timeout, envtest.Interval).Should(Succeed())
 

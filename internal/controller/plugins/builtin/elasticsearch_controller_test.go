@@ -32,6 +32,7 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
@@ -184,7 +185,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 			`{"preset":"small","releaseRef":"camunda"}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
 		)
-		cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: claim + "-es", Namespace: "default"}}
+		cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: claim + "-es", Namespace: "default"}}
 		Eventually(func(g Gomega) { liveCluster(g, cluster.Name) }, timeout, interval).Should(Succeed())
 
 		Expect(k8sClient.Delete(ctx, request)).To(Succeed())
@@ -204,7 +205,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 		DeferCleanup(func() {
 			_ = k8sClient.Delete(
 				ctx,
-				&v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"}},
+				&providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"}},
 			)
 		})
 		var owner *pluginsv1alpha1.PluginRequest
@@ -231,7 +232,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 		name := claim + "-es"
 		holder := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "holder-" + claim, Namespace: "default"}}
 		createContract(holder)
-		foreign := &v1.ElasticsearchCluster{
+		foreign := &providersv1.ElasticsearchCluster{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: "default",
@@ -239,7 +240,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 					APIVersion: "v1", Kind: "ConfigMap", Name: holder.Name, UID: holder.UID, Controller: new(true),
 				}},
 			},
-			Spec: v1.ElasticsearchClusterSpec{SearchConfig: name},
+			Spec: providersv1.ElasticsearchClusterSpec{SearchConfig: name},
 		}
 		createContract(foreign)
 		request := newElasticsearchRequest(
@@ -256,7 +257,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 		Expect(k8sClient.Delete(ctx, request)).To(Succeed())
 
 		expectGone(request)
-		cluster := &v1.ElasticsearchCluster{}
+		cluster := &providersv1.ElasticsearchCluster{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(foreign), cluster)).To(Succeed())
 		Expect(metav1.IsControlledBy(cluster, holder)).To(BeTrue())
 	})
@@ -278,8 +279,8 @@ func newElasticsearchRequest(
 }
 
 // liveCluster reads the ElasticsearchCluster name in default.
-func liveCluster(g Gomega, name string) *v1.ElasticsearchCluster {
-	var cluster v1.ElasticsearchCluster
+func liveCluster(g Gomega, name string) *providersv1.ElasticsearchCluster {
+	var cluster providersv1.ElasticsearchCluster
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: name, Namespace: "default"}, &cluster)).To(Succeed())
 	return &cluster
 }
@@ -289,7 +290,7 @@ func liveCluster(g Gomega, name string) *v1.ElasticsearchCluster {
 func setClusterReady(name string) {
 	GinkgoHelper()
 	Eventually(func() error {
-		var cluster v1.ElasticsearchCluster
+		var cluster providersv1.ElasticsearchCluster
 		if err := k8sClient.Get(ctx, client.ObjectKey{Name: name, Namespace: "default"}, &cluster); err != nil {
 			return err
 		}
@@ -310,7 +311,7 @@ func setClusterReady(name string) {
 func setClusterVolumes(name, capacity string) {
 	GinkgoHelper()
 	Eventually(func() error {
-		var cluster v1.ElasticsearchCluster
+		var cluster providersv1.ElasticsearchCluster
 		if err := k8sClient.Get(ctx, client.ObjectKey{Name: name, Namespace: "default"}, &cluster); err != nil {
 			return err
 		}
@@ -322,7 +323,7 @@ func setClusterVolumes(name, capacity string) {
 }
 
 // storageSizeOf returns spec.storageSize of cluster, or "" when it is unset.
-func storageSizeOf(cluster *v1.ElasticsearchCluster) string {
+func storageSizeOf(cluster *providersv1.ElasticsearchCluster) string {
 	if cluster.Spec.StorageSize == nil {
 		return ""
 	}

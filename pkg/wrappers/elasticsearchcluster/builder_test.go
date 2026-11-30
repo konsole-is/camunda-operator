@@ -3,7 +3,7 @@ package elasticsearchcluster
 import (
 	"testing"
 
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/stretchr/testify/assert"
@@ -12,8 +12,8 @@ import (
 )
 
 // testObject returns a valid namespaced ElasticsearchCluster fixture.
-func testObject() *apiv1.ElasticsearchCluster {
-	return &apiv1.ElasticsearchCluster{
+func testObject() *providersv1.ElasticsearchCluster {
+	return &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-object", Namespace: "test-ns"},
 	}
 }
@@ -23,7 +23,7 @@ func TestBuilderBuildValidation(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		obj         *apiv1.ElasticsearchCluster
+		obj         *providersv1.ElasticsearchCluster
 		expectedErr string
 	}{
 		{
@@ -33,14 +33,14 @@ func TestBuilderBuildValidation(t *testing.T) {
 		},
 		{
 			name: "empty name",
-			obj: &apiv1.ElasticsearchCluster{
+			obj: &providersv1.ElasticsearchCluster{
 				ObjectMeta: metav1.ObjectMeta{Namespace: "test-ns"},
 			},
 			expectedErr: "object name cannot be empty",
 		},
 		{
 			name: "empty namespace",
-			obj: &apiv1.ElasticsearchCluster{
+			obj: &providersv1.ElasticsearchCluster{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-object"},
 			},
 			expectedErr: "object namespace cannot be empty",
@@ -65,7 +65,7 @@ func TestBuilderBuildValidation(t *testing.T) {
 
 			require.NoError(t, err)
 			require.NotNil(t, res)
-			assert.Equal(t, "core.camunda.io/v1/ElasticsearchCluster/test-ns/test-object", res.Identity())
+			assert.Equal(t, "providers.camunda.io/v1/ElasticsearchCluster/test-ns/test-object", res.Identity())
 		})
 	}
 }
@@ -98,7 +98,7 @@ func TestExtractIntoDeclaredExtraction(t *testing.T) {
 
 	cell := concepts.NewData[string]("elasticsearchcluster-name")
 	builder := NewBuilder(testObject())
-	ExtractInto(builder, cell, func(o apiv1.ElasticsearchCluster) (string, error) {
+	ExtractInto(builder, cell, func(o providersv1.ElasticsearchCluster) (string, error) {
 		return o.Name, nil
 	})
 

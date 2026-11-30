@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -41,15 +42,15 @@ import (
 // layer. The result shares no memory with preset or release, so callers can
 // mutate it freely.
 func MergeSpec(
-	spec v1.ElasticsearchClusterSpec,
-	preset *v1.ElasticsearchClusterPresetSpec,
+	spec providersv1.ElasticsearchClusterSpec,
+	preset *providersv1.ElasticsearchClusterPresetSpec,
 	release *v1.CamundaReleaseSpec,
-) v1.ElasticsearchClusterSpec {
+) providersv1.ElasticsearchClusterSpec {
 	if preset == nil && release == nil {
 		return spec
 	}
 
-	var merged v1.ElasticsearchClusterSpec
+	var merged providersv1.ElasticsearchClusterSpec
 	if preset != nil {
 		merged = *preset.Cluster.DeepCopy()
 	}
@@ -117,7 +118,7 @@ func MergeSpec(
 // meet the Camunda 8.9 floor of Elasticsearch 8.19 or 9.2, and any later major
 // is above the floor. The error names every missing field and, when set, the
 // rejected version.
-func ValidateMerged(spec v1.ElasticsearchClusterSpec) error {
+func ValidateMerged(spec providersv1.ElasticsearchClusterSpec) error {
 	var problems []string
 
 	var missing []string

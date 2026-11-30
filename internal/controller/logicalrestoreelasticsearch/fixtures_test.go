@@ -36,6 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
@@ -163,7 +164,7 @@ func newWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	w.finish(mutate...)
 	w.esNamespace = "es-ns-" + utilrand.String(6)
 	w.esCluster = "es-" + utilrand.String(6)
-	w.repository = elasticsearchcluster.RepositoryName(&v1.ElasticsearchCluster{
+	w.repository = elasticsearchcluster.RepositoryName(&providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: w.esCluster, Namespace: w.esNamespace},
 	})
 

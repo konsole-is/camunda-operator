@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -90,7 +91,7 @@ func TestComponentReleasesTheElasticsearchCluster(t *testing.T) {
 				Owner:         owner,
 			}))
 
-			var got apiv1.ElasticsearchCluster
+			var got providersv1.ElasticsearchCluster
 			err = c.Get(context.Background(), client.ObjectKeyFromObject(live), &got)
 			if !tt.kept {
 				assert.True(t, apierrors.IsNotFound(err), "the ElasticsearchCluster must be gone, got %v", err)

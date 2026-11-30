@@ -118,7 +118,6 @@ rules:
   - databases
   - databaseserverconfigs
   - databaseservers
-  - elasticsearchclusters
   - logicalbackupelasticsearches
   - logicalbackuprdbmses
   - logicalrestoreelasticsearches
@@ -146,7 +145,6 @@ rules:
   - databases/status
   - databaseserverconfigs/status
   - databaseservers/status
-  - elasticsearchclusters/status
   - logicalbackupelasticsearches/status
   - logicalbackuprdbmses/status
   - logicalrestoreelasticsearches/status
@@ -166,7 +164,6 @@ rules:
   - camundaplatformconfigs
   - camundareleases
   - databaseserverpresets
-  - elasticsearchclusterpresets
   - objectstorageconfigs
   verbs:
   - get
@@ -180,7 +177,6 @@ rules:
   - camundaoptimizes/finalizers
   - databases/finalizers
   - databaseservers/finalizers
-  - elasticsearchclusters/finalizers
   - logicalbackupelasticsearches/finalizers
   - logicalbackuprdbmses/finalizers
   - logicalrestoreelasticsearches/finalizers
@@ -340,3 +336,37 @@ rules:
   - patch
   - update
   - watch
+- apiGroups:
+  - providers.camunda.io
+  resources:
+  - elasticsearchclusterpresets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - providers.camunda.io
+  resources:
+  - elasticsearchclusters
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - providers.camunda.io
+  resources:
+  - elasticsearchclusters/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - providers.camunda.io
+  resources:
+  - elasticsearchclusters/status
+  verbs:
+  - get
+  - patch
+  - update

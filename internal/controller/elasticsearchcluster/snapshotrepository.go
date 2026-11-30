@@ -32,6 +32,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -68,7 +69,7 @@ const (
 func (r *ElasticsearchClusterReconciler) resolveSnapshotStorage(
 	ctx context.Context,
 	namespace string,
-	merged v1.ElasticsearchClusterSpec,
+	merged providersv1.ElasticsearchClusterSpec,
 ) (*components.SnapshotStorage, error) {
 	if merged.SnapshotStorageRef == "" {
 		return nil, nil
@@ -136,8 +137,8 @@ func (r *ElasticsearchClusterReconciler) resolveSnapshotStorage(
 // notices its creation.
 func (r *ElasticsearchClusterReconciler) checkServiceAccount(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 ) error {
 	if merged.ServiceAccount.Creates() {
 		return nil
@@ -181,7 +182,7 @@ func (r *ElasticsearchClusterReconciler) checkServiceAccount(
 // Camunda user would defeat the narrow role it holds.
 func (r *ElasticsearchClusterReconciler) registerSnapshotRepository(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	storage *components.SnapshotStorage,
 ) metav1.Condition {
 	if storage == nil || storage.Config == nil {
@@ -241,18 +242,18 @@ func (r *ElasticsearchClusterReconciler) registerSnapshotRepository(
 
 // forgetSnapshotRepository drops the fingerprint of the last registration of
 // cluster, so the next registerSnapshotRepository registers again.
-func (r *ElasticsearchClusterReconciler) forgetSnapshotRepository(cluster *v1.ElasticsearchCluster) {
+func (r *ElasticsearchClusterReconciler) forgetSnapshotRepository(cluster *providersv1.ElasticsearchCluster) {
 	r.registeredRepositories.Delete(client.ObjectKeyFromObject(cluster))
 }
 
 // repositoryCondition builds the SnapshotRepositoryReady condition of cluster.
 func (r *ElasticsearchClusterReconciler) repositoryCondition(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	status metav1.ConditionStatus,
 	reason, message string,
 ) metav1.Condition {
 	return metav1.Condition{
-		Type:               v1.ConditionSnapshotRepositoryReady,
+		Type:               providersv1.ConditionSnapshotRepositoryReady,
 		Status:             status,
 		Reason:             reason,
 		Message:            message,
@@ -266,7 +267,7 @@ func (r *ElasticsearchClusterReconciler) repositoryCondition(
 // missing one is a pre-check failure and the reconcile retries.
 func (r *ElasticsearchClusterReconciler) elasticsearchAdmin(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 ) (*esadmin.Client, error) {
 	password, err := r.eckSecretValue(
 		ctx,
@@ -373,7 +374,7 @@ func (r *ElasticsearchClusterReconciler) clustersReferencingBuckets(
 	namespace string,
 	buckets map[string]bool,
 ) []reconcile.Request {
-	var clusters v1.ElasticsearchClusterList
+	var clusters providersv1.ElasticsearchClusterList
 	if err := r.List(ctx, &clusters, client.InNamespace(namespace)); err != nil {
 		logf.FromContext(ctx).Error(err, "Could not list clusters for a bucket event")
 		return nil
@@ -399,7 +400,7 @@ func (r *ElasticsearchClusterReconciler) clustersReferencingBuckets(
 // that inherits its bucket never hears about a credential rotation.
 func (r *ElasticsearchClusterReconciler) effectiveSnapshotStorageRef(
 	ctx context.Context,
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 ) string {
 	if cluster.Spec.SnapshotStorageRef != "" {
 		return cluster.Spec.SnapshotStorageRef
@@ -408,7 +409,7 @@ func (r *ElasticsearchClusterReconciler) effectiveSnapshotStorageRef(
 		return ""
 	}
 
-	var preset v1.ElasticsearchClusterPreset
+	var preset providersv1.ElasticsearchClusterPreset
 	if err := r.Get(ctx, types.NamespacedName{Name: cluster.Spec.PresetRef}, &preset); err != nil {
 		return ""
 	}
