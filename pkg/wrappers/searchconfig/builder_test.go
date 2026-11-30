@@ -1,4 +1,4 @@
-package secondarystorageconfig
+package searchconfig
 
 import (
 	"testing"
@@ -11,9 +11,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// testObject returns a valid namespaced SecondaryStorageConfig fixture.
-func testObject() *apiv1.SecondaryStorageConfig {
-	return &apiv1.SecondaryStorageConfig{
+// testObject returns a valid namespaced SearchConfig fixture.
+func testObject() *apiv1.SearchConfig {
+	return &apiv1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-object", Namespace: "test-ns"},
 	}
 }
@@ -23,7 +23,7 @@ func TestBuilderBuildValidation(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		obj         *apiv1.SecondaryStorageConfig
+		obj         *apiv1.SearchConfig
 		expectedErr string
 	}{
 		{
@@ -33,14 +33,14 @@ func TestBuilderBuildValidation(t *testing.T) {
 		},
 		{
 			name: "empty name",
-			obj: &apiv1.SecondaryStorageConfig{
+			obj: &apiv1.SearchConfig{
 				ObjectMeta: metav1.ObjectMeta{Namespace: "test-ns"},
 			},
 			expectedErr: "object name cannot be empty",
 		},
 		{
 			name: "empty namespace",
-			obj: &apiv1.SecondaryStorageConfig{
+			obj: &apiv1.SearchConfig{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-object"},
 			},
 			expectedErr: "object namespace cannot be empty",
@@ -65,7 +65,7 @@ func TestBuilderBuildValidation(t *testing.T) {
 
 			require.NoError(t, err)
 			require.NotNil(t, res)
-			assert.Equal(t, "core.camunda.io/v1/SecondaryStorageConfig/test-ns/test-object", res.Identity())
+			assert.Equal(t, "core.camunda.io/v1/SearchConfig/test-ns/test-object", res.Identity())
 		})
 	}
 }
@@ -96,9 +96,9 @@ func TestMutationAppliesThroughMutator(t *testing.T) {
 func TestExtractIntoDeclaredExtraction(t *testing.T) {
 	t.Parallel()
 
-	cell := concepts.NewData[string]("secondarystorageconfig-name")
+	cell := concepts.NewData[string]("searchconfig-name")
 	builder := NewBuilder(testObject())
-	ExtractInto(builder, cell, func(o apiv1.SecondaryStorageConfig) (string, error) {
+	ExtractInto(builder, cell, func(o apiv1.SearchConfig) (string, error) {
 		return o.Name, nil
 	})
 
@@ -107,7 +107,7 @@ func TestExtractIntoDeclaredExtraction(t *testing.T) {
 
 	produced := res.ProducedData()
 	require.Len(t, produced, 1)
-	assert.Equal(t, "secondarystorageconfig-name", produced[0].Name())
+	assert.Equal(t, "searchconfig-name", produced[0].Name())
 
 	require.NoError(t, res.ExtractData())
 	value, ok := cell.Get()

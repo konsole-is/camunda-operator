@@ -20,6 +20,7 @@ spec:
     annotations:
       eks.amazonaws.com/role-arn: arn:camunda
     name: orders-camunda
-  storageRef: orders-es
+  storage:
+    search: orders-es
   zeebe:
     storageClassName: orders-encrypted

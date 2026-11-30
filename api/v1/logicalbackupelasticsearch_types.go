@@ -69,17 +69,17 @@ type BackupPart struct {
 }
 
 // PinnedStorage is the destination of a backup set, recorded when the backup
-// starts. It names the storage contract and the Elasticsearch endpoint that
-// hold the snapshots, and the backup bucket that holds the runtime backup.
+// starts. It names the SearchConfig and the Elasticsearch endpoint that hold
+// the snapshots, and the backup bucket that holds the runtime backup.
 // status.repository records the name of the snapshot repository. Every step
 // checks the destination before it writes, and the operator checks it before
 // it deletes. Thus a destination that moves during the backup does not split
 // the set or send a deletion to the wrong place.
 type PinnedStorage struct {
-	// SecondaryStorageConfig is the name of the storage contract, in the
-	// namespace of the backup.
-	SecondaryStorageConfig string `json:"secondaryStorageConfig"`
-	// Endpoint is the Elasticsearch endpoint that the contract named.
+	// SearchConfig is the name of the SearchConfig, in the namespace of the
+	// backup.
+	SearchConfig string `json:"searchConfig"`
+	// Endpoint is the Elasticsearch endpoint that the SearchConfig named.
 	Endpoint string `json:"endpoint"`
 	// BucketRef is the ObjectStorageConfig that the cluster used for backups
 	// when the backup started: its spec.backupStorageRef at that time. The

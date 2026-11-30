@@ -70,15 +70,6 @@ type DatabaseSpec struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +optional
 	DatabaseConfig string `json:"databaseConfig,omitempty"`
-	// SecondaryStorageConfig, when set, makes the operator also create a
-	// SecondaryStorageConfig of type rdbms with this name in the namespace of
-	// this Database. It references the DatabaseConfig. Omit it for a database
-	// that is not Camunda secondary storage (Keycloak, Identity, Web
-	// Modeler).
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
-	// +kubebuilder:validation:MaxLength=253
-	// +optional
-	SecondaryStorageConfig string `json:"secondaryStorageConfig,omitempty"`
 }
 
 // DatabaseStatus is the observed state of a Database.
@@ -117,10 +108,10 @@ type DatabaseStatus struct {
 // it cannot apply the uniqueness rule of the logical database name.
 const ReasonServerIdentityUnknown = "ServerIdentityUnknown"
 
-// ConditionBindingsReady reports whether the credential Secrets, the
-// DatabaseConfig, and the SecondaryStorageConfig that the Database publishes
-// are applied. It reads Disabled when the Database lost its claim on the
-// logical database name and removed them.
+// ConditionBindingsReady reports whether the credential Secrets and the
+// DatabaseConfig that the Database publishes are applied. It reads Disabled
+// when the Database lost its claim on the logical database name and removed
+// them.
 const ConditionBindingsReady = "BindingsReady"
 
 // +kubebuilder:object:root=true
@@ -133,8 +124,8 @@ const ConditionBindingsReady = "BindingsReady"
 
 // Database creates a logical database and its users on an existing
 // PostgreSQL server with SQL. It publishes the result as a DatabaseConfig in
-// its own namespace, and, when set, as a SecondaryStorageConfig. When you
-// delete a Database, Kubernetes deletes the published contracts and Secrets.
+// its own namespace. When you delete a Database, Kubernetes deletes the
+// published DatabaseConfig and Secrets.
 // The logical database and the SQL users stay on the server.
 type Database struct {
 	metav1.TypeMeta `json:",inline"`

@@ -28,19 +28,22 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// Optimize reads the contract that its cluster names once and nothing behind
-// it, on a search engine and on a database alike.
+// Optimize reads the SearchConfig that its cluster names once and nothing
+// behind it, and reads nothing for a cluster on a database.
 func TestPreCheckReadsTheNamedContractOnce(t *testing.T) {
-	for name, onDatabase := range map[string]bool{"a search engine": false, "a database": true} {
+	cases := map[string]struct {
+		onDatabase bool
+		gets       map[string]int
+	}{
+		"a search engine": {gets: map[string]int{"SearchConfig": 1}},
+		"a database":      {onDatabase: true},
+	}
+
+	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			scheme, _, objects := storageClaimGateFixture(t)
-			for _, obj := range objects {
-				if contract, ok := obj.(*v1.SecondaryStorageConfig); ok && onDatabase {
-					contract.Spec = v1.SecondaryStorageConfigSpec{
-						Type:  v1.SecondaryStorageTypeRDBMS,
-						RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "missing-db"},
-					}
-				}
+			scheme, cluster, objects := storageClaimGateFixture(t)
+			if tc.onDatabase {
+				objects = onBrokenDatabaseChain(cluster, objects)
 			}
 			c := storageClaimPodClient(t, scheme, objects...)
 			reader := &countingReader{Reader: c}
@@ -53,7 +56,7 @@ func TestPreCheckReadsTheNamedContractOnce(t *testing.T) {
 
 			_, _ = r.preCheck(context.Background(), &optimize)
 
-			assert.Equal(t, map[string]int{"SecondaryStorageConfig": 1}, reader.gets)
+			assert.Equal(t, tc.gets, reader.gets)
 		})
 	}
 }
@@ -72,7 +75,7 @@ func (r *countingReader) Get(
 	opts ...client.GetOption,
 ) error {
 	switch obj.(type) {
-	case *v1.SecondaryStorageConfig, *v1.DatabaseConfig, *v1.DatabaseServerConfig:
+	case *v1.SearchConfig, *v1.DatabaseConfig, *v1.DatabaseServerConfig:
 		if r.gets == nil {
 			r.gets = map[string]int{}
 		}

@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package secondarystorageconfig
+package searchconfig
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -23,24 +23,21 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-const (
-	// schemaTestNamespace hosts the throwaway objects that the admission
-	// specs create.
-	schemaTestNamespace = "default"
-	// notAURL is a value that the URL rules of the schemas must reject.
-	notAURL = "not a url"
-)
+// schemaTestNamespace hosts the throwaway objects that the admission specs
+// create.
+const schemaTestNamespace = "default"
 
-// newDatabaseConfig returns the minimal example of the CRD doc with a unique
-// name. The caller chooses the namespace.
-func newDatabaseConfig() *v1.DatabaseConfig {
-	return &v1.DatabaseConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "dbc-" + utilrand.String(8)},
-		Spec: v1.DatabaseConfigSpec{
-			ServerRef:    "my-db-server",
-			DatabaseName: "camunda",
+// newSearchConfig returns the example of the design with a unique name and
+// without the optional fields. The caller chooses the namespace.
+func newSearchConfig() *v1.SearchConfig {
+	return &v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "search-" + utilrand.String(8)},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://orders-es-http.orders.svc:9200",
 			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-				Name: "my-camunda-db-credentials", UsernameKey: "username", PasswordKey: "password",
+				Name:        "orders-es-user",
+				UsernameKey: "username", PasswordKey: "password",
 			},
 		},
 	}

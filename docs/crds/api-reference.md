@@ -32,7 +32,7 @@ Package v1 contains API Schema definitions for the core v1 API group.
 - [ManagementAuthConfig](#managementauthconfig)
 - [ObjectStorageConfig](#objectstorageconfig)
 - [PointInTimeRestore](#pointintimerestore)
-- [SecondaryStorageConfig](#secondarystorageconfig)
+- [SearchConfig](#searchconfig)
 
 
 
@@ -482,7 +482,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster is the configuration baseline that the clusters that reference<br />the preset get. It uses the CamundaCluster spec type. A preset must not<br />set the references of one cluster: platformConfigRef, presetRef,<br />releaseRef, storageRef, backupStorageRef, and documentStorageRef. It<br />must also not set externalUrl, serviceAccount,<br />connectors.serviceAccount.name, monitoring, suspend, or pause.<br />It must also not set the fields that belong to a CamundaRelease:<br />version and connectors.version. An explicit zero value, such as an<br />empty presetRef or suspend: false, counts as unset. Templated YAML<br />often renders unset fields in this way. The CamundaCluster doc gives<br />the details of each field. The CamundaClusterPreset doc gives the merge<br />rules. |  | Required: \{\} <br /> |
+| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster is the configuration baseline that the clusters that reference<br />the preset get. It uses the CamundaCluster spec type. A preset must not<br />set the references of one cluster: platformConfigRef, presetRef,<br />releaseRef, storage, backupStorageRef, and documentStorageRef. It<br />must also not set externalUrl, serviceAccount,<br />connectors.serviceAccount.name, monitoring, suspend, or pause.<br />It must also not set the fields that belong to a CamundaRelease:<br />version and connectors.version. An explicit zero value, such as an<br />empty presetRef or suspend: false, counts as unset. Templated YAML<br />often renders unset fields in this way. The CamundaCluster doc gives<br />the details of each field. The CamundaClusterPreset doc gives the merge<br />rules. |  | Required: \{\} <br /> |
 
 
 #### CamundaClusterSpec
@@ -492,7 +492,7 @@ _Appears in:_
 CamundaClusterSpec defines the desired state of CamundaCluster.
 
 A CamundaClusterPreset uses the same type as its baseline. For this
-reason, the schema marks storageRef and platformConfigRef as optional, and
+reason, the schema marks storage and platformConfigRef as optional, and
 the CamundaCluster requires them. A preset refuses the fields that belong
 to one cluster only.
 
@@ -523,7 +523,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of every workload pod. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of every workload pod. The keys<br />camunda.io/config-hash and camunda.io/service-account-hash belong to the<br />operator. A value for them here, or in the podAnnotations of a process,<br />does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of every workload that does<br />not set its own. When set, it replaces the scheduling block of a preset,<br />with no merge. |  | Optional: \{\} <br /> |
-| `storageRef` _string_ | StorageRef names the SecondaryStorageConfig, in the namespace of this<br />cluster, that describes the secondary storage backend. Required on a<br />CamundaCluster, forbidden in a preset. One backend serves one<br />CamundaCluster. Two contracts that name one address are one backend. If<br />another cluster already holds the backend, the operator suspends this<br />cluster with Ready reason StorageAlreadyAttached. The suspension stays<br />until the other cluster moves to another backend or is deleted. |  | Optional: \{\} <br /> |
+| `storage` _[ClusterStorage](#clusterstorage)_ | Storage names the storage contract of this cluster: a DatabaseConfig<br />or a SearchConfig, in the namespace of this cluster. Required on a<br />CamundaCluster, forbidden in a preset. One backend serves one<br />CamundaCluster. Two contracts that name one address are one backend. If<br />another cluster already holds the backend, the operator suspends this<br />cluster with Ready reason StorageAlreadyAttached. The suspension stays<br />until the other cluster moves to another backend or is deleted. |  | Optional: \{\} <br /> |
 | `indexReplicas` _integer_ | IndexReplicas is the replica count of each index that the cluster<br />creates in an Elasticsearch secondary storage. When it is not set, the<br />nodeCount of the storage contract gives the count: 0 on one node, 1 on<br />two or more nodes. Without a nodeCount, Camunda keeps its own default.<br />When indexReplicas is not set and the extraEnv of a process sets a<br />legacy replica key, that process keeps the value of the key.<br />The cluster applies the count to its existing indices when it starts.<br />If the nodes cannot place the count, the operator keeps it and records<br />an IndexReplicasExceedNodes Warning event on the CamundaCluster. A<br />relational secondary<br />storage ignores this field. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `backupStorageRef` _string_ | BackupStorageRef names an ObjectStorageConfig, in the namespace of<br />this cluster, for backups. |  | Optional: \{\} <br /> |
 | `documentStorageRef` _string_ | DocumentStorageRef names an ObjectStorageConfig, in the namespace of<br />this cluster, for document storage. |  | Optional: \{\} <br /> |
@@ -930,6 +930,24 @@ _Appears in:_
 | `name` _string_ | Name is the name of the CamundaCluster, in the namespace of this<br />object. |  | MinLength: 1 <br /> |
 
 
+#### ClusterStorage
+
+
+
+ClusterStorage names the storage contract of a cluster. Set exactly one
+of database and search.
+
+
+
+_Appears in:_
+- [CamundaClusterSpec](#camundaclusterspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `database` _string_ | Database names a DatabaseConfig in the namespace of the cluster. The<br />cluster stores its secondary data in that relational database. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+| `search` _string_ | Search names a SearchConfig in the namespace of the cluster. The<br />cluster stores its secondary data in that search engine. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+
+
 #### ComponentMode
 
 _Underlying type:_ _string_
@@ -1046,8 +1064,8 @@ _Appears in:_
 
 Database creates a logical database and its users on an existing
 PostgreSQL server with SQL. It publishes the result as a DatabaseConfig in
-its own namespace, and, when set, as a SecondaryStorageConfig. When you
-delete a Database, Kubernetes deletes the published contracts and Secrets.
+its own namespace. When you delete a Database, Kubernetes deletes the
+published DatabaseConfig and Secrets.
 The logical database and the SQL users stay on the server.
 
 
@@ -1478,7 +1496,6 @@ _Appears in:_
 | `applicationCredentials` _[CredentialsSpec](#credentialsspec)_ | ApplicationCredentials configures the application credentials Secret.<br />The operator always creates it. The Secret name defaults to<br />&lt;CR name&gt;-credentials. |  | Optional: \{\} <br /> |
 | `backupCredentials` _[BackupCredentialsSpec](#backupcredentialsspec)_ | BackupCredentials configures the backup credentials Secret. The<br />operator creates it unless it is disabled. The Secret name defaults to<br />&lt;CR name&gt;-backup-credentials. |  | Optional: \{\} <br /> |
 | `databaseConfig` _string_ | DatabaseConfig names the DatabaseConfig that the operator creates in<br />the namespace of this Database. Defaults to the CR name. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `secondaryStorageConfig` _string_ | SecondaryStorageConfig, when set, makes the operator also create a<br />SecondaryStorageConfig of type rdbms with this name in the namespace of<br />this Database. It references the DatabaseConfig. Omit it for a database<br />that is not Camunda secondary storage (Keycloak, Identity, Web<br />Modeler). |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 
 
 #### DatabaseStatus
@@ -1533,7 +1550,7 @@ _Appears in:_
 
 ElasticsearchCluster runs an Elasticsearch cluster for secondary storage,
 through the external ECK operator. It publishes the connection details and
-generated credentials as a SecondaryStorageConfig.
+generated credentials as a SearchConfig.
 
 
 
@@ -1583,7 +1600,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `cluster` _[ElasticsearchClusterSpec](#elasticsearchclusterspec)_ | Cluster is the complete configuration baseline that the clusters that<br />reference the preset get. It uses the ElasticsearchCluster spec type. A<br />preset must not set the fields that belong to one cluster only:<br />presetRef, releaseRef, secondaryStorageConfig, and suspend. It must<br />also not set the version, which belongs to a CamundaRelease. An explicit<br />zero value, such as an empty presetRef or suspend: false, counts as<br />unset. Templated YAML often renders unset fields in this way. A preset<br />can set monitoring like any other field. Thus it can enable scraping<br />and set the exporter image and resources for every cluster that<br />references it. |  | Required: \{\} <br /> |
+| `cluster` _[ElasticsearchClusterSpec](#elasticsearchclusterspec)_ | Cluster is the complete configuration baseline that the clusters that<br />reference the preset get. It uses the ElasticsearchCluster spec type. A<br />preset must not set the fields that belong to one cluster only:<br />presetRef, releaseRef, searchConfig, and suspend. It must<br />also not set the version, which belongs to a CamundaRelease. An explicit<br />zero value, such as an empty presetRef or suspend: false, counts as<br />unset. Templated YAML often renders unset fields in this way. A preset<br />can set monitoring like any other field. Thus it can enable scraping<br />and set the exporter image and resources for every cluster that<br />references it. |  | Required: \{\} <br /> |
 
 
 #### ElasticsearchClusterSpec
@@ -1593,7 +1610,7 @@ _Appears in:_
 ElasticsearchClusterSpec defines the desired state of ElasticsearchCluster.
 
 An ElasticsearchClusterPreset uses the same type as its baseline. For this
-reason, the schema marks secondaryStorageConfig as optional, and the
+reason, the schema marks searchConfig as optional, and the
 ElasticsearchCluster requires it. A preset refuses the fields that belong
 to one cluster only. A preset also refuses the version, which belongs to a
 CamundaRelease.
@@ -1619,9 +1636,9 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels applied to the Elasticsearch pods. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the Elasticsearch pods.<br />The key camunda.io/service-account-hash belongs to the operator, and a<br />value for it does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the Elasticsearch pods.<br />When set, it replaces the scheduling block of the preset, with no merge. |  | Optional: \{\} <br /> |
-| `snapshotStorageRef` _string_ | SnapshotStorageRef names an ObjectStorageConfig, in the namespace of<br />this cluster, for the bucket of the snapshot repository of this<br />cluster. When it is set, the operator does all the Elasticsearch work<br />for that bucket. It gives the nodes their credentials, registers the<br />repository, and publishes the repository name in the<br />SecondaryStorageConfig. A CamundaCluster on this storage needs it for<br />backups. The CamundaCluster must reference the same bucket. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+| `snapshotStorageRef` _string_ | SnapshotStorageRef names an ObjectStorageConfig, in the namespace of<br />this cluster, for the bucket of the snapshot repository of this<br />cluster. When it is set, the operator does all the Elasticsearch work<br />for that bucket. It gives the nodes their credentials, registers the<br />repository, and publishes the repository name in the<br />SearchConfig. A CamundaCluster on this storage needs it for<br />backups. The CamundaCluster must reference the same bucket. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `secureSettings` _[SecureSettingsSource](#securesettingssource) array_ | SecureSettings are Secrets that ECK loads into the keystore of every<br />node. The operator adds the credentials of snapshotStorageRef to the<br />keystore itself. Use this field for all other keystore entries. |  | Optional: \{\} <br /> |
-| `secondaryStorageConfig` _string_ | SecondaryStorageConfig names the SecondaryStorageConfig that the<br />operator creates in the namespace of this cluster. It holds the<br />connection details and the generated credentials. Required on an<br />ElasticsearchCluster, forbidden in a preset. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+| `searchConfig` _string_ | SearchConfig names the SearchConfig that the operator creates in the<br />namespace of this cluster. It holds the connection details and the<br />generated credentials. A CamundaCluster names it in<br />spec.storage.search. Required on an ElasticsearchCluster, forbidden in<br />a preset. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `monitoring` _[MonitoringSpec](#monitoringspec)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
 | `persistentVolumeClaimRetentionPolicy` _[PersistentVolumeClaimRetentionPolicy](#persistentvolumeclaimretentionpolicy)_ | PersistentVolumeClaimRetentionPolicy says what happens to the data<br />volumes when the ElasticsearchCluster is deleted. Suspension always<br />keeps them. |  | Optional: \{\} <br /> |
 | `suspend` _boolean_ | Suspend stops the Elasticsearch cluster and keeps its data volumes.<br />Defaults to false. The operator deletes the ECK Elasticsearch resource<br />and keeps the volumes. When you set the field back to false, the<br />operator creates the resource again, and ECK attaches the volumes<br />again. |  | Optional: \{\} <br /> |
@@ -1643,28 +1660,8 @@ _Appears in:_
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
 | `version` _string_ | Version is the effective Elasticsearch version of the cluster, as a<br />full semantic version. It comes from the merged spec, so it is correct<br />when the release or the cluster gives the version. During<br />an upgrade, or when the operator cannot apply the change, the old<br />version can still run. It is empty<br />until the operator resolves the references of the cluster for the first<br />time. |  | Optional: \{\} <br /> |
 | `volumes` _[VolumeStatus](#volumestatus) array_ | Volumes lists the bound data PersistentVolumeClaims of the cluster and<br />the capacity that each one reports, sorted by name. |  | Optional: \{\} <br /> |
-| `snapshotRepository` _string_ | SnapshotRepository is the snapshot repository that the operator<br />registered in Elasticsearch for this cluster. The published<br />SecondaryStorageConfig holds the same name. It is empty until the first<br />registration succeeds. It shows the last registration that succeeded,<br />not a new check that the repository still exists. |  | Optional: \{\} <br /> |
+| `snapshotRepository` _string_ | SnapshotRepository is the snapshot repository that the operator<br />registered in Elasticsearch for this cluster. The published<br />SearchConfig holds the same name. It is empty until the first<br />registration succeeds. It shows the last registration that succeeded,<br />not a new check that the repository still exists. |  | Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).<br />Otherwise it follows the component conditions and, when the cluster or<br />its preset sets snapshotStorageRef and the cluster is not suspended,<br />SnapshotRepositoryReady. The per-component conditions (CredentialsReady,<br />KeystoreReady, ElasticsearchReady, StorageContractReady) also appear<br />here.<br />MetricsReady reports the exporter and never affects Ready. |  | Optional: \{\} <br /> |
-
-
-#### ElasticsearchStorage
-
-
-
-ElasticsearchStorage holds Elasticsearch connection details.
-
-
-
-_Appears in:_
-- [SecondaryStorageConfigSpec](#secondarystorageconfigspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `endpoint` _string_ | Endpoint is the HTTP(S) endpoint of the Elasticsearch cluster. |  |  |
-| `credentialsSecretRef` _[LocalCredentialsSecretRef](#localcredentialssecretref)_ | CredentialsSecretRef names a basic-auth user with read and write<br />access to the Camunda indices. |  |  |
-| `caSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CASecretRef names the CA bundle that consumers use to verify the TLS<br />certificate of the endpoint. Set it when a well-known CA did not sign<br />the certificate of the endpoint. An example is the self-signed<br />certificate of a cluster that ECK runs. Omit it for an endpoint with a<br />publicly trusted certificate. It is valid only with an https endpoint. |  | Optional: \{\} <br /> |
-| `snapshotRepository` _string_ | SnapshotRepository names the snapshot repository in this Elasticsearch<br />cluster that backups write to. An ElasticsearchCluster with a<br />snapshotStorageRef registers the repository and sets this field in the<br />contract that it publishes. For an Elasticsearch cluster that this<br />operator does not manage, register the repository yourself and then<br />set this field. A cluster that takes backups needs it. Without it, the<br />backup components have no place to write. The name is part of a URL<br />path of the Elasticsearch API, so it permits only a small set of<br />characters. |  | MaxLength: 253 <br />Pattern: `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` <br />Optional: \{\} <br /> |
-| `nodeCount` _integer_ | NodeCount is the number of data nodes of the Elasticsearch cluster. An<br />ElasticsearchCluster sets it in the contract that it publishes. For an<br />Elasticsearch cluster that this operator does not manage, set it<br />yourself.<br />A consumer that sets no index replica count of its own gets 0 replicas<br />on one node and 1 replica on two or more nodes. Without a node count,<br />the consumer keeps the default of the Camunda application. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
 #### Endpoint
@@ -2008,10 +2005,10 @@ another namespace.
 _Appears in:_
 - [DatabaseConfigSpec](#databaseconfigspec)
 - [DatabaseServerConfigSpec](#databaseserverconfigspec)
-- [ElasticsearchStorage](#elasticsearchstorage)
 - [ExternalKeycloakSpec](#externalkeycloakspec)
 - [KeycloakRealmTarget](#keycloakrealmtarget)
 - [ManagementAuth](#managementauth)
+- [SearchConfigSpec](#searchconfigspec)
 - [WebModelerMailSpec](#webmodelermailspec)
 
 | Field | Description | Default | Validation |
@@ -2034,11 +2031,11 @@ reference never reaches the Secrets of another namespace.
 _Appears in:_
 - [AzureBlobCredentials](#azureblobcredentials)
 - [ClusterAuthSpec](#clusterauthspec)
-- [ElasticsearchStorage](#elasticsearchstorage)
 - [ExternalKeycloakSpec](#externalkeycloakspec)
 - [GCSCredentials](#gcscredentials)
 - [IdentityAdminSpec](#identityadminspec)
 - [KeycloakRealmTarget](#keycloakrealmtarget)
+- [SearchConfigSpec](#searchconfigspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -2399,7 +2396,7 @@ _Appears in:_
 | `phase` _[LogicalRestorePhase](#logicalrestorephase)_ | Phase is the phase of the restore. After an interruption, the restore<br />continues at this phase. |  | Enum: [Pending ValidatingCompatibility RestoringSecondaryStorage RestoringPrimaryStorage Completed Failed] <br />Optional: \{\} <br /> |
 | `backupId` _integer_ | BackupID is the backup that the restore reads. The operator records it<br />when the restore starts. Later phases of the restore still read the<br />backup resource, so keep it until the restore completes. |  | Optional: \{\} <br /> |
 | `backend` _string_ | Backend is the Elasticsearch that the restore writes, as the scheme,<br />the host, and the port. The operator records it when the restore<br />starts. From then until the final phase, and after it while<br />recoveryHeld is true, no other CamundaCluster starts on this backend.<br />The restore waits while its target does not hold the backend. |  | Optional: \{\} <br /> |
-| `contract` _string_ | Contract is the SecondaryStorageConfig that held the endpoint of<br />Backend when the restore started. When the endpoint of that contract<br />moves, the restore still holds this contract. |  | Optional: \{\} <br /> |
+| `contract` _string_ | Contract is the SearchConfig that held the endpoint of<br />Backend when the restore started. When the endpoint of that contract<br />moves, the restore still holds this contract. |  | Optional: \{\} <br /> |
 | `recoveryHeld` _boolean_ | RecoveryHeld is true while a failed or deleted restore keeps the<br />backend, because Elasticsearch can still recover snapshots that the<br />restore asked for. While it is true, no other CamundaCluster starts on<br />the backend, and the target stays suspended. No other backup or restore<br />of the target starts. A deleted restore stays while it is true. It is<br />unset on a restore that was never held, and false when the hold ends. |  | Optional: \{\} <br /> |
 | `recoveryUnknownSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RecoveryUnknownSince is the start of the current period in which a held<br />restore cannot read the recovery from Elasticsearch. If the recovery stays unknown for ten<br />minutes, the restore releases the backend. |  | Optional: \{\} <br /> |
 | `repository` _string_ | Repository is the Elasticsearch snapshot repository that the restore<br />reads from, on the Elasticsearch of the target. |  | Optional: \{\} <br /> |
@@ -2675,7 +2672,7 @@ _Appears in:_
 | `auth` _[ManagementAuth](#managementauth)_ | Auth is how a consumer authenticates against the endpoint. |  |  |
 | `version` _string_ | Version is the Camunda version of the cluster, for example 8.9.9. A<br />consumer selects its endpoint set from the minor version. |  |  |
 | `partitions` _integer_ | Partitions is the partition count of the cluster. A restore must match<br />it, so a backup records it. |  |  |
-| `backupRepository` _string_ | BackupRepository is the snapshot repository that the components write<br />backups to. It is set only on a cluster with Elasticsearch storage and a<br />backupStorageRef. It comes from the SecondaryStorageConfig. |  | Optional: \{\} <br /> |
+| `backupRepository` _string_ | BackupRepository is the snapshot repository that the components write<br />backups to. It is set only on a cluster with Elasticsearch storage and a<br />backupStorageRef. It comes from the SearchConfig. |  | Optional: \{\} <br /> |
 
 
 #### ManagementClients
@@ -3020,8 +3017,8 @@ _Appears in:_
 
 
 PinnedStorage is the destination of a backup set, recorded when the backup
-starts. It names the storage contract and the Elasticsearch endpoint that
-hold the snapshots, and the backup bucket that holds the runtime backup.
+starts. It names the SearchConfig and the Elasticsearch endpoint that hold
+the snapshots, and the backup bucket that holds the runtime backup.
 status.repository records the name of the snapshot repository. Every step
 checks the destination before it writes, and the operator checks it before
 it deletes. Thus a destination that moves during the backup does not split
@@ -3034,8 +3031,8 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `secondaryStorageConfig` _string_ | SecondaryStorageConfig is the name of the storage contract, in the<br />namespace of the backup. |  |  |
-| `endpoint` _string_ | Endpoint is the Elasticsearch endpoint that the contract named. |  |  |
+| `searchConfig` _string_ | SearchConfig is the name of the SearchConfig, in the namespace of the<br />backup. |  |  |
+| `endpoint` _string_ | Endpoint is the Elasticsearch endpoint that the SearchConfig named. |  |  |
 | `bucketRef` _string_ | BucketRef is the ObjectStorageConfig that the cluster used for backups<br />when the backup started: its spec.backupStorageRef at that time. The<br />runtime backup goes to that bucket. |  |  |
 | `bucketLocation` _string_ | BucketLocation is where that contract pointed: the storage type, the<br />bucket, the base path, and the endpoint. The steps write, and the<br />operator deletes, only while the contract still points there. |  |  |
 
@@ -3211,10 +3208,8 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `secondaryStorageConfig` _string_ | SecondaryStorageConfig is the storage contract of the cluster. |  |  |
-| `secondaryStorageConfigUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | SecondaryStorageConfigUID records the identity of that contract. Thus<br />the restore finds a contract that was deleted and created again with<br />the same name. |  | Optional: \{\} <br /> |
-| `databaseConfig` _string_ | DatabaseConfig is the contract of the logical database. |  |  |
-| `databaseConfigUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | DatabaseConfigUID records the identity of that contract. |  | Optional: \{\} <br /> |
+| `databaseConfig` _string_ | DatabaseConfig is the storage contract of the cluster: the contract<br />of the logical database. |  |  |
+| `databaseConfigUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | DatabaseConfigUID records the identity of that contract. Thus the<br />restore finds a contract that was deleted and created again with the<br />same name. |  | Optional: \{\} <br /> |
 | `databaseServerConfig` _string_ | DatabaseServerConfig is the contract of the server that holds the<br />database and declares its point-in-time recovery. |  |  |
 | `databaseServerConfigUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | DatabaseServerConfigUID records the identity of that contract. |  | Optional: \{\} <br /> |
 | `databaseName` _string_ | DatabaseName is the logical database whose exporter position the<br />pre-check read. |  |  |
@@ -3279,22 +3274,6 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `clientId` _string_ | ClientID is the client id at the identity provider. |  | MinLength: 1 <br /> |
 | `audience` _string_ | Audience is the audience that the component validates in access tokens.<br />Empty means the client id. |  | Optional: \{\} <br /> |
-
-
-#### RDBMSStorage
-
-
-
-RDBMSStorage holds relational database backend details.
-
-
-
-_Appears in:_
-- [SecondaryStorageConfigSpec](#secondarystorageconfigspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the logical database to<br />use, in the namespace of this contract. |  | MinLength: 1 <br /> |
 
 
 #### RecoveryArchiveIdentity
@@ -3709,14 +3688,13 @@ _Appears in:_
 | `storageClassName` _string_ | StorageClassName makes the scratch volume a PersistentVolumeClaim of<br />this class, not an emptyDir. Use it when the dump is larger than the<br />ephemeral storage of a node. |  | Optional: \{\} <br /> |
 
 
-#### SecondaryStorageConfig
+#### SearchConfig
 
 
 
-SecondaryStorageConfig is the namespaced contract CRD that tells an
-orchestration cluster where its secondary storage is and how to
-authenticate against it. The storage is an Elasticsearch cluster or a
-relational database. Consumers find it by name in their own namespace.
+SearchConfig is the namespaced contract CRD that tells a consumer where a
+search engine is and how to authenticate against it. A CamundaCluster
+names it in spec.storage.search, in its own namespace.
 
 
 
@@ -3725,65 +3703,66 @@ relational database. Consumers find it by name in their own namespace.
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `apiVersion` _string_ | `core.camunda.io/v1` | | |
-| `kind` _string_ | `SecondaryStorageConfig` | | |
+| `kind` _string_ | `SearchConfig` | | |
 | `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[SecondaryStorageConfigSpec](#secondarystorageconfigspec)_ | spec defines the desired state of SecondaryStorageConfig |  | Required: \{\} <br /> |
-| `status` _[SecondaryStorageConfigStatus](#secondarystorageconfigstatus)_ | status defines the observed state of SecondaryStorageConfig |  | Optional: \{\} <br /> |
+| `spec` _[SearchConfigSpec](#searchconfigspec)_ | spec defines the desired state of SearchConfig |  | Required: \{\} <br /> |
+| `status` _[SearchConfigStatus](#searchconfigstatus)_ | status defines the observed state of SearchConfig |  | Optional: \{\} <br /> |
 
 
-#### SecondaryStorageConfigSpec
+#### SearchConfigSpec
 
 
 
-SecondaryStorageConfigSpec tells an orchestration cluster where its
-secondary storage is and how to authenticate against it.
+SearchConfigSpec tells a consumer where a search engine is and how to
+authenticate against it.
 
 
 
 _Appears in:_
-- [SecondaryStorageConfig](#secondarystorageconfig)
+- [SearchConfig](#searchconfig)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `type` _[SecondaryStorageType](#secondarystoragetype)_ | Type selects the secondary storage backend that this contract<br />describes. |  | Enum: [elasticsearch rdbms] <br /> |
-| `elasticsearch` _[ElasticsearchStorage](#elasticsearchstorage)_ | Elasticsearch holds the Elasticsearch connection details. Required<br />when type is elasticsearch. Forbidden with other types. |  | Optional: \{\} <br /> |
-| `rdbms` _[RDBMSStorage](#rdbmsstorage)_ | RDBMS holds the relational database details. Required when type is<br />rdbms. Forbidden with other types. |  | Optional: \{\} <br /> |
+| `engine` _[SearchEngine](#searchengine)_ | Engine is the search engine at the endpoint. The only value is<br />elasticsearch. |  | Enum: [elasticsearch] <br /> |
+| `endpoint` _string_ | Endpoint is the HTTP(S) endpoint of the search engine. |  |  |
+| `credentialsSecretRef` _[LocalCredentialsSecretRef](#localcredentialssecretref)_ | CredentialsSecretRef names a basic-auth user with read and write<br />access to the Camunda indices. |  |  |
+| `caSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CASecretRef names the CA bundle that consumers use to verify the TLS<br />certificate of the endpoint. Set it when a well-known CA did not sign<br />the certificate of the endpoint. An example is the self-signed<br />certificate of a cluster that ECK runs. Omit it for an endpoint with a<br />publicly trusted certificate. It is valid only with an https endpoint. |  | Optional: \{\} <br /> |
+| `snapshotRepository` _string_ | SnapshotRepository names the snapshot repository in this Elasticsearch<br />cluster that backups write to. An ElasticsearchCluster with a<br />snapshotStorageRef registers the repository and sets this field in the<br />SearchConfig that it publishes. For an Elasticsearch cluster that this<br />operator does not manage, register the repository yourself and then<br />set this field. A cluster that takes backups needs it, and reports<br />Ready reason InvalidReference without it. The name is part of a URL<br />path of the Elasticsearch API, so it permits only a small set of<br />characters. |  | MaxLength: 253 <br />Pattern: `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` <br />Optional: \{\} <br /> |
+| `nodeCount` _integer_ | NodeCount is the number of data nodes of the Elasticsearch cluster. An<br />ElasticsearchCluster sets it in the SearchConfig that it publishes. For<br />an Elasticsearch cluster that this operator does not manage, set it<br />yourself.<br />A consumer that sets no index replica count of its own gets 0 replicas<br />on one node and 1 replica on two or more nodes. Without a node count,<br />the consumer keeps the default of the Camunda application. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
-#### SecondaryStorageConfigStatus
+#### SearchConfigStatus
 
 
 
-SecondaryStorageConfigStatus is the observed validation state of the contract.
+SearchConfigStatus is the observed validation state of a SearchConfig.
 
 
 
 _Appears in:_
-- [SecondaryStorageConfig](#secondarystorageconfig)
+- [SearchConfig](#searchconfig)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, or InvalidReference. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy or MissingSecret. |  | Optional: \{\} <br /> |
 
 
-#### SecondaryStorageType
+#### SearchEngine
 
 _Underlying type:_ _string_
 
-SecondaryStorageType identifies the secondary storage backend that a
-contract describes.
+SearchEngine is the search engine that a SearchConfig connects to.
 
 _Validation:_
-- Enum: [elasticsearch rdbms]
+- Enum: [elasticsearch]
 
 _Appears in:_
-- [SecondaryStorageConfigSpec](#secondarystorageconfigspec)
+- [SearchConfigSpec](#searchconfigspec)
 
 | Field | Description |
 | --- | --- |
-| `elasticsearch` | SecondaryStorageTypeElasticsearch selects an Elasticsearch backend.<br /> |
-| `rdbms` | SecondaryStorageTypeRDBMS selects a relational database backend.<br /> |
+| `elasticsearch` |  |
 
 
 #### SecretKeyRef
@@ -4155,7 +4134,7 @@ _Appears in:_
 | `presetRef` _string_ | PresetRef names the CamundaClusterPreset of the cluster. When the<br />namespace belongs to an Environment, the Environment must list the<br />preset in spec.presets.camundaCluster. The claim controller checks a<br />change of an existing claim against the current Environment. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names the CamundaRelease of the cluster, which sets its<br />versions. Empty means the default release of the Environment. The<br />claim controller checks a change of an existing claim against the<br />current Environment. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `platformConfigRef` _string_ | PlatformConfigRef names the CamundaPlatformConfig of the cluster.<br />Empty means spec.platformConfigRef of the Environment. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster holds the overrides of the cluster. It has the shape of the<br />CamundaCluster spec, and it merges over the preset and the release.<br />The API server refuses these fields here. suspend: false and an empty<br />presetRef, releaseRef, storageRef, or backupStorageRef count as unset.<br />  - presetRef, releaseRef, platformConfigRef, and suspend: the claim<br />    has its own fields for them.<br />  - version and connectors.version: the release sets them. Use<br />    allowVersionDowngrade for a downgrade.<br />  - serviceAccount.name and connectors.serviceAccount.name: the claim<br />    controller sets them.<br />  - storageRef and backupStorageRef: the secondary-storage and<br />    backup-storage sections fill them.<br />A selected section fills these fields. The claim controller refuses a<br />claim that sets one of them with reason SlotConflict. Without a<br />selection in that section, the claim can set the field.<br />  - externalUrl: access.<br />  - serviceAccount.annotations: cloud-identity.<br />  - connectors.serviceAccount.annotations: connectors-permissions.<br />  - zeebe.storageClassName: volume-encryption. |  | Optional: \{\} <br /> |
+| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster holds the overrides of the cluster. It has the shape of the<br />CamundaCluster spec, and it merges over the preset and the release.<br />The API server refuses these fields here. suspend: false and an empty<br />presetRef, releaseRef, or backupStorageRef count as unset.<br />  - presetRef, releaseRef, platformConfigRef, and suspend: the claim<br />    has its own fields for them.<br />  - version and connectors.version: the release sets them. Use<br />    allowVersionDowngrade for a downgrade.<br />  - serviceAccount.name and connectors.serviceAccount.name: the claim<br />    controller sets them.<br />  - storage and backupStorageRef: the secondary-storage and<br />    backup-storage sections fill them.<br />A selected section fills these fields. The claim controller refuses a<br />claim that sets one of them with reason SlotConflict. Without a<br />selection in that section, the claim can set the field.<br />  - externalUrl: access.<br />  - serviceAccount.annotations: cloud-identity.<br />  - connectors.serviceAccount.annotations: connectors-permissions.<br />  - zeebe.storageClassName: volume-encryption. |  | Optional: \{\} <br /> |
 | `plugins` _[PluginSelection](#pluginselection) array_ | Plugins are the registrations that the claim selects, one item for<br />each section and registration. The sections and their registrations<br />are fixed after creation. Only the parameters of a selection can<br />change. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 | `attachments` _[ClusterAttachments](#clusterattachments)_ | Attachments are the resources that the claim controller attaches to<br />the cluster. |  | Optional: \{\} <br /> |
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy says what happens to the resources of the plugin<br />requests when the claim is deleted. Delete deletes them. Orphan keeps<br />them. Empty means the deletion default that the claim recorded from its<br />Environment at creation, or Delete when it recorded none. The claim<br />controller refuses Orphan with the reason NotAllowed when a selected<br />registration does not support it. The CamundaCluster and the<br />attachments are always deleted with the claim, under their own<br />retention rules. |  | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
@@ -5382,7 +5361,7 @@ _Appears in:_
 | `workloadIdentity` | SlotWorkloadIdentity fills the ServiceAccount annotations of the cluster.<br /> |
 | `volumeEncryption` | SlotVolumeEncryption fills the storage class of the Zeebe volumes.<br /> |
 | `backupStorage` | SlotBackupStorage fills the backup storage reference of the cluster.<br /> |
-| `secondaryStorage` | SlotSecondaryStorage fills the secondary storage reference of the cluster.<br /> |
+| `secondaryStorage` | SlotSecondaryStorage fills spec.storage of the cluster.<br /> |
 | `externalAccess` | SlotExternalAccess fills the external URLs of a cluster or a<br />management cluster.<br /> |
 | `managementDatabases` | SlotManagementDatabases fills the database references of Keycloak,<br />Identity, and Web Modeler in a management cluster.<br /> |
 | `connectorsIdentity` | SlotConnectorsIdentity fills the ServiceAccount annotations of the<br />Connectors.<br /> |

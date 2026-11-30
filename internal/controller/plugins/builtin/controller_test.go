@@ -27,6 +27,7 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -40,7 +41,7 @@ import (
 var _ = Describe("Built-in requests", func() {
 	DescribeTable(
 		"publishes the output once the contract exists",
-		func(registration, output string, contract func() client.Object) {
+		func(registration, output string, contract func() client.Object, value func(name string) string) {
 			obj := contract()
 			request := newRequest(registration, `{"name":"`+obj.GetName()+`"}`, pluginsv1alpha1.DeletionPolicyDelete)
 
@@ -59,18 +60,26 @@ var _ = Describe("Built-in requests", func() {
 			)
 			live = expectCondition(live, v1.ConditionReady, metav1.ConditionTrue, v1.ReasonHealthy)
 			Expect(live.Status.ObservedGeneration).To(Equal(live.Generation))
-			Expect(live.Status.Outputs).To(Equal(map[string]string{output: obj.GetName()}))
+			Expect(live.Status.Outputs).To(Equal(map[string]string{output: value(obj.GetName())}))
 			Expect(live.Status.Resources).To(BeEmpty())
 		},
 		Entry(
 			pluginstartup.RegistrationExistingObjectStorage,
 			pluginstartup.RegistrationExistingObjectStorage, pluginstartup.OutputObjectStorageConfig,
 			func() client.Object { return newObjectStorageConfig() },
+			func(name string) string { return name },
 		),
 		Entry(
-			pluginstartup.RegistrationExistingSecondaryStorage,
-			pluginstartup.RegistrationExistingSecondaryStorage, pluginstartup.OutputSecondaryStorageConfig,
-			func() client.Object { return newSecondaryStorageConfig() },
+			pluginstartup.RegistrationExistingSearch,
+			pluginstartup.RegistrationExistingSearch, pluginstartup.OutputStorage,
+			func() client.Object { return newSearchConfig() },
+			func(name string) string { return `{"search":"` + name + `"}` },
+		),
+		Entry(
+			pluginstartup.RegistrationExistingDatabase,
+			pluginstartup.RegistrationExistingDatabase, pluginstartup.OutputStorage,
+			func() client.Object { return newDatabaseConfig("db-" + utilrand.String(8)) },
+			func(name string) string { return `{"database":"` + name + `"}` },
 		),
 	)
 
@@ -308,7 +317,7 @@ var _ = Describe("Built-in requests", func() {
 		Expect(err).NotTo(HaveOccurred())
 		registrations := pluginstartup.Registrations("0.3.0", testServiceAccount)
 		for i := range registrations {
-			if registrations[i].Name == pluginstartup.RegistrationExistingSecondaryStorage {
+			if registrations[i].Name == pluginstartup.RegistrationExistingSearch {
 				registrations[i].Spec.Parameters = &apiextensionsv1.JSON{Raw: []byte(`{"type":`)}
 			}
 		}
@@ -320,6 +329,6 @@ var _ = Describe("Built-in requests", func() {
 			Registrations: registrations,
 		}).SetupWithManager(mgr)
 
-		Expect(err).To(MatchError(ContainSubstring(pluginstartup.RegistrationExistingSecondaryStorage)))
+		Expect(err).To(MatchError(ContainSubstring(pluginstartup.RegistrationExistingSearch)))
 	})
 })

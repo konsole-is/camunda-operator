@@ -367,19 +367,19 @@ spec:
                       runtime backup goes to that bucket.
                     type: string
                   endpoint:
-                    description: Endpoint is the Elasticsearch endpoint that the contract
+                    description: Endpoint is the Elasticsearch endpoint that the SearchConfig
                       named.
                     type: string
-                  secondaryStorageConfig:
+                  searchConfig:
                     description: |-
-                      SecondaryStorageConfig is the name of the storage contract, in the
-                      namespace of the backup.
+                      SearchConfig is the name of the SearchConfig, in the namespace of the
+                      backup.
                     type: string
                 required:
                 - bucketLocation
                 - bucketRef
                 - endpoint
-                - secondaryStorageConfig
+                - searchConfig
                 type: object
               storageSizes:
                 description: |-

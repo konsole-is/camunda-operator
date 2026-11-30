@@ -1,8 +1,8 @@
 schemaVersion: 1
 description: >-
   A managed CamundaCluster on PostgreSQL with backup storage. It is the
-  cluster of cluster-es-backups, with an rdbms SecondaryStorageConfig whose
-  DatabaseConfig names the DatabaseServerConfig postgres. That config has
+  cluster of cluster-es-backups, on a DatabaseConfig that names the
+  DatabaseServerConfig postgres. That config has
   pitr.recovery external, so the admin rolls the database server back before
   a point-in-time restore. The Database camundacluster-sample-db holds the
   database camunda that the DatabaseConfig names. No DatabaseServer
@@ -120,18 +120,6 @@ seed:
       username: camunda
       password: scenario
   - apiVersion: core.camunda.io/v1
-    kind: SecondaryStorageConfig
-    metadata:
-      labels:
-        app.kubernetes.io/name: camunda-operator
-        app.kubernetes.io/managed-by: kustomize
-      name: camundacluster-sample-storage
-      namespace: team-a
-    spec:
-      type: rdbms
-      rdbms:
-        databaseConfigRef: camundacluster-sample-db
-  - apiVersion: core.camunda.io/v1
     kind: Database
     metadata:
       name: camundacluster-sample-db
@@ -209,7 +197,8 @@ seed:
             value: "-XX:+ExitOnOutOfMemoryError -Xmx2g"
       connectors:
         enabled: true
-      storageRef: camundacluster-sample-storage
+      storage:
+        database: camundacluster-sample-db
       suspend: false
   - apiVersion: core.camunda.io/v1
     kind: ObjectStorageConfig

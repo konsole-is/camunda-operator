@@ -38,13 +38,6 @@ func TestResolveDumpReportsAMissingServerBeforeAMissingBackupUser(t *testing.T) 
 	scheme := runtime.NewScheme()
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	contract := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-storage"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
-		},
-	}
 	database := &v1.DatabaseConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-db"},
 		Spec: v1.DatabaseConfigSpec{
@@ -57,9 +50,9 @@ func TestResolveDumpReportsAMissingServerBeforeAMissingBackupUser(t *testing.T) 
 	}
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
-		Spec:       v1.CamundaClusterSpec{StorageRef: "orders-storage"},
+		Spec:       v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Database: "orders-db"}},
 	}
-	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(contract, database).Build()
+	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(database).Build()
 	r := &LogicalBackupRDBMSReconciler{APIReader: reader}
 	ref, unresolved, err := clusterstorage.Lookup(context.Background(), reader, cluster)
 	require.NoError(t, err)

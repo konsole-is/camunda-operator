@@ -232,9 +232,10 @@ func (res *resolver) requireSnapshotRepository(in *components.Input) error {
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonInvalidReference,
 		Message: fmt.Sprintf(
-			"SecondaryStorageConfig %q has no elasticsearch.snapshotRepository, which a cluster with a "+
+			"%s %q has no spec.snapshotRepository, which a cluster with a "+
 				"backupStorageRef needs to write backups to",
-			objectPath(client.ObjectKey{Namespace: res.cluster.Namespace, Name: res.cluster.Spec.StorageRef}),
+			in.Storage.ObjectKind(),
+			objectPath(in.Storage.Key),
 		),
 	}
 }

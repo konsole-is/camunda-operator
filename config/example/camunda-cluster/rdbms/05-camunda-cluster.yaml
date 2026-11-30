@@ -1,4 +1,4 @@
-# The orchestration cluster. storageRef names the SecondaryStorageConfig that
+# The orchestration cluster. storage.database names the DatabaseConfig that
 # the Database publishes.
 #
 # presetRef names the shared CamundaClusterPreset small, which carries the
@@ -18,4 +18,5 @@ spec:
   presetRef: small
   releaseRef: camunda-8-9
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    database: my-camunda-db

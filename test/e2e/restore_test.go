@@ -172,7 +172,7 @@ func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch
 		backup v1.LogicalBackupElasticsearch
 		// contract is the storage contract of the target, the way this suite
 		// reaches its Elasticsearch.
-		contract v1.SecondaryStorageConfig
+		contract v1.SearchConfig
 		// patterns are the index patterns that the restore replaces.
 		patterns []string
 		// claims are the broker volumes as they were bound before the wipe.
@@ -218,8 +218,7 @@ func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch
 
 	It("erases the Camunda indices and the broker volumes of the cluster", func() {
 		By("reading the storage contract of the cluster")
-		Expect(utils.Get(sscResource, storageConfig, cluster.Namespace, &contract)).To(Succeed())
-		Expect(contract.Spec.Elasticsearch).NotTo(BeNil())
+		Expect(utils.Get(searchResource, storageConfig, cluster.Namespace, &contract)).To(Succeed())
 
 		// The patterns are the ones the restore itself replaces, so the wipe
 		// erases exactly what the restore puts back.
@@ -1034,17 +1033,15 @@ func latestBackupPositions(cluster *v1.CamundaCluster) (map[int]int64, error) {
 }
 
 // applicationCredentials returns the application credentials of the logical
-// database of the cluster, resolved through the storage chain the way the
-// operator resolves it: the contract of the cluster names the DatabaseConfig,
-// and the DatabaseConfig names the Secret.
+// database of the cluster, resolved the way the operator resolves it: the
+// cluster names the DatabaseConfig, and the DatabaseConfig names the Secret.
 func applicationCredentials(cluster *v1.CamundaCluster) v1.LocalCredentialsSecretRef {
-	var contract v1.SecondaryStorageConfig
-	Expect(utils.Get(sscResource, cluster.Spec.StorageRef, cluster.Namespace, &contract)).To(Succeed())
-	Expect(contract.Spec.RDBMS).NotTo(BeNil())
+	Expect(cluster.Spec.Storage).NotTo(BeNil())
+	Expect(cluster.Spec.Storage.Database).NotTo(BeEmpty())
 
 	var config v1.DatabaseConfig
 	Expect(utils.Get(
-		dbConfigResource, contract.Spec.RDBMS.DatabaseConfigRef, cluster.Namespace, &config,
+		dbConfigResource, cluster.Spec.Storage.Database, cluster.Namespace, &config,
 	)).To(Succeed())
 
 	return config.Spec.CredentialsSecretRef
@@ -1304,7 +1301,7 @@ func restoreJobs(namespace string, owner labels.Owner) ([]batchv1.Job, error) {
 // expand_wildcards=open,closed matters. The get-index API expands a pattern to
 // open indices alone, and a delete expands to open and closed ones, so the
 // default would leave a closed index behind and report the target as empty.
-func resolveIndices(contract *v1.SecondaryStorageConfig, patterns []string) ([]string, error) {
+func resolveIndices(contract *v1.SearchConfig, patterns []string) ([]string, error) {
 	path := "/" + strings.Join(patterns, ",") +
 		"?ignore_unavailable=true&allow_no_indices=true&expand_wildcards=open,closed"
 
@@ -1323,7 +1320,7 @@ func resolveIndices(contract *v1.SecondaryStorageConfig, patterns []string) ([]s
 
 // deleteIndices deletes the named indices in one call. An empty list deletes
 // nothing: an empty target names every index of the cluster.
-func deleteIndices(contract *v1.SecondaryStorageConfig, names []string) error {
+func deleteIndices(contract *v1.SearchConfig, names []string) error {
 	if len(names) == 0 {
 		return nil
 	}

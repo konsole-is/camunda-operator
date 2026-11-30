@@ -36,7 +36,7 @@ import (
 // can carry snapshotStorageRef: one bucket serves a fleet, because every
 // cluster writes under its own base path. A release carries the version alone,
 // so it takes part in the version rule alone. The instance-bound fields
-// (presetRef, releaseRef, secondaryStorageConfig, suspend) always come from
+// (presetRef, releaseRef, searchConfig, suspend) always come from
 // spec, and a preset cannot set them. A nil preset or release is an empty
 // layer. The result shares no memory with preset or release, so callers can
 // mutate it freely.
@@ -105,7 +105,7 @@ func MergeSpec(
 
 	merged.PresetRef = spec.PresetRef
 	merged.ReleaseRef = spec.ReleaseRef
-	merged.SecondaryStorageConfig = spec.SecondaryStorageConfig
+	merged.SearchConfig = spec.SearchConfig
 	merged.Suspend = spec.Suspend
 
 	return merged

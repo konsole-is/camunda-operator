@@ -17,7 +17,7 @@ limitations under the License.
 // Package elasticsearchcluster reconciles the ElasticsearchCluster CR. The
 // controller merges the preset and the release into the spec, drives the ECK
 // operator through a rendered Elasticsearch CR, generates the file-realm
-// credentials, and publishes the SecondaryStorageConfig binding.
+// credentials, and publishes the SearchConfig.
 package elasticsearchcluster
 
 import (
@@ -99,8 +99,8 @@ const defaultRetryInterval = 30 * time.Second
 
 // ElasticsearchClusterReconciler provisions an Elasticsearch cluster through
 // the external ECK operator. It renders an ECK Elasticsearch CR, generates the
-// file-realm credentials, and publishes a SecondaryStorageConfig binding in
-// the namespace of the CR.
+// file-realm credentials, and publishes a SearchConfig in the namespace of
+// the CR.
 type ElasticsearchClusterReconciler struct {
 	client.Client
 	// APIReader reads without the cache. The credential Secrets must be read
@@ -157,7 +157,7 @@ type ElasticsearchClusterReconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusters/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core.camunda.io,resources=elasticsearchclusterpresets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundareleases,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=secondarystorageconfigs,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=elasticsearch.k8s.elastic.co,resources=elasticsearches,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
@@ -710,7 +710,7 @@ func reconcileComponents(ctx context.Context, recCtx component.ReconcileContext,
 }
 
 // SetupWithManager registers the controller, ownership watches on the ECK CR,
-// the user Secret, and the SecondaryStorageConfig, a preset watch through a
+// the user Secret, and the SearchConfig, a preset watch through a
 // field index on spec.presetRef, and a watch on the data volume claims that
 // ECK labels with the cluster name.
 //
@@ -788,7 +788,7 @@ func (r *ElasticsearchClusterReconciler) SetupWithManager(mgr ctrl.Manager) erro
 
 	return controller.
 		Owns(&corev1.Secret{}, builder.OnlyMetadata).
-		Owns(&v1.SecondaryStorageConfig{}).
+		Owns(&v1.SearchConfig{}).
 		Owns(&appsv1.Deployment{}).
 		Owns(&corev1.Service{}).
 		Watches(

@@ -1,9 +1,9 @@
 schemaVersion: 1
 description: >-
   The CamundaClusterClaim orders of claim-ready, without the Secret
-  orders-storage-credentials and the SecondaryStorageConfig
-  orders-storage. The claim names orders-storage, so its request waits
-  for a SecondaryStorageConfig that does not exist, and the claim makes
+  orders-storage-credentials and the SearchConfig orders-storage. The
+  claim names orders-storage, so its request waits for a SearchConfig
+  that does not exist, and the claim makes
   no CamundaCluster. The other objects are those of claim-ready.
 seed:
   - apiVersion: v1
@@ -128,9 +128,9 @@ seed:
       sections:
         secondary-storage:
           allowed:
-            - existing-secondary-storage
+            - existing-search
       parameters:
-        existing-secondary-storage:
+        existing-search:
           name:
             claimEditable: true
   - apiVersion: fleet.camunda.io/v1alpha1
@@ -144,14 +144,14 @@ seed:
       platformConfigRef: camundaplatformconfig-sample
       plugins:
         - section: secondary-storage
-          registration: existing-secondary-storage
+          registration: existing-search
           parameters:
             name: orders-storage
 states:
   - name: storage-ready
     description: >-
-      Adds the Secret orders-storage-credentials and the
-      SecondaryStorageConfig orders-storage of claim-ready. The request
+      Adds the Secret orders-storage-credentials and the SearchConfig
+      orders-storage of claim-ready. The request
       reports its output, and the claim makes the CamundaCluster orders.
     apply:
       - apiVersion: v1
@@ -163,15 +163,14 @@ states:
           username: camunda
           password: scenario
       - apiVersion: core.camunda.io/v1
-        kind: SecondaryStorageConfig
+        kind: SearchConfig
         metadata:
           name: orders-storage
           namespace: team-orders
         spec:
-          type: elasticsearch
-          elasticsearch:
-            endpoint: "https://orders-es-http:9200"
-            credentialsSecretRef:
-              name: orders-storage-credentials
-              usernameKey: username
-              passwordKey: password
+          engine: elasticsearch
+          endpoint: "https://orders-es-http:9200"
+          credentialsSecretRef:
+            name: orders-storage-credentials
+            usernameKey: username
+            passwordKey: password

@@ -1,6 +1,5 @@
 # The logical database on my-db, with its own roles and Secrets. It publishes
-# the DatabaseConfig my-camunda-db and, because secondaryStorageConfig is set,
-# the SecondaryStorageConfig my-storage-config that the cluster points at.
+# the DatabaseConfig my-camunda-db that the cluster points at.
 #
 # Database has no preset kind. It carries no sizing, only the server it uses
 # and the name of the database to prepare.
@@ -12,4 +11,3 @@ metadata:
 spec:
   serverRef: my-db-server
   databaseName: camunda
-  secondaryStorageConfig: my-storage-config

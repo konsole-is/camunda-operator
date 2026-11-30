@@ -11,12 +11,12 @@ metadata:
   labels:
     app.kubernetes.io/name: camunda-operator
     app.kubernetes.io/managed-by: kustomize
-  name: secondarystorageconfig-viewer-role
+  name: searchconfig-viewer-role
 rules:
 - apiGroups:
   - core.camunda.io
   resources:
-  - secondarystorageconfigs
+  - searchconfigs
   verbs:
   - get
   - list
@@ -24,6 +24,6 @@ rules:
 - apiGroups:
   - core.camunda.io
   resources:
-  - secondarystorageconfigs/status
+  - searchconfigs/status
   verbs:
   - get

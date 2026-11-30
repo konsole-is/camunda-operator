@@ -1611,14 +1611,14 @@ export interface CamundaClusterClaimSpec {
    * CamundaCluster spec, and it merges over the preset and the release.
    *
    * The API server refuses these fields here. suspend: false and an empty
-   * presetRef, releaseRef, storageRef, or backupStorageRef count as unset.
+   * presetRef, releaseRef, or backupStorageRef count as unset.
    *   - presetRef, releaseRef, platformConfigRef, and suspend: the claim
    *     has its own fields for them.
    *   - version and connectors.version: the release sets them. Use
    *     allowVersionDowngrade for a downgrade.
    *   - serviceAccount.name and connectors.serviceAccount.name: the claim
    *     controller sets them.
-   *   - storageRef and backupStorageRef: the secondary-storage and
+   *   - storage and backupStorageRef: the secondary-storage and
    *     backup-storage sections fill them.
    *
    * A selected section fills these fields. The claim controller refuses a
@@ -6455,15 +6455,26 @@ export interface CamundaClusterClaimSpec {
       name?: string;
     };
     /**
-     * StorageRef names the SecondaryStorageConfig, in the namespace of this
-     * cluster, that describes the secondary storage backend. Required on a
+     * Storage names the storage contract of this cluster: a DatabaseConfig
+     * or a SearchConfig, in the namespace of this cluster. Required on a
      * CamundaCluster, forbidden in a preset. One backend serves one
      * CamundaCluster. Two contracts that name one address are one backend. If
      * another cluster already holds the backend, the operator suspends this
      * cluster with Ready reason StorageAlreadyAttached. The suspension stays
      * until the other cluster moves to another backend or is deleted.
      */
-    storageRef?: string;
+    storage?: {
+      /**
+       * Database names a DatabaseConfig in the namespace of the cluster. The
+       * cluster stores its secondary data in that relational database.
+       */
+      database?: string;
+      /**
+       * Search names a SearchConfig in the namespace of the cluster. The
+       * cluster stores its secondary data in that search engine.
+       */
+      search?: string;
+    };
     /**
      * Suspend scales every workload to zero and keeps the data. Defaults to
      * false. An annotation with the prefix suspension-hold.camunda.io/ on the

@@ -54,7 +54,7 @@ func TestTrustStoreIsAbsentWithoutACA(t *testing.T) {
 }
 
 // An RDBMS cluster renders no trust store either: the gate is the certificate
-// authority of an Elasticsearch binding.
+// authority of an Elasticsearch SearchConfig.
 func TestTrustStoreIsAbsentOnRDBMS(t *testing.T) {
 	t.Parallel()
 
@@ -64,7 +64,7 @@ func TestTrustStoreIsAbsentOnRDBMS(t *testing.T) {
 	}
 }
 
-// The gate is the caSecretRef of the binding, so a hand-written contract that
+// The gate is the caSecretRef of the SearchConfig, so a hand-written contract that
 // points at any private-CA Elasticsearch gets the same trust store as one an
 // ElasticsearchCluster publishes.
 func TestTrustStoreFollowsTheCASecretRef(t *testing.T) {

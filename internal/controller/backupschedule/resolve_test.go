@@ -40,16 +40,13 @@ func TestResolveStaysHealthyOnABrokenDatabaseChain(t *testing.T) {
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
 		Spec: v1.CamundaClusterSpec{
-			StorageRef:       "orders-storage",
+			Storage:          &v1.ClusterStorage{Database: "orders-db"},
 			BackupStorageRef: "orders-bucket",
 		},
 	}
-	contract := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-storage"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "missing-db"},
-		},
+	contract := &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-db"},
+		Spec:       v1.DatabaseConfigSpec{ServerRef: "missing-pg", DatabaseName: "camunda"},
 	}
 	schedule := &v1.BackupSchedule{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},
@@ -64,4 +61,33 @@ func TestResolveStaysHealthyOnABrokenDatabaseChain(t *testing.T) {
 	assert.Nil(t, failure)
 	require.NotNil(t, res)
 	assert.Equal(t, clusterstorage.KindDatabase, res.kind)
+}
+
+// The schedule reads the contract that its cluster names, so a DatabaseConfig
+// that is gone is a reference that the user corrects.
+func TestResolveReportsAGoneDatabaseConfig(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(scheme))
+
+	cluster := &v1.CamundaCluster{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
+		Spec: v1.CamundaClusterSpec{
+			Storage:          &v1.ClusterStorage{Database: "orders-db"},
+			BackupStorageRef: "orders-bucket",
+		},
+	}
+	schedule := &v1.BackupSchedule{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},
+		Spec:       v1.BackupScheduleSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cluster).Build()
+	r := &BackupScheduleReconciler{APIReader: reader}
+
+	res, failure, err := r.resolve(context.Background(), schedule)
+
+	require.NoError(t, err)
+	assert.Nil(t, res)
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Equal(t, "DatabaseConfig apps/orders-db does not exist", failure.Message)
 }

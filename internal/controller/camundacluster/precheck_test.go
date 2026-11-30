@@ -62,21 +62,19 @@ func TestPreCheckHashInputsOfTheStorage(t *testing.T) {
 	}
 
 	cases := map[string]struct {
-		storageRef string
-		objects    []client.Object
-		want       func(objects []client.Object) hashed
+		storage *v1.ClusterStorage
+		objects []client.Object
+		want    func(objects []client.Object) hashed
 	}{
 		"elasticsearch": {
-			storageRef: "orders-search",
+			storage: &v1.ClusterStorage{Search: "orders-search"},
 			objects: []client.Object{
-				&v1.SecondaryStorageConfig{
+				&v1.SearchConfig{
 					ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "orders-search", Generation: 3},
-					Spec: v1.SecondaryStorageConfigSpec{
-						Type: v1.SecondaryStorageTypeElasticsearch,
-						Elasticsearch: &v1.ElasticsearchStorage{
-							Endpoint:             "https://orders-es-http.apps.svc:9200",
-							CredentialsSecretRef: credentials("orders-es-user"),
-						},
+					Spec: v1.SearchConfigSpec{
+						Engine:               v1.SearchEngineElasticsearch,
+						Endpoint:             "https://orders-es-http.apps.svc:9200",
+						CredentialsSecretRef: credentials("orders-es-user"),
 					},
 				},
 				secret("orders-es-user", user),
@@ -89,15 +87,8 @@ func TestPreCheckHashInputsOfTheStorage(t *testing.T) {
 			},
 		},
 		"relational database": {
-			storageRef: "orders-storage",
+			storage: &v1.ClusterStorage{Database: "orders-db"},
 			objects: []client.Object{
-				&v1.SecondaryStorageConfig{
-					ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "orders-storage", Generation: 2},
-					Spec: v1.SecondaryStorageConfigSpec{
-						Type:  v1.SecondaryStorageTypeRDBMS,
-						RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
-					},
-				},
 				&v1.DatabaseConfig{
 					ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "orders-db", Generation: 4},
 					Spec: v1.DatabaseConfigSpec{
@@ -121,8 +112,8 @@ func TestPreCheckHashInputsOfTheStorage(t *testing.T) {
 			},
 			want: func(objects []client.Object) hashed {
 				return hashed{
-					objects: objects[:3],
-					secrets: []*corev1.Secret{objects[3].(*corev1.Secret)},
+					objects: objects[:2],
+					secrets: []*corev1.Secret{objects[2].(*corev1.Secret)},
 				}
 			},
 		},
@@ -136,7 +127,7 @@ func TestPreCheckHashInputsOfTheStorage(t *testing.T) {
 				Spec: v1.CamundaClusterSpec{
 					Version:           "8.9.4",
 					PlatformConfigRef: platform.Name,
-					StorageRef:        tc.storageRef,
+					Storage:           tc.storage,
 				},
 			}
 			objects := append([]client.Object{platform, cluster}, tc.objects...)

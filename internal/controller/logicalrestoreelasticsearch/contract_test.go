@@ -29,7 +29,7 @@ import (
 )
 
 var _ = Describe("LogicalRestoreElasticsearch hold on its contract", func() {
-	It("pins its SecondaryStorageConfig and holds it at every endpoint", func() {
+	It("pins its SearchConfig and holds it at every endpoint", func() {
 		w := newWorld()
 		backup := createBackup(w)
 		restore := startedRestore(w, backup)
@@ -90,7 +90,7 @@ var _ = Describe("LogicalRestoreElasticsearch hold on its contract", func() {
 })
 
 // contractOf returns the contract of the Elasticsearch that storage names.
-func contractOf(storage *v1.SecondaryStorageConfig) string {
+func contractOf(storage *v1.SearchConfig) string {
 	return (clusterstorage.Storage{Ref: clusterstorage.Ref{
 		Kind: clusterstorage.KindSearch,
 		Key:  client.ObjectKeyFromObject(storage),
@@ -101,22 +101,22 @@ func contractOf(storage *v1.SecondaryStorageConfig) string {
 func moveEndpoint(w *world, endpoint string) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var latest v1.SecondaryStorageConfig
+		var latest v1.SearchConfig
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.storage), &latest)).To(Succeed())
-		latest.Spec.Elasticsearch.Endpoint = endpoint
+		latest.Spec.Endpoint = endpoint
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
-	w.storage.Spec.Elasticsearch.Endpoint = endpoint
+	w.storage.Spec.Endpoint = endpoint
 }
 
 // keyAt returns the claim key of the storage contract of w at endpoint.
 func keyAt(w *world, endpoint string) string {
 	GinkgoHelper()
-	elasticsearch := w.storage.Spec.Elasticsearch.DeepCopy()
-	elasticsearch.Endpoint = endpoint
+	search := w.storage.Spec.DeepCopy()
+	search.Endpoint = endpoint
 	key, unaddressed := (clusterstorage.Storage{
 		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(w.storage)},
-		Search: elasticsearch,
+		Search: search,
 	}).ClaimKey()
 	Expect(unaddressed).To(BeNil())
 

@@ -36,7 +36,7 @@ import (
 var _ = Describe("Changing a cluster claim", func() {
 	It("refuses a release that the Environment does not allow, and applies one that it allows", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 		})
 		createEnvironment(environment)
 		claim := newClaim(newNamespace(map[string]string{fleetv1alpha1.LabelEnvironment: environment.Name}))
@@ -71,7 +71,7 @@ var _ = Describe("Changing a cluster claim", func() {
 
 	It("keeps applying a claim whose release the Environment no longer allows", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 		})
 		createEnvironment(environment)
 		claim := newClaim(newNamespace(map[string]string{fleetv1alpha1.LabelEnvironment: environment.Name}))
@@ -139,7 +139,7 @@ var _ = Describe("Changing a cluster claim", func() {
 
 	It("passes a claim-editable parameter to the request and refuses another key", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 			pluginstartup.SectionEncryptionKey:    {registrationKey},
 		})
 		environment.Spec.Parameters = map[string]fleetv1alpha1.ParameterPolicies{

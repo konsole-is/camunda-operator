@@ -31,7 +31,7 @@ import (
 
 // A point-in-time restore exists only for a relational database. A cluster on
 // a search engine is a reference that the user corrects, so it reports
-// InvalidReference and says why.
+// InvalidReference and says why, before it reads the SearchConfig.
 func TestResolveKeepsInvalidReferenceForASearchCluster(t *testing.T) {
 	scheme := runtime.NewScheme()
 	require.NoError(t, v1.AddToScheme(scheme))
@@ -39,22 +39,22 @@ func TestResolveKeepsInvalidReferenceForASearchCluster(t *testing.T) {
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "orders-uid"},
 		Spec: v1.CamundaClusterSpec{
-			StorageRef:       "orders-search",
+			Storage:          &v1.ClusterStorage{Search: "orders-search"},
 			BackupStorageRef: "orders-bucket",
 		},
 	}
-	contract := &v1.SecondaryStorageConfig{
+	contract := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:          v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://orders-es-http.apps.svc:9200"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://orders-es-http.apps.svc:9200",
 		},
 	}
 	pitr := &v1.PointInTimeRestore{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "yesterday"},
 		Spec:       v1.PointInTimeRestoreSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
 	}
-	reader := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cluster, contract).Build()
+	reader := &countingReader{Reader: fake.NewClientBuilder().WithScheme(scheme).WithObjects(cluster, contract).Build()}
 	r := &Reconciler{APIReader: reader}
 
 	resolved, failure, err := r.resolve(context.Background(), pitr, pinExact)
@@ -63,6 +63,8 @@ func TestResolveKeepsInvalidReferenceForASearchCluster(t *testing.T) {
 	assert.Nil(t, resolved)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Contains(t, failure.Message, "SearchConfig apps/orders-search stores the data")
 	assert.Contains(t, failure.Message, "point-in-time restore")
 	assert.Contains(t, failure.Message, "in elasticsearch")
+	assert.Empty(t, reader.gets)
 }

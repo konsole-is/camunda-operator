@@ -38,7 +38,7 @@ import (
 // it. Admission and the running step each read every object once.
 func TestResolveDumpReadsOnlyTheChain(t *testing.T) {
 	reader := storageReader(t)
-	cluster := clusterOn("orders-storage")
+	cluster := clusterOn(&v1.ClusterStorage{Database: "orders-db"})
 	ref, failure, err := clusterstorage.Lookup(context.Background(), reader, cluster)
 	require.NoError(t, err)
 	require.Nil(t, failure)
@@ -53,28 +53,43 @@ func TestResolveDumpReadsOnlyTheChain(t *testing.T) {
 	assert.Equal(t, chainReads, reader.gets)
 }
 
-// storageObjects are the storage contracts of namespace apps: the search
-// contract orders-search, and the database contract orders-storage with its
-// DatabaseConfig orders-db and its DatabaseServerConfig orders-pg.
+// The running step refuses a cluster that names a search engine before it
+// reads any storage contract.
+func TestResolveRunningRefusesASearchClusterBeforeAnyRead(t *testing.T) {
+	reader := storageReader(t, clusterOn(&v1.ClusterStorage{Search: "orders-search"}))
+	r := &LogicalBackupRDBMSReconciler{APIReader: reader}
+	backup := &v1.LogicalBackupRDBMS{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "nightly"},
+		Spec:       v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
+	}
+
+	_, failure, err := r.resolveRunning(context.Background(), backup)
+
+	require.NoError(t, err)
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Equal(
+		t,
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage, so the dump "+
+			"cannot run on a relational database",
+		failure.Message,
+	)
+	assert.Empty(t, reader.gets)
+}
+
+// storageObjects are the storage contracts of namespace apps: the
+// SearchConfig orders-search, and the DatabaseConfig orders-db with its
+// DatabaseServerConfig orders-pg.
 func storageObjects() []client.Object {
 	credentials := v1.LocalCredentialsSecretRef{Name: "orders-user", UsernameKey: "username", PasswordKey: "password"}
 
 	return []client.Object{
-		&v1.SecondaryStorageConfig{
+		&v1.SearchConfig{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type: v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{
-					Endpoint:             "https://orders-es-http.apps.svc:9200",
-					CredentialsSecretRef: credentials,
-				},
-			},
-		},
-		&v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-storage"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
+			Spec: v1.SearchConfigSpec{
+				Engine:               v1.SearchEngineElasticsearch,
+				Endpoint:             "https://orders-es-http.apps.svc:9200",
+				CredentialsSecretRef: credentials,
 			},
 		},
 		&v1.DatabaseConfig{
@@ -117,7 +132,7 @@ func (r *countingReader) Get(
 	opts ...client.GetOption,
 ) error {
 	switch obj.(type) {
-	case *v1.SecondaryStorageConfig, *v1.DatabaseConfig, *v1.DatabaseServerConfig:
+	case *v1.SearchConfig, *v1.DatabaseConfig, *v1.DatabaseServerConfig:
 		if r.gets == nil {
 			r.gets = map[string]int{}
 		}
@@ -127,19 +142,19 @@ func (r *countingReader) Get(
 	return r.Reader.Get(ctx, key, obj, opts...)
 }
 
-// clusterOn is the CamundaCluster apps/orders on the contract storageRef.
-func clusterOn(storageRef string) *v1.CamundaCluster {
+// clusterOn is the CamundaCluster apps/orders on storage.
+func clusterOn(storage *v1.ClusterStorage) *v1.CamundaCluster {
 	return &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "orders-uid"},
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.4",
 			PlatformConfigRef: "platform",
-			StorageRef:        storageRef,
+			Storage:           storage,
 			BackupStorageRef:  "orders-bucket",
 		},
 	}
 }
 
 var (
-	chainReads = map[string]int{"DatabaseConfig": 1, "DatabaseServerConfig": 1}
+	chainReads = map[string]int{"DatabaseServerConfig": 1}
 )

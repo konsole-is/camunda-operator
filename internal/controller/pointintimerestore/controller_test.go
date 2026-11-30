@@ -61,7 +61,6 @@ const worldSystemIdentifier = "7000000000000000001"
 type world struct {
 	namespace string
 	cluster   *v1.CamundaCluster
-	storage   *v1.SecondaryStorageConfig
 	dbConfig  *v1.DatabaseConfig
 	server    *v1.DatabaseServerConfig
 	database  *v1.Database
@@ -164,20 +163,12 @@ func createWorldIn(namespace string, mutate ...func(*world)) *world {
 		},
 	}
 
-	w.storage = &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + suffix, Namespace: namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: w.dbConfig.Name},
-		},
-	}
-
 	w.cluster = &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "cc-" + suffix, Namespace: namespace},
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.9",
 			PlatformConfigRef: platform.Name,
-			StorageRef:        w.storage.Name,
+			Storage:           &v1.ClusterStorage{Database: w.dbConfig.Name},
 			BackupStorageRef:  "backups",
 			Suspend:           true,
 		},
@@ -197,7 +188,6 @@ func createWorldIn(namespace string, mutate ...func(*world)) *world {
 	DeferCleanup(func() { _ = k8sClient.Delete(ctx, w.database) })
 	holdClaim(w.database, w.claimIdentity)
 	Expect(k8sClient.Create(ctx, w.dbConfig)).To(Succeed())
-	Expect(k8sClient.Create(ctx, w.storage)).To(Succeed())
 	Expect(k8sClient.Create(ctx, w.cluster)).To(Succeed())
 	holdBackend(w.cluster)
 
@@ -825,14 +815,14 @@ var _ = Describe("PointInTimeRestore admission", func() {
 		Expect(expectHeld(pitr, v1.ReasonInvalidReference)).To(ContainSubstring("no-such-cluster"))
 	})
 
-	// The schema of CamundaCluster requires spec.storageRef, so a cluster
-	// without one cannot exist. A cluster whose storage contract is gone is
+	// The schema of CamundaCluster requires spec.storage, so a cluster
+	// without one cannot exist. A cluster whose DatabaseConfig is gone is
 	// the reachable shape of the same hold.
-	It("holds a SecondaryStorageConfig that does not exist", func() {
-		w := createWorld(func(w *world) { w.cluster.Spec.StorageRef = "no-such-storage" })
+	It("holds a DatabaseConfig that does not exist", func() {
+		w := createWorld(func(w *world) { w.cluster.Spec.Storage = &v1.ClusterStorage{Database: "no-such-config"} })
 		pitr := createRestore(w)
 
-		Expect(expectHeld(pitr, v1.ReasonInvalidReference)).To(ContainSubstring("no-such-storage"))
+		Expect(expectHeld(pitr, v1.ReasonInvalidReference)).To(ContainSubstring("no-such-config"))
 	})
 
 	It("holds a cluster that names no backup storage", func() {
@@ -843,29 +833,27 @@ var _ = Describe("PointInTimeRestore admission", func() {
 	})
 
 	It("holds a cluster whose secondary storage is Elasticsearch", func() {
-		w := createWorld(func(w *world) {
-			w.storage.Spec.Type = v1.SecondaryStorageTypeElasticsearch
-			w.storage.Spec.RDBMS = nil
-			w.storage.Spec.Elasticsearch = &v1.ElasticsearchStorage{
+		namespace := newNamespace()
+		search := &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "search", Namespace: namespace},
+			Spec: v1.SearchConfigSpec{
+				Engine:   v1.SearchEngineElasticsearch,
 				Endpoint: "http://elasticsearch.es.svc:9200",
 				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 					Name:        "es",
 					UsernameKey: "username", PasswordKey: "password",
 				},
-			}
+			},
+		}
+		Expect(k8sClient.Create(ctx, search)).To(Succeed())
+		w := createWorldIn(namespace, func(w *world) {
+			w.cluster.Spec.Storage = &v1.ClusterStorage{Search: search.Name}
 		})
 		pitr := createRestore(w)
 
 		message := expectHeld(pitr, v1.ReasonInvalidReference)
 		Expect(message).To(ContainSubstring("point-in-time restore"))
 		Expect(message).To(ContainSubstring("Elasticsearch"))
-	})
-
-	It("holds a DatabaseConfig that does not resolve", func() {
-		w := createWorld(func(w *world) { w.storage.Spec.RDBMS.DatabaseConfigRef = "no-such-config" })
-		pitr := createRestore(w)
-
-		Expect(expectHeld(pitr, v1.ReasonInvalidReference)).To(ContainSubstring("no-such-config"))
 	})
 
 	It("holds a DatabaseServerConfig that does not resolve", func() {
@@ -1610,14 +1598,6 @@ var _ = Describe("PointInTimeRestore storage identity", func() {
 			},
 		}
 		Expect(k8sClient.Create(ctx, other)).To(Succeed())
-		otherStorage := &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: "other-storage", Namespace: w.namespace},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: other.Name},
-			},
-		}
-		Expect(k8sClient.Create(ctx, otherStorage)).To(Succeed())
 		// The database of the new chain would pass the check that the old one
 		// holds on.
 		exporter.set(other.Spec.DatabaseName, answer{positions: positionsBehind(time.Hour)})
@@ -1625,14 +1605,14 @@ var _ = Describe("PointInTimeRestore storage identity", func() {
 		Eventually(func(g Gomega) {
 			var cluster v1.CamundaCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.cluster), &cluster)).To(Succeed())
-			cluster.Spec.StorageRef = otherStorage.Name
+			cluster.Spec.Storage = &v1.ClusterStorage{Database: other.Name}
 			g.Expect(k8sClient.Update(ctx, &cluster)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
 		Eventually(func(g Gomega) {
 			current := readRestore(g, pitr)
 			g.Expect(current.Status.Phase).To(Equal(v1.PointInTimeRestoreFailed))
-			g.Expect(current.Status.FailureMessage).To(ContainSubstring("other-storage"))
+			g.Expect(current.Status.FailureMessage).To(ContainSubstring("other-config"))
 		}, timeout, interval).Should(Succeed())
 		expectClaimsUntouched(w)
 		Expect(jobsOf(Default, pitr)).To(BeEmpty())
@@ -1668,7 +1648,6 @@ var _ = Describe("PointInTimeRestore storage identity", func() {
 		Eventually(func(g Gomega) {
 			pinned := readRestore(g, pitr).Status.Storage
 			g.Expect(pinned).NotTo(BeNil())
-			g.Expect(pinned.SecondaryStorageConfig).To(Equal(w.storage.Name))
 			g.Expect(pinned.DatabaseConfig).To(Equal(w.dbConfig.Name))
 			g.Expect(pinned.DatabaseServerConfig).To(Equal(w.server.Name))
 			g.Expect(pinned.DatabaseName).To(Equal(w.dbConfig.Spec.DatabaseName))

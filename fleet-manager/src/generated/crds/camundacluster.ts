@@ -4845,15 +4845,26 @@ export interface CamundaClusterSpec {
     name?: string;
   };
   /**
-   * StorageRef names the SecondaryStorageConfig, in the namespace of this
-   * cluster, that describes the secondary storage backend. Required on a
+   * Storage names the storage contract of this cluster: a DatabaseConfig
+   * or a SearchConfig, in the namespace of this cluster. Required on a
    * CamundaCluster, forbidden in a preset. One backend serves one
    * CamundaCluster. Two contracts that name one address are one backend. If
    * another cluster already holds the backend, the operator suspends this
    * cluster with Ready reason StorageAlreadyAttached. The suspension stays
    * until the other cluster moves to another backend or is deleted.
    */
-  storageRef?: string;
+  storage?: {
+    /**
+     * Database names a DatabaseConfig in the namespace of the cluster. The
+     * cluster stores its secondary data in that relational database.
+     */
+    database?: string;
+    /**
+     * Search names a SearchConfig in the namespace of the cluster. The
+     * cluster stores its secondary data in that search engine.
+     */
+    search?: string;
+  };
   /**
    * Suspend scales every workload to zero and keeps the data. Defaults to
    * false. An annotation with the prefix suspension-hold.camunda.io/ on the
@@ -6572,7 +6583,7 @@ export interface CamundaClusterStatus {
     /**
      * BackupRepository is the snapshot repository that the components write
      * backups to. It is set only on a cluster with Elasticsearch storage and a
-     * backupStorageRef. It comes from the SecondaryStorageConfig.
+     * backupStorageRef. It comes from the SearchConfig.
      */
     backupRepository?: string;
     /**

@@ -154,7 +154,7 @@ type MonitoringSpec struct {
 // ElasticsearchClusterSpec defines the desired state of ElasticsearchCluster.
 //
 // An ElasticsearchClusterPreset uses the same type as its baseline. For this
-// reason, the schema marks secondaryStorageConfig as optional, and the
+// reason, the schema marks searchConfig as optional, and the
 // ElasticsearchCluster requires it. A preset refuses the fields that belong
 // to one cluster only. A preset also refuses the version, which belongs to a
 // CamundaRelease.
@@ -236,7 +236,7 @@ type ElasticsearchClusterSpec struct {
 	// cluster. When it is set, the operator does all the Elasticsearch work
 	// for that bucket. It gives the nodes their credentials, registers the
 	// repository, and publishes the repository name in the
-	// SecondaryStorageConfig. A CamundaCluster on this storage needs it for
+	// SearchConfig. A CamundaCluster on this storage needs it for
 	// backups. The CamundaCluster must reference the same bucket.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	// +kubebuilder:validation:MaxLength=253
@@ -247,14 +247,15 @@ type ElasticsearchClusterSpec struct {
 	// keystore itself. Use this field for all other keystore entries.
 	// +optional
 	SecureSettings []SecureSettingsSource `json:"secureSettings,omitempty"`
-	// SecondaryStorageConfig names the SecondaryStorageConfig that the
-	// operator creates in the namespace of this cluster. It holds the
-	// connection details and the generated credentials. Required on an
-	// ElasticsearchCluster, forbidden in a preset.
+	// SearchConfig names the SearchConfig that the operator creates in the
+	// namespace of this cluster. It holds the connection details and the
+	// generated credentials. A CamundaCluster names it in
+	// spec.storage.search. Required on an ElasticsearchCluster, forbidden in
+	// a preset.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	// +kubebuilder:validation:MaxLength=253
 	// +optional
-	SecondaryStorageConfig string `json:"secondaryStorageConfig,omitempty"`
+	SearchConfig string `json:"searchConfig,omitempty"`
 	// Monitoring configures the Prometheus scraping integration.
 	// +optional
 	Monitoring *MonitoringSpec `json:"monitoring,omitempty"`
@@ -289,9 +290,8 @@ const (
 	// ConditionElasticsearchReady reports whether the ECK Elasticsearch
 	// resource is ready.
 	ConditionElasticsearchReady = "ElasticsearchReady"
-	// ConditionStorageContractReady reports whether the SecondaryStorageConfig
-	// that the cluster publishes is applied and the user Secret behind it
-	// exists.
+	// ConditionStorageContractReady reports whether the SearchConfig that
+	// the cluster publishes is applied and the user Secret behind it exists.
 	ConditionStorageContractReady = "StorageContractReady"
 	// ConditionKeystoreReady reports whether the keystore entries that the
 	// bucket of spec.snapshotStorageRef needs are applied. It reads Disabled
@@ -363,7 +363,7 @@ type ElasticsearchClusterStatus struct {
 	Volumes []VolumeStatus `json:"volumes,omitempty"`
 	// SnapshotRepository is the snapshot repository that the operator
 	// registered in Elasticsearch for this cluster. The published
-	// SecondaryStorageConfig holds the same name. It is empty until the first
+	// SearchConfig holds the same name. It is empty until the first
 	// registration succeeds. It shows the last registration that succeeded,
 	// not a new check that the repository still exists.
 	// +optional
@@ -391,7 +391,7 @@ type ElasticsearchClusterStatus struct {
 
 // ElasticsearchCluster runs an Elasticsearch cluster for secondary storage,
 // through the external ECK operator. It publishes the connection details and
-// generated credentials as a SecondaryStorageConfig.
+// generated credentials as a SearchConfig.
 type ElasticsearchCluster struct {
 	metav1.TypeMeta `json:",inline"`
 
@@ -400,7 +400,7 @@ type ElasticsearchCluster struct {
 	metav1.ObjectMeta `json:"metadata,omitzero"`
 
 	// spec defines the desired state of ElasticsearchCluster
-	// +kubebuilder:validation:XValidation:rule="has(self.secondaryStorageConfig)",message="secondaryStorageConfig is required"
+	// +kubebuilder:validation:XValidation:rule="has(self.searchConfig)",message="searchConfig is required"
 	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.storageSize) || !has(self.storageSize) || !quantity(string(self.storageSize)).isLessThan(quantity(string(oldSelf.storageSize)))",message="storageSize may not be shrunk"
 	// +required
 	Spec ElasticsearchClusterSpec `json:"spec"`

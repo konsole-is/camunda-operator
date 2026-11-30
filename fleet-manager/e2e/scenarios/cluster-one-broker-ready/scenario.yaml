@@ -116,7 +116,7 @@ seed:
       username: camunda
       password: scenario
   - apiVersion: core.camunda.io/v1
-    kind: SecondaryStorageConfig
+    kind: SearchConfig
     metadata:
       labels:
         app.kubernetes.io/name: camunda-operator
@@ -124,13 +124,12 @@ seed:
       name: camundacluster-sample-storage
       namespace: team-a
     spec:
-      type: elasticsearch
-      elasticsearch:
-        endpoint: "https://elasticsearchcluster-sample-es-http:9200"
-        credentialsSecretRef:
-          name: camundacluster-sample-storage-credentials
-          usernameKey: username
-          passwordKey: password
+      engine: elasticsearch
+      endpoint: "https://elasticsearchcluster-sample-es-http:9200"
+      credentialsSecretRef:
+        name: camundacluster-sample-storage-credentials
+        usernameKey: username
+        passwordKey: password
   - apiVersion: core.camunda.io/v1
     kind: CamundaCluster
     metadata:
@@ -159,7 +158,8 @@ seed:
             value: "-XX:+ExitOnOutOfMemoryError -Xmx2g"
       connectors:
         enabled: true
-      storageRef: camundacluster-sample-storage
+      storage:
+        search: camundacluster-sample-storage
       suspend: false
 workload:
   - kind: StatefulSet

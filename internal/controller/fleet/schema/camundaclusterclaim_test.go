@@ -37,7 +37,7 @@ import (
 
 // clusterOverrideMessage is the message of the rule on spec.cluster.
 const clusterOverrideMessage = "spec.cluster must not set presetRef, releaseRef, platformConfigRef, suspend, " +
-	"version, connectors.version, serviceAccount.name, connectors.serviceAccount.name, storageRef, or backupStorageRef"
+	"version, connectors.version, serviceAccount.name, connectors.serviceAccount.name, storage, or backupStorageRef"
 
 // clusterNameMessage is the message of the rule on metadata.name.
 const clusterNameMessage = "metadata.name must be a DNS-1035 label of at most 40 characters"
@@ -315,8 +315,8 @@ var _ = Describe("CamundaClusterClaim schema", func() {
 			clusterOverrideMessage,
 		),
 		Entry(
-			"refuses storageRef",
-			func(s *v1.CamundaClusterSpec) { s.StorageRef = "orders-es" },
+			"refuses storage",
+			func(s *v1.CamundaClusterSpec) { s.Storage = &v1.ClusterStorage{Search: "orders-es"} },
 			clusterOverrideMessage,
 		),
 		Entry(
@@ -368,7 +368,6 @@ var _ = Describe("CamundaClusterClaim schema", func() {
 		Entry("admits suspend: false", false, "suspend"),
 		Entry("admits an empty releaseRef", "", "releaseRef"),
 		Entry("admits an empty presetRef", "", "presetRef"),
-		Entry("admits an empty storageRef", "", "storageRef"),
 		Entry("admits an empty backupStorageRef", "", "backupStorageRef"),
 	)
 

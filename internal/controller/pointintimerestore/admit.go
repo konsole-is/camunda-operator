@@ -317,21 +317,22 @@ func (r *Reconciler) resolve(
 		), nil
 	}
 
+	if wrong := clusterstorage.Require(&cluster, clusterstorage.KindDatabase); wrong != nil {
+		return nil, logicalbackup.InvalidReference(
+			"%s %s stores the data of CamundaCluster %s in %s. A point-in-time "+
+				"restore exists only for a relational database, because an Elasticsearch cluster has "+
+				"no point-in-time recovery. Use a LogicalRestoreElasticsearch or a "+
+				"LogicalRestoreRDBMS instead",
+			wrong.Object, wrong.Key, key, wrong.Got.CamundaType(),
+		), nil
+	}
+
 	storage, unresolved, err := clusterstorage.Resolve(ctx, r.APIReader, &cluster)
 	if err != nil {
 		return nil, nil, err
 	}
 	if unresolved != nil {
 		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
-	}
-	if wrong := storage.Require(clusterstorage.KindDatabase); wrong != nil {
-		return nil, logicalbackup.InvalidReference(
-			"SecondaryStorageConfig %s stores the data of CamundaCluster %s in %s. A point-in-time "+
-				"restore exists only for a relational database, because an Elasticsearch cluster has "+
-				"no point-in-time recovery. Use a LogicalRestoreElasticsearch or a "+
-				"LogicalRestoreRDBMS instead",
-			storage.Key, key, wrong.Got.CamundaType(),
-		), nil
 	}
 	server := storage.Read.DatabaseServerConfig
 	serverKey := storage.Database.Server
@@ -441,8 +442,7 @@ func chainsAgree(pinned, current *v1.PointInTimeRestoreStorage, pin chainPin) bo
 // PostgreSQL instance reads the same in every other field.
 func describeChain(chain *v1.PointInTimeRestoreStorage) string {
 	return fmt.Sprintf(
-		"%s of DatabaseConfig %s on %s at %s, system identifier %s",
-		chain.SecondaryStorageConfig,
+		"DatabaseConfig %s on %s at %s, system identifier %s",
 		chain.DatabaseConfig,
 		chain.DatabaseName,
 		chain.Endpoint,
@@ -682,15 +682,13 @@ func pinnedChain(storage *clusterstorage.Storage) *v1.PointInTimeRestoreStorage 
 	server := storage.Read.DatabaseServerConfig
 
 	return &v1.PointInTimeRestoreStorage{
-		SecondaryStorageConfig:    storage.Object.GetName(),
-		SecondaryStorageConfigUID: storage.Object.GetUID(),
-		DatabaseConfig:            dbConfig.Name,
-		DatabaseConfigUID:         dbConfig.UID,
-		DatabaseServerConfig:      server.Name,
-		DatabaseServerConfigUID:   server.UID,
-		DatabaseName:              dbConfig.Spec.DatabaseName,
-		Endpoint:                  fmt.Sprintf("%s:%d", server.Spec.Host, server.Spec.Port),
-		SystemIdentifier:          server.Status.SystemIdentifier,
+		DatabaseConfig:          dbConfig.Name,
+		DatabaseConfigUID:       dbConfig.UID,
+		DatabaseServerConfig:    server.Name,
+		DatabaseServerConfigUID: server.UID,
+		DatabaseName:            dbConfig.Spec.DatabaseName,
+		Endpoint:                fmt.Sprintf("%s:%d", server.Spec.Host, server.Spec.Port),
+		SystemIdentifier:        server.Status.SystemIdentifier,
 	}
 }
 

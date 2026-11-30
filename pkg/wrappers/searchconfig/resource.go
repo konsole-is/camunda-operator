@@ -1,4 +1,4 @@
-package secondarystorageconfig
+package searchconfig
 
 import (
 	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -7,7 +7,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Resource is a high-level abstraction for managing SecondaryStorageConfig objects within a
+// Resource is a high-level abstraction for managing SearchConfig objects within a
 // controller's reconciliation loop.
 //
 // It implements the following component interfaces:
@@ -19,16 +19,23 @@ import (
 //   - concepts.Previewable: for cluster-free rendering of the desired state.
 //   - concepts.MutationInspector: for introspecting registered and firing mutations.
 type Resource struct {
-	base *generic.StaticResource[*apiv1.SecondaryStorageConfig, *Mutator]
+	base *generic.StaticResource[*apiv1.SearchConfig, *Mutator]
 }
 
-// Identity returns a unique identifier for the SecondaryStorageConfig in the format
-// "core.camunda.io/v1/SecondaryStorageConfig/<namespace>/<name>".
+// Identity returns a unique identifier for the SearchConfig in the format
+// "core.camunda.io/v1/SearchConfig/<namespace>/<name>".
 func (r *Resource) Identity() string {
 	return r.base.Identity()
 }
 
-// Object returns a deep copy of the underlying SecondaryStorageConfig object.
+// MetricsIdentifier returns the identifier set with Builder.WithMetricsIdentifier,
+// or an empty string when none was set, in which case the framework labels the
+// resource with its lowercased kind. It satisfies concepts.MetricsIdentifiable.
+func (r *Resource) MetricsIdentifier() string {
+	return r.base.MetricsIdentifier()
+}
+
+// Object returns a deep copy of the underlying SearchConfig object.
 //
 // The returned object implements client.Object, making it compatible with
 // controller-runtime's Client for Create, Update, and Patch operations.
@@ -36,7 +43,7 @@ func (r *Resource) Object() (client.Object, error) {
 	return r.base.Object()
 }
 
-// Mutate transforms the current state of the SecondaryStorageConfig into the desired state.
+// Mutate transforms the current state of the SearchConfig into the desired state.
 //
 // The mutation process follows this order:
 //  1. The desired base state is applied to the current object.
@@ -54,22 +61,22 @@ func (r *Resource) GuardStatus() (concepts.GuardStatusWithReason, error) {
 }
 
 // ExtractData executes all declared data extractions against a deep copy of the
-// reconciled SecondaryStorageConfig.
+// reconciled SearchConfig.
 //
 // This is called by the framework after successful reconciliation, allowing the
-// component to read generated or updated values from the SecondaryStorageConfig.
+// component to read generated or updated values from the SearchConfig.
 func (r *Resource) ExtractData() error {
 	return r.base.ExtractData()
 }
 
-// ProducedData returns the cells this SecondaryStorageConfig declares extractions into.
+// ProducedData returns the cells this SearchConfig declares extractions into.
 // It satisfies concepts.DataProducer for component topology validation and
 // introspection.
 func (r *Resource) ProducedData() []concepts.DataCell {
 	return r.base.ProducedData()
 }
 
-// ConsumedData returns the SecondaryStorageConfig's declared data reads. It satisfies
+// ConsumedData returns the SearchConfig's declared data reads. It satisfies
 // concepts.DataConsumer for component topology validation and introspection.
 func (r *Resource) ConsumedData() []concepts.DataConsumption {
 	return r.base.ConsumedData()
@@ -83,7 +90,7 @@ func (r *Resource) RecordObservation(observed client.Object) error {
 	return r.base.RecordObservation(observed)
 }
 
-// Preview renders the SecondaryStorageConfig as a client.Object with feature mutations applied,
+// Preview renders the SearchConfig as a client.Object with feature mutations applied,
 // without modifying the resource's internal state. It satisfies the component's
 // Previewable capability so the component can assemble a cluster-free preview.
 //
@@ -94,14 +101,14 @@ func (r *Resource) Preview() (client.Object, error) {
 }
 
 // RegisteredMutations returns the deduplicated Names of every mutation registered on
-// the SecondaryStorageConfig, independent of version. It satisfies concepts.MutationInspector so
+// the SearchConfig, independent of version. It satisfies concepts.MutationInspector so
 // the resource can be introspected for version-matrix golden generation.
 func (r *Resource) RegisteredMutations() []string {
 	return r.base.RegisteredMutations()
 }
 
 // FiringSet returns the Names of registered mutations whose gate is enabled for the
-// version the SecondaryStorageConfig was built at. It satisfies concepts.MutationInspector.
+// version the SearchConfig was built at. It satisfies concepts.MutationInspector.
 func (r *Resource) FiringSet() ([]string, error) {
 	return r.base.FiringSet()
 }
@@ -109,3 +116,4 @@ func (r *Resource) FiringSet() ([]string, error) {
 var _ concepts.MutationInspector = (*Resource)(nil)
 var _ concepts.DataProducer = (*Resource)(nil)
 var _ concepts.DataConsumer = (*Resource)(nil)
+var _ concepts.MetricsIdentifiable = (*Resource)(nil)

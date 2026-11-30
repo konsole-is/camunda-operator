@@ -42,7 +42,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-					Search: &v1.ElasticsearchStorage{NodeCount: new(int32(1))},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
 				},
 			},
 			requested: new(int32(1)),
@@ -56,7 +56,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-					Search: &v1.ElasticsearchStorage{NodeCount: new(int32(1))},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
 				},
 			},
 			requested: new(int32(math.MaxInt32)),
@@ -70,7 +70,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-					Search: &v1.ElasticsearchStorage{NodeCount: new(int32(1))},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
 				},
 			},
 		},
@@ -79,7 +79,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-					Search: &v1.ElasticsearchStorage{NodeCount: new(int32(3))},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(3))},
 				},
 			},
 			requested: new(int32(2)),
@@ -89,7 +89,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-					Search: &v1.ElasticsearchStorage{},
+					Search: &v1.SearchConfigSpec{},
 				},
 			},
 			requested: new(int32(5)),

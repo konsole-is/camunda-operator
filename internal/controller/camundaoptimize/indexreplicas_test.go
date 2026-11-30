@@ -80,7 +80,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			res := resolved{
 				Input: components.Input{
 					Optimize: optimize,
-					Storage:  v1.ElasticsearchStorage{NodeCount: tt.nodeCount},
+					Storage:  v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, NodeCount: tt.nodeCount},
 				},
 			}
 

@@ -35,5 +35,4 @@ metadata:
 spec:
   databaseConfig: orders
   databaseName: camunda
-  secondaryStorageConfig: orders-pg
   serverRef: orders-pg

@@ -36,9 +36,9 @@ func validElasticsearchCluster() *v1.ElasticsearchCluster {
 	return &v1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "esc-" + utilrand.String(8)},
 		Spec: v1.ElasticsearchClusterSpec{
-			PresetRef:              "standard",
-			Version:                "9.2.4",
-			SecondaryStorageConfig: "my-storage-config",
+			PresetRef:    "standard",
+			Version:      "9.2.4",
+			SearchConfig: "my-storage-config",
 		},
 	}
 }
@@ -75,7 +75,7 @@ func realisticElasticsearchCluster() *v1.ElasticsearchCluster {
 					Effect:   corev1.TaintEffectNoSchedule,
 				}},
 			},
-			SecondaryStorageConfig: "my-storage-config",
+			SearchConfig: "my-storage-config",
 			Monitoring: &v1.MonitoringSpec{
 				ServiceMonitor: &v1.ServiceMonitorSpec{
 					Enabled: true,
@@ -120,10 +120,10 @@ var _ = Describe("ElasticsearchCluster schema", func() {
 			}, "",
 		),
 		Entry(
-			"rejects a missing secondaryStorageConfig",
+			"rejects a missing searchConfig",
 			validElasticsearchCluster, func(o *v1.ElasticsearchCluster) {
-				o.Spec.SecondaryStorageConfig = ""
-			}, "secondaryStorageConfig",
+				o.Spec.SearchConfig = ""
+			}, "searchConfig is required",
 		),
 		Entry(
 			"rejects a non-DNS-1123 snapshotStorageRef",
@@ -160,10 +160,10 @@ var _ = Describe("ElasticsearchCluster schema", func() {
 			}, "spec.secureSettings",
 		),
 		Entry(
-			"rejects a non-DNS-1123 secondaryStorageConfig",
+			"rejects a non-DNS-1123 searchConfig",
 			validElasticsearchCluster, func(o *v1.ElasticsearchCluster) {
-				o.Spec.SecondaryStorageConfig = notAResourceName
-			}, "secondaryStorageConfig",
+				o.Spec.SearchConfig = notAResourceName
+			}, "searchConfig",
 		),
 		Entry(
 			"rejects an unknown retention policy",
@@ -203,10 +203,10 @@ var _ = Describe("ElasticsearchCluster schema", func() {
 				"namespace": schemaTestNamespace,
 			},
 			"spec": map[string]any{
-				"version":                "9.2.4",
-				"replicas":               int64(3),
-				"storageSize":            int64(1073741824),
-				"secondaryStorageConfig": "my-storage-config",
+				"version":      "9.2.4",
+				"replicas":     int64(3),
+				"storageSize":  int64(1073741824),
+				"searchConfig": "my-storage-config",
 			},
 		}}
 

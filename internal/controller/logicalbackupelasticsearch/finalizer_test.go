@@ -117,10 +117,15 @@ func TestFinalizeRemovesTheFinalizerBeforeReleasingTheClaim(t *testing.T) {
 	assert.Empty(t, blocked, "the stale holder was taken over")
 }
 
-// The finalizer of a started backup reads the pinned contract, not the one
-// that the cluster names. A pinned contract of another kind can be edited
-// back, so the finalizer holds. A pinned contract that is gone releases it.
-func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
+// pinnedFinalizerWorld is a backup pinned to the SearchConfig
+// apps/orders-search, of a cluster that names another SearchConfig, with a
+// reconciler that reads the objects given.
+func pinnedFinalizerWorld(
+	t *testing.T,
+	objects ...client.Object,
+) (*Reconciler, *v1.LogicalBackupElasticsearch, *v1.CamundaCluster) {
+	t.Helper()
+
 	s := runtime.NewScheme()
 	require.NoError(t, scheme.AddToScheme(s))
 	require.NoError(t, v1.AddToScheme(s))
@@ -130,49 +135,52 @@ func TestFinalizerHoldsWhenThePinnedContractChangedKind(t *testing.T) {
 		Spec:       v1.LogicalBackupElasticsearchSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
 		Status: v1.LogicalBackupElasticsearchStatus{
 			Storage: &v1.PinnedStorage{
-				SecondaryStorageConfig: "orders-search",
-				Endpoint:               "https://orders-es-http.apps.svc:9200",
+				SearchConfig: "orders-search",
+				Endpoint:     "https://orders-es-http.apps.svc:9200",
 			},
 		},
 	}
-
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders"},
-		Spec:       v1.CamundaClusterSpec{StorageRef: "other-search"},
+		Spec:       v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Search: "other-search"}},
 	}
+	c := fake.NewClientBuilder().WithScheme(s).WithObjects(objects...).Build()
 
-	cases := map[string]struct {
-		objects  []client.Object
-		released bool
-		fails    string
-	}{
-		"changed kind": {
-			objects: []client.Object{&v1.SecondaryStorageConfig{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
-				Spec: v1.SecondaryStorageConfigSpec{
-					Type:  v1.SecondaryStorageTypeRDBMS,
-					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "orders-db"},
-				},
-			}},
-			fails: `the pinned storage no longer matches: the Elasticsearch endpoint of "orders-search" changed from`,
+	return &Reconciler{Client: c, APIReader: c, EventRecorder: events.NewFakeRecorder(16)}, backup, cluster
+}
+
+// The finalizer of a started backup reads the pinned SearchConfig, not the
+// one that the cluster names. A pinned SearchConfig that is gone releases it,
+// also when a DatabaseConfig has its name.
+func TestFinalizerReleasesWhenThePinnedSearchConfigIsGone(t *testing.T) {
+	r, backup, cluster := pinnedFinalizerWorld(t, &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
+		Spec:       v1.DatabaseConfigSpec{ServerRef: "orders-pg", DatabaseName: "camunda"},
+	})
+
+	es, released, err := r.finalizerElasticsearch(context.Background(), backup, cluster)
+
+	require.NoError(t, err)
+	assert.Nil(t, es)
+	assert.True(t, released)
+}
+
+// A pinned SearchConfig that points at another endpoint can be edited back,
+// and a delete through it hits another cluster, so the finalizer holds.
+func TestFinalizerHoldsWhenThePinnedEndpointMoved(t *testing.T) {
+	r, backup, cluster := pinnedFinalizerWorld(t, &v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://other-es-http.apps.svc:9200",
 		},
-		"gone": {released: true},
-	}
+	})
 
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			c := fake.NewClientBuilder().WithScheme(s).WithObjects(tc.objects...).Build()
-			r := &Reconciler{Client: c, APIReader: c, EventRecorder: events.NewFakeRecorder(16)}
+	es, released, err := r.finalizerElasticsearch(context.Background(), backup, cluster)
 
-			es, released, err := r.finalizerElasticsearch(context.Background(), backup, cluster)
-
-			assert.Nil(t, es)
-			assert.Equal(t, tc.released, released)
-			if tc.fails != "" {
-				assert.ErrorContains(t, err, tc.fails)
-			} else {
-				assert.NoError(t, err)
-			}
-		})
-	}
+	assert.Nil(t, es)
+	assert.False(t, released)
+	assert.ErrorContains(
+		t, err, `the pinned storage no longer matches: the Elasticsearch endpoint of "orders-search" changed from`,
+	)
 }

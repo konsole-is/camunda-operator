@@ -45,7 +45,7 @@ const (
 	// Elasticsearch that flow provisions.
 	scHolder  = "storage-claim-a"
 	scWaiting = "storage-claim-b"
-	// scContract is a second SecondaryStorageConfig on the endpoint that the
+	// scContract is a second SearchConfig on the endpoint that the
 	// ElasticsearchCluster publishes. Two contracts on one address are what
 	// the claim has to see through.
 	scContract = "camunda-es-storage-shared"
@@ -70,14 +70,14 @@ const (
 func itHandsTheStorageBackendOver() {
 	It("holds the Elasticsearch backend for one cluster and hands it to the next", func() {
 		By("reading the published contract and the backend it addresses")
-		var published v1.SecondaryStorageConfig
-		Expect(utils.Get(sscResource, esStorageConfig, esNamespace, &published)).To(Succeed())
+		var published v1.SearchConfig
+		Expect(utils.Get(searchResource, esStorageConfig, esNamespace, &published)).To(Succeed())
 		backend, unaddressed := (clusterstorage.Storage{
 			Ref: clusterstorage.Ref{
 				Kind: clusterstorage.KindSearch,
 				Key:  types.NamespacedName{Namespace: published.Namespace, Name: published.Name},
 			},
-			Search: published.Spec.Elasticsearch,
+			Search: &published.Spec,
 		}).ClaimKey()
 		Expect(unaddressed).To(BeNil())
 		claim := components.StorageClaimSchema().LeaseName(backend)
@@ -86,12 +86,12 @@ func itHandsTheStorageBackendOver() {
 		Expect(apply(basicPlatform(scPlatform))).To(Succeed())
 		DeferCleanup(func() {
 			_, _ = utils.Kubectl("delete", ccPlatformResource, scPlatform, "--ignore-not-found")
-			_, _ = utils.Kubectl("delete", sscResource, scContract, "-n", esNamespace, "--ignore-not-found")
+			_, _ = utils.Kubectl("delete", searchResource, scContract, "-n", esNamespace, "--ignore-not-found")
 		})
 
-		holder := newCluster(esNamespace, scPlatform, esStorageConfig, "", false)
+		holder := newCluster(esNamespace, scPlatform, &v1.ClusterStorage{Search: esStorageConfig}, "", false)
 		holder.Name = scHolder
-		waiting := newCluster(esNamespace, scPlatform, scContract, "", false)
+		waiting := newCluster(esNamespace, scPlatform, &v1.ClusterStorage{Search: scContract}, "", false)
 		waiting.Name = scWaiting
 		// The one broker pod of the holder is ordinal zero of its StatefulSet.
 		brokerPodOfHolder := components.WorkloadName(holder, components.ComponentZeebe) + "-0"
@@ -125,8 +125,8 @@ func itHandsTheStorageBackendOver() {
 		}, ccReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("creating a second contract on the same endpoint, and a cluster on it")
-		Expect(apply(&v1.SecondaryStorageConfig{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SecondaryStorageConfig"},
+		Expect(apply(&v1.SearchConfig{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchConfig"},
 			ObjectMeta: metav1.ObjectMeta{Name: scContract, Namespace: esNamespace},
 			Spec:       *published.Spec.DeepCopy(),
 		})).To(Succeed())
@@ -196,7 +196,7 @@ func itHandsTheStorageBackendOver() {
 		}, 3*time.Minute, 5*time.Second).Should(Succeed())
 
 		By("deleting the contract of the running cluster")
-		_, err = utils.Kubectl("delete", sscResource, scContract, "-n", esNamespace, "--wait=false")
+		_, err = utils.Kubectl("delete", searchResource, scContract, "-n", esNamespace, "--wait=false")
 		Expect(err).NotTo(HaveOccurred())
 
 		By("reporting the dangling reference and keeping the brokers")

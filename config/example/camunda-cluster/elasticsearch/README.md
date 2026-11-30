@@ -55,7 +55,7 @@ To see each resource become ready, apply the files in their number order:
 
 ## What you get
 
-- `my-cluster-es` publishes the `SecondaryStorageConfig` `my-storage-config`.
+- `my-cluster-es` publishes the `SearchConfig` `my-storage-config`.
   The inventory holds no such file, because the operator writes it.
 - The contract names one node, so the cluster creates its indices with no
   replica. `my-cluster-es` stays `Ready` while the cluster writes to it.

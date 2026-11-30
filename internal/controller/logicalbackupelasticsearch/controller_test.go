@@ -97,20 +97,18 @@ func newRig() *rig {
 
 	// The snapshot repository is named after the cluster.
 	clusterName := "cc-" + utilrand.String(8)
-	storage := &v1.SecondaryStorageConfig{
+	storage := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: r.namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint:           r.search.URL(),
-				SnapshotRepository: clusterName,
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name:        credentials.Name,
-					UsernameKey: "username",
-					PasswordKey: "password",
-				},
-				CASecretRef: &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"},
+		Spec: v1.SearchConfigSpec{
+			Engine:             v1.SearchEngineElasticsearch,
+			Endpoint:           r.search.URL(),
+			SnapshotRepository: clusterName,
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name:        credentials.Name,
+				UsernameKey: "username",
+				PasswordKey: "password",
 			},
+			CASecretRef: &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"},
 		},
 	}
 	Expect(k8sClient.Create(ctx, storage)).To(Succeed())
@@ -140,7 +138,7 @@ func newRig() *rig {
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: platform.Name,
 			Version:           "8.9.9",
-			StorageRef:        storage.Name,
+			Storage:           &v1.ClusterStorage{Search: storage.Name},
 			BackupStorageRef:  bucket.Name,
 		},
 	}
@@ -302,16 +300,14 @@ func (r *rig) finishZeebeRollout() {
 // test calls renderZeebe and publishBinding.
 func (r *rig) rollTo(endpoint string) {
 	GinkgoHelper()
-	storage := &v1.SecondaryStorageConfig{
+	storage := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "storage-" + utilrand.String(6), Namespace: r.namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint:           endpoint,
-				SnapshotRepository: r.repository,
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name: "es-credentials", UsernameKey: "username", PasswordKey: "password",
-				},
+		Spec: v1.SearchConfigSpec{
+			Engine:             v1.SearchEngineElasticsearch,
+			Endpoint:           endpoint,
+			SnapshotRepository: r.repository,
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: "es-credentials", UsernameKey: "username", PasswordKey: "password",
 			},
 		},
 	}
@@ -319,7 +315,7 @@ func (r *rig) rollTo(endpoint string) {
 	Eventually(func(g Gomega) {
 		var cluster v1.CamundaCluster
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(r.cluster), &cluster)).To(Succeed())
-		cluster.Spec.StorageRef = storage.Name
+		cluster.Spec.Storage = &v1.ClusterStorage{Search: storage.Name}
 		g.Expect(k8sClient.Update(ctx, &cluster)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }
@@ -658,10 +654,10 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		Expect(final.Status.Version).To(Equal("8.9.9"))
 		Expect(final.Status.Repository).To(Equal(r.repository))
 		Expect(final.Status.Storage).To(Equal(&v1.PinnedStorage{
-			SecondaryStorageConfig: "storage",
-			Endpoint:               r.search.URL(),
-			BucketRef:              r.cluster.Spec.BackupStorageRef,
-			BucketLocation:         "s3://backups/ (region eu-west-1)",
+			SearchConfig:   "storage",
+			Endpoint:       r.search.URL(),
+			BucketRef:      r.cluster.Spec.BackupStorageRef,
+			BucketLocation: "s3://backups/ (region eu-west-1)",
 		}))
 		Expect(final.Status.CompletionTime).NotTo(BeNil())
 		Expect(final.Status.HistorySnapshots).NotTo(BeEmpty())
@@ -2020,7 +2016,7 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
 
 		By("deleting the storage contract while the history backup runs")
-		var storage v1.SecondaryStorageConfig
+		var storage v1.SearchConfig
 		Expect(k8sClient.Get(
 			ctx, client.ObjectKey{Namespace: r.namespace, Name: "storage"}, &storage,
 		)).To(Succeed())
@@ -2139,11 +2135,11 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		pointStorageAt := func(endpoint string) {
 			GinkgoHelper()
 			Eventually(func(g Gomega) {
-				var storage v1.SecondaryStorageConfig
+				var storage v1.SearchConfig
 				g.Expect(k8sClient.Get(
 					ctx, client.ObjectKey{Namespace: r.namespace, Name: "storage"}, &storage,
 				)).To(Succeed())
-				storage.Spec.Elasticsearch.Endpoint = endpoint
+				storage.Spec.Endpoint = endpoint
 				g.Expect(k8sClient.Update(ctx, &storage)).To(Succeed())
 			}, timeout, interval).Should(Succeed())
 		}

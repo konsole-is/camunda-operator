@@ -19,7 +19,7 @@ limitations under the License.
 // The backup is a coordinated set under one backup ID, tracked to a terminal
 // phase. The controller reaches the cluster through the management binding
 // that the cluster publishes. It reaches Elasticsearch through the
-// SecondaryStorageConfig. It never reads the internals of another controller.
+// SearchConfig. It never reads the internals of another controller.
 //
 // Admission and runtime are separate. The full pre-checks run only before the
 // backup starts. After the start, a missing dependency routes through the
@@ -147,7 +147,7 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupelasticsearches/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupelasticsearches/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=secondarystorageconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch

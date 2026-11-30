@@ -10,7 +10,7 @@ metadata:
 spec:
   presetRef: small
   releaseRef: camunda-8-9
-  secondaryStorageConfig: orders-es
+  searchConfig: orders-es
   serviceAccount:
     annotations:
       eks.amazonaws.com/role-arn: arn:aws:iam::1:role/orders

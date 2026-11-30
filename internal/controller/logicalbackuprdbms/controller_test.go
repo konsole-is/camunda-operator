@@ -57,7 +57,6 @@ import (
 type world struct {
 	namespace string
 	cluster   *v1.CamundaCluster
-	storage   *v1.SecondaryStorageConfig
 	dbConfig  *v1.DatabaseConfig
 	server    *v1.DatabaseServerConfig
 	bucket    *v1.ObjectStorageConfig
@@ -120,15 +119,6 @@ func createWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	}
 	Expect(k8sClient.Create(ctx, dbConfig)).To(Succeed())
 
-	storage := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + suffix, Namespace: namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: dbConfig.Name},
-		},
-	}
-	Expect(k8sClient.Create(ctx, storage)).To(Succeed())
-
 	bucket := &v1.ObjectStorageConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "osc-" + suffix, Namespace: namespace},
 		Spec: v1.ObjectStorageConfigSpec{
@@ -161,7 +151,7 @@ func createWorld(mutate ...func(*v1.CamundaCluster)) *world {
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.9",
 			PlatformConfigRef: platform.Name,
-			StorageRef:        storage.Name,
+			Storage:           &v1.ClusterStorage{Database: dbConfig.Name},
 			BackupStorageRef:  bucket.Name,
 		},
 	}
@@ -193,7 +183,6 @@ func createWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	return &world{
 		namespace: namespace,
 		cluster:   cluster,
-		storage:   storage,
 		dbConfig:  dbConfig,
 		server:    server,
 		bucket:    bucket,
@@ -796,23 +785,21 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 	})
 
 	It("rejects a cluster on the wrong storage type", func() {
-		w := createWorld()
-		Eventually(func(g Gomega) {
-			g.Expect(
-				k8sClient.Get(ctx, client.ObjectKeyFromObject(w.storage), w.storage),
-			).To(Succeed())
-			w.storage.Spec = v1.SecondaryStorageConfigSpec{
-				Type: v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{
-					Endpoint: "https://es." + w.namespace + ".svc:9200",
-					CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-						Name:        "es",
-						UsernameKey: "username", PasswordKey: "password",
-					},
+		w := createWorld(func(c *v1.CamundaCluster) {
+			c.Spec.Storage = &v1.ClusterStorage{Search: "es"}
+		})
+		search := &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: w.namespace},
+			Spec: v1.SearchConfigSpec{
+				Engine:   v1.SearchEngineElasticsearch,
+				Endpoint: "https://es." + w.namespace + ".svc:9200",
+				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+					Name:        "es",
+					UsernameKey: "username", PasswordKey: "password",
 				},
-			}
-			g.Expect(k8sClient.Update(ctx, w.storage)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+			},
+		}
+		Expect(k8sClient.Create(ctx, search)).To(Succeed())
 
 		backup := createBackup(w)
 		expectPending(backup, v1.ReasonStorageTypeMismatch)

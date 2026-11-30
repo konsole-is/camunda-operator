@@ -37,6 +37,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/pluginbacking"
 	dbwrapper "github.com/konsole-is/camunda-operator/pkg/wrappers/database"
@@ -49,7 +50,7 @@ const postgresDatabaseName = "camunda"
 
 // Handler serves the built-in registration database-server. It applies
 // the DatabaseServer <claim>-pg and the Database <claim> on it, and publishes
-// the SecondaryStorageConfig <claim>-pg that the Database writes. An override
+// the DatabaseConfig <claim> that the Database writes. An override
 // never lowers the live storage size.
 type Handler struct{}
 
@@ -86,7 +87,10 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 		return adapter.Served{}, err
 	}
 
-	contract := postgresContract(request)
+	contract, err := postgresContract(request)
+	if err != nil {
+		return adapter.Served{}, err
+	}
 	outputs, _, err := adapter.OutputsComponent([]adapter.ContractRef{contract}, request.Namespace)
 	if err != nil {
 		return adapter.Served{}, err
@@ -101,7 +105,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 				adapter.SummaryItem(adapter.KindDatabase, database.Name, databaseCell),
 			}
 			return adapter.Report{
-				Outputs: map[string]string{contract.Output: contract.Name},
+				Outputs: map[string]string{contract.Output: contract.OutputValue()},
 				Summary: append(summary, warnings...),
 				Resources: []pluginsv1alpha1.ResourceRef{
 					{Kind: adapter.KindDatabaseServer, Name: server.Name, OnOrphan: pluginsv1alpha1.OnOrphanKept},
@@ -258,7 +262,7 @@ func postgresArchive(
 }
 
 // postgresDatabase returns the Database of request. It publishes the
-// DatabaseConfig <claim> and the SecondaryStorageConfig <claim>-pg.
+// DatabaseConfig <claim>.
 func postgresDatabase(request *pluginsv1alpha1.PluginRequest) *v1.Database {
 	return &v1.Database{
 		ObjectMeta: metav1.ObjectMeta{
@@ -267,10 +271,9 @@ func postgresDatabase(request *pluginsv1alpha1.PluginRequest) *v1.Database {
 			Labels:    adapter.BackingLabels(request),
 		},
 		Spec: v1.DatabaseSpec{
-			ServerRef:              postgresServerName(request),
-			DatabaseName:           postgresDatabaseName,
-			DatabaseConfig:         request.Spec.ClaimRef.Name,
-			SecondaryStorageConfig: postgresServerName(request),
+			ServerRef:      postgresServerName(request),
+			DatabaseName:   postgresDatabaseName,
+			DatabaseConfig: request.Spec.ClaimRef.Name,
 		},
 	}
 }
@@ -316,14 +319,12 @@ func backingComponent(
 	return backing, serverCell, databaseCell, nil
 }
 
-// postgresContract returns the SecondaryStorageConfig that the Database of
-// request publishes.
-func postgresContract(request *pluginsv1alpha1.PluginRequest) adapter.ContractRef {
-	return adapter.ContractRef{
-		Output: pluginstartup.OutputSecondaryStorageConfig,
-		Kind:   adapter.KindSecondaryStorageConfig,
-		Name:   postgresServerName(request),
-	}
+// postgresContract returns the DatabaseConfig that the Database of request
+// publishes.
+func postgresContract(request *pluginsv1alpha1.PluginRequest) (adapter.ContractRef, error) {
+	return adapter.StorageContractRef(
+		clusterstorage.KindDatabase, adapter.KindDatabaseConfig, request.Spec.ClaimRef.Name,
+	)
 }
 
 // Cleanup deletes the DatabaseServer and the Database with the Delete
@@ -348,13 +349,18 @@ func (Handler) Cleanup(
 	return adapter.Cleanup{Backing: backing, Remaining: []client.Object{server, database}}, nil
 }
 
-// Contracts returns the SecondaryStorageConfig that the Database publishes.
+// Contracts returns the DatabaseConfig that the Database publishes.
 func (Handler) Contracts(request *pluginsv1alpha1.PluginRequest) []adapter.ContractRef {
 	if _, err := decodePostgresParameters(request.Spec.Parameters); err != nil {
 		return nil
 	}
 
-	return []adapter.ContractRef{postgresContract(request)}
+	contract, err := postgresContract(request)
+	if err != nil {
+		return nil
+	}
+
+	return []adapter.ContractRef{contract}
 }
 
 // Backing returns the DatabaseServer, the Database, and the

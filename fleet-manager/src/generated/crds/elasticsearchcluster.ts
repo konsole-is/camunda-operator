@@ -6,7 +6,7 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
 /**
  * ElasticsearchCluster runs an Elasticsearch cluster for secondary storage,
  * through the external ECK operator. It publishes the connection details and
- * generated credentials as a SecondaryStorageConfig.
+ * generated credentials as a SearchConfig.
  */
 export interface ElasticsearchCluster {
   apiVersion: "core.camunda.io/v1";
@@ -850,12 +850,13 @@ export interface ElasticsearchClusterSpec {
     }[];
   };
   /**
-   * SecondaryStorageConfig names the SecondaryStorageConfig that the
-   * operator creates in the namespace of this cluster. It holds the
-   * connection details and the generated credentials. Required on an
-   * ElasticsearchCluster, forbidden in a preset.
+   * SearchConfig names the SearchConfig that the operator creates in the
+   * namespace of this cluster. It holds the connection details and the
+   * generated credentials. A CamundaCluster names it in
+   * spec.storage.search. Required on an ElasticsearchCluster, forbidden in
+   * a preset.
    */
-  secondaryStorageConfig?: string;
+  searchConfig?: string;
   /**
    * SecureSettings are Secrets that ECK loads into the keystore of every
    * node. The operator adds the credentials of snapshotStorageRef to the
@@ -943,7 +944,7 @@ export interface ElasticsearchClusterSpec {
    * cluster. When it is set, the operator does all the Elasticsearch work
    * for that bucket. It gives the nodes their credentials, registers the
    * repository, and publishes the repository name in the
-   * SecondaryStorageConfig. A CamundaCluster on this storage needs it for
+   * SearchConfig. A CamundaCluster on this storage needs it for
    * backups. The CamundaCluster must reference the same bucket.
    */
   snapshotStorageRef?: string;
@@ -1042,7 +1043,7 @@ export interface ElasticsearchClusterStatus {
   /**
    * SnapshotRepository is the snapshot repository that the operator
    * registered in Elasticsearch for this cluster. The published
-   * SecondaryStorageConfig holds the same name. It is empty until the first
+   * SearchConfig holds the same name. It is empty until the first
    * registration succeeds. It shows the last registration that succeeded,
    * not a new check that the repository still exists.
    */

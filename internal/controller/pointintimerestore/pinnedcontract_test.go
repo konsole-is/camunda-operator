@@ -17,14 +17,50 @@ limitations under the License.
 package pointintimerestore
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
+
+// A DatabaseConfig that was deleted and created again with the same name is
+// another contract, so the check of the pinned chain fails.
+func TestPinnedChainFailsForADatabaseConfigCreatedAgain(t *testing.T) {
+	storageWith := func(uid types.UID) *clusterstorage.Storage {
+		config := &v1.DatabaseConfig{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "orders-db", UID: uid},
+			Spec:       v1.DatabaseConfigSpec{ServerRef: "orders-pg", DatabaseName: "camunda"},
+		}
+		server := &v1.DatabaseServerConfig{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "orders-pg", UID: "server-uid"},
+			Spec:       v1.DatabaseServerConfigSpec{Host: "orders-pg-rw", Port: 5432},
+		}
+
+		return &clusterstorage.Storage{
+			Ref: clusterstorage.Ref{
+				Kind:   clusterstorage.KindDatabase,
+				Key:    types.NamespacedName{Namespace: "ns", Name: "orders-db"},
+				Object: config,
+			},
+			Read: clusterstorage.Objects{DatabaseConfig: config, DatabaseServerConfig: server},
+		}
+	}
+	pitr := &v1.PointInTimeRestore{
+		Status: v1.PointInTimeRestoreStatus{Storage: pinnedChain(storageWith("first-uid"))},
+	}
+
+	require.NoError(t, pinnedChainCurrent(pitr, storageWith("first-uid"), pinExact))
+
+	err := pinnedChainCurrent(pitr, storageWith("second-uid"), pinExact)
+	assert.True(t, errors.Is(err, errChainChanged), "%v", err)
+}
 
 func TestPinnedContractKeysLeaveOutFinishedRestores(t *testing.T) {
 	restoreIn := func(phase v1.PointInTimeRestorePhase, storage *v1.PointInTimeRestoreStorage) *v1.PointInTimeRestore {

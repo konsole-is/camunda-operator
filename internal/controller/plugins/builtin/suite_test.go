@@ -33,6 +33,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	claimcontroller "github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
@@ -63,11 +64,21 @@ var _ = BeforeSuite(func() {
 	env = envtest.StartWith(
 		envtest.Options{WithoutKeycloak: true, WithoutCNPG: true},
 		func(mgr ctrl.Manager) error {
-			return (&Reconciler{
+			if err := (&Reconciler{
 				Client:        mgr.GetClient(),
 				APIReader:     mgr.GetAPIReader(),
 				Scheme:        mgr.GetScheme(),
 				Registrations: pluginstartup.Registrations("0.3.0", testServiceAccount),
+			}).SetupWithManager(mgr); err != nil {
+				return err
+			}
+
+			// The claims of the built-in storage specs need the claim
+			// controller to turn the outputs into a CamundaCluster.
+			return (&claimcontroller.Reconciler{
+				Client:    mgr.GetClient(),
+				APIReader: mgr.GetAPIReader(),
+				Scheme:    mgr.GetScheme(),
 			}).SetupWithManager(mgr)
 		},
 	)
@@ -80,6 +91,7 @@ var _ = BeforeSuite(func() {
 		Expect(k8sClient.Create(ctx, &reg)).To(Succeed())
 		setRegistrationReady(reg.Name, metav1.ConditionTrue)
 	}
+	createClaimFixtures()
 })
 
 var _ = AfterSuite(func() {

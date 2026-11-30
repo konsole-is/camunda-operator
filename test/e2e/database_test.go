@@ -43,9 +43,6 @@ const (
 	// the application role it bootstraps.
 	dbName         = "camunda-db"
 	dbDatabaseName = "camunda"
-	// dbStorageConfig is the SecondaryStorageConfig that the Database
-	// publishes.
-	dbStorageConfig = "camunda-db-storage"
 	// dbTable is the table that the application user creates and the backup
 	// user reads.
 	dbTable = "documents"
@@ -53,7 +50,7 @@ const (
 	dbResource       = "databases.core.camunda.io"
 	dbServerResource = "databaseserverconfigs.core.camunda.io"
 	dbConfigResource = "databaseconfigs.core.camunda.io"
-	sscResource      = "secondarystorageconfigs.core.camunda.io"
+	searchResource   = "searchconfigs.core.camunda.io"
 )
 
 var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
@@ -76,9 +73,8 @@ var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "Database"},
 			ObjectMeta: metav1.ObjectMeta{Name: dbName, Namespace: dbNamespace},
 			Spec: v1.DatabaseSpec{
-				ServerRef:              dbServer,
-				DatabaseName:           dbDatabaseName,
-				SecondaryStorageConfig: dbStorageConfig,
+				ServerRef:    dbServer,
+				DatabaseName: dbDatabaseName,
 			},
 		}
 		// config is the DatabaseConfig binding as published; the credential
@@ -145,17 +141,9 @@ var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(username).To(Equal(dbDatabaseName + "_backup"))
 
-		By("reading the SecondaryStorageConfig")
-		var contract v1.SecondaryStorageConfig
-		Expect(utils.Get(sscResource, dbStorageConfig, dbNamespace, &contract)).To(Succeed())
-		Expect(contract.Spec.Type).To(Equal(v1.SecondaryStorageTypeRDBMS))
-		Expect(contract.Spec.RDBMS).NotTo(BeNil())
-		Expect(contract.Spec.RDBMS.DatabaseConfigRef).To(Equal(dbName))
-
 		By("waiting for the bindings to validate their references")
 		Eventually(func(g Gomega) {
 			expectReady(g, dbConfigResource, dbName, dbNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, dbStorageConfig, dbNamespace, v1.ReasonHealthy)
 		}, 2*time.Minute).Should(Succeed())
 	})
 
@@ -184,7 +172,6 @@ var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 		Eventually(func(g Gomega) {
 			expectGone(g, dbResource, dbName, dbNamespace)
 			expectGone(g, dbConfigResource, dbName, dbNamespace)
-			expectGone(g, sscResource, dbStorageConfig, dbNamespace)
 			expectGone(g, "secret", config.Spec.CredentialsSecretRef.Name, dbNamespace)
 			expectGone(g, "secret", config.Spec.BackupCredentialsSecretRef.Name, dbNamespace)
 		}, 3*time.Minute).Should(Succeed())

@@ -1760,7 +1760,8 @@ metadata:
         f:releaseRef: {}
         f:serviceAccount:
           f:name: {}
-        f:storageRef: {}
+        f:storage:
+          f:search: {}
     manager: CamundaClusterClaim/cluster/e29c6100-04b7-5fe3-bea3-bed948340033
     operation: Apply
     time: "2026-01-01T00:00:00Z"
@@ -1955,7 +1956,8 @@ spec:
   releaseRef: camunda-8-9-0
   serviceAccount:
     name: orders-camunda
-  storageRef: orders-storage
+  storage:
+    search: orders-storage
 status:
   conditions:
   - lastTransitionTime: "2026-01-01T00:00:00Z"
@@ -2347,7 +2349,7 @@ spec:
   version: 8.9.1
 ---
 apiVersion: core.camunda.io/v1
-kind: SecondaryStorageConfig
+kind: SearchConfig
 metadata:
   creationTimestamp: "2026-01-01T00:00:00Z"
   generation: 1
@@ -2356,13 +2358,12 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:spec:
-        f:elasticsearch:
-          f:credentialsSecretRef:
-            f:name: {}
-            f:passwordKey: {}
-            f:usernameKey: {}
-          f:endpoint: {}
-        f:type: {}
+        f:credentialsSecretRef:
+          f:name: {}
+          f:passwordKey: {}
+          f:usernameKey: {}
+        f:endpoint: {}
+        f:engine: {}
     manager: kubectl
     operation: Apply
     time: "2026-01-01T00:00:00Z"
@@ -2388,15 +2389,14 @@ metadata:
     time: "2026-01-01T00:00:00Z"
   name: orders-storage
   namespace: team-orders
-  uid: e88e881a-afa9-55f7-ba28-eda4fdb3c6a1
+  uid: 840febc3-852e-58fb-8a51-0cbcc7918d5e
 spec:
-  elasticsearch:
-    credentialsSecretRef:
-      name: orders-storage-credentials
-      passwordKey: password
-      usernameKey: username
-    endpoint: https://orders-es-http:9200
-  type: elasticsearch
+  credentialsSecretRef:
+    name: orders-storage-credentials
+    passwordKey: password
+    usernameKey: username
+  endpoint: https://orders-es-http:9200
+  engine: elasticsearch
 status:
   conditions:
   - lastTransitionTime: "2026-01-01T00:00:00Z"
@@ -2495,6 +2495,46 @@ related:
   name: orders-gateway
   namespace: team-orders
   uid: a349f225-b2fb-5a5b-8a45-93f92780204e
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
+---
+action: Reconcile
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: orders.223cdda4477051e9
+  namespace: team-orders
+  uid: c8d91412-4e50-5240-92f0-818dde44f3ff
+note: Claimed the backend "elasticsearch|https://orders-es-http.team-orders.svc:9200"
+  through SearchConfig "orders-storage"
+reason: StorageClaimed
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: orders
+  namespace: team-orders
+  uid: 2810522a-07cb-52ab-926e-443b927a774b
 reportingController: camundacluster
 reportingInstance: camundacluster-scenario-node
 type: Normal
@@ -2633,46 +2673,6 @@ related:
   name: orders-connectors
   namespace: team-orders
   uid: fd9093c2-3f80-50e0-8242-78af3c80b98a
-reportingController: camundacluster
-reportingInstance: camundacluster-scenario-node
-type: Normal
----
-action: Reconcile
-apiVersion: events.k8s.io/v1
-deprecatedFirstTimestamp: null
-deprecatedLastTimestamp: null
-deprecatedSource: {}
-eventTime: "2026-01-01T00:00:00.000000Z"
-kind: Event
-metadata:
-  creationTimestamp: "2026-01-01T00:00:00Z"
-  managedFields:
-  - apiVersion: events.k8s.io/v1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:action: {}
-      f:eventTime: {}
-      f:note: {}
-      f:reason: {}
-      f:regarding: {}
-      f:reportingController: {}
-      f:reportingInstance: {}
-      f:type: {}
-    manager: manager
-    operation: Update
-    time: "2026-01-01T00:00:00Z"
-  name: orders.86a92ed6c3cb5533
-  namespace: team-orders
-  uid: 35aeeeef-b354-5ee0-9743-895310b9ac32
-note: Claimed the backend "elasticsearch|https://orders-es-http.team-orders.svc:9200"
-  through SecondaryStorageConfig "orders-storage"
-reason: StorageClaimed
-regarding:
-  apiVersion: core.camunda.io/v1
-  kind: CamundaCluster
-  name: orders
-  namespace: team-orders
-  uid: 2810522a-07cb-52ab-926e-443b927a774b
 reportingController: camundacluster
 reportingInstance: camundacluster-scenario-node
 type: Normal
@@ -3013,7 +3013,7 @@ metadata:
       f:spec:
         f:platformConfigRef: {}
         f:plugins:
-          k:{"registration":"existing-secondary-storage","section":"secondary-storage"}:
+          k:{"registration":"existing-search","section":"secondary-storage"}:
             .: {}
             f:parameters:
               f:name: {}
@@ -3091,7 +3091,7 @@ metadata:
           f:deletionPolicy: {}
           f:parameters:
             .: {}
-            f:existing-secondary-storage:
+            f:existing-search:
               .: {}
               f:name:
                 .: {}
@@ -3102,7 +3102,7 @@ metadata:
               .: {}
               f:allowed:
                 .: {}
-                v:"existing-secondary-storage": {}
+                v:"existing-search": {}
     manager: manager
     operation: Update
     subresource: status
@@ -3115,7 +3115,7 @@ spec:
   plugins:
   - parameters:
       name: orders-storage
-    registration: existing-secondary-storage
+    registration: existing-search
     section: secondary-storage
   presetRef: medium
 status:
@@ -3152,18 +3152,18 @@ status:
   - name: orders-secondary-storage
     outputsReady: "True"
     ready: "True"
-    registration: existing-secondary-storage
+    registration: existing-search
     section: secondary-storage
   resolvedPolicy:
     deletionPolicy: Delete
     parameters:
-      existing-secondary-storage:
+      existing-search:
         name:
           claimEditable: true
     sections:
       secondary-storage:
         allowed:
-        - existing-secondary-storage
+        - existing-search
 ---
 apiVersion: fleet.camunda.io/v1alpha1
 kind: Environment
@@ -3178,7 +3178,7 @@ metadata:
         f:color: {}
         f:displayName: {}
         f:parameters:
-          f:existing-secondary-storage:
+          f:existing-search:
             .: {}
             f:name:
               .: {}
@@ -3195,7 +3195,7 @@ metadata:
           f:secondary-storage:
             .: {}
             f:allowed:
-              v:"existing-secondary-storage": {}
+              v:"existing-search": {}
     manager: kubectl
     operation: Apply
     time: "2026-01-01T00:00:00Z"
@@ -3227,7 +3227,7 @@ spec:
   deletionPolicy: Delete
   displayName: Production
   parameters:
-    existing-secondary-storage:
+    existing-search:
       name:
         claimEditable: true
   platformConfigRef: camundaplatformconfig-sample
@@ -3241,7 +3241,7 @@ spec:
   sections:
     secondary-storage:
       allowed:
-      - existing-secondary-storage
+      - existing-search
 status:
   conditions:
   - lastTransitionTime: "2026-01-01T00:00:00Z"
@@ -3287,7 +3287,7 @@ metadata:
         f:label: {}
         f:mode: {}
         f:outputs:
-          k:{"key":"secondaryStorageConfig"}:
+          k:{"key":"storage"}:
             .: {}
             f:description: {}
             f:key: {}
@@ -3400,8 +3400,9 @@ spec:
   label: New PostgreSQL server
   mode: Optional
   outputs:
-  - description: The name of the SecondaryStorageConfig that the cluster reads.
-    key: secondaryStorageConfig
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
   parameters:
     properties:
       overrides:
@@ -3503,7 +3504,7 @@ metadata:
         f:label: {}
         f:mode: {}
         f:outputs:
-          k:{"key":"secondaryStorageConfig"}:
+          k:{"key":"storage"}:
             .: {}
             f:description: {}
             f:key: {}
@@ -3616,8 +3617,9 @@ spec:
   label: New Elasticsearch cluster
   mode: Default
   outputs:
-  - description: The name of the SecondaryStorageConfig that the cluster reads.
-    key: secondaryStorageConfig
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
   parameters:
     properties:
       overrides:
@@ -3663,6 +3665,123 @@ spec:
     required:
     - preset
     - releaseRef
+    type: object
+  sections:
+  - secondary-storage
+  serviceAccount:
+    name: camunda-operator-controller-manager
+    namespace: camunda-system
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: All checks passed
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: Accepted
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The operator serves the requests of this registration
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: Ready
+  observedGeneration: 1
+---
+apiVersion: plugins.camunda.io/v1alpha1
+kind: PluginRegistration
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: plugins.camunda.io/v1alpha1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        f:controller:
+          f:name: {}
+          f:version: {}
+        f:deletionPolicies:
+          v:"Delete": {}
+          v:"Orphan": {}
+        f:description: {}
+        f:label: {}
+        f:mode: {}
+        f:outputs:
+          k:{"key":"storage"}:
+            .: {}
+            f:description: {}
+            f:key: {}
+        f:parameters:
+          f:properties:
+            .: {}
+            f:name:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
+          f:required: {}
+          f:type: {}
+        f:sections: {}
+        f:serviceAccount:
+          f:name: {}
+          f:namespace: {}
+    manager: camunda-operator-builtins
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: plugins.camunda.io/v1alpha1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+          k:{"type":"Ready"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: existing-database
+  uid: e322fce3-15a2-568f-a8cb-3a8b8c1eb9d3
+spec:
+  controller:
+    name: camunda-operator
+    version: 0.0.0-dev
+  deletionPolicies:
+  - Delete
+  - Orphan
+  description: Uses a DatabaseConfig that is already in the namespace.
+  label: Existing database
+  mode: Optional
+  outputs:
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
+  parameters:
+    properties:
+      name:
+        description: The name of a DatabaseConfig in the namespace of the claim.
+        minLength: 1
+        title: Name
+        type: string
+    required:
+    - name
     type: object
   sections:
   - secondary-storage
@@ -3970,7 +4089,7 @@ metadata:
         f:label: {}
         f:mode: {}
         f:outputs:
-          k:{"key":"secondaryStorageConfig"}:
+          k:{"key":"storage"}:
             .: {}
             f:description: {}
             f:key: {}
@@ -4020,8 +4139,8 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: existing-secondary-storage
-  uid: c8ca3681-5f5b-5d8e-8d2b-2ec25992661c
+  name: existing-search
+  uid: d99f0e4d-441d-5e05-9922-414fc5eb91e2
 spec:
   controller:
     name: camunda-operator
@@ -4029,17 +4148,17 @@ spec:
   deletionPolicies:
   - Delete
   - Orphan
-  description: Uses a SecondaryStorageConfig that is already in the namespace.
-  label: Existing secondary storage
+  description: Uses a SearchConfig that is already in the namespace.
+  label: Existing search engine
   mode: Optional
   outputs:
-  - description: The name of the SecondaryStorageConfig that the cluster reads.
-    key: secondaryStorageConfig
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
   parameters:
     properties:
       name:
-        description: The name of a SecondaryStorageConfig in the namespace of the
-          claim.
+        description: The name of a SearchConfig in the namespace of the claim.
         minLength: 1
         title: Name
         type: string
@@ -4247,7 +4366,7 @@ metadata:
   generation: 1
   labels:
     fleet.camunda.io/claim: orders
-    plugins.camunda.io/registration: existing-secondary-storage
+    plugins.camunda.io/registration: existing-search
     plugins.camunda.io/section: secondary-storage
   managedFields:
   - apiVersion: plugins.camunda.io/v1alpha1
@@ -4312,7 +4431,7 @@ metadata:
         f:observedGeneration: {}
         f:outputs:
           .: {}
-          f:secondaryStorageConfig: {}
+          f:storage: {}
         f:summary: {}
         f:summaryTime: {}
     manager: manager
@@ -4336,7 +4455,7 @@ spec:
   deletionPolicy: Delete
   parameters:
     name: orders-storage
-  registration: existing-secondary-storage
+  registration: existing-search
   section: secondary-storage
   target:
     kind: CamundaCluster
@@ -4358,9 +4477,9 @@ status:
     type: Ready
   observedGeneration: 1
   outputs:
-    secondaryStorageConfig: orders-storage
+    storage: '{"search":"orders-storage"}'
   summary:
-  - label: SecondaryStorageConfig
+  - label: SearchConfig
     severity: Info
     value: orders-storage, Ready
   summaryTime: "2026-01-01T00:00:00Z"
@@ -4670,7 +4789,7 @@ metadata:
         f:label: {}
         f:order: {}
         f:outputs:
-          k:{"key":"secondaryStorageConfig"}:
+          k:{"key":"storage"}:
             .: {}
             f:description: {}
             f:key: {}
@@ -4688,8 +4807,9 @@ spec:
   label: Secondary storage
   order: 50
   outputs:
-  - description: The name of the SecondaryStorageConfig that the cluster reads.
-    key: secondaryStorageConfig
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
   selection: One
   slot: secondaryStorage
 ---

@@ -677,6 +677,29 @@ var _ = Describe("LogicalRestoreRDBMS compatibility", func() {
 		expectPhase(lrr, v1.LogicalRestoreRestoringSecondaryStorage)
 	})
 
+	It("fails a target that stores its data in a search engine", func() {
+		w := newWorld(func(c *v1.CamundaCluster) {
+			search := &v1.SearchConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: c.Name + "-search", Namespace: c.Namespace},
+				Spec: v1.SearchConfigSpec{
+					Engine:   v1.SearchEngineElasticsearch,
+					Endpoint: "https://" + c.Name + "-es-http." + c.Namespace + ".svc:9200",
+					CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+						Name: "es-user", UsernameKey: "username", PasswordKey: "password",
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, search)).To(Succeed())
+			c.Spec.Storage = &v1.ClusterStorage{Search: search.Name}
+		})
+		backup := createBackup(w)
+
+		lrr := createRestore(w, backup.Name)
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonIncompatibleTarget)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("stores its data in elasticsearch"))
+	})
+
 	It("fails a pair whose backup bucket differs from the target's", func() {
 		w := newWorld()
 		backup := createBackup(w, func(b *v1.LogicalBackupRDBMS) {

@@ -55,7 +55,7 @@ const ExporterClassName = "io.camunda.zeebe.exporter.ElasticsearchExporter"
 // The entries carry no TLS setting: a certificate authority of storage
 // reaches the exporter only through the JVM trust store of the broker
 // (camunda/camunda#9839).
-func ExporterEnv(storage v1.ElasticsearchStorage, replicas *int32) []corev1.EnvVar {
+func ExporterEnv(storage v1.SearchConfigSpec, replicas *int32) []corev1.EnvVar {
 	creds := storage.CredentialsSecretRef
 
 	env := []corev1.EnvVar{

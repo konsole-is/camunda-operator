@@ -115,7 +115,7 @@ type BackupScheduleReconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=backupschedules,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=backupschedules/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupelasticsearches;logicalbackuprdbmses,verbs=get;list;watch;create;delete
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;secondarystorageconfigs;camundaclusterpresets,verbs=get
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;searchconfigs;databaseconfigs;camundaclusterpresets,verbs=get
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 

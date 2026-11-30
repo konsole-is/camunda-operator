@@ -55,7 +55,7 @@ var slotSections = []slotSection{
 	},
 	{
 		section: "secondary-storage", registration: "elasticsearch", slot: pluginsv1alpha1.SlotSecondaryStorage,
-		outputs: map[string]string{"secondaryStorageConfig": "orders-es"},
+		outputs: map[string]string{"storage": `{"search":"orders-es"}`},
 	},
 	{
 		section: "backup-storage", registration: "test-bucket", slot: pluginsv1alpha1.SlotBackupStorage,

@@ -31,11 +31,12 @@ spec:
   presetRef: small
   releaseRef: camunda-8-9
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
 ```
 
 That is the point. A platform team writes `small` and `camunda-8-9` once, and
-a second cluster of the same shape is the four lines above with another name.
+a second cluster of the same shape is the lines above with another name.
 Change `small`, and every cluster that names it follows. Raise the version in
 `camunda-8-9`, and every cluster that names it rolls.
 
@@ -59,7 +60,7 @@ so a reader sees both and can compare its `CamundaCluster` with the one in
   inventory that uses a shared kind lists its directory first, `../../presets`
   or `../../releases`, so one command is still enough.
 - A resource that the operator publishes has no file. The
-  `SecondaryStorageConfig` of an `ElasticsearchCluster`, the
+  `SearchConfig` of an `ElasticsearchCluster`, the
   `DatabaseServerConfig` of a `DatabaseServer`, the `DatabaseConfig` of a
   `Database`, and the `ManagementAuthConfig` of a `CamundaManagementCluster`
   are all written by the operator. A file of the same name makes the producer

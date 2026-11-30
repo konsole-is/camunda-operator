@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "the instance-bound fields come from the cluster",
-  "rule": "`presetRef`, `releaseRef`, `secondaryStorageConfig`, `suspend`",
+  "rule": "`presetRef`, `releaseRef`, `searchConfig`, `suspend`",
   "preset": {
     "cluster": {
       "replicas": 3
@@ -10,14 +10,14 @@
   "spec": {
     "presetRef": "standard",
     "releaseRef": "camunda-8-9",
-    "secondaryStorageConfig": "my-cluster",
+    "searchConfig": "my-cluster",
     "suspend": true
   },
   "merged": {
     "presetRef": "standard",
     "releaseRef": "camunda-8-9",
     "replicas": 3,
-    "secondaryStorageConfig": "my-cluster",
+    "searchConfig": "my-cluster",
     "suspend": true
   }
 }

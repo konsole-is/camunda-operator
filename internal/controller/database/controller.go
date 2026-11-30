@@ -71,8 +71,7 @@ const connectionRetryInterval = 30 * time.Second
 
 // DatabaseReconciler bootstraps a logical database and its users on an
 // existing PostgreSQL server over plain SQL. It publishes the credential
-// Secrets, the DatabaseConfig, and the optional SecondaryStorageConfig in the
-// namespace of the CR.
+// Secrets and the DatabaseConfig in the namespace of the CR.
 type DatabaseReconciler struct {
 	client.Client
 	// APIReader reads without the cache. The admin Secret and the generated
@@ -103,7 +102,6 @@ type DatabaseReconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databases/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseconfigs,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core.camunda.io,resources=secondarystorageconfigs,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
@@ -512,12 +510,6 @@ func (r *DatabaseReconciler) publishedBindings(
 			[]string{rb.DatabaseConfigName},
 			&published.DatabaseConfigs,
 		},
-		{
-			&v1.SecondaryStorageConfigList{},
-			func() client.Object { return &v1.SecondaryStorageConfig{} },
-			[]string{database.Spec.SecondaryStorageConfig},
-			&published.SecondaryStorageConfigs,
-		},
 	}
 
 	var kept []string
@@ -679,7 +671,6 @@ func (r *DatabaseReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&v1.Database{}).
 		Owns(&corev1.Secret{}, builder.OnlyMetadata).
 		Owns(&v1.DatabaseConfig{}).
-		Owns(&v1.SecondaryStorageConfig{}).
 		Watches(
 			&v1.DatabaseServerConfig{},
 			refindex.Enqueue(

@@ -11,17 +11,17 @@ metadata:
   labels:
     app.kubernetes.io/name: camunda-operator
     app.kubernetes.io/managed-by: kustomize
-  name: secondarystorageconfig-admin-role
+  name: searchconfig-admin-role
 rules:
 - apiGroups:
   - core.camunda.io
   resources:
-  - secondarystorageconfigs
+  - searchconfigs
   verbs:
   - '*'
 - apiGroups:
   - core.camunda.io
   resources:
-  - secondarystorageconfigs/status
+  - searchconfigs/status
   verbs:
   - get

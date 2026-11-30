@@ -237,7 +237,7 @@ type ManagementBinding struct {
 	Partitions int32 `json:"partitions"`
 	// BackupRepository is the snapshot repository that the components write
 	// backups to. It is set only on a cluster with Elasticsearch storage and a
-	// backupStorageRef. It comes from the SecondaryStorageConfig.
+	// backupStorageRef. It comes from the SearchConfig.
 	// +optional
 	BackupRepository string `json:"backupRepository,omitempty"`
 }

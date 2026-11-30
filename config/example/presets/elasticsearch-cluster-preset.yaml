@@ -2,7 +2,7 @@
 # it in spec.presetRef inherits it.
 #
 # The instance-bound fields are rejected here: presetRef, releaseRef,
-# secondaryStorageConfig, and suspend.
+# searchConfig, and suspend.
 #
 # version is rejected here too. It belongs to a CamundaRelease, which
 # config/example/releases holds.

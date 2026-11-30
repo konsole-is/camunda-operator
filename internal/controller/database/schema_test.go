@@ -52,7 +52,6 @@ func realisticDatabase() *v1.Database {
 		CredentialsSpec: v1.CredentialsSpec{SecretName: "my-camunda-db-backup"},
 	}
 	db.Spec.DatabaseConfig = "my-camunda-db"
-	db.Spec.SecondaryStorageConfig = "my-storage-config"
 	return db
 }
 
@@ -113,12 +112,6 @@ var _ = Describe("Database schema", func() {
 			validDatabase, func(o *v1.Database) {
 				o.Spec.DatabaseConfig = notAResourceName
 			}, "databaseConfig",
-		),
-		Entry(
-			"rejects a non-DNS-1123 secondaryStorageConfig name",
-			validDatabase, func(o *v1.Database) {
-				o.Spec.SecondaryStorageConfig = notAResourceName
-			}, "secondaryStorageConfig",
 		),
 	)
 })

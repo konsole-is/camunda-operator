@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package secondarystorageconfig
+package searchconfig
 
 import (
 	"context"
@@ -44,17 +44,17 @@ var (
 	k8sClient client.Client
 )
 
-func TestSecondaryStorageConfigController(t *testing.T) {
+func TestSearchConfigController(t *testing.T) {
 	RegisterFailHandler(Fail)
 
-	RunSpecs(t, "SecondaryStorageConfig Controller Suite")
+	RunSpecs(t, "SearchConfig Controller Suite")
 }
 
 var _ = BeforeSuite(func() {
 	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
 
 	env = envtest.Start(func(mgr ctrl.Manager) error {
-		return (&SecondaryStorageConfigReconciler{
+		return (&SearchConfigReconciler{
 			Client:    mgr.GetClient(),
 			APIReader: mgr.GetAPIReader(),
 			Scheme:    mgr.GetScheme(),

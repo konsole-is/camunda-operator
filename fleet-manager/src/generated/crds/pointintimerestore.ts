@@ -210,11 +210,14 @@ export interface PointInTimeRestoreStatus {
    */
   storage?: {
     /**
-     * DatabaseConfig is the contract of the logical database.
+     * DatabaseConfig is the storage contract of the cluster: the contract
+     * of the logical database.
      */
     databaseConfig: string;
     /**
-     * DatabaseConfigUID records the identity of that contract.
+     * DatabaseConfigUID records the identity of that contract. Thus the
+     * restore finds a contract that was deleted and created again with the
+     * same name.
      */
     databaseConfigUID?: string;
     /**
@@ -236,16 +239,6 @@ export interface PointInTimeRestoreStatus {
      * A contract that now names another endpoint names another server.
      */
     endpoint: string;
-    /**
-     * SecondaryStorageConfig is the storage contract of the cluster.
-     */
-    secondaryStorageConfig: string;
-    /**
-     * SecondaryStorageConfigUID records the identity of that contract. Thus
-     * the restore finds a contract that was deleted and created again with
-     * the same name.
-     */
-    secondaryStorageConfigUID?: string;
     /**
      * SystemIdentifier is the identity of the PostgreSQL instance behind that
      * endpoint, as the contract published it. The rule for a dedicated server

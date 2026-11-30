@@ -2,7 +2,7 @@ schemaVersion: 1
 description: >-
   A managed CamundaCluster on Elasticsearch with backup storage. It is the
   cluster of cluster-ready with the claim label, a snapshot repository on its
-  SecondaryStorageConfig, and a backupStorageRef to an S3
+  SearchConfig, and a backupStorageRef to an S3
   ObjectStorageConfig. Its claim is not in the namespace, so no claim
   controller changes the cluster. envtest reaches no bucket, so the cluster
   takes no backup.
@@ -118,7 +118,7 @@ seed:
       username: camunda
       password: scenario
   - apiVersion: core.camunda.io/v1
-    kind: SecondaryStorageConfig
+    kind: SearchConfig
     metadata:
       labels:
         app.kubernetes.io/name: camunda-operator
@@ -126,14 +126,13 @@ seed:
       name: camundacluster-sample-storage
       namespace: team-a
     spec:
-      type: elasticsearch
-      elasticsearch:
-        endpoint: "https://elasticsearchcluster-sample-es-http:9200"
-        snapshotRepository: camunda-backups
-        credentialsSecretRef:
-          name: camundacluster-sample-storage-credentials
-          usernameKey: username
-          passwordKey: password
+      engine: elasticsearch
+      endpoint: "https://elasticsearchcluster-sample-es-http:9200"
+      snapshotRepository: camunda-backups
+      credentialsSecretRef:
+        name: camundacluster-sample-storage-credentials
+        usernameKey: username
+        passwordKey: password
   - apiVersion: core.camunda.io/v1
     kind: CamundaCluster
     metadata:
@@ -164,7 +163,8 @@ seed:
             value: "-XX:+ExitOnOutOfMemoryError -Xmx2g"
       connectors:
         enabled: true
-      storageRef: camundacluster-sample-storage
+      storage:
+        search: camundacluster-sample-storage
       suspend: false
   - apiVersion: core.camunda.io/v1
     kind: ObjectStorageConfig

@@ -139,7 +139,7 @@ export interface LogicalRestoreElasticsearchStatus {
     type: string;
   }[];
   /**
-   * Contract is the SecondaryStorageConfig that held the endpoint of
+   * Contract is the SearchConfig that held the endpoint of
    * Backend when the restore started. When the endpoint of that contract
    * moves, the restore still holds this contract.
    */

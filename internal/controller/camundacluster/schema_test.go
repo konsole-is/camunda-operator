@@ -79,7 +79,7 @@ func minimalCamundaCluster() *v1.CamundaCluster {
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: "my-platform-config",
 			Version:           "8.9.0",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-search-config"},
 		},
 	}
 }
@@ -113,7 +113,7 @@ func realisticCamundaCluster() *v1.CamundaCluster {
 			StorageSize:       new(resource.MustParse("32Gi")),
 		},
 		Connectors:       &v1.ConnectorsSpec{Enabled: new(true), Version: "8.9.7"},
-		StorageRef:       "my-storage-config",
+		Storage:          &v1.ClusterStorage{Search: "my-search-config"},
 		BackupStorageRef: "my-backup-config",
 		Monitoring: &v1.ClusterMonitoringSpec{
 			ServiceMonitor: &v1.ServiceMonitorSpec{
@@ -237,9 +237,34 @@ var _ = Describe("CamundaCluster schema", func() {
 			"",
 		),
 		Entry(
-			"rejects a missing storageRef",
-			minimalCamundaCluster, func(o *v1.CamundaCluster) { o.Spec.StorageRef = "" },
-			"spec.storageRef is required",
+			"rejects a missing storage",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) { o.Spec.Storage = nil },
+			"spec.storage is required",
+		),
+		Entry(
+			"rejects a storage that names no contract",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) { o.Spec.Storage = &v1.ClusterStorage{} },
+			"spec.storage must name exactly one of database and search",
+		),
+		Entry(
+			"rejects a storage that names a database and a search engine",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Storage = &v1.ClusterStorage{Database: "my-database-config", Search: "my-search-config"}
+			},
+			"spec.storage must name exactly one of database and search",
+		),
+		Entry(
+			"accepts a storage that names a database",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Storage = &v1.ClusterStorage{Database: "my-database-config"}
+			},
+			"",
+		),
+		Entry(
+			"rejects a storage name that is no DNS-1123 name",
+			minimalCamundaCluster,
+			func(o *v1.CamundaCluster) { o.Spec.Storage = &v1.ClusterStorage{Search: "My_Search"} },
+			"spec.storage.search",
 		),
 		Entry(
 			"rejects a missing platformConfigRef",
@@ -491,6 +516,17 @@ var _ = Describe("CamundaCluster schema", func() {
 		).To(MatchError(ContainSubstring("zeebe.storageClassName is immutable")))
 	})
 
+	It("accepts a move of the storage from a search engine to a database", func() {
+		obj := minimalCamundaCluster()
+
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		Expect(updateSpec(obj, func(c *v1.CamundaCluster) {
+			c.Spec.Storage = &v1.ClusterStorage{Database: "my-database-config"}
+		})).To(Succeed())
+	})
+
 	It("rejects a storageSize shrink on update and accepts growth", func() {
 		obj := realisticCamundaCluster()
 
@@ -625,8 +661,10 @@ var _ = Describe("CamundaClusterPreset schema", func() {
 		Entry("accepts the minimal doc example", minimalPreset, func(*v1.CamundaClusterPreset) {}, ""),
 		Entry("accepts the realistic doc example", realisticPreset, func(*v1.CamundaClusterPreset) {}, ""),
 		Entry(
-			"rejects a storageRef",
-			minimalPreset, func(o *v1.CamundaClusterPreset) { o.Spec.Cluster.StorageRef = "my-storage-config" },
+			"rejects a storage",
+			minimalPreset, func(o *v1.CamundaClusterPreset) {
+				o.Spec.Cluster.Storage = &v1.ClusterStorage{Search: "my-search-config"}
+			},
 			instanceBound,
 		),
 		Entry(

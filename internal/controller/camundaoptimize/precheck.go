@@ -74,7 +74,7 @@ type resolved struct {
 	// as the cluster resolves it. The exporter runs in the broker container,
 	// so it reads the copy that the cluster's own controller makes, not the
 	// copy that this controller makes for the Optimize pods.
-	ExporterStorage v1.ElasticsearchStorage
+	ExporterStorage v1.SearchConfigSpec
 }
 
 // resolver accumulates what the pre-checks read: the data of every Secret to
@@ -238,14 +238,7 @@ func (res *resolver) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
 ) (*clusterstorage.Storage, error) {
-	ref, failure, err := clusterstorage.Lookup(ctx, res.reader, cluster)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return nil, failure.PreCheck(v1.ReasonInvalidReference)
-	}
-	if failure := ref.Require(clusterstorage.KindSearch); failure != nil {
+	if failure := clusterstorage.Require(cluster, clusterstorage.KindSearch); failure != nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason: v1.ReasonStorageTypeMismatch,
 			Message: fmt.Sprintf(
@@ -253,6 +246,14 @@ func (res *resolver) resolveStorage(
 				cluster.Name, failure.Got.CamundaType(),
 			),
 		}
+	}
+
+	ref, failure, err := clusterstorage.Lookup(ctx, res.reader, cluster)
+	if err != nil {
+		return nil, err
+	}
+	if failure != nil {
+		return nil, failure.PreCheck(v1.ReasonInvalidReference)
 	}
 
 	storage, failure, err := ref.Resolve(ctx, res.reader)

@@ -40,7 +40,7 @@ type slotConflict struct {
 	isSet func(Overrides) bool
 }
 
-// slotConflicts are the fields of a claim that a slot fills. storageRef and
+// slotConflicts are the fields of a claim that a slot fills. storage and
 // backupStorageRef have no row, because the API server refuses them in
 // spec.cluster.
 var slotConflicts = []slotConflict{

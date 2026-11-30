@@ -126,7 +126,6 @@ func rollbackWithSecondClusterRead(
 			Phase:           v1.PointInTimeRestoreRestoringDatabase,
 			RestoreProgress: v1.RestoreProgress{TargetClusterUID: "pinned"},
 			Storage: &v1.PointInTimeRestoreStorage{
-				SecondaryStorageConfig:  "ssc",
 				DatabaseServerConfig:    "dbsc",
 				DatabaseServerConfigUID: "dbsc-uid",
 				DatabaseName:            "camunda",

@@ -57,7 +57,7 @@ func newAdmissionRig(t *testing.T, backups ...*v1.LogicalBackupElasticsearch) *a
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: "platform",
 			Version:           "8.9.9",
-			StorageRef:        "storage",
+			Storage:           &v1.ClusterStorage{Search: "storage"},
 			BackupStorageRef:  "bucket",
 		},
 		Status: v1.CamundaClusterStatus{Conditions: []metav1.Condition{{
@@ -72,16 +72,14 @@ func newAdmissionRig(t *testing.T, backups ...*v1.LogicalBackupElasticsearch) *a
 			BackupRepository: "cc",
 		}},
 	}
-	storage := &v1.SecondaryStorageConfig{
+	storage := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "storage"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint:           "http://127.0.0.1:1",
-				SnapshotRepository: "cc",
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name: "missing", UsernameKey: "u", PasswordKey: "p",
-				},
+		Spec: v1.SearchConfigSpec{
+			Engine:             v1.SearchEngineElasticsearch,
+			Endpoint:           "http://127.0.0.1:1",
+			SnapshotRepository: "cc",
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: "missing", UsernameKey: "u", PasswordKey: "p",
 			},
 		},
 	}
@@ -111,7 +109,7 @@ func newAdmissionRig(t *testing.T, backups ...*v1.LogicalBackupElasticsearch) *a
 				Env: append(
 					camundacluster.BackupStoreEnv(cluster, bucket),
 					camundaconfig.Var(camundaconfig.KeyBackupRepositoryName, "cc"),
-					camundaconfig.Var(camundaconfig.KeyElasticsearchURL, storage.Spec.Elasticsearch.Endpoint),
+					camundaconfig.Var(camundaconfig.KeyElasticsearchURL, storage.Spec.Endpoint),
 				),
 			}}},
 		}},

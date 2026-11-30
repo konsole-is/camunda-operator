@@ -33,9 +33,9 @@ func onSearch(namespace, endpoint string) *clusterstorage.Storage {
 		Ref: clusterstorage.Ref{
 			Kind:   clusterstorage.KindSearch,
 			Key:    types.NamespacedName{Namespace: namespace, Name: "search"},
-			Object: &v1.SecondaryStorageConfig{},
+			Object: &v1.SearchConfig{},
 		},
-		Search: &v1.ElasticsearchStorage{Endpoint: endpoint},
+		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
 	}
 }
 
@@ -191,9 +191,9 @@ func TestClaimKeyFailureNamesTheContract(t *testing.T) {
 	_, failure := onSearch("apps", "://bad").ClaimKey()
 
 	require.NotNil(t, failure)
-	assert.Equal(t, "SecondaryStorageConfig", failure.Object)
+	assert.Equal(t, "SearchConfig", failure.Object)
 	assert.Equal(t, types.NamespacedName{Namespace: "apps", Name: "search"}, failure.Key)
-	assert.Contains(t, failure.Message, `SecondaryStorageConfig "apps/search": `)
+	assert.Contains(t, failure.Message, `SearchConfig "apps/search": `)
 }
 
 func TestContractOfADatabase(t *testing.T) {

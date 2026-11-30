@@ -29,10 +29,9 @@ import (
 
 // Resolve reads the contract that cluster names and the chain behind it,
 // with one read of each object. A state that the user corrects comes back
-// as a *Failure: CauseNoReference, CauseNotFound for any object of the
-// chain, or CauseNoAddress for a contract without the block of its type.
-// An error is a transient read or a contract of an unknown type. A caller
-// that decides a destructive step passes the uncached API reader.
+// as a *Failure: CauseNoReference, or CauseNotFound for any object of the
+// chain. An error is a transient read. A caller that decides a destructive
+// step passes the uncached API reader.
 func Resolve(ctx context.Context, reader client.Reader, cluster *v1.CamundaCluster) (*Storage, *Failure, error) {
 	ref, failure, err := Lookup(ctx, reader, cluster)
 	if failure != nil || err != nil {
@@ -42,120 +41,115 @@ func Resolve(ctx context.Context, reader client.Reader, cluster *v1.CamundaClust
 	return ref.Resolve(ctx, reader)
 }
 
-// Lookup reads only the contract that cluster names. A broken chain behind
-// the contract does not fail it. Its failures are CauseNoReference and
-// CauseNotFound for the contract. An error is a transient read or a contract
-// of an unknown type.
+// Lookup reads only the contract that cluster names in spec.storage: the
+// SearchConfig or the DatabaseConfig. A broken chain behind the contract
+// does not fail it. Its failures are CauseNoReference and CauseNotFound for
+// the contract. An error is a transient read.
 func Lookup(ctx context.Context, reader client.Reader, cluster *v1.CamundaCluster) (Ref, *Failure, error) {
+	kind, name := named(cluster.Spec.Storage)
 	// A Get with an empty name is an invalid request, not a NotFound, so an
 	// unset reference would loop as a transient error.
-	if cluster.Spec.StorageRef == "" {
+	if name == "" {
 		return Ref{}, &Failure{
-			Cause:   CauseNoReference,
-			Object:  "CamundaCluster",
-			Key:     client.ObjectKeyFromObject(cluster),
-			Message: fmt.Sprintf("CamundaCluster %s/%s has no spec.storageRef", cluster.Namespace, cluster.Name),
+			Cause:  CauseNoReference,
+			Object: "CamundaCluster",
+			Key:    client.ObjectKeyFromObject(cluster),
+			Message: fmt.Sprintf(
+				"CamundaCluster %s/%s names no storage contract in spec.storage",
+				cluster.Namespace,
+				cluster.Name,
+			),
 		}, nil
 	}
 
-	return readContract(ctx, reader, types.NamespacedName{Namespace: cluster.Namespace, Name: cluster.Spec.StorageRef})
+	return readContract(ctx, reader, kind, types.NamespacedName{Namespace: cluster.Namespace, Name: name})
 }
 
-// ResolveContract is Resolve from the name of a contract, with no cluster.
-// A contract that is not of kind returns CauseWrongKind before anything
-// behind it is read. Its other failures are CauseNotFound and CauseNoAddress,
-// and its errors are those of Resolve.
+// named returns the kind and the name of the contract that storage names, or
+// an empty name when it names none.
+func named(storage *v1.ClusterStorage) (Kind, string) {
+	switch {
+	case storage == nil:
+		return "", ""
+	case storage.Search != "":
+		return KindSearch, storage.Search
+	default:
+		return KindDatabase, storage.Database
+	}
+}
+
+// ResolveContract is Resolve from the name of a contract of kind, with no
+// cluster: a SearchConfig for KindSearch, a DatabaseConfig for KindDatabase.
+// Its failures are CauseNotFound for any object of the chain. An error is a
+// transient read, or a kind that is neither KindSearch nor KindDatabase.
 func ResolveContract(
 	ctx context.Context,
 	reader client.Reader,
 	kind Kind,
 	key types.NamespacedName,
 ) (*Storage, *Failure, error) {
-	ref, failure, err := readContract(ctx, reader, key)
+	ref, failure, err := readContract(ctx, reader, kind, key)
 	if failure != nil || err != nil {
 		return nil, failure, err
-	}
-	if failure := ref.Require(kind); failure != nil {
-		return nil, failure, nil
 	}
 
 	return ref.Resolve(ctx, reader)
 }
 
-func readContract(ctx context.Context, reader client.Reader, key types.NamespacedName) (Ref, *Failure, error) {
-	var contract v1.SecondaryStorageConfig
-	if failure, err := get(ctx, reader, key, &contract); failure != nil || err != nil {
+func readContract(
+	ctx context.Context,
+	reader client.Reader,
+	kind Kind,
+	key types.NamespacedName,
+) (Ref, *Failure, error) {
+	var contract client.Object
+	switch kind {
+	case KindSearch:
+		contract = &v1.SearchConfig{}
+	case KindDatabase:
+		contract = &v1.DatabaseConfig{}
+	default:
+		return Ref{}, nil, fmt.Errorf("the storage contract %s has the unknown kind %q", key, kind)
+	}
+
+	if failure, err := get(ctx, reader, key, contract); failure != nil || err != nil {
 		return Ref{}, failure, err
 	}
 
-	ref := Ref{Key: key, Object: &contract}
-	switch contract.Spec.Type {
-	case v1.SecondaryStorageTypeElasticsearch:
-		ref.Kind = KindSearch
-	case v1.SecondaryStorageTypeRDBMS:
-		ref.Kind = KindDatabase
-	default:
-		return Ref{}, nil, fmt.Errorf("%s %q has unsupported type %q", ref.ObjectKind(), key, contract.Spec.Type)
-	}
-
-	return ref, nil, nil
+	return Ref{Kind: kind, Key: key, Object: contract}, nil, nil
 }
 
 // Resolve reads the chain behind the contract of r, not the contract again.
-// It checks no kind, so a caller that needs one kind calls Require first. A
-// state that the user corrects comes back as a *Failure: CauseNotFound for an
-// object of the chain, or CauseNoAddress for a contract without the block of
-// its kind. An error is a transient read, or a Ref that no read returned.
+// It checks no kind. A state that the user corrects comes back as a
+// *Failure: CauseNotFound for an object of the chain. An error is a transient
+// read, or a Ref that no read returned.
 func (r Ref) Resolve(ctx context.Context, reader client.Reader) (*Storage, *Failure, error) {
-	contract, ok := r.Object.(*v1.SecondaryStorageConfig)
-	if !ok {
-		return nil, nil, fmt.Errorf("the storage reference %s holds no contract that a read returned", r.Key)
-	}
 	storage := &Storage{Ref: r}
 
-	if r.Kind == KindSearch {
-		if contract.Spec.Elasticsearch == nil {
-			return nil, r.noBlock(contract.Spec.Type), nil
-		}
-		storage.Search = contract.Spec.Elasticsearch.DeepCopy()
+	switch contract := r.Object.(type) {
+	case *v1.SearchConfig:
+		storage.Search = contract.Spec.DeepCopy()
 
 		return storage, nil, nil
-	}
+	case *v1.DatabaseConfig:
+		var server v1.DatabaseServerConfig
+		serverKey := types.NamespacedName{Namespace: r.Key.Namespace, Name: contract.Spec.ServerRef}
+		if failure, err := get(ctx, reader, serverKey, &server); failure != nil || err != nil {
+			return nil, failure, err
+		}
 
-	if contract.Spec.RDBMS == nil {
-		return nil, r.noBlock(contract.Spec.Type), nil
-	}
+		storage.Database = &Database{
+			Server:       serverKey,
+			Host:         server.Spec.Host,
+			Port:         server.Spec.Port,
+			DatabaseName: contract.Spec.DatabaseName,
+			Credentials:  contract.Spec.CredentialsSecretRef,
+		}
+		storage.Read = Objects{DatabaseConfig: contract, DatabaseServerConfig: &server}
 
-	var config v1.DatabaseConfig
-	configKey := types.NamespacedName{Namespace: r.Key.Namespace, Name: contract.Spec.RDBMS.DatabaseConfigRef}
-	if failure, err := get(ctx, reader, configKey, &config); failure != nil || err != nil {
-		return nil, failure, err
-	}
-
-	var server v1.DatabaseServerConfig
-	serverKey := types.NamespacedName{Namespace: configKey.Namespace, Name: config.Spec.ServerRef}
-	if failure, err := get(ctx, reader, serverKey, &server); failure != nil || err != nil {
-		return nil, failure, err
-	}
-
-	storage.Database = &Database{
-		Server:       serverKey,
-		Host:         server.Spec.Host,
-		Port:         server.Spec.Port,
-		DatabaseName: config.Spec.DatabaseName,
-		Credentials:  config.Spec.CredentialsSecretRef,
-	}
-	storage.Read = Objects{DatabaseConfig: &config, DatabaseServerConfig: &server}
-
-	return storage, nil, nil
-}
-
-func (r Ref) noBlock(storageType v1.SecondaryStorageType) *Failure {
-	return &Failure{
-		Cause:   CauseNoAddress,
-		Object:  r.ObjectKind(),
-		Key:     r.Key,
-		Message: fmt.Sprintf("%s %q has type %s and no %s block", r.ObjectKind(), r.Key, storageType, storageType),
+		return storage, nil, nil
+	default:
+		return nil, nil, fmt.Errorf("the storage reference %s holds no contract that a read returned", r.Key)
 	}
 }
 

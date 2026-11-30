@@ -82,7 +82,7 @@ func mediumRelease() *v1.CamundaReleaseSpec {
 	}
 }
 
-// fixtureMinimal is the doc's minimal cluster: an Elasticsearch binding
+// fixtureMinimal is the doc's minimal cluster: an Elasticsearch SearchConfig
 // without CA, basic auth, and a platform config without license or registry.
 func fixtureMinimal(t *testing.T) Input {
 	t.Helper()
@@ -132,8 +132,8 @@ func fixtureDefault(t *testing.T) Input {
 					LocalObjectReference: corev1.LocalObjectReference{Name: "overrides"},
 				},
 			}},
-			PodLabels:  map[string]string{"team": "platform"},
-			StorageRef: "my-storage-config",
+			PodLabels: map[string]string{"team": "platform"},
+			Storage:   &v1.ClusterStorage{Search: "my-storage-config"},
 			Monitoring: &v1.ClusterMonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{
 				Enabled: true,
 				Labels:  map[string]string{"release": "prometheus"},
@@ -153,7 +153,7 @@ func fixtureDefault(t *testing.T) Input {
 		in.HashInputs = []string{
 			"Secret/my-cluster-ns/es-user=12",
 			"CamundaPlatformConfig//my-platform-config=3",
-			"SecondaryStorageConfig/my-cluster-ns/my-storage-config=2",
+			"SearchConfig/my-cluster-ns/my-storage-config=2",
 		}
 		in.ServiceMonitorSupported = true
 	})
@@ -238,7 +238,7 @@ func fixturePreset(t *testing.T) Input {
 			PlatformConfigRef: "my-platform-config",
 			PresetRef:         "medium",
 			ReleaseRef:        "camunda-8-9-0",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-storage-config"},
 		}
 		in.Effective = NewEffective(MergeSpec(in.Cluster.Spec, mediumPreset(), mediumRelease()))
 	})
@@ -254,7 +254,7 @@ func fixtureRelease(t *testing.T) Input {
 			PlatformConfigRef: "my-platform-config",
 			PresetRef:         "medium",
 			ReleaseRef:        "camunda-8-9-0",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-storage-config"},
 		}
 		release := mediumRelease()
 		release.Images = &v1.ReleaseImagesSpec{

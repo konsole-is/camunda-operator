@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package secondarystorageconfig
+package searchconfig
 
 import (
 	"context"
@@ -31,7 +31,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-func TestSecondaryStorageConfigValidate(t *testing.T) {
+func TestSearchConfigValidate(t *testing.T) {
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
@@ -44,9 +44,6 @@ func TestSecondaryStorageConfigValidate(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "es-credentials", Namespace: "camunda"},
 		Data:       map[string][]byte{"username": []byte("u")},
 	}
-	database := &v1.DatabaseConfig{ObjectMeta: metav1.ObjectMeta{Name: "camunda-db", Namespace: "camunda"}}
-	databaseElsewhere := &v1.DatabaseConfig{ObjectMeta: metav1.ObjectMeta{Name: "camunda-db", Namespace: "other"}}
-
 	caSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: "camunda"},
 		Data:       map[string][]byte{"ca.crt": []byte("pem")},
@@ -56,141 +53,90 @@ func TestSecondaryStorageConfigValidate(t *testing.T) {
 		Data:       map[string][]byte{"tls.crt": []byte("pem")},
 	}
 
-	elasticsearch := v1.SecondaryStorageConfigSpec{
-		Type: v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{
-			Endpoint: "https://es:9200",
-			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-				Name:        "es-credentials",
-				UsernameKey: "username", PasswordKey: "password",
-			},
+	plain := v1.SearchConfigSpec{
+		Engine:   v1.SearchEngineElasticsearch,
+		Endpoint: "https://es:9200",
+		CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+			Name:        "es-credentials",
+			UsernameKey: "username", PasswordKey: "password",
 		},
 	}
-	elasticsearchWithCA := *elasticsearch.DeepCopy()
-	elasticsearchWithCA.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
-		Name: "es-ca", Key: "ca.crt",
-	}
-	rdbms := v1.SecondaryStorageConfigSpec{
-		Type:  v1.SecondaryStorageTypeRDBMS,
-		RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "camunda-db"},
-	}
+	withCA := *plain.DeepCopy()
+	withCA.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-ca", Key: "ca.crt"}
 
 	tests := []struct {
 		name        string
-		spec        v1.SecondaryStorageConfigSpec
+		spec        v1.SearchConfigSpec
 		objects     []client.Object
 		wantStatus  metav1.ConditionStatus
 		wantReason  string
 		wantMessage string
-		wantErr     string
 	}{
 		{
-			name:        "elasticsearch with complete secret is healthy",
-			spec:        elasticsearch,
+			name:        "a complete credentials Secret is healthy",
+			spec:        plain,
 			objects:     []client.Object{credentialsSecret},
 			wantStatus:  metav1.ConditionTrue,
 			wantReason:  v1.ReasonHealthy,
 			wantMessage: "All checks passed",
 		},
 		{
-			name:        "elasticsearch with missing secret reports MissingSecret",
-			spec:        elasticsearch,
+			name:        "a missing credentials Secret reports MissingSecret",
+			spec:        plain,
 			wantStatus:  metav1.ConditionFalse,
 			wantReason:  v1.ReasonMissingSecret,
 			wantMessage: `Secret camunda/es-credentials not found`,
 		},
 		{
-			name:        "elasticsearch with secret lacking a key names the key",
-			spec:        elasticsearch,
+			name:        "a credentials Secret without a key names the key",
+			spec:        plain,
 			objects:     []client.Object{partialSecret},
 			wantStatus:  metav1.ConditionFalse,
 			wantReason:  v1.ReasonMissingSecret,
 			wantMessage: `Secret camunda/es-credentials is missing key "password"`,
 		},
 		{
-			name:        "elasticsearch with credentials and CA secrets is healthy",
-			spec:        elasticsearchWithCA,
+			name:        "credentials and CA Secrets are healthy",
+			spec:        withCA,
 			objects:     []client.Object{credentialsSecret, caSecret},
 			wantStatus:  metav1.ConditionTrue,
 			wantReason:  v1.ReasonHealthy,
 			wantMessage: "All checks passed",
 		},
 		{
-			name:        "elasticsearch with missing CA secret reports MissingSecret",
-			spec:        elasticsearchWithCA,
+			name:        "a missing CA Secret reports MissingSecret",
+			spec:        withCA,
 			objects:     []client.Object{credentialsSecret},
 			wantStatus:  metav1.ConditionFalse,
 			wantReason:  v1.ReasonMissingSecret,
 			wantMessage: `Secret camunda/es-ca not found`,
 		},
 		{
-			name:        "elasticsearch with CA secret lacking the key names the key",
-			spec:        elasticsearchWithCA,
+			name:        "a CA Secret without the key names the key",
+			spec:        withCA,
 			objects:     []client.Object{credentialsSecret, caSecretNoKey},
 			wantStatus:  metav1.ConditionFalse,
 			wantReason:  v1.ReasonMissingSecret,
 			wantMessage: `Secret camunda/es-ca is missing key "ca.crt"`,
 		},
-		{
-			name:        "rdbms with a same-namespace DatabaseConfig is healthy",
-			spec:        rdbms,
-			objects:     []client.Object{database},
-			wantStatus:  metav1.ConditionTrue,
-			wantReason:  v1.ReasonHealthy,
-			wantMessage: "All checks passed",
-		},
-		{
-			name:        "rdbms with dangling DatabaseConfig reports InvalidReference",
-			spec:        rdbms,
-			wantStatus:  metav1.ConditionFalse,
-			wantReason:  v1.ReasonInvalidReference,
-			wantMessage: `DatabaseConfig "camunda-db" not found`,
-		},
-		{
-			name:        "rdbms ignores a same-named DatabaseConfig in another namespace",
-			spec:        rdbms,
-			objects:     []client.Object{databaseElsewhere},
-			wantStatus:  metav1.ConditionFalse,
-			wantReason:  v1.ReasonInvalidReference,
-			wantMessage: `DatabaseConfig "camunda-db" not found`,
-		},
-		{
-			name:    "elasticsearch type without elasticsearch block errors",
-			spec:    v1.SecondaryStorageConfigSpec{Type: v1.SecondaryStorageTypeElasticsearch},
-			wantErr: `spec.type "elasticsearch" has no matching configuration block`,
-		},
-		{
-			name:    "rdbms type without rdbms block errors",
-			spec:    v1.SecondaryStorageConfigSpec{Type: v1.SecondaryStorageTypeRDBMS},
-			wantErr: `spec.type "rdbms" has no matching configuration block`,
-		},
-		{
-			name:    "unknown type errors",
-			spec:    v1.SecondaryStorageConfigSpec{Type: "opensearch"},
-			wantErr: `spec.type "opensearch" has no matching configuration block`,
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt.objects...).Build()
-			r := &SecondaryStorageConfigReconciler{Client: c, APIReader: c, Scheme: scheme}
-			secondaryStorage := &v1.SecondaryStorageConfig{
+			r := &SearchConfigReconciler{Client: c, APIReader: c, Scheme: scheme}
+			search := &v1.SearchConfig{
 				ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "camunda", Generation: 3},
 				Spec:       tt.spec,
 			}
 
-			cond, err := r.validate(context.Background(), secondaryStorage)
-			if tt.wantErr != "" {
-				require.EqualError(t, err, tt.wantErr)
-				return
-			}
+			cond, err := r.validate(context.Background(), search)
 			require.NoError(t, err)
 
 			assert.Equal(t, v1.ConditionReady, cond.Type)
 			assert.Equal(t, tt.wantStatus, cond.Status)
 			assert.Equal(t, tt.wantReason, cond.Reason)
 			assert.Equal(t, tt.wantMessage, cond.Message)
-			assert.Equal(t, secondaryStorage.Generation, cond.ObservedGeneration)
+			assert.Equal(t, search.Generation, cond.ObservedGeneration)
 		})
 	}
 }

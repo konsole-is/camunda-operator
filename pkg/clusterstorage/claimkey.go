@@ -58,7 +58,7 @@ func (s Storage) claimKey() (string, error) {
 	switch s.Kind {
 	case KindSearch:
 		if s.Search == nil {
-			return "", errors.New("the search contract has no elasticsearch block")
+			return "", errors.New("the search contract holds no SearchConfig spec")
 		}
 		endpoint, err := normalizeEndpoint(s.Search.Endpoint, s.Key.Namespace)
 		if err != nil {
@@ -68,7 +68,7 @@ func (s Storage) claimKey() (string, error) {
 		return camundaTypeElasticsearch + "|" + endpoint, nil
 	case KindDatabase:
 		if s.Database == nil {
-			return "", errors.New("the database contract has no rdbms block")
+			return "", errors.New("the database contract holds no resolved database")
 		}
 
 		return DatabaseClaimKey(s.Key.Namespace, s.Database.Host, s.Database.Port, s.Database.DatabaseName), nil
@@ -141,7 +141,7 @@ func qualifyHost(host, namespace string) string {
 
 // Contract returns the contract that holds the address of the backend of s,
 // or the empty string when the value names none. For search it is the
-// SecondaryStorageConfig, and for a database the DatabaseServerConfig and the
+// SearchConfig, and for a database the DatabaseServerConfig and the
 // database name. Each stays one value when the address moves. See
 // storagewriter.Writer.Contract.
 func (s Storage) Contract() string {

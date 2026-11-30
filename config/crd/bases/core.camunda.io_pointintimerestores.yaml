@@ -297,10 +297,15 @@ spec:
                   the restore fails.
                 properties:
                   databaseConfig:
-                    description: DatabaseConfig is the contract of the logical database.
+                    description: |-
+                      DatabaseConfig is the storage contract of the cluster: the contract
+                      of the logical database.
                     type: string
                   databaseConfigUID:
-                    description: DatabaseConfigUID records the identity of that contract.
+                    description: |-
+                      DatabaseConfigUID records the identity of that contract. Thus the
+                      restore finds a contract that was deleted and created again with the
+                      same name.
                     type: string
                   databaseName:
                     description: |-
@@ -321,16 +326,6 @@ spec:
                       Endpoint is the host and port of the server, as the pre-check used it.
                       A contract that now names another endpoint names another server.
                     type: string
-                  secondaryStorageConfig:
-                    description: SecondaryStorageConfig is the storage contract of
-                      the cluster.
-                    type: string
-                  secondaryStorageConfigUID:
-                    description: |-
-                      SecondaryStorageConfigUID records the identity of that contract. Thus
-                      the restore finds a contract that was deleted and created again with
-                      the same name.
-                    type: string
                   systemIdentifier:
                     description: |-
                       SystemIdentifier is the identity of the PostgreSQL instance behind that
@@ -343,7 +338,6 @@ spec:
                 - databaseName
                 - databaseServerConfig
                 - endpoint
-                - secondaryStorageConfig
                 - systemIdentifier
                 type: object
               targetClusterUID:

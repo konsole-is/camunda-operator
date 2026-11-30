@@ -654,17 +654,17 @@ func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *cluste
 	if pinned == nil {
 		return nil
 	}
-	if storage.Key.Name != pinned.SecondaryStorageConfig {
+	if storage.Key.Name != pinned.SearchConfig {
 		return fmt.Errorf(
 			"the storage contract of the cluster changed from %q to %q mid-run; the set must stay on one cluster",
-			pinned.SecondaryStorageConfig, storage.Key.Name,
+			pinned.SearchConfig, storage.Key.Name,
 		)
 	}
 	if es := storage.Search; es == nil ||
 		strings.TrimRight(es.Endpoint, "/") != strings.TrimRight(pinned.Endpoint, "/") {
 		return fmt.Errorf(
 			"the Elasticsearch endpoint of %q changed from %q mid-run; the set must stay on one cluster",
-			pinned.SecondaryStorageConfig, pinned.Endpoint,
+			pinned.SearchConfig, pinned.Endpoint,
 		)
 	}
 	return nil

@@ -41,7 +41,7 @@ import (
 )
 
 func TestStorageMissingSeparatesAGoneContractFromATransientRead(t *testing.T) {
-	resource := schema.GroupResource{Group: "core.camunda.io", Resource: "secondarystorageconfigs"}
+	resource := schema.GroupResource{Group: "core.camunda.io", Resource: "searchconfigs"}
 	tests := []struct {
 		name    string
 		err     error
@@ -55,14 +55,14 @@ func TestStorageMissingSeparatesAGoneContractFromATransientRead(t *testing.T) {
 		{
 			name: "the named contract does not exist",
 			err: fmt.Errorf(
-				"reading SecondaryStorageConfig ns/storage: %w",
+				"reading SearchConfig ns/storage: %w",
 				apierrors.NewNotFound(resource, "storage"),
 			),
 			missing: true,
 		},
 		{
 			name:    "the API server timed out",
-			err:     fmt.Errorf("reading SecondaryStorageConfig ns/storage: %w", apierrors.NewTimeoutError("etcd", 1)),
+			err:     fmt.Errorf("reading SearchConfig ns/storage: %w", apierrors.NewTimeoutError("etcd", 1)),
 			missing: false,
 		},
 		{
@@ -141,7 +141,11 @@ func searchStorage(endpoint, repository string) *clusterstorage.Storage {
 			Kind: clusterstorage.KindSearch,
 			Key:  types.NamespacedName{Namespace: "ns", Name: "storage"},
 		},
-		Search: &v1.ElasticsearchStorage{Endpoint: endpoint, SnapshotRepository: repository},
+		Search: &v1.SearchConfigSpec{
+			Engine:             v1.SearchEngineElasticsearch,
+			Endpoint:           endpoint,
+			SnapshotRepository: repository,
+		},
 	}
 }
 

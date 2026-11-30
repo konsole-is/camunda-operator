@@ -143,9 +143,9 @@ seed:
       sections:
         secondary-storage:
           allowed:
-            - existing-secondary-storage
+            - existing-search
       parameters:
-        existing-secondary-storage:
+        existing-search:
           name:
             claimEditable: true
   - apiVersion: v1
@@ -157,18 +157,17 @@ seed:
       username: camunda
       password: scenario
   - apiVersion: core.camunda.io/v1
-    kind: SecondaryStorageConfig
+    kind: SearchConfig
     metadata:
       name: orders-storage
       namespace: team-orders
     spec:
-      type: elasticsearch
-      elasticsearch:
-        endpoint: "https://orders-es-http:9200"
-        credentialsSecretRef:
-          name: orders-storage-credentials
-          usernameKey: username
-          passwordKey: password
+      engine: elasticsearch
+      endpoint: "https://orders-es-http:9200"
+      credentialsSecretRef:
+        name: orders-storage-credentials
+        usernameKey: username
+        passwordKey: password
   - apiVersion: fleet.camunda.io/v1alpha1
     kind: CamundaClusterClaim
     metadata:
@@ -179,6 +178,6 @@ seed:
       platformConfigRef: camundaplatformconfig-sample
       plugins:
         - section: secondary-storage
-          registration: existing-secondary-storage
+          registration: existing-search
           parameters:
             name: orders-storage

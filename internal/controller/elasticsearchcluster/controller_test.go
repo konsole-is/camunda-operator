@@ -507,24 +507,23 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		Expect(secret.Data["password"]).To(HaveLen(32))
 		expectControlledBy(&secret, cluster)
 
-		var contract v1.SecondaryStorageConfig
+		var contract v1.SearchConfig
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(
 				ctx, client.ObjectKey{
-					Namespace: cluster.Namespace, Name: cluster.Spec.SecondaryStorageConfig,
+					Namespace: cluster.Namespace, Name: cluster.Spec.SearchConfig,
 				}, &contract,
 			)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
-		Expect(contract.Spec.Type).To(Equal(v1.SecondaryStorageTypeElasticsearch))
-		Expect(contract.Spec.Elasticsearch).NotTo(BeNil())
-		Expect(contract.Spec.Elasticsearch.Endpoint).To(Equal(
+		Expect(contract.Spec.Engine).To(Equal(v1.SearchEngineElasticsearch))
+		Expect(contract.Spec.Endpoint).To(Equal(
 			"https://" + cluster.Name + "-es-http." + cluster.Namespace + ".svc:9200",
 		))
-		Expect(contract.Spec.Elasticsearch.CredentialsSecretRef).To(Equal(v1.LocalCredentialsSecretRef{
+		Expect(contract.Spec.CredentialsSecretRef).To(Equal(v1.LocalCredentialsSecretRef{
 			Name:        cluster.Name + "-es-user",
 			UsernameKey: "username", PasswordKey: "password",
 		}))
-		Expect(contract.Spec.Elasticsearch.CASecretRef).To(Equal(&v1.LocalSecretKeyRef{
+		Expect(contract.Spec.CASecretRef).To(Equal(&v1.LocalSecretKeyRef{
 			Name: cluster.Name + "-es-http-certs-public", Key: "ca.crt",
 		}))
 		expectControlledBy(&contract, cluster)
@@ -705,22 +704,21 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		// Without the Secrets that ECK publishes, registration cannot run and
 		// the contract must not name the repository.
-		var contract v1.SecondaryStorageConfig
-		key := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Spec.SecondaryStorageConfig}
+		var contract v1.SearchConfig
+		key := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Spec.SearchConfig}
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
-			g.Expect(contract.Spec.Elasticsearch).NotTo(BeNil())
 		}, timeout, interval).Should(Succeed())
 		Consistently(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
-			g.Expect(contract.Spec.Elasticsearch.SnapshotRepository).To(BeEmpty())
+			g.Expect(contract.Spec.SnapshotRepository).To(BeEmpty())
 		}, "2s", interval).Should(Succeed())
 
 		createECKSecrets(cluster)
 
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
-			g.Expect(contract.Spec.Elasticsearch.SnapshotRepository).To(Equal(components.RepositoryName(cluster)))
+			g.Expect(contract.Spec.SnapshotRepository).To(Equal(components.RepositoryName(cluster)))
 		}, timeout, interval).Should(Succeed())
 
 		// The published name comes from the record of what converged, so the
@@ -1556,11 +1554,11 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		// The contract is applied after the Secret, so it can still be
 		// missing when the new Secret shows up.
-		contractKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Spec.SecondaryStorageConfig}
+		contractKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Spec.SearchConfig}
 		Eventually(func(g Gomega) {
-			var contract v1.SecondaryStorageConfig
+			var contract v1.SearchConfig
 			g.Expect(k8sClient.Get(ctx, contractKey, &contract)).To(Succeed())
-			g.Expect(contract.Spec.Elasticsearch.CredentialsSecretRef.Name).To(Equal(secretKey.Name))
+			g.Expect(contract.Spec.CredentialsSecretRef.Name).To(Equal(secretKey.Name))
 		}, timeout, interval).Should(Succeed())
 	})
 
