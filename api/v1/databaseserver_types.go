@@ -341,14 +341,21 @@ type DatabaseServerStatus struct {
 	// +optional
 	IgnoredFields []string `json:"ignoredFields,omitempty"`
 	// ReachableFrom is the start of the latest span in which a point-in-time
-	// restore of the server can reach points without a break. The span runs up
-	// to now, except after the backups move to another location, until the
-	// first base backup there completes. A restore can reach some older points
-	// too, but a gap lies between those and this span. A restore also cannot
-	// reach a point older than spec.pitr.retentionDays. It is unset while no
-	// backup can serve a restore.
+	// restore of the server can reach points without a break. reachableUntil
+	// is the end of this span. A restore can reach some older points too, but
+	// a gap lies between those and this span. A restore also cannot reach a
+	// point older than spec.pitr.retentionDays. It is unset while no backup
+	// can serve a restore.
 	// +optional
 	ReachableFrom *metav1.Time `json:"reachableFrom,omitempty"`
+	// ReachableUntil is the end of the span that starts at reachableFrom. A
+	// point-in-time restore of the server can reach only points before it.
+	// It is unset when a restore can reach every point up to now. It is set,
+	// for example, while the uploads of the backups fail, or after the backups
+	// move back to an earlier location. It is also unset while reachableFrom
+	// is unset.
+	// +optional
+	ReachableUntil *metav1.Time `json:"reachableUntil,omitempty"`
 	// ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of
 	// the server, whose buckets hold backups of the server. A bucket stays
 	// listed after spec.backupStorage moves away from it, because it still

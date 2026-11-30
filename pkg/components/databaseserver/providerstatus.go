@@ -240,7 +240,7 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 
 // WriteStatus writes the decoded state back to the status of the
 // DatabaseServer: status.provider, status.recovery, status.reachableFrom,
-// status.objectStorageRefs, and status.ignoredFields.
+// status.reachableUntil, status.objectStorageRefs, and status.ignoredFields.
 func (s *Server) WriteStatus() error {
 	state := ProviderStatus{
 		Cluster:          s.Cluster,
@@ -272,7 +272,7 @@ func (s *Server) WriteStatus() error {
 		}
 	}
 
-	s.Status.ReachableFrom, s.Status.ObjectStorageRefs = NeutralArchive(state)
+	s.Status.ReachableFrom, s.Status.ReachableUntil, s.Status.ObjectStorageRefs = NeutralArchive(state)
 	s.Status.IgnoredFields = IgnoredFields(s.Spec)
 
 	return WriteProviderStatus(s.DatabaseServer, state)
@@ -369,18 +369,18 @@ func WriteProviderStatus(server *v1.DatabaseServer, state ProviderStatus) error 
 }
 
 // NeutralArchive returns what state says about the backups of a server in
-// the neutral fields of the status: the start of the span that a restore can
-// reach without a break, and the sorted ObjectStorageConfigs whose buckets
-// hold an archive of the server. The point is nil when the server writes no
-// archive now. It depends on state alone, so it does not move between two
-// passes that change nothing.
-func NeutralArchive(state ProviderStatus) (*metav1.Time, []string) {
+// the neutral fields of the status: the span that a restore can reach without
+// a break, and the sorted ObjectStorageConfigs whose buckets hold an archive
+// of the server. A restore reaches the points from from up to, but not
+// including, until. until is nil when the span runs up to now, and both are
+// nil when the span is empty. The result depends on state alone, so it does
+// not move between two passes that change nothing.
+func NeutralArchive(state ProviderStatus) (from, until *metav1.Time, buckets []string) {
 	archive := state.Archive
 	if archive == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
-	var buckets []string
 	for _, record := range archive.History {
 		if record.ObjectStorageRef != "" {
 			buckets = append(buckets, record.ObjectStorageRef)
@@ -392,18 +392,19 @@ func NeutralArchive(state ProviderStatus) (*metav1.Time, []string) {
 	slices.Sort(buckets)
 	buckets = slices.Compact(buckets)
 
-	return reachableFrom(archive), buckets
+	from, until = reachableSpan(archive)
+
+	return from, until, buckets
 }
 
-// reachableFrom returns the later of the floor of the bucket and the start of
-// the span of records that ends in the current record with no gap. A recovery
-// reads only the current location, so a record at another location ends the
-// span, also when an older record at the current location lies before it. It
-// returns nil when there is no current record.
-func reachableFrom(archive *ArchiveState) *metav1.Time {
+// reachableSpan returns the span of the records that end in the current
+// record with no gap, as NeutralArchive gives it. A recovery reads only the
+// current location, so a record at another location ends the span, also when
+// an older record at the current location lies before it.
+func reachableSpan(archive *ArchiveState) (from, until *metav1.Time) {
 	current := currentRecord(archive)
 	if current < 0 {
-		return nil
+		return nil, nil
 	}
 
 	history := archive.History
@@ -411,13 +412,25 @@ func reachableFrom(archive *ArchiveState) *metav1.Time {
 	for start > 0 && reaches(history[start-1], history[start]) {
 		start--
 	}
-	first := history[start].From.DeepCopy()
 
-	if floor := archive.ReachableFrom; floor != nil && floor.After(first.Time) {
-		return floor.DeepCopy()
+	from = history[start].From.DeepCopy()
+	if floor := archive.ReachableFrom; floor != nil && floor.After(from.Time) {
+		from = floor.DeepCopy()
 	}
 
-	return first
+	last := history[current]
+	switch {
+	case last.To != nil:
+		until = last.To.DeepCopy()
+	case last.UnverifiedFrom != nil:
+		until = last.UnverifiedFrom.DeepCopy()
+	}
+
+	if until != nil && !from.Before(until) {
+		return nil, nil
+	}
+
+	return from, until
 }
 
 // currentRecord returns the index in the history of the open record, or of

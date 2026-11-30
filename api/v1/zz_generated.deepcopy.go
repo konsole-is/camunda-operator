@@ -2025,6 +2025,10 @@ func (in *DatabaseServerStatus) DeepCopyInto(out *DatabaseServerStatus) {
 		in, out := &in.ReachableFrom, &out.ReachableFrom
 		*out = (*in).DeepCopy()
 	}
+	if in.ReachableUntil != nil {
+		in, out := &in.ReachableUntil, &out.ReachableUntil
+		*out = (*in).DeepCopy()
+	}
 	if in.ObjectStorageRefs != nil {
 		in, out := &in.ObjectStorageRefs, &out.ObjectStorageRefs
 		*out = make([]string, len(*in))
