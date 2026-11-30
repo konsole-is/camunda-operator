@@ -24,17 +24,22 @@ const BINARY: Record<string, number> = {
   Ei: 60,
 };
 
+const NANO = -9;
+const BINARY_CAP = 2n ** 63n - 1n;
+
 /**
- * ExactQuantity is a Kubernetes quantity as digits * 10^ten * 2^two, with
- * no rounding.
+ * ExactQuantity is a Kubernetes quantity as digits * 10^ten * 2^two.
  */
 export type ExactQuantity = { digits: bigint; ten: number; two: number };
 
 /**
- * exactQuantity returns the exact value of a Kubernetes quantity, such as
- * "700m", "0.7", "1e3", or "4Gi", or undefined when value is not a quantity.
- * A number counts as its decimal text. An exponent of more than two digits
- * is not a quantity here, because its exact value does not fit in memory.
+ * exactQuantity returns the value of a Kubernetes quantity, such as "700m",
+ * "0.7", "1e3", or "4Gi", as Kubernetes holds it after the parse, or
+ * undefined when value is not a quantity. Kubernetes rounds a fraction of 1n
+ * away from zero, so "0.4n" and "0.5n" both give 1n. It caps the size of a
+ * value with a binary suffix at 2^63 - 1. A number counts as its decimal
+ * text. An exponent of more than two digits is not a quantity here, because
+ * its exact value does not fit in memory.
  */
 export function exactQuantity(value: unknown): ExactQuantity | undefined {
   const text =
@@ -44,11 +49,22 @@ export function exactQuantity(value: unknown): ExactQuantity | undefined {
   if (!match) return undefined;
   const [, sign, number, exponent, suffix] = match;
   const [whole, fraction = ""] = number.split(".");
-  const digits = BigInt(`${sign === "-" ? "-" : ""}${whole || "0"}${fraction}`);
-  const ten =
-    -fraction.length +
-    (exponent !== undefined ? Number(exponent) : (DECIMAL[suffix] ?? 0));
-  return { digits, ten, two: BINARY[suffix] ?? 0 };
+  const two = BINARY[suffix] ?? 0;
+  let held: ExactQuantity = {
+    digits: BigInt(`${whole || "0"}${fraction}`),
+    ten:
+      -fraction.length +
+      (exponent !== undefined ? Number(exponent) : (DECIMAL[suffix] ?? 0)),
+    two,
+  };
+  if (held.ten < NANO) {
+    const unit = 10n ** BigInt(NANO - held.ten);
+    const scaled = held.digits * 2n ** BigInt(two);
+    held = { digits: (scaled + unit - 1n) / unit, ten: NANO, two: 0 };
+  }
+  const cap = { digits: BINARY_CAP, ten: 0, two: 0 };
+  if (two > 0 && compareQuantities(held, cap) > 0) held = cap;
+  return sign === "-" ? { ...held, digits: -held.digits } : held;
 }
 
 /** compareQuantities returns -1, 0, or 1 as a is less than, equal to, or more than b. */

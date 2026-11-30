@@ -244,6 +244,42 @@ describe("sizeProblems of amounts in mixed notations", () => {
   });
 
   it.each([
+    ["0.5n", "0.4n"],
+    ["0.4n", "1n"],
+    ["1e-10", "1n"],
+    ["1.0000000001", "1.000000001"],
+    ["9Ei", "8Ei"],
+    ["8Ei", "9223372036854775807"],
+  ])(
+    "accepts a limit that Kubernetes rounds or caps to its request: %s and %s",
+    (request, limit) => {
+      expect(limitAgainst(request, limit)).toEqual([]);
+      expect(limitAgainst(limit, request)).toEqual([]);
+    },
+  );
+
+  it("accepts a CPU request of 0.5n with a limit of 0.4n", () => {
+    expect(
+      sizeProblems({
+        resources: { requests: { cpu: "0.5n" }, limits: { cpu: "0.4n" } },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["1.1n", "1n"],
+    ["1.0000000011", "1.000000001"],
+    ["8Ei", "9223372036854775806"],
+  ])(
+    "refuses a limit that stays below its request after the rounding: %s and %s",
+    (request, limit) => {
+      expect(limitAgainst(request, limit).map((p) => p.field)).toEqual([
+        "memoryLimit",
+      ]);
+    },
+  );
+
+  it.each([
     ["700m", "0.701"],
     ["1G", "1Gi"],
     ["1e3", "1001"],
