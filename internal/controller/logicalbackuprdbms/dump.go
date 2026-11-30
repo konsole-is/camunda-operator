@@ -164,12 +164,8 @@ func (r *LogicalBackupRDBMSReconciler) resolveRunning(
 		return nil, failure, err
 	}
 
-	if wrong := clusterstorage.Require(cluster, clusterstorage.KindDatabase); wrong != nil {
-		return nil, logicalbackup.InvalidReference(
-			"CamundaCluster %s/%s names the %s %s in spec.storage, so the dump cannot run on a "+
-				"relational database",
-			cluster.Namespace, cluster.Name, wrong.Object, wrong.Key.Name,
-		), nil
+	if wrong := clusterstorage.Require(cluster, clusterstorage.KindDatabase, consumer); wrong != nil {
+		return nil, wrong.PreCheck(v1.ReasonInvalidReference), nil
 	}
 
 	storage, unresolved, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)

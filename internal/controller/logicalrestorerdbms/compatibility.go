@@ -38,9 +38,10 @@ import (
 // The restore application reads the exporter position from the restored
 // database and aligns the partitions itself.
 type compatibility struct {
-	// TargetKind is the kind of the storage of the target. Only a relational
+	// WrongStorage is what clusterstorage.Require reports when the target is
+	// not on a relational database, and nil when it is. Only a relational
 	// target can hold a relational backup.
-	TargetKind clusterstorage.Kind
+	WrongStorage *clusterstorage.Failure
 	// BackupCluster is the name of the CamundaCluster the backup was taken
 	// from.
 	BackupCluster string
@@ -76,7 +77,7 @@ func (r *Reconciler) validate(
 	}
 
 	if failure := check(compatibility{
-		TargetKind:    resolved.storage.Kind,
+		WrongStorage:  clusterstorage.Require(resolved.cluster, clusterstorage.KindDatabase, consumer),
 		BackupCluster: resolved.backup.Cluster,
 		TargetCluster: resolved.cluster.Name,
 		BackupBucket:  resolved.backup.Bucket,
@@ -114,11 +115,8 @@ func check(in compatibility) *conditions.PreCheckFailure {
 		)
 	}
 
-	if in.TargetKind != clusterstorage.KindDatabase {
-		return incompatible(
-			"the backup holds %s data and the target cluster stores its data in %s",
-			clusterstorage.KindDatabase.CamundaType(), in.TargetKind.CamundaType(),
-		)
+	if in.WrongStorage != nil {
+		return in.WrongStorage.PreCheck(v1.ReasonIncompatibleTarget)
 	}
 
 	if in.BackupBucket != in.TargetBucket {

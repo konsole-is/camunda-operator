@@ -21,6 +21,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
@@ -31,7 +32,6 @@ import (
 // backup restores into the cluster it was taken from alone.
 func compatiblePair() compatibility {
 	return compatibility{
-		TargetKind:       clusterstorage.KindSearch,
 		BackupCluster:    "my-cluster",
 		TargetCluster:    "my-cluster",
 		BackupPartitions: 3,
@@ -58,14 +58,20 @@ func TestCheck(t *testing.T) {
 			in:   compatiblePair(),
 		},
 		{
-			name: "a relational target",
+			name: "a target that names a DatabaseConfig",
 			in: func() compatibility {
 				in := compatiblePair()
-				in.TargetKind = clusterstorage.KindDatabase
+				in.WrongStorage = clusterstorage.Require(&v1.CamundaCluster{
+					ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "my-cluster"},
+					Spec:       v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Database: "orders-db"}},
+				}, clusterstorage.KindSearch, consumer)
 
 				return in
 			}(),
-			want: []string{"holds elasticsearch data", "stores its data in rdbms"},
+			want: []string{
+				"CamundaCluster apps/my-cluster names the DatabaseConfig orders-db in spec.storage.database, " +
+					"and an Elasticsearch restore needs a search engine",
+			},
 		},
 		{
 			name: "a target that is another cluster",

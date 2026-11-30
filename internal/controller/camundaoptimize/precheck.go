@@ -238,14 +238,8 @@ func (res *resolver) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
 ) (*clusterstorage.Storage, error) {
-	if failure := clusterstorage.Require(cluster, clusterstorage.KindSearch); failure != nil {
-		return nil, &conditions.PreCheckFailure{
-			Reason: v1.ReasonStorageTypeMismatch,
-			Message: fmt.Sprintf(
-				"CamundaCluster %q runs on %s secondary storage; Optimize needs elasticsearch",
-				cluster.Name, failure.Got.CamundaType(),
-			),
-		}
+	if failure := clusterstorage.Require(cluster, clusterstorage.KindSearch, "Optimize"); failure != nil {
+		return nil, failure.PreCheck(v1.ReasonStorageTypeMismatch)
 	}
 
 	ref, failure, err := clusterstorage.Lookup(ctx, res.reader, cluster)

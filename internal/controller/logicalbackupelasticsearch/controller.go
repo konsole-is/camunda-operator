@@ -58,6 +58,8 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "logicalbackupelasticsearch"
 
+const consumer = "an Elasticsearch backup"
+
 const (
 	// clusterRefField indexes backups by the effective namespace/name of
 	// their clusterRef, so a cluster event enqueues its backups.

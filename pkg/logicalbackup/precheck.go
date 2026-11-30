@@ -50,6 +50,9 @@ type PreCheckRequest struct {
 	// Kind is the kind of storage that the backup kind backs up. A cluster
 	// on any other kind is not backed up by this kind.
 	Kind clusterstorage.Kind
+	// Consumer names the backup kind in a message, such as "a relational
+	// backup".
+	Consumer string
 	// InProgress serializes the backups of one cluster.
 	InProgress InProgress
 }
@@ -110,14 +113,8 @@ func PreCheck(ctx context.Context, req PreCheckRequest) (*PreCheckResult, error)
 		}
 	}
 
-	if failure := clusterstorage.Require(&cluster, req.Kind); failure != nil {
-		return nil, &conditions.PreCheckFailure{
-			Reason: v1.ReasonStorageTypeMismatch,
-			Message: fmt.Sprintf(
-				"CamundaCluster %s/%s stores its data in %s, which this backup kind does not back up",
-				namespace, req.Ref.Name, failure.Got.CamundaType(),
-			),
-		}
+	if failure := clusterstorage.Require(&cluster, req.Kind, req.Consumer); failure != nil {
+		return nil, failure.PreCheck(v1.ReasonStorageTypeMismatch)
 	}
 
 	storage, failure, err := clusterstorage.Lookup(ctx, req.Reader, &cluster)

@@ -75,6 +75,7 @@ func (r *Reconciler) admit(
 		Ref:        backup.Spec.ClusterRef,
 		Namespace:  backup.Namespace,
 		Kind:       clusterstorage.KindSearch,
+		Consumer:   consumer,
 		InProgress: r.inProgress(backup),
 	})
 	if err != nil {
@@ -505,7 +506,7 @@ func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
 ) (*clusterstorage.Storage, error) {
-	if wrong := clusterstorage.Require(cluster, clusterstorage.KindSearch); wrong != nil {
+	if wrong := clusterstorage.Require(cluster, clusterstorage.KindSearch, consumer); wrong != nil {
 		return &clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: wrong.Got, Key: wrong.Key}}, nil
 	}
 

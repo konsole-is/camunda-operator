@@ -43,7 +43,8 @@ func init() {
 	utilruntime.Must(v1.AddToScheme(scheme))
 }
 
-// Kind is the kind of the storage of a cluster.
+// Kind is the kind of the storage of a cluster. Its value is the field of
+// spec.storage that names a contract of the kind.
 type Kind string
 
 const (
@@ -104,11 +105,12 @@ func (r Ref) ObjectKind() string {
 	}
 }
 
-// Require returns a CauseWrongKind failure that names the contract when
-// cluster names a contract of another kind than kind in spec.storage, and nil
-// otherwise, also when it names none. It reads nothing, so a caller that
-// works on one kind calls it before Lookup or Resolve.
-func Require(cluster *v1.CamundaCluster, kind Kind) *Failure {
+// Require returns a CauseWrongKind failure when cluster names a contract of
+// another kind than kind in spec.storage, and nil otherwise, also when it
+// names none. consumer names the caller in the message, such as "Optimize" or
+// "a relational backup". It reads nothing, so a caller that works on one kind
+// calls it before Lookup or Resolve.
+func Require(cluster *v1.CamundaCluster, kind Kind, consumer string) *Failure {
 	got, name := named(cluster.Spec.Storage)
 	if name == "" || got == kind {
 		return nil
@@ -117,12 +119,21 @@ func Require(cluster *v1.CamundaCluster, kind Kind) *Failure {
 	ref := Ref{Kind: got, Key: types.NamespacedName{Namespace: cluster.Namespace, Name: name}}
 
 	return &Failure{
-		Cause:   CauseWrongKind,
-		Object:  ref.ObjectKind(),
-		Key:     ref.Key,
-		Want:    kind,
-		Got:     got,
-		Message: fmt.Sprintf("%s %s describes %s, not %s", ref.ObjectKind(), ref.Key, got.Noun(), kind.Noun()),
+		Cause:  CauseWrongKind,
+		Object: ref.ObjectKind(),
+		Key:    ref.Key,
+		Want:   kind,
+		Got:    got,
+		Message: fmt.Sprintf(
+			"CamundaCluster %s/%s names the %s %s in spec.storage.%s, and %s needs %s",
+			cluster.Namespace,
+			cluster.Name,
+			ref.ObjectKind(),
+			name,
+			got,
+			consumer,
+			kind.Noun(),
+		),
 	}
 }
 

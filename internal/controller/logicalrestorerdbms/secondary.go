@@ -308,12 +308,8 @@ func (r *Reconciler) resolveDatabase(
 	ctx context.Context,
 	resolved *resolution,
 ) (*databaseResolution, *conditions.PreCheckFailure, error) {
-	if wrong := clusterstorage.Require(resolved.cluster, clusterstorage.KindDatabase); wrong != nil {
-		return nil, logicalbackup.InvalidReference(
-			"CamundaCluster %s/%s names the %s %s in spec.storage, so the restore cannot run on a "+
-				"relational database",
-			resolved.cluster.Namespace, resolved.cluster.Name, wrong.Object, wrong.Key.Name,
-		), nil
+	if wrong := clusterstorage.Require(resolved.cluster, clusterstorage.KindDatabase, consumer); wrong != nil {
+		return nil, wrong.PreCheck(v1.ReasonInvalidReference), nil
 	}
 
 	storage, unresolved, err := resolved.storage.Resolve(ctx, r.APIReader)

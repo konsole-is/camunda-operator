@@ -390,11 +390,11 @@ func TestResolveContractReportsAMissingContract(t *testing.T) {
 
 // Require decides from spec.storage alone, so it takes no reader.
 func TestRequire(t *testing.T) {
-	assert.Nil(t, clusterstorage.Require(searchCluster(), clusterstorage.KindSearch))
-	assert.Nil(t, clusterstorage.Require(clusterOn(nil), clusterstorage.KindSearch))
-	assert.Nil(t, clusterstorage.Require(clusterOn(&v1.ClusterStorage{}), clusterstorage.KindDatabase))
+	assert.Nil(t, clusterstorage.Require(searchCluster(), clusterstorage.KindSearch, "Optimize"))
+	assert.Nil(t, clusterstorage.Require(clusterOn(nil), clusterstorage.KindSearch, "Optimize"))
+	assert.Nil(t, clusterstorage.Require(clusterOn(&v1.ClusterStorage{}), clusterstorage.KindDatabase, "Optimize"))
 
-	failure := clusterstorage.Require(searchCluster(), clusterstorage.KindDatabase)
+	failure := clusterstorage.Require(searchCluster(), clusterstorage.KindDatabase, "a relational backup")
 	require.NotNil(t, failure)
 	assert.Equal(t, clusterstorage.CauseWrongKind, failure.Cause)
 	assert.Equal(t, clusterstorage.KindDatabase, failure.Want)
@@ -403,17 +403,19 @@ func TestRequire(t *testing.T) {
 	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, failure.Key)
 	assert.Equal(
 		t,
-		"SearchConfig apps/orders-search describes a search engine, not a relational database",
+		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage.search, "+
+			"and a relational backup needs a relational database",
 		failure.Message,
 	)
 
-	failure = clusterstorage.Require(databaseCluster(), clusterstorage.KindSearch)
+	failure = clusterstorage.Require(databaseCluster(), clusterstorage.KindSearch, "Optimize")
 	require.NotNil(t, failure)
 	assert.Equal(t, "DatabaseConfig", failure.Object)
 	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-db"}, failure.Key)
 	assert.Equal(
 		t,
-		"DatabaseConfig apps/orders-db describes a relational database, not a search engine",
+		"CamundaCluster apps/orders names the DatabaseConfig orders-db in spec.storage.database, "+
+			"and Optimize needs a search engine",
 		failure.Message,
 	)
 }
