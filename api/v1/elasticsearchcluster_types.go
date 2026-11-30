@@ -22,51 +22,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// ServiceAccountSpec configures the ServiceAccount of the pods of a resource.
-type ServiceAccountSpec struct {
-	// Name is the name of the ServiceAccount. When empty, the operator
-	// derives the name from the name of the resource, as the doc of each kind
-	// states. The cloud provider uses this name. A workload identity that
-	// needs no annotation, such as EKS Pod Identity, binds the principal
-	// system:serviceaccount:<namespace>:<name>.
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
-	// +kubebuilder:validation:MaxLength=253
-	// +optional
-	Name string `json:"name,omitempty"`
-	// Create makes the operator create and own the ServiceAccount. Defaults
-	// to true. False names a ServiceAccount that already exists. The operator
-	// then does not create, annotate, or own it. If it does not exist, Ready
-	// reports InvalidReference. Ready does not report it on a suspended
-	// ElasticsearchCluster or for connectors that are not enabled. It also
-	// does not report it for a component of a CamundaManagementCluster that
-	// does not run.
-	// While create is false, the operator never takes ownership of the
-	// ServiceAccount, because it deletes an owned one with the resource. A
-	// switch to false removes the owner reference from the account that the
-	// operator created. The account then stays when the resource is deleted.
-	// With create true, the operator owns and annotates the account of that
-	// name, also one that it did not create. An account that another
-	// resource controls is not taken over, and the apply fails.
-	// +optional
-	Create *bool `json:"create,omitempty"`
-	// Annotations to set on the ServiceAccount that the operator creates.
-	// Usually these are workload-identity annotations (IRSA, GCP Workload
-	// Identity, and more) that give the pods access to cloud resources, such
-	// as the snapshot bucket for backups. Except on connectors.serviceAccount
-	// of a CamundaCluster, the operator also adds the identity annotation of
-	// each referenced bucket that names an identity. An annotation set here
-	// wins over it. With create false, the operator sets no annotation. Add them
-	// to the existing ServiceAccount yourself.
-	// +optional
-	Annotations map[string]string `json:"annotations,omitempty"`
-}
-
-// Creates reports whether the operator renders and owns the ServiceAccount.
-// An absent spec and an unset create both mean true.
-func (in *ServiceAccountSpec) Creates() bool {
-	return in == nil || in.Create == nil || *in.Create
-}
-
 // SecureSettingEntry projects one key of a Secret to a named entry of the
 // Elasticsearch keystore.
 type SecureSettingEntry struct {
@@ -90,40 +45,6 @@ type SecureSettingsSource struct {
 	// every key of the Secret under its own name.
 	// +optional
 	Entries []SecureSettingEntry `json:"entries,omitempty"`
-}
-
-// SchedulingSpec holds the scheduling constraints of the pods of a resource.
-// When a resource sets its own block, it replaces the complete scheduling
-// block of its preset. The two blocks never merge field by field.
-type SchedulingSpec struct {
-	// NodeAffinity rules for the pods.
-	// +optional
-	NodeAffinity *corev1.NodeAffinity `json:"nodeAffinity,omitempty"`
-	// PodAffinity rules for the pods.
-	// +optional
-	PodAffinity *corev1.PodAffinity `json:"podAffinity,omitempty"`
-	// Tolerations for the pods.
-	// +optional
-	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
-}
-
-// ServiceMonitorSpec configures the Prometheus ServiceMonitors of a resource
-// that runs workloads. The kind of the resource sets what Prometheus scrapes.
-// Elasticsearch serves no Prometheus endpoint, so an ElasticsearchCluster
-// deploys the prometheus-community elasticsearch_exporter and scrapes it. A
-// CamundaCluster scrapes /actuator/prometheus of every process. The operator
-// creates the ServiceMonitor only when the Kubernetes cluster serves the kind.
-type ServiceMonitorSpec struct {
-	// Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,
-	// the exporter) when true. Defaults to false.
-	// +optional
-	Enabled bool `json:"enabled,omitempty"`
-	// Labels are extra labels applied to the ServiceMonitor.
-	// +optional
-	Labels map[string]string `json:"labels,omitempty"`
-	// Annotations are extra annotations applied to the ServiceMonitor.
-	// +optional
-	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
 // ExporterSpec tunes the elasticsearch_exporter Deployment that
@@ -305,41 +226,6 @@ const (
 	// Disabled while monitoring is off.
 	ConditionMetricsReady = "MetricsReady"
 )
-
-// PersistentVolumeClaimRetentionPolicyType is what happens to the data
-// volumes of a resource (an ElasticsearchCluster, the brokers of a
-// CamundaCluster) when the resource is deleted.
-// +kubebuilder:validation:Enum=Retain;Delete
-type PersistentVolumeClaimRetentionPolicyType string
-
-const (
-	// RetainPersistentVolumeClaimRetentionPolicyType keeps the data volumes.
-	// You remove the data manually. For an ElasticsearchCluster, the ECK
-	// resource has the volume claim delete policy DeleteOnScaledownOnly. For
-	// a CamundaCluster, the broker StatefulSet has whenDeleted Retain.
-	RetainPersistentVolumeClaimRetentionPolicyType PersistentVolumeClaimRetentionPolicyType = "Retain"
-	// DeletePersistentVolumeClaimRetentionPolicyType deletes the data volumes
-	// with the resource. For an ElasticsearchCluster, the ECK resource has
-	// the volume claim delete policy DeleteOnScaledownAndClusterDeletion, the
-	// ECK default. For a CamundaCluster, the broker StatefulSet has
-	// whenDeleted Delete.
-	DeletePersistentVolumeClaimRetentionPolicyType PersistentVolumeClaimRetentionPolicyType = "Delete"
-)
-
-// PersistentVolumeClaimRetentionPolicy is like the StatefulSet field of the
-// same name, with only whenDeleted. There is no whenScaled choice. ECK
-// deletes the volume of each Elasticsearch node that it removes in a scale
-// down. The operator always keeps the volume of a broker that it removes in
-// a scale down.
-type PersistentVolumeClaimRetentionPolicy struct {
-	// WhenDeleted is what happens to the data volumes when the resource is
-	// deleted. Defaults to Delete. Delete removes them with the resource.
-	// Retain keeps them, and a later resource with the same name attaches
-	// them again.
-	// +kubebuilder:default=Delete
-	// +optional
-	WhenDeleted PersistentVolumeClaimRetentionPolicyType `json:"whenDeleted,omitempty"`
-}
 
 // ElasticsearchClusterStatus is the observed state of an ElasticsearchCluster.
 type ElasticsearchClusterStatus struct {
