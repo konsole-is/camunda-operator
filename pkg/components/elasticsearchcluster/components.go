@@ -39,6 +39,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -194,7 +195,7 @@ func (r RequestedStorage) annotations() map[string]string {
 // reconcile the component through credentials.NewApplyClient for the
 // precondition to hold.
 func CredentialsComponent(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	password credentials.Password,
 ) (*component.Component, error) {
 	userSecret, err := secret.NewBuilder(&corev1.Secret{
@@ -230,26 +231,26 @@ func CredentialsComponent(
 
 	return component.NewComponentBuilder().
 		WithName("credentials").
-		WithConditionType(v1.ConditionCredentialsReady).
+		WithConditionType(providersv1.ConditionCredentialsReady).
 		WithResource(userSecret).
 		WithResource(rolesSecret).
 		Build()
 }
 
 // UserSecretName returns the name of the file-realm user Secret.
-func UserSecretName(cluster *v1.ElasticsearchCluster) string {
+func UserSecretName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Name + userSecretSuffix
 }
 
 // managedLabels returns the labels of a resource that the operator applies
 // for cluster.
-func managedLabels(cluster *v1.ElasticsearchCluster) map[string]string {
+func managedLabels(cluster *providersv1.ElasticsearchCluster) map[string]string {
 	return labels.Managed(labels.ElasticsearchCluster(cluster.Name), componentLabel)
 }
 
 // RolesSecretName returns the name of the Secret that defines the Camunda
 // role.
-func RolesSecretName(cluster *v1.ElasticsearchCluster) string {
+func RolesSecretName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Name + rolesSecretSuffix
 }
 
@@ -264,8 +265,8 @@ func RolesSecretName(cluster *v1.ElasticsearchCluster) string {
 // gracePeriod is how long the cluster may take to become ready before
 // ElasticsearchReady reports Degraded or Down. Zero keeps the progress reason.
 func ElasticsearchComponent(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	requested RequestedStorage,
 	storage *SnapshotStorage,
 	gracePeriod time.Duration,
@@ -287,7 +288,7 @@ func ElasticsearchComponent(
 
 	return component.NewComponentBuilder().
 		WithName("elasticsearch").
-		WithConditionType(v1.ConditionElasticsearchReady).
+		WithConditionType(providersv1.ConditionElasticsearchReady).
 		WithResource(account, accountOptions(merged.ServiceAccount, usesServiceAccount(merged, storage))...).
 		WithResource(elasticsearch, component.DeleteOnlyIfOwned()).
 		WithGracePeriod(gracePeriod).
@@ -314,8 +315,8 @@ func accountOptions(account *v1.ServiceAccountSpec, used bool) []component.Resou
 // spec.serviceAccount layered over it, so a value the user states wins over
 // the derived one on the same key.
 func serviceAccount(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	storage *SnapshotStorage,
 ) *corev1.ServiceAccount {
 	var user map[string]string
@@ -347,7 +348,7 @@ func serviceAccount(
 // name that the spec sets, or the name derived from the cluster otherwise. It
 // is the principal that a workload identity without an annotation binds, so it
 // is part of the contract with the cloud provider.
-func ServiceAccountName(cluster *v1.ElasticsearchCluster, merged v1.ElasticsearchClusterSpec) string {
+func ServiceAccountName(cluster *providersv1.ElasticsearchCluster, merged providersv1.ElasticsearchClusterSpec) string {
 	if merged.ServiceAccount != nil && merged.ServiceAccount.Name != "" {
 		return merged.ServiceAccount.Name
 	}
@@ -360,7 +361,10 @@ func ServiceAccountName(cluster *v1.ElasticsearchCluster, merged v1.Elasticsearc
 // template and data volume claim, and the file-realm auth block.
 // elasticsearchMutations layers the optional concerns (resources, env, pod
 // metadata, scheduling, service account) on top.
-func elasticsearch(cluster *v1.ElasticsearchCluster, merged v1.ElasticsearchClusterSpec) *esv1.Elasticsearch {
+func elasticsearch(
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
+) *esv1.Elasticsearch {
 	return &esv1.Elasticsearch{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      cluster.Name,
@@ -409,15 +413,15 @@ func elasticsearch(cluster *v1.ElasticsearchCluster, merged v1.ElasticsearchClus
 // runs from the template of cluster. They carry the owner and component, so
 // an extension can discover them, but not the manager label: ECK manages
 // those objects.
-func discoveryLabels(cluster *v1.ElasticsearchCluster) map[string]string {
+func discoveryLabels(cluster *providersv1.ElasticsearchCluster) map[string]string {
 	return labels.Discovery(labels.ElasticsearchCluster(cluster.Name), componentLabel)
 }
 
 // elasticsearchMutations layers the optional concerns of the merged spec onto
 // the baseline ECK CR. Each mutation is gated on its field.
 func elasticsearchMutations(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	storage *SnapshotStorage,
 ) []eckelasticsearch.Mutation {
 	secureSettings := secureSettings(cluster, merged, storage)
@@ -544,8 +548,8 @@ func elasticsearchMutations(
 // the bucket credentials first, then the sources of the spec. ECK loads every
 // one of them into the keystore of every node.
 func secureSettings(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	storage *SnapshotStorage,
 ) []commonv1.SecretSource {
 	var sources []commonv1.SecretSource
@@ -576,8 +580,8 @@ func secureSettings(
 // renders none. An account with create false is the user's, so a change to it
 // is not the operator's to roll.
 func serviceAccountHash(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	storage *SnapshotStorage,
 ) string {
 	if !merged.ServiceAccount.Creates() || !usesServiceAccount(merged, storage) {
@@ -588,7 +592,7 @@ func serviceAccountHash(
 
 // retainsVolumes reports whether the retention policy of the merged spec keeps
 // the data volumes when the cluster is deleted.
-func retainsVolumes(merged v1.ElasticsearchClusterSpec) bool {
+func retainsVolumes(merged providersv1.ElasticsearchClusterSpec) bool {
 	policy := merged.PersistentVolumeClaimRetentionPolicy
 	return policy != nil && policy.WhenDeleted == v1.RetainPersistentVolumeClaimRetentionPolicyType
 }
@@ -600,7 +604,7 @@ func retainsVolumes(merged v1.ElasticsearchClusterSpec) bool {
 // ServiceAccount by name on the cloud side. The name the pods use is the
 // documented principal, so it must exist and be referenced whenever a
 // workload-identity bucket is.
-func usesServiceAccount(merged v1.ElasticsearchClusterSpec, storage *SnapshotStorage) bool {
+func usesServiceAccount(merged providersv1.ElasticsearchClusterSpec, storage *SnapshotStorage) bool {
 	return merged.ServiceAccount != nil || storage.workloadIdentity()
 }
 
@@ -616,8 +620,8 @@ func usesServiceAccount(merged v1.ElasticsearchClusterSpec, storage *SnapshotSto
 // contract carries it only when it is the repository this cluster needs: see
 // publishedRepositoryName.
 func StorageContractComponent(
-	cluster *v1.ElasticsearchCluster,
-	merged v1.ElasticsearchClusterSpec,
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
 	storage *SnapshotStorage,
 	registeredName string,
 ) (*component.Component, error) {
@@ -661,7 +665,7 @@ func StorageContractComponent(
 
 	return component.NewComponentBuilder().
 		WithName("storage-contract").
-		WithConditionType(v1.ConditionStorageContractReady).
+		WithConditionType(providersv1.ConditionStorageContractReady).
 		WithResource(userSecret, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
 		WithResource(contract).
 		Build()
@@ -669,13 +673,13 @@ func StorageContractComponent(
 
 // HTTPEndpoint returns the in-cluster HTTPS endpoint of the cluster, the
 // address that both the published contract and the operator itself use.
-func HTTPEndpoint(cluster *v1.ElasticsearchCluster) string {
+func HTTPEndpoint(cluster *providersv1.ElasticsearchCluster) string {
 	return "https://" + cluster.Name + httpServiceSuffix + "." + cluster.Namespace + ".svc:9200"
 }
 
 // CACertSecretName returns the name of the Secret in which ECK publishes the
 // CA certificate of the cluster. CACertKey is the key inside it.
-func CACertSecretName(cluster *v1.ElasticsearchCluster) string {
+func CACertSecretName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Name + certsSecretSuffix
 }
 
@@ -698,7 +702,7 @@ func CACertSecretName(cluster *v1.ElasticsearchCluster) string {
 // the cluster state that the data volumes retain. Only a cluster that dropped
 // its bucket reference while running clears the field.
 func publishedRepositoryName(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	storage *SnapshotStorage,
 	registeredName string,
 	suspended bool,
@@ -724,7 +728,7 @@ func publishedRepositoryName(
 // carries the namespace. RepositoryBasePath reads it back: a registration
 // under this name therefore carries one base path, whichever controller
 // writes it.
-func RepositoryName(cluster *v1.ElasticsearchCluster) string {
+func RepositoryName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Namespace + repositorySeparator + cluster.Name
 }
 

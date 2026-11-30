@@ -32,6 +32,7 @@ import (
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -53,7 +54,7 @@ const (
 	esDocument = `{"message":"survives suspension"}`
 	// esResource and eckResource are the kubectl resource names of the CR
 	// under test and of the ECK CR it renders.
-	esResource  = "elasticsearchclusters.core.camunda.io"
+	esResource  = "elasticsearchclusters.providers.camunda.io"
 	eckResource = "elasticsearches.elasticsearch.k8s.elastic.co"
 	// esReadyTimeout covers the Elasticsearch image pull and the cluster
 	// bootstrap on a fresh kind node.
@@ -86,10 +87,10 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 				},
 			},
 		}
-		cluster = &v1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		cluster = &providersv1.ElasticsearchCluster{
+			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: esNamespace},
-			Spec: v1.ElasticsearchClusterSpec{
+			Spec: providersv1.ElasticsearchClusterSpec{
 				ReleaseRef:  esRelease,
 				Replicas:    new(int32(1)),
 				StorageSize: new(resource.MustParse(esStorageSize)),
@@ -98,7 +99,7 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 				Resources:    capped("500m", "1Gi", "1Gi"),
 				ExtraEnv:     esHeapEnv(),
 				SearchConfig: esStorageConfig,
-				Monitoring: &v1.MonitoringSpec{
+				Monitoring: &providersv1.MonitoringSpec{
 					ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
 				},
 			},
@@ -153,7 +154,7 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 
 		By("reading status.volumes")
 		Eventually(func(g Gomega) {
-			var got v1.ElasticsearchCluster
+			var got providersv1.ElasticsearchCluster
 			g.Expect(utils.Get(esResource, esName, esNamespace, &got)).To(Succeed())
 			g.Expect(got.Status.Volumes).To(HaveLen(1))
 			g.Expect(got.Status.Volumes[0].Capacity.String()).To(Equal(esStorageSize))

@@ -30,6 +30,7 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
@@ -56,6 +57,8 @@ func TestSchemeRecognizesEveryKindTheManagerReconciles(t *testing.T) {
 		fleetv1alpha1.GroupVersion.WithKind("Environment"),
 		fleetv1alpha1.GroupVersion.WithKind("CamundaClusterClaim"),
 		fleetv1alpha1.GroupVersion.WithKind("CamundaManagementClusterClaim"),
+		providersv1.GroupVersion.WithKind("ElasticsearchCluster"),
+		providersv1.GroupVersion.WithKind("ElasticsearchClusterPreset"),
 		esv1.GroupVersion.WithKind("Elasticsearch"),
 		monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.PodMonitorsKind),
 		keycloak.GroupVersion.WithKind("Keycloak"),

@@ -24,6 +24,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -32,9 +33,9 @@ const versionBelowFloor = "8.18.0"
 
 // fullPresetSpec returns a preset baseline with every inheritable field set,
 // so the overlay tests can prove per-field inheritance and override.
-func fullPresetSpec() *v1.ElasticsearchClusterPresetSpec {
-	return &v1.ElasticsearchClusterPresetSpec{
-		Cluster: v1.ElasticsearchClusterSpec{
+func fullPresetSpec() *providersv1.ElasticsearchClusterPresetSpec {
+	return &providersv1.ElasticsearchClusterPresetSpec{
+		Cluster: providersv1.ElasticsearchClusterSpec{
 			Replicas: new(int32(3)),
 			Resources: &corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{
@@ -85,7 +86,7 @@ func TestMergeSpecNoBaselinePassesSpecThrough(t *testing.T) {
 func TestMergeSpecTakesTheVersionFromTheRelease(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{
+	spec := providersv1.ElasticsearchClusterSpec{
 		PresetRef:    "standard",
 		ReleaseRef:   "camunda-8-9",
 		SearchConfig: "my-storage-config",
@@ -111,7 +112,7 @@ func TestMergeSpecTakesTheVersionFromTheReleaseWithoutAPreset(t *testing.T) {
 		Elasticsearch: &v1.ReleaseElasticsearchSpec{Version: "9.2.8"},
 	}
 
-	merged := MergeSpec(v1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9"}, nil, release)
+	merged := MergeSpec(providersv1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9"}, nil, release)
 
 	assert.Equal(t, "9.2.8", merged.Version)
 }
@@ -119,7 +120,7 @@ func TestMergeSpecTakesTheVersionFromTheReleaseWithoutAPreset(t *testing.T) {
 func TestMergeSpecInlineVersionWinsOverTheRelease(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9", Version: "9.2.9"}
+	spec := providersv1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9", Version: "9.2.9"}
 	release := &v1.CamundaReleaseSpec{
 		Version:       "8.9.18",
 		Elasticsearch: &v1.ReleaseElasticsearchSpec{Version: "9.2.8"},
@@ -135,7 +136,7 @@ func TestMergeSpecInlineVersionWinsOverTheRelease(t *testing.T) {
 func TestMergeSpecEmptyReleaseElasticsearchBlockIsUnset(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9", Version: "9.2.9"}
+	spec := providersv1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9", Version: "9.2.9"}
 
 	empty := MergeSpec(spec, nil, &v1.CamundaReleaseSpec{
 		Version:       "8.9.18",
@@ -153,7 +154,7 @@ func TestMergeSpecIgnoresTheCamundaVersionOfTheRelease(t *testing.T) {
 	t.Parallel()
 
 	merged := MergeSpec(
-		v1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9"},
+		providersv1.ElasticsearchClusterSpec{ReleaseRef: "camunda-8-9"},
 		nil,
 		&v1.CamundaReleaseSpec{Version: "8.9.18"},
 	)
@@ -164,7 +165,7 @@ func TestMergeSpecIgnoresTheCamundaVersionOfTheRelease(t *testing.T) {
 func TestMergeSpecInheritsUnsetFields(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{
+	spec := providersv1.ElasticsearchClusterSpec{
 		PresetRef:    "standard",
 		SearchConfig: "my-storage-config",
 	}
@@ -192,7 +193,7 @@ func TestMergeSpecInheritsUnsetFields(t *testing.T) {
 func TestMergeSpecRetentionPolicyIsOverriddenInline(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{
+	spec := providersv1.ElasticsearchClusterSpec{
 		PersistentVolumeClaimRetentionPolicy: &v1.PersistentVolumeClaimRetentionPolicy{
 			WhenDeleted: v1.DeletePersistentVolumeClaimRetentionPolicyType,
 		},
@@ -205,7 +206,7 @@ func TestMergeSpecRetentionPolicyIsOverriddenInline(t *testing.T) {
 func TestMergeSpecOverridesInlineFieldsWholesale(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{
+	spec := providersv1.ElasticsearchClusterSpec{
 		PresetRef: "standard",
 		Version:   "9.2.5",
 		Replicas:  new(int32(5)),
@@ -253,7 +254,7 @@ func TestMergeSpecReplacesSchedulingBlockEntirely(t *testing.T) {
 			},
 		},
 	}
-	spec := v1.ElasticsearchClusterSpec{
+	spec := providersv1.ElasticsearchClusterSpec{
 		PresetRef:    "standard",
 		Scheduling:   inline,
 		SearchConfig: "my-storage-config",
@@ -272,7 +273,7 @@ func TestMergeSpecReplacesSchedulingBlockEntirely(t *testing.T) {
 func TestMergeSpecKeepsInstanceBoundFieldsFromSpec(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.ElasticsearchClusterSpec{
+	spec := providersv1.ElasticsearchClusterSpec{
 		PresetRef:    "standard",
 		ReleaseRef:   "camunda-8-9",
 		SearchConfig: "my-storage-config",
@@ -290,17 +291,19 @@ func TestMergeSpecKeepsInstanceBoundFieldsFromSpec(t *testing.T) {
 func TestMergeSpecMonitoringIsInheritedAndOverriddenWholesale(t *testing.T) {
 	t.Parallel()
 
-	preset := &v1.ElasticsearchClusterPresetSpec{Cluster: v1.ElasticsearchClusterSpec{
-		Monitoring: &v1.MonitoringSpec{
+	preset := &providersv1.ElasticsearchClusterPresetSpec{Cluster: providersv1.ElasticsearchClusterSpec{
+		Monitoring: &providersv1.MonitoringSpec{
 			ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true, Labels: map[string]string{"release": "prometheus"}},
-			Exporter:       &v1.ExporterSpec{Image: "registry.example.com/mirror/elasticsearch-exporter:v1.9.0"},
+			Exporter: &providersv1.ExporterSpec{
+				Image: "registry.example.com/mirror/elasticsearch-exporter:v1.9.0",
+			},
 		},
 	}}
 
-	inherited := MergeSpec(v1.ElasticsearchClusterSpec{}, preset, nil)
+	inherited := MergeSpec(providersv1.ElasticsearchClusterSpec{}, preset, nil)
 	assert.Equal(t, preset.Cluster.Monitoring, inherited.Monitoring, "an unset monitoring block inherits the preset")
 
-	override := v1.ElasticsearchClusterSpec{Monitoring: &v1.MonitoringSpec{
+	override := providersv1.ElasticsearchClusterSpec{Monitoring: &providersv1.MonitoringSpec{
 		ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: false},
 	}}
 	merged := MergeSpec(override, preset, nil)
@@ -318,7 +321,7 @@ func TestMergeSpecDoesNotAliasThePresetBaseline(t *testing.T) {
 
 	preset := fullPresetSpec()
 
-	merged := MergeSpec(v1.ElasticsearchClusterSpec{
+	merged := MergeSpec(providersv1.ElasticsearchClusterSpec{
 		SearchConfig: "my-storage-config",
 	}, preset, nil)
 	merged.PodLabels["mutated"] = "yes"
@@ -335,18 +338,18 @@ func TestMergeSpecDoesNotAliasThePresetBaseline(t *testing.T) {
 func TestMergeSpecKeepsTheSnapshotBucketAndSecureSettings(t *testing.T) {
 	t.Parallel()
 
-	preset := &v1.ElasticsearchClusterPresetSpec{Cluster: v1.ElasticsearchClusterSpec{
+	preset := &providersv1.ElasticsearchClusterPresetSpec{Cluster: providersv1.ElasticsearchClusterSpec{
 		SnapshotStorageRef: "fleet-bucket",
-		SecureSettings:     []v1.SecureSettingsSource{{SecretName: "fleet-keystore"}},
+		SecureSettings:     []providersv1.SecureSettingsSource{{SecretName: "fleet-keystore"}},
 	}}
 
-	inherited := MergeSpec(v1.ElasticsearchClusterSpec{}, preset, nil)
+	inherited := MergeSpec(providersv1.ElasticsearchClusterSpec{}, preset, nil)
 	assert.Equal(t, "fleet-bucket", inherited.SnapshotStorageRef)
 	assert.Equal(t, "fleet-keystore", inherited.SecureSettings[0].SecretName)
 
-	overridden := MergeSpec(v1.ElasticsearchClusterSpec{
+	overridden := MergeSpec(providersv1.ElasticsearchClusterSpec{
 		SnapshotStorageRef: "team-bucket",
-		SecureSettings:     []v1.SecureSettingsSource{{SecretName: "team-keystore"}},
+		SecureSettings:     []providersv1.SecureSettingsSource{{SecretName: "team-keystore"}},
 	}, preset, nil)
 	assert.Equal(t, "team-bucket", overridden.SnapshotStorageRef)
 	assert.Len(t, overridden.SecureSettings, 1)
@@ -356,8 +359,8 @@ func TestMergeSpecKeepsTheSnapshotBucketAndSecureSettings(t *testing.T) {
 func TestValidateMerged(t *testing.T) {
 	t.Parallel()
 
-	complete := func() v1.ElasticsearchClusterSpec {
-		return v1.ElasticsearchClusterSpec{
+	complete := func() providersv1.ElasticsearchClusterSpec {
+		return providersv1.ElasticsearchClusterSpec{
 			Version:      "9.2.4",
 			Replicas:     new(int32(3)),
 			StorageSize:  new(resource.MustParse("64Gi")),
@@ -367,28 +370,28 @@ func TestValidateMerged(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		mutate  func(*v1.ElasticsearchClusterSpec)
+		mutate  func(*providersv1.ElasticsearchClusterSpec)
 		wantErr []string
 	}{
 		{
 			name:   "complete spec at the 9.x floor passes",
-			mutate: func(*v1.ElasticsearchClusterSpec) {},
+			mutate: func(*providersv1.ElasticsearchClusterSpec) {},
 		},
 		{
 			name:   "8.19.0 is at the 8.x floor",
-			mutate: func(s *v1.ElasticsearchClusterSpec) { s.Version = "8.19.0" },
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "8.19.0" },
 		},
 		{
 			name:   "9.2.0 is at the 9.x floor",
-			mutate: func(s *v1.ElasticsearchClusterSpec) { s.Version = "9.2.0" },
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.2.0" },
 		},
 		{
 			name:   "a later major is above the floor",
-			mutate: func(s *v1.ElasticsearchClusterSpec) { s.Version = "10.0.0" },
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "10.0.0" },
 		},
 		{
 			name: "all required fields missing are each named",
-			mutate: func(s *v1.ElasticsearchClusterSpec) {
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) {
 				s.Version = ""
 				s.Replicas = nil
 				s.StorageSize = nil
@@ -397,32 +400,32 @@ func TestValidateMerged(t *testing.T) {
 		},
 		{
 			name:    "a single missing field is named",
-			mutate:  func(s *v1.ElasticsearchClusterSpec) { s.StorageSize = nil },
+			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.StorageSize = nil },
 			wantErr: []string{"storageSize"},
 		},
 		{
 			name:    "8.18.0 is below the 8.x floor",
-			mutate:  func(s *v1.ElasticsearchClusterSpec) { s.Version = versionBelowFloor },
+			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = versionBelowFloor },
 			wantErr: []string{versionBelowFloor, "8.19+ or 9.2+"},
 		},
 		{
 			name:    "9.1.9 is below the 9.x floor",
-			mutate:  func(s *v1.ElasticsearchClusterSpec) { s.Version = "9.1.9" },
+			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.1.9" },
 			wantErr: []string{"9.1.9", "8.19+ or 9.2+"},
 		},
 		{
 			name:    "7.17.0 is below both floors",
-			mutate:  func(s *v1.ElasticsearchClusterSpec) { s.Version = "7.17.0" },
+			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "7.17.0" },
 			wantErr: []string{"7.17.0"},
 		},
 		{
 			name:    "an unparsable version is rejected",
-			mutate:  func(s *v1.ElasticsearchClusterSpec) { s.Version = "nine.two.four" },
+			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "nine.two.four" },
 			wantErr: []string{"nine.two.four"},
 		},
 		{
 			name: "a missing field and a below-floor version are both reported",
-			mutate: func(s *v1.ElasticsearchClusterSpec) {
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) {
 				s.Version = versionBelowFloor
 				s.StorageSize = nil
 			},

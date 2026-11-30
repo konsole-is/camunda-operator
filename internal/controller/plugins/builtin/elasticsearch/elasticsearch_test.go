@@ -28,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
@@ -126,7 +127,7 @@ func TestElasticsearchNamesTheClusterAfterTheClaim(t *testing.T) {
 func TestElasticsearchClusterPassesTheValidationOfItsKind(t *testing.T) {
 	s, err := Handler{}.Build(elasticsearchRequest(`{"preset":"small","releaseRef":"camunda-8-9"}`, nil), nil)
 	require.NoError(t, err)
-	preset := v1.ElasticsearchClusterPresetSpec{Cluster: v1.ElasticsearchClusterSpec{
+	preset := providersv1.ElasticsearchClusterPresetSpec{Cluster: providersv1.ElasticsearchClusterSpec{
 		Replicas:    new(int32(3)),
 		StorageSize: new(resource.MustParse("10Gi")),
 	}}
@@ -155,7 +156,7 @@ func TestElasticsearchKeepsTheLiveStorageSize(t *testing.T) {
 			if tt.asked != "" {
 				params = `{"preset":"small","overrides":{"storageSize":"` + tt.asked + `"}}`
 			}
-			current := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "orders-es"}}
+			current := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "orders-es"}}
 			if tt.live != "" {
 				current.Spec.StorageSize = new(resource.MustParse(tt.live))
 			}
@@ -355,9 +356,12 @@ func TestElasticsearchSummary(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cluster := v1.ElasticsearchCluster{
+			cluster := providersv1.ElasticsearchCluster{
 				ObjectMeta: metav1.ObjectMeta{Generation: tt.generation},
-				Status:     v1.ElasticsearchClusterStatus{ObservedGeneration: tt.statusGeneration, Volumes: tt.volumes},
+				Status: providersv1.ElasticsearchClusterStatus{
+					ObservedGeneration: tt.statusGeneration,
+					Volumes:            tt.volumes,
+				},
 			}
 			if tt.ready != nil {
 				cluster.Status.Conditions = []metav1.Condition{*tt.ready}
@@ -399,11 +403,11 @@ func elasticsearchRequest(params string, inputs map[string]string) *pluginsv1alp
 
 // rendered returns the ElasticsearchCluster that the backing component of s
 // applies.
-func rendered(t *testing.T, s adapter.Served) *v1.ElasticsearchCluster {
+func rendered(t *testing.T, s adapter.Served) *providersv1.ElasticsearchCluster {
 	objs, err := s.Backing.Preview()
 	require.NoError(t, err)
 	require.Len(t, objs, 1)
-	cluster, ok := objs[0].(*v1.ElasticsearchCluster)
+	cluster, ok := objs[0].(*providersv1.ElasticsearchCluster)
 	require.True(t, ok)
 
 	return cluster
@@ -414,6 +418,7 @@ func goldenScheme(t *testing.T) *runtime.Scheme {
 
 	scheme := runtime.NewScheme()
 	require.NoError(t, v1.AddToScheme(scheme))
+	require.NoError(t, providersv1.AddToScheme(scheme))
 
 	return scheme
 }

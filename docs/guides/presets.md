@@ -62,7 +62,7 @@ A cluster sets the fields that belong to it alone: the references, the URL, the 
 An `ElasticsearchCluster` works the same way. The instance-bound fields are `presetRef`, `releaseRef`, `searchConfig`, and `suspend`:
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: orders-es
@@ -138,7 +138,7 @@ One release names every version of the platform. The `ElasticsearchCluster` and 
 An `ElasticsearchClusterPreset` for the storage that goes with it:
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset
 metadata:
   name: standard

@@ -5,7 +5,7 @@
 # presetRef names the shared ElasticsearchClusterPreset standard, and
 # releaseRef the shared CamundaRelease camunda-8-9, which carries the
 # Elasticsearch version.
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es

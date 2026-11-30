@@ -27,12 +27,13 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
 // healthyComponent returns a component whose condition is staged True on
 // cluster, so conditions.Aggregate over it reports a Ready that would be True.
-func healthyComponent(t *testing.T, cluster *v1.ElasticsearchCluster) *component.Component {
+func healthyComponent(t *testing.T, cluster *providersv1.ElasticsearchCluster) *component.Component {
 	t.Helper()
 
 	resource, err := secret.NewBuilder(&corev1.Secret{
@@ -56,9 +57,9 @@ func healthyComponent(t *testing.T, cluster *v1.ElasticsearchCluster) *component
 
 // repositoryFailure is a failing SnapshotRepositoryReady condition, as the
 // registration path builds one.
-func repositoryFailure(cluster *v1.ElasticsearchCluster) metav1.Condition {
+func repositoryFailure(cluster *providersv1.ElasticsearchCluster) metav1.Condition {
 	return metav1.Condition{
-		Type:               v1.ConditionSnapshotRepositoryReady,
+		Type:               providersv1.ConditionSnapshotRepositoryReady,
 		Status:             metav1.ConditionFalse,
 		Reason:             v1.ReasonConnectionFailed,
 		Message:            "registering snapshot repository: connection refused",
@@ -73,7 +74,7 @@ func repositoryFailure(cluster *v1.ElasticsearchCluster) metav1.Condition {
 func TestReadyWithRepositoryOverridesATrueReady(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{}
+	cluster := &providersv1.ElasticsearchCluster{}
 	comp := healthyComponent(t, cluster)
 	failure := repositoryFailure(cluster)
 
@@ -83,7 +84,7 @@ func TestReadyWithRepositoryOverridesATrueReady(t *testing.T) {
 	assert.Equal(t, v1.ReasonConnectionFailed, ready.Reason)
 	assert.Equal(t, failure.Message, ready.Message)
 
-	staged := meta.FindStatusCondition(cluster.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+	staged := meta.FindStatusCondition(cluster.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady)
 	require.NotNil(t, staged, "the repository condition must be staged on the cluster")
 	assert.Equal(t, metav1.ConditionFalse, staged.Status)
 }
@@ -92,10 +93,10 @@ func TestReadyWithRepositoryOverridesATrueReady(t *testing.T) {
 func TestReadyWithRepositoryKeepsATrueReadyWhenHealthy(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{}
+	cluster := &providersv1.ElasticsearchCluster{}
 	comp := healthyComponent(t, cluster)
 	healthy := metav1.Condition{
-		Type:   v1.ConditionSnapshotRepositoryReady,
+		Type:   providersv1.ConditionSnapshotRepositoryReady,
 		Status: metav1.ConditionTrue,
 		Reason: v1.ReasonHealthy,
 	}
@@ -111,7 +112,7 @@ func TestReadyWithRepositoryKeepsATrueReadyWhenHealthy(t *testing.T) {
 func TestReadyWithRepositoryKeepsAFalseReadysReason(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{}
+	cluster := &providersv1.ElasticsearchCluster{}
 	ready := readyWithRepository(cluster, repositoryFailure(cluster), nil)
 
 	assert.NotEqual(t, v1.ReasonConnectionFailed, ready.Reason)
@@ -123,12 +124,12 @@ func TestReadyWithRepositoryKeepsAFalseReadysReason(t *testing.T) {
 func TestReadyWithRepositoryDropsAStaleCondition(t *testing.T) {
 	t.Parallel()
 
-	cluster := &v1.ElasticsearchCluster{}
+	cluster := &providersv1.ElasticsearchCluster{}
 	meta.SetStatusCondition(&cluster.Status.Conditions, repositoryFailure(cluster))
 
 	readyWithRepository(cluster, metav1.Condition{}, nil)
 
 	assert.Nil(t, meta.FindStatusCondition(
-		cluster.Status.Conditions, v1.ConditionSnapshotRepositoryReady,
+		cluster.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,
 	))
 }

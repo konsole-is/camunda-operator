@@ -1,3 +1,4 @@
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import {
   DESCRIPTION_ANNOTATION,
   LAST_APPLIED_ANNOTATION,
@@ -128,7 +129,7 @@ export function createChange(
     intent: `Create the preset ${name}`,
     apply: [
       {
-        apiVersion: "core.camunda.io/v1",
+        apiVersion: apiVersionOf(KindMap[kind]),
         kind,
         metadata: {
           name,

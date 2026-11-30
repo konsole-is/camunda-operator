@@ -64,7 +64,7 @@ kubectl create namespace my-cluster-ns
 Apply an `ElasticsearchCluster`. The operator creates an ECK `Elasticsearch` resource, a user for Camunda, and a [SearchConfig](crds/searchconfig.md) with the connection details. The field `searchConfig` sets the name of that `SearchConfig`, here `my-storage-config`.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es

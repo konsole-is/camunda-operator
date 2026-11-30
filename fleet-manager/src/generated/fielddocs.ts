@@ -3241,350 +3241,6 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       }
     },
-    "ElasticsearchCluster": {
-      "spec": {
-        "description": "spec defines the desired state of ElasticsearchCluster",
-        "anchor": "#elasticsearchcluster"
-      },
-      "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.monitoring": {
-        "description": "Monitoring configures the Prometheus scraping integration.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.monitoring.exporter": {
-        "description": "Exporter tunes the exporter Deployment.",
-        "anchor": "#monitoringspec"
-      },
-      "spec.monitoring.exporter.image": {
-        "description": "Image overrides the exporter image. Defaults to the pinned\nquay.io/prometheuscommunity/elasticsearch-exporter release of the\noperator.",
-        "anchor": "#exporterspec"
-      },
-      "spec.monitoring.exporter.resources": {
-        "description": "Resources are the CPU and memory of the exporter container.",
-        "anchor": "#exporterspec"
-      },
-      "spec.monitoring.serviceMonitor": {
-        "description": "ServiceMonitor configures the exporter and the Prometheus\nServiceMonitor.",
-        "anchor": "#monitoringspec"
-      },
-      "spec.monitoring.serviceMonitor.annotations": {
-        "description": "Annotations are extra annotations applied to the ServiceMonitor.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.monitoring.serviceMonitor.labels": {
-        "description": "Labels are extra labels applied to the ServiceMonitor.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.persistentVolumeClaimRetentionPolicy": {
-        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when the ElasticsearchCluster is deleted. Suspension always\nkeeps them.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.persistentVolumeClaimRetentionPolicy.whenDeleted": {
-        "description": "WhenDeleted is what happens to the data volumes when the resource is\ndeleted. Defaults to Delete. Delete removes them with the resource.\nRetain keeps them, and a later resource with the same name attaches\nthem again.",
-        "anchor": "#persistentvolumeclaimretentionpolicy"
-      },
-      "spec.podAnnotations": {
-        "description": "PodAnnotations are extra annotations applied to the Elasticsearch pods.\nThe key camunda.io/service-account-hash belongs to the operator, and a\nvalue for it does not reach the pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.podLabels": {
-        "description": "PodLabels are extra labels applied to the Elasticsearch pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.presetRef": {
-        "description": "PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as\nthe configuration baseline. A field set on the cluster replaces the\nvalue of the preset for that field completely.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. It merges over the preset and under this spec.\nForbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.replicas": {
-        "description": "Replicas is the number of Elasticsearch nodes. Required unless the\nresolved preset provides it.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.resources": {
-        "description": "Resources are the CPU and memory for each Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.scheduling": {
-        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.\nWhen set, it replaces the scheduling block of the preset, with no merge.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.scheduling.nodeAffinity": {
-        "description": "NodeAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.scheduling.podAffinity": {
-        "description": "PodAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.scheduling.tolerations": {
-        "description": "Tolerations for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.searchConfig": {
-        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.secureSettings": {
-        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. The operator adds the credentials of snapshotStorageRef to the\nkeystore itself. Use this field for all other keystore entries.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.secureSettings.entries": {
-        "description": "Entries maps single keys to keystore entries. An empty list loads\nevery key of the Secret under its own name.",
-        "anchor": "#securesettingssource"
-      },
-      "spec.secureSettings.entries.key": {
-        "description": "Key in the Secret.",
-        "anchor": "#securesettingentry"
-      },
-      "spec.secureSettings.entries.path": {
-        "description": "Path is the keystore entry that the key becomes, for example\ns3.client.default.access_key.",
-        "anchor": "#securesettingentry"
-      },
-      "spec.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster.",
-        "anchor": "#securesettingssource"
-      },
-      "spec.serviceAccount": {
-        "description": "ServiceAccount configures the ServiceAccount of the Elasticsearch pods.\nWhen name is unset, the account is <name>-es. The pods need no account\nwhile neither the cluster nor its preset sets this block and the\nsnapshot bucket uses no workload identity. The operator then deletes the\naccount only when the cluster owns it, because the operator created it\nor took it over. An account of that name that you created stays.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.serviceAccount.annotations": {
-        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.serviceAccount.name": {
-        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.snapshotStorageRef": {
-        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster. The class cannot\nchange after the ECK Elasticsearch resource exists. A cluster whose ECK\nresource exists keeps its class and records a\nStorageClassChangeIgnored event. A cluster without an ECK resource\ntakes the new class, also a suspended cluster when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.storageSize": {
-        "description": "StorageSize is the size of the data volume of each node. Required\nunless the resolved preset provides it. It cannot shrink, because an\nElasticsearch data volume cannot become smaller in place. The API\nserver refuses a change of this field in an ElasticsearchCluster to a\nsmaller value. A smaller value is accepted when the field was not set\nbefore, or when a preset lowers the size. A cluster whose volumes are\nalready larger then keeps that size and records a StorageShrinkIgnored\nevent.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.suspend": {
-        "description": "Suspend stops the Elasticsearch cluster and keeps its data volumes.\nDefaults to false. The operator deletes the ECK Elasticsearch resource\nand keeps the volumes. When you set the field back to false, the\noperator creates the resource again, and ECK attaches the volumes\nagain.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "status": {
-        "description": "status defines the observed state of ElasticsearchCluster",
-        "anchor": "#elasticsearchcluster"
-      },
-      "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.observedGeneration": {
-        "description": "ObservedGeneration is the last generation that the operator processed.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.snapshotRepository": {
-        "description": "SnapshotRepository is the snapshot repository that the operator\nregistered in Elasticsearch for this cluster. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.version": {
-        "description": "Version is the effective Elasticsearch version of the cluster, as a\nfull semantic version. It comes from the merged spec, so it is correct\nwhen the release or the cluster gives the version. During\nan upgrade, or when the operator cannot apply the change, the old\nversion can still run. It is empty\nuntil the operator resolves the references of the cluster for the first\ntime.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.volumes": {
-        "description": "Volumes lists the bound data PersistentVolumeClaims of the cluster and\nthe capacity that each one reports, sorted by name.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.volumes.capacity": {
-        "description": "Capacity is the storage capacity that the bound claim reports.",
-        "anchor": "#volumestatus"
-      },
-      "status.volumes.name": {
-        "description": "Name is the name of the PersistentVolumeClaim.",
-        "anchor": "#volumestatus"
-      }
-    },
-    "ElasticsearchClusterPreset": {
-      "spec": {
-        "description": "spec defines the desired state of ElasticsearchClusterPreset",
-        "anchor": "#elasticsearchclusterpreset"
-      },
-      "spec.cluster": {
-        "description": "Cluster is the complete configuration baseline that the clusters that\nreference the preset get. It uses the ElasticsearchCluster spec type. A\npreset must not set the fields that belong to one cluster only:\npresetRef, releaseRef, searchConfig, and suspend. It must\nalso not set the version, which belongs to a CamundaRelease. An explicit\nzero value, such as an empty presetRef or suspend: false, counts as\nunset. Templated YAML often renders unset fields in this way. A preset\ncan set monitoring like any other field. Thus it can enable scraping\nand set the exporter image and resources for every cluster that\nreferences it.",
-        "anchor": "#elasticsearchclusterpresetspec"
-      },
-      "spec.cluster.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.monitoring": {
-        "description": "Monitoring configures the Prometheus scraping integration.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.monitoring.exporter": {
-        "description": "Exporter tunes the exporter Deployment.",
-        "anchor": "#monitoringspec"
-      },
-      "spec.cluster.monitoring.exporter.image": {
-        "description": "Image overrides the exporter image. Defaults to the pinned\nquay.io/prometheuscommunity/elasticsearch-exporter release of the\noperator.",
-        "anchor": "#exporterspec"
-      },
-      "spec.cluster.monitoring.exporter.resources": {
-        "description": "Resources are the CPU and memory of the exporter container.",
-        "anchor": "#exporterspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor": {
-        "description": "ServiceMonitor configures the exporter and the Prometheus\nServiceMonitor.",
-        "anchor": "#monitoringspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor.annotations": {
-        "description": "Annotations are extra annotations applied to the ServiceMonitor.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor.labels": {
-        "description": "Labels are extra labels applied to the ServiceMonitor.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.cluster.persistentVolumeClaimRetentionPolicy": {
-        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when the ElasticsearchCluster is deleted. Suspension always\nkeeps them.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.persistentVolumeClaimRetentionPolicy.whenDeleted": {
-        "description": "WhenDeleted is what happens to the data volumes when the resource is\ndeleted. Defaults to Delete. Delete removes them with the resource.\nRetain keeps them, and a later resource with the same name attaches\nthem again.",
-        "anchor": "#persistentvolumeclaimretentionpolicy"
-      },
-      "spec.cluster.podAnnotations": {
-        "description": "PodAnnotations are extra annotations applied to the Elasticsearch pods.\nThe key camunda.io/service-account-hash belongs to the operator, and a\nvalue for it does not reach the pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.podLabels": {
-        "description": "PodLabels are extra labels applied to the Elasticsearch pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.presetRef": {
-        "description": "PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as\nthe configuration baseline. A field set on the cluster replaces the\nvalue of the preset for that field completely.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. It merges over the preset and under this spec.\nForbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.replicas": {
-        "description": "Replicas is the number of Elasticsearch nodes. Required unless the\nresolved preset provides it.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.resources": {
-        "description": "Resources are the CPU and memory for each Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.scheduling": {
-        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.\nWhen set, it replaces the scheduling block of the preset, with no merge.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.scheduling.nodeAffinity": {
-        "description": "NodeAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.cluster.scheduling.podAffinity": {
-        "description": "PodAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.cluster.scheduling.tolerations": {
-        "description": "Tolerations for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.cluster.searchConfig": {
-        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.secureSettings": {
-        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. The operator adds the credentials of snapshotStorageRef to the\nkeystore itself. Use this field for all other keystore entries.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.secureSettings.entries": {
-        "description": "Entries maps single keys to keystore entries. An empty list loads\nevery key of the Secret under its own name.",
-        "anchor": "#securesettingssource"
-      },
-      "spec.cluster.secureSettings.entries.key": {
-        "description": "Key in the Secret.",
-        "anchor": "#securesettingentry"
-      },
-      "spec.cluster.secureSettings.entries.path": {
-        "description": "Path is the keystore entry that the key becomes, for example\ns3.client.default.access_key.",
-        "anchor": "#securesettingentry"
-      },
-      "spec.cluster.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster.",
-        "anchor": "#securesettingssource"
-      },
-      "spec.cluster.serviceAccount": {
-        "description": "ServiceAccount configures the ServiceAccount of the Elasticsearch pods.\nWhen name is unset, the account is <name>-es. The pods need no account\nwhile neither the cluster nor its preset sets this block and the\nsnapshot bucket uses no workload identity. The operator then deletes the\naccount only when the cluster owns it, because the operator created it\nor took it over. An account of that name that you created stays.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.serviceAccount.annotations": {
-        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.cluster.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.cluster.serviceAccount.name": {
-        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.cluster.snapshotStorageRef": {
-        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster. The class cannot\nchange after the ECK Elasticsearch resource exists. A cluster whose ECK\nresource exists keeps its class and records a\nStorageClassChangeIgnored event. A cluster without an ECK resource\ntakes the new class, also a suspended cluster when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.storageSize": {
-        "description": "StorageSize is the size of the data volume of each node. Required\nunless the resolved preset provides it. It cannot shrink, because an\nElasticsearch data volume cannot become smaller in place. The API\nserver refuses a change of this field in an ElasticsearchCluster to a\nsmaller value. A smaller value is accepted when the field was not set\nbefore, or when a preset lowers the size. A cluster whose volumes are\nalready larger then keeps that size and records a StorageShrinkIgnored\nevent.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.suspend": {
-        "description": "Suspend stops the Elasticsearch cluster and keeps its data volumes.\nDefaults to false. The operator deletes the ECK Elasticsearch resource\nand keeps the volumes. When you set the field back to false, the\noperator creates the resource again, and ECK attaches the volumes\nagain.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      }
-    },
     "LogicalBackupElasticsearch": {
       "spec": {
         "description": "spec identifies the cluster to back up. It is immutable. A backup runs\none time. To try again, create a new resource.",
@@ -6389,6 +6045,352 @@ export const fieldDocs: FieldDocs = {
       "spec.slot": {
         "description": "Slot names the fields of the generated resource that the outputs of\nthe section fill. When it is empty, the outputs are only inputs of\nother registrations.",
         "anchor": "#pluginsectionspec"
+      }
+    }
+  },
+  "providers.camunda.io": {
+    "ElasticsearchCluster": {
+      "spec": {
+        "description": "spec defines the desired state of ElasticsearchCluster",
+        "anchor": "#elasticsearchcluster"
+      },
+      "spec.extraEnv": {
+        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.monitoring": {
+        "description": "Monitoring configures the Prometheus scraping integration.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.monitoring.exporter": {
+        "description": "Exporter tunes the exporter Deployment.",
+        "anchor": "#monitoringspec"
+      },
+      "spec.monitoring.exporter.image": {
+        "description": "Image overrides the exporter image. Defaults to the pinned\nquay.io/prometheuscommunity/elasticsearch-exporter release of the\noperator.",
+        "anchor": "#exporterspec"
+      },
+      "spec.monitoring.exporter.resources": {
+        "description": "Resources are the CPU and memory of the exporter container.",
+        "anchor": "#exporterspec"
+      },
+      "spec.monitoring.serviceMonitor": {
+        "description": "ServiceMonitor configures the exporter and the Prometheus\nServiceMonitor.",
+        "anchor": "#monitoringspec"
+      },
+      "spec.monitoring.serviceMonitor.annotations": {
+        "description": "Annotations are extra annotations applied to the ServiceMonitor.",
+        "anchor": "#servicemonitorspec"
+      },
+      "spec.monitoring.serviceMonitor.enabled": {
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "anchor": "#servicemonitorspec"
+      },
+      "spec.monitoring.serviceMonitor.labels": {
+        "description": "Labels are extra labels applied to the ServiceMonitor.",
+        "anchor": "#servicemonitorspec"
+      },
+      "spec.persistentVolumeClaimRetentionPolicy": {
+        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when the ElasticsearchCluster is deleted. Suspension always\nkeeps them.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.persistentVolumeClaimRetentionPolicy.whenDeleted": {
+        "description": "WhenDeleted is what happens to the data volumes when the resource is\ndeleted. Defaults to Delete. Delete removes them with the resource.\nRetain keeps them, and a later resource with the same name attaches\nthem again.",
+        "anchor": "#persistentvolumeclaimretentionpolicy"
+      },
+      "spec.podAnnotations": {
+        "description": "PodAnnotations are extra annotations applied to the Elasticsearch pods.\nThe key camunda.io/service-account-hash belongs to the operator, and a\nvalue for it does not reach the pods.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.podLabels": {
+        "description": "PodLabels are extra labels applied to the Elasticsearch pods.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.presetRef": {
+        "description": "PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as\nthe configuration baseline. A field set on the cluster replaces the\nvalue of the preset for that field completely.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.releaseRef": {
+        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. It merges over the preset and under this spec.\nForbidden in a preset.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.replicas": {
+        "description": "Replicas is the number of Elasticsearch nodes. Required unless the\nresolved preset provides it.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.resources": {
+        "description": "Resources are the CPU and memory for each Elasticsearch node.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.\nWhen set, it replaces the scheduling block of the preset, with no merge.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.searchConfig": {
+        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.secureSettings": {
+        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. The operator adds the credentials of snapshotStorageRef to the\nkeystore itself. Use this field for all other keystore entries.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.secureSettings.entries": {
+        "description": "Entries maps single keys to keystore entries. An empty list loads\nevery key of the Secret under its own name.",
+        "anchor": "#securesettingssource"
+      },
+      "spec.secureSettings.entries.key": {
+        "description": "Key in the Secret.",
+        "anchor": "#securesettingentry"
+      },
+      "spec.secureSettings.entries.path": {
+        "description": "Path is the keystore entry that the key becomes, for example\ns3.client.default.access_key.",
+        "anchor": "#securesettingentry"
+      },
+      "spec.secureSettings.secretName": {
+        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster.",
+        "anchor": "#securesettingssource"
+      },
+      "spec.serviceAccount": {
+        "description": "ServiceAccount configures the ServiceAccount of the Elasticsearch pods.\nWhen name is unset, the account is <name>-es. The pods need no account\nwhile neither the cluster nor its preset sets this block and the\nsnapshot bucket uses no workload identity. The operator then deletes the\naccount only when the cluster owns it, because the operator created it\nor took it over. An account of that name that you created stays.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.serviceAccount.annotations": {
+        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.serviceAccount.create": {
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.serviceAccount.name": {
+        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.snapshotStorageRef": {
+        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.storageClassName": {
+        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster. The class cannot\nchange after the ECK Elasticsearch resource exists. A cluster whose ECK\nresource exists keeps its class and records a\nStorageClassChangeIgnored event. A cluster without an ECK resource\ntakes the new class, also a suspended cluster when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.storageSize": {
+        "description": "StorageSize is the size of the data volume of each node. Required\nunless the resolved preset provides it. It cannot shrink, because an\nElasticsearch data volume cannot become smaller in place. The API\nserver refuses a change of this field in an ElasticsearchCluster to a\nsmaller value. A smaller value is accepted when the field was not set\nbefore, or when a preset lowers the size. A cluster whose volumes are\nalready larger then keeps that size and records a StorageShrinkIgnored\nevent.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.suspend": {
+        "description": "Suspend stops the Elasticsearch cluster and keeps its data volumes.\nDefaults to false. The operator deletes the ECK Elasticsearch resource\nand keeps the volumes. When you set the field back to false, the\noperator creates the resource again, and ECK attaches the volumes\nagain.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.version": {
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "status": {
+        "description": "status defines the observed state of ElasticsearchCluster",
+        "anchor": "#elasticsearchcluster"
+      },
+      "status.conditions": {
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
+        "anchor": "#elasticsearchclusterstatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the operator processed.",
+        "anchor": "#elasticsearchclusterstatus"
+      },
+      "status.snapshotRepository": {
+        "description": "SnapshotRepository is the snapshot repository that the operator\nregistered in Elasticsearch for this cluster. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
+        "anchor": "#elasticsearchclusterstatus"
+      },
+      "status.version": {
+        "description": "Version is the effective Elasticsearch version of the cluster, as a\nfull semantic version. It comes from the merged spec, so it is correct\nwhen the release or the cluster gives the version. During\nan upgrade, or when the operator cannot apply the change, the old\nversion can still run. It is empty\nuntil the operator resolves the references of the cluster for the first\ntime.",
+        "anchor": "#elasticsearchclusterstatus"
+      },
+      "status.volumes": {
+        "description": "Volumes lists the bound data PersistentVolumeClaims of the cluster and\nthe capacity that each one reports, sorted by name.",
+        "anchor": "#elasticsearchclusterstatus"
+      },
+      "status.volumes.capacity": {
+        "description": "Capacity is the storage capacity that the bound claim reports.",
+        "anchor": "#volumestatus"
+      },
+      "status.volumes.name": {
+        "description": "Name is the name of the PersistentVolumeClaim.",
+        "anchor": "#volumestatus"
+      }
+    },
+    "ElasticsearchClusterPreset": {
+      "spec": {
+        "description": "spec defines the desired state of ElasticsearchClusterPreset",
+        "anchor": "#elasticsearchclusterpreset"
+      },
+      "spec.cluster": {
+        "description": "Cluster is the complete configuration baseline that the clusters that\nreference the preset get. It uses the ElasticsearchCluster spec type. A\npreset must not set the fields that belong to one cluster only:\npresetRef, releaseRef, searchConfig, and suspend. It must\nalso not set the version, which belongs to a CamundaRelease. An explicit\nzero value, such as an empty presetRef or suspend: false, counts as\nunset. Templated YAML often renders unset fields in this way. A preset\ncan set monitoring like any other field. Thus it can enable scraping\nand set the exporter image and resources for every cluster that\nreferences it.",
+        "anchor": "#elasticsearchclusterpresetspec"
+      },
+      "spec.cluster.extraEnv": {
+        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.monitoring": {
+        "description": "Monitoring configures the Prometheus scraping integration.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.monitoring.exporter": {
+        "description": "Exporter tunes the exporter Deployment.",
+        "anchor": "#monitoringspec"
+      },
+      "spec.cluster.monitoring.exporter.image": {
+        "description": "Image overrides the exporter image. Defaults to the pinned\nquay.io/prometheuscommunity/elasticsearch-exporter release of the\noperator.",
+        "anchor": "#exporterspec"
+      },
+      "spec.cluster.monitoring.exporter.resources": {
+        "description": "Resources are the CPU and memory of the exporter container.",
+        "anchor": "#exporterspec"
+      },
+      "spec.cluster.monitoring.serviceMonitor": {
+        "description": "ServiceMonitor configures the exporter and the Prometheus\nServiceMonitor.",
+        "anchor": "#monitoringspec"
+      },
+      "spec.cluster.monitoring.serviceMonitor.annotations": {
+        "description": "Annotations are extra annotations applied to the ServiceMonitor.",
+        "anchor": "#servicemonitorspec"
+      },
+      "spec.cluster.monitoring.serviceMonitor.enabled": {
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "anchor": "#servicemonitorspec"
+      },
+      "spec.cluster.monitoring.serviceMonitor.labels": {
+        "description": "Labels are extra labels applied to the ServiceMonitor.",
+        "anchor": "#servicemonitorspec"
+      },
+      "spec.cluster.persistentVolumeClaimRetentionPolicy": {
+        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when the ElasticsearchCluster is deleted. Suspension always\nkeeps them.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.persistentVolumeClaimRetentionPolicy.whenDeleted": {
+        "description": "WhenDeleted is what happens to the data volumes when the resource is\ndeleted. Defaults to Delete. Delete removes them with the resource.\nRetain keeps them, and a later resource with the same name attaches\nthem again.",
+        "anchor": "#persistentvolumeclaimretentionpolicy"
+      },
+      "spec.cluster.podAnnotations": {
+        "description": "PodAnnotations are extra annotations applied to the Elasticsearch pods.\nThe key camunda.io/service-account-hash belongs to the operator, and a\nvalue for it does not reach the pods.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.podLabels": {
+        "description": "PodLabels are extra labels applied to the Elasticsearch pods.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.presetRef": {
+        "description": "PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as\nthe configuration baseline. A field set on the cluster replaces the\nvalue of the preset for that field completely.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.releaseRef": {
+        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. It merges over the preset and under this spec.\nForbidden in a preset.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.replicas": {
+        "description": "Replicas is the number of Elasticsearch nodes. Required unless the\nresolved preset provides it.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.resources": {
+        "description": "Resources are the CPU and memory for each Elasticsearch node.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.\nWhen set, it replaces the scheduling block of the preset, with no merge.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.searchConfig": {
+        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.secureSettings": {
+        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. The operator adds the credentials of snapshotStorageRef to the\nkeystore itself. Use this field for all other keystore entries.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.secureSettings.entries": {
+        "description": "Entries maps single keys to keystore entries. An empty list loads\nevery key of the Secret under its own name.",
+        "anchor": "#securesettingssource"
+      },
+      "spec.cluster.secureSettings.entries.key": {
+        "description": "Key in the Secret.",
+        "anchor": "#securesettingentry"
+      },
+      "spec.cluster.secureSettings.entries.path": {
+        "description": "Path is the keystore entry that the key becomes, for example\ns3.client.default.access_key.",
+        "anchor": "#securesettingentry"
+      },
+      "spec.cluster.secureSettings.secretName": {
+        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster.",
+        "anchor": "#securesettingssource"
+      },
+      "spec.cluster.serviceAccount": {
+        "description": "ServiceAccount configures the ServiceAccount of the Elasticsearch pods.\nWhen name is unset, the account is <name>-es. The pods need no account\nwhile neither the cluster nor its preset sets this block and the\nsnapshot bucket uses no workload identity. The operator then deletes the\naccount only when the cluster owns it, because the operator created it\nor took it over. An account of that name that you created stays.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.serviceAccount.annotations": {
+        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.cluster.serviceAccount.create": {
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.cluster.serviceAccount.name": {
+        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.cluster.snapshotStorageRef": {
+        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.storageClassName": {
+        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster. The class cannot\nchange after the ECK Elasticsearch resource exists. A cluster whose ECK\nresource exists keeps its class and records a\nStorageClassChangeIgnored event. A cluster without an ECK resource\ntakes the new class, also a suspended cluster when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.storageSize": {
+        "description": "StorageSize is the size of the data volume of each node. Required\nunless the resolved preset provides it. It cannot shrink, because an\nElasticsearch data volume cannot become smaller in place. The API\nserver refuses a change of this field in an ElasticsearchCluster to a\nsmaller value. A smaller value is accepted when the field was not set\nbefore, or when a preset lowers the size. A cluster whose volumes are\nalready larger then keeps that size and records a StorageShrinkIgnored\nevent.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.suspend": {
+        "description": "Suspend stops the Elasticsearch cluster and keeps its data volumes.\nDefaults to false. The operator deletes the ECK Elasticsearch resource\nand keeps the volumes. When you set the field back to false, the\noperator creates the resource again, and ECK attaches the volumes\nagain.",
+        "anchor": "#elasticsearchclusterspec"
+      },
+      "spec.cluster.version": {
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "anchor": "#elasticsearchclusterspec"
       }
     }
   }

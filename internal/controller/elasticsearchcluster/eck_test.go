@@ -32,6 +32,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -50,13 +51,14 @@ func TestReconcileWithoutECKReportsECKNotInstalled(t *testing.T) {
 	s := runtime.NewScheme()
 	require.NoError(t, scheme.AddToScheme(s))
 	require.NoError(t, v1.AddToScheme(s))
+	require.NoError(t, providersv1.AddToScheme(s))
 
-	cluster := &v1.ElasticsearchCluster{
+	cluster := &providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", Generation: 3},
-		Spec:       v1.ElasticsearchClusterSpec{SearchConfig: "storage"},
+		Spec:       providersv1.ElasticsearchClusterSpec{SearchConfig: "storage"},
 	}
 	c := fake.NewClientBuilder().WithScheme(s).WithObjects(cluster).
-		WithStatusSubresource(&v1.ElasticsearchCluster{}).Build()
+		WithStatusSubresource(&providersv1.ElasticsearchCluster{}).Build()
 	r := &ElasticsearchClusterReconciler{
 		Client:          c,
 		APIReader:       c,
@@ -71,12 +73,12 @@ func TestReconcileWithoutECKReportsECKNotInstalled(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result, "nothing changes without a restart, so no timer")
 
-	var got v1.ElasticsearchCluster
+	var got providersv1.ElasticsearchCluster
 	require.NoError(t, c.Get(t.Context(), key, &got))
 	ready := meta.FindStatusCondition(got.Status.Conditions, v1.ConditionReady)
 	require.NotNil(t, ready)
 	assert.Equal(t, metav1.ConditionFalse, ready.Status)
-	assert.Equal(t, v1.ReasonECKNotInstalled, ready.Reason)
+	assert.Equal(t, providersv1.ReasonECKNotInstalled, ready.Reason)
 	assert.Contains(t, ready.Message, "restart the operator")
 	assert.Equal(t, int64(3), got.Status.ObservedGeneration)
 

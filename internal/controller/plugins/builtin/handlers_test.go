@@ -28,6 +28,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/elasticsearch"
@@ -144,7 +145,7 @@ func TestElasticsearchOrphanReadsTheClusterWithoutTheCache(t *testing.T) {
 	stored.UID = "request-uid"
 	stored.Spec.DeletionPolicy = pluginsv1alpha1.DeletionPolicyOrphan
 	stored.Finalizers = []string{pluginsv1alpha1.FinalizerCleanup}
-	cluster := &v1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{
+	cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{
 		Name: "orders-es", Namespace: stored.Namespace,
 		OwnerReferences: []metav1.OwnerReference{{
 			APIVersion: pluginsv1alpha1.GroupVersion.String(), Kind: "PluginRequest",
@@ -165,7 +166,7 @@ func TestElasticsearchOrphanReadsTheClusterWithoutTheCache(t *testing.T) {
 	_, err := r.finalize(t.Context(), rec, request, elasticsearch.Handler{})
 	require.NoError(t, err)
 
-	var got v1.ElasticsearchCluster
+	var got providersv1.ElasticsearchCluster
 	require.NoError(t, apiServer.Get(t.Context(), client.ObjectKeyFromObject(cluster), &got))
 	assert.Empty(t, got.OwnerReferences)
 }

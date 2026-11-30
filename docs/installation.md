@@ -171,7 +171,7 @@ helm upgrade camunda-operator \
 
 Without `--set` or `-f`, Helm keeps the values of the last release. If you pass a value, Helm uses the chart defaults for all the values you do not pass. In that case, pass every value of the install again. Do not use `--reuse-values`, because it keeps the image tags of the old chart.
 
-The CRDs carry the annotation `helm.sh/resource-policy: keep`. Helm updates them in place and never deletes them.
+With the default `crd.keep: true`, the CRDs carry the annotation `helm.sh/resource-policy: keep`. Helm updates them in place and never deletes them. With `crd.keep: false`, Helm deletes a CRD that the new chart no longer has, and Kubernetes deletes every resource of that CRD.
 
 To upgrade a manifest install, apply the `install.yaml` of the new release with `--server-side`, as in [Install without Helm](#install-without-helm). Make the same mirror edits again before you apply.
 
@@ -238,10 +238,10 @@ Delete the CRDs by name. The CRD manifests carry no labels, so a label selector 
 kubectl delete -f https://github.com/konsole-is/camunda-operator/releases/download/v<version>/crds.yaml
 ```
 
-Without the release file, delete every CRD in the `core.camunda.io` group:
+Without the release file, delete every CRD of the operator. They are in the groups `core.camunda.io`, `providers.camunda.io`, `plugins.camunda.io`, and `fleet.camunda.io`:
 
 ```bash
-crds=$(kubectl get crd -o name | grep '\.core\.camunda\.io$')
+crds=$(kubectl get crd -o name | grep -E '\.(core|providers|plugins|fleet)\.camunda\.io$')
 if [ -n "$crds" ]; then kubectl delete $crds; fi
 ```
 

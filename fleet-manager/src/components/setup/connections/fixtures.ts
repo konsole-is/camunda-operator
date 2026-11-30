@@ -111,7 +111,7 @@ export function connectionFixtures(): ConnectionSources {
         name: "orders-es",
         ownerReferences: [
           {
-            apiVersion: CORE,
+            apiVersion: "providers.camunda.io/v1",
             kind: "ElasticsearchCluster",
             name: "orders-es",
             uid: "0b6f",

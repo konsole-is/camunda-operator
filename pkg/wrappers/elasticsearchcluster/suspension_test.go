@@ -24,7 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 )
 
 func TestDefaultSuspendMutationHandlerSetsSuspend(t *testing.T) {
@@ -38,7 +38,7 @@ func TestDefaultSuspendMutationHandlerSetsSuspend(t *testing.T) {
 	obj, err := res.Preview()
 	require.NoError(t, err)
 
-	assert.True(t, obj.(*apiv1.ElasticsearchCluster).Spec.Suspend)
+	assert.True(t, obj.(*providersv1.ElasticsearchCluster).Spec.Suspend)
 }
 
 func TestDefaultSuspensionStatusHandler(t *testing.T) {
@@ -52,7 +52,7 @@ func TestDefaultSuspensionStatusHandler(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		cluster *apiv1.ElasticsearchCluster
+		cluster *providersv1.ElasticsearchCluster
 		want    concepts.SuspensionStatus
 	}{
 		{

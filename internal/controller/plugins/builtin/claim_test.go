@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -48,9 +49,9 @@ var _ = Describe("Claims on the built-in storage", func() {
 		claim := createStorageClaim(namespace, pluginstartup.RegistrationElasticsearch, `{"preset":"small"}`)
 		name := claim.Name + pluginstartup.BackingSuffixElasticsearch
 
-		eventuallyExists(&v1.ElasticsearchCluster{}, namespace, name)
+		eventuallyExists(&providersv1.ElasticsearchCluster{}, namespace, name)
 		createContract(searchConfigIn(namespace, name))
-		setReadyIn(&v1.ElasticsearchCluster{}, namespace, name)
+		setReadyIn(&providersv1.ElasticsearchCluster{}, namespace, name)
 
 		expectClaimStorage(claim, &v1.ClusterStorage{Search: name})
 	})

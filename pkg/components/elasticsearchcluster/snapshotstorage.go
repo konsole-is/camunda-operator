@@ -32,6 +32,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -160,7 +161,7 @@ var azureEndpointSuffixSetting = "azure.client." + esadmin.DefaultClientName + "
 // the settings of the repository. The component is gated on the bucket
 // needing entries at all; when it needs none the Secret is deleted.
 func KeystoreComponent(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	storage *SnapshotStorage,
 ) (*component.Component, error) {
 	keystoreSecret, err := secret.NewBuilder(&corev1.Secret{
@@ -178,7 +179,7 @@ func KeystoreComponent(
 
 	return component.NewComponentBuilder().
 		WithName("keystore").
-		WithConditionType(v1.ConditionKeystoreReady).
+		WithConditionType(providersv1.ConditionKeystoreReady).
 		WithResource(
 			keystoreSecret, component.GatedBy(feature.NewBooleanGate(storage.keystore())), component.DeleteOnlyIfOwned(),
 		).
@@ -187,7 +188,7 @@ func KeystoreComponent(
 
 // KeystoreSecretName returns the name of the Secret that carries the bucket
 // credentials into the keystore of every node.
-func KeystoreSecretName(cluster *v1.ElasticsearchCluster) string {
+func KeystoreSecretName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Name + keystoreSecretSuffix
 }
 
@@ -535,7 +536,7 @@ func (s *SnapshotStorage) keystore() bool {
 // A bucket that does not resolve yields the zero value, which esadmin
 // rejects before it reaches Elasticsearch.
 func RepositoryConfig(
-	cluster *v1.ElasticsearchCluster,
+	cluster *providersv1.ElasticsearchCluster,
 	storage *SnapshotStorage,
 ) esadmin.RepositoryConfig {
 	return RepositoryConfigAt(

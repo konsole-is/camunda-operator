@@ -119,7 +119,7 @@ export function releaseFixtures(): ReleasesData {
     ],
     elasticsearchClusters: [
       {
-        apiVersion: "core.camunda.io/v1",
+        apiVersion: "providers.camunda.io/v1",
         kind: "ElasticsearchCluster",
         metadata: { namespace: "team-orders", name: "orders-search" },
         spec: { releaseRef: "camunda-8-9-0" },

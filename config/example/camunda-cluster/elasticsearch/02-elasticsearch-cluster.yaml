@@ -6,7 +6,7 @@
 # This inventory sets every field inline, with no presetRef. It is the one
 # example of the explicit shape. The other three inventories inherit their
 # sizing from config/example/presets instead.
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
 metadata:
   name: my-cluster-es

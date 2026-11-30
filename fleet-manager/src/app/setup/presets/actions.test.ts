@@ -4,6 +4,8 @@ import { createChange, presetDraftOf } from "@/components/setup/presets/draft";
 import { presetFixtures } from "@/components/setup/presets/fixtures";
 import { PRESET_SOURCE_KINDS } from "@/components/setup/presets/source-kinds";
 import type { PresetSources } from "@/components/setup/presets/sources";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
+import type { PresetKind } from "@/lib/usage";
 import type { Change, WriteResult } from "@/lib/write/types";
 import { fakeWriter } from "../../../../test/fakes/writer";
 import { applyPresetChange, previewPresetChange } from "./actions";
@@ -39,12 +41,12 @@ beforeEach(() => {
 
 // remove deletes the presets of each [kind, name], with a precondition
 // and a UID for each.
-function remove(...presets: [string, string][]): Change {
+function remove(...presets: [PresetKind, string][]): Change {
   return {
     intent: "Delete presets",
     apply: [],
     delete: presets.map(([kind, name]) => ({
-      apiVersion: "core.camunda.io/v1",
+      apiVersion: apiVersionOf(KindMap[kind]),
       kind,
       name,
     })),

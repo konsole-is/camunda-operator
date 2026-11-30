@@ -201,17 +201,27 @@ describe("nameErrors", () => {
 
 describe("createChange", () => {
   it.each([
-    ["CamundaClusterPreset", "cluster", { zeebe: { replicas: 1 } }],
-    ["ElasticsearchClusterPreset", "cluster", { replicas: 1 }],
-    ["DatabaseServerPreset", "server", { instances: 1 }],
+    [
+      "CamundaClusterPreset",
+      "core.camunda.io/v1",
+      "cluster",
+      { zeebe: { replicas: 1 } },
+    ],
+    [
+      "ElasticsearchClusterPreset",
+      "providers.camunda.io/v1",
+      "cluster",
+      { replicas: 1 },
+    ],
+    ["DatabaseServerPreset", "core.camunda.io/v1", "server", { instances: 1 }],
   ] as const)(
-    "creates a %s with its body under spec.%s",
-    (kind, field, body) => {
+    "creates a %s in %s with its body under spec.%s",
+    (kind, apiVersion, field, body) => {
       expect(createChange(kind, "lab", { body, description: "" })).toEqual({
         intent: "Create the preset lab",
         apply: [
           {
-            apiVersion: "core.camunda.io/v1",
+            apiVersion,
             kind,
             metadata: { name: "lab" },
             spec: { [field]: body },

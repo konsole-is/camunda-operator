@@ -34,14 +34,15 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
 
-// AddToScheme registers in s every kind of the core, plugins, and fleet groups
-// of this operator, and the other kinds that the manager reads, watches, or
+// AddToScheme registers in s every kind of the core, providers, plugins, and
+// fleet groups of this operator, and the other kinds that the manager reads, watches, or
 // applies: the built-in Kubernetes kinds and the kinds of ECK, the Prometheus
 // Operator, the Keycloak Operator, CloudNativePG, and the Barman Cloud plugin.
 func AddToScheme(s *runtime.Scheme) error {
@@ -50,6 +51,7 @@ func AddToScheme(s *runtime.Scheme) error {
 		v1.AddToScheme,
 		pluginsv1alpha1.AddToScheme,
 		fleetv1alpha1.AddToScheme,
+		providersv1.AddToScheme,
 		esv1.AddToScheme,
 		monitoringv1.AddToScheme,
 		keycloak.AddToScheme,

@@ -1,7 +1,7 @@
 # This rule is not used by the project camunda-operator itself.
 # It is provided to allow the cluster admin to help manage permissions for users.
 #
-# Grants full permissions ('*') over core.camunda.io.
+# Grants full permissions ('*') over providers.camunda.io.
 # This role is intended for users authorized to modify roles and bindings within the cluster,
 # enabling them to delegate specific permissions to other users or groups as needed.
 
@@ -11,16 +11,16 @@ metadata:
   labels:
     app.kubernetes.io/name: camunda-operator
     app.kubernetes.io/managed-by: kustomize
-  name: elasticsearchcluster-admin-role
+  name: providers-elasticsearchcluster-admin-role
 rules:
 - apiGroups:
-  - core.camunda.io
+  - providers.camunda.io
   resources:
   - elasticsearchclusters
   verbs:
   - '*'
 - apiGroups:
-  - core.camunda.io
+  - providers.camunda.io
   resources:
   - elasticsearchclusters/status
   verbs:

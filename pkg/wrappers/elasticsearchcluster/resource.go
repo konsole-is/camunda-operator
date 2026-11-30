@@ -1,7 +1,7 @@
 package elasticsearchcluster
 
 import (
-	apiv1 "github.com/konsole-is/camunda-operator/api/v1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/sourcehawk/operator-component-framework/pkg/generic"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -22,11 +22,11 @@ import (
 //   - concepts.Previewable: for cluster-free rendering of the desired state.
 //   - concepts.MutationInspector: for introspecting registered and firing mutations.
 type Resource struct {
-	base *generic.WorkloadResource[*apiv1.ElasticsearchCluster, *Mutator]
+	base *generic.WorkloadResource[*providersv1.ElasticsearchCluster, *Mutator]
 }
 
 // Identity returns a unique identifier for the ElasticsearchCluster in the format
-// "core.camunda.io/v1/ElasticsearchCluster/<namespace>/<name>".
+// "providers.camunda.io/v1/ElasticsearchCluster/<namespace>/<name>".
 func (r *Resource) Identity() string {
 	return r.base.Identity()
 }

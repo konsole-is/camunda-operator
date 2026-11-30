@@ -9,7 +9,7 @@ A preset creates nothing and reports no status. An `ElasticsearchCluster` uses i
 The smallest preset sets a node count and a volume size:
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset
 metadata:
   name: standard
@@ -44,7 +44,7 @@ To remove a list or a map that the preset sets, set the value that you want on t
 A preset can set `snapshotStorageRef`, `serviceAccount`, `secureSettings`, and `monitoring`. So one preset can put every cluster that references it on one snapshot bucket. Each cluster writes its snapshots under its own path in that bucket. The preset can also give each cluster its `<name>-es` ServiceAccount and turn on metrics scraping.
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset
 metadata:
   name: standard
@@ -91,7 +91,7 @@ The [API reference](api-reference.md#elasticsearchclusterpreset) lists every fie
 ## A production-shaped example
 
 ```yaml
-apiVersion: core.camunda.io/v1
+apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset
 metadata:
   name: large

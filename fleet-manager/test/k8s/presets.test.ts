@@ -19,25 +19,27 @@ const writer = directWriter(kc);
 // own: the dry run of the review is the check against the CRD.
 describe.each([
   {
+    apiVersion: "providers.camunda.io/v1",
     kind: "ElasticsearchClusterPreset",
     body: "cluster",
     spec: { cluster: { replicas: 3, storageSize: "64Gi" } },
     typo: { replicas: 3, storageSize: "64Gi", storgeClassName: "fast" },
   },
   {
+    apiVersion: "core.camunda.io/v1",
     kind: "DatabaseServerPreset",
     body: "server",
     spec: { server: { instances: 1, storageSize: "10Gi" } },
     typo: { instances: 1, storageSize: "10Gi", walStorageSzie: "5Gi" },
   },
-])("an update of a $kind", ({ kind, body, spec, typo }) => {
+])("an update of a $kind", ({ apiVersion, kind, body, spec, typo }) => {
   const name = `typo-${randomUUID().slice(0, 8)}`;
-  const ref = { apiVersion: "core.camunda.io/v1", kind, name };
+  const ref = { apiVersion, kind, name };
   let live: PresetObject;
 
   beforeAll(async () => {
     await api.create({
-      apiVersion: "core.camunda.io/v1",
+      apiVersion,
       kind,
       metadata: { name },
       spec,

@@ -284,8 +284,8 @@ func writeCRDs(t *testing.T, dir, claim, elasticsearch, server, skip string) {
 	t.Helper()
 	files := map[string]string{
 		claimCRDFile: crd("fleet.camunda.io", "CamundaClusterClaim", "camundaclusterclaims", "v1alpha1", claim),
-		"core.camunda.io_elasticsearchclusterpresets.yaml": crd(
-			"core.camunda.io",
+		"providers.camunda.io_elasticsearchclusterpresets.yaml": crd(
+			"providers.camunda.io",
 			"ElasticsearchClusterPreset",
 			"elasticsearchclusterpresets",
 			"v1",
@@ -347,7 +347,7 @@ func TestBuildSchemasRefuses(t *testing.T) {
 			claim:         validClaim,
 			elasticsearch: `{type: object}`,
 			server:        validServer,
-			wantErr:       "core.camunda.io_elasticsearchclusterpresets.yaml: the CRD has no field spec.cluster",
+			wantErr:       "providers.camunda.io_elasticsearchclusterpresets.yaml: the CRD has no field spec.cluster",
 		},
 		{
 			name:          "a database server preset without spec.server",

@@ -141,7 +141,7 @@ function withElasticsearch(listed: string[]) {
   sources.elasticsearchPresets = ["es-small", "es-large"].map(
     (name) =>
       ({
-        apiVersion: "core.camunda.io/v1",
+        apiVersion: "providers.camunda.io/v1",
         kind: "ElasticsearchClusterPreset",
         metadata: { name },
         spec: { cluster: {} },

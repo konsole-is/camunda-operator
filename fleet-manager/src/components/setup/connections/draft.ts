@@ -2,6 +2,7 @@ import type { CamundaManagementCluster } from "@/generated/crds/camundamanagemen
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
@@ -15,8 +16,6 @@ import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 import type { ContractObject } from "./facts";
-
-const API_VERSION = "core.camunda.io/v1";
 
 /** ContractDraft is the spec of one contract as the admin edits it. Its fields can be empty or incomplete. */
 export type ContractDraft = { spec: ContractObject["spec"] };
@@ -232,7 +231,7 @@ export function updateChange(
     ),
   );
   const object: KubeObject = {
-    apiVersion: API_VERSION,
+    apiVersion: apiVersionOf(KindMap[live.kind]),
     kind: live.kind,
     metadata: {
       name,
@@ -423,7 +422,7 @@ export function createChange(
     intent: `Create the ${kindWords(kind)} contract ${name}`,
     apply: [
       {
-        apiVersion: API_VERSION,
+        apiVersion: apiVersionOf(KindMap[kind]),
         kind,
         metadata: {
           name,
@@ -439,7 +438,13 @@ export function createChange(
 /** deleteChange deletes live when it still has its resourceVersion and its UID. */
 export function deleteChange(live: ContractObject): Change {
   return deleteChangeOf(
-    [{ apiVersion: API_VERSION, kind: live.kind, metadata: live.metadata }],
+    [
+      {
+        apiVersion: apiVersionOf(KindMap[live.kind]),
+        kind: live.kind,
+        metadata: live.metadata,
+      },
+    ],
     `Delete the ${kindWords(live.kind)} contract ${live.metadata.name ?? ""}`,
   );
 }

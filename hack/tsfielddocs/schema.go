@@ -64,7 +64,7 @@ var schemaRoots = []struct {
 	{name: "optimize", crd: claimCRDFile, names: []string{"spec", "attachments", "optimize"}},
 	{
 		name:  "elasticsearch",
-		crd:   "core.camunda.io_elasticsearchclusterpresets.yaml",
+		crd:   "providers.camunda.io_elasticsearchclusterpresets.yaml",
 		names: []string{"spec", "cluster"},
 	},
 	{
