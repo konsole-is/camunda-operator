@@ -57,6 +57,13 @@ const SEARCH_ENGINE: Record<SearchConfig["spec"]["engine"], string> = {
   elasticsearch: "Elasticsearch",
 };
 
+/** searchEngineLabel returns the name of the search engine engine as a user reads it, or engine for an engine it does not know. */
+export function searchEngineLabel(engine: string): string {
+  return Object.hasOwn(SEARCH_ENGINE, engine)
+    ? SEARCH_ENGINE[engine as SearchConfig["spec"]["engine"]]
+    : engine;
+}
+
 const ENGINE: Record<DatabaseServerConfig["spec"]["engine"], string> = {
   postgres: "PostgreSQL",
 };
@@ -146,7 +153,7 @@ function keyValues(contract: ContractObject): string[] {
     }
     case "SearchConfig": {
       const { spec } = contract;
-      return [SEARCH_ENGINE[spec.engine] ?? spec.engine, spec.endpoint];
+      return [searchEngineLabel(spec.engine), spec.endpoint];
     }
     case "DatabaseServerConfig":
       return [`${contract.spec.host}:${contract.spec.port}`];
@@ -223,7 +230,7 @@ function objectStorageFacts(spec: ObjectStorageConfig["spec"]): Fact[] {
 
 function searchFacts(spec: SearchConfig["spec"]): Fact[] {
   return compact([
-    value("Engine", SEARCH_ENGINE[spec.engine] ?? spec.engine),
+    value("Engine", searchEngineLabel(spec.engine)),
     value("Endpoint", spec.endpoint),
     spec.nodeCount !== undefined && {
       label: "Node count",

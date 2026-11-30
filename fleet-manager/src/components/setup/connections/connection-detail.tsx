@@ -144,10 +144,10 @@ export function ConnectionDetail({
   const formErrors = draftErrors(target.kind, draft);
   const unreadLine = unread.length > 0 ? unreadChangeText(unread) : undefined;
   const count = base ? changeCount(base, draft) : 0;
-  const namesIn = (kind: "DatabaseServerConfig") =>
-    unreadKinds(sources).includes(kind)
+  const serverNames = () =>
+    unreadKinds(sources).includes("DatabaseServerConfig")
       ? undefined
-      : contractsOf(sources, kind)
+      : contractsOf(sources, "DatabaseServerConfig")
           .filter((c) => c.metadata.namespace === target.namespace)
           .map((c) => c.metadata.name ?? "");
 
@@ -212,7 +212,7 @@ export function ConnectionDetail({
               draft={draft}
               errors={formErrors}
               namespaces={sources.namespaces.map((n) => n.metadata?.name ?? "")}
-              databaseServerConfigs={namesIn("DatabaseServerConfig")}
+              databaseServerConfigs={serverNames()}
               onChange={(next) => editor.setDraft(() => next)}
             />
           </EditorSection>

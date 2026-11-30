@@ -43,10 +43,9 @@ export function draftOf(contract: ContractObject | undefined): ContractDraft {
 }
 
 /**
- * draftErrors returns the fields that the CRD of kind requires and draft
- * leaves empty, each with its spec path and a message for the admin. Of the
- * other rules of the CRD, it checks only that a CA certificate of a search
- * engine has an https endpoint. The dry run of the review checks the rest.
+ * draftErrors returns an error for each field that the CRD of kind requires
+ * and draft leaves empty, and for some other rules of the CRD, each with its
+ * spec path and a message for the admin. The dry run checks the rest.
  */
 export function draftErrors(
   kind: ContractKind,

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { PendingPush } from "@/components/fleet/git-pushes";
-import type { StorageObject } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { CLAIM_LABEL, ENVIRONMENT_LABEL } from "@/lib/labels";
 import {
@@ -153,7 +152,8 @@ function sources(over: Partial<FleetSources> = {}): FleetSources {
     sections: [],
     registrations: [],
     requests: [],
-    storage: [],
+    searchConfigs: [],
+    databaseConfigs: [],
     optimizes: [],
     backups: [],
     ...over,
@@ -285,25 +285,29 @@ describe("componentDots", () => {
     expect(dots.at(-1)?.label).toBe("Secondary storage (gone)");
   });
 
+  const contract = (kind: string, namespace: string, name: string) =>
+    ({
+      kind,
+      metadata: { namespace, name },
+      spec: {},
+      status: { conditions: [ready("Ready")] },
+    }) as never;
+
   it.each([
-    [{ database: "legacy" }, "DatabaseConfig", "Relational database"],
-    [{ search: "legacy" }, "SearchConfig", "Elasticsearch"],
+    [
+      { database: "legacy" },
+      "databaseConfigs",
+      "DatabaseConfig",
+      "Relational database",
+    ],
+    [{ search: "legacy" }, "searchConfigs", "SearchConfig", "Elasticsearch"],
   ] as const)(
     "gives an unmanaged cluster its processes and the dot of the contract that spec.storage %j names",
-    (storage, kind, type) => {
+    (storage, list, kind, type) => {
       const legacy = cluster("team-a", "legacy", { spec: { storage } });
       const dots = componentDots(
         legacy,
-        sources({
-          storage: [
-            {
-              kind,
-              metadata: { namespace: "team-a", name: "legacy" },
-              spec: {},
-              status: { conditions: [ready("Ready")] },
-            } as unknown as StorageObject,
-          ],
-        }),
+        sources({ [list]: [contract(kind, "team-a", "legacy")] }),
       );
       expect(dots.at(-1)).toMatchObject({
         label: `Secondary storage (${type})`,
@@ -329,20 +333,8 @@ describe("componentDots", () => {
     const dot = componentDots(
       legacy,
       sources({
-        storage: [
-          {
-            kind: "DatabaseConfig",
-            metadata: { namespace: "team-b", name: "legacy-db" },
-            spec: {},
-            status: { conditions: [ready("Ready")] },
-          } as unknown as StorageObject,
-          {
-            kind: "SearchConfig",
-            metadata: { namespace: "team-a", name: "legacy-db" },
-            spec: {},
-            status: { conditions: [ready("Ready")] },
-          } as unknown as StorageObject,
-        ],
+        databaseConfigs: [contract("DatabaseConfig", "team-b", "legacy-db")],
+        searchConfigs: [contract("SearchConfig", "team-a", "legacy-db")],
       }),
     ).at(-1);
     expect(dot?.condition).toBeUndefined();

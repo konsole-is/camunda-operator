@@ -474,15 +474,11 @@ export function FleetViewLive({
     initial.registrations,
   );
   const requests = useResources("PluginRequest", {}, initial.requests);
-  const searchConfigs = useResources(
-    "SearchConfig",
-    {},
-    initial.storage.filter((s) => s.kind === "SearchConfig"),
-  );
+  const searchConfigs = useResources("SearchConfig", {}, initial.searchConfigs);
   const databaseConfigs = useResources(
     "DatabaseConfig",
     {},
-    initial.storage.filter((s) => s.kind === "DatabaseConfig"),
+    initial.databaseConfigs,
   );
   const optimizes = useResources("CamundaOptimize", {}, initial.optimizes);
   const backupsES = useResources(
@@ -511,7 +507,8 @@ export function FleetViewLive({
       sections: sections.items,
       registrations: registrations.items,
       requests: requests.items,
-      storage: [...searchConfigs.items, ...databaseConfigs.items],
+      searchConfigs: searchConfigs.items,
+      databaseConfigs: databaseConfigs.items,
       optimizes: optimizes.items,
       backups: [...backupsES.items, ...backupsRDBMS.items],
     }),

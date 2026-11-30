@@ -64,7 +64,8 @@ export async function loadFleetPage(): Promise<FleetPageData> {
     sections,
     registrations,
     requests,
-    storage: [...searchConfigs, ...databaseConfigs],
+    searchConfigs,
+    databaseConfigs,
     optimizes,
     backups: [...backupsES, ...backupsRDBMS],
     planes: {

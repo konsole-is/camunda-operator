@@ -124,10 +124,10 @@ export function ContractCreate({
   const namespaces = sources.namespaces
     .map((n) => n.metadata?.name ?? "")
     .sort(byCodeUnit);
-  const referenceNames = (referenced: "DatabaseServerConfig") =>
-    unreadKinds(sources).includes(referenced)
+  const serverNames = () =>
+    unreadKinds(sources).includes("DatabaseServerConfig")
       ? undefined
-      : contractsOf(sources, referenced)
+      : contractsOf(sources, "DatabaseServerConfig")
           .filter((c) => c.metadata.namespace === draft.namespace)
           .map((c) => c.metadata.name ?? "");
   const copies = contracts.map(keyOf).sort(byCodeUnit);
@@ -212,7 +212,7 @@ export function ContractCreate({
                 draft={draft}
                 errors={errors}
                 namespaces={namespaces}
-                databaseServerConfigs={referenceNames("DatabaseServerConfig")}
+                databaseServerConfigs={serverNames()}
                 choose
                 onChange={(next) =>
                   editor.setDraft((d) => ({ ...d, spec: next.spec }))

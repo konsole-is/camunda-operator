@@ -31,7 +31,6 @@ import { waitedRequests } from "@/lib/clusters/progress";
 import {
   type StorageObject,
   storageContractOf,
-  storageTypeOf,
 } from "@/lib/clusters/storage-contract";
 import {
   ACCESS_SECTION,
@@ -523,15 +522,14 @@ export function ClusterView({
       ? undefined
       : (environmentObject?.spec?.displayName ?? environmentName);
   const storageContract = storageContractOf(subject.spec);
-  const storageObject: StorageObject | undefined =
+  const storageObjects: readonly StorageObject[] =
     storageContract?.kind === "SearchConfig"
-      ? searchConfigs.items.find(
-          (s) => s.metadata?.name === storageContract.name,
-        )
-      : databaseConfigs.items.find(
-          (d) => d.metadata?.name === storageContract?.name,
-        );
-  const storageType = storageTypeOf(subject.spec);
+      ? searchConfigs.items
+      : databaseConfigs.items;
+  const storageObject =
+    storageContract &&
+    storageObjects.find((o) => o.metadata?.name === storageContract.name);
+  const storageType = storageContract?.type;
   const ready = (live ?? claim)?.status?.conditions?.find(
     (c) => c.type === "Ready",
   ) as ConditionLike | undefined;

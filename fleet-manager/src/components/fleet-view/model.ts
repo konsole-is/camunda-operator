@@ -16,11 +16,7 @@ import {
 import type { Resource } from "@/lib/k8s/kinds";
 import type { RefKey } from "@/lib/write/types";
 import { CLAIM_LABEL, isManaged } from "@/lib/labels";
-import {
-  type StorageObject,
-  storageContractOf,
-  storageTypeOf,
-} from "@/lib/clusters/storage-contract";
+import { storageContractOf } from "@/lib/clusters/storage-contract";
 import { mergeCluster } from "@/lib/merge";
 import type { Unavailable } from "@/lib/observe/types";
 import { byCodeUnit, environmentNameOf } from "@/lib/policy";
@@ -42,7 +38,8 @@ export type FleetSources = {
   sections: Resource<"PluginSection">[];
   registrations: Resource<"PluginRegistration">[];
   requests: Resource<"PluginRequest">[];
-  storage: StorageObject[];
+  searchConfigs: Resource<"SearchConfig">[];
+  databaseConfigs: Resource<"DatabaseConfig">[];
   optimizes: Resource<"CamundaOptimize">[];
   backups: BackupObject[];
 };
@@ -154,11 +151,12 @@ function dotsOf(
   }
 
   const contract = storageContractOf(cluster.spec);
-  const type = storageTypeOf(cluster.spec);
-  if (!contract || !type) return processes;
-  const storage = index.storage.get(
-    `${contract.kind}/${key(namespace, contract.name)}`,
-  );
+  if (!contract) return processes;
+  const storage = (
+    contract.kind === "SearchConfig"
+      ? index.searchConfigs
+      : index.databaseConfigs
+  ).get(key(namespace, contract.name));
   const condition = storage?.status?.conditions?.find(
     (c) => c.type === "Ready",
   );
@@ -166,7 +164,7 @@ function dotsOf(
     ...processes,
     {
       id: "secondary-storage",
-      label: `${STORAGE_DOT} (${STORAGE_LABEL[type]})`,
+      label: `${STORAGE_DOT} (${STORAGE_LABEL[contract.type]})`,
       used: true,
       ...(condition ? { condition } : {}),
     },
@@ -423,13 +421,14 @@ function key(namespace: string | undefined, name: string | undefined) {
 
 // FleetIndex holds the lists of FleetSources that a row looks up, by
 // "<namespace>/<name>", or by namespace for optimizes. backups go by the
-// cluster that spec.clusterRef names, and storage by "<kind>/<namespace>/<name>".
+// cluster that spec.clusterRef names.
 type FleetIndex = {
   claims: Map<string, Resource<"CamundaClusterClaim">>;
   requests: Map<string, Resource<"PluginRequest">>;
   backups: Map<string, BackupObject[]>;
   optimizes: Map<string, Resource<"CamundaOptimize">[]>;
-  storage: Map<string, StorageObject>;
+  searchConfigs: Map<string, Resource<"SearchConfig">>;
+  databaseConfigs: Map<string, Resource<"DatabaseConfig">>;
   namespaces: Map<string, Resource<"Namespace">>;
 };
 
@@ -449,12 +448,8 @@ function indexOf(sources: FleetSources): FleetIndex {
       key(b.metadata?.namespace, b.spec.clusterRef.name),
     ),
     optimizes: grouped(sources.optimizes, (o) => o.metadata?.namespace ?? ""),
-    storage: new Map(
-      sources.storage.map((s) => [
-        `${s.kind}/${key(s.metadata?.namespace, s.metadata?.name)}`,
-        s,
-      ]),
-    ),
+    searchConfigs: named(sources.searchConfigs),
+    databaseConfigs: named(sources.databaseConfigs),
     namespaces: new Map(
       sources.namespaces.map((n) => [n.metadata?.name ?? "", n]),
     ),

@@ -27,12 +27,9 @@ import { isObject } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
 import type { ContractKind } from "@/lib/usage";
 import { type ContractDraft, withAuthType, withStorageType } from "./draft";
-import { NODE_COUNT_HINT } from "./facts";
+import { NODE_COUNT_HINT, searchEngineLabel } from "./facts";
 
 const STORAGE_TYPE = { S3: "S3", GCS: "GCS", AzureBlob: "Azure Blob" };
-const SEARCH_ENGINE: Record<string, string> = {
-  elasticsearch: "Elasticsearch",
-};
 const AUTH_TYPE = {
   workloadIdentity: "Workload identity",
   credentials: "Credentials",
@@ -96,7 +93,7 @@ export function ContractForm({
       const engine = String(spec.engine ?? "");
       return (
         <Fields>
-          <Fixed label="Engine" value={SEARCH_ENGINE[engine] ?? engine} />
+          <Fixed label="Engine" value={searchEngineLabel(engine)} />
           <Text form={form} path="endpoint" label="Endpoint" mono />
           <NumberField
             form={form}
