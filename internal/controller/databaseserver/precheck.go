@@ -54,8 +54,8 @@ type derivedCluster struct {
 // failed check returns a *conditions.PreCheckFailure that carries its Ready
 // reason. An operator that started without the CloudNativePG CRDs reports
 // CNPGNotInstalled, and a server that asks for an archive on a cluster
-// without the plugin CRD reports BarmanPluginNotInstalled. A class that the
-// controller does not accept reports ClassNotAccepted. A server that the
+// without the plugin CRD reports BarmanPluginNotInstalled. A class whose
+// settings do not resolve reports ClassNotAccepted. A server that the
 // class cannot serve reports the reason of components.Resolve. A dangling
 // releaseRef and a bucket the plugin cannot address report InvalidReference.
 // Any other error is a transient API failure.
@@ -77,7 +77,9 @@ func (r *DatabaseServerReconciler) preCheck(
 		}
 	}
 
-	settings, err := components.AcceptClass(ctx, r.APIReader, class)
+	// Not AcceptClass: a server never reads the size offers of its class, so
+	// an offer that the class refuses must not stop the server.
+	settings, err := components.ResolveSettings(ctx, r.APIReader, class)
 	var refused *conditions.PreCheckFailure
 	if errors.As(err, &refused) {
 		return resolved, &conditions.PreCheckFailure{

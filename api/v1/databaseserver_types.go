@@ -181,8 +181,10 @@ type DatabaseServerIdentity struct {
 // The reasons of a DatabaseServer that each class controller reports.
 const (
 	// ReasonClassNotAccepted is the Ready reason of a server whose class the
-	// controller of the class does not accept. The message gives the cause.
-	// The running workloads of the server do not change.
+	// controller of the class cannot use, for example because the settings of
+	// the class are missing. The message gives the cause. The running
+	// workloads of the server do not change. An invalid size offer on the
+	// class does not stop the server.
 	ReasonClassNotAccepted = "ClassNotAccepted"
 	// ReasonSizeFormMissing is the Ready reason of a server that does not set
 	// the form of size that its class reads. The message names the field.

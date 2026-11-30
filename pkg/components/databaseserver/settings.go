@@ -55,12 +55,12 @@ var baseBackupScheduleParser = cron.NewParser(
 )
 
 // AcceptClass returns the settings of a class of the CloudNativePG
-// controller when the controller can serve the class. The class controller
-// and the server controller both decide with it, so a class and its servers
-// never disagree. A class that the controller cannot serve returns a
-// *conditions.PreCheckFailure: the failures of ResolveSettings, or reason
-// v1.ReasonInvalidSizes when a size offer fails CheckSizeLimits. Any other
-// error is a failed read.
+// controller when the controller accepts the class. A class that it does not
+// accept returns a *conditions.PreCheckFailure: the failures of
+// ResolveSettings, or reason v1.ReasonInvalidSizes when a size offer fails
+// CheckSize. Any other error is a failed read. A server reads only the
+// settings, so it resolves them with ResolveSettings and does not depend on
+// the offers.
 func AcceptClass(
 	ctx context.Context,
 	r client.Reader,
@@ -73,7 +73,7 @@ func AcceptClass(
 
 	var problems []string
 	for _, offer := range class.Spec.Sizes {
-		if err := CheckSizeLimits(offer.Size); err != nil {
+		if err := CheckSize(offer.Size); err != nil {
 			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
 		}
 	}

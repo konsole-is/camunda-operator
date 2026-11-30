@@ -17,6 +17,7 @@ limitations under the License.
 package databaseserver
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -37,6 +38,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
 // classReader returns a reader that holds objects.
@@ -118,6 +120,18 @@ func serverInNewNamespace(class string, mutate func(*v1.DatabaseServerSpec)) *v1
 	return server
 }
 
+// expectClusterInstances waits until the CloudNativePG cluster of server asks
+// for the given number of instances.
+func expectClusterInstances(server *v1.DatabaseServer, instances int) {
+	GinkgoHelper()
+
+	Eventually(func(g Gomega) {
+		var cluster cnpgv1.Cluster
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &cluster)).To(Succeed())
+		g.Expect(cluster.Spec.Instances).To(Equal(instances))
+	}, timeout, interval).Should(Succeed())
+}
+
 var _ = Describe("DatabaseServer class", func() {
 	It("leaves a server of another class alone", func() {
 		other := &v1.DatabaseServerClass{
@@ -165,6 +179,40 @@ var _ = Describe("DatabaseServer class", func() {
 			g.Expect(ready).NotTo(BeNil())
 			g.Expect(ready.Reason).NotTo(Equal(v1.ReasonClassNotAccepted))
 		}, timeout, interval).Should(Succeed())
+	})
+
+	// A server never reads the size offers of its class.
+	It("keeps serving a server whose class holds an invalid size offer", func() {
+		server, _, _ := serverOnSettings("")
+		expectClusterInstances(server, 1)
+
+		By("giving the class an offer whose limit is less than its request")
+		var class v1.DatabaseServerClass
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: server.Spec.Class}, &class)).To(Succeed())
+		original := class.DeepCopy()
+		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+			Name: "small",
+			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Requests: &v1.CPUAndMemory{Memory: new(resource.MustParse("2Gi"))},
+				Limits:   &v1.CPUAndMemory{Memory: new(resource.MustParse("1Gi"))},
+			}},
+		}}
+		Expect(k8sClient.Patch(ctx, &class, client.MergeFrom(original))).To(Succeed())
+
+		_, err := components.AcceptClass(ctx, k8sClient, &class)
+		var refused *conditions.PreCheckFailure
+		Expect(errors.As(err, &refused)).To(BeTrue(), "the class accepts the invalid offer")
+		Expect(refused.Reason).To(Equal(v1.ReasonInvalidSizes))
+
+		By("asking for a second instance")
+		Expect(update(server, func(s *v1.DatabaseServer) { s.Spec.Instances = new(int32(2)) })).To(Succeed())
+
+		expectClusterInstances(server, 2)
+		Consistently(func(g Gomega) {
+			ready := conditionOf(server, v1.ConditionReady)
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.Reason).NotTo(Equal(v1.ReasonClassNotAccepted))
+		}, 2*time.Second, interval).Should(Succeed())
 	})
 
 	It("reports SizeFormMissing for a server with only size.instanceClass", func() {

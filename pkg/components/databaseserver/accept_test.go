@@ -61,8 +61,6 @@ func TestAcceptClassReturnsTheSettings(t *testing.T) {
 	assert.Equal(t, "mirror.example.com/postgresql", spec.ImageRepository)
 }
 
-// The class controller and the server controller decide with the same call,
-// so a size offer that the class refuses also refuses its servers.
 func TestAcceptClassRefusesAnInvalidSizeOffer(t *testing.T) {
 	t.Parallel()
 
