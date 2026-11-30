@@ -110,7 +110,7 @@ describe("ContractTab", () => {
     expect(within(outputs).getByText("storage")).toBeTruthy();
     expect(
       within(outputs).getByText(
-        "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
+        "The storage contract of the cluster, as a JSON object with one key. The key search names a SearchConfig, and the key database names a DatabaseConfig.",
       ),
     ).toBeTruthy();
   });

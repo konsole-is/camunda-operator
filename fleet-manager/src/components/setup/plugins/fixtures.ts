@@ -212,7 +212,7 @@ const HEALTHY = [
 const STORAGE_OUTPUT = {
   key: "storage",
   description:
-    "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
+    "The storage contract of the cluster, as a JSON object with one key. The key search names a SearchConfig, and the key database names a DatabaseConfig.",
 };
 
 // The parameter schema of the built-in elasticsearch registration, as the
