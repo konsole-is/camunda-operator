@@ -3510,7 +3510,7 @@ spec:
   - Delete
   - Orphan
   description: Uses a DatabaseConfig that is already in the namespace.
-  label: Existing database
+  label: Existing PostgreSQL database
   mode: Optional
   outputs:
   - description: The storage contract of the cluster, as a JSON object with one key.
