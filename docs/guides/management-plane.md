@@ -44,7 +44,7 @@ spec:
   databaseName: "identity"
 ```
 
-Repeat it for `my-keycloak-db` and `my-web-modeler-db`, each with a different `databaseName`. Each `Database` creates a `DatabaseConfig` of the same name in its namespace, and the `CamundaManagementCluster` references that name. The `DatabaseServerConfig` that `serverRef` names is in the management namespace too. Do not set `secondaryStorageConfig` on these three.
+Repeat it for `my-keycloak-db` and `my-web-modeler-db`, each with a different `databaseName`. Each `Database` creates a `DatabaseConfig` of the same name in its namespace, and the `CamundaManagementCluster` references that name. The `DatabaseServerConfig` that `serverRef` names is in the management namespace too.
 
 To use databases that already exist, write the three [DatabaseConfig](../crds/databaseconfig.md) resources by hand instead.
 

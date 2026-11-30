@@ -49,7 +49,7 @@ metadata:
   name: my-cluster
   namespace: my-cluster-ns
 spec:
-  # ... version, platformConfigRef, storageRef, and the rest of your cluster
+  # ... version, platformConfigRef, storage, and the rest of your cluster
   backupStorageRef: my-backup-bucket
 ```
 
@@ -88,11 +88,11 @@ metadata:
   name: my-cluster-es
   namespace: my-cluster-ns
 spec:
-  # ... version, replicas, storageSize, secondaryStorageConfig
+  # ... version, replicas, storageSize, searchConfig
   snapshotStorageRef: my-backup-bucket
 ```
 
-The operator registers the repository `my-cluster-ns.my-cluster-es` in Elasticsearch and publishes its name in the `SecondaryStorageConfig` as `snapshotRepository`. The `CamundaCluster` points Camunda at it.
+The operator registers the repository `my-cluster-ns.my-cluster-es` in Elasticsearch and publishes its name in the `SearchConfig` as `snapshotRepository`. The `CamundaCluster` points Camunda at it.
 
 Make sure that the repository is ready before you take a backup. The `ElasticsearchCluster` reports it:
 

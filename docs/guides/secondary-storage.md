@@ -1,6 +1,6 @@
 # Secondary storage
 
-Camunda keeps its data in two places. Primary storage is the Zeebe log and state on the broker volumes. Secondary storage holds the exported data that Operate, Tasklist, and the search API read, and Camunda describes it in [Configure secondary storage](https://docs.camunda.io/docs/self-managed/concepts/secondary-storage/configuring-secondary-storage/). The operator supports two backends: Elasticsearch through the ECK operator, and PostgreSQL through the CloudNativePG operator or on a server you run. A `CamundaCluster` does not name the backend. It names a `SecondaryStorageConfig` in `spec.storageRef`, and this [contract](../crds/index.md#contracts) points at the backend.
+Camunda keeps its data in two places. Primary storage is the Zeebe log and state on the broker volumes. Secondary storage holds the exported data that Operate, Tasklist, and the search API read, and Camunda describes it in [Configure secondary storage](https://docs.camunda.io/docs/self-managed/concepts/secondary-storage/configuring-secondary-storage/). The operator supports two backends: Elasticsearch through the ECK operator, and PostgreSQL through the CloudNativePG operator or on a server you run. A `CamundaCluster` does not name the backend. It names a [contract](../crds/index.md#contracts) in `spec.storage`, and the contract points at the backend: a `SearchConfig` for Elasticsearch, or a `DatabaseConfig` for PostgreSQL. A cluster names exactly one of them.
 
 This guide tells you which backend to pick, which resources to create for each backend, and in which order.
 
@@ -29,7 +29,7 @@ Prerequisite: the ECK operator is installed in the Kubernetes cluster, and the c
 
 This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/camunda-cluster/elasticsearch). The link opens the main branch. For a release, open the same path under the tag of the release.
 
-1. Create an `ElasticsearchCluster`. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. [Node count](../crds/secondarystorageconfig.md#node-count) has the rule.
+1. Create an `ElasticsearchCluster`. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. [Node count](../crds/searchconfig.md#node-count) has the rule.
 
     ```yaml
     apiVersion: core.camunda.io/v1
@@ -43,7 +43,7 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
       storageSize: "16Gi"
       resources:
         requests: { cpu: "500m", memory: "1Gi" }
-      secondaryStorageConfig: "my-storage-config"
+      searchConfig: "my-storage-config"
     ```
 
 2. Wait until the `ElasticsearchCluster` is `Ready` with reason `Healthy`.
@@ -64,18 +64,18 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
 
     If `Ready` stays `False`, read the message of the `Ready` condition with `kubectl get elasticsearchcluster my-cluster-es -n my-cluster-ns -o yaml`.
 
-3. Make sure that the `SecondaryStorageConfig` `my-storage-config` exists in the same namespace and is `Ready` with reason `Healthy`. The operator created it for you.
+3. Make sure that the `SearchConfig` `my-storage-config` exists in the same namespace and is `Ready` with reason `Healthy`. The operator created it for you.
 
     ```bash
-    kubectl get secondarystorageconfig my-storage-config -n my-cluster-ns
+    kubectl get searchconfig my-storage-config -n my-cluster-ns
     ```
 
     ```
-    NAME                READY   REASON    TYPE            AGE
+    NAME                READY   REASON    ENGINE          AGE
     my-storage-config   True    Healthy   elasticsearch   2m
     ```
 
-4. Point the `CamundaCluster` at it with `spec.storageRef: my-storage-config`. The `CamundaCluster` must be in the same namespace as the `SecondaryStorageConfig`, because `storageRef` is a name without a namespace.
+4. Name the `SearchConfig` in `spec.storage.search` of the `CamundaCluster`. The `CamundaCluster` must be in the same namespace as the `SearchConfig`, because `spec.storage` holds a name without a namespace.
 
     ```yaml
     apiVersion: core.camunda.io/v1
@@ -86,15 +86,16 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
     spec:
       version: "8.9.9"
       platformConfigRef: "my-platform-config"
-      storageRef: "my-storage-config"
+      storage:
+        search: "my-storage-config"
     ```
 
 ```mermaid
 graph LR
     ESC[ElasticsearchCluster] -->|creates| ECK["Elasticsearch (ECK operator, external)"]
     ESC -->|creates| SEC["Secret my-cluster-es-es-user"]
-    ESC -->|creates| SSC[SecondaryStorageConfig]
-    CC[CamundaCluster] -.->|storageRef| SSC
+    ESC -->|creates| SC[SearchConfig]
+    CC[CamundaCluster] -.->|storage.search| SC
 ```
 
 The contract carries the endpoint, the user Secret `my-cluster-es-es-user`, and the CA of the self-signed certificate. For backups, also set `spec.snapshotStorageRef`, see [Backup](./backup.md). [ElasticsearchCluster](../crds/elasticsearchcluster.md) has the credentials and the status, and links every field.
@@ -237,7 +238,7 @@ Prerequisites: a PostgreSQL server that the operator can reach over the network,
 
 Both paths above end with a `DatabaseServerConfig` in the namespace of the cluster. The steps below turn it into secondary storage. They use the contract `my-db-server`.
 
-1. Create a `Database` in the namespace of the `CamundaCluster`. Set `secondaryStorageConfig` to the name of the contract you want. The `Database` resolves `serverRef` in its own namespace. It publishes the `DatabaseConfig` and the `SecondaryStorageConfig` there, where the cluster reads them.
+1. Create a `Database` in the namespace of the `CamundaCluster`. The `Database` resolves `serverRef` in its own namespace. It publishes the `DatabaseConfig` there, where the cluster reads it. The `DatabaseConfig` takes the name of the `Database` unless you set `databaseConfig`.
 
     ```yaml
     apiVersion: core.camunda.io/v1
@@ -248,7 +249,6 @@ Both paths above end with a `DatabaseServerConfig` in the namespace of the clust
     spec:
       serverRef: "my-db-server"
       databaseName: "camunda"
-      secondaryStorageConfig: "my-storage-config"
     ```
 
 2. Wait until the `Database` is `Ready` with reason `Healthy`.
@@ -259,13 +259,13 @@ Both paths above end with a `DatabaseServerConfig` in the namespace of the clust
 
     If the reason is `ServerIdentityUnknown`, the `DatabaseServerConfig` has not reached the server yet. Read its `Ready` condition.
 
-3. Make sure that the `DatabaseConfig` `my-camunda-db` and the `SecondaryStorageConfig` `my-storage-config` exist in `my-cluster-ns` and are `Ready` with reason `Healthy`. The `Database` created both. The `SecondaryStorageConfig` has `type: rdbms` and references the `DatabaseConfig`.
+3. Make sure that the `DatabaseConfig` `my-camunda-db` exists in `my-cluster-ns` and is `Ready` with reason `Healthy`. The `Database` created it.
 
     ```bash
-    kubectl get databaseconfig,secondarystorageconfig -n my-cluster-ns
+    kubectl get databaseconfig my-camunda-db -n my-cluster-ns
     ```
 
-4. Point the `CamundaCluster` at the contract, as in step 4 of the Elasticsearch procedure:
+4. Name the `DatabaseConfig` in `spec.storage.database` of the `CamundaCluster`:
 
     ```yaml
     apiVersion: core.camunda.io/v1
@@ -274,8 +274,9 @@ Both paths above end with a `DatabaseServerConfig` in the namespace of the clust
       name: my-cluster
       namespace: my-cluster-ns
     spec:
+      storage:
+        database: my-camunda-db
       # ... version, platformConfigRef, and the rest of your cluster
-      storageRef: my-storage-config
     ```
 
 ```mermaid
@@ -285,14 +286,12 @@ graph LR
     DBSC -.->|adminCredentialsSecretRef| ADM["Secret with the admin credentials"]
     DB -->|"SQL: CREATE DATABASE, CREATE ROLE"| PG["PostgreSQL server"]
     DB -->|creates| DBC[DatabaseConfig]
-    DB -->|creates| SSC["SecondaryStorageConfig (rdbms)"]
-    SSC -.->|databaseConfigRef| DBC
-    CC[CamundaCluster] -.->|storageRef| SSC
+    CC[CamundaCluster] -.->|storage.database| DBC
 ```
 
 The `Database` also creates the database, its roles, and their credential Secrets. [Database](../crds/database.md) names them, and says how to rotate a password and what deletion keeps.
 
-For each kind, see [DatabaseServerConfig](../crds/databaseserverconfig.md), [Database](../crds/database.md), [DatabaseConfig](../crds/databaseconfig.md), and [SecondaryStorageConfig](../crds/secondarystorageconfig.md).
+For each kind, see [DatabaseServerConfig](../crds/databaseserverconfig.md), [Database](../crds/database.md), and [DatabaseConfig](../crds/databaseconfig.md).
 
 ## Bring your own backend
 
@@ -300,33 +299,42 @@ If you already run Elasticsearch or a PostgreSQL database that the operator does
 
 The rule of [one cluster per backend](#one-cluster-per-backend) holds for a hand-written contract. Write one contract per backend.
 
-For Elasticsearch, write a `SecondaryStorageConfig` with `type: elasticsearch`. Create the Secret with the username and password first. The endpoint can serve a certificate that the orchestration cluster does not trust by default. In that case, name the CA Secret as well.
+For Elasticsearch, write a `SearchConfig`. Create the Secret with the username and password first. The endpoint can serve a certificate that the orchestration cluster does not trust by default. In that case, name the CA Secret as well.
 
 ```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: my-elasticsearch-credentials
+  namespace: my-cluster-ns
+type: Opaque
+stringData:
+  username: camunda
+  password: change-me
+---
 apiVersion: core.camunda.io/v1
-kind: SecondaryStorageConfig
+kind: SearchConfig
 metadata:
   name: my-storage-config
   namespace: my-cluster-ns
 spec:
-  type: elasticsearch
-  elasticsearch:
-    endpoint: "https://elasticsearch.example.com:9200"
-    credentialsSecretRef:
-      name: my-elasticsearch-credentials
-      usernameKey: username
-      passwordKey: password
-    # Only when the certificate of the endpoint is not trusted by default.
-    caSecretRef:
-      name: my-elasticsearch-ca
-      key: ca.crt
-    # The number of data nodes. It sets the default index replica count.
-    nodeCount: 3
+  engine: elasticsearch
+  endpoint: "https://elasticsearch.example.com:9200"
+  credentialsSecretRef:
+    name: my-elasticsearch-credentials
+    usernameKey: username
+    passwordKey: password
+  # Only when the certificate of the endpoint is not trusted by default.
+  caSecretRef:
+    name: my-elasticsearch-ca
+    key: ca.crt
+  # The number of data nodes. It sets the default index replica count.
+  nodeCount: 3
 ```
 
-Without `nodeCount`, Camunda keeps its own default replica count, see [Node count](../crds/secondarystorageconfig.md#node-count).
+Without `nodeCount`, Camunda keeps its own default replica count, see [Node count](../crds/searchconfig.md#node-count). The cluster names the contract in `spec.storage.search`, as in step 4 of [Elasticsearch](#elasticsearch).
 
-For PostgreSQL, write a `DatabaseServerConfig` for the server, a `DatabaseConfig` for the database, and a `SecondaryStorageConfig` with `type: rdbms`. All three live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The `DatabaseServerConfig` still needs admin credentials, because the operator validates it by a connection to the server.
+For PostgreSQL, write a `DatabaseServerConfig` for the server and a `DatabaseConfig` for the database. Both live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The `DatabaseServerConfig` still needs admin credentials, because the operator validates it by a connection to the server.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -341,28 +349,20 @@ spec:
     name: my-camunda-db-credentials
     usernameKey: username
     passwordKey: password
----
-apiVersion: core.camunda.io/v1
-kind: SecondaryStorageConfig
-metadata:
-  name: my-storage-config
-  namespace: my-cluster-ns
-spec:
-  type: rdbms
-  rdbms:
-    databaseConfigRef: my-camunda-db
 ```
 
-The reference pages describe each contract: [SecondaryStorageConfig](../crds/secondarystorageconfig.md), [DatabaseConfig](../crds/databaseconfig.md), and [DatabaseServerConfig](../crds/databaseserverconfig.md). A backup of a hand-written Elasticsearch contract needs `elasticsearch.snapshotRepository` set by hand, after you register the repository yourself. A backup of a hand-written `DatabaseConfig` needs `backupCredentialsSecretRef`. The [backup guide](./backup.md) shows both.
+The cluster names the `DatabaseConfig` in `spec.storage.database`, as in step 4 of [The logical database](#the-logical-database).
+
+The reference pages describe each contract: [SearchConfig](../crds/searchconfig.md), [DatabaseConfig](../crds/databaseconfig.md), and [DatabaseServerConfig](../crds/databaseserverconfig.md). A backup of a hand-written `SearchConfig` needs `snapshotRepository` set by hand, after you register the repository yourself. A backup of a hand-written `DatabaseConfig` needs `backupCredentialsSecretRef`. The [backup guide](./backup.md) shows both.
 
 ## Related
 
 - [Getting started](../getting-started.md): the full path from an empty namespace to a running orchestration cluster.
 - [Backup](./backup.md): how backups work on each backend, and which bucket both sides must share.
-- [SecondaryStorageConfig](../crds/secondarystorageconfig.md): the contract that a `CamundaCluster` references through `storageRef`.
+- [SearchConfig](../crds/searchconfig.md): the contract that a `CamundaCluster` on Elasticsearch names in `spec.storage.search`.
 - [ElasticsearchCluster](../crds/elasticsearchcluster.md): the kind that runs Elasticsearch through ECK and creates the contract.
 - [DatabaseServer](../crds/databaseserver.md): the kind that runs PostgreSQL through CloudNativePG, archives it, and creates the contract.
 - [DatabaseServerConfig](../crds/databaseserverconfig.md): the contract that describes a PostgreSQL server and its admin credentials.
-- [Database](../crds/database.md): the kind that prepares a logical database and creates the contracts.
-- [DatabaseConfig](../crds/databaseconfig.md): the contract that describes one logical database and its credentials.
-- [CamundaCluster](../crds/camundacluster.md): the orchestration cluster, and the meaning of `storageRef`.
+- [Database](../crds/database.md): the kind that prepares a logical database and creates its `DatabaseConfig`.
+- [DatabaseConfig](../crds/databaseconfig.md): the contract that describes one logical database and its credentials. A `CamundaCluster` on PostgreSQL names it in `spec.storage.database`.
+- [CamundaCluster](../crds/camundacluster.md): the orchestration cluster, and the meaning of `spec.storage`.

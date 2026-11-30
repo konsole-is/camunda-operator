@@ -12,9 +12,9 @@ You need:
 
 - The operator installed. See [Installation](../installation.md).
 - A [CamundaClusterPreset](../crds/camundaclusterpreset.md) `small`, a [CamundaRelease](../crds/camundarelease.md) `camunda-8-9-0`, and a [CamundaPlatformConfig](../crds/camundaplatformconfig.md) `my-platform-config`.
-- A [SecondaryStorageConfig](../crds/secondarystorageconfig.md) `my-storage-config` in the namespace `my-cluster-ns`. See [Secondary storage](secondary-storage.md).
+- A [SearchConfig](../crds/searchconfig.md) `my-storage-config` in the namespace `my-cluster-ns`. See [Secondary storage](secondary-storage.md). For a cluster on PostgreSQL, use a [DatabaseConfig](../crds/databaseconfig.md) and the option `existing-database` in every step below.
 
-1. Create an [Environment](../crds/environment.md) that allows the preset, the release, and the option `existing-secondary-storage`. The parameter policy lets a claim set the name of its `SecondaryStorageConfig`:
+1. Create an [Environment](../crds/environment.md) that allows the preset, the release, and the option `existing-search`. The parameter policy lets a claim set the name of its `SearchConfig`:
 
     ```yaml
     apiVersion: fleet.camunda.io/v1alpha1
@@ -33,11 +33,11 @@ You need:
       sections:
         secondary-storage:
           required: true
-          default: existing-secondary-storage
+          default: existing-search
           allowed:
-            - existing-secondary-storage
+            - existing-search
       parameters:
-        existing-secondary-storage:
+        existing-search:
           name:
             claimEditable: true
     ```
@@ -60,7 +60,7 @@ You need:
       presetRef: small
       plugins:
         - section: secondary-storage
-          registration: existing-secondary-storage
+          registration: existing-search
           parameters:
             name: my-storage-config
     ```
@@ -87,12 +87,12 @@ You need:
       requests:
         - name: my-cluster-secondary-storage
           section: secondary-storage
-          registration: existing-secondary-storage
+          registration: existing-search
           outputsReady: "True"
           ready: "True"
     ```
 
-The claim created two objects. The [PluginRequest](../crds/pluginrequest.md) `my-cluster-secondary-storage` asks the built-in option for the name of the `SecondaryStorageConfig`. The [CamundaCluster](../crds/camundacluster.md) `my-cluster` names it in `spec.storageRef`. Connect to the cluster as the [CamundaCluster](../crds/camundacluster.md) page describes.
+The claim created two objects. The [PluginRequest](../crds/pluginrequest.md) `my-cluster-secondary-storage` asks the built-in option for the name of the `SearchConfig`. The [CamundaCluster](../crds/camundacluster.md) `my-cluster` names it in `spec.storage.search`. Connect to the cluster as the [CamundaCluster](../crds/camundacluster.md) page describes.
 
 If `Ready` stays `False`, its reason tells you what to correct. The [CamundaClusterClaim](../crds/camundaclusterclaim.md#status) page lists each reason and what to do.
 
