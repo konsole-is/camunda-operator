@@ -34,6 +34,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
@@ -88,11 +89,11 @@ var optimizeContract v1.SearchConfig
 // exists for: the legacy Zeebe Elasticsearch exporter carries no TLS setting
 // of its own, so the records reach Elasticsearch only when the JVM of the
 // broker trusts that authority.
-func optimizeElasticsearch() *v1.ElasticsearchCluster {
-	return &v1.ElasticsearchCluster{
-		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+func optimizeElasticsearch() *providersv1.ElasticsearchCluster {
+	return &providersv1.ElasticsearchCluster{
+		TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 		ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: optimizeNamespace},
-		Spec: v1.ElasticsearchClusterSpec{
+		Spec: providersv1.ElasticsearchClusterSpec{
 			Version:      os.Getenv(envElasticsearchVersion),
 			Replicas:     new(int32(1)),
 			StorageSize:  new(resource.MustParse(esStorageSize)),

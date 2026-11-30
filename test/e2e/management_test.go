@@ -36,6 +36,7 @@ import (
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	optimizecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
@@ -193,10 +194,10 @@ func managementKeycloakNamespaceObject() *corev1.Namespace {
 var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.LabelManagementKeycloak), func() {
 	var (
 		mc            = keycloakManagementCluster()
-		elasticsearch = &v1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		elasticsearch = &providersv1.ElasticsearchCluster{
+			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: mcKeycloakNamespace},
-			Spec: v1.ElasticsearchClusterSpec{
+			Spec: providersv1.ElasticsearchClusterSpec{
 				Version:      os.Getenv(envElasticsearchVersion),
 				Replicas:     new(int32(1)),
 				StorageSize:  new(resource.MustParse(esStorageSize)),

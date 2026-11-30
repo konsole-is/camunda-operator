@@ -34,6 +34,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -87,11 +88,11 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 				Gateway: &v1.GatewaySpec{WorkloadSpec: v1.WorkloadSpec{Resources: requests("500m", "512Mi")}},
 			}},
 		})).To(Succeed())
-		Expect(apply(&v1.ElasticsearchClusterPreset{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchClusterPreset"},
+		Expect(apply(&providersv1.ElasticsearchClusterPreset{
+			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchClusterPreset"},
 			ObjectMeta: metav1.ObjectMeta{Name: clusterClaimESPreset},
-			Spec: v1.ElasticsearchClusterPresetSpec{
-				Cluster: v1.ElasticsearchClusterSpec{
+			Spec: providersv1.ElasticsearchClusterPresetSpec{
+				Cluster: providersv1.ElasticsearchClusterSpec{
 					Replicas:    new(int32(1)),
 					StorageSize: new(resource.MustParse(esStorageSize)),
 					Resources:   capped("500m", "1Gi", "1Gi"),
