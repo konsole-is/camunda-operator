@@ -1,6 +1,11 @@
 // This module runs in the browser and on the server.
-import { parseQuantity } from "@/lib/observe/quantity";
 import type { SizeOffer } from "@/lib/policy/types";
+import {
+  compareQuantities,
+  type ExactQuantity,
+  exactQuantity,
+  signOf,
+} from "./quantity";
 import type { SizeField } from "./size";
 
 /** INSTANCE_CLASS_PATTERN is the pattern of size.instanceClass, as in pkg/serversize. */
@@ -11,6 +16,9 @@ export const INSTANCE_CLASS_MAX_LENGTH = 63;
 
 /** MAX_RETENTION_DAYS is the most days of retentionDays. */
 export const MAX_RETENTION_DAYS = 36500;
+
+/** MAX_INSTANCES is the most instances, the largest int32. */
+export const MAX_INSTANCES = 2147483647;
 
 /**
  * SizeProblem is one value of the size values of a database server that the
@@ -62,17 +70,17 @@ export function sizeProblems(size: SizeOffer["size"]): SizeProblem[] {
     cpuLimit: limits?.cpu,
     memoryLimit: limits?.memory,
   };
-  const amounts: Partial<Record<SizeField, number>> = {};
+  const amounts: Partial<Record<SizeField, ExactQuantity>> = {};
   for (const [field, name] of AMOUNTS) {
     const value = values[field];
     if (value === undefined) continue;
-    const amount = amountOf(value);
+    const amount = exactQuantity(value);
     if (amount === undefined)
       problems.push({
         field,
         message: `The ${name} ${String(value)} is not an amount, such as 500m, 2, or 4Gi.`,
       });
-    else if (amount < 0)
+    else if (signOf(amount) < 0)
       problems.push({
         field,
         message: `The ${name} ${String(value)} is less than 0.`,
@@ -82,7 +90,7 @@ export function sizeProblems(size: SizeOffer["size"]): SizeProblem[] {
   const below = (limit: SizeField, request: SizeField, name: string) => {
     const l = amounts[limit];
     const r = amounts[request];
-    if (l !== undefined && r !== undefined && l < r)
+    if (l !== undefined && r !== undefined && compareQuantities(l, r) < 0)
       problems.push({
         field: limit,
         message: `The ${name} limit ${String(values[limit])} is less than the ${name} request ${String(values[request])}.`,
@@ -95,10 +103,12 @@ export function sizeProblems(size: SizeOffer["size"]): SizeProblem[] {
 
 /**
  * overridesProblems returns the problems of overrides, the size values that
- * a claim gives a built-in database server: the problems of overrides.size,
- * instances less than 1, a storage size that is not a quantity more than 0,
- * and retentionDays outside 1 to MAX_RETENTION_DAYS. A value that is not of
- * the type of its field is a problem of that field too.
+ * a claim gives a built-in database server, by the rules of the
+ * DatabaseServer schema and of the built-in: the problems of
+ * overrides.size, instances that are not a whole number from 1 to
+ * MAX_INSTANCES, a storage size that is not a Kubernetes quantity, and
+ * retentionDays outside 1 to MAX_RETENTION_DAYS. A value that is not of the
+ * type of its field is a problem of that field too.
  */
 export function overridesProblems(overrides: unknown): SizeProblem[] {
   if (!isRecord(overrides)) return [];
@@ -106,19 +116,19 @@ export function overridesProblems(overrides: unknown): SizeProblem[] {
   if (isRecord(overrides.size))
     problems.push(...sizeProblems(overrides.size as SizeOffer["size"]));
   const { instances, storageSize, retentionDays } = overrides;
-  if (instances !== undefined && !(isWhole(instances) && instances >= 1))
+  if (
+    instances !== undefined &&
+    !(isWhole(instances) && instances >= 1 && instances <= MAX_INSTANCES)
+  )
     problems.push({
       field: "instances",
-      message: "The number of instances is a whole number of 1 or more.",
+      message: `The number of instances is a whole number from 1 to ${MAX_INSTANCES}.`,
     });
-  if (storageSize !== undefined) {
-    const amount = amountOf(storageSize);
-    if (amount === undefined || amount <= 0)
-      problems.push({
-        field: "storageSize",
-        message: `The storage size ${String(storageSize)} is not an amount more than 0, such as 20Gi.`,
-      });
-  }
+  if (storageSize !== undefined && exactQuantity(storageSize) === undefined)
+    problems.push({
+      field: "storageSize",
+      message: `The storage size ${String(storageSize)} is not an amount, such as 20Gi.`,
+    });
   if (
     retentionDays !== undefined &&
     !(
@@ -132,16 +142,6 @@ export function overridesProblems(overrides: unknown): SizeProblem[] {
       message: `The retention is a whole number of days from 1 to ${MAX_RETENTION_DAYS}.`,
     });
   return problems;
-}
-
-function amountOf(value: unknown): number | undefined {
-  if (typeof value === "number") return value;
-  if (typeof value !== "string") return undefined;
-  try {
-    return parseQuantity(value);
-  } catch {
-    return undefined;
-  }
 }
 
 function isWhole(value: unknown): value is number {

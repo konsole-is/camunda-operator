@@ -1985,7 +1985,7 @@ describe("SectionCards of a built-in database server", () => {
     expect(instances.getAttribute("aria-invalid")).toBe("true");
     expect(
       screen.getByText(
-        "The number of instances is a whole number of 1 or more.",
+        "The number of instances is a whole number from 1 to 2147483647.",
       ),
     ).toBeTruthy();
     expect(
@@ -2018,6 +2018,113 @@ describe("SectionCards of a built-in database server", () => {
     };
     render(<SectionCards section={storage(locked)} />);
     expect(within(offers()).getByRole("radio", { name: /large/ })).toBeTruthy();
+  });
+
+  const stored = (overrides: object) => [
+    {
+      section: "secondary-storage",
+      registration: "database-server",
+      parameters: { class: "cloudnative-pg", overrides },
+    },
+  ];
+
+  it("shows a stored size that is no offer as the checked choice Current size, with its facts", () => {
+    render(
+      <SectionCards
+        section={storage()}
+        defaultValue={stored({
+          size: { resources: { requests: { cpu: "3" } } },
+        })}
+      />,
+    );
+    const current = within(offers()).getByRole("radio", {
+      name: /Current size/,
+    });
+    expect(current).toHaveProperty("checked", true);
+    expect(current.closest("label")!.textContent).toContain("CPU3");
+    expect(
+      within(offers()).getByRole("radio", {
+        name: /The size of the environment/,
+      }),
+    ).toHaveProperty("checked", false);
+  });
+
+  it("names each problem of a stored size that breaks a rule, and a pick of an offer removes it", async () => {
+    const onChange = vi.fn();
+    render(
+      <SectionCards
+        section={storage()}
+        defaultValue={stored({
+          size: { resources: { requests: { cpu: "2" }, limits: { cpu: "1" } } },
+        })}
+        onChange={onChange}
+      />,
+    );
+    const problem = screen.getByText(
+      "The CPU limit 1 is less than the CPU request 2.",
+    );
+    expect(offers().getAttribute("aria-describedby")).toContain(problem.id);
+    await userEvent.click(
+      within(offers()).getByRole("radio", { name: /small/ }),
+    );
+    expect(
+      screen.queryByText("The CPU limit 1 is less than the CPU request 2."),
+    ).toBeNull();
+    expect(onChange.mock.calls.at(-1)?.[1]).toEqual([]);
+  });
+
+  it("keeps a cleared size field empty while the size of the environment applies, and writes what is typed next", async () => {
+    const onChange = vi.fn();
+    const oneClass: OptionView = {
+      ...server,
+      serverSize: {
+        ...server.serverSize!,
+        environment: { size: { instanceClass: "db.t4g.large" } },
+      },
+    };
+    render(<SectionCards section={storage(oneClass)} onChange={onChange} />);
+    await pickClass("managed");
+    const field = screen.getByLabelText("Instance class") as HTMLInputElement;
+    expect(field.value).toBe("db.t4g.large");
+    await userEvent.clear(field);
+    expect(field.value).toBe("");
+    expect(
+      screen.getByText("The size of the environment applies."),
+    ).toBeTruthy();
+    expect(last(onChange)[0].parameters).toEqual({ class: "managed" });
+    await userEvent.type(field, "db.r6g");
+    expect(field.value).toBe("db.r6g");
+    expect(last(onChange)[0].parameters.overrides).toEqual({
+      size: { instanceClass: "db.r6g" },
+    });
+  });
+
+  it("shows one input for a value whose row the claim can also edit, with the value of the claim under it", async () => {
+    const editable: OptionView = {
+      ...server,
+      parameters: server.parameters.map((r) =>
+        r.name === "storageSize"
+          ? { name: "storageSize", label: "Storage size", claimEditable: true }
+          : r,
+      ),
+    };
+    render(
+      <SectionCards
+        section={storage(editable)}
+        defaultValue={[
+          {
+            section: "secondary-storage",
+            registration: "database-server",
+            parameters: { class: "managed", storageSize: "50Gi" },
+          },
+        ]}
+      />,
+    );
+    const inputs = screen.getAllByLabelText("Storage size");
+    expect(inputs).toHaveLength(1);
+    expect(
+      within(inputs[0].parentElement!).getByText("Environment: 50Gi"),
+    ).toBeTruthy();
   });
 
   it("has no retention field without retention", async () => {

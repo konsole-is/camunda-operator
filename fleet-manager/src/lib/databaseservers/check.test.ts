@@ -178,8 +178,7 @@ describe("overridesProblems", () => {
       { storageSize: "big" },
       "storageSize",
     ],
-    ["a storage size of 0", { storageSize: "0" }, "storageSize"],
-    ["a negative storage size", { storageSize: "-1Gi" }, "storageSize"],
+    ["instances above the int32 range", { instances: 2147483648 }, "instances"],
     ["a retention of 0 days", { retentionDays: 0 }, "retentionDays"],
     [
       "a retention of more than 36500 days",
@@ -193,5 +192,57 @@ describe("overridesProblems", () => {
     ],
   ])("names %s on its field", (_, overrides, field) => {
     expect(overridesProblems(overrides).map((p) => p.field)).toEqual([field]);
+  });
+});
+
+describe("overridesProblems of a storage size", () => {
+  it.each(["0", "-1Gi", "20Gi", "1e3", "0.5Ti"])(
+    "passes %s, which the DatabaseServer schema takes",
+    (storageSize) => {
+      expect(overridesProblems({ storageSize })).toEqual([]);
+    },
+  );
+});
+
+describe("sizeProblems of amounts in mixed notations", () => {
+  const limitAgainst = (request: string, limit: string) =>
+    sizeProblems({
+      resources: { requests: { memory: request }, limits: { memory: limit } },
+    });
+
+  it.each([
+    ["700m", "0.7"],
+    ["350m", "0.35"],
+    ["2300m", "2.3"],
+    ["0.134G", "134M"],
+    ["1G", "1000M"],
+    ["1e3", "1k"],
+    ["1Ki", "1024"],
+    ["1Gi", "1073741824"],
+    ["1.5Gi", "1536Mi"],
+    ["0.001", "1m"],
+  ])("accepts a limit equal to its request: %s and %s", (request, limit) => {
+    expect(limitAgainst(request, limit)).toEqual([]);
+    expect(limitAgainst(limit, request)).toEqual([]);
+  });
+
+  it.each([
+    ["700m", "0.701"],
+    ["1G", "1Gi"],
+    ["1e3", "1001"],
+    ["1Gi", "1073741825"],
+  ])("accepts a limit just above its request: %s and %s", (request, limit) => {
+    expect(limitAgainst(request, limit)).toEqual([]);
+  });
+
+  it.each([
+    ["700m", "0.699"],
+    ["1Gi", "1G"],
+    ["1e3", "999"],
+    ["1Gi", "1073741823"],
+  ])("refuses a limit just below its request: %s and %s", (request, limit) => {
+    expect(limitAgainst(request, limit).map((p) => p.field)).toEqual([
+      "memoryLimit",
+    ]);
   });
 });

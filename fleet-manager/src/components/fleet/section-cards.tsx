@@ -55,7 +55,7 @@ function parameterKey(registration: string, parameter: string): string {
  * the names. An array whose choices are whole lists is a select of one name.
  * The size values of a built-in database server (OptionView.serverSize) get
  * ServerSizeFields, with the size offers of the class that the option picks,
- * in place of the locked rows of the values that they cover. A change of the
+ * in place of the rows of the values that they cover. A change of the
  * class removes the size of the size values, so the size of the
  * environment applies until the person picks a size for the new class. The
  * form checks the size values by the rules of the operator.
@@ -342,11 +342,27 @@ function OptionParameters({
     option.parameters.some(
       (r) => r.name === serverSize.parameter && r.claimEditable,
     );
+  // The built-in takes a value of the overrides over the value of the same
+  // name, so the size inputs replace the row of that name.
   const rest = option.parameters.filter(
     (r) =>
       r.name !== choices?.parameter &&
-      !(sized && !r.claimEditable && serverSize.covers.includes(r.name)),
+      !(sized && serverSize.covers.includes(r.name)),
   );
+  const sizeEnvironment = sized
+    ? {
+        ...serverSize.environment,
+        ...Object.fromEntries(
+          serverSize.covers
+            .filter(
+              (name) =>
+                option.parameters.find((r) => r.name === name)?.claimEditable &&
+                values[name] !== undefined,
+            )
+            .map((name) => [name, values[name]]),
+        ),
+      }
+    : undefined;
   const fieldErrorsOf = (name: string) => {
     const key = parameterKey(option.registration, name);
     return Object.fromEntries(
@@ -428,7 +444,10 @@ function OptionParameters({
           <ServerSizeFields
             key={rule.name}
             id={`${idPrefix}-${index}`}
-            serverSize={option.serverSize}
+            serverSize={{
+              ...option.serverSize,
+              environment: sizeEnvironment ?? option.serverSize.environment,
+            }}
             serverClass={
               values[option.serverSize.classParameter] ??
               option.serverSize.lockedClass

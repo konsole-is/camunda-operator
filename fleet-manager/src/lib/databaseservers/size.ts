@@ -71,28 +71,34 @@ export function sizeOf(
 }
 
 /**
- * withSizePart returns overrides whose size is the size that sizeOf gives,
- * with field set to value. An undefined or empty value removes the part, and
- * an object that the removal leaves empty goes too. When the new size equals
- * environment, overrides gets no size, so the size of the environment
- * applies. The result is undefined when nothing is left. overrides does not
- * change.
+ * sizeFromParts returns the size that parts give, by the SizeAmountField of
+ * each part. An empty part is not in the size, and parts that are all empty
+ * give undefined.
  */
-export function withSizePart(
+export function sizeFromParts(
+  parts: Readonly<Record<SizeAmountField, string>>,
+): ServerSizeSpec | undefined {
+  let size: Record<string, unknown> | undefined;
+  for (const field of Object.keys(SIZE_PATHS) as SizeAmountField[])
+    size = withPath(size, SIZE_PATHS[field], parts[field]);
+  return size as ServerSizeSpec | undefined;
+}
+
+/**
+ * withSize returns overrides with size as its size. An undefined size, and a
+ * size equal to environment, give overrides without a size, so the size of
+ * the environment applies. The result is undefined when nothing is left.
+ * overrides does not change.
+ */
+export function withSize(
   overrides: unknown,
   environment: ServerSizeSpec | undefined,
-  field: SizeAmountField,
-  value: unknown,
+  size: ServerSizeSpec | undefined,
 ): Record<string, unknown> | undefined {
-  const size = withPath(
-    sizeOf(overrides, environment),
-    SIZE_PATHS[field],
-    value,
-  );
   return withPath(
     overrides,
     ["size"],
-    same(size, environment) ? undefined : size,
+    size === undefined || same(size, environment) ? undefined : size,
   );
 }
 

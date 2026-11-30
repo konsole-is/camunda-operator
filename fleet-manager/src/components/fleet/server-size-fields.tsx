@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Radio } from "@/components/ui/radio";
 import { sizeProblems } from "@/lib/databaseservers/check";
@@ -8,13 +8,15 @@ import {
   hasSize,
   offerOf,
   overrideOf,
+  type ServerSizeSpec,
   type SizeAmountField,
   sizeFacts,
+  sizeFromParts,
   sizeOf,
   sizePartOf,
   withOffer,
   withOverride,
-  withSizePart,
+  withSize,
 } from "@/lib/databaseservers/size";
 import type { ServerSize } from "@/lib/policy/types";
 import { cn } from "@/lib/utils";
@@ -27,19 +29,28 @@ const SIZE_FIELDS: readonly [SizeAmountField, string][] = [
   ["instanceClass", "Instance class"],
 ];
 
+const SIZE_ERROR_FIELDS = ["size", ...SIZE_FIELDS.map(([name]) => name)];
+
+type Parts = Record<SizeAmountField, string>;
+
 /**
  * ServerSizeFields edits value, the size values that a claim gives a
- * built-in database server. serverClass is the class that the server gets.
- * With size offers of that class in serverSize, it offers the size of the
- * environment and each offer as choices. An offer that the operator refuses
- * shows as not available, with the reason. Without offers, it has a field
- * for each part of the size, which starts at the size of the environment.
- * A change of a part writes the complete size with that change, and no size
- * when it equals the size of the environment. The fields for the storage
- * size, the instances, and the retention (with serverSize.retention) start
- * empty, and an empty field takes the value of the environment. Each field
- * names the value of the environment under it. errors holds the error of
- * each field by its SizeField name, and "size" for the size as a whole.
+ * built-in database server. serverClass is the class that the server gets,
+ * and serverSize.environment holds the values that apply without value.
+ *
+ * With size offers of the class, it offers the size of the environment and
+ * each offer as choices. An offer that the operator refuses shows as not
+ * available, with the reason. A size in value that is no offer shows as the
+ * choice "Current size", with its problems. Without offers, it has a field
+ * for each part of the size, which starts at the size that applies. The
+ * fields write the whole size, and no size while they hold the size of the
+ * environment or nothing.
+ *
+ * The fields for the storage size, the instances, and the retention (with
+ * serverSize.retention) start empty, and an empty field takes the value of
+ * the environment. Each field names the value of the environment under it.
+ * errors holds the error of each field by its SizeField name, and "size" for
+ * the size as a whole.
  */
 export function ServerSizeFields({
   id,
@@ -61,8 +72,34 @@ export function ServerSizeFields({
     typeof serverClass === "string"
       ? (serverSize.offers[serverClass] ?? [])
       : [];
+  const own = hasSize(value) ? sizeOf(value, undefined) : undefined;
   const picked = offerOf(value, offers);
-  const shown = sizeOf(value, environment.size);
+  const ownSize = JSON.stringify(own ?? null);
+  // The text of the size fields stays while the person types, also when it
+  // writes no size. A size from outside the fields, such as a class change,
+  // starts them again.
+  const [draft, setDraft] = useState(() => ({
+    size: ownSize,
+    parts: partsOf(sizeOf(value, environment.size)),
+  }));
+  if (draft.size !== ownSize)
+    setDraft({
+      size: ownSize,
+      parts: partsOf(sizeOf(value, environment.size)),
+    });
+  const errorIds = SIZE_ERROR_FIELDS.filter((name) => errors[name]).map(
+    (name) => `${id}-${name}-error`,
+  );
+
+  const setPart = (name: SizeAmountField, text: string) => {
+    const parts = { ...draft.parts, [name]: text.trim() };
+    const next = withSize(value, environment.size, sizeFromParts(parts));
+    setDraft({
+      size: JSON.stringify(hasSize(next) ? sizeOf(next, undefined) : null),
+      parts,
+    });
+    onValue(next);
+  };
 
   const field = (
     name: string,
@@ -131,6 +168,15 @@ export function ServerSizeFields({
         ),
       type,
     );
+  const sizeErrors = (
+    <>
+      {SIZE_ERROR_FIELDS.filter((name) => errors[name]).map((name) => (
+        <p key={name} id={`${id}-${name}-error`} className="text-xs text-bad">
+          {errors[name]}
+        </p>
+      ))}
+    </>
+  );
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
@@ -138,7 +184,10 @@ export function ServerSizeFields({
         Server size
       </legend>
       {offers.length > 0 ? (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset
+          aria-describedby={errorIds.join(" ") || undefined}
+          className="flex flex-col gap-2"
+        >
           <legend className="mb-1 text-sm text-muted">
             Size offers of the class
           </legend>
@@ -148,9 +197,19 @@ export function ServerSizeFields({
               label="The size of the environment"
               facts={environment.size ? sizeFacts(environment.size) : []}
               empty="Not set"
-              checked={!hasSize(value)}
+              checked={!own}
               onPick={() => onValue(withOffer(value, undefined))}
             />
+            {own && !picked && (
+              <SizeCard
+                name={`${id}-offer`}
+                label="Current size"
+                facts={sizeFacts(own)}
+                empty="Not set"
+                checked
+                onPick={() => {}}
+              />
+            )}
             {offers.map((offer) => {
               const problems = sizeProblems(offer.size);
               return (
@@ -171,24 +230,33 @@ export function ServerSizeFields({
               );
             })}
           </div>
+          {sizeErrors}
         </fieldset>
       ) : (
-        <div className="flex flex-wrap gap-3">
-          {SIZE_FIELDS.map(([name, label]) =>
-            field(
-              name,
-              label,
-              sizePartOf(shown, name),
-              sizePartOf(environment.size, name),
-              (text) =>
-                onValue(
-                  withSizePart(value, environment.size, name, text.trim()),
-                ),
-            ),
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap gap-3">
+            {SIZE_FIELDS.map(([name, label]) =>
+              field(
+                name,
+                label,
+                draft.parts[name],
+                sizePartOf(environment.size, name),
+                (text) => setPart(name, text),
+              ),
+            )}
+          </div>
+          {errors.size && (
+            <p id={`${id}-size-error`} className="text-xs text-bad">
+              {errors.size}
+            </p>
+          )}
+          {!own && environment.size && (
+            <p className="text-xs text-muted">
+              The size of the environment applies.
+            </p>
           )}
         </div>
       )}
-      {errors.size && <p className="text-xs text-bad">{errors.size}</p>}
       <div className="flex flex-wrap gap-3">
         {override("storageSize", "Storage size", "text")}
         {override("instances", "Instances", "number")}
@@ -198,12 +266,24 @@ export function ServerSizeFields({
       <p className="text-xs text-muted">
         {offers.length > 0
           ? "The size of the environment applies until you pick an offer."
-          : "The size fields start at the size of the environment. A change sends the whole size with your change."}{" "}
+          : "The size fields start at the size that applies. A change sends the whole size with your change."}{" "}
         An empty storage size, number of instances, or retention takes the value
         of the environment.
       </p>
     </fieldset>
   );
+}
+
+function partsOf(size: ServerSizeSpec | undefined): Parts {
+  const text = (name: SizeAmountField) => {
+    const part = sizePartOf(size, name);
+    return typeof part === "string" || typeof part === "number"
+      ? String(part)
+      : "";
+  };
+  return Object.fromEntries(
+    SIZE_FIELDS.map(([name]) => [name, text(name)]),
+  ) as Parts;
 }
 
 function SizeCard({

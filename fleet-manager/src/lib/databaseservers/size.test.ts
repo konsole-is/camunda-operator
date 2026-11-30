@@ -6,8 +6,9 @@ import {
   sizeOf,
   sizePartOf,
   withOffer,
+  sizeFromParts,
   withOverride,
-  withSizePart,
+  withSize,
 } from "./size";
 
 const small = {
@@ -25,53 +26,50 @@ const environment = {
   instanceClass: "db.t4g.large",
 };
 
-describe("withSizePart", () => {
-  it("writes the complete size of the environment with the changed part", () => {
-    expect(withSizePart(undefined, environment, "cpuRequest", "3")).toEqual({
-      size: {
-        resources: { requests: { cpu: "3", memory: "4Gi" } },
-        instanceClass: "db.t4g.large",
-      },
+describe("sizeFromParts", () => {
+  const empty = {
+    cpuRequest: "",
+    memoryRequest: "",
+    cpuLimit: "",
+    memoryLimit: "",
+    instanceClass: "",
+  };
+
+  it("builds the size of the parts that are set", () => {
+    expect(
+      sizeFromParts({ ...empty, cpuRequest: "3", memoryRequest: "4Gi" }),
+    ).toEqual({ resources: { requests: { cpu: "3", memory: "4Gi" } } });
+    expect(sizeFromParts({ ...empty, instanceClass: "db.t4g.large" })).toEqual({
+      instanceClass: "db.t4g.large",
     });
   });
 
-  it("writes no size while the size equals the size of the environment", () => {
-    const changed = withSizePart(undefined, environment, "cpuRequest", "3");
-    expect(
-      withSizePart(changed, environment, "cpuRequest", "2"),
-    ).toBeUndefined();
+  it("gives no size when every part is empty", () => {
+    expect(sizeFromParts(empty)).toBeUndefined();
   });
+});
 
-  it("changes the size of the overrides, not the size of the environment, once the overrides hold one", () => {
-    const overrides = { size: small.size, storageSize: "20Gi" };
-    expect(withSizePart(overrides, environment, "memoryLimit", "4Gi")).toEqual({
-      size: {
-        resources: {
-          requests: { cpu: "1", memory: "2Gi" },
-          limits: { memory: "4Gi" },
-        },
-      },
+describe("withSize", () => {
+  it("writes the whole size, and keeps the other values", () => {
+    expect(withSize({ storageSize: "20Gi" }, environment, small.size)).toEqual({
+      size: small.size,
       storageSize: "20Gi",
     });
   });
 
-  it("removes a cleared part and each object that it leaves empty", () => {
+  it("writes no size for the size of the environment, also in another key order", () => {
     expect(
-      withSizePart(
-        { size: { resources: { requests: { cpu: "1" } }, instanceClass: "x" } },
-        undefined,
-        "cpuRequest",
-        "",
-      ),
-    ).toEqual({ size: { instanceClass: "x" } });
+      withSize({ size: small.size }, environment, {
+        instanceClass: "db.t4g.large",
+        resources: { requests: { memory: "4Gi", cpu: "2" } },
+      }),
+    ).toBeUndefined();
   });
 
-  it("does not change its inputs", () => {
-    const overrides = Object.freeze({
-      size: Object.freeze({ instanceClass: "a" }),
-    });
-    withSizePart(overrides, environment, "instanceClass", "b");
-    expect(overrides).toEqual({ size: { instanceClass: "a" } });
+  it("writes no size for no size", () => {
+    expect(
+      withSize({ size: small.size, instances: 2 }, environment, undefined),
+    ).toEqual({ instances: 2 });
   });
 });
 
