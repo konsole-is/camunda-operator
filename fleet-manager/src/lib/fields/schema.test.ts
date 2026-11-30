@@ -73,7 +73,9 @@ describe("componentFieldPaths", () => {
       "presetRef",
       "releaseRef",
       "version",
-      "storageRef",
+      "storage",
+      "storage.search",
+      "storage.database",
       "serviceAccount.name",
     ])
       expect(cluster).not.toContain(p);

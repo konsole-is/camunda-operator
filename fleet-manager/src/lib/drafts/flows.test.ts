@@ -6,7 +6,7 @@ import type {
   PluginRegistrationSpec,
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import type { ClusterDraft } from "@/lib/clusters/draft";
 import { storageErrors as clusterErrors } from "@/lib/clusters/storage";
 import { EMPTY_ADMIN } from "@/lib/planes/components";
@@ -79,7 +79,7 @@ const databases = section("management-database", "Databases", {
 });
 
 const REGISTRATIONS = [
-  registration("existing-secondary-storage", "Existing secondary storage", {
+  registration("existing-search", "Existing search engine", {
     controller: { name: "camunda-operator", version: "0.0.0" },
     parameters: {
       type: "object",
@@ -115,7 +115,7 @@ function environment(c: Case): Environment {
     spec: {
       sections: {
         "secondary-storage": {
-          allowed: c.allowed ?? ["existing-secondary-storage", "tiered"],
+          allowed: c.allowed ?? ["existing-search", "tiered"],
           ...(c.required && { required: true }),
         },
         "management-database": { allowed: ["server"] },
@@ -126,13 +126,17 @@ function environment(c: Case): Environment {
   };
 }
 
-function config(name: string): SecondaryStorageConfig {
+function config(name: string): SearchConfig {
   return {
     apiVersion: "core.camunda.io/v1",
-    kind: "SecondaryStorageConfig",
+    kind: "SearchConfig",
     metadata: { name, namespace: "team-a" },
-    spec: { type: "rdbms" },
-  } as SecondaryStorageConfig;
+    spec: {
+      engine: "elasticsearch",
+      endpoint: "https://es:9200",
+      credentialsSecretRef: { name: "es-user" },
+    },
+  };
 }
 
 // picks are the picks of the secondary storage section. allowed, required,
@@ -159,18 +163,18 @@ function preset(name: string): ElasticsearchClusterPreset {
 }
 
 const NAMED = {
-  "existing-secondary-storage": { name: { claimEditable: true } },
+  "existing-search": { name: { claimEditable: true } },
 };
 const EDITABLE_PRESET = { elasticsearch: { preset: { claimEditable: true } } };
-const ORDERS_LEFT = { SecondaryStorageConfig: [config("orders")] };
-const ORDERS_GONE = { SecondaryStorageConfig: [config("other")] };
+const ORDERS_LEFT = { SearchConfig: [config("orders")] };
+const ORDERS_GONE = { SearchConfig: [config("other")] };
 
 const CASES: Case[] = [
   {
     name: "a picked config that is still there passes",
     picks: [
       {
-        registration: "existing-secondary-storage",
+        registration: "existing-search",
         parameters: { name: "orders" },
       },
     ],
@@ -182,26 +186,26 @@ const CASES: Case[] = [
     name: "a picked config that was deleted after the pick",
     picks: [
       {
-        registration: "existing-secondary-storage",
+        registration: "existing-search",
         parameters: { name: "orders" },
       },
     ],
     parameters: NAMED,
     objects: ORDERS_GONE,
     refusal: [
-      "orders is not available for Name of Existing secondary storage. Choose another.",
+      "orders is not available for Name of Existing search engine. Choose another.",
     ],
   },
   {
     name: "a config behind an Environment alias that was deleted",
     picks: [
       {
-        registration: "existing-secondary-storage",
+        registration: "existing-search",
         parameters: { name: "fast" },
       },
     ],
     parameters: {
-      "existing-secondary-storage": {
+      "existing-search": {
         name: {
           claimEditable: true,
           allowed: [{ name: "fast", label: "Fast", value: "orders" }],
@@ -209,19 +213,17 @@ const CASES: Case[] = [
       },
     },
     objects: ORDERS_GONE,
-    refusal: [
-      "Pick another SecondaryStorageConfig for Name. orders is not in team-a.",
-    ],
+    refusal: ["Pick another SearchConfig for Name. orders is not in team-a."],
   },
   {
     name: "a config that a locked policy value names and that was deleted",
-    picks: [{ registration: "existing-secondary-storage" }],
+    picks: [{ registration: "existing-search" }],
     parameters: {
-      "existing-secondary-storage": { name: { value: "orders" } },
+      "existing-search": { name: { value: "orders" } },
     },
     objects: ORDERS_GONE,
     refusal: [
-      "The SecondaryStorageConfig orders that the policy gives Name is not in team-a. Ask your admin to change the policy of the Environment.",
+      "The SearchConfig orders that the policy gives Name is not in team-a. Ask your admin to change the policy of the Environment.",
     ],
   },
   {
@@ -269,7 +271,7 @@ const CASES: Case[] = [
   {
     name: "an option that the Environment no longer allows",
     picks: [{ registration: "tiered" }],
-    allowed: ["existing-secondary-storage"],
+    allowed: ["existing-search"],
     refusal: ["Choose another option for Secondary storage."],
   },
   {
@@ -316,7 +318,7 @@ const CASES: Case[] = [
     picks: [
       { registration: "tiered" },
       {
-        registration: "existing-secondary-storage",
+        registration: "existing-search",
         parameters: { name: "orders" },
       },
     ],

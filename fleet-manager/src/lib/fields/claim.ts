@@ -24,7 +24,7 @@ export const REFUSED_CLUSTER_FIELDS: readonly RefusedField[] = [
   { names: ["connectors", "version"], setBy: "release" },
   { names: ["serviceAccount", "name"], setBy: "claimController" },
   { names: ["connectors", "serviceAccount", "name"], setBy: "claimController" },
-  { names: ["storageRef"], setBy: "section" },
+  { names: ["storage"], setBy: "section" },
   { names: ["backupStorageRef"], setBy: "section" },
 ];
 

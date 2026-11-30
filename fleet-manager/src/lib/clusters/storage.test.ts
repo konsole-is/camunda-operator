@@ -6,7 +6,7 @@ import type {
   PluginRegistrationSpec,
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import type { ClusterDraft } from "./draft";
 import {
   type StorageData,
@@ -96,7 +96,7 @@ const REGISTRATIONS = [
       hostnamePattern: "{name}.{namespace}.internal.example.com",
     },
   }),
-  registration("existing-secondary-storage", {
+  registration("existing-search", {
     sections: ["secondary-storage"],
     controller: { name: "camunda-operator", version: "0.0.0" },
     claimEditable: ["name"],
@@ -107,13 +107,17 @@ const REGISTRATIONS = [
   }),
 ];
 
-function config(name: string, namespace: string): SecondaryStorageConfig {
+function config(name: string, namespace: string): SearchConfig {
   return {
     apiVersion: "core.camunda.io/v1",
-    kind: "SecondaryStorageConfig",
+    kind: "SearchConfig",
     metadata: { name, namespace },
-    spec: { type: "rdbms" },
-  } as SecondaryStorageConfig;
+    spec: {
+      engine: "elasticsearch",
+      endpoint: "https://es:9200",
+      credentialsSecretRef: { name: "es-user" },
+    },
+  };
 }
 
 const DATA: StorageData = {
@@ -121,7 +125,7 @@ const DATA: StorageData = {
   sections: SECTIONS,
   registrations: REGISTRATIONS,
   objects: {
-    SecondaryStorageConfig: [config("shared", "team-a"), config("x", "b")],
+    SearchConfig: [config("shared", "team-a"), config("x", "b")],
   },
 };
 
@@ -243,7 +247,7 @@ describe("storageErrors", () => {
     spec: {
       sections: {
         "secondary-storage": {
-          allowed: ["existing-secondary-storage"],
+          allowed: ["existing-search"],
           required: true,
         },
         "volume-encryption": { allowed: ["ebs"] },
@@ -276,8 +280,8 @@ describe("storageErrors", () => {
       spec: {
         sections: {
           "secondary-storage": {
-            allowed: ["existing-secondary-storage"],
-            default: "existing-secondary-storage",
+            allowed: ["existing-search"],
+            default: "existing-search",
             required: true,
           },
         },
@@ -302,7 +306,7 @@ describe("storageErrors", () => {
       "secondary-storage": [
         {
           section: "secondary-storage",
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
         },
       ],
       "volume-encryption": [
@@ -332,7 +336,7 @@ describe("storageErrors", () => {
       "secondary-storage": [
         {
           section: "secondary-storage",
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
         },
       ],
     });
@@ -340,8 +344,8 @@ describe("storageErrors", () => {
     expect(
       errorsOf(draft, {
         "secondary-storage": [
-          { path: "existing-secondary-storage/name", message: "is required" },
-          { path: "existing-secondary-storage/name", message: "too long" },
+          { path: "existing-search/name", message: "is required" },
+          { path: "existing-search/name", message: "too long" },
         ],
       }),
     ).toEqual(["Fix the Secondary storage settings."]);
@@ -387,7 +391,7 @@ describe("storageErrors", () => {
           "secondary-storage": [
             {
               section: "secondary-storage",
-              registration: "existing-secondary-storage",
+              registration: "existing-search",
             },
           ],
         }),
@@ -415,9 +419,9 @@ describe("storageErrors and a live list that changed after the pick", () => {
       },
     },
   });
-  const existing = registration("existing-secondary-storage", {
+  const existing = registration("existing-search", {
     sections: ["secondary-storage"],
-    label: "Existing secondary storage",
+    label: "Existing search engine",
     controller: builtin,
     parameters: {
       type: "object",
@@ -433,7 +437,7 @@ describe("storageErrors and a live list that changed after the pick", () => {
       releases: { allowed: ["r1"], default: "r1" },
       sections: {
         "secondary-storage": {
-          allowed: ["elasticsearch", "existing-secondary-storage"],
+          allowed: ["elasticsearch", "existing-search"],
         },
       },
       ...spec,
@@ -461,18 +465,18 @@ describe("storageErrors and a live list that changed after the pick", () => {
     });
   const named = {
     parameters: {
-      "existing-secondary-storage": { name: { claimEditable: true } },
+      "existing-search": { name: { claimEditable: true } },
     },
   };
 
-  it("refuses a picked SecondaryStorageConfig that is gone while another one is left, and names it", () => {
-    const draft = picking("existing-secondary-storage", { name: "orders" });
+  it("refuses a picked SearchConfig that is gone while another one is left, and names it", () => {
+    const draft = picking("existing-search", { name: "orders" });
 
     expect(
       storageErrors(
         draft,
         dataOf(named, {
-          SecondaryStorageConfig: [config("orders", "team-a")],
+          SearchConfig: [config("orders", "team-a")],
         }),
         {},
         [],
@@ -482,34 +486,34 @@ describe("storageErrors and a live list that changed after the pick", () => {
       storageErrors(
         draft,
         dataOf(named, {
-          SecondaryStorageConfig: [config("other", "team-a")],
+          SearchConfig: [config("other", "team-a")],
         }),
         {},
         [],
       ),
     ).toEqual([
-      "orders is not available for Name of Existing secondary storage. Choose another.",
+      "orders is not available for Name of Existing search engine. Choose another.",
     ]);
   });
 
-  it("refuses a picked SecondaryStorageConfig that is gone with the last one, and names it", () => {
+  it("refuses a picked SearchConfig that is gone with the last one, and names it", () => {
     expect(
       storageErrors(
-        picking("existing-secondary-storage", { name: "orders" }),
-        dataOf(named, { SecondaryStorageConfig: [] }),
+        picking("existing-search", { name: "orders" }),
+        dataOf(named, { SearchConfig: [] }),
         {},
         [],
       ),
     ).toEqual([
       "Choose another option for Secondary storage.",
-      "orders is not available for Name of Existing secondary storage. Choose another.",
+      "orders is not available for Name of Existing search engine. Choose another.",
     ]);
   });
 
-  it("refuses a SecondaryStorageConfig that an allowed name of the Environment gives once it is gone", () => {
+  it("refuses a SearchConfig that an allowed name of the Environment gives once it is gone", () => {
     const alias = {
       parameters: {
-        "existing-secondary-storage": {
+        "existing-search": {
           name: {
             claimEditable: true,
             allowed: [{ name: "fast", label: "Fast", value: "orders" }],
@@ -517,12 +521,12 @@ describe("storageErrors and a live list that changed after the pick", () => {
         },
       },
     };
-    const draft = picking("existing-secondary-storage", { name: "fast" });
+    const draft = picking("existing-search", { name: "fast" });
 
     expect(
       storageErrors(
         draft,
-        dataOf(alias, { SecondaryStorageConfig: [config("orders", "team-a")] }),
+        dataOf(alias, { SearchConfig: [config("orders", "team-a")] }),
         {},
         [],
       ),
@@ -530,13 +534,11 @@ describe("storageErrors and a live list that changed after the pick", () => {
     expect(
       storageErrors(
         draft,
-        dataOf(alias, { SecondaryStorageConfig: [config("other", "team-a")] }),
+        dataOf(alias, { SearchConfig: [config("other", "team-a")] }),
         {},
         [],
       ),
-    ).toEqual([
-      "Pick another SecondaryStorageConfig for Name. orders is not in team-a.",
-    ]);
+    ).toEqual(["Pick another SearchConfig for Name. orders is not in team-a."]);
   });
 
   it("refuses a preset that an allowed name of the Environment gives once the Environment no longer lists it", () => {
@@ -839,7 +841,8 @@ describe("storageSummary", () => {
             allowed: [
               "elasticsearch",
               "database-server",
-              "existing-secondary-storage",
+              "existing-search",
+              "existing-database",
               "plugin-store",
             ],
           },
@@ -847,7 +850,8 @@ describe("storageSummary", () => {
           "connectors-permissions": { allowed: ["aws-connectors-role"] },
         },
         parameters: {
-          "existing-secondary-storage": { name: { claimEditable: true } },
+          "existing-search": { name: { claimEditable: true } },
+          "existing-database": { name: { claimEditable: true } },
           "aws-connectors-role": {
             managedPolicyArns: {
               value: ["arn:aws:iam::aws:policy/AmazonEC2ReadOnlyAccess"],
@@ -904,10 +908,18 @@ describe("storageSummary", () => {
         sections: ["secondary-storage"],
         controller: builtin,
       }),
-      registration("existing-secondary-storage", {
+      registration("existing-search", {
         sections: ["secondary-storage"],
         controller: builtin,
         parameterValues: { name: "shared" },
+        parameters: {
+          type: "object",
+          properties: { name: { type: "string", title: "Name" } },
+        },
+      }),
+      registration("existing-database", {
+        sections: ["secondary-storage"],
+        controller: builtin,
         parameters: {
           type: "object",
           properties: { name: { type: "string", title: "Name" } },
@@ -924,11 +936,11 @@ describe("storageSummary", () => {
       }),
     ],
     objects: {
-      SecondaryStorageConfig: [
+      SearchConfig: [
         config("shared", "team-a"),
-        { ...config("other", "team-a"), spec: { type: "elasticsearch" } },
-        { ...config("shared", "team-b"), spec: { type: "elasticsearch" } },
-      ] as SecondaryStorageConfig[],
+        config("other", "team-a"),
+        config("shared", "team-b"),
+      ],
     },
   };
   const pick = (
@@ -969,38 +981,39 @@ describe("storageSummary", () => {
     ).toBe("rdbms");
   });
 
-  it("reads the type of the named SecondaryStorageConfig in the namespace of the draft", () => {
+  it("knows the type of the two existing options from the option alone", () => {
     expect(
       summaryOf({
         "secondary-storage": [
-          pick("secondary-storage", "existing-secondary-storage", {
-            name: "other",
-          }),
+          pick("secondary-storage", "existing-search", { name: "other" }),
         ],
       }).secondaryStorageType,
     ).toBe("elasticsearch");
-  });
-
-  it("reads the type of the SecondaryStorageConfig that the policy names", () => {
     expect(
       summaryOf({
         "secondary-storage": [
-          pick("secondary-storage", "existing-secondary-storage"),
+          pick("secondary-storage", "existing-database", { name: "orders" }),
         ],
       }).secondaryStorageType,
     ).toBe("rdbms");
   });
 
-  it("does not know the type of a SecondaryStorageConfig that is not there", () => {
+  it("knows the type of an existing option whose name the policy gives", () => {
+    expect(
+      summaryOf({
+        "secondary-storage": [pick("secondary-storage", "existing-search")],
+      }).secondaryStorageType,
+    ).toBe("elasticsearch");
+  });
+
+  it("knows the type of an existing option that names a SearchConfig that is not there", () => {
     expect(
       summaryOf({
         "secondary-storage": [
-          pick("secondary-storage", "existing-secondary-storage", {
-            name: "missing",
-          }),
+          pick("secondary-storage", "existing-search", { name: "missing" }),
         ],
       }).secondaryStorageType,
-    ).toBeUndefined();
+    ).toBe("elasticsearch");
   });
 
   it("does not know the type of another registration", () => {
@@ -1204,7 +1217,7 @@ describe("storageSummary", () => {
     const summary = summaryOf({
       access: [pick("access", "gateway")],
       "secondary-storage": [
-        pick("secondary-storage", "existing-secondary-storage", {
+        pick("secondary-storage", "existing-search", {
           name: "other",
         }),
       ],
@@ -1214,8 +1227,8 @@ describe("storageSummary", () => {
       {
         section: "secondary-storage",
         sectionLabel: "Secondary storage",
-        registration: "existing-secondary-storage",
-        optionLabel: "existing-secondary-storage",
+        registration: "existing-search",
+        optionLabel: "existing-search",
         values: [{ label: "Name", value: "other" }],
       },
       {

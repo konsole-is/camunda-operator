@@ -66,15 +66,15 @@ describe("mergeElasticsearch", () => {
 
   it("takes the instance-bound fields from the overrides only", () => {
     const preset: ElasticsearchClusterPresetSpec = {
-      cluster: { suspend: true, secondaryStorageConfig: "preset-config" },
+      cluster: { suspend: true, searchConfig: "preset-config" },
     };
 
     const { spec, source } = mergeElasticsearch(preset, {
-      secondaryStorageConfig: "mine",
+      searchConfig: "mine",
     });
 
-    expect(spec).toEqual({ secondaryStorageConfig: "mine" });
-    expect(source).toEqual({ "spec.secondaryStorageConfig": "overrides" });
+    expect(spec).toEqual({ searchConfig: "mine" });
+    expect(source).toEqual({ "spec.searchConfig": "overrides" });
   });
 
   it("without a preset, every value comes from the overrides", () => {

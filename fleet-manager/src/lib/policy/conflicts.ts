@@ -21,7 +21,7 @@ type Conflict = {
 };
 
 // A string is set when it is not empty, and annotations with a key.
-// storageClassName is set also when it is empty. storageRef and
+// storageClassName is set also when it is empty. storage and
 // backupStorageRef have no row, because the API server refuses them in
 // spec.cluster.
 const CONFLICTS: readonly Conflict[] = [

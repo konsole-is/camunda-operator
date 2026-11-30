@@ -250,8 +250,8 @@ describe("clusterFields on the merge fixtures", () => {
         ],
       ),
     });
-    expect(view(at(fields, "spec.storageRef"))).toEqual({
-      value: "my-storage",
+    expect(view(at(fields, "spec.storage"))).toEqual({
+      value: { search: "my-storage" },
       state: "Filled by Secondary storage",
       lock: "Filled by Secondary storage",
     });

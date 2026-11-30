@@ -5,7 +5,7 @@ import type { Environment } from "@/generated/crds/environment";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
 import { byCodeUnit, own } from "./json";
 import { resolve } from "./resolve";
@@ -15,7 +15,7 @@ import type { OptionView, ParameterRule, PluginSelection } from "./types";
 export type BuiltinSource =
   | "ElasticsearchClusterPreset"
   | "DatabaseServerPreset"
-  | "SecondaryStorageConfig"
+  | "SearchConfig"
   | "ObjectStorageConfig"
   | "DatabaseConfig";
 
@@ -24,7 +24,7 @@ export type BuiltinSource =
  * parameter to the kind of object it names. hidden are the parameters that
  * the claim controller sets, which no form shows. bucket names the input
  * that gives the snapshot or archive bucket, and the words of its note.
- * storageType is the secondary storage type that the registration makes.
+ * storageType is the type of the storage that the registration gives a cluster.
  */
 export type BuiltinOption = {
   lists: Readonly<Record<string, BuiltinSource>>;
@@ -55,9 +55,15 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
     },
     storageType: "rdbms",
   },
-  "existing-secondary-storage": {
-    lists: { name: "SecondaryStorageConfig" },
+  "existing-search": {
+    lists: { name: "SearchConfig" },
     hidden: [],
+    storageType: "elasticsearch",
+  },
+  "existing-database": {
+    lists: { name: "DatabaseConfig" },
+    hidden: [],
+    storageType: "rdbms",
   },
   "existing-object-storage": {
     lists: { name: "ObjectStorageConfig" },
@@ -81,7 +87,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
 export type BuiltinObjects = Partial<{
   ElasticsearchClusterPreset: readonly ElasticsearchClusterPreset[];
   DatabaseServerPreset: readonly DatabaseServerPreset[];
-  SecondaryStorageConfig: readonly SecondaryStorageConfig[];
+  SearchConfig: readonly SearchConfig[];
   ObjectStorageConfig: readonly ObjectStorageConfig[];
   DatabaseConfig: readonly DatabaseConfig[];
 }>;

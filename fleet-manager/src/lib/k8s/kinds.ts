@@ -35,7 +35,7 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import type { SecretSummary } from "./strip-secret";
 
 export type Scope = "Namespaced" | "Cluster";
@@ -75,7 +75,7 @@ export interface KindTypes {
   ManagementAuthConfig: ManagementAuthConfig;
   ObjectStorageConfig: ObjectStorageConfig;
   PointInTimeRestore: PointInTimeRestore;
-  SecondaryStorageConfig: SecondaryStorageConfig;
+  SearchConfig: SearchConfig;
   Environment: Environment;
   CamundaClusterClaim: CamundaClusterClaim;
   CamundaManagementClusterClaim: CamundaManagementClusterClaim;
@@ -247,10 +247,10 @@ export const KindMap = {
     plural: "pointintimerestores",
     scope: "Namespaced",
   },
-  SecondaryStorageConfig: {
+  SearchConfig: {
     group: core,
     version: "v1",
-    plural: "secondarystorageconfigs",
+    plural: "searchconfigs",
     scope: "Namespaced",
   },
   Environment: {

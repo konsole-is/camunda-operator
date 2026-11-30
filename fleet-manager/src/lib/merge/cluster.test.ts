@@ -227,18 +227,18 @@ describe("mergeCluster", () => {
     const { spec, source } = mergeCluster(
       {
         cluster: {
-          storageRef: "preset-storage",
+          storage: { search: "preset-storage" },
           suspend: true,
           indexReplicas: 1,
         },
       },
       undefined,
-      { storageRef: "mine" },
+      { storage: { database: "mine" } },
     );
 
-    expect(spec).toEqual({ storageRef: "mine", indexReplicas: 1 });
+    expect(spec).toEqual({ storage: { database: "mine" }, indexReplicas: 1 });
     expect(source).toEqual({
-      "spec.storageRef": "overrides",
+      "spec.storage": "overrides",
       "spec.indexReplicas": "preset",
     });
   });
