@@ -2,7 +2,7 @@
 
 A `CamundaCluster` is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or later, and keeps them healthy.
 
-The cluster owns only its workloads. Secondary storage comes from a [SecondaryStorageConfig](secondarystorageconfig.md), and bucket storage from an [ObjectStorageConfig](objectstorageconfig.md). Both are [contracts](index.md#contracts): resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a [CamundaPlatformConfig](camundaplatformconfig.md), sizing defaults from a [CamundaClusterPreset](camundaclusterpreset.md), and the versions from a [CamundaRelease](camundarelease.md). Backups attach from the outside through [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md).
+The cluster owns only its workloads. Secondary storage comes from a [SearchConfig](searchconfig.md) or a [DatabaseConfig](databaseconfig.md), and bucket storage from an [ObjectStorageConfig](objectstorageconfig.md). These are [contracts](index.md#contracts): resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a [CamundaPlatformConfig](camundaplatformconfig.md), sizing defaults from a [CamundaClusterPreset](camundaclusterpreset.md), and the versions from a [CamundaRelease](camundarelease.md). Backups attach from the outside through [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md).
 
 The smallest cluster names a platform configuration, a version, and a storage contract:
 
@@ -15,7 +15,8 @@ metadata:
 spec:
   platformConfigRef: "my-platform-config"
   version: "8.9.0"
-  storageRef: "my-storage-config"
+  storage:
+    search: "my-storage-config"
 ```
 
 ```mermaid
@@ -23,7 +24,8 @@ graph LR
     CC[CamundaCluster] -.->|platformConfigRef| PFC[CamundaPlatformConfig]
     CC -.->|presetRef| CCP[CamundaClusterPreset]
     CC -.->|releaseRef| CR[CamundaRelease]
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
+    CC -.->|storage.search| SC[SearchConfig]
+    CC -.->|storage.database| DBC[DatabaseConfig]
     CC -.->|backupStorageRef / documentStorageRef| OSC[ObjectStorageConfig]
     CC --> WL["StatefulSet, Deployments, Services"]
     LBE[LogicalBackupElasticsearch] -.->|clusterRef| CC
@@ -184,7 +186,19 @@ The storage class of the broker volumes cannot change after the operator created
 
 ## Secondary storage
 
-`spec.storageRef` names the `SecondaryStorageConfig` in the namespace of the cluster. This contract tells the cluster where its backend is: the Elasticsearch or the database that holds its secondary storage. The [secondary storage guide](../guides/secondary-storage.md) shows how to set up Elasticsearch or PostgreSQL.
+`spec.storage` names the storage contract of the cluster, in the namespace of the cluster. Set exactly one of its two fields. `search` names a [SearchConfig](searchconfig.md) for Elasticsearch. `database` names a [DatabaseConfig](databaseconfig.md) for a relational database. The [secondary storage guide](../guides/secondary-storage.md) shows how to set up Elasticsearch or PostgreSQL.
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  storage:
+    database: my-camunda-db
+  # ... the rest of your cluster
+```
 
 One `CamundaCluster` writes one backend. Camunda fixes the index names and the tables, so two clusters on one backend write each other's data. A restore of one of them deletes the data of the other.
 
@@ -255,7 +269,7 @@ kubectl get pods -A -l camunda.io/storage-claim=camunda-storage-8bd62d6c1f48cf98
 
 A restore into another cluster holds the backend while it runs. The next cluster on the backend waits with `WaitingForHandover`, and the message names the restore, for example `LogicalRestoreElasticsearch my-cluster-ns/my-other-cluster-restore`.
 
-The hold lasts until the restore reaches `Completed` or `Failed`, even when the restore stops making progress. It also lasts when you delete the target of the restore, or point it at another backend. A `LogicalRestoreRDBMS` or a `PointInTimeRestore` holds the database by its `DatabaseServerConfig` and database name. The hold stays when that contract moves to another host or port. A `LogicalRestoreElasticsearch` holds Elasticsearch by the `SecondaryStorageConfig` of its target. That hold stays when you move the endpoint of that `SecondaryStorageConfig`. A restore into this cluster itself is no reason to wait. To free the backend from a restore that does not move, delete the restore. A deleted restore keeps the backend until its work stops. Each restore page says when its work stops:
+The hold lasts until the restore reaches `Completed` or `Failed`, even when the restore stops making progress. It also lasts when you delete the target of the restore, or point it at another backend. A `LogicalRestoreRDBMS` or a `PointInTimeRestore` holds the database by its `DatabaseServerConfig` and database name. The hold stays when that contract moves to another host or port. A `LogicalRestoreElasticsearch` holds Elasticsearch by the `SearchConfig` of its target. That hold stays when you move the endpoint of that `SearchConfig`. A restore into this cluster itself is no reason to wait. To free the backend from a restore that does not move, delete the restore. A deleted restore keeps the backend until its work stops. Each restore page says when its work stops:
 
 - [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md#the-backend), and [After a failure or a delete](logicalrestoreelasticsearch.md#after-a-failure-or-a-delete).
 - [LogicalRestoreRDBMS](logicalrestorerdbms.md#the-backend).
@@ -286,7 +300,7 @@ The waiting cluster starts a short time after the last Lease is gone.
 
 ## Secondary storage over TLS
 
-When the [SecondaryStorageConfig](secondarystorageconfig.md) names a certificate authority under `elasticsearch.caSecretRef`, the brokers, the gateway, and the web applications trust that authority. A cluster on an [ElasticsearchCluster](elasticsearchcluster.md) gets this without a step from you, because that kind fills `caSecretRef` itself. For an Elasticsearch of your own behind a private authority, set `caSecretRef` on the contract.
+When the [SearchConfig](searchconfig.md) names a certificate authority under `caSecretRef`, the brokers, the gateway, and the web applications trust that authority. A cluster on an [ElasticsearchCluster](elasticsearchcluster.md) gets this without a step from you, because that kind fills `caSecretRef` itself. For an Elasticsearch of your own behind a private authority, set `caSecretRef` on the contract.
 
 The Zeebe Elasticsearch exporter needs this trust. It has no TLS setting of its own ([camunda/camunda#9839](https://github.com/camunda/camunda/issues/9839)). Without `caSecretRef` it writes no records, and [CamundaOptimize](camundaoptimize.md) stays empty. Every TLS client in those processes then trusts the authority, not only the exporter.
 
@@ -307,7 +321,7 @@ spec:
   # ... the rest of your cluster
 ```
 
-When you do not set it, the node count of the [SecondaryStorageConfig](secondarystorageconfig.md#node-count) gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of an [ElasticsearchCluster](elasticsearchcluster.md) always carries the node count. A contract without a node count leaves the count to Camunda.
+When you do not set it, the node count of the [SearchConfig](searchconfig.md#node-count) gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of an [ElasticsearchCluster](elasticsearchcluster.md) always carries the node count. A contract without a node count leaves the count to Camunda.
 
 Elasticsearch never puts a replica on the node that holds its primary. An index with more replicas than the other nodes can hold stays at yellow health, and the `ElasticsearchCluster` is then not `Ready`. If you set a count that the nodes cannot place, the cluster runs with it and records the Warning event `IndexReplicasExceedNodes`.
 
@@ -449,7 +463,7 @@ A change to the cluster or to a referenced resource rolls out to the pods on its
 
 A change to a referenced ObjectStorageConfig or its credentials Secret restarts the brokers, the gateway, and every web application, also one in its own Deployment. The connectors keep running, because they do not use the buckets.
 
-The API server accepts a cluster that names something you did not create yet, so you can create the resources in any order. A missing `CamundaPlatformConfig`, `CamundaClusterPreset`, `CamundaRelease`, `SecondaryStorageConfig`, `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` sets `Ready` to `False` with reason `InvalidReference`. A missing Secret or key sets reason `MissingSecret`.
+The API server accepts a cluster that names something you did not create yet, so you can create the resources in any order. A missing `CamundaPlatformConfig`, `CamundaClusterPreset`, `CamundaRelease`, `SearchConfig`, `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` sets `Ready` to `False` with reason `InvalidReference`. A missing Secret or key sets reason `MissingSecret`.
 
 When one of these checks fails for a running cluster, the workloads stay up on the configuration that the operator applied last. `Ready` carries the failure, and the cluster keeps its backend. When the check passes again, the cluster takes the change. A suspension still stops the workloads while a check fails, see [Suspend and pause](#suspend-and-pause).
 
@@ -679,7 +693,8 @@ The [API reference](api-reference.md#camundacluster) lists every field of `Camun
 
 The API server enforces these rules at admission:
 
-- `spec.storageRef` and `spec.platformConfigRef` are required.
+- `spec.storage` and `spec.platformConfigRef` are required.
+- `spec.storage` sets exactly one of `database` and `search`.
 - `spec.version` and `spec.connectors.version` must be of the form `x.y.z`.
 - `spec.zeebe.partitions` cannot be decreased, and once set it cannot be removed.
 - `spec.zeebe.storageClassName` is immutable.
@@ -730,7 +745,8 @@ spec:
     extraEnv:
       - name: JAVA_TOOL_OPTIONS
         value: "-XX:+ExitOnOutOfMemoryError -Xmx2g"
-  storageRef: "my-storage-config"
+  storage:
+    search: "my-storage-config"
   backupStorageRef: "my-backup-bucket"
   monitoring:
     serviceMonitor:
@@ -744,7 +760,7 @@ spec:
 - [CamundaPlatformConfig](camundaplatformconfig.md): `platformConfigRef` provides authentication, the license, and the image repositories.
 - [CamundaClusterPreset](camundaclusterpreset.md): `presetRef` provides the baseline that this spec merges over.
 - [CamundaRelease](camundarelease.md): `releaseRef` provides the versions, the pinned images, and the environment of a version.
-- [SecondaryStorageConfig](secondarystorageconfig.md): `storageRef` names the secondary storage, Elasticsearch or RDBMS, in the namespace of the cluster.
+- [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): `spec.storage` names one of them, in the namespace of the cluster.
 - [ObjectStorageConfig](objectstorageconfig.md): `backupStorageRef` and `documentStorageRef` name the buckets.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): they reference this cluster through `clusterRef` and back it up.
 - [CamundaManagementCluster](camundamanagementcluster.md): selects this cluster through `clusterSelector`, so that Console lists it and Web Modeler deploys to it.

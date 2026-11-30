@@ -335,7 +335,7 @@ If `Ready` stays `False`, the reason names the problem. [Status](crds/camundaman
 
 ## 7. Create the orchestration cluster
 
-The orchestration cluster stores its data in Elasticsearch. Create the `ElasticsearchCluster` first. It publishes the contract `my-storage-config`, which the cluster names in `storageRef`.
+The orchestration cluster stores its data in Elasticsearch. Create the `ElasticsearchCluster` first. It publishes the `SearchConfig` `my-storage-config`, which the cluster names in `spec.storage.search`.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -346,7 +346,7 @@ metadata:
 spec:
   presetRef: standard
   releaseRef: camunda-8-9
-  secondaryStorageConfig: my-storage-config
+  searchConfig: my-storage-config
 ```
 
 Then the cluster. The label `environment: production` is what the `clusterSelector` of step 6 matches.
@@ -363,7 +363,8 @@ spec:
   presetRef: small
   releaseRef: camunda-8-9
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
   externalUrl: "http://localhost:8088"
 ```
 

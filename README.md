@@ -46,7 +46,8 @@ spec:
   presetRef: small
   releaseRef: camunda-8-9
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    database: my-camunda-db
 ```
 
 The broker count, the volumes, and the resources come from the preset `small`. The Camunda version comes from the release `camunda-8-9`. The [presets guide](https://konsole-is.github.io/camunda-operator/dev/guides/presets/) explains both kinds.

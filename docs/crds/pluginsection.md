@@ -32,7 +32,7 @@ A claim generates a `CamundaCluster` or a `CamundaManagementCluster`. A slot is 
 | `workloadIdentity` | `principal`, `serviceAccountAnnotations` | `serviceAccountAnnotations` fills the ServiceAccount annotations of the `CamundaCluster`. `principal` fills no field. |
 | `volumeEncryption` | `storageClassName` | The StorageClass of the Zeebe volumes. |
 | `backupStorage` | `objectStorageConfig` | `spec.backupStorageRef` of the `CamundaCluster`. |
-| `secondaryStorage` | `secondaryStorageConfig` | `spec.storageRef` of the `CamundaCluster`. |
+| `secondaryStorage` | `storage` | `spec.storage` of the `CamundaCluster`. The value is an object with one key: `search` names a `SearchConfig`, and `database` names a `DatabaseConfig`. |
 | `externalAccess` | `externalUrl`, `grpcHost`, `optimizeUrl`, `managementHost` | `externalUrl` fills the external URL of the `CamundaCluster`, and `optimizeUrl` the external URL of its `CamundaOptimize`. `managementHost` fills the five URLs of the `CamundaManagementCluster`: `https://<host>/auth`, `/identity`, `/console`, `/modeler`, and `/modeler-ws`. `grpcHost` fills no field. |
 | `managementDatabases` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` | The database references of Keycloak, Management Identity, and Web Modeler in the `CamundaManagementCluster`. |
 | `connectorsIdentity` | `principal`, `serviceAccountAnnotations` | `serviceAccountAnnotations` fills the ServiceAccount annotations of the Connectors. `principal` fills no field. |
@@ -59,7 +59,7 @@ The operator writes eight core sections:
 | `encryption-key` | Encryption key | none | No key | `CamundaClusterClaim` | `keyRef`, `format` |
 | `volume-encryption` | Volume encryption | `volumeEncryption` | Unencrypted volumes | `CamundaClusterClaim` | `storageClassName` |
 | `backup-storage` | Backup storage | `backupStorage` | No backups | `CamundaClusterClaim` | `objectStorageConfig` |
-| `secondary-storage` | Secondary storage | `secondaryStorage` | none | `CamundaClusterClaim` | `secondaryStorageConfig` |
+| `secondary-storage` | Secondary storage | `secondaryStorage` | none | `CamundaClusterClaim` | `storage` |
 | `access` | Access | `externalAccess` | No access from outside | `CamundaClusterClaim`, `CamundaManagementClusterClaim` | `externalUrl`, `grpcHost`, `optimizeUrl`, `managementHost` |
 | `connectors-permissions` | Connectors permissions | `connectorsIdentity` | No cloud permissions | `CamundaClusterClaim` | `principal`, `serviceAccountAnnotations` |
 | `management-database` | Databases | `managementDatabases` | none | `CamundaManagementClusterClaim` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |

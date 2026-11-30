@@ -18,7 +18,7 @@ spec:
   platformConfigRef: my-platform-config
   plugins:
     - section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       parameters:
         name: my-storage-config
 ```
@@ -105,14 +105,14 @@ The outputs of the requests fill these fields:
 | `connectors-permissions` | `serviceAccountAnnotations` | `spec.connectors.serviceAccount.annotations` |
 | `volume-encryption` | `storageClassName` | `spec.zeebe.storageClassName` |
 | `backup-storage` | `objectStorageConfig` | `spec.backupStorageRef` |
-| `secondary-storage` | `secondaryStorageConfig` | `spec.storageRef` |
+| `secondary-storage` | `storage` | `spec.storage` |
 | `access` | `externalUrl` | `spec.externalUrl` |
 
 The `optimizeUrl` output of `access` goes to the `CamundaOptimize` of the claim. See [Attachments](#attachments).
 
 When a request loses an output after the cluster exists, the cluster keeps the last value of that field. The cluster carries the label `fleet.camunda.io/claim` and an owner reference to the claim. The claim sets only the fields above. A field that it does not set stays free for another writer.
 
-A `CamundaCluster` needs `spec.storageRef`, so a claim without an option of `secondary-storage` gets no cluster. `ClusterReady` is then `False` with reason `Error`, and the message holds `spec.storageRef is required`.
+A `CamundaCluster` needs `spec.storage`, so a claim without an option of `secondary-storage` gets no cluster. `ClusterReady` is then `False` with reason `Error`, and the message holds `spec.storage is required`.
 
 A `CamundaCluster` of the same name that another owner controls stays as it is. `ClusterReady` is then `False` with reason `Blocked`, and the message names the owner.
 
@@ -290,7 +290,7 @@ status:
   requests:
     - name: my-cluster-secondary-storage
       section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       outputsReady: "True"
       ready: "True"
     - name: my-cluster-encryption-key
@@ -304,7 +304,7 @@ status:
     sections:
       secondary-storage:
         allowed:
-          - existing-secondary-storage
+          - existing-search
 ```
 
 While the claim is deleted, `Ready` reports the deletion. The other conditions keep their last value:
@@ -338,7 +338,7 @@ The API server refuses a claim when:
 
 - The name is not a DNS-1035 label of at most 40 characters: `metadata.name must be a DNS-1035 label of at most 40 characters, because the claim adds a suffix to it in the names of the resources that it writes`.
 - An update adds, removes, or changes a section or a registration of `spec.plugins`: `sections and their registrations are fixed after creation`. Only the parameters of a selection can change.
-- `spec.cluster` sets a field that the claim sets itself: `spec.cluster must not set presetRef, releaseRef, platformConfigRef, suspend, version, connectors.version, serviceAccount.name, connectors.serviceAccount.name, storageRef, or backupStorageRef: the claim, its release, the claim controller, or a selected section sets them`.
+- `spec.cluster` sets a field that the claim sets itself: `spec.cluster must not set presetRef, releaseRef, platformConfigRef, suspend, version, connectors.version, serviceAccount.name, connectors.serviceAccount.name, storage, or backupStorageRef: the claim, its release, the claim controller, or a selected section sets them`.
 - `spec.attachments.optimize.importer.replicas` is more than 1: `importer.replicas must be 0 or 1: Optimize supports one active importer`.
 - `spec.attachments.optimize.externalUrl` is not a valid URL for Optimize. The messages are the same as for `externalUrl` of a [CamundaOptimize](camundaoptimize.md).
 
@@ -356,7 +356,7 @@ spec:
   deletionPolicy: Orphan
   plugins:
     - section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       parameters:
         name: my-storage-config
     - section: backup-storage

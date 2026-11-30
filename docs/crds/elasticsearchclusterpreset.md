@@ -78,11 +78,11 @@ A preset has no status. It reports no conditions and no `status.observedGenerati
 
 The [API reference](api-reference.md#elasticsearchclusterpreset) lists every field of `ElasticsearchClusterPreset`, with its type, whether it is required, its default, and its validation.
 
-`spec.cluster` has the same type as the spec of `ElasticsearchCluster`. The fields `presetRef`, `releaseRef`, `secondaryStorageConfig`, and `suspend` belong to one cluster and must stay unset in a preset. [Validation rules](#validation-rules) has the rule for `version`. Every other field is inheritable.
+`spec.cluster` has the same type as the spec of `ElasticsearchCluster`. The fields `presetRef`, `releaseRef`, `searchConfig`, and `suspend` belong to one cluster and must stay unset in a preset. [Validation rules](#validation-rules) has the rule for `version`. Every other field is inheritable.
 
 ## Validation rules
 
-- `spec.cluster` must not set `presetRef`, `releaseRef`, `secondaryStorageConfig`, or `suspend`. An empty `presetRef`, an empty `releaseRef`, and `suspend: false` count as unset, so templated YAML that renders zero values still applies. An empty `secondaryStorageConfig` is rejected by the name pattern. Omit the field instead.
+- `spec.cluster` must not set `presetRef`, `releaseRef`, `searchConfig`, or `suspend`. An empty `presetRef`, an empty `releaseRef`, and `suspend: false` count as unset, so templated YAML that renders zero values still applies. An empty `searchConfig` is rejected by the name pattern. Omit the field instead.
 - `version` is rejected in `spec.cluster` with `version belongs to a CamundaRelease and must not be set in a preset`. Move the version to a [CamundaRelease](camundarelease.md), and point every cluster at it with `releaseRef`. An empty `version` is rejected by the three-segment pattern. Omit the field instead.
 - The no-shrink rule of `ElasticsearchCluster` for `storageSize` does not bind a preset. You can lower the baseline at any time.
 - Whether the merged configuration is complete is checked on the `ElasticsearchCluster`, not on the preset.

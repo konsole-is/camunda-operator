@@ -25,9 +25,9 @@ spec:
 graph LR
     LR[LogicalRestoreElasticsearch] -.->|backupRef| LB[LogicalBackupElasticsearch]
     LR -.->|targetClusterRef| CC[CamundaCluster]
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
+    CC -.->|storage.search| SC[SearchConfig]
     CC -.->|backupStorageRef| OSC[ObjectStorageConfig]
-    SSC -.-> ES["Elasticsearch (external)"]
+    SC -.-> ES["Elasticsearch (external)"]
     LR -->|restores snapshots| ES
     LR -->|creates| PVC["Broker data volumes"]
     LR -->|creates| JOB["One restore Job per broker"]
@@ -88,9 +88,9 @@ The restore can set a version below the one the brokers run. Camunda does not su
 
 ## The backend
 
-The backend is the Elasticsearch that the `SecondaryStorageConfig` of the target resolves to. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `elasticsearch|<scheme>://<host>:<port>`.
+The backend is the Elasticsearch that the `SearchConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `elasticsearch|<scheme>://<host>:<port>`.
 
-From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The hold is on the `SecondaryStorageConfig` of the target, so it stays when you move the endpoint of that `SecondaryStorageConfig`. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. A restore that fails or that you delete keeps the backend while Elasticsearch recovers its snapshots, see [After a failure or a delete](#after-a-failure-or-a-delete).
+From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The hold is on the `SearchConfig` of the target, so it stays when you move the endpoint of that `SearchConfig`. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. A restore that fails or that you delete keeps the backend while Elasticsearch recovers its snapshots, see [After a failure or a delete](#after-a-failure-or-a-delete).
 
 The restore writes the backend only while the target holds it. Until then it waits:
 
@@ -181,7 +181,7 @@ Deleting the restore removes its Jobs and their pods. The broker volumes stay, a
 | `Ready` | `WaitingForHandover` | The target does not hold its Elasticsearch yet, or pods still write it. | Wait. The message names what the restore waits for. |
 | `Ready` | `IncompatibleTarget` | The target cannot hold the backup, or its version moved after `Pending`. A backup more than one minor newer than the brokers also fails with this reason. The message names both values. | Read [Compatibility](#compatibility). Create a new restore against a target that fits. |
 | `Ready` | `InvalidReference` | A referenced resource does not exist, the backup is not completed, or the snapshot repository has a name the operator cannot place. | Read the message. Create the resource, wait for the backup, or register the repository. |
-| `Ready` | `ConnectionFailed` | The Elasticsearch of the target does not answer, or it refuses the credentials. | Make sure that the endpoint answers and that the credentials of the `SecondaryStorageConfig` are valid. |
+| `Ready` | `ConnectionFailed` | The Elasticsearch of the target does not answer, or it refuses the credentials. | Make sure that the endpoint answers and that the credentials of the `SearchConfig` are valid. |
 | `Ready` | `MissingSecret` | A pod of a restore Job cannot start, because a Secret it needs does not exist. | Create the Secret that the message names. |
 
 After `Pending`, a restore that loses a dependency waits 10 minutes, then fails with the reason `Failed`. Once the restore has deleted an index or a volume, the 10 minutes count from the first outage. A dependency that comes back in between does not reset them. This covers an Elasticsearch that does not answer, a reference that breaks, a pod that cannot start, and a target that somebody starts.
@@ -191,7 +191,7 @@ Other status fields:
 - `status.backupId` is the backup that the restore reads. The restore pins it when it starts. A backup that somebody deletes and creates again under the same name ends the restore.
 - `status.targetClusterUID` pins the target. A cluster that somebody deletes and creates again under the same name ends the restore.
 - `status.backend` is the Elasticsearch that the restore writes.
-- `status.contract` is the `SecondaryStorageConfig` that the hold stays on when its endpoint moves.
+- `status.contract` is the `SearchConfig` that the hold stays on when its endpoint moves.
 - `status.repository` is the snapshot repository on the Elasticsearch of the target.
 - `status.restoredSnapshots` names every snapshot that the restore asked for.
 - `status.recoveryHeld` is `true` while a failed or deleted restore keeps the backend for the recovery of its snapshots.
@@ -221,7 +221,7 @@ The [API reference](api-reference.md#logicalrestoreelasticsearch) lists every fi
 - [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster): what every restore kind does to the cluster, and how to act on a failed restore.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup that this restore reads.
 - [CamundaCluster](camundacluster.md): referenced through `targetClusterRef`. The restore suspends it and sets its version.
-- [SecondaryStorageConfig](secondarystorageconfig.md): resolved through the `storageRef` of the target. It must be `type: elasticsearch`.
+- [SearchConfig](searchconfig.md): named by `spec.storage.search` of the target. The target must name a `SearchConfig`.
 - [ObjectStorageConfig](objectstorageconfig.md): resolved through the `backupStorageRef` of the target. It holds the snapshots and the partition backup.
 - [CamundaOptimize](camundaoptimize.md): an Optimize attached to the target suspends with it.
 - [Backup guide](../guides/backup.md): how to set up backup storage and take a backup.

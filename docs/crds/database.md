@@ -24,9 +24,8 @@ graph TD
     DB[Database] -.->|serverRef| DBSC[DatabaseServerConfig]
     DB -->|creates| SEC["Credential Secrets"]
     DB -->|creates| DBC[DatabaseConfig]
-    DB -->|"creates (optional)"| SSC["SecondaryStorageConfig (type rdbms)"]
     DB -->|SQL| PG["PostgreSQL server"]
-    CC[CamundaCluster] -.->|storageRef| SSC
+    CC[CamundaCluster] -.->|storage.database| DBC
 ```
 
 ## What it creates
@@ -45,9 +44,20 @@ In the namespace of the `Database`, the operator publishes these objects:
 | Secret | `my-camunda-db-credentials` | `username` and `password` of the application role |
 | Secret | `my-camunda-db-backup-credentials` | `username` and `password` of the backup role, unless disabled |
 | [DatabaseConfig](databaseconfig.md) | `my-camunda-db` | The server, the database name, and both Secrets |
-| [SecondaryStorageConfig](secondarystorageconfig.md) | none | Only when `spec.secondaryStorageConfig` is set. Its `type` is `rdbms`, and it references the `DatabaseConfig`. |
 
-Every object carries the label `camunda.io/database: my-camunda-db`. An orchestration cluster in that namespace uses the database as secondary storage through the `SecondaryStorageConfig`.
+Every object carries the label `camunda.io/database: my-camunda-db`. An orchestration cluster in that namespace uses the database as secondary storage when its `spec.storage.database` names the `DatabaseConfig`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  storage:
+    database: my-camunda-db
+  # ... the rest of your cluster
+```
 
 ## Credentials
 
@@ -70,15 +80,15 @@ status:
 
 To fix it, change `databaseName` on one of them, or delete the holder. A `Database` frees its name when you delete it, or after it reaches a new name or a new server.
 
-If you change `databaseName` to a name that another `Database` holds, this `Database` removes the `DatabaseConfig`, the `SecondaryStorageConfig`, and the credential Secrets that it published. Its `BindingsReady` then reads `Disabled`.
+If you change `databaseName` to a name that another `Database` holds, this `Database` removes the `DatabaseConfig` and the credential Secrets that it published. Its `BindingsReady` then reads `Disabled`.
 
 ## Changes
 
-If you rename a binding, the operator publishes the object under the new name and leaves the object under the old name in place. If you clear `spec.secondaryStorageConfig`, the existing `SecondaryStorageConfig` also stays. Both objects stay until you delete the `Database`, or until it loses its claim. See [Uniqueness](#uniqueness).
+If you rename a published object, the operator publishes it under the new name. The object under the old name stays until you delete the `Database`, or until it loses its claim. See [Uniqueness](#uniqueness).
 
 ## Deletion
 
-Deletion removes the `DatabaseConfig`, the `SecondaryStorageConfig`, and the credential Secrets. It also releases the claim, so another `Database` can take the name. The operator never drops the logical database or the SQL roles. To remove the data, drop them on the server yourself.
+Deletion removes the `DatabaseConfig` and the credential Secrets. It also releases the claim, so another `Database` can take the name. The operator never drops the logical database or the SQL roles. To remove the data, drop them on the server yourself.
 
 ## Status
 
@@ -93,7 +103,7 @@ Deletion removes the `DatabaseConfig`, the `SecondaryStorageConfig`, and the cre
 | `Ready` | `MissingSecret` | The admin credentials Secret of the server is missing or lacks a key. | Create the Secret with the keys that the `DatabaseServerConfig` names. |
 | `Ready` | `ConnectionFailed` | The server does not answer, or it rejects the admin credentials. The operator tries again every 30 seconds. | Make sure that the operator can reach the server and that the admin credentials are correct. |
 | `Ready` | the reason of `BindingsReady` | The checks passed. `Ready` takes the status and reason of `BindingsReady`, for example `Healthy`, `Creating`, `Updating`, or `Failing`. | Wait while the reason is `Creating` or `Updating`. For other reasons, read the message of `BindingsReady`. |
-| `BindingsReady` | `Healthy`, `Creating`, `Updating`, `Failing`, `Disabled` | The state of the published Secrets, `DatabaseConfig`, and `SecondaryStorageConfig`. `Disabled` means that this `Database` lost its claim and removed them. | If the status is not `True`, read the message. |
+| `BindingsReady` | `Healthy`, `Creating`, `Updating`, `Failing`, `Disabled` | The state of the published Secrets and `DatabaseConfig`. `Disabled` means that this `Database` lost its claim and removed them. | If the status is not `True`, read the message. |
 
 | Field | Meaning |
 | --- | --- |
@@ -107,7 +117,7 @@ The [API reference](api-reference.md#database) lists every field of `Database`, 
 ## Validation rules
 
 - `spec.databaseName` must match `^[a-z_][a-z0-9_]{0,62}$`: a lowercase PostgreSQL identifier of at most 63 characters.
-- `spec.databaseConfig` and `spec.secondaryStorageConfig` must be valid resource names.
+- `spec.databaseConfig` must be a valid resource name.
 - The API server does not check that the logical database name is unique per server. The operator does. See [Uniqueness](#uniqueness).
 
 ## A production-shaped example
@@ -127,15 +137,13 @@ spec:
     disabled: false
     secretName: "my-camunda-db-backup"
   databaseConfig: "my-camunda-db"
-  secondaryStorageConfig: "my-storage-config"
 ```
 
 ## Related
 
 - [DatabaseServerConfig](databaseserverconfig.md): the server that `spec.serverRef` names, with its admin credentials.
 - [DatabaseConfig](databaseconfig.md): the [contract](index.md#contracts) that this kind creates under `spec.databaseConfig`.
-- [SecondaryStorageConfig](secondarystorageconfig.md): the contract that this kind creates under `spec.secondaryStorageConfig`.
-- [CamundaCluster](camundacluster.md): references the `SecondaryStorageConfig` through `storageRef`.
+- [CamundaCluster](camundacluster.md): names the `DatabaseConfig` in `spec.storage.database`.
 - [ElasticsearchCluster](elasticsearchcluster.md): the other secondary storage kind. An orchestration cluster uses one or the other.
 - [Secondary storage guide](../guides/secondary-storage.md): how to choose and connect secondary storage.
 - [Backup guide](../guides/backup.md): how the backup role takes part in database dumps.

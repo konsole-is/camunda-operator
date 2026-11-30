@@ -61,7 +61,7 @@ kubectl create namespace my-cluster-ns
 
 ## 4. Create the Elasticsearch cluster
 
-Apply an `ElasticsearchCluster`. The operator creates an ECK `Elasticsearch` resource, a user for Camunda, and a `SecondaryStorageConfig` with the connection details. The field `secondaryStorageConfig` sets the name of that `SecondaryStorageConfig`, here `my-storage-config`.
+Apply an `ElasticsearchCluster`. The operator creates an ECK `Elasticsearch` resource, a user for Camunda, and a [SearchConfig](crds/searchconfig.md) with the connection details. The field `searchConfig` sets the name of that `SearchConfig`, here `my-storage-config`.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -75,7 +75,7 @@ spec:
   storageSize: 16Gi
   resources:
     requests: { cpu: 500m, memory: 1Gi }
-  secondaryStorageConfig: my-storage-config
+  searchConfig: my-storage-config
 ```
 
 Wait until it is ready. The first start pulls the Elasticsearch image and can take a few minutes.
@@ -114,7 +114,8 @@ metadata:
 spec:
   version: "8.9.21"
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
   zeebe:
     storageSize: 16Gi
     resources:
@@ -123,6 +124,8 @@ spec:
     resources:
       requests: { cpu: 500m, memory: 512Mi }
 ```
+
+`storage.search` names the `SearchConfig` of step 4. The cluster writes its secondary storage to that Elasticsearch.
 
 By default, the Zeebe broker stops processing commands when its volume has less than 2GB free. Keep `zeebe.storageSize` well above that, also on kind. See [Disk space](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/operations/disk-space/) in the Camunda docs.
 

@@ -90,13 +90,13 @@ A `CamundaCluster` has one condition per process and one for each internal Secre
       message: "Waiting for replicas: 0/1 ready"
 ```
 
-And when `storageRef` names a `SecondaryStorageConfig` that does not exist:
+And when `spec.storage.search` names a `SearchConfig` that does not exist:
 
 ```yaml
     - type: Ready
       status: "False"
       reason: InvalidReference
-      message: SecondaryStorageConfig "my-cluster-ns/my-storage-config" not found
+      message: SearchConfig my-cluster-ns/my-storage-config does not exist
 ```
 
 To print one condition without the rest:
@@ -154,7 +154,7 @@ metadata:
   name: my-cluster
   namespace: my-cluster-ns
 spec:
-  # ... version, platformConfigRef, storageRef, and the rest of your cluster
+  # ... version, platformConfigRef, storage, and the rest of your cluster
   gateway:
     mode: Standalone
     replicas: 2
@@ -428,7 +428,7 @@ The operator generates each password once and keeps it stable. To rotate one, de
 
 | Password | Secret to delete | What happens next |
 | --- | --- | --- |
-| The Elasticsearch user of an `ElasticsearchCluster` | `<name>-es-user` | ECK updates the user. Every `CamundaCluster` that references the `SecondaryStorageConfig` of this Elasticsearch rolls its pods. |
+| The Elasticsearch user of an `ElasticsearchCluster` | `<name>-es-user` | ECK updates the user. Every `CamundaCluster` that names the `SearchConfig` of this Elasticsearch rolls its pods. |
 | A role of a `Database` | The application or backup credential Secret that the `Database` created | The operator sets the new password on the server before it publishes the Secret. For the application role, every `CamundaCluster` that references the `DatabaseConfig` rolls its pods. |
 | The admin user of a basic-authentication cluster | None. Set `spec.auth.basic.passwordRotation` instead. See below. | The operator sets the new password on the `admin` user and rolls the connectors Deployment. |
 
@@ -460,7 +460,7 @@ A changed value rotates once. The operator generates a new password and sets it 
 You do not edit the cluster to roll a configuration change. A change to one of these resources reaches the pods on its own:
 
 - The `CamundaPlatformConfig`, the `CamundaClusterPreset`, or the `CamundaRelease`.
-- The `SecondaryStorageConfig` and its `DatabaseConfig` or `DatabaseServerConfig`.
+- The `SearchConfig`, or the `DatabaseConfig` and its `DatabaseServerConfig`.
 - An `ObjectStorageConfig`.
 - A key that the cluster reads from a referenced Secret. The backup credentials of a `DatabaseConfig` are not among them.
 
@@ -517,7 +517,7 @@ metadata:
   name: my-cluster-es
   namespace: my-cluster-ns
 spec:
-  # ... version, replicas, storageSize, secondaryStorageConfig
+  # ... version, replicas, storageSize, searchConfig
   monitoring:
     serviceMonitor:
       enabled: true
@@ -574,7 +574,7 @@ spec:
 
 A failed restore can hold the broker volumes, and the delete of the cluster then waits on them. Delete that restore first, as [A failed restore holds the broker volumes](#a-failed-restore-holds-the-broker-volumes) describes.
 
-The `ElasticsearchCluster`, the `DatabaseServer`, and the `Database` are separate resources with their own lifecycle. Deleting the `CamundaCluster` leaves them in place. Deleting an `ElasticsearchCluster` removes the ECK resource, its Secrets, and its `SecondaryStorageConfig`, and its data volumes follow its own `persistentVolumeClaimRetentionPolicy`. Deleting a `Database` removes its `DatabaseConfig`, its `SecondaryStorageConfig`, and its credential Secrets, but it never drops the logical database or the SQL roles. Data removal on the server is a manual act.
+The `ElasticsearchCluster`, the `DatabaseServer`, and the `Database` are separate resources with their own lifecycle. Deleting the `CamundaCluster` leaves them in place. Deleting an `ElasticsearchCluster` removes the ECK resource, its Secrets, and its `SearchConfig`, and its data volumes follow its own `persistentVolumeClaimRetentionPolicy`. Deleting a `Database` removes its `DatabaseConfig` and its credential Secrets, but it never drops the logical database or the SQL roles. Data removal on the server is a manual act.
 
 **CAUTION: Deleting a `DatabaseServer` removes its PostgreSQL instances and their data volumes.** The archive in the bucket stays, and nothing reads it once the server is gone. Take a [logical backup](./backup.md) before you delete a server whose data you still need.
 

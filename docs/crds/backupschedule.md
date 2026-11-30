@@ -8,8 +8,8 @@ At each trigger the operator creates one backup of the kind that matches the sec
 
 Before you create a schedule, make sure that:
 
-- The `CamundaCluster` has `spec.storageRef` and `spec.backupStorageRef`.
-- The `SecondaryStorageConfig` that the cluster names exists.
+- The `CamundaCluster` has `spec.storage` and `spec.backupStorageRef`.
+- The `SearchConfig` or `DatabaseConfig` that `spec.storage` of the cluster names exists.
 - The schedule lives in the namespace of the cluster.
 
 The smallest schedule names the cluster and the cron expression:
@@ -29,7 +29,7 @@ spec:
 ```mermaid
 graph LR
     BS[BackupSchedule] -.->|clusterRef| CC[CamundaCluster]
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
+    CC -.->|storage| SC[SearchConfig or DatabaseConfig]
     BS -->|creates at each trigger| LB["LogicalBackupElasticsearch or LogicalBackupRDBMS"]
     BS -->|prunes beyond spec.retained| LB
     LB -.->|clusterRef| CC
@@ -93,7 +93,7 @@ The operator creates no backup when:
 - The backup cannot start on the cluster. Both kinds need a usable `status.management` on the cluster. A `LogicalBackupRDBMS` also needs the `Ready` condition of the cluster at `True`. A `LogicalBackupElasticsearch` needs `status.management.backupRepository` instead, and does not need `Ready`. The event names the cause and the state of the `Ready` condition of the cluster. Correct the cause on the `CamundaCluster`.
 - A backup of this schedule is not `Completed` or `Failed` yet. Two backups of one schedule never overlap. If a backup often runs past the next trigger, give the schedule a longer gap.
 - An object already holds the name of the new backup and belongs to something else. Only that one trigger is skipped, because the name carries the trigger time. Find out what created that object, and remove it if it does not belong there.
-- A reference does not resolve. The `CamundaCluster` is missing, or it has no `spec.storageRef` or `spec.backupStorageRef`, or its `SecondaryStorageConfig` is missing. The `Ready` condition of the schedule names the cause. Create the resource, or set the missing field.
+- A reference does not resolve. The `CamundaCluster` is missing, or it has no `spec.storage` or `spec.backupStorageRef`, or the contract that `spec.storage` names is missing. The `Ready` condition of the schedule names the cause. Create the resource, or set the missing field.
 - `spec.schedule` is not a valid cron expression. No trigger fires at all, and `Ready` names `spec.schedule`. Correct the expression.
 - More than one trigger passed while the operator was not running. The schedule takes the latest of them, see [The cron expression](#the-cron-expression). The earlier triggers record no event.
 
@@ -164,7 +164,7 @@ A schedule has no suspend field. To stop the backups for a time, delete the sche
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
 | `Ready` | `Healthy` | The references resolve and the schedule can run its backups. | Nothing. |
-| `Ready` | `InvalidReference` | The `CamundaCluster` does not exist, it has no `spec.storageRef` or `spec.backupStorageRef`, its `SecondaryStorageConfig` does not exist, or `spec.schedule` is not a valid cron expression. The message names the cause. | Create the resource, set the missing field, or correct `spec.schedule`. |
+| `Ready` | `InvalidReference` | The `CamundaCluster` does not exist, or it has no `spec.storage` or `spec.backupStorageRef`. Or the contract of `spec.storage` does not exist, or `spec.schedule` is not a valid cron expression. The message names the cause. | Create the resource, set the missing field, or correct `spec.schedule`. |
 
 `Ready` reports the references and the cron expression only. A skipped trigger is an event, see [Skipped triggers](#skipped-triggers).
 
@@ -241,7 +241,7 @@ spec:
 ## Related
 
 - [CamundaCluster](camundacluster.md): the cluster that the schedule backs up. Its suspension gates the triggers, and its `spec.backup.primaryStorage.retention.window` bounds how long a dump stays restorable.
-- [SecondaryStorageConfig](secondarystorageconfig.md): its `spec.type` selects the backup kind that each trigger creates.
+- [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): the kind that `spec.storage` of the cluster names selects the backup kind that each trigger creates.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup kind for an Elasticsearch cluster.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup kind for a relational cluster.
 - [Backup guide](../guides/backup.md): how to set up backup storage and take a backup.

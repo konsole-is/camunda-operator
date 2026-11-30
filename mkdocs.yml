@@ -127,7 +127,7 @@ nav:
           - DatabaseServerPreset: crds/databaseserverpreset.md
           - Database: crds/database.md
       - Contracts:
-          - SecondaryStorageConfig: crds/secondarystorageconfig.md
+          - SearchConfig: crds/searchconfig.md
           - ObjectStorageConfig: crds/objectstorageconfig.md
           - DatabaseServerConfig: crds/databaseserverconfig.md
           - DatabaseConfig: crds/databaseconfig.md
