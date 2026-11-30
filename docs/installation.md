@@ -160,7 +160,7 @@ A successful verification prints the certificate subject and the matched claims.
 
 ## Upgrade
 
-If you use `DatabaseServer` with `spec.archive`, [upgrade the Barman Cloud plugin first](#upgrade-the-barman-cloud-plugin-first).
+If you use `ElasticsearchCluster` or `ElasticsearchClusterPreset`, read [The Elasticsearch kinds move to providers.camunda.io](#the-elasticsearch-kinds-move-to-providerscamundaio) before you upgrade. If you use `DatabaseServer` with `spec.archive`, [upgrade the Barman Cloud plugin first](#upgrade-the-barman-cloud-plugin-first).
 
 ```bash
 helm upgrade camunda-operator \
@@ -171,9 +171,82 @@ helm upgrade camunda-operator \
 
 Without `--set` or `-f`, Helm keeps the values of the last release. If you pass a value, Helm uses the chart defaults for all the values you do not pass. In that case, pass every value of the install again. Do not use `--reuse-values`, because it keeps the image tags of the old chart.
 
-The CRDs carry the annotation `helm.sh/resource-policy: keep`. Helm updates them in place and never deletes them.
+With the default `crd.keep: true`, the CRDs carry the annotation `helm.sh/resource-policy: keep`. Helm updates them in place and never deletes them. With `crd.keep: false`, Helm deletes a CRD that the new chart no longer has, and Kubernetes deletes every resource of that CRD.
 
 To upgrade a manifest install, apply the `install.yaml` of the new release with `--server-side`, as in [Install without Helm](#install-without-helm). Make the same mirror edits again before you apply.
+
+### The Elasticsearch kinds move to providers.camunda.io
+
+From this release, `ElasticsearchCluster` and `ElasticsearchClusterPreset` are in the group `providers.camunda.io/v1`. Their fields and their behavior do not change. The operator no longer reads these kinds in `core.camunda.io/v1`, and it does not move your objects. The steps below move them without a restart of Elasticsearch and without a loss of data.
+
+> **Warning:** Before you upgrade with Helm, make sure that the chart value `crd.keep` is `true`, the default. With `crd.keep: false`, `helm upgrade` deletes the two old CRDs. Kubernetes then deletes each old `ElasticsearchCluster` with its Elasticsearch cluster, its Secrets, and its `SearchConfig`. With the default `persistentVolumeClaimRetentionPolicy.whenDeleted: Delete`, the data volumes go too.
+
+To read the value, run `helm get values camunda-operator --namespace camunda-operator-system --all`. If `crd.keep` is `false`, keep the two old CRDs before the upgrade:
+
+```bash
+kubectl annotate crd elasticsearchclusters.core.camunda.io elasticsearchclusterpresets.core.camunda.io \
+  helm.sh/resource-policy=keep
+```
+
+A manifest install and an install with `crd.enabled=false` do not delete the old CRDs.
+
+After the upgrade, the old objects stay, and Elasticsearch continues to serve your clusters. While both groups exist, use the full resource names, such as `elasticsearchclusters.core.camunda.io`, so that each command reaches the group that you mean.
+
+Upgrade the operator first. Then move each Elasticsearch cluster:
+
+1. Create each preset again in the new group, with the same name and the same spec. `kubectl get elasticsearchclusterpresets.core.camunda.io standard -o yaml` shows the spec of the old preset:
+
+    ```yaml
+    apiVersion: providers.camunda.io/v1
+    kind: ElasticsearchClusterPreset
+    metadata:
+      name: standard
+    # ... the rest of your preset
+    ```
+
+    Until the preset exists in the new group, an `Environment` that lists it reports `Ready` `False` with reason `InvalidReference`.
+
+2. Save the spec of the old cluster. Then delete the old cluster with `--cascade=orphan`. The Elasticsearch cluster, its data, its Secrets, and its `SearchConfig` stay:
+
+    ```bash
+    kubectl get elasticsearchclusters.core.camunda.io my-cluster-es -n my-cluster-ns -o yaml > my-cluster-es.yaml
+    kubectl delete elasticsearchclusters.core.camunda.io my-cluster-es -n my-cluster-ns --cascade=orphan
+    ```
+
+    Do not forget `--cascade=orphan`. Without it, Kubernetes deletes the Elasticsearch cluster, its Secrets, and its `SearchConfig` with the old object.
+
+3. Create the cluster again in the new group, with the same name and namespace and the spec that you saved:
+
+    ```yaml
+    apiVersion: providers.camunda.io/v1
+    kind: ElasticsearchCluster
+    metadata:
+      name: my-cluster-es
+      namespace: my-cluster-ns
+    # ... the rest of your cluster
+    ```
+
+    The new cluster takes over the Elasticsearch cluster, the Secret `my-cluster-es-es-user` with its password, and the `SearchConfig`. The Elasticsearch pods do not restart. Wait for `Ready`:
+
+    ```bash
+    kubectl wait elasticsearchclusters.providers.camunda.io/my-cluster-es -n my-cluster-ns \
+      --for=condition=Ready --timeout=15m
+    ```
+
+4. When no old object is left, delete the two old CRDs:
+
+    ```bash
+    kubectl get elasticsearchclusters.core.camunda.io --all-namespaces
+    kubectl delete crd elasticsearchclusters.core.camunda.io elasticsearchclusterpresets.core.camunda.io
+    ```
+
+    Make sure that the first command finds no resources. When you delete a CRD, Kubernetes deletes each old cluster that is left, and its Elasticsearch cluster with it.
+
+A `CamundaClusterClaim` with the option `elasticsearch` gets its new `ElasticsearchCluster` `<claim>-es` from the operator. Do step 1 for the `ElasticsearchClusterPreset` of the claim, and step 2 for the old `<claim>-es`. Do not do step 3. Until step 1, the new cluster reports `Ready` `False` with reason `InvalidReference`. Until step 2, it reports reason `Error` with a message that ends in `Only one reference can have Controller set to true`. The old cluster serves the claim during this time, and the claim and its `CamundaCluster` stay `Ready`.
+
+The admin, editor, and viewer ClusterRoles of the two kinds have new names, with `providers-` in front of the kind. For example, `camunda-operator-elasticsearchcluster-editor-role` is now `camunda-operator-providers-elasticsearchcluster-editor-role`. Change each binding that names an old role. A manifest install keeps the old roles, so delete them after the move.
+
+A Go program that reads the two kinds imports a new package, see [Use the API types from Go](go-api.md#import-the-types).
 
 ### Upgrade the Barman Cloud plugin first
 
@@ -238,10 +311,10 @@ Delete the CRDs by name. The CRD manifests carry no labels, so a label selector 
 kubectl delete -f https://github.com/konsole-is/camunda-operator/releases/download/v<version>/crds.yaml
 ```
 
-Without the release file, delete every CRD in the `core.camunda.io` group:
+Without the release file, delete every CRD of the operator. They are in the groups `core.camunda.io`, `providers.camunda.io`, `plugins.camunda.io`, and `fleet.camunda.io`:
 
 ```bash
-crds=$(kubectl get crd -o name | grep '\.core\.camunda\.io$')
+crds=$(kubectl get crd -o name | grep '\.camunda\.io$')
 if [ -n "$crds" ]; then kubectl delete $crds; fi
 ```
 

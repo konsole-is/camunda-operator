@@ -13,7 +13,7 @@ The operator runs on any Kubernetes cluster that meets the [requirements](https:
 The documentation is at **[konsole-is.github.io/camunda-operator](https://konsole-is.github.io/camunda-operator/)**. It opens at the latest release. The version selector in its header also has the docs of each release and the `dev` docs of main.
 
 > [!WARNING]
-> The operator is in early development. The API group is `core.camunda.io/v1`, but the API can still change before the first stable release.
+> The operator is in early development. The main API groups are `core.camunda.io/v1` and `providers.camunda.io/v1`, but the API can still change before the first stable release.
 
 ## Features
 
