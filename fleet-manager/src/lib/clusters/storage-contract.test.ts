@@ -89,8 +89,46 @@ describe("parseStorageOutput", () => {
       "the value names both search and database",
     ],
     ['{"search":7}', "NotAName", "the search value is not a name"],
-    ['{"database":""}', "NotAName", "the database value is not a name"],
+    [
+      '{"search":"orders-es","database":{}}',
+      "NotAName",
+      "the database value is not a name",
+    ],
+    [
+      '{"search":""}',
+      "NoContract",
+      "the value names neither search nor database",
+    ],
+    [
+      '{"search":null}',
+      "NoContract",
+      "the value names neither search nor database",
+    ],
+    [
+      '{"search":"a","DATABASE":"b"}',
+      "TwoContracts",
+      "the value names both search and database",
+    ],
   ])("refuses %s with %s", (text, failure, message) => {
     expect(parseStorageOutput(text)).toEqual({ failure, message });
+  });
+
+  // The claim controller decodes the output into v1.ClusterStorage with
+  // encoding/json and makes a cluster from each of these.
+  it.each([
+    '{"search":"orders-es","database":""}',
+    '{"search":"orders-es","database":null}',
+    '{"Search":"orders-es"}',
+    '{"\u017fearch":"orders-es"}',
+    '{"search":"other","SEARCH":"orders-es"}',
+  ])("reads %s as the SearchConfig orders-es", (text) => {
+    expect(parseStorageOutput(text)).toEqual({
+      contract: {
+        key: "search",
+        kind: "SearchConfig",
+        type: "elasticsearch",
+        name: "orders-es",
+      },
+    });
   });
 });

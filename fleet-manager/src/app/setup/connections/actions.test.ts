@@ -465,6 +465,70 @@ describe("applyContractChange", () => {
     );
   });
 
+  describe("a custom registration whose storage output names a SearchConfig", () => {
+    const request = (storage: string) => ({
+      kind: "PluginRequest",
+      metadata: { namespace: "camunda-system", name: "orders-storage" },
+      spec: {
+        section: "secondary-storage",
+        registration: "acme-search",
+        parameters: {},
+      },
+      status: {
+        outputs: { storage },
+        conditions: [
+          { type: "OutputsReady", status: "True", observedGeneration: 0 },
+        ],
+      },
+    });
+    beforeEach(() => {
+      cache.lists.PluginSection = [
+        {
+          kind: "PluginSection",
+          metadata: { name: "secondary-storage" },
+          spec: { selection: "One", slot: "secondaryStorage" },
+        },
+      ];
+      cache.lists.SearchConfig = [
+        ...(cache.lists.SearchConfig ?? []),
+        {
+          kind: "SearchConfig",
+          metadata: {
+            namespace: "camunda-system",
+            name: "orders-es",
+            resourceVersion: "41",
+          },
+          spec: {
+            engine: "elasticsearch",
+            endpoint: "https://orders-es:9200",
+            credentialsSecretRef: { name: "orders-es-user" },
+          },
+        },
+      ];
+    });
+
+    // The claim controller makes a cluster on orders-es from each output.
+    it.each([
+      '{"search":"orders-es"}',
+      '{"search":"orders-es","database":""}',
+      '{"search":"orders-es","database":null}',
+      '{"Search":"orders-es"}',
+    ])(
+      "refuses a delete of the SearchConfig that the output %s names",
+      async (storage) => {
+        cache.lists.PluginRequest = [request(storage)];
+        expect(
+          await refusedWith(
+            remove("SearchConfig", "camunda-system", "orders-es"),
+            "Forbidden",
+          ),
+        ).toEqual([
+          "Delete is possible when no resource uses SearchConfig camunda-system/orders-es. Used by PluginRequest camunda-system/orders-storage.",
+        ]);
+      },
+    );
+  });
+
   describe("a custom registration whose request output names the contract", () => {
     beforeEach(() => {
       cache.lists.PluginSection = [

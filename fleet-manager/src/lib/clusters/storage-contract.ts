@@ -55,9 +55,9 @@ export type StorageOutputFailure =
 
 /**
  * parseStorageOutput reads the text of the storage output of a
- * secondaryStorage section. The text is a JSON object with one key, search
- * or database, whose value is the name of the contract. Other keys do not
- * count. It returns the contract, or the failure with a message.
+ * secondaryStorage section. The text is a JSON object that names one
+ * contract by the key search or database. Other keys do not count. It
+ * returns the contract, or the failure with a message.
  */
 export function parseStorageOutput(
   text: string,
@@ -75,22 +75,38 @@ export function parseStorageOutput(
       failure: "NotAnObject",
       message: "the value is not a JSON object",
     };
-  const keys = (["search", "database"] as const).filter((k) =>
-    Object.hasOwn(value, k),
-  );
-  if (keys.length === 0)
+  // The claim controller decodes the text into v1.ClusterStorage with
+  // encoding/json: a key matches its field without regard to case, the last
+  // match wins, and null or "" leaves the field unset.
+  const names: Partial<Record<"search" | "database", string>> = {};
+  for (const [field, name] of Object.entries(value)) {
+    const key = storageKeyOf(field);
+    if (key === undefined || name === null) continue;
+    if (typeof name !== "string")
+      return { failure: "NotAName", message: `the ${key} value is not a name` };
+    names[key] = name;
+  }
+  const found = (["search", "database"] as const).flatMap((key) => {
+    const name = names[key];
+    return name ? [{ key, name }] : [];
+  });
+  if (found.length === 0)
     return {
       failure: "NoContract",
       message: "the value names neither search nor database",
     };
-  if (keys.length > 1)
+  if (found.length > 1)
     return {
       failure: "TwoContracts",
       message: "the value names both search and database",
     };
-  const [key] = keys;
-  const name = (value as Record<string, unknown>)[key];
-  if (typeof name !== "string" || name === "")
-    return { failure: "NotAName", message: `the ${key} value is not a name` };
+  const [{ key, name }] = found;
   return { contract: { ...(key === "search" ? SEARCH : DATABASE), name } };
+}
+
+// storageKeyOf folds case as encoding/json does, where the long s (U+017F)
+// matches s.
+function storageKeyOf(field: string): "search" | "database" | undefined {
+  const folded = field.replaceAll("\u017f", "s").toLowerCase();
+  return folded === "search" || folded === "database" ? folded : undefined;
 }
