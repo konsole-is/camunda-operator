@@ -583,8 +583,9 @@ spec:
             title: Size
             type: object
           storageSize:
-            description: The volume size of each instance, for example 20Gi. The size
-              only grows.
+            description: The volume size of each instance, for example 20Gi. A class
+              that runs pods needs it, and a managed database can run without it.
+              The size only grows, and it is not removed once the server has one.
             title: Storage size
             type: string
         title: Overrides
@@ -636,14 +637,14 @@ spec:
         title: Size
         type: object
       storageSize:
-        description: The volume size of each instance, for example 20Gi. The size
-          only grows.
+        description: The volume size of each instance, for example 20Gi. A class that
+          runs pods needs it, and a managed database can run without it. The size
+          only grows, and it is not removed once the server has one.
         title: Storage size
         type: string
     required:
     - class
     - releaseRef
-    - storageSize
     type: object
   sections:
   - secondary-storage
@@ -1693,8 +1694,9 @@ spec:
             title: Size
             type: object
           storageSize:
-            description: The volume size of each instance, for example 20Gi. The size
-              only grows.
+            description: The volume size of each instance, for example 20Gi. A class
+              that runs pods needs it, and a managed database can run without it.
+              The size only grows, and it is not removed once the server has one.
             title: Storage size
             type: string
         title: Overrides
@@ -1732,8 +1734,9 @@ spec:
         title: Size
         type: object
       storageSize:
-        description: The volume size of each instance, for example 20Gi. The size
-          only grows.
+        description: The volume size of each instance, for example 20Gi. A class that
+          runs pods needs it, and a managed database can run without it. The size
+          only grows, and it is not removed once the server has one.
         title: Storage size
         type: string
       version:
@@ -1744,7 +1747,6 @@ spec:
         type: string
     required:
     - class
-    - storageSize
     type: object
   sections:
   - management-database
