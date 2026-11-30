@@ -72,7 +72,7 @@ export interface DatabaseServerSpec {
      * ServiceAccountName is the ServiceAccount of the workloads of the server.
      * A class that runs pods creates it and runs each pod under it. When
      * unset, the class cloudnative-pg uses <server name>-postgres. It cannot
-     * change once set.
+     * be added, changed, or removed after the server is created.
      */
     serviceAccountName?: string;
   };

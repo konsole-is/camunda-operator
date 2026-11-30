@@ -1355,7 +1355,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. When<br />unset, the class cloudnative-pg uses &lt;server name&gt;-postgres. It cannot<br />change once set. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. When<br />unset, the class cloudnative-pg uses &lt;server name&gt;-postgres. It cannot<br />be added, changed, or removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
 | `serviceAccountAnnotations` _object (keys:string, values:string)_ | ServiceAccountAnnotations are set on that ServiceAccount. Usually these<br />are workload-identity annotations (IRSA, GCP Workload Identity, and<br />more) that give the workloads access to cloud resources. An annotation<br />set here wins over an annotation that the server adds with the same key. |  | Optional: \{\} <br /> |
 
 

@@ -125,7 +125,7 @@ spec:
                       ServiceAccountName is the ServiceAccount of the workloads of the server.
                       A class that runs pods creates it and runs each pod under it. When
                       unset, the class cloudnative-pg uses <server name>-postgres. It cannot
-                      change once set.
+                      be added, changed, or removed after the server is created.
                     maxLength: 253
                     pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                     type: string
@@ -327,10 +327,11 @@ spec:
             x-kubernetes-validations:
             - message: storage cannot be removed once set
               rule: '!has(oldSelf.storage) || has(self.storage)'
-            - message: identity.serviceAccountName cannot change once set
-              rule: '!has(oldSelf.identity) || !has(oldSelf.identity.serviceAccountName)
-                || (has(self.identity) && has(self.identity.serviceAccountName) &&
-                self.identity.serviceAccountName == oldSelf.identity.serviceAccountName)'
+            - message: identity.serviceAccountName is immutable
+              rule: '(has(self.identity) && has(self.identity.serviceAccountName)
+                ? self.identity.serviceAccountName : '''') == (has(oldSelf.identity)
+                && has(oldSelf.identity.serviceAccountName) ? oldSelf.identity.serviceAccountName
+                : '''')'
           status:
             description: status defines the observed state of DatabaseServer
             properties:

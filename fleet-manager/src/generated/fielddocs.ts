@@ -2713,7 +2713,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class cloudnative-pg uses <server name>-postgres. It cannot\nchange once set.",
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class cloudnative-pg uses <server name>-postgres. It cannot\nbe added, changed, or removed after the server is created.",
         "anchor": "#databaseserveridentity"
       },
       "spec.instances": {

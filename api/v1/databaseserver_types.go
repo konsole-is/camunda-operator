@@ -170,7 +170,7 @@ type DatabaseServerIdentity struct {
 	// ServiceAccountName is the ServiceAccount of the workloads of the server.
 	// A class that runs pods creates it and runs each pod under it. When
 	// unset, the class cloudnative-pg uses <server name>-postgres. It cannot
-	// change once set.
+	// be added, changed, or removed after the server is created.
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
 	// +optional
@@ -407,7 +407,7 @@ type DatabaseServer struct {
 
 	// spec defines the desired state of DatabaseServer
 	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.storage) || has(self.storage)",message="storage cannot be removed once set"
-	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.identity) || !has(oldSelf.identity.serviceAccountName) || (has(self.identity) && has(self.identity.serviceAccountName) && self.identity.serviceAccountName == oldSelf.identity.serviceAccountName)",message="identity.serviceAccountName cannot change once set"
+	// +kubebuilder:validation:XValidation:rule="(has(self.identity) && has(self.identity.serviceAccountName) ? self.identity.serviceAccountName : '') == (has(oldSelf.identity) && has(oldSelf.identity.serviceAccountName) ? oldSelf.identity.serviceAccountName : '')",message="identity.serviceAccountName is immutable"
 	// +required
 	Spec DatabaseServerSpec `json:"spec"`
 

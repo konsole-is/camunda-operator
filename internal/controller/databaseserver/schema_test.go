@@ -472,14 +472,16 @@ var _ = Describe("DatabaseServer schema", func() {
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
 			o.Spec.Identity.ServiceAccountName = "another-account"
-		})).To(MatchError(ContainSubstring("identity.serviceAccountName cannot change once set")))
+		})).To(MatchError(ContainSubstring("identity.serviceAccountName is immutable")))
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
 			o.Spec.Identity = nil
-		})).To(MatchError(ContainSubstring("identity.serviceAccountName cannot change once set")))
+		})).To(MatchError(ContainSubstring("identity.serviceAccountName is immutable")))
 	})
 
-	It("accepts a service account name on a server that had none", func() {
+	// A running pod cannot move to another ServiceAccount, so a name added
+	// later renames the account of running pods.
+	It("rejects a service account name on a server that had none", func() {
 		obj := validDatabaseServer()
 		obj.Namespace = schemaTestNamespace
 		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
@@ -487,6 +489,12 @@ var _ = Describe("DatabaseServer schema", func() {
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
 			o.Spec.Identity = &v1.DatabaseServerIdentity{ServiceAccountName: "orders-pg"}
-		})).To(Succeed())
+		})).To(MatchError(ContainSubstring("identity.serviceAccountName is immutable")))
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Identity = &v1.DatabaseServerIdentity{
+				ServiceAccountAnnotations: map[string]string{"iam.gke.io/gcp-service-account": "orders@p.iam"},
+			}
+		})).To(Succeed(), "annotations without a name")
 	})
 })
