@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -50,7 +51,11 @@ const controllerName = "databaseserverclass"
 // CloudNativePG controller.
 type Reconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	// APIReader reads without the cache. The finalizer of a deleted class
+	// goes only when a read through it finds no server of the class, because
+	// the cache can miss a server that was just created.
+	APIReader client.Reader
+	Scheme    *runtime.Scheme
 	// Metrics records the condition gauge of the framework. SetupWithManager
 	// sets it when it is nil.
 	Metrics component.MetricsRecorder
@@ -89,8 +94,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	if !class.DeletionTimestamp.IsZero() {
 		inUse, err := r.inUse(ctx, &class)
-		if err != nil || !inUse {
-			return ctrl.Result{}, errors.Join(err, r.setFinalizer(ctx, &class, false))
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !inUse {
+			return ctrl.Result{}, r.setFinalizer(ctx, &class, false)
 		}
 	} else if accepted.Status == metav1.ConditionTrue {
 		if err := r.setFinalizer(ctx, &class, true); err != nil {
@@ -131,16 +139,29 @@ func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass
 	return condition, nil
 }
 
-// inUse reports whether a DatabaseServer names class.
+// inUse reports whether a DatabaseServer names class. It answers no only
+// after a live read.
 func (r *Reconciler) inUse(ctx context.Context, class *v1.DatabaseServerClass) (bool, error) {
-	var servers v1.DatabaseServerList
+	var cached v1.DatabaseServerList
 	if err := r.List(
-		ctx, &servers, client.MatchingFields{refindex.DatabaseServerClassField: class.Name}, client.Limit(1),
+		ctx, &cached, client.MatchingFields{refindex.DatabaseServerClassField: class.Name}, client.Limit(1),
 	); err != nil {
 		return false, fmt.Errorf("listing the DatabaseServers of class %q: %w", class.Name, err)
 	}
+	if len(cached.Items) > 0 {
+		return true, nil
+	}
 
-	return len(servers.Items) > 0, nil
+	// The API server serves no field selector on spec.class, so the live
+	// read lists every server.
+	var live v1.DatabaseServerList
+	if err := r.APIReader.List(ctx, &live); err != nil {
+		return false, fmt.Errorf("listing the DatabaseServers of class %q live: %w", class.Name, err)
+	}
+
+	return slices.ContainsFunc(live.Items, func(server v1.DatabaseServer) bool {
+		return server.Spec.Class == class.Name
+	}), nil
 }
 
 // setFinalizer adds the finalizer components.ControllerName to class, or

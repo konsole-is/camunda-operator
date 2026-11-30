@@ -17,20 +17,83 @@ limitations under the License.
 package databaseserverclass
 
 import (
+	"testing"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
+
+// deletedClass returns a deleted class of the CloudNativePG controller that
+// holds the finalizer of the controller and the given other finalizers.
+func deletedClass(others ...string) *v1.DatabaseServerClass {
+	return &v1.DatabaseServerClass{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "orders",
+			DeletionTimestamp: new(metav1.Now()),
+			Finalizers:        append([]string{components.ControllerName}, others...),
+		},
+		Spec: v1.DatabaseServerClassSpec{Controller: components.ControllerName},
+	}
+}
+
+// finalizerClients returns the client of the cache and the live reader of a
+// reconciler. The cache holds cached, and the live reader holds live.
+func finalizerClients(
+	t *testing.T,
+	cached []client.Object,
+	live []client.Object,
+) (client.WithWatch, client.Reader) {
+	t.Helper()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(scheme))
+	cache := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(cached...).
+		WithStatusSubresource(&v1.DatabaseServerClass{}).
+		WithIndex(&v1.DatabaseServer{}, refindex.DatabaseServerClassField, func(o client.Object) []string {
+			return []string{o.(*v1.DatabaseServer).Spec.Class}
+		}).
+		Build()
+
+	return cache, fake.NewClientBuilder().WithScheme(scheme).WithObjects(live...).Build()
+}
+
+// The cache can miss a server that was just created.
+func TestReconcileKeepsTheFinalizerWhileALiveReadFindsAServer(t *testing.T) {
+	t.Parallel()
+
+	class := deletedClass()
+	server := &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "team-a"},
+		Spec:       v1.DatabaseServerSpec{Class: class.Name},
+	}
+	cache, live := finalizerClients(t, []client.Object{class}, []client.Object{server})
+	r := &Reconciler{Client: cache, APIReader: live, Scheme: cache.Scheme()}
+
+	_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(class)})
+	require.NoError(t, err)
+
+	var current v1.DatabaseServerClass
+	require.NoError(t, cache.Get(t.Context(), client.ObjectKeyFromObject(class), &current))
+	assert.Contains(t, current.Finalizers, components.ControllerName)
+}
 
 // acceptedClass creates settings and a class that points to them, and
 // returns the class once it is accepted and holds the finalizer.
