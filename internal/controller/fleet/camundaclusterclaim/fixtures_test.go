@@ -66,6 +66,12 @@ const (
 	registrationTwoContracts = "test-two-contracts"
 	// registrationNoContract gives a storage output that names no contract.
 	registrationNoContract = "test-no-contract"
+	// registrationBareStorage gives a storage output that is not a JSON
+	// object.
+	registrationBareStorage = "test-bare-storage"
+	// registrationBareAnnotations gives a serviceAccountAnnotations output
+	// that is not a JSON object.
+	registrationBareAnnotations = "test-bare-annotations"
 
 	camundaRoleARN      = `{"eks.amazonaws.com/role-arn":"arn:camunda"}`
 	connectorsRoleARN   = `{"eks.amazonaws.com/role-arn":"arn:connectors"}`
@@ -110,6 +116,8 @@ func createFixtures() {
 		testRegistration(registrationAccess, pluginstartup.SectionAccess),
 		testRegistration(registrationTwoContracts, pluginstartup.SectionSecondaryStorage),
 		testRegistration(registrationNoContract, pluginstartup.SectionSecondaryStorage),
+		testRegistration(registrationBareStorage, pluginstartup.SectionSecondaryStorage),
+		testRegistration(registrationBareAnnotations, pluginstartup.SectionCloudIdentity),
 		versioned,
 	} {
 		Expect(k8sClient.Create(ctx, registration)).To(Succeed())
@@ -156,6 +164,11 @@ func createFixtures() {
 		pluginstartup.OutputStorage: `{"search":"a","database":"b"}`,
 	})
 	plugin.serve(registrationNoContract, map[string]string{pluginstartup.OutputStorage: `{}`})
+	plugin.serve(registrationBareStorage, map[string]string{pluginstartup.OutputStorage: "orders-search"})
+	plugin.serve(registrationBareAnnotations, map[string]string{
+		pluginstartup.OutputPrincipal:                 "arn:camunda",
+		pluginstartup.OutputServiceAccountAnnotations: "arn:camunda",
+	})
 }
 
 // testRegistration returns a registration that serves section, declares

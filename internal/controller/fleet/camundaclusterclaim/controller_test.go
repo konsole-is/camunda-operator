@@ -369,6 +369,45 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 		Entry("a storage output that names no contract", registrationNoContract),
 	)
 
+	DescribeTable(
+		"makes no CamundaCluster for an object output that is not a JSON object",
+		func(section, output string, selections ...fleetv1alpha1.PluginSelection) {
+			claim := newClaim(newNamespace(nil))
+			claim.Spec.Plugins = selections
+			create(claim)
+
+			Eventually(func(g Gomega) {
+				request, err := requestOf(claim, section)
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(request.Status.Outputs).To(HaveKey(output))
+			}, timeout, interval).Should(Succeed())
+			Consistently(func(g Gomega) {
+				_, err := clusterOf(claim)
+				g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
+				ready := meta.FindStatusCondition(
+					latest(g, claim).Status.Conditions,
+					fleetv1alpha1.ConditionClusterReady,
+				)
+				if ready != nil {
+					g.Expect(ready.Status).NotTo(Equal(metav1.ConditionTrue))
+				}
+			}, consistently, interval).Should(Succeed())
+		},
+		Entry(
+			"a serviceAccountAnnotations output",
+			pluginstartup.SectionCloudIdentity,
+			pluginstartup.OutputServiceAccountAnnotations,
+			selection(pluginstartup.SectionSecondaryStorage, pluginstartup.RegistrationExistingSearch),
+			selection(pluginstartup.SectionCloudIdentity, registrationBareAnnotations),
+		),
+		Entry(
+			"a storage output",
+			pluginstartup.SectionSecondaryStorage,
+			pluginstartup.OutputStorage,
+			selection(pluginstartup.SectionSecondaryStorage, registrationBareStorage),
+		),
+	)
+
 	It("does not take over a CamundaCluster that another owner controls", func() {
 		claim := newClaim(newNamespace(nil))
 		owner := foreignOwner(claim.Namespace)

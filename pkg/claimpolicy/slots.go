@@ -198,8 +198,8 @@ func managementDatabaseFields() []slotField {
 // with a fixed path each.
 //
 // A selection in a section that does not exist is refused with
-// InvalidReference. An output serviceAccountAnnotations that is not a JSON
-// object is an error, also when it is empty.
+// InvalidReference. An output serviceAccountAnnotations or storage that is
+// not a JSON object is an error, also when it is empty.
 func SlotFields(
 	kind pluginsv1alpha1.ClaimKind,
 	sections []pluginsv1alpha1.PluginSection,
