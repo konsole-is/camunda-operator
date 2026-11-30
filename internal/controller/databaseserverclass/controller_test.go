@@ -81,7 +81,8 @@ var _ = Describe("DatabaseServerClass controller", func() {
 		expectAccepted(class, metav1.ConditionFalse, v1.ReasonInvalidParameters, "FRI-MON")
 	})
 
-	It("does not accept a class with an offer whose limit is less than its request, and accepts it once corrected",
+	It(
+		"does not accept a class with an offer whose limit is less than its request, and accepts it once corrected",
 		func() {
 			settings := newSettings()
 			create(settings)
@@ -105,7 +106,8 @@ var _ = Describe("DatabaseServerClass controller", func() {
 			Expect(k8sClient.Patch(ctx, class, client.MergeFrom(original))).To(Succeed())
 
 			expectAccepted(class, metav1.ConditionTrue, v1.ReasonAccepted, "")
-		})
+		},
+	)
 
 	It("records the new generation after a spec change", func() {
 		settings := newSettings()
