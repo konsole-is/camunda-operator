@@ -659,6 +659,36 @@ describe("backupStorageOf", () => {
     ).toEqual([{ from: "2026-10-01T08:00:00Z" }]);
   });
 
+  it("ends the window at status.reachableUntil", () => {
+    const storage = backupStorageOf(
+      rdbmsChain({
+        serverStatus: {
+          conditions: [{ type: "ArchiveReady", status: "True" }],
+          reachableFrom: "2026-10-01T08:00:00Z",
+          reachableUntil: "2026-10-10T00:00:00Z",
+        },
+      }),
+    );
+    expect(
+      storage.kind === "rdbms" && storage.database?.archive?.window,
+    ).toEqual([{ from: "2026-10-01T08:00:00Z", to: "2026-10-10T00:00:00Z" }]);
+  });
+
+  it("has no restore point when the retention cutoff is after status.reachableUntil", () => {
+    const storage = backupStorageOf(
+      rdbmsChain({
+        serverStatus: {
+          conditions: [{ type: "ArchiveReady", status: "True" }],
+          reachableFrom: "2026-09-01T00:00:00Z",
+          reachableUntil: "2026-09-10T00:00:00Z",
+        },
+      }),
+    );
+    expect(
+      storage.kind === "rdbms" && storage.database?.archive?.window,
+    ).toEqual([]);
+  });
+
   it("has no restore point without status.reachableFrom", () => {
     const storage = backupStorageOf(
       rdbmsChain({

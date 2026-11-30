@@ -665,6 +665,18 @@ describe("restore rules", () => {
     ).toEqual({ intervals: [{ from: ago(1) }] });
   });
 
+  it("an archive window that ends before now refuses a point at or after its end", () => {
+    const state = pointInTime(
+      context({ storage: archived([{ from: ago(3), to: ago(1) }]) }),
+    );
+    expect(state).toEqual({ intervals: [{ from: ago(3), to: ago(1) }] });
+    const intervals = state && "intervals" in state ? state.intervals : [];
+    const outside = "Choose a point inside the restore window.";
+    expect(pointInTimeError(ago(2), intervals, NOW)).toBeUndefined();
+    expect(pointInTimeError(ago(1), intervals, NOW)).toBe(outside);
+    expect(pointInTimeError(ago(0.5), intervals, NOW)).toBe(outside);
+  });
+
   it("point in time is off when the page cannot write, while a restore has not ended, and without a point", () => {
     const storage = archived([{ from: ago(1) }]);
     expect(pointInTime(context({ storage, changesOff: OFF }))).toEqual({

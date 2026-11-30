@@ -497,6 +497,12 @@ export function retentionMs(window: string): number | undefined {
   );
 }
 
+/**
+ * LATER_POINTS_NOTE goes under a restore interval that ends before now. The
+ * page does not know why the window ends there.
+ */
+export const LATER_POINTS_NOTE = "No restore point after this time yet";
+
 /** ZEEBE_WINDOW is the default of spec.backup.primaryStorage.retention.window. */
 const ZEEBE_WINDOW = "P7D";
 

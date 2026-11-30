@@ -760,6 +760,28 @@ describe("restore to a point in time", () => {
     ).toBeTruthy();
   });
 
+  it("point in time notes a window that ends before now and refuses a later point", async () => {
+    header(
+      context({
+        storage: archived([
+          { from: "2026-11-05T00:00:00Z", to: "2026-11-08T00:00:00Z" },
+        ]),
+      }),
+    );
+    const dialog = await openPoint();
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "2026-11-05 00:00:00 UTC to 2026-11-08 00:00:00 UTC. No restore point after this time yet.",
+    ]);
+    pick(dialog, "2026-11-09T00:00:00");
+    expect(
+      within(dialog).getByText("Choose a point inside the restore window."),
+    ).toBeTruthy();
+  });
+
   it.each(["direct", "git"] as const)(
     "point in time writes the exact PointInTimeRestore in %s mode",
     async (mode) => {

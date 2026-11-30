@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LATER_POINTS_NOTE } from "./backup-actions";
 import {
   type BackupRow,
   type BackupStorage,
@@ -167,10 +168,13 @@ function RestoreWindow({ window }: { window: RestoreInterval[] }) {
   if (window.length === 0) return <>No restore point yet</>;
   return (
     <ul className="flex flex-col gap-0.5">
-      {window.map((interval) => (
+      {window.map((interval, i) => (
         <li key={interval.from}>
           {dateTime(interval.from)} to{" "}
           {interval.to ? dateTime(interval.to) : "now"}
+          {interval.to && i === window.length - 1 && (
+            <span className="block text-xs text-warn">{LATER_POINTS_NOTE}</span>
+          )}
         </li>
       ))}
     </ul>

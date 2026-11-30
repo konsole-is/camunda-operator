@@ -301,6 +301,35 @@ describe("BackupsTab", () => {
       />,
     );
     expect(screen.getByText("2026-09-22 06:00 UTC to now")).toBeTruthy();
+    expect(
+      screen.queryByText("No restore point after this time yet"),
+    ).toBeNull();
+  });
+
+  it("notes that a window that ends before now has no later restore point", () => {
+    render(
+      <BackupsTab
+        storage={pgStorage(
+          { enabled: true, recovery: "operator", retentionDays: 30 },
+          {
+            window: [
+              { from: "2026-09-22T06:00:00Z", to: "2026-09-25T10:00:00Z" },
+            ],
+          },
+        )}
+        backups={[]}
+        restores={[]}
+      />,
+    );
+    const storage = screen.getByRole("region", { name: "Backup storage" });
+    expect(
+      within(storage)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "2026-09-22 06:00 UTC to 2026-09-25 10:00 UTC" +
+        "No restore point after this time yet",
+    ]);
   });
 
   it("shows no restore point yet for an empty window", () => {

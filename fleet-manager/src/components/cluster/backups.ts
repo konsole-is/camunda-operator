@@ -196,8 +196,9 @@ export type RestoreInterval = { from: string; to?: string };
  * asks for no point-in-time recovery or names no bucket. window
  * is set only when the DatabaseServerConfig offers a rollback by the
  * operator. It holds one interval, from the later of status.reachableFrom
- * and now minus spec.pitr.retentionDays, to now. An empty window has no
- * restore point: the server reports no status.reachableFrom yet.
+ * and now minus spec.pitr.retentionDays, to status.reachableUntil, or to
+ * now when that is unset. An empty window has no restore point: the server
+ * reports no status.reachableFrom yet, or the interval holds no point.
  */
 export type ArchiveView = {
   server: string;
@@ -494,18 +495,19 @@ function restoreWindow(
   retentionDays: number,
   now: string,
 ): RestoreInterval[] {
-  const reachableFrom = server.status?.reachableFrom;
+  const { reachableFrom, reachableUntil } = server.status ?? {};
   const reachable = parse(reachableFrom);
   if (reachable === undefined) return [];
   const nowMs = parse(now) ?? Date.now();
   const cutoff = nowMs - retentionDays * 86_400_000;
-  if (Math.max(reachable, cutoff) >= nowMs) return [];
-  return [
-    {
-      from:
-        reachable >= cutoff ? reachableFrom! : new Date(cutoff).toISOString(),
-    },
-  ];
+  const until = parse(reachableUntil);
+  const end = until === undefined ? nowMs : Math.min(until, nowMs);
+  if (Math.max(reachable, cutoff) >= end) return [];
+  const interval: RestoreInterval = {
+    from: reachable >= cutoff ? reachableFrom! : new Date(cutoff).toISOString(),
+  };
+  if (until !== undefined && until <= nowMs) interval.to = reachableUntil;
+  return [interval];
 }
 
 function bucketOf(

@@ -26,6 +26,7 @@ import {
   deleteBackupChange,
   deleteBlock,
   deleteLines,
+  LATER_POINTS_NOTE,
   manualBackupName,
   pointInTime,
   pointInTimeChange,
@@ -274,8 +275,10 @@ function PointInTimeAction({
         <div className="flex flex-col gap-1">
           <p className="font-medium text-text">Restore window</p>
           <ul className="flex list-disc flex-col gap-0.5 pl-5 text-text-2">
-            {intervals.map((interval) => (
-              <li key={interval.from}>{intervalText(interval)}</li>
+            {intervals.map((interval, i) => (
+              <li key={interval.from}>
+                {intervalText(interval, i === intervals.length - 1)}
+              </li>
             ))}
           </ul>
         </div>
@@ -451,9 +454,12 @@ function ConfirmLines({
   );
 }
 
-function intervalText(interval: RestoreInterval): string {
+// intervalText notes a last interval that ends before now. An earlier
+// interval ends where a gap starts, and a later point can still follow.
+function intervalText(interval: RestoreInterval, last: boolean): string {
   const to = interval.to ? secondText(interval.to) : "now";
-  return `${secondText(interval.from)} to ${to}`;
+  const text = `${secondText(interval.from)} to ${to}`;
+  return last && interval.to ? `${text}. ${LATER_POINTS_NOTE}.` : text;
 }
 
 function DeleteAction({
