@@ -8,9 +8,9 @@ The management plane is `my-management` in the namespace `my-management-ns`.
 The manifests use the names of
 [Management plane](https://konsole-is.github.io/camunda-operator/dev/guides/management-plane/#step-3c-your-own-oidc-provider).
 
-The `DatabaseServer` inherits its sizing from the preset `standard` in
-[`config/example/presets`](../../presets) and its PostgreSQL version from the
-release `camunda-8-9` in [`config/example/releases`](../../releases).
+The `DatabaseServer` names the class `cloudnative-pg`, which the operator
+creates when it starts, and sets its own size. It takes its PostgreSQL version
+from the release `camunda-8-9` in [`config/example/releases`](../../releases).
 `CamundaManagementCluster` has no preset kind, so every value on it is its
 own.
 
@@ -61,8 +61,9 @@ in their number order:
 2. `01-namespace.yaml` creates the namespace `my-management-ns`.
 3. `02-secrets.yaml` creates the four client Secrets, the SMTP Secret, and the
    license Secret.
-4. `03-database-server.yaml` creates the `DatabaseServer` `my-db`, which
-   inherits the preset `standard` and the release `camunda-8-9`. Wait for it:
+4. `03-database-server.yaml` creates the `DatabaseServer` `my-db` of the
+   class `cloudnative-pg`, which takes its version from the release
+   `camunda-8-9`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-management-ns \

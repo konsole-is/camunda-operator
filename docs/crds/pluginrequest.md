@@ -127,12 +127,12 @@ The operator serves the requests of seven [built-in registrations](pluginregistr
 | Registration | Parameters | Inputs | Outputs |
 | --- | --- | --- | --- |
 | `elasticsearch` | `preset` (required), `releaseRef` (required), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `search` |
-| `database-server` | `preset` (required), `releaseRef` (required), `overrides`: `instances`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `database` |
+| `database-server` | `class` (required), `releaseRef` (required), `size`, `instances`, `storageSize`, `retentionDays`, `overrides`: `size`, `instances`, `storageSize`, `retentionDays` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `database` |
 | `existing-object-storage` | `name` (required): an `ObjectStorageConfig` | none | `objectStorageConfig` |
 | `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
 | `existing-database` | `name` (required): a `DatabaseConfig` | none | `storage`, with `database` |
 | `existing-database-configs` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each name that you set for a listed component |
-| `management-database-server` | `preset` (required), `version`, `databases` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
+| `management-database-server` | `class` (required), `version`, `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
 
 The operator serves a request only when its label `plugins.camunda.io/registration` and `spec.registration` name the same built-in registration. A request that already holds the finalizer `plugins.camunda.io/cleanup` stays served after a change of the label, so that its deletion completes.
 
@@ -339,8 +339,15 @@ spec:
     kind: CamundaClusterClaim
     name: orders
   parameters:
-    preset: small
+    class: cloudnative-pg
     releaseRef: camunda-8-9
+    size:
+      resources:
+        requests:
+          cpu: "1"
+          memory: 2Gi
+    storageSize: 20Gi
+    retentionDays: 7
     overrides:
       instances: 2
       storageSize: 30Gi
@@ -357,15 +364,15 @@ The operator applies two objects in the namespace of the request:
 | [`DatabaseServer`](databaseserver.md) | `<claim>-pg`, here `orders-pg` | The `DatabaseServerConfig` `<claim>-pg` |
 | [`Database`](database.md) | `<claim>`, here `orders`, with the logical database `camunda` | The `DatabaseConfig` `<claim>` |
 
-The server starts from the `DatabaseServerPreset` that `preset` names, and takes its PostgreSQL major version from the release. Each field in `overrides` replaces the value of the preset for that field. The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
+The server is of the [DatabaseServerClass](databaseserverclass.md) that `class` names, and takes its PostgreSQL major version from the release. `size`, `instances`, and `storageSize` set `spec.size`, `spec.instances`, and `spec.storage.size` of the server. Each field in `overrides` replaces the parameter of the same name. The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
 
 The inputs come from other sections of the claim. Each input is optional:
 
-- `storageClassName` sets the StorageClass of the server volumes. Without it, the preset decides.
-- `objectStorageConfig` names the bucket of the server archive. The retention and the base backup schedule come from the `archive` of the preset. If the preset has no `archive`, or does not exist, the operator does not use the bucket. The summary then has a `Warning` item with the label `Backup storage`, for example `orders-backup is not used: the DatabaseServerPreset small sets no archive retention`. Without the input, the preset decides.
-- `serviceAccountAnnotations` is a JSON object of strings. The ServiceAccount `<claim>-pg-postgres` of the PostgreSQL pods gets these annotations, for workload identity to the bucket.
+- `storageClassName` sets `spec.storage.className` of the server. Without it, the class of the server decides.
+- `objectStorageConfig` names the bucket of the point-in-time recovery of the server. With `retentionDays`, the server gets `spec.pitr` and `spec.backupStorage`. Without `retentionDays`, the operator does not use the bucket. The summary then has a `Warning` item with the label `Backup storage`, for example `orders-backup is not used: the registration sets no retentionDays`.
+- `serviceAccountAnnotations` is a JSON object of strings. The ServiceAccount `<claim>-pg-postgres` of the server gets these annotations, for workload identity to the bucket.
 
-If `serviceAccountAnnotations` is not a JSON object of strings, `Ready` is `False` with reason `InvalidParameters`. An override that does not fit the field of the `DatabaseServer`, or a field that the override does not know, gives the same reason.
+If `serviceAccountAnnotations` is not a JSON object of strings, `Ready` is `False` with reason `InvalidParameters`. A parameter that does not fit the field of the `DatabaseServer`, or a field that the schema does not know, gives the same reason.
 
 `OutputsReady` turns `True` when the `DatabaseConfig` exists. `Ready` follows the `Ready` conditions of the `DatabaseServer` and the `Database`. `status.resources` lists both objects, and `status.podSelector` selects the pods of the server:
 
@@ -405,7 +412,7 @@ status:
 
 While the server has not reported on its current spec, the first item is `orders-pg, updating` with the `Warning` severity.
 
-The storage size only grows. If `overrides.storageSize` is smaller than the size of the server, the server keeps its size, and the summary has a `Warning` item:
+The class and the StorageClass of a server cannot change, and its storage size only grows. When the request asks for another value, the server keeps its value, and the summary has a `Warning` item:
 
 ```yaml
 status:
@@ -415,7 +422,7 @@ status:
       severity: Warning
 ```
 
-Without `overrides.storageSize`, the size of the preset applies. If that size is smaller than the size of the server, the volumes keep their size, and the `DatabaseServer` records a `StorageShrinkIgnored` event.
+The item of a class reads `class aws-rds is not used: the server keeps the class cloudnative-pg, which cannot change`. A request without `storageSize` keeps the size that the server has, with an item that says so.
 
 When the claim or you delete the request, the deletion policy applies to both objects:
 
@@ -442,12 +449,18 @@ spec:
   inputs:
     storageClassName: encrypted-ssd
   parameters:
-    preset: small
+    class: cloudnative-pg
+    size:
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+    storageSize: 8Gi
     databases: [keycloak, identity]
   # ... the rest of your request
 ```
 
-`preset` names the `DatabaseServerPreset` that the server starts from. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets the StorageClass of the server volumes. The claim fills it from the `volume-encryption` section. Without it, the volumes use the StorageClass of the preset, or the default StorageClass when the preset sets none.
+`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
 
 A parameter that the registration does not know, or a value of the wrong type, gives `OutputsReady` and `Ready` `False` with reason `InvalidParameters`. The message names the parameter.
 

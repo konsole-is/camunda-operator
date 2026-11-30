@@ -7,7 +7,7 @@ The operator never creates a bucket. This kind carries the location of a bucket 
 | Role | Who |
 | --- | --- |
 | Producers | You, by hand, or another tool that provisions the bucket and creates the contract for you |
-| Consumers | [CamundaCluster](camundacluster.md) (through `backupStorageRef` and `documentStorageRef`), [ElasticsearchCluster](elasticsearchcluster.md) (through `snapshotStorageRef`), [DatabaseServer](databaseserver.md) (through `archive.objectStorageRef`), [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the `backupStorageRef` of the cluster they back up) |
+| Consumers | [CamundaCluster](camundacluster.md) (through `backupStorageRef` and `documentStorageRef`), [ElasticsearchCluster](elasticsearchcluster.md) (through `snapshotStorageRef`), [DatabaseServer](databaseserver.md) (through `backupStorage.objectStorageRef`), [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the `backupStorageRef` of the cluster they back up) |
 
 A consumer names the contract and reads it in its own namespace. A `CamundaCluster` in `my-cluster-ns` with `backupStorageRef: my-backup-bucket` reads the contract `my-backup-bucket` of `my-cluster-ns`. A contract of the same name in another namespace is a different bucket. Two consumers in one namespace can share one contract. A consumer in another namespace needs a contract of its own, even when both point at one bucket.
 
@@ -38,7 +38,7 @@ graph LR
     OSC -.->|auth.credentials.secretRef| SEC[Secret]
     CC[CamundaCluster] -.->|backupStorageRef, documentStorageRef| OSC
     EC[ElasticsearchCluster] -.->|snapshotStorageRef| OSC
-    DBS[DatabaseServer] -.->|archive.objectStorageRef| OSC
+    DBS[DatabaseServer] -.->|backupStorage.objectStorageRef| OSC
     LBE[LogicalBackupElasticsearch] -.->|through the cluster backupStorageRef| OSC
     LBR[LogicalBackupRDBMS] -.->|through the cluster backupStorageRef| OSC
 ```
@@ -57,7 +57,7 @@ The operator writes the annotation only on a ServiceAccount that it creates. Wit
 
 On `AzureBlob` with `workloadIdentity`, the consumer also puts the label `azure.workload.identity/use: "true"` on its pods. The Azure webhook injects nothing into a pod without that label.
 
-An empty or absent `workloadIdentity` block means that the consumer adds no annotation. The cloud then trusts the ServiceAccount of the pods as it is. Use it for mechanisms that need no annotation, for example EKS Pod Identity and GKE Workload Identity Federation. There the binding lives on the cloud side and names the ServiceAccount. The principal to bind is `system:serviceaccount:<namespace>:<serviceAccount name>` of the consuming resource. By default, that ServiceAccount is `<name>-camunda` for a `CamundaCluster` and `<name>-es` for an `ElasticsearchCluster`. For a `DatabaseServer`, it is `<name>-postgres`, and a rollback does not change it. See [DatabaseServer](databaseserver.md#authentication-to-the-bucket). An `ElasticsearchCluster` cannot use EKS Pod Identity yet. See [ElasticsearchCluster](elasticsearchcluster.md#snapshot-repository).
+An empty or absent `workloadIdentity` block means that the consumer adds no annotation. The cloud then trusts the ServiceAccount of the pods as it is. Use it for mechanisms that need no annotation, for example EKS Pod Identity and GKE Workload Identity Federation. There the binding lives on the cloud side and names the ServiceAccount. The principal to bind is `system:serviceaccount:<namespace>:<serviceAccount name>` of the consuming resource. By default, that ServiceAccount is `<name>-camunda` for a `CamundaCluster` and `<name>-es` for an `ElasticsearchCluster`. For a `DatabaseServer` of the class `cloudnative-pg`, it is `spec.identity.serviceAccountName`, else `<name>-postgres`, and a rollback does not change it. See [DatabaseServer](databaseserver.md#authentication-to-the-bucket). An `ElasticsearchCluster` cannot use EKS Pod Identity yet. See [ElasticsearchCluster](elasticsearchcluster.md#snapshot-repository).
 
 `credentials` names a Secret of the namespace of the contract that holds a static key. Use it for S3-compatible storage such as MinIO or Ceph, and for a cloud bucket that you access with keys. The shape of the Secret differs per storage type. `S3` takes an access key pair, `GCS` a service-account JSON key, and `AzureBlob` an account key.
 

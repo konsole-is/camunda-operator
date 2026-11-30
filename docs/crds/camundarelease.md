@@ -2,7 +2,7 @@
 
 `CamundaRelease` is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the Elasticsearch version, and the PostgreSQL version. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.
 
-A release separates what runs from the shape of a resource. The shape lives in a preset: [CamundaClusterPreset](camundaclusterpreset.md), [ElasticsearchClusterPreset](elasticsearchclusterpreset.md), or [DatabaseServerPreset](databaseserverpreset.md). A platform team keeps a handful of presets, such as `small` and `medium`, and one release per rollout, such as `camunda-8-9-4`. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one `releaseRef`.
+A release separates what runs from the shape of a resource. The shape lives in a preset: [CamundaClusterPreset](camundaclusterpreset.md) or [ElasticsearchClusterPreset](elasticsearchclusterpreset.md). A [DatabaseServer](databaseserver.md) sets its own shape and names a class. A platform team keeps a handful of presets, such as `small` and `medium`, and one release per rollout, such as `camunda-8-9-4`. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one `releaseRef`.
 
 A release creates nothing, and it reports no status. A resource that fits no release leaves `releaseRef` unset and sets `version` inline.
 
@@ -28,7 +28,7 @@ graph LR
 
 ## Merge position
 
-A `CamundaCluster`, an `ElasticsearchCluster`, and a `DatabaseServer` each merge their configuration in this order: the preset, then the release, then their own spec. A later layer wins. For a cluster, a release `extraEnv` entry replaces a preset entry with the same name, and a cluster entry replaces both. `extraEnvFrom` concatenates in the same order. The [merge rules](camundaclusterpreset.md#merge-rules) of the preset apply unchanged.
+A `CamundaCluster` and an `ElasticsearchCluster` each merge their configuration in this order: the preset, then the release, then their own spec. A later layer wins. A `DatabaseServer` takes only the PostgreSQL version from the release, and a version on the server wins. For a cluster, a release `extraEnv` entry replaces a preset entry with the same name, and a cluster entry replaces both. `extraEnvFrom` concatenates in the same order. The [merge rules](camundaclusterpreset.md#merge-rules) of the preset apply unchanged.
 
 A resource that sets `spec.version` next to a `releaseRef` runs its own version. Leave `spec.version` unset to follow the release.
 
@@ -92,7 +92,7 @@ A release pins no Elasticsearch or PostgreSQL image. Those take their tag from `
 
 To pin an image for a few clusters only, create a second release with the pin. Then point the `releaseRef` of those clusters at it.
 
-To rename every image of an environment to a mirror, PostgreSQL included, use `spec.images` on the [CamundaPlatformConfig](camundaplatformconfig.md#images) instead. A release pins one exact reference for the clusters that use this release. A platform config renames the repository for every cluster and lets the version supply the tag.
+To rename every image of an environment to a mirror, use `spec.images` on the [CamundaPlatformConfig](camundaplatformconfig.md#images) instead. The PostgreSQL image of a server of the class `cloudnative-pg` comes from `imageRepository` of the [CloudNativePGSettings](cloudnativepgsettings.md#image). A release pins one exact reference for the clusters that use this release. A platform config renames the repository for every cluster and lets the version supply the tag.
 
 ## Environment
 

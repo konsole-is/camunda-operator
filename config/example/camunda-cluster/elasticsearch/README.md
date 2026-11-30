@@ -8,9 +8,9 @@ The manifests use the names of
 The sizes suit one small test cluster, such as kind.
 
 This inventory sets every field inline and names neither a preset nor a
-release. It is the one example of the explicit shape. The other three inherit
-their sizing from [`config/example/presets`](../../presets), and the two with
-a `CamundaCluster` take their version from
+release. It is the one example of the explicit shape. The other two with a
+`CamundaCluster` inherit its sizing from
+[`config/example/presets`](../../presets) and take its version from
 [`config/example/releases`](../../releases). Compare its `CamundaCluster` with
 the one in [`camunda-cluster/rdbms`](../rdbms) to see the difference.
 

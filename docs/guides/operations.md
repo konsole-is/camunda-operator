@@ -379,15 +379,13 @@ A tool that declares `spec.suspend` or `spec.version` fights the restore for the
 
 A point-in-time restore on a [DatabaseServer](../crds/databaseserver.md) rolls the server back to the point you asked for. The rollback replaces the PostgreSQL server with a new one built from the archive, under a new name. The published `DatabaseServerConfig` moves to it, so the address of the database changes, and every `CamundaCluster` that reads that contract rolls its pods. Plan the restore as a restart of the whole cluster, not of the database alone.
 
-Read the name of the new server and the address of the contract when the restore is done. The system identifier does not change, because the new server recovers the identity of the old one.
+Read the address of the contract when the restore is done. It names the new server, for example `my-db-r1-rw.my-cluster-ns.svc`. The system identifier does not change, because the new server recovers the identity of the old one.
 
 ```bash
-kubectl get databaseserver my-db -n my-cluster-ns \
-  -o custom-columns='CLUSTER:.status.cluster'
 kubectl get databaseserverconfig my-db-server -n my-cluster-ns -o jsonpath='{.spec.host}'
 ```
 
-The archive the rollback read stays in the bucket, next to the archive the new server writes. Nothing removes it, and `retentionPeriodDays` applies only to the archive the server writes now. `status.archive.history` on the `DatabaseServer` keeps its record with an end time. A later restore reaches a point from before the rollback while that point lies within `retentionPeriodDays` of now. A restore of an older point holds with reason `PitrUnavailable`, whatever the bucket still holds. No restore can reach the time between the two archives, because the archive of the new server starts at its first base backup.
+The archive the rollback read stays in the bucket, next to the archive the new server writes. Nothing removes it, and `pitr.retentionDays` applies only to the archive the server writes now. The `DatabaseServer` keeps a record of the old archive with an end time. A later restore reaches a point from before the rollback while that point lies within `pitr.retentionDays` of now. A restore of an older point holds with reason `PitrUnavailable`, whatever the bucket still holds. No restore can reach the time between the two archives, because the archive of the new server starts at its first base backup.
 
 ## Grow storage
 
@@ -420,7 +418,9 @@ status:
 
 The API server rejects a smaller inline value that replaces an inline value. A preset can still lower the size, and a first inline value can be smaller than the current size. The operator then keeps the current size and records the Warning event `StorageShrinkIgnored`. To get a smaller volume, delete and recreate the cluster. With `whenDeleted: Retain`, also delete the kept volumes before you recreate it, because a cluster with the same name reattaches them.
 
-`storageSize` of an `ElasticsearchCluster`, and `storageSize` and `walStorageSize` of a `DatabaseServer`, obey the same rules. They grow in place, and a smaller value is rejected or ignored in the same way, with the same event. An `ElasticsearchCluster` records the event again after a resume.
+`storageSize` of an `ElasticsearchCluster` obeys the same rules. It grows in place, and a smaller value is rejected or ignored in the same way, with the same event. An `ElasticsearchCluster` records the event again after a resume.
+
+`storage.size` of a `DatabaseServer` grows in place too. The API server refuses a smaller value and refuses to remove it. A server of the class `cloudnative-pg` takes the size of its write-ahead log volume from `walStorageSize` of the settings of its class. That volume grows in place, and a lower value records `StorageShrinkIgnored`. See [Size and storage](../crds/databaseserver.md#size-and-storage).
 
 ## Rotate passwords
 
