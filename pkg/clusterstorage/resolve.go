@@ -51,9 +51,9 @@ func Lookup(ctx context.Context, reader client.Reader, cluster *v1.CamundaCluste
 	// unset reference would loop as a transient error.
 	if name == "" {
 		return Ref{}, &Failure{
-			Cause:   CauseNoReference,
-			Object:  "CamundaCluster",
-			Key:     client.ObjectKeyFromObject(cluster),
+			Cause:  CauseNoReference,
+			Object: "CamundaCluster",
+			Key:    client.ObjectKeyFromObject(cluster),
 			Message: fmt.Sprintf(
 				"CamundaCluster %s/%s names no storage contract in spec.storage",
 				cluster.Namespace,
