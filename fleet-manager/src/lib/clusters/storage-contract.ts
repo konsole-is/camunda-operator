@@ -3,7 +3,7 @@ import type { Resource } from "@/lib/k8s/kinds";
 
 // StorageContract is the contract that spec.storage of a cluster names, in
 // the namespace of the cluster. key is the field of spec.storage that names
-// it, and type is the type of the storage.
+// it.
 type StorageContract =
   | { key: "search"; kind: "SearchConfig"; type: "elasticsearch"; name: string }
   | { key: "database"; kind: "DatabaseConfig"; type: "rdbms"; name: string };

@@ -33,7 +33,6 @@ vi.mock("@/lib/write/writer", () => import("../../../../test/fakes/writer"));
 
 const actions = { preview: previewClaimChange, apply: applyClaimChange };
 
-// onStorage gives the cluster the storage contract that storage names.
 const onStorage = (storage: object): Partial<ClusterSlotContext> => ({
   cluster: cluster({ storage }),
 });
