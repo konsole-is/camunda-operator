@@ -4,12 +4,12 @@
 
 An orchestration cluster with a relational database as secondary storage connects to one logical database. This kind carries the name and the credentials of that database. The operator checks the references of the contract and reports the result on `Ready`. It creates nothing from it.
 
-The contract is in the namespace of the consumer. A `SecondaryStorageConfig` finds it by name in its own namespace. The host and the port are not in this contract. Consumers read them from the `DatabaseServerConfig` that `serverRef` names in the same namespace.
+The contract is in the namespace of the consumer. A `CamundaCluster` finds it by name in its own namespace, through `spec.storage.database`. The host and the port are not in this contract. Consumers read them from the `DatabaseServerConfig` that `serverRef` names in the same namespace.
 
 | Role | Who |
 | --- | --- |
 | Producers | [Database](database.md) (after it creates the logical database, named by its `databaseConfig` field), or you, by hand, for a database created outside the operator |
-| Consumers | [SecondaryStorageConfig](secondarystorageconfig.md) (through `rdbms.databaseConfigRef`), [CamundaCluster](camundacluster.md) (through its `storageRef` and that contract), [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the same chain, with `backupCredentialsSecretRef`) |
+| Consumers | [CamundaCluster](camundacluster.md) (through `spec.storage.database`), [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the storage of its cluster, with `backupCredentialsSecretRef`) |
 
 The smallest contract names the server, the database, and the application credentials:
 
@@ -28,14 +28,27 @@ spec:
     passwordKey: password
 ```
 
+A cluster uses it through `spec.storage.database`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  storage:
+    database: my-camunda-db
+  # ... the rest of your cluster
+```
+
 ```mermaid
 graph LR
     DB[Database] --> DBC[DatabaseConfig]
     DBC -.->|serverRef| DBSC[DatabaseServerConfig]
     DBC -.->|credentialsSecretRef, backupCredentialsSecretRef| SEC[Secret]
-    SSC["SecondaryStorageConfig (rdbms)"] -.->|rdbms.databaseConfigRef| DBC
-    CC[CamundaCluster] -.->|through storageRef| DBC
-    LBR[LogicalBackupRDBMS] -.->|through the cluster storageRef| DBC
+    CC[CamundaCluster] -.->|storage.database| DBC
+    LBR[LogicalBackupRDBMS] -.->|through the storage of the cluster| DBC
 ```
 
 ## Validation checks
@@ -101,8 +114,7 @@ spec:
 
 - [DatabaseServerConfig](databaseserverconfig.md): the server of this database, named by `serverRef`. It carries the engine, the host, and the port.
 - [Database](database.md): creates the logical database and its users, then creates this contract.
-- [SecondaryStorageConfig](secondarystorageconfig.md): a `rdbms` contract names this kind through `rdbms.databaseConfigRef`.
-- [CamundaCluster](camundacluster.md): connects to this database when its `storageRef` names a `rdbms` contract.
+- [CamundaCluster](camundacluster.md): connects to this database when its `spec.storage.database` names this contract.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): dumps this database with `backupCredentialsSecretRef`.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up a relational database for a cluster.
 - [Backup guide](../guides/backup.md): how to back up a relational cluster.

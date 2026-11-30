@@ -30,13 +30,14 @@ graph LR
 
 ## Built-in registrations
 
-The operator writes six built-in registrations:
+The operator writes seven built-in registrations:
 
 | Name | Section | Mode | Parameters | Claim-editable | Inputs | Outputs |
 | --- | --- | --- | --- | --- | --- | --- |
-| `elasticsearch` | `secondary-storage` | `Default` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `secondaryStorageConfig` |
-| `database-server` | `secondary-storage` | `Optional` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `instances`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `secondaryStorageConfig` |
-| `existing-secondary-storage` | `secondary-storage` | `Optional` | `name` (required): a `SecondaryStorageConfig` in the namespace of the claim | none | none | `secondaryStorageConfig` |
+| `elasticsearch` | `secondary-storage` | `Default` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `search` |
+| `database-server` | `secondary-storage` | `Optional` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `instances`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `database` |
+| `existing-search` | `secondary-storage` | `Optional` | `name` (required): a `SearchConfig` in the namespace of the claim | none | none | `storage`, with `search` |
+| `existing-database` | `secondary-storage` | `Optional` | `name` (required): a `DatabaseConfig` in the namespace of the claim | none | none | `storage`, with `database` |
 | `existing-object-storage` | `backup-storage` | `Optional` | `name` (required): an `ObjectStorageConfig` in the namespace of the claim | none | none | `objectStorageConfig` |
 | `management-database-server` | `management-database` | `Default` | `preset` (required), `version` (the PostgreSQL major version, default `17`), `databases` | none | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
 | `existing-database-configs` | `management-database` | `Optional` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names | none | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
@@ -49,9 +50,9 @@ Every input of a built-in registration is optional. Every built-in registration 
 
 On `elasticsearch`, the input `backup-storage/objectStorageConfig` or `cloud-identity/serviceAccountAnnotations` fixes the ServiceAccount of the Elasticsearch pods to `<claim>-es-es`, which the cloud identity trusts. It then replaces the ServiceAccount settings of the preset. Without both inputs, the preset decides the ServiceAccount.
 
-The operator serves the requests of all six built-in registrations. See [Built-in requests](pluginrequest.md#built-in-requests).
+The operator serves the requests of all seven built-in registrations. See [Built-in requests](pluginrequest.md#built-in-requests).
 
-The operator is the plugin controller of these six registrations. It sets their `Ready` condition to `True`, as in this status of `existing-object-storage`:
+The operator is the plugin controller of these seven registrations. It sets their `Ready` condition to `True`, as in this status of `existing-object-storage`:
 
 ```yaml
 status:

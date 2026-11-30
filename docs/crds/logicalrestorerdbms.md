@@ -25,8 +25,7 @@ spec:
 graph LR
     LRR[LogicalRestoreRDBMS] -.->|backupRef| LBR[LogicalBackupRDBMS]
     LRR -.->|targetClusterRef| CC[CamundaCluster]
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
-    SSC -.->|databaseConfigRef| DBC[DatabaseConfig]
+    CC -.->|storage.database| DBC[DatabaseConfig]
     DBC -.->|serverRef| DBS[DatabaseServerConfig]
     LBR -.->|"pinned bucket"| OSC[ObjectStorageConfig]
     LRR -->|pg_restore Job| PG["PostgreSQL (external)"]
@@ -87,7 +86,7 @@ The restore can set a version below the one the brokers run. Camunda does not su
 
 ## The backend
 
-The backend is the logical database that the `SecondaryStorageConfig` of the target resolves to. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `rdbms|<host>:<port>/<database>`.
+The backend is the logical database that the `DatabaseConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `rdbms|<host>:<port>/<database>`.
 
 From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. The hold is on the `DatabaseServerConfig` and the database name, so it stays when that `DatabaseServerConfig` moves to another host or port. A restore that you delete keeps the backend until its Jobs and their pods are gone. The pod of the `pg_restore` Job carries the label `camunda.io/storage-claim` of the database. So when the restore fails while that pod runs, the next cluster also waits for the pod.
 
@@ -181,7 +180,7 @@ The [API reference](api-reference.md#logicalrestorerdbms) lists every field of `
 - [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster): what every restore kind does to the cluster, and how to act on a failed restore.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup that this restore reads.
 - [CamundaCluster](camundacluster.md): referenced through `targetClusterRef`. The restore suspends it and sets its version. Its `spec.backup.dump` shapes the `pg_restore` Job.
-- [SecondaryStorageConfig](secondarystorageconfig.md): resolved through the `storageRef` of the target. It must be `type: rdbms`.
+- [DatabaseConfig](databaseconfig.md): named by `spec.storage.database` of the target. The target must name a `DatabaseConfig`.
 - [DatabaseConfig](databaseconfig.md): its `credentialsSecretRef` holds the application role that `pg_restore` connects as.
 - [DatabaseServerConfig](databaseserverconfig.md): the endpoint and the PostgreSQL major of the server.
 - [ObjectStorageConfig](objectstorageconfig.md): the bucket that the backup wrote its dump to.

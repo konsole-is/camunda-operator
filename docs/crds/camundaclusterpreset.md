@@ -105,7 +105,7 @@ The [API reference](api-reference.md#camundaclusterpreset) lists every field of 
 ## Validation rules
 
 - `spec.cluster` is required.
-- The instance-bound fields are rejected in `spec.cluster`: `platformConfigRef`, `presetRef`, `releaseRef`, `externalUrl`, `serviceAccount`, `connectors.serviceAccount.name`, `storageRef`, `backupStorageRef`, `documentStorageRef`, `monitoring`, `suspend`, and `pause`. An explicit zero value, for example `suspend: false` or an empty `presetRef`, counts as unset.
+- The instance-bound fields are rejected in `spec.cluster`: `platformConfigRef`, `presetRef`, `releaseRef`, `externalUrl`, `serviceAccount`, `connectors.serviceAccount.name`, `storage`, `backupStorageRef`, `documentStorageRef`, `monitoring`, `suspend`, and `pause`. An explicit zero value, for example `suspend: false` or an empty `presetRef`, counts as unset.
 - `version` and `connectors.version` are rejected in `spec.cluster`. They belong to a [CamundaRelease](camundarelease.md) or to the cluster.
 - The fields of `spec.cluster` obey the same schema rules as on a `CamundaCluster`. `whenDeleted` is `Delete` or `Retain`, and the backup durations are ISO 8601 days and time. `auth.clientId` requires `auth.clientSecretRef`.
 - The transition rules of a `CamundaCluster` do not bind a preset: a preset can lower `zeebe.storageSize`. A referencing cluster keeps its applied volumes.

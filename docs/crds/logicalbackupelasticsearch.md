@@ -9,7 +9,7 @@ One resource is one backup. The spec is immutable, and the backup runs once. To 
 Before you create a backup, make sure that:
 
 - The `CamundaCluster` has `spec.backupStorageRef`, is not suspended, and publishes `status.management`.
-- The `SecondaryStorageConfig` of the cluster carries `elasticsearch.snapshotRepository`. An `ElasticsearchCluster` with `spec.snapshotStorageRef` publishes it. The cluster then shows the name in `status.management.backupRepository`.
+- The `SearchConfig` that `spec.storage.search` of the cluster names carries `snapshotRepository`. An `ElasticsearchCluster` with `spec.snapshotStorageRef` publishes it. The cluster then shows the name in `status.management.backupRepository`.
 - The backup lives in the namespace of the cluster.
 
 The backup writes the snapshots of the web-application indices and of the exported Zeebe record indices to the snapshot repository. It writes the Zeebe partition backup to the bucket of `spec.backupStorageRef` of the cluster. The operator creates no Kubernetes resources from this kind.
@@ -30,9 +30,9 @@ spec:
 ```mermaid
 graph LR
     LB[LogicalBackupElasticsearch] -.->|clusterRef| CC[CamundaCluster]
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
+    CC -.->|storage.search| SC[SearchConfig]
     CC -.->|backupStorageRef| OSC[ObjectStorageConfig]
-    SSC -.->|snapshotRepository| ES["Elasticsearch (external)"]
+    SC -.->|snapshotRepository| ES["Elasticsearch (external)"]
     LB -->|snapshots| ES
     LB -->|partition backup| BUCKET["Bucket (external)"]
     OSC -.-> BUCKET
@@ -52,7 +52,7 @@ If the management API or Elasticsearch is unreachable during a step, the backup 
 
 ## Changes
 
-A backup on a cluster that is still rolling out waits in `Pending` with reason `Progressing` before it starts. It also waits while Zeebe runs another Elasticsearch endpoint or snapshot repository than the `SecondaryStorageConfig` of the cluster declares. The same applies to another bucket than the `ObjectStorageConfig` declares, and to another Camunda version than `status.management.version` of the cluster. The backup starts when Zeebe runs what the contracts and the cluster declare.
+A backup on a cluster that is still rolling out waits in `Pending` with reason `Progressing` before it starts. It also waits while Zeebe runs another Elasticsearch endpoint or snapshot repository than the `SearchConfig` of the cluster declares. The same applies to another bucket than the `ObjectStorageConfig` declares, and to another Camunda version than `status.management.version` of the cluster. The backup starts when Zeebe runs what the contracts and the cluster declare.
 
 Do not change the storage or the backup bucket of the cluster before the backup of the Zeebe partitions completes. The backup fails, and the message names the recorded and the current value. After that part completes, a change of the storage or the bucket does not affect the backup.
 
@@ -77,7 +77,7 @@ When you delete the backup, the operator deletes the snapshots and the partition
 | `Ready` | `ClusterSuspended` | The cluster is suspended: by `spec.suspend`, by a restore, or by the operator to keep two clusters off one backend. The backup waits. | Read the `Ready` condition of the cluster for the cause. |
 | `Ready` | `BackupInProgress` | Another backup or a restore holds the cluster, or a claim Lease that no backup or restore holds. This one waits. The message names the holder or the claim Lease. | Wait. If the message says that the cluster is still paused, delete or repair the named backup. If the message names a claim Lease to delete, delete it. |
 | `Ready` | `StorageTypeMismatch` | The cluster does not store its data in Elasticsearch. | Use `LogicalBackupRDBMS` for a relational cluster. |
-| `Ready` | `InvalidReference` | The cluster, its `SecondaryStorageConfig`, or its `ObjectStorageConfig` does not exist, or the cluster publishes no snapshot repository. | Read the message. Create the resource, or set `snapshotStorageRef` on the `ElasticsearchCluster`. |
+| `Ready` | `InvalidReference` | The cluster, its `SearchConfig`, or its `ObjectStorageConfig` does not exist, or the cluster publishes no snapshot repository. | Read the message. Create the resource, or set `snapshotStorageRef` on the `ElasticsearchCluster`. |
 | `Ready` | `MissingSecret` | A credentials Secret does not exist: the one that `status.management` of the cluster names, or the Elasticsearch credentials. | Create the Secret that the message names. |
 | `Ready` | `ConnectionFailed` | The management API or Elasticsearch is unreachable. The step is retried. | Make sure that the endpoint answers. After 10 minutes the step fails. |
 
@@ -126,7 +126,7 @@ After the backup completes, `kubectl get lbes -n my-cluster-ns` shows the phase 
 
 - [CamundaCluster](camundacluster.md): the cluster that the backup references. Its `backupStorageRef` names the bucket.
 - [ElasticsearchCluster](elasticsearchcluster.md): registers the snapshot repository when `spec.snapshotStorageRef` is set.
-- [SecondaryStorageConfig](secondarystorageconfig.md): carries the Elasticsearch endpoint and `snapshotRepository`.
+- [SearchConfig](searchconfig.md): carries the Elasticsearch endpoint and `snapshotRepository`.
 - [ObjectStorageConfig](objectstorageconfig.md): the bucket that holds the snapshots and the partition backup.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup kind for a relational cluster.
 - [BackupSchedule](backupschedule.md): creates backups of this kind on a cron schedule.

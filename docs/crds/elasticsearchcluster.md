@@ -4,12 +4,12 @@
 
 The operator does not run Elasticsearch itself. It creates an ECK `Elasticsearch` resource named `<name>`, and the ECK operator runs the nodes. Install ECK before you start the operator. The operator looks for the ECK CRDs only when it starts, so if you install ECK later, restart the operator.
 
-Use this kind when you want the operator to own the Elasticsearch cluster, its credentials, and its snapshot repository. If you want PostgreSQL as secondary storage, use [Database](database.md) instead. An `ElasticsearchCluster` never references a `CamundaCluster`. The two meet only through the `SecondaryStorageConfig` that `spec.secondaryStorageConfig` names. The operator creates that [contract](index.md#contracts) in the same namespace, and it carries:
+Use this kind when you want the operator to own the Elasticsearch cluster, its credentials, and its snapshot repository. If you want PostgreSQL as secondary storage, use [Database](database.md) instead. An `ElasticsearchCluster` never references a `CamundaCluster`. The two meet only through the [SearchConfig](searchconfig.md) that `spec.searchConfig` names. The operator creates that [contract](index.md#contracts) in the same namespace, and it carries:
 
 - The HTTPS endpoint `https://<name>-es-http.<namespace>.svc:9200`.
 - The user `camunda`, in the Secret `<name>-es-user` (keys `username` and `password`).
 - The CA of the self-signed certificate, in the Secret `<name>-es-http-certs-public` (key `ca.crt`).
-- The node count, as `nodeCount`. Consumers take their default index replica count from it, so a one-node cluster stays green. [Node count](secondarystorageconfig.md#node-count) has the rule.
+- The node count, as `nodeCount`. Consumers take their default index replica count from it, so a one-node cluster stays green. [Node count](searchconfig.md#node-count) has the rule.
 - `snapshotRepository`, once a repository is registered.
 
 The Elasticsearch pods and their data volumes carry the labels `camunda.io/elasticsearch-cluster: <name>` and `camunda.io/component: elasticsearch`.
@@ -25,7 +25,21 @@ metadata:
 spec:
   presetRef: "standard"
   releaseRef: "camunda-8-9-4"
-  secondaryStorageConfig: "my-storage-config"
+  searchConfig: "my-storage-config"
+```
+
+A `CamundaCluster` then names the contract in `spec.storage.search`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  storage:
+    search: "my-storage-config"
+  # ... the rest of your cluster
 ```
 
 ```mermaid
@@ -35,8 +49,8 @@ graph LR
     ESC -.->|snapshotStorageRef| OSC[ObjectStorageConfig]
     ESC -->|creates| ECK["Elasticsearch (ECK operator, external)"]
     ESC -->|creates| SEC["Secret <name>-es-user"]
-    ESC -->|creates| SSC[SecondaryStorageConfig]
-    CC[CamundaCluster] -.->|storageRef| SSC
+    ESC -->|creates| SC[SearchConfig]
+    CC[CamundaCluster] -.->|storage.search| SC
 ```
 
 ## Preset and release
@@ -93,7 +107,7 @@ On an `S3` bucket with workload identity, Elasticsearch authenticates through IR
 
 The Elastic S3 repository docs mark EKS Pod Identity as planned for self-managed Elasticsearch. So a snapshot repository cannot use EKS Pod Identity yet. For the bucket of an `ElasticsearchCluster`, use IRSA or static credentials.
 
-`SnapshotRepositoryReady` reports the registration. After it succeeds, `status.snapshotRepository` and the `snapshotRepository` field of the `SecondaryStorageConfig` carry the name. Until then, both are empty, and the `CamundaCluster` cannot take backups.
+`SnapshotRepositoryReady` reports the registration. After it succeeds, `status.snapshotRepository` and the `snapshotRepository` field of the `SearchConfig` carry the name. Until then, both are empty, and the `CamundaCluster` cannot take backups.
 
 For an `AzureBlob` bucket, the endpoint must have the form `https://<account>.blob.<suffix>`, without a port or a path. Otherwise `Ready` reports `InvalidReference`.
 
@@ -166,7 +180,7 @@ With `spec.suspend: true`, the operator deletes the ECK resource and keeps the d
 
 ## Deletion
 
-Deletion removes everything the operator created: the ECK resource, the Secrets, the `SecondaryStorageConfig`, the exporter, and the ServiceAccount. A ServiceAccount with `create: false` stays, also when the operator created it before the switch. The data volumes obey `spec.persistentVolumeClaimRetentionPolicy.whenDeleted`. With `Delete`, ECK removes them with the cluster. With `Retain`, the volumes stay and a later cluster with the same name reattaches them.
+Deletion removes everything the operator created: the ECK resource, the Secrets, the `SearchConfig`, the exporter, and the ServiceAccount. A ServiceAccount with `create: false` stays, also when the operator created it before the switch. The data volumes obey `spec.persistentVolumeClaimRetentionPolicy.whenDeleted`. With `Delete`, ECK removes them with the cluster. With `Retain`, the volumes stay and a later cluster with the same name reattaches them.
 
 ## Status
 
@@ -174,7 +188,7 @@ Deletion removes everything the operator created: the ECK resource, the Secrets,
 
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
-| `Ready` | `ECKNotInstalled` | The ECK CRDs were not installed when the operator started. The operator does not create the ECK resource, the Secrets, or the `SecondaryStorageConfig`. | Install ECK, then restart the operator. |
+| `Ready` | `ECKNotInstalled` | The ECK CRDs were not installed when the operator started. The operator does not create the ECK resource, the Secrets, or the `SearchConfig`. | Install ECK, then restart the operator. |
 | `Ready` | `InvalidReference` | `spec.presetRef`, `spec.releaseRef`, or `spec.snapshotStorageRef` names a resource that does not exist, or the merged spec lacks `version`, `replicas`, or `storageSize`. Or the version is below the floor, the bucket has settings that Elasticsearch cannot use, or a ServiceAccount with `create: false` does not exist. | Read the message. Create the missing resource, or fix the field it names. |
 | `Ready` | `MissingSecret` | A Secret or a key does not exist. The message names it. It is a Secret that the bucket of `spec.snapshotStorageRef` names, or a Secret that ECK creates with the cluster: `<name>-es-elastic-user` or `<name>-es-http-certs-public`. | For a Secret of the bucket, create it with the keys that the `ObjectStorageConfig` names. For a Secret of ECK, wait. ECK creates it when the cluster starts. |
 | `Ready` | `Suspended` | `Ready` is `True`. The cluster is suspended by `spec.suspend: true`. The data volumes stay. | Nothing. To serve again, set `spec.suspend: false`. To wait for a serving cluster, require `Ready=True` and a reason other than `Suspended`. |
@@ -217,12 +231,12 @@ The [API reference](api-reference.md#elasticsearchcluster) lists every field of 
 
 ## Validation rules
 
-- `spec.secondaryStorageConfig` is required.
+- `spec.searchConfig` is required.
 - `spec.storageSize` cannot shrink. The API server rejects a value that is lower than the previous inline value.
 - `spec.version` must have three segments (`9.2.4`, not `9.2`). The operator then requires Elasticsearch 8.19+ or 9.2+ on the merged spec.
 - `spec.replicas` must be at least 1.
 - `version`, `replicas`, and `storageSize` must be present after the merge. Set them inline, or take `replicas` and `storageSize` from a preset and `version` from a release. The operator enforces this rule, not the API server.
-- `spec.secondaryStorageConfig`, `spec.snapshotStorageRef`, and `spec.serviceAccount.name` must be valid resource names.
+- `spec.searchConfig`, `spec.snapshotStorageRef`, and `spec.serviceAccount.name` must be valid resource names.
 - `spec.persistentVolumeClaimRetentionPolicy.whenDeleted` must be `Retain` or `Delete`.
 
 ## A production-shaped example
@@ -250,7 +264,7 @@ spec:
         operator: Equal
         value: elasticsearch
         effect: NoSchedule
-  secondaryStorageConfig: "my-storage-config"
+  searchConfig: "my-storage-config"
   monitoring:
     serviceMonitor:
       enabled: true
@@ -265,8 +279,8 @@ spec:
 - [ElasticsearchClusterPreset](elasticsearchclusterpreset.md): the baseline that `spec.presetRef` names.
 - [CamundaRelease](camundarelease.md): the version that `spec.releaseRef` names.
 - [ObjectStorageConfig](objectstorageconfig.md): the snapshot bucket that `spec.snapshotStorageRef` names.
-- [SecondaryStorageConfig](secondarystorageconfig.md): the contract that this kind creates under `spec.secondaryStorageConfig`.
-- [CamundaCluster](camundacluster.md): references the `SecondaryStorageConfig` through `storageRef`. It must reference the same `ObjectStorageConfig` through `backupStorageRef`.
+- [SearchConfig](searchconfig.md): the contract that this kind creates under `spec.searchConfig`.
+- [CamundaCluster](camundacluster.md): names the `SearchConfig` in `spec.storage.search`. It must reference the same `ObjectStorageConfig` through `backupStorageRef`.
 - [Database](database.md): the other secondary storage kind. An orchestration cluster uses one or the other.
 - [Secondary storage guide](../guides/secondary-storage.md): how to choose and connect secondary storage.
 - [Backup guide](../guides/backup.md): how the snapshot repository takes part in backups.

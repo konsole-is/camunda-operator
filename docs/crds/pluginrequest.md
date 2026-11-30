@@ -122,14 +122,15 @@ Set `spec.deletionPolicy: Delete` on the claim, or install a version of the plug
 
 ## Built-in requests
 
-The operator serves the requests of six [built-in registrations](pluginregistration.md#built-in-registrations):
+The operator serves the requests of seven [built-in registrations](pluginregistration.md#built-in-registrations):
 
 | Registration | Parameters | Inputs | Outputs |
 | --- | --- | --- | --- |
-| `elasticsearch` | `preset` (required), `releaseRef` (required), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `secondaryStorageConfig` |
-| `database-server` | `preset` (required), `releaseRef` (required), `overrides`: `instances`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `secondaryStorageConfig` |
+| `elasticsearch` | `preset` (required), `releaseRef` (required), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `search` |
+| `database-server` | `preset` (required), `releaseRef` (required), `overrides`: `instances`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `database` |
 | `existing-object-storage` | `name` (required): an `ObjectStorageConfig` | none | `objectStorageConfig` |
-| `existing-secondary-storage` | `name` (required): a `SecondaryStorageConfig` | none | `secondaryStorageConfig` |
+| `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
+| `existing-database` | `name` (required): a `DatabaseConfig` | none | `storage`, with `database` |
 | `existing-database-configs` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each name that you set for a listed component |
 | `management-database-server` | `preset` (required), `version`, `databases` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
 
@@ -255,7 +256,7 @@ spec:
   # ... the rest of your request
 ```
 
-The operator creates the [ElasticsearchCluster](elasticsearchcluster.md) `<claim>-es`, here `orders-es`, in the namespace of the request. It starts from the `ElasticsearchClusterPreset` that `preset` names and takes its Elasticsearch version from the release. Each field in `overrides` replaces the value of the preset for that field. The cluster publishes the `SecondaryStorageConfig` `<claim>-es`, and the output `secondaryStorageConfig` names it. The cluster has the [labels of a built-in request](#built-in-requests).
+The operator creates the [ElasticsearchCluster](elasticsearchcluster.md) `<claim>-es`, here `orders-es`, in the namespace of the request. It starts from the `ElasticsearchClusterPreset` that `preset` names and takes its Elasticsearch version from the release. Each field in `overrides` replaces the value of the preset for that field. The cluster publishes the `SearchConfig` `<claim>-es`, and the output `storage` names it as `{"search":"<claim>-es"}`. The cluster has the [labels of a built-in request](#built-in-requests).
 
 The inputs come from other sections of the claim. Each input is optional:
 
@@ -265,7 +266,7 @@ The inputs come from other sections of the claim. Each input is optional:
 
 With `objectStorageConfig` or `serviceAccountAnnotations`, the ServiceAccount of the pods is always `<claim>-es-es`, and the operator creates it. This replaces the ServiceAccount settings of the preset. Without both inputs, the preset decides the ServiceAccount. If `serviceAccountAnnotations` is not a JSON object of strings, `Ready` is `False` with reason `InvalidParameters`. An override that does not fit the field of the `ElasticsearchCluster`, or a field that the override does not know, gives the same reason.
 
-`OutputsReady` turns `True` when the `SecondaryStorageConfig` exists. `Ready` follows the `Ready` condition of the `ElasticsearchCluster`. `status.resources` lists the cluster, and `status.podSelector` selects its pods:
+`OutputsReady` turns `True` when the `SearchConfig` exists. `Ready` follows the `Ready` condition of the `ElasticsearchCluster`. `status.resources` lists the cluster, and `status.podSelector` selects its pods:
 
 ```yaml
 status:
@@ -281,7 +282,7 @@ status:
       message: "backing: Component is healthy."
       observedGeneration: 1
   outputs:
-    secondaryStorageConfig: orders-es
+    storage: '{"search":"orders-es"}'
   summary:
     - label: Elasticsearch
       value: Ready, 5 nodes
@@ -354,9 +355,9 @@ The operator applies two objects in the namespace of the request:
 | Object | Name | What it publishes |
 | --- | --- | --- |
 | [`DatabaseServer`](databaseserver.md) | `<claim>-pg`, here `orders-pg` | The `DatabaseServerConfig` `<claim>-pg` |
-| [`Database`](database.md) | `<claim>`, here `orders`, with the logical database `camunda` | The `DatabaseConfig` `<claim>` and the `SecondaryStorageConfig` `<claim>-pg` of type `rdbms` |
+| [`Database`](database.md) | `<claim>`, here `orders`, with the logical database `camunda` | The `DatabaseConfig` `<claim>` |
 
-The server starts from the `DatabaseServerPreset` that `preset` names, and takes its PostgreSQL major version from the release. Each field in `overrides` replaces the value of the preset for that field. The output `secondaryStorageConfig` names the `SecondaryStorageConfig` `<claim>-pg`. Both objects have the [labels of a built-in request](#built-in-requests).
+The server starts from the `DatabaseServerPreset` that `preset` names, and takes its PostgreSQL major version from the release. Each field in `overrides` replaces the value of the preset for that field. The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
 
 The inputs come from other sections of the claim. Each input is optional:
 
@@ -366,7 +367,7 @@ The inputs come from other sections of the claim. Each input is optional:
 
 If `serviceAccountAnnotations` is not a JSON object of strings, `Ready` is `False` with reason `InvalidParameters`. An override that does not fit the field of the `DatabaseServer`, or a field that the override does not know, gives the same reason.
 
-`OutputsReady` turns `True` when the `SecondaryStorageConfig` exists. `Ready` follows the `Ready` conditions of the `DatabaseServer` and the `Database`. `status.resources` lists both objects, and `status.podSelector` selects the pods of the server:
+`OutputsReady` turns `True` when the `DatabaseConfig` exists. `Ready` follows the `Ready` conditions of the `DatabaseServer` and the `Database`. `status.resources` lists both objects, and `status.podSelector` selects the pods of the server:
 
 ```yaml
 status:
@@ -382,7 +383,7 @@ status:
       message: "backing: Component is healthy."
       observedGeneration: 1
   outputs:
-    secondaryStorageConfig: orders-pg
+    storage: '{"database":"orders"}'
   summary:
     - label: DatabaseServer
       value: orders-pg, PostgreSQL 17, Ready

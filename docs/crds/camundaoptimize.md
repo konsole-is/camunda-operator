@@ -6,7 +6,7 @@ Optimize reads the Zeebe records that the cluster exports to Elasticsearch, and 
 
 Before you create one, make sure that these exist:
 
-- A [CamundaCluster](camundacluster.md) in the same namespace, on a [SecondaryStorageConfig](secondarystorageconfig.md) of type `elasticsearch`. Optimize does not read an RDBMS secondary storage.
+- A [CamundaCluster](camundacluster.md) in the same namespace, whose `spec.storage.search` names a [SearchConfig](searchconfig.md). Optimize does not read an RDBMS secondary storage.
 - A [ManagementAuthConfig](managementauthconfig.md). A [CamundaManagementCluster](camundamanagementcluster.md) writes one for you.
 - The version of the cluster, for `spec.version`.
 - If your own Elasticsearch uses a certificate from a private authority, the CA Secret on the storage contract. A [contract](index.md#contracts) is a resource that publishes the address and the credentials of a service for other resources to reference. See [Secondary storage over TLS](camundacluster.md#secondary-storage-over-tls). Without it, the exporter writes no records for Optimize.
@@ -31,7 +31,7 @@ graph LR
     OPT[CamundaOptimize] -.->|clusterRef| CC[CamundaCluster]
     OPT -.->|managementAuthRef| MAC[ManagementAuthConfig]
     OPT -.->|"turns the exporter on"| CC
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
+    CC -.->|storage.search| SC[SearchConfig]
     OPT -->|creates| WA["my-cluster-optimize-webapp"]
     OPT -->|creates| IMP["my-cluster-optimize-importer"]
     IMP -.->|"reads zeebe-record indices"| ES["Elasticsearch"]
@@ -109,7 +109,7 @@ spec:
   # ... the rest of your Optimize
 ```
 
-When you do not set it, the [node count](secondarystorageconfig.md#node-count) of the storage contract gives the count. One node gives 0 replicas, and two or more nodes give 1 replica. Without a node count, Optimize and the exporter keep their own defaults. This count is separate from [`indexReplicas`](camundacluster.md#index-replicas) of the cluster.
+When you do not set it, the [node count](searchconfig.md#node-count) of the storage contract gives the count. One node gives 0 replicas, and two or more nodes give 1 replica. Without a node count, Optimize and the exporter keep their own defaults. This count is separate from [`indexReplicas`](camundacluster.md#index-replicas) of the cluster.
 
 A count that the nodes cannot place is kept. The indices then stay at yellow health, and the `CamundaOptimize` records a Warning event `IndexReplicasExceedNodes`:
 
@@ -216,7 +216,7 @@ status:
     - type: Ready
       status: "False"
       reason: InvalidReference
-      message: SecondaryStorageConfig "my-cluster-ns/my-storage-config" not found
+      message: SearchConfig my-cluster-ns/my-storage-config does not exist
     - type: ImporterReady
       status: "True"
       reason: Healthy
@@ -283,7 +283,7 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 | `Ready` | `ClusterAlreadyAttached` | Another `CamundaOptimize` holds the cluster. The message names it. | Delete one of the two. |
 | `Ready` | `WaitingForHandover` | This resource now holds the cluster, and the importer Deployment of the previous one still exists. The message names it. The pods of that importer are a separate wait, under `Suspended`. | Wait. It clears on its own. |
 | `Ready` | `InvalidReference` | A referenced resource does not exist: the cluster, the `ManagementAuthConfig`, or a resource that the cluster references. It also reports a cluster whose effective spec is invalid, such as a version below `8.9.0`. | Read the message. Create the missing resource, or correct the field it names. |
-| `Ready` | `StorageTypeMismatch` | The secondary storage of the cluster is of type `rdbms`. | Attach Optimize to a cluster on Elasticsearch. |
+| `Ready` | `StorageTypeMismatch` | The cluster names a `DatabaseConfig` in `spec.storage.database`, not a `SearchConfig`. | Attach Optimize to a cluster on Elasticsearch. |
 | `Ready` | `VersionMismatch` | The minor of `spec.version` differs from the minor of the cluster. | Set `spec.version` to the version of the cluster. |
 | `Ready` | `MissingSecret` | A referenced Secret does not exist or lacks a key. | Create the Secret with the named key. |
 | `Ready` | `ExporterConflict` | The cluster already carries an exporter entry with the other kind of value. | Remove the named entries from the cluster. |
@@ -405,7 +405,7 @@ spec:
 
 - [CamundaCluster](camundacluster.md): referenced through `clusterRef`. The operator adds the exporter entries to `spec.zeebe.extraEnv` of that cluster.
 - [ManagementAuthConfig](managementauthconfig.md): referenced through `managementAuthRef`.
-- [SecondaryStorageConfig](secondarystorageconfig.md): the storage contract of the cluster. It carries the Elasticsearch endpoint and credentials.
+- [SearchConfig](searchconfig.md): the storage contract of the cluster. It carries the Elasticsearch endpoint and credentials.
 - [CamundaManagementCluster](camundamanagementcluster.md): writes the `ManagementAuthConfig` and registers the login callbacks in the Keycloak modes.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): backs up the cluster, with the `zeebe-record` indices. It does not back up the Optimize analytics indices.
 - [ElasticsearchCluster](elasticsearchcluster.md): an Elasticsearch that the operator runs for the storage contract.

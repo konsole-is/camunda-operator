@@ -25,8 +25,7 @@ spec:
 ```mermaid
 graph LR
     PITR[PointInTimeRestore] -.->|clusterRef| CC[CamundaCluster]
-    CC -.->|storageRef| SSC[SecondaryStorageConfig]
-    SSC -.->|databaseConfigRef| DBC[DatabaseConfig]
+    CC -.->|storage.database| DBC[DatabaseConfig]
     DBC -.->|serverRef| DBS["DatabaseServerConfig (pitr)"]
     EXT["You, or the producer of the contract"] -->|rolls the server back| PG["PostgreSQL (external)"]
     PITR -->|reads exporter positions| PG
@@ -114,7 +113,7 @@ Each rule below holds the restore in `Pending` until it holds. Correct the cause
 
 | Rule | Reason while it does not hold |
 | --- | --- |
-| The cluster, its `SecondaryStorageConfig` of `type: rdbms`, its `DatabaseConfig`, and its `DatabaseServerConfig` exist, in the namespace of the restore. | `InvalidReference` |
+| The cluster, the `DatabaseConfig` that its `spec.storage.database` names, and its `DatabaseServerConfig` exist, in the namespace of the restore. | `InvalidReference` |
 | The cluster names a `spec.backupStorageRef`. Without it, Zeebe takes no primary-storage backup. | `InvalidReference` |
 | The `DatabaseServerConfig` publishes `status.systemIdentifier` for its current spec. | `InvalidReference` |
 | The `DatabaseServerConfig` declares `spec.pitr.enabled: true`, and `spec.timestamp` lies within its retention period and not in the future. | `PitrUnavailable` |
@@ -219,8 +218,7 @@ spec:
 - [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster): what every restore kind does to the cluster, and how to act on a failed restore.
 - [LogicalRestoreRDBMS](logicalrestorerdbms.md) and [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md): restore a cluster from one of its own backups.
 - [CamundaCluster](camundacluster.md): referenced through `clusterRef`. Its `spec.backup.primaryStorage` sets the window of the continuous backups.
-- [SecondaryStorageConfig](secondarystorageconfig.md): resolved through the `storageRef` of the cluster. It must be `type: rdbms`.
-- [DatabaseConfig](databaseconfig.md): its `credentialsSecretRef` holds the credentials that read the exporter positions.
+- [DatabaseConfig](databaseconfig.md): named by `spec.storage.database` of the cluster. Its `credentialsSecretRef` holds the credentials that read the exporter positions.
 - [DatabaseServerConfig](databaseserverconfig.md): declares `pitr`, the retention period, and who rolls the server back. This operator never uses its admin credentials.
 - [DatabaseServer](databaseserver.md): a server that rolls itself back on request.
 - [ObjectStorageConfig](objectstorageconfig.md): resolved through the `backupStorageRef` of the cluster. It holds the continuous primary-storage backups.
