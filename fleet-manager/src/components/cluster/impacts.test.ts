@@ -139,6 +139,17 @@ function input(
           selection: "One",
         },
       } as unknown as Resource<"PluginSection">,
+      {
+        apiVersion: "plugins.camunda.io/v1alpha1",
+        kind: "PluginSection",
+        metadata: { name: "storage" },
+        spec: {
+          label: "Storage",
+          slot: "secondaryStorage",
+          appliesTo: ["CamundaClusterClaim"],
+          selection: "One",
+        },
+      } as unknown as Resource<"PluginSection">,
     ],
   };
 }
@@ -543,9 +554,25 @@ describe("clusterImpacts", () => {
         storage?: StorageObject;
       } = {},
     ) => {
+      // With over.storage, the claim selects the storage section, and its
+      // slot gave the live cluster spec.storage that names over.storage.
+      const named = over.storage && {
+        storage: {
+          [over.storage.kind === "SearchConfig" ? "search" : "database"]:
+            over.storage.metadata?.name,
+        },
+      };
+      const c = structuredClone(over.claim ?? claim(running));
+      if (named) {
+        const spec = c.spec as { plugins?: unknown[] };
+        spec.plugins = [
+          ...(spec.plugins ?? []),
+          { section: "storage", registration: "storage" },
+        ];
+      }
       const i = input(change, {
-        claim: over.claim ?? claim(running),
-        live: live({ ...running, ...over.live }),
+        claim: c,
+        live: live({ ...running, ...named, ...over.live }),
       });
       i.platform = over.platform;
       i.storage = over.storage;
