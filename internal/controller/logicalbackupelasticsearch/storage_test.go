@@ -60,8 +60,8 @@ func storageWorld(
 		Status: v1.LogicalBackupElasticsearchStatus{
 			Repository: "orders-backups",
 			Storage: &v1.PinnedStorage{
-				SecondaryStorageConfig: "orders-search",
-				Endpoint:               "https://orders-es-http.apps.svc:9200",
+				SearchConfig: "orders-search",
+				Endpoint:     "https://orders-es-http.apps.svc:9200",
 			},
 		},
 	}

@@ -442,9 +442,9 @@ func createBackup(
 		HistorySnapshots: elasticsearchSnapshots,
 		StorageSizes:     v1.LogicalBackupStorageSizes{Zeebe: &size},
 		Storage: &v1.PinnedStorage{
-			SecondaryStorageConfig: w.storage.Name,
-			BucketRef:              w.bucket.Name,
-			BucketLocation:         w.bucket.Location(),
+			SearchConfig:   w.storage.Name,
+			BucketRef:      w.bucket.Name,
+			BucketLocation: w.bucket.Location(),
 		},
 	}
 	for _, m := range mutate {

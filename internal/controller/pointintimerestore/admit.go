@@ -441,8 +441,7 @@ func chainsAgree(pinned, current *v1.PointInTimeRestoreStorage, pin chainPin) bo
 // PostgreSQL instance reads the same in every other field.
 func describeChain(chain *v1.PointInTimeRestoreStorage) string {
 	return fmt.Sprintf(
-		"%s of DatabaseConfig %s on %s at %s, system identifier %s",
-		chain.SecondaryStorageConfig,
+		"DatabaseConfig %s on %s at %s, system identifier %s",
 		chain.DatabaseConfig,
 		chain.DatabaseName,
 		chain.Endpoint,
@@ -682,15 +681,13 @@ func pinnedChain(storage *clusterstorage.Storage) *v1.PointInTimeRestoreStorage 
 	server := storage.Read.DatabaseServerConfig
 
 	return &v1.PointInTimeRestoreStorage{
-		SecondaryStorageConfig:    storage.Object.GetName(),
-		SecondaryStorageConfigUID: storage.Object.GetUID(),
-		DatabaseConfig:            dbConfig.Name,
-		DatabaseConfigUID:         dbConfig.UID,
-		DatabaseServerConfig:      server.Name,
-		DatabaseServerConfigUID:   server.UID,
-		DatabaseName:              dbConfig.Spec.DatabaseName,
-		Endpoint:                  fmt.Sprintf("%s:%d", server.Spec.Host, server.Spec.Port),
-		SystemIdentifier:          server.Status.SystemIdentifier,
+		DatabaseConfig:          dbConfig.Name,
+		DatabaseConfigUID:       dbConfig.UID,
+		DatabaseServerConfig:    server.Name,
+		DatabaseServerConfigUID: server.UID,
+		DatabaseName:            dbConfig.Spec.DatabaseName,
+		Endpoint:                fmt.Sprintf("%s:%d", server.Spec.Host, server.Spec.Port),
+		SystemIdentifier:        server.Status.SystemIdentifier,
 	}
 }
 

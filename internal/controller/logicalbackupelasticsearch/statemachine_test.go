@@ -574,7 +574,7 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 	t.Parallel()
 
 	backup := &v1.LogicalBackupElasticsearch{}
-	backup.Status.Storage = &v1.PinnedStorage{SecondaryStorageConfig: "storage", Endpoint: "https://es:9200"}
+	backup.Status.Storage = &v1.PinnedStorage{SearchConfig: "storage", Endpoint: "https://es:9200"}
 	storage := &clusterstorage.Storage{
 		Ref: clusterstorage.Ref{
 			Kind: clusterstorage.KindSearch,

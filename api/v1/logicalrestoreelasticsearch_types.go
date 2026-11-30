@@ -55,7 +55,7 @@ type LogicalRestoreElasticsearchStatus struct {
 	// The restore waits while its target does not hold the backend.
 	// +optional
 	Backend string `json:"backend,omitempty"`
-	// Contract is the SecondaryStorageConfig that held the endpoint of
+	// Contract is the SearchConfig that held the endpoint of
 	// Backend when the restore started. When the endpoint of that contract
 	// moves, the restore still holds this contract.
 	// +optional

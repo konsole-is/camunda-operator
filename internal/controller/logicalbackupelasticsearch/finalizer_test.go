@@ -135,8 +135,8 @@ func pinnedFinalizerWorld(
 		Spec:       v1.LogicalBackupElasticsearchSpec{ClusterRef: v1.ClusterRef{Name: "orders"}},
 		Status: v1.LogicalBackupElasticsearchStatus{
 			Storage: &v1.PinnedStorage{
-				SecondaryStorageConfig: "orders-search",
-				Endpoint:               "https://orders-es-http.apps.svc:9200",
+				SearchConfig: "orders-search",
+				Endpoint:     "https://orders-es-http.apps.svc:9200",
 			},
 		},
 	}

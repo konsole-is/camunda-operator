@@ -654,10 +654,10 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		Expect(final.Status.Version).To(Equal("8.9.9"))
 		Expect(final.Status.Repository).To(Equal(r.repository))
 		Expect(final.Status.Storage).To(Equal(&v1.PinnedStorage{
-			SecondaryStorageConfig: "storage",
-			Endpoint:               r.search.URL(),
-			BucketRef:              r.cluster.Spec.BackupStorageRef,
-			BucketLocation:         "s3://backups/ (region eu-west-1)",
+			SearchConfig:   "storage",
+			Endpoint:       r.search.URL(),
+			BucketRef:      r.cluster.Spec.BackupStorageRef,
+			BucketLocation: "s3://backups/ (region eu-west-1)",
 		}))
 		Expect(final.Status.CompletionTime).NotTo(BeNil())
 		Expect(final.Status.HistorySnapshots).NotTo(BeEmpty())

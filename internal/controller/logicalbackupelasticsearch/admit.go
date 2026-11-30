@@ -334,10 +334,10 @@ func (r *Reconciler) start(
 	// The endpoint is pinned in the form the client reaches: esadmin.New
 	// trims trailing slashes, so a slash never reads as a retarget.
 	backup.Status.Storage = &v1.PinnedStorage{
-		SecondaryStorageConfig: storage.Key.Name,
-		Endpoint:               strings.TrimRight(storage.Search.Endpoint, "/"),
-		BucketRef:              res.Bucket.Name,
-		BucketLocation:         res.Bucket.Location(),
+		SearchConfig:   storage.Key.Name,
+		Endpoint:       strings.TrimRight(storage.Search.Endpoint, "/"),
+		BucketRef:      res.Bucket.Name,
+		BucketLocation: res.Bucket.Location(),
 	}
 	backup.Status.WorkloadConfigHash = workloadConfigHash
 	backup.Status.Phase = v1.LogicalBackupRunning

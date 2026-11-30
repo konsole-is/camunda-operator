@@ -1648,7 +1648,6 @@ var _ = Describe("PointInTimeRestore storage identity", func() {
 		Eventually(func(g Gomega) {
 			pinned := readRestore(g, pitr).Status.Storage
 			g.Expect(pinned).NotTo(BeNil())
-			g.Expect(pinned.SecondaryStorageConfig).To(Equal(w.dbConfig.Name))
 			g.Expect(pinned.DatabaseConfig).To(Equal(w.dbConfig.Name))
 			g.Expect(pinned.DatabaseServerConfig).To(Equal(w.server.Name))
 			g.Expect(pinned.DatabaseName).To(Equal(w.dbConfig.Spec.DatabaseName))

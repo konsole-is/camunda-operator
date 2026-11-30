@@ -374,7 +374,7 @@ func (r *Reconciler) resolvePinned(
 	backup *v1.LogicalBackupElasticsearch,
 ) (*clusterstorage.Storage, error) {
 	// The pinned name stands in for the storage reference of the cluster.
-	name := backup.Status.Storage.SecondaryStorageConfig
+	name := backup.Status.Storage.SearchConfig
 	storage, err := r.resolveStorage(ctx, &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: backup.Namespace},
 		Spec:       v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Search: name}},

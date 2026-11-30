@@ -128,16 +128,12 @@ type PartitionPosition struct {
 // record, it is another database, and the restore fails. A rollback that the
 // restore asked for replaces the record.
 type PointInTimeRestoreStorage struct {
-	// SecondaryStorageConfig is the storage contract of the cluster.
-	SecondaryStorageConfig string `json:"secondaryStorageConfig"`
-	// SecondaryStorageConfigUID records the identity of that contract. Thus
-	// the restore finds a contract that was deleted and created again with
-	// the same name.
-	// +optional
-	SecondaryStorageConfigUID types.UID `json:"secondaryStorageConfigUID,omitempty"`
-	// DatabaseConfig is the contract of the logical database.
+	// DatabaseConfig is the storage contract of the cluster: the contract
+	// of the logical database.
 	DatabaseConfig string `json:"databaseConfig"`
-	// DatabaseConfigUID records the identity of that contract.
+	// DatabaseConfigUID records the identity of that contract. Thus the
+	// restore finds a contract that was deleted and created again with the
+	// same name.
 	// +optional
 	DatabaseConfigUID types.UID `json:"databaseConfigUID,omitempty"`
 	// DatabaseServerConfig is the contract of the server that holds the
