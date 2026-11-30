@@ -104,24 +104,6 @@ export const coreDatabaseServerPresetConditionTypes = [
 ] as const;
 export type CoreDatabaseServerPresetConditionType = (typeof coreDatabaseServerPresetConditionTypes)[number];
 
-export const coreElasticsearchClusterConditionTypes = [
-  "CredentialsReady",
-  "ElasticsearchReady",
-  "KeystoreReady",
-  "MetricsReady",
-  "MirroredSecretsReady",
-  "Ready",
-  "SnapshotRepositoryReady",
-  "StorageContractReady",
-] as const;
-export type CoreElasticsearchClusterConditionType = (typeof coreElasticsearchClusterConditionTypes)[number];
-
-export const coreElasticsearchClusterPresetConditionTypes = [
-  "MirroredSecretsReady",
-  "Ready",
-] as const;
-export type CoreElasticsearchClusterPresetConditionType = (typeof coreElasticsearchClusterPresetConditionTypes)[number];
-
 export const coreLogicalBackupElasticsearchConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
@@ -237,3 +219,23 @@ export const pluginsPluginSectionConditionTypes = [
   "Ready",
 ] as const;
 export type PluginsPluginSectionConditionType = (typeof pluginsPluginSectionConditionTypes)[number];
+
+export const providersSharedConditionTypes = [
+] as const;
+export type ProvidersSharedConditionType = (typeof providersSharedConditionTypes)[number];
+
+export const providersElasticsearchClusterConditionTypes = [
+  "CredentialsReady",
+  "ElasticsearchReady",
+  "KeystoreReady",
+  "MetricsReady",
+  "Ready",
+  "SnapshotRepositoryReady",
+  "StorageContractReady",
+] as const;
+export type ProvidersElasticsearchClusterConditionType = (typeof providersElasticsearchClusterConditionTypes)[number];
+
+export const providersElasticsearchClusterPresetConditionTypes = [
+  "Ready",
+] as const;
+export type ProvidersElasticsearchClusterPresetConditionType = (typeof providersElasticsearchClusterPresetConditionTypes)[number];
