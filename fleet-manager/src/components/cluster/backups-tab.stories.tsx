@@ -56,7 +56,7 @@ function input(over: Partial<BackupStorageInput>): BackupStorageInput {
   return {
     cluster: cluster(),
     spec: {},
-    storage: [],
+    searchConfigs: [],
     objectStorage: [],
     databaseConfigs: [],
     databaseServerConfigs: [],
@@ -126,13 +126,7 @@ const esRestores = [
 ] as RestoreObject[];
 
 const pgInput = input({
-  spec: { storageRef: "orders-db-storage", backupStorageRef: "backups" },
-  storage: [
-    obj("SecondaryStorageConfig", "orders-db-storage", {
-      type: "rdbms",
-      rdbms: { databaseConfigRef: "orders-db" },
-    }),
-  ],
+  spec: { storage: { database: "orders-db" }, backupStorageRef: "backups" },
   objectStorage: [
     s3Backups,
     obj("ObjectStorageConfig", "wal", {
@@ -241,11 +235,11 @@ export const ElasticsearchWithBackupsAndARunningRestore: Story = {
     storage: backupStorageOf(
       input({
         cluster: cluster("camunda-backups"),
-        spec: { storageRef: "orders-es", backupStorageRef: "backups" },
-        storage: [
-          obj("SecondaryStorageConfig", "orders-es", {
-            type: "elasticsearch",
-            elasticsearch: { endpoint: "http://orders-es:9200" },
+        spec: { storage: { search: "orders-es" }, backupStorageRef: "backups" },
+        searchConfigs: [
+          obj("SearchConfig", "orders-es", {
+            engine: "elasticsearch",
+            endpoint: "http://orders-es:9200",
           }),
         ],
         objectStorage: [s3Backups],

@@ -27,10 +27,12 @@ const preset = (name: string) =>
   }) as unknown as Resource<"CamundaClusterPreset">;
 
 // StoryCluster changes the cluster and the claim of a story. version is the
-// reported version, none when empty. suspended suspends both.
+// reported version, none when empty. suspended suspends both. storage is
+// spec.storage of the cluster.
 type StoryCluster = {
   version?: string;
   suspended?: boolean;
+  storage?: { search?: string; database?: string };
   claimSpec?: Record<string, unknown>;
   claimStatus?: Record<string, unknown>;
   over?: Partial<ClusterSlotContext>;
@@ -41,6 +43,7 @@ function contextOf({
   suspended = false,
   claimSpec = {},
   claimStatus = {},
+  storage,
   over = {},
 }: StoryCluster): ClusterSlotContext {
   const metadata = { namespace: "team-payments", name: "orders" };
@@ -49,6 +52,7 @@ function contextOf({
     releaseRef: "camunda-8-9-3",
     zeebe: { replicas: 3 },
     ...(suspended && { suspend: true }),
+    ...(storage && { storage }),
   };
   const cluster = {
     apiVersion: "core.camunda.io/v1",
@@ -187,12 +191,8 @@ const ATTACHED: StoryCluster = {
       backupSchedule: { schedule: "0 2 * * *", retained: { completed: 7 } },
     },
   },
+  storage: { search: "orders-storage" },
   over: {
-    storage: {
-      kind: "SecondaryStorageConfig",
-      metadata: { namespace: "team-payments", name: "orders-storage" },
-      spec: { type: "elasticsearch" },
-    } as unknown as Resource<"SecondaryStorageConfig">,
     managementAuthConfigs: ["camunda", "keycloak"].map(
       (name) =>
         ({

@@ -209,9 +209,10 @@ const HEALTHY = [
   ),
 ];
 
-const SECONDARY_STORAGE_OUTPUT = {
-  key: "secondaryStorageConfig",
-  description: "The name of the SecondaryStorageConfig that the cluster reads.",
+const STORAGE_OUTPUT = {
+  key: "storage",
+  description:
+    "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
 };
 
 // The parameter schema of the built-in elasticsearch registration, as the
@@ -333,9 +334,9 @@ const CORE_SECTIONS: PluginSection[] = [
 
 /**
  * registrationSources returns the sources of the Plugins page after a fresh
- * install: the core sections, the six built-in registrations, the
+ * install: the core sections, the seven built-in registrations, the
  * Environment production with the namespace team-orders, and one request of
- * existing-secondary-storage there. overrides replaces whole lists.
+ * existing-search there. overrides replaces whole lists.
  */
 export function registrationSources(
   overrides: Partial<RegistrationSources> = {},
@@ -364,20 +365,23 @@ export function registrationSources(
               from: "cloud-identity/serviceAccountAnnotations",
             },
           ],
-          outputs: [SECONDARY_STORAGE_OUTPUT],
+          outputs: [STORAGE_OUTPUT],
           parameters: ELASTICSEARCH_PARAMETERS,
         },
       ),
       builtin("database-server", "New PostgreSQL server", "secondary-storage", {
         claimEditable: ["overrides"],
-        outputs: [SECONDARY_STORAGE_OUTPUT],
+        outputs: [STORAGE_OUTPUT],
       }),
       builtin(
-        "existing-secondary-storage",
-        "Existing secondary storage",
+        "existing-search",
+        "Existing search engine",
         "secondary-storage",
-        { outputs: [SECONDARY_STORAGE_OUTPUT] },
+        { outputs: [STORAGE_OUTPUT] },
       ),
+      builtin("existing-database", "Existing database", "secondary-storage", {
+        outputs: [STORAGE_OUTPUT],
+      }),
       builtin("existing-object-storage", "Existing bucket", "backup-storage", {
         outputs: [
           {
@@ -402,7 +406,7 @@ export function registrationSources(
     ],
     requests: [
       pluginRequest("team-orders", "orders-secondary-storage", {
-        registration: "existing-secondary-storage",
+        registration: "existing-search",
         section: "secondary-storage",
         claimRef: { kind: "CamundaClusterClaim", name: "orders" },
         target: { kind: "CamundaCluster", name: "orders" },

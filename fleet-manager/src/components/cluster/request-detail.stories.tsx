@@ -41,7 +41,7 @@ function detailOf(
     registrations: fixtureRegistrations,
     components,
     grants: over.grants ?? [],
-    contracts: { SecondaryStorageConfig: [fixtureContract("orders-storage")] },
+    contracts: { SearchConfig: [fixtureContract("orders-storage")] },
   })!;
 }
 
@@ -165,7 +165,7 @@ export const AccessWaitingForEndpoints: Story = {
 };
 
 export const ExistingSecondaryStorageConnected: Story = {
-  name: "Existing secondary storage, connected",
+  name: "Existing search engine, connected",
   args: { detail: detailOf("secondary-storage") },
 };
 

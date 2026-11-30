@@ -80,7 +80,7 @@ export type GrantRow = GrantView & {
 
 /** ContractKind is a kind of contract that an existing-* option connects. */
 export type ContractKind =
-  "SecondaryStorageConfig" | "ObjectStorageConfig" | "DatabaseConfig";
+  "SearchConfig" | "ObjectStorageConfig" | "DatabaseConfig";
 
 /**
  * ConnectedRef is one contract that a selection connects. found is false
@@ -145,7 +145,8 @@ export type BuiltinStorage =
 // CONNECTING are the built-in options that connect contracts that exist
 // already, in place of making resources.
 const CONNECTING = [
-  "existing-secondary-storage",
+  "existing-search",
+  "existing-database",
   "existing-object-storage",
   "existing-database-configs",
 ];

@@ -34,7 +34,7 @@ describe("ContractTab", () => {
     const sections = screen.getByRole("region", { name: "Sections" });
     expect(within(sections).getByText("Secondary storage")).toBeTruthy();
     expect(
-      within(sections).getByText("Fills CamundaCluster spec.storageRef"),
+      within(sections).getByText("Fills CamundaCluster spec.storage"),
     ).toBeTruthy();
   });
 
@@ -107,10 +107,10 @@ describe("ContractTab", () => {
   it("shows the outputs with their description and format", () => {
     render(<ContractTab contract={contractOf(es, sources.sections, [])} />);
     const outputs = screen.getByRole("region", { name: "Outputs" });
-    expect(within(outputs).getByText("secondaryStorageConfig")).toBeTruthy();
+    expect(within(outputs).getByText("storage")).toBeTruthy();
     expect(
       within(outputs).getByText(
-        "The name of the SecondaryStorageConfig that the cluster reads.",
+        "The storage contract of the cluster, as a JSON object with one key: search names a SearchConfig, database names a DatabaseConfig.",
       ),
     ).toBeTruthy();
   });

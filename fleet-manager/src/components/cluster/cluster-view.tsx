@@ -29,6 +29,11 @@ import { currentReadErrors, unreadKinds } from "@/lib/k8s/unread";
 import { claimClusterOf } from "@/lib/clusters/draft";
 import { waitedRequests } from "@/lib/clusters/progress";
 import {
+  type StorageObject,
+  storageContractOf,
+  storageTypeOf,
+} from "@/lib/clusters/storage-contract";
+import {
   ACCESS_SECTION,
   CLAIM_LABEL,
   ENVIRONMENT_LABEL,
@@ -108,7 +113,7 @@ export type ClusterPageData = {
   claims: Resource<"CamundaClusterClaim">[];
   presets: Resource<"CamundaClusterPreset">[];
   releases: Resource<"CamundaRelease">[];
-  storage: Resource<"SecondaryStorageConfig">[];
+  searchConfigs: Resource<"SearchConfig">[];
   requests: Resource<"PluginRequest">[];
   pods: Resource<"Pod">[];
   podSelector: string;
@@ -218,10 +223,10 @@ export function ClusterView({
     { namespace: ns },
     initial.claims,
   );
-  const storage = useResources(
-    "SecondaryStorageConfig",
+  const searchConfigs = useResources(
+    "SearchConfig",
     { namespace: ns },
-    initial.storage,
+    initial.searchConfigs,
   );
   const claimName = claimNameOf(cluster.item, name);
   const requestsOpts = {
@@ -337,7 +342,7 @@ export function ClusterView({
     { kind: "Grant", opts: { namespace: ns } },
     { kind: "ElasticsearchCluster", opts: { namespace: ns } },
     { kind: "DatabaseServer", opts: { namespace: ns } },
-    { kind: "SecondaryStorageConfig", opts: { namespace: ns } },
+    { kind: "SearchConfig", opts: { namespace: ns } },
     { kind: "ObjectStorageConfig", opts: { namespace: ns } },
     { kind: "DatabaseConfig", opts: { namespace: ns } },
     { kind: "Environment", opts: {} },
@@ -418,7 +423,7 @@ export function ClusterView({
       ["CamundaClusterPreset", presets],
       ["CamundaRelease", releases],
       ["CamundaClusterClaim", claims],
-      ["SecondaryStorageConfig", storage],
+      ["SearchConfig", searchConfigs],
       ["PluginRequest", requests],
       ["Pod", pods],
       ["LogicalBackupElasticsearch", backupsES],
@@ -517,10 +522,16 @@ export function ClusterView({
     environmentName === undefined
       ? undefined
       : (environmentObject?.spec?.displayName ?? environmentName);
-  const storageObject = storage.items.find(
-    (s) => s.metadata?.name === subject.spec.storageRef,
-  );
-  const storageType = storageObject?.spec.type;
+  const storageContract = storageContractOf(subject.spec);
+  const storageObject: StorageObject | undefined =
+    storageContract?.kind === "SearchConfig"
+      ? searchConfigs.items.find(
+          (s) => s.metadata?.name === storageContract.name,
+        )
+      : databaseConfigs.items.find(
+          (d) => d.metadata?.name === storageContract?.name,
+        );
+  const storageType = storageTypeOf(subject.spec);
   const ready = (live ?? claim)?.status?.conditions?.find(
     (c) => c.type === "Ready",
   ) as ConditionLike | undefined;
@@ -571,7 +582,7 @@ export function ClusterView({
   const backupStorage = backupStorageOf({
     cluster: subject,
     spec: merged.spec,
-    storage: storage.items,
+    searchConfigs: searchConfigs.items,
     objectStorage: objectStorage.items,
     databaseConfigs: databaseConfigs.items,
     databaseServerConfigs: databaseServerConfigs.items,
@@ -669,7 +680,7 @@ export function ClusterView({
           components: sectionList,
           grants: grants.items,
           contracts: {
-            SecondaryStorageConfig: storage.items,
+            SearchConfig: searchConfigs.items,
             ObjectStorageConfig: objectStorage.items,
             DatabaseConfig: databaseConfigs.items,
           },

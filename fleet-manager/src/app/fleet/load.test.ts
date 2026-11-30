@@ -33,7 +33,8 @@ const KINDS = [
   "CamundaClusterPreset",
   "CamundaRelease",
   "CamundaOptimize",
-  "SecondaryStorageConfig",
+  "SearchConfig",
+  "DatabaseConfig",
 ];
 
 describe("loadFleetPage", () => {

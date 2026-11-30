@@ -11,7 +11,7 @@ describe("cannotSet", () => {
         "externalUrl",
         "serviceAccount",
         "connectors.serviceAccount.name",
-        "storageRef",
+        "storage",
         "backupStorageRef",
         "documentStorageRef",
         "monitoring",
@@ -25,7 +25,7 @@ describe("cannotSet", () => {
       new Set([
         "presetRef",
         "releaseRef",
-        "secondaryStorageConfig",
+        "searchConfig",
         "suspend",
         "version",
       ]),

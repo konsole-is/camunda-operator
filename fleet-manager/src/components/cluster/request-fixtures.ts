@@ -124,8 +124,8 @@ export const fixtureRegistrations: Resource<"PluginRegistration">[] = [
     grantTemplates: [readObjects],
   }),
   registration(
-    "existing-secondary-storage",
-    "Existing secondary storage",
+    "existing-search",
+    "Existing search engine",
     ["secondary-storage"],
     { controller: { name: BUILTIN_CONTROLLER } },
   ),
@@ -152,7 +152,7 @@ export const fixtureSelections: Selection[] = [
   { section: "backup-storage", registration: "aws-s3" },
   {
     section: "secondary-storage",
-    registration: "existing-secondary-storage",
+    registration: "existing-search",
     parameters: { name: "orders-storage" },
   },
   { section: "access", registration: "gateway-access" },
@@ -335,12 +335,12 @@ export const fixtureRequests: Resource<"PluginRequest">[] = [
   fixtureRequest("secondary-storage", {
     summary: [
       {
-        label: "SecondaryStorageConfig",
+        label: "SearchConfig",
         value: "orders-storage, Ready",
         severity: "Info",
       },
     ],
-    outputs: { secondaryStorageConfig: "orders-storage" },
+    outputs: { storage: '{"search":"orders-storage"}' },
   }),
   fixtureRequest("access", {
     summary: [{ label: "Host", value: "orders.example.com" }],
@@ -421,16 +421,20 @@ export function fixtureComponents(
   });
 }
 
-/** fixtureContract returns a SecondaryStorageConfig of the fixture namespace with Ready. */
+/** fixtureContract returns a SearchConfig of the fixture namespace with Ready. */
 export function fixtureContract(
   name: string,
   readyStatus: "True" | "False" = "True",
-): Resource<"SecondaryStorageConfig"> {
+): Resource<"SearchConfig"> {
   return {
     apiVersion: "core.camunda.io/v1",
-    kind: "SecondaryStorageConfig",
+    kind: "SearchConfig",
     metadata: { namespace: NAMESPACE, name },
-    spec: { type: "elasticsearch" },
+    spec: {
+      engine: "elasticsearch",
+      endpoint: "https://orders-storage:9200",
+      credentialsSecretRef: { name: "orders-storage-user" },
+    },
     status: {
       conditions: [
         fixtureCondition(
@@ -440,5 +444,5 @@ export function fixtureContract(
         ),
       ],
     },
-  } as unknown as Resource<"SecondaryStorageConfig">;
+  };
 }

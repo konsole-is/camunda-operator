@@ -223,7 +223,7 @@ export const PresetCards: Story = {
           },
         },
         {
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
           label: "Existing storage",
           isDefault: false,
           parameters: [],

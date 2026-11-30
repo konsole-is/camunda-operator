@@ -243,12 +243,12 @@ export const LongSummaryLabel: Story = {
           "secondary-storage",
           "Secondary storage",
           5,
-          "existing-secondary-storage",
+          "existing-search",
           {
             request: request("orders-secondary-storage", {
               summary: [
                 {
-                  label: "SecondaryStorageConfig",
+                  label: "SearchConfig",
                   value: "orders-storage, Ready",
                 },
               ],

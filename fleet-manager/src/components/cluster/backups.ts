@@ -4,6 +4,7 @@ import type { StatusTone } from "@/components/fleet/status";
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
 import type { DatabaseServerSpec } from "@/generated/crds/databaseserver";
 import { dateTime, formatBytes } from "@/components/fleet/units";
+import { storageContractOf } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { BACKUP_SCHEDULE_LABEL } from "@/lib/labels";
 import { mergeDatabaseServer } from "@/lib/merge";
@@ -228,8 +229,8 @@ export type ServerUse =
 
 /**
  * DatabaseView is the PostgreSQL server of a cluster. missing names the
- * first object of the chain from the SecondaryStorageConfig that is not
- * found, such as "DatabaseConfig orders-db", and then no other field is set.
+ * DatabaseServerConfig of the DatabaseConfig when it is not found, such as
+ * "DatabaseServerConfig orders-pg", and then no other field is set.
  * archive is set only when a DatabaseServer of the operator publishes the
  * DatabaseServerConfig. serverUse is set with serverConfig.
  */
@@ -244,10 +245,10 @@ export type DatabaseView = {
 
 /**
  * BackupStorage is the backup storage of a cluster. It is none when the
- * cluster has no backupStorageRef, and unknown when its
- * SecondaryStorageConfig is not found. missing then names that object, as
- * "SecondaryStorageConfig orders-es". repository is set only for
- * elasticsearch, and database only for rdbms.
+ * cluster has no backupStorageRef, and unknown when the contract that
+ * spec.storage names is not found. missing then names that contract, as
+ * "SearchConfig orders-es" or "DatabaseConfig orders-db". repository is set
+ * only for elasticsearch, and database only for rdbms.
  */
 export type BackupStorage =
   | { kind: "none"; schedules: ScheduleView[] }
@@ -271,7 +272,7 @@ export type BackupStorage =
 export type BackupStorageInput = {
   cluster: Resource<"CamundaCluster">;
   spec: CamundaClusterSpec;
-  storage: readonly Resource<"SecondaryStorageConfig">[];
+  searchConfigs: readonly Resource<"SearchConfig">[];
   objectStorage: readonly Resource<"ObjectStorageConfig">[];
   databaseConfigs: readonly Resource<"DatabaseConfig">[];
   databaseServerConfigs: readonly Resource<"DatabaseServerConfig">[];
@@ -331,44 +332,42 @@ export function backupStorageOf(input: BackupStorageInput): BackupStorage {
   const ref = input.spec.backupStorageRef;
   if (!ref) return { kind: "none", schedules };
 
-  const storage = byName(input.storage, input.spec.storageRef);
   const bucket = bucketOf(input.objectStorage, ref);
-  switch (storage?.spec.type) {
-    case "elasticsearch":
-      return {
-        kind: "elasticsearch",
-        bucket,
-        repository:
-          input.cluster.status?.management?.backupRepository ||
-          storage.spec.elasticsearch?.snapshotRepository ||
-          undefined,
-        schedules,
-      };
-    case "rdbms":
-      return {
-        kind: "rdbms",
-        bucket,
-        database: databaseOf(input, storage.spec.rdbms?.databaseConfigRef),
-        schedules,
-      };
-    default:
-      return {
-        kind: "unknown",
-        missing: `SecondaryStorageConfig ${input.spec.storageRef ?? ""}`,
-        bucket,
-        schedules,
-      };
+  const contract = storageContractOf(input.spec);
+  if (!contract) return { kind: "unknown", bucket, schedules };
+  const missing = {
+    kind: "unknown",
+    missing: `${contract.kind} ${contract.name}`,
+    bucket,
+    schedules,
+  } as const;
+  if (contract.kind === "SearchConfig") {
+    const search = byName(input.searchConfigs, contract.name);
+    if (!search) return missing;
+    return {
+      kind: "elasticsearch",
+      bucket,
+      repository:
+        input.cluster.status?.management?.backupRepository ||
+        search.spec.snapshotRepository ||
+        undefined,
+      schedules,
+    };
   }
+  const databaseConfig = byName(input.databaseConfigs, contract.name);
+  if (!databaseConfig) return missing;
+  return {
+    kind: "rdbms",
+    bucket,
+    database: databaseOf(input, databaseConfig),
+    schedules,
+  };
 }
 
 function databaseOf(
   input: BackupStorageInput,
-  databaseConfigName: string | undefined,
+  databaseConfig: Resource<"DatabaseConfig">,
 ): DatabaseView {
-  const databaseConfig = byName(input.databaseConfigs, databaseConfigName);
-  if (!databaseConfig) {
-    return { missing: `DatabaseConfig ${databaseConfigName ?? ""}` };
-  }
   const serverName = databaseConfig.spec.serverRef;
   const serverConfig = byName(input.databaseServerConfigs, serverName);
   if (!serverConfig) return { missing: `DatabaseServerConfig ${serverName}` };

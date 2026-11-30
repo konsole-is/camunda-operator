@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PendingPush } from "@/components/fleet/git-pushes";
+import type { StorageObject } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { CLAIM_LABEL, ENVIRONMENT_LABEL } from "@/lib/labels";
 import {
@@ -284,59 +285,70 @@ describe("componentDots", () => {
     expect(dots.at(-1)?.label).toBe("Secondary storage (gone)");
   });
 
-  it("gives an unmanaged cluster its processes and its secondary storage from storageRef", () => {
-    const legacy = cluster("team-a", "legacy", {
-      spec: { storageRef: "legacy-db" },
-    });
-    const dots = componentDots(
-      legacy,
-      sources({
-        storage: [
-          {
-            kind: "SecondaryStorageConfig",
-            metadata: { namespace: "team-a", name: "legacy-db" },
-            spec: { type: "rdbms" },
-            status: { conditions: [ready("Ready")] },
-          } as unknown as Resource<"SecondaryStorageConfig">,
-        ],
-      }),
-    );
-    expect(dots.at(-1)).toMatchObject({
-      label: "Secondary storage (Relational database)",
-      used: true,
-      condition: { status: "True" },
-    });
-  });
+  it.each([
+    [{ database: "legacy" }, "DatabaseConfig", "Relational database"],
+    [{ search: "legacy" }, "SearchConfig", "Elasticsearch"],
+  ] as const)(
+    "gives an unmanaged cluster its processes and the dot of the contract that spec.storage %j names",
+    (storage, kind, type) => {
+      const legacy = cluster("team-a", "legacy", { spec: { storage } });
+      const dots = componentDots(
+        legacy,
+        sources({
+          storage: [
+            {
+              kind,
+              metadata: { namespace: "team-a", name: "legacy" },
+              spec: {},
+              status: { conditions: [ready("Ready")] },
+            } as unknown as StorageObject,
+          ],
+        }),
+      );
+      expect(dots.at(-1)).toMatchObject({
+        label: `Secondary storage (${type})`,
+        used: true,
+        condition: { status: "True" },
+      });
+    },
+  );
 
-  it("gives an unmanaged cluster a storage dot without a state when its SecondaryStorageConfig is missing", () => {
+  it("gives an unmanaged cluster a storage dot without a state when its contract is missing", () => {
     const legacy = cluster("team-a", "legacy", {
-      spec: { storageRef: "legacy-db" },
+      spec: { storage: { database: "legacy-db" } },
     });
     const dot = componentDots(legacy, sources()).at(-1);
-    expect(dot?.label).toBe("Secondary storage");
+    expect(dot?.label).toBe("Secondary storage (Relational database)");
     expect(dot?.condition).toBeUndefined();
   });
 
-  it("ignores a SecondaryStorageConfig of the same name in another namespace", () => {
+  it("ignores a contract of the same name in another namespace or of the other kind", () => {
     const legacy = cluster("team-a", "legacy", {
-      spec: { storageRef: "legacy-db" },
+      spec: { storage: { database: "legacy-db" } },
     });
     const dot = componentDots(
       legacy,
       sources({
         storage: [
           {
-            kind: "SecondaryStorageConfig",
+            kind: "DatabaseConfig",
             metadata: { namespace: "team-b", name: "legacy-db" },
-            spec: { type: "rdbms" },
-          } as unknown as Resource<"SecondaryStorageConfig">,
+            spec: {},
+            status: { conditions: [ready("Ready")] },
+          } as unknown as StorageObject,
+          {
+            kind: "SearchConfig",
+            metadata: { namespace: "team-a", name: "legacy-db" },
+            spec: {},
+            status: { conditions: [ready("Ready")] },
+          } as unknown as StorageObject,
         ],
       }),
     ).at(-1);
-    expect(dot?.label).toBe("Secondary storage");
+    expect(dot?.condition).toBeUndefined();
   });
 
-  it("gives a cluster without storageRef and without a claim no storage dot", () => {
+  it("gives a cluster without spec.storage and without a claim no storage dot", () => {
     const dots = componentDots(cluster("team-a", "legacy"), sources());
     expect(labels(dots)).not.toContain("Secondary storage");
   });

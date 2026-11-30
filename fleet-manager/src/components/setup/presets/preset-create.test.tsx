@@ -178,7 +178,7 @@ describe("PresetCreate", () => {
     expect(
       within(
         screen.getByRole("list", { name: "Fields a preset cannot set" }),
-      ).getByText("secondaryStorageConfig"),
+      ).getByText("searchConfig"),
     ).toBeTruthy();
     await u.type(nameField(), "search-two");
     await create(u);

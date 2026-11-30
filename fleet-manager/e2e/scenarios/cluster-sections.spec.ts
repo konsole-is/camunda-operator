@@ -17,7 +17,7 @@ test("the section card shows the summary headline of its request", async ({
   await docShot(page, "cluster-page-overview", { ready: card });
 });
 
-test("an existing secondary storage shows as connected", async ({ page }) => {
+test("an existing search engine shows as connected", async ({ page }) => {
   await page.goto("/fleet/clusters/team-orders/orders");
   await page
     .getByRole("article", { name: "Secondary storage" })
@@ -30,7 +30,7 @@ test("an existing secondary storage shows as connected", async ({ page }) => {
   const connected = page.getByRole("region", { name: "Connected" });
   await expect(
     connected.getByRole("row", {
-      name: "SecondaryStorageConfig orders-storage Ready",
+      name: "SearchConfig orders-storage Ready",
     }),
   ).toBeVisible();
   await expect(page.getByText("This component runs no pods.")).toBeVisible();

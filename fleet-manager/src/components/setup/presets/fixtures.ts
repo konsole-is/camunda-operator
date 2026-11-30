@@ -207,7 +207,7 @@ export function presetFixtures(): PresetSources {
           plugins: [
             {
               section: "secondary-storage",
-              registration: "existing-secondary-storage",
+              registration: "existing-search",
               parameters: { name: "orders-storage" },
             },
             { section: "volume-encryption", registration: "aws-ebs-kms" },

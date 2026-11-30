@@ -704,7 +704,8 @@ const KINDS = [
   "CamundaClusterPreset",
   "CamundaRelease",
   "CamundaOptimize",
-  "SecondaryStorageConfig",
+  "SearchConfig",
+  "DatabaseConfig",
 ];
 
 const initial: FleetPageData = { ...fleet, planes: planeSources };

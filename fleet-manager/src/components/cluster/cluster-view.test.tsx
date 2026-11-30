@@ -185,7 +185,7 @@ function data(over: Partial<ClusterPageData> = {}): ClusterPageData {
       } as unknown as Resource<"CamundaClusterPreset">,
     ],
     releases: [],
-    storage: [],
+    searchConfigs: [],
     requests: [],
     pods: [brokerPod(0), brokerPod(1), brokerPod(2)],
     podSelector: "camunda.io/cluster=orders",
@@ -658,16 +658,10 @@ function pgPage(
   return data({
     cluster: cluster({
       spec: {
-        storageRef: "orders-db-storage",
+        storage: { database: "orders-db" },
         backupStorageRef: "backups",
       },
     }),
-    storage: [
-      nsObject("SecondaryStorageConfig", "orders-db-storage", {
-        type: "rdbms",
-        rdbms: { databaseConfigRef: "orders-db" },
-      }),
-    ],
     backupStorage: {
       objectStorage: [
         nsObject("ObjectStorageConfig", "backups", {
@@ -763,17 +757,17 @@ describe("Backups tab", () => {
 
   it("an Elasticsearch cluster shows its storage, a running, a completed, and a failed backup, and a running restore", () => {
     const live = cluster({
-      spec: { storageRef: "orders-es", backupStorageRef: "backups" },
+      spec: { storage: { search: "orders-es" }, backupStorageRef: "backups" },
     });
     live.status!.management!.backupRepository = "camunda-backups";
     render(
       view({
         initial: data({
           cluster: live,
-          storage: [
-            nsObject("SecondaryStorageConfig", "orders-es", {
-              type: "elasticsearch",
-              elasticsearch: { endpoint: "http://orders-es:9200" },
+          searchConfigs: [
+            nsObject("SearchConfig", "orders-es", {
+              engine: "elasticsearch",
+              endpoint: "http://orders-es:9200",
             }),
           ],
           backupStorage: {
@@ -1565,19 +1559,19 @@ describe("slot context", () => {
     ]);
   });
 
-  it("gives the environment of the namespace and the storage of spec.storageRef", () => {
+  it("gives the environment of the namespace and the SearchConfig of spec.storage", () => {
     let seen: ClusterSlotContext | undefined;
     const storage = (name: string) =>
       ({
-        kind: "SecondaryStorageConfig",
+        kind: "SearchConfig",
         metadata: { namespace: "team-a", name },
-        spec: { type: "elasticsearch" },
-      }) as unknown as Resource<"SecondaryStorageConfig">;
+        spec: { engine: "elasticsearch" },
+      }) as unknown as Resource<"SearchConfig">;
     render(
       view({
         initial: data({
-          cluster: cluster({ spec: { storageRef: "search" } }),
-          storage: [storage("other"), storage("search")],
+          cluster: cluster({ spec: { storage: { search: "search" } } }),
+          searchConfigs: [storage("other"), storage("search")],
         }),
         slots: {
           "cluster.header.actions": (c) => {
@@ -1588,9 +1582,42 @@ describe("slot context", () => {
       }),
     );
     expect(seen?.environment?.metadata?.name).toBe("prod");
+    expect(seen?.storage?.kind).toBe("SearchConfig");
     expect(seen?.storage?.metadata?.name).toBe("search");
     expect(seen?.writeMode).toBeUndefined();
     expect(seen?.openId).toBeUndefined();
+  });
+
+  it("gives the DatabaseConfig of spec.storage", () => {
+    let seen: ClusterSlotContext | undefined;
+    render(
+      view({
+        initial: data({
+          cluster: cluster({ spec: { storage: { database: "orders-db" } } }),
+          searchConfigs: [
+            {
+              kind: "SearchConfig",
+              metadata: { namespace: "team-a", name: "orders-db" },
+              spec: { engine: "elasticsearch" },
+            } as unknown as Resource<"SearchConfig">,
+          ],
+          backupStorage: {
+            ...data().backupStorage,
+            databaseConfigs: [
+              nsObject("DatabaseConfig", "orders-db", { serverRef: "pg" }),
+            ],
+          },
+        }),
+        slots: {
+          "cluster.header.actions": (c) => {
+            seen = c;
+            return null;
+          },
+        },
+      }),
+    );
+    expect(seen?.storage?.kind).toBe("DatabaseConfig");
+    expect(seen?.storage?.metadata?.name).toBe("orders-db");
   });
 });
 
@@ -2163,16 +2190,18 @@ describe("The detail of a section", () => {
     ).toBeTruthy();
   });
 
-  it("shows an existing secondary storage as connected with the Ready of its contract", () => {
+  it("shows an existing search engine as connected with the Ready of its contract", () => {
     open("section:secondary-storage");
     render(
       view({
-        initial: withClaim({ storage: [fixtureContract("orders-storage")] }),
+        initial: withClaim({
+          searchConfigs: [fixtureContract("orders-storage")],
+        }),
       }),
     );
     expect(
       within(detail("Connected")).getByRole("row", {
-        name: "SecondaryStorageConfig orders-storage Ready",
+        name: "SearchConfig orders-storage Ready",
       }),
     ).toBeTruthy();
   });
@@ -2221,7 +2250,7 @@ describe("The detail of a section", () => {
     render(view({ initial: withClaim() }));
     await userEvent.click(screen.getByRole("tab", { name: "Settings" }));
     const table = screen.getByRole("table", {
-      name: "Secondary storage: Existing secondary storage settings",
+      name: "Secondary storage: Existing search engine settings",
     });
     expect(
       within(table)
@@ -2436,7 +2465,7 @@ describe("Before the cluster exists", () => {
       plugins: [
         {
           section: "secondary-storage",
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
         },
       ],
     },
@@ -2444,7 +2473,7 @@ describe("Before the cluster exists", () => {
       requests: [
         {
           section: "secondary-storage",
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
           name: "orders-secondary-storage",
         },
       ],
@@ -2475,7 +2504,7 @@ describe("Before the cluster exists", () => {
     spec: {
       claimRef: { kind: "CamundaClusterClaim", name: "orders" },
       section: "secondary-storage",
-      registration: "existing-secondary-storage",
+      registration: "existing-search",
     },
     status: { conditions: [] },
   } as unknown as Resource<"PluginRequest">;

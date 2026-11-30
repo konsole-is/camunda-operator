@@ -211,12 +211,12 @@ describe("BackupHeaderActions", () => {
       context({
         storage: {
           kind: "unknown",
-          missing: "SecondaryStorageConfig orders-es",
+          missing: "SearchConfig orders-es",
           bucket: { name: "backups" },
           schedules: [],
         },
       }),
-      "SecondaryStorageConfig orders-es not found, so the kind of backup is not known.",
+      "SearchConfig orders-es not found, so the kind of backup is not known.",
     ],
     [
       context({ suspension: "requested" }),

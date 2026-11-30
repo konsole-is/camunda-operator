@@ -1,5 +1,6 @@
 "use client";
 
+import { storageTypeOf } from "@/lib/clusters/storage-contract";
 import { byCodeUnit } from "@/lib/policy";
 import { claimAfter, fieldLock } from "@/lib/session";
 import { AttachmentFields } from "../attachment-fields";
@@ -24,7 +25,7 @@ export function AttachmentsPanel({ context }: { context: ClusterSlotContext }) {
       reset={edit.reset}
       invalid={edit.invalid}
       context={{
-        secondaryStorage: context.storage?.spec.type,
+        secondaryStorage: storageTypeOf(context.cluster.spec),
         backupStorage: context.backupStorage.kind !== "none",
         managementAuthConfigs: context.managementAuthConfigs
           .map((a) => a.metadata?.name ?? "")

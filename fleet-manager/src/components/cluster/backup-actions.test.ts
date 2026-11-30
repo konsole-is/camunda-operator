@@ -81,7 +81,7 @@ describe("backup rules", () => {
     expect(
       backupKindOf({
         kind: "unknown",
-        missing: "SecondaryStorageConfig orders-es",
+        missing: "SearchConfig orders-es",
         bucket: { name: "backups" },
         schedules: [],
       }),
@@ -183,7 +183,7 @@ describe("backup rules", () => {
         context({
           storage: {
             kind: "unknown",
-            missing: "SecondaryStorageConfig orders-es",
+            missing: "SearchConfig orders-es",
             bucket: { name: "backups" },
             schedules: [],
           },
@@ -191,7 +191,7 @@ describe("backup rules", () => {
       ),
     ).toEqual({
       disabled:
-        "SecondaryStorageConfig orders-es not found, so the kind of backup is not known.",
+        "SearchConfig orders-es not found, so the kind of backup is not known.",
     });
     const suspended = {
       disabled:

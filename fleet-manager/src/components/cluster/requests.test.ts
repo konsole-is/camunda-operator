@@ -360,12 +360,12 @@ describe("requestDetail", () => {
   it("shows an existing contract as connected, with its Ready, and no resources", () => {
     const found = detail("secondary-storage", {
       contracts: {
-        SecondaryStorageConfig: [fixtureContract("orders-storage")],
+        SearchConfig: [fixtureContract("orders-storage")],
       },
     });
     expect(found.connected).toEqual([
       {
-        kind: "SecondaryStorageConfig",
+        kind: "SearchConfig",
         name: "orders-storage",
         found: true,
         ready: expect.objectContaining({ type: "Ready", status: "True" }),
@@ -379,11 +379,9 @@ describe("requestDetail", () => {
     elsewhere.metadata!.namespace = "team-b";
     expect(
       detail("secondary-storage", {
-        contracts: { SecondaryStorageConfig: [elsewhere] },
+        contracts: { SearchConfig: [elsewhere] },
       }).connected,
-    ).toEqual([
-      { kind: "SecondaryStorageConfig", name: "orders-storage", found: false },
-    ]);
+    ).toEqual([{ kind: "SearchConfig", name: "orders-storage", found: false }]);
   });
 
   it("connects each database config that an existing-database-configs selection names", () => {
@@ -430,10 +428,10 @@ describe("requestDetail", () => {
       detail("secondary-storage", {
         claim,
         contracts: {
-          SecondaryStorageConfig: [fixtureContract("orders-storage")],
+          SearchConfig: [fixtureContract("orders-storage")],
         },
       }).connected?.map((c) => [c.kind, c.name, c.found]),
-    ).toEqual([["SecondaryStorageConfig", "orders-storage", true]]);
+    ).toEqual([["SearchConfig", "orders-storage", true]]);
   });
 
   it("connects nothing for an option that makes its resources", () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Step } from "@/lib/fields";
+import type { StorageObject } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { CLAIM_LABEL } from "@/lib/labels";
 import { openSession, resetValue, setValue, type Session } from "@/lib/session";
@@ -185,19 +186,27 @@ const OIDC = platform({
   },
 });
 
-const storage = (spec: Record<string, unknown>) =>
-  ({
-    apiVersion: "core.camunda.io/v1",
-    kind: "SecondaryStorageConfig",
-    metadata: { name: "data", namespace: "team-a" },
-    spec,
-  }) as unknown as Resource<"SecondaryStorageConfig">;
-
-const ELASTICSEARCH = storage({
-  type: "elasticsearch",
-  elasticsearch: { nodeCount: 3 },
-});
-const RDBMS = storage({ type: "rdbms", rdbms: { databaseConfigRef: "db" } });
+const ELASTICSEARCH = {
+  apiVersion: "core.camunda.io/v1",
+  kind: "SearchConfig",
+  metadata: { name: "data", namespace: "team-a" },
+  spec: {
+    engine: "elasticsearch",
+    endpoint: "https://data:9200",
+    credentialsSecretRef: { name: "data-user" },
+    nodeCount: 3,
+  },
+} satisfies Resource<"SearchConfig">;
+const RDBMS = {
+  apiVersion: "core.camunda.io/v1",
+  kind: "DatabaseConfig",
+  metadata: { name: "data", namespace: "team-a" },
+  spec: {
+    databaseName: "data",
+    serverRef: "pg",
+    credentialsSecretRef: { name: "data-user" },
+  },
+} satisfies Resource<"DatabaseConfig">;
 
 const environment = (release: string) =>
   ({
@@ -531,7 +540,7 @@ describe("clusterImpacts", () => {
         claim?: Claim;
         live?: Record<string, unknown>;
         platform?: Resource<"CamundaPlatformConfig">;
-        storage?: Resource<"SecondaryStorageConfig">;
+        storage?: StorageObject;
       } = {},
     ) => {
       const i = input(change, {
@@ -632,8 +641,8 @@ describe("clusterImpacts", () => {
       expect(impacts(set(cluster("version"), "8.9.6"))).toEqual(EVERY_UNIFIED);
     });
 
-    it("a new secondary storage restarts every process", () => {
-      expect(impacts(set(cluster("storageRef"), "other"))).toEqual([
+    it("a new storage contract restarts every process", () => {
+      expect(impacts(set(cluster("storage"), { search: "other" }))).toEqual([
         RESTART_ALL,
       ]);
     });
@@ -1220,8 +1229,8 @@ describe("restartsBrokers", () => {
       true,
     ],
     [
-      "another secondary storage",
-      input(set(cluster("storageRef"), "other")),
+      "another storage contract",
+      input(set(cluster("storage"), { database: "other" })),
       true,
     ],
   ];
