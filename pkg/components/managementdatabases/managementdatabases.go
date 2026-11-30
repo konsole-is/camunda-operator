@@ -43,8 +43,8 @@ type Values struct {
 	// Instances is the number of instances. Nil leaves the choice to the
 	// class.
 	Instances *int32
-	// StorageSize is the volume size of each instance.
-	StorageSize resource.Quantity
+	// StorageSize is the volume size of each instance. Nil sets none.
+	StorageSize *resource.Quantity
 	// StorageClassName is the StorageClass of the server volumes. Nil leaves
 	// the choice to the class.
 	StorageClassName *string
@@ -55,7 +55,8 @@ type Values struct {
 	Labels map[string]string
 }
 
-// Server returns the DatabaseServer of v.
+// Server returns the DatabaseServer of v. It sets no storage when v has no
+// storage size and no storage class.
 func Server(v Values) *v1.DatabaseServer {
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: v.Server, Namespace: v.Namespace, Labels: v.Labels},
@@ -64,9 +65,11 @@ func Server(v Values) *v1.DatabaseServer {
 			Version:              v.Version,
 			Size:                 v.Size,
 			Instances:            v.Instances,
-			Storage:              v1.DatabaseServerStorage{Size: v.StorageSize, ClassName: v.StorageClassName},
 			DatabaseServerConfig: v.Server,
 		},
+	}
+	if v.StorageSize != nil || v.StorageClassName != nil {
+		server.Spec.Storage = &v1.DatabaseServerStorage{Size: v.StorageSize, ClassName: v.StorageClassName}
 	}
 
 	return server

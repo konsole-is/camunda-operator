@@ -40,7 +40,7 @@ func goldenServer() *apiv1.DatabaseServer {
 		Spec: apiv1.DatabaseServerSpec{
 			Class:                "cloudnative-pg",
 			Instances:            new(int32(2)),
-			Storage:              apiv1.DatabaseServerStorage{Size: resource.MustParse("20Gi")},
+			Storage:              &apiv1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
 			DatabaseServerConfig: "orders-pg",
 		},
 	}

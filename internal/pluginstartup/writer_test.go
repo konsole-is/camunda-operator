@@ -171,7 +171,7 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("database-server", "database-server", wantRegistration{
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
-			required: []string{"class", "releaseRef", "storageSize"},
+			required: []string{"class", "releaseRef"},
 			properties: []string{
 				"class", "releaseRef", "size", "instances", "storageSize", "retentionDays", "overrides",
 			},
@@ -195,7 +195,7 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("management-database-server", "management-database-server", wantRegistration{
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeDefault,
-			required: []string{"class", "storageSize"},
+			required: []string{"class"},
 			properties: []string{
 				"class", "version", "databases", "size", "instances", "storageSize", "overrides",
 			},

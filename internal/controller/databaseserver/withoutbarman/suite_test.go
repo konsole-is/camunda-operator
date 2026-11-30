@@ -85,7 +85,7 @@ func server(name, bucket string) *v1.DatabaseServer {
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
 			}},
 			Instances:            new(int32(1)),
-			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("1Gi")},
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: name,
 		},
 	}

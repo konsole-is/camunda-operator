@@ -52,9 +52,9 @@ type DatabaseServerSpec struct {
 	// +optional
 	Version string `json:"version,omitempty"`
 	// Size is the size of each database instance. A class reads one form of
-	// it: a class that runs the database in pods reads size.resources, and a
-	// class that orders a managed database reads size.instanceClass. A server
-	// that lacks the form of its class is not Ready, with the reason
+	// it. A class that runs the database in pods reads size.resources. A class
+	// that orders a managed database reads size.instanceClass. A server that
+	// lacks the form of its class is not Ready, with the reason
 	// SizeFormMissing. An amount must not be negative, and a limit must not be
 	// less than its request.
 	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || ((!has(self.resources.requests) || ((!has(self.resources.requests.cpu) || !quantity(string(self.resources.requests.cpu)).isLessThan(quantity('0'))) && (!has(self.resources.requests.memory) || !quantity(string(self.resources.requests.memory)).isLessThan(quantity('0'))))) && (!has(self.resources.limits) || ((!has(self.resources.limits.cpu) || !quantity(string(self.resources.limits.cpu)).isLessThan(quantity('0'))) && (!has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity('0'))))))",message="size.resources amounts must not be negative"
@@ -68,9 +68,10 @@ type DatabaseServerSpec struct {
 	// +kubebuilder:validation:Minimum=1
 	// +optional
 	Instances *int32 `json:"instances,omitempty"`
-	// Storage is the storage of each database instance.
-	// +required
-	Storage DatabaseServerStorage `json:"storage"`
+	// Storage is the storage of each database instance. A managed database
+	// can run without it. Storage cannot be removed once set.
+	// +optional
+	Storage *DatabaseServerStorage `json:"storage,omitempty"`
 	// PITR asks for point-in-time recovery. Without it, no point-in-time
 	// restore can reach the server, and its contract publishes
 	// pitr.enabled false.
@@ -102,15 +103,19 @@ type DatabaseServerSpec struct {
 }
 
 // DatabaseServerStorage is the storage of each database instance.
-// +kubebuilder:validation:XValidation:rule="!quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size)))",message="storage.size cannot decrease"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.size) || (has(self.size) && !quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size))))",message="storage.size cannot decrease or be removed"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.className) || (has(self.className) && self.className == oldSelf.className)",message="storage.className cannot change once set"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.encryption) || (has(self.encryption) && self.encryption == oldSelf.encryption)",message="storage.encryption cannot change once set"
 type DatabaseServerStorage struct {
-	// Size is the size of the data volume of each instance. It cannot
-	// decrease, because a data volume of PostgreSQL cannot become smaller in
+	// Size is the size of the data volume of each instance. A class that runs
+	// the database in pods needs it. A server of the class cloudnative-pg
+	// without it is not Ready, with the reason StorageSizeMissing.
+	//
+	// Size can be added later. Once set, it cannot decrease and cannot be
+	// removed, because a data volume of PostgreSQL cannot become smaller in
 	// place.
-	// +required
-	Size resource.Quantity `json:"size"`
+	// +optional
+	Size *resource.Quantity `json:"size,omitempty"`
 	// ClassName is the StorageClass of the data volumes. When unset, the class
 	// of the server chooses the StorageClass. ClassName cannot change once
 	// set.
@@ -189,6 +194,9 @@ const (
 	// ReasonSizeFormMissing is the Ready reason of a server that does not set
 	// the form of size that its class reads. The message names the field.
 	ReasonSizeFormMissing = "SizeFormMissing"
+	// ReasonStorageSizeMissing is the Ready reason of a server that sets no
+	// storage.size on a class that needs it. The message names the field.
+	ReasonStorageSizeMissing = "StorageSizeMissing"
 	// ReasonBackupStorageMissing is the Ready reason of a server that asks for
 	// pitr on a class that needs backupStorage for it, and sets none.
 	ReasonBackupStorageMissing = "BackupStorageMissing"
@@ -327,8 +335,8 @@ type DatabaseServerStatus struct {
 	// +optional
 	Version string `json:"version,omitempty"`
 	// IgnoredFields lists each field of the spec that is set and that the
-	// class of the server does not use, as a path from spec, for example
-	// size.instanceClass.
+	// class of the server does not use. Each entry is a path from spec, for
+	// example size.instanceClass.
 	// +listType=set
 	// +optional
 	IgnoredFields []string `json:"ignoredFields,omitempty"`
@@ -357,10 +365,11 @@ type DatabaseServerStatus struct {
 	// +optional
 	Provider *apiextensionsv1.JSON `json:"provider,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
-	// failed check (ClassNotAccepted, SizeFormMissing, BackupStorageMissing,
-	// InvalidReference, and more), or the state of the server. A class
-	// controller can report more condition types. The class cloudnative-pg
-	// reports ClusterReady, ArchiveReady, ContractReady, and MonitoringReady.
+	// failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
+	// BackupStorageMissing, InvalidReference, and more), or the state of the
+	// server. A class controller can report more condition types. The class
+	// cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
+	// MonitoringReady.
 	// +listType=map
 	// +listMapKey=type
 	// +optional
@@ -397,6 +406,7 @@ type DatabaseServer struct {
 	metav1.ObjectMeta `json:"metadata,omitzero"`
 
 	// spec defines the desired state of DatabaseServer
+	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.storage) || has(self.storage)",message="storage cannot be removed once set"
 	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.identity) || !has(oldSelf.identity.serviceAccountName) || (has(self.identity) && has(self.identity.serviceAccountName) && self.identity.serviceAccountName == oldSelf.identity.serviceAccountName)",message="identity.serviceAccountName cannot change once set"
 	// +required
 	Spec DatabaseServerSpec `json:"spec"`

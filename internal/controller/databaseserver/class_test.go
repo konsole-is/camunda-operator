@@ -110,7 +110,7 @@ func serverInNewNamespace(class string, mutate func(*v1.DatabaseServerSpec)) *v1
 			Class:                class,
 			Version:              "17",
 			Size:                 serverSize(),
-			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("1Gi")},
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: "camunda",
 		},
 	}
@@ -222,6 +222,22 @@ var _ = Describe("DatabaseServer class", func() {
 
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonSizeFormMissing)
 		Expect(conditionOf(server, v1.ConditionReady).Message).To(ContainSubstring("size.resources"))
+	})
+
+	It("reports StorageSizeMissing and builds nothing for a server without a storage size", func() {
+		server := serverInNewNamespace(components.ShippedClass, func(spec *v1.DatabaseServerSpec) {
+			spec.Storage = nil
+		})
+
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonStorageSizeMissing)
+		Expect(conditionOf(server, v1.ConditionReady).Message).To(ContainSubstring("spec.storage.size"))
+		Consistently(func(g Gomega) {
+			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &cnpgv1.Cluster{})
+			g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "a CloudNativePG cluster was built")
+
+			err = k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &v1.DatabaseServerConfig{})
+			g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "a contract was published")
+		}, 2*time.Second, interval).Should(Succeed())
 	})
 
 	It("reports BackupStorageMissing for a server with pitr and no bucket", func() {

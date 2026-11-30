@@ -168,9 +168,9 @@ spec:
               size:
                 description: |-
                   Size is the size of each database instance. A class reads one form of
-                  it: a class that runs the database in pods reads size.resources, and a
-                  class that orders a managed database reads size.instanceClass. A server
-                  that lacks the form of its class is not Ready, with the reason
+                  it. A class that runs the database in pods reads size.resources. A class
+                  that orders a managed database reads size.instanceClass. A server that
+                  lacks the form of its class is not Ready, with the reason
                   SizeFormMissing. An amount must not be negative, and a limit must not be
                   less than its request.
                 properties:
@@ -249,7 +249,9 @@ spec:
                 - message: size needs resources, instanceClass, or both
                   rule: has(self.resources) || has(self.instanceClass)
               storage:
-                description: Storage is the storage of each database instance.
+                description: |-
+                  Storage is the storage of each database instance. A managed database
+                  can run without it. Storage cannot be removed once set.
                 properties:
                   className:
                     description: |-
@@ -279,17 +281,19 @@ spec:
                     - type: integer
                     - type: string
                     description: |-
-                      Size is the size of the data volume of each instance. It cannot
-                      decrease, because a data volume of PostgreSQL cannot become smaller in
+                      Size is the size of the data volume of each instance. A class that runs
+                      the database in pods needs it. A server of the class cloudnative-pg
+                      without it is not Ready, with the reason StorageSizeMissing.
+
+                      Size can be added later. Once set, it cannot decrease and cannot be
+                      removed, because a data volume of PostgreSQL cannot become smaller in
                       place.
                     pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                     x-kubernetes-int-or-string: true
-                required:
-                - size
                 type: object
                 x-kubernetes-validations:
-                - message: storage.size cannot decrease
-                  rule: '!quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size)))'
+                - message: storage.size cannot decrease or be removed
+                  rule: '!has(oldSelf.size) || (has(self.size) && !quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size))))'
                 - message: storage.className cannot change once set
                   rule: '!has(oldSelf.className) || (has(self.className) && self.className
                     == oldSelf.className)'
@@ -319,9 +323,10 @@ spec:
             required:
             - class
             - databaseServerConfig
-            - storage
             type: object
             x-kubernetes-validations:
+            - message: storage cannot be removed once set
+              rule: '!has(oldSelf.storage) || has(self.storage)'
             - message: identity.serviceAccountName cannot change once set
               rule: '!has(oldSelf.identity) || !has(oldSelf.identity.serviceAccountName)
                 || (has(self.identity) && has(self.identity.serviceAccountName) &&
@@ -332,10 +337,11 @@ spec:
               conditions:
                 description: |-
                   Conditions represent the current state. Ready holds the reason of a
-                  failed check (ClassNotAccepted, SizeFormMissing, BackupStorageMissing,
-                  InvalidReference, and more), or the state of the server. A class
-                  controller can report more condition types. The class cloudnative-pg
-                  reports ClusterReady, ArchiveReady, ContractReady, and MonitoringReady.
+                  failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
+                  BackupStorageMissing, InvalidReference, and more), or the state of the
+                  server. A class controller can report more condition types. The class
+                  cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
+                  MonitoringReady.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -397,8 +403,8 @@ spec:
               ignoredFields:
                 description: |-
                   IgnoredFields lists each field of the spec that is set and that the
-                  class of the server does not use, as a path from spec, for example
-                  size.instanceClass.
+                  class of the server does not use. Each entry is a path from spec, for
+                  example size.instanceClass.
                 items:
                   type: string
                 type: array

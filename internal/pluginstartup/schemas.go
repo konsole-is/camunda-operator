@@ -94,7 +94,7 @@ const (
 
 	databaseServerInstancesProperty = `{"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of PostgreSQL instances."}`
 
-	databaseServerStorageSizeProperty = `{"type": "string", "title": "Storage size", "description": "The volume size of each instance, for example 20Gi. The size only grows."}`
+	databaseServerStorageSizeProperty = `{"type": "string", "title": "Storage size", "description": "The volume size of each instance, for example 20Gi. A class that runs pods needs it, and a managed database can run without it. The size only grows, and it is not removed once the server has one."}`
 
 	databaseServerRetentionProperty = `{"type": "integer", "format": "int32", "minimum": 1, "maximum": 36500, "title": "Retention", "description": "How many days into the past a point-in-time restore can reach. It applies only with a bucket from the backup storage section."}`
 )
@@ -104,7 +104,7 @@ const (
 var (
 	databaseServerParameters = `{
   "type": "object",
-  "required": ["class", "releaseRef", "storageSize"],
+  "required": ["class", "releaseRef"],
   "properties": {
     "class": ` + databaseServerClassProperty + `,
     "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the PostgreSQL major version. The claim controller sets it to the release of the claim."},
@@ -128,7 +128,7 @@ var (
 
 	managementDatabaseServerParameters = `{
   "type": "object",
-  "required": ["class", "storageSize"],
+  "required": ["class"],
   "properties": {
     "class": ` + databaseServerClassProperty + `,
     "version": {"type": "string", "title": "PostgreSQL version", "pattern": "^\\d+$", "default": "` + ManagementDatabaseServerVersion + `", "description": "The PostgreSQL major version of the server, for example 17."},

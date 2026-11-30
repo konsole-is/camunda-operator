@@ -200,14 +200,16 @@ func TestPostgresServerSetsTheServiceAccountName(t *testing.T) {
 }
 
 // liveOrders returns the live DatabaseServer orders-pg with class, storage
-// class, and storage size.
+// class, and storage size. An empty size sets no storage size.
 func liveOrders(class string, storageClass *string, size string) adapter.LiveObjects {
+	storage := &v1.DatabaseServerStorage{ClassName: storageClass}
+	if size != "" {
+		storage.Size = new(resource.MustParse(size))
+	}
+
 	return adapter.LiveObjects{{Kind: adapter.KindDatabaseServer, Name: "orders-pg"}: &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders-pg"},
-		Spec: v1.DatabaseServerSpec{
-			Class:   class,
-			Storage: v1.DatabaseServerStorage{Size: resource.MustParse(size), ClassName: storageClass},
-		},
+		Spec:       v1.DatabaseServerSpec{Class: class, Storage: storage},
 	}}
 }
 
@@ -256,30 +258,41 @@ func TestPostgresServerKeepsTheLiveStorageClass(t *testing.T) {
 	assert.Empty(t, warningOf(s, "Storage class"))
 }
 
+// An empty asked or live size stands for no storage size.
 func TestPostgresServerKeepsTheLiveStorageSize(t *testing.T) {
 	tests := []struct {
-		name, asked, live, want string
-		warning                 bool
+		name, asked, live, want, warning string
 	}{
-		{"smaller", "10Gi", "20Gi", "20Gi", true},
-		{"larger", "40Gi", "20Gi", "40Gi", false},
-		{"equal", "20Gi", "20Gi", "20Gi", false},
+		{"smaller", "10Gi", "20Gi", "20Gi", "Storage size 10Gi is smaller than 20Gi, kept 20Gi"},
+		{"larger", "40Gi", "20Gi", "40Gi", ""},
+		{"equal", "20Gi", "20Gi", "20Gi", ""},
+		{
+			"removed", "", "20Gi", "20Gi",
+			"the storage size is not removed: the server keeps the storage size 20Gi, which cannot be removed once set",
+		},
+		{"added", "20Gi", "", "20Gi", ""},
+		{"never set", "", "", "", ""},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			params := `{"class":"cloudnative-pg","releaseRef":"camunda-8-9","storageSize":"` + tt.asked + `"}`
+			params := `{"class":"cloudnative-pg","releaseRef":"camunda-8-9"}`
+			if tt.asked != "" {
+				params = `{"class":"cloudnative-pg","releaseRef":"camunda-8-9","storageSize":"` + tt.asked + `"}`
+			}
 
 			s, err := Handler{}.Build(postgresRequest(params, nil), liveOrders("cloudnative-pg", nil, tt.live))
 			require.NoError(t, err)
 
 			server, _ := renderedPostgres(t, s)
-			assert.Equal(t, tt.want, server.Spec.Storage.Size.String())
-			if tt.warning {
-				assert.Equal(t, "Storage size 10Gi is smaller than 20Gi, kept 20Gi", warningOf(s, "Storage size"))
+			if tt.want == "" {
+				assert.Nil(t, server.Spec.Storage)
 			} else {
-				assert.Empty(t, warningOf(s, "Storage size"))
+				require.NotNil(t, server.Spec.Storage)
+				require.NotNil(t, server.Spec.Storage.Size)
+				assert.Equal(t, tt.want, server.Spec.Storage.Size.String())
 			}
+			assert.Equal(t, tt.warning, warningOf(s, "Storage size"))
 		})
 	}
 }
@@ -304,13 +317,20 @@ func TestPostgreSQLSetsTheInputs(t *testing.T) {
 	assert.Empty(t, warningOf(s, "Backup storage"))
 }
 
-func TestPostgreSQLRefusesARequestWithoutAStorageSize(t *testing.T) {
-	_, err := Handler{}.Build(postgresRequest(`{"class":"cloudnative-pg","releaseRef":"camunda-8-9"}`, nil), nil)
+// A managed database can run without a storage size, so the request passes
+// none on.
+func TestPostgreSQLSetsNoStorageSizeWithoutOne(t *testing.T) {
+	params := `{"class":"cloudnative-pg","releaseRef":"camunda-8-9"}`
 
-	var failure *conditions.PreCheckFailure
-	require.ErrorAs(t, err, &failure)
-	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
-	assert.Contains(t, failure.Message, "spec.parameters.storageSize")
+	s, err := Handler{}.Build(postgresRequest(params, nil), nil)
+	require.NoError(t, err)
+	server, _ := renderedPostgres(t, s)
+	assert.Nil(t, server.Spec.Storage)
+
+	s, err = Handler{}.Build(postgresRequest(params, map[string]string{"storageClassName": "encrypted"}), nil)
+	require.NoError(t, err)
+	server, _ = renderedPostgres(t, s)
+	assert.Equal(t, &v1.DatabaseServerStorage{ClassName: new("encrypted")}, server.Spec.Storage)
 }
 
 func TestPostgreSQLTreatsAnEmptyInputAsAbsent(t *testing.T) {

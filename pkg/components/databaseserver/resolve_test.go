@@ -42,7 +42,7 @@ func resolveServer() *v1.DatabaseServer {
 			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 			}},
-			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("20Gi")},
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
 			DatabaseServerConfig: "orders-db",
 		},
 	}
@@ -136,6 +136,31 @@ func TestResolveRefusesAServerWithoutResources(t *testing.T) {
 	server.Spec.Size = nil
 	_, err = Resolve(server, nil, nil)
 	requireRefusal(t, err, v1.ReasonSizeFormMissing)
+}
+
+// No default size exists, so the class refuses a server without one.
+func TestResolveRefusesAServerWithoutAStorageSize(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Storage.Size = nil
+
+	_, err := Resolve(server, nil, nil)
+	message := requireRefusal(t, err, v1.ReasonStorageSizeMissing)
+	assert.Contains(t, message, "spec.storage.size")
+	assert.Contains(t, message, ShippedClass)
+
+	server.Spec.Storage = nil
+	_, err = Resolve(server, nil, nil)
+	requireRefusal(t, err, v1.ReasonStorageSizeMissing)
+}
+
+func TestResolveTakesTheStorageSizeOfTheServer(t *testing.T) {
+	t.Parallel()
+
+	values, err := Resolve(resolveServer(), nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "20Gi", values.StorageSize.String())
 }
 
 func TestResolveRefusesPITRWithoutBackupStorage(t *testing.T) {

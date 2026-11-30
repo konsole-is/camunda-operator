@@ -17,8 +17,21 @@ limitations under the License.
 package adapter
 
 import (
+	"k8s.io/apimachinery/pkg/api/resource"
+
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
+
+// LiveStorage returns the storage of the live server current, or empty
+// storage when it has none. The result shares memory with current.
+func LiveStorage(current *v1.DatabaseServer) v1.DatabaseServerStorage {
+	if current.Spec.Storage == nil {
+		return v1.DatabaseServerStorage{}
+	}
+
+	return *current.Spec.Storage
+}
 
 // KeepLiveClass returns the class to apply for a DatabaseServer whose live
 // class is live, which cannot change. An empty live, or an asked class equal
@@ -53,6 +66,25 @@ func KeepLiveStorageClass(asked, live *string) (*string, *pluginsv1alpha1.Summar
 	return new(*live), &pluginsv1alpha1.SummaryItem{
 		Label:    "Storage class",
 		Value:    value + ": the server keeps the storage class " + *live + ", which cannot change once set",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
+}
+
+// KeepLiveServerStorageSize returns the storage size to apply for a server
+// whose live storage size is live, which cannot decrease and cannot be
+// removed once set. A nil asked under a set live returns live and the summary
+// item that says the size is not removed. Otherwise it returns what
+// KeepLiveStorageSize returns for asked and live: a nil live returns asked.
+func KeepLiveServerStorageSize(asked, live *resource.Quantity) (*resource.Quantity, *pluginsv1alpha1.SummaryItem) {
+	if asked != nil || live == nil {
+		return KeepLiveStorageSize(asked, live, nil)
+	}
+
+	kept := live.DeepCopy()
+	return &kept, &pluginsv1alpha1.SummaryItem{
+		Label: "Storage size",
+		Value: "the storage size is not removed: the server keeps the storage size " + kept.String() +
+			", which cannot be removed once set",
 		Severity: pluginsv1alpha1.SeverityWarning,
 	}
 }

@@ -2733,7 +2733,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.size": {
-        "description": "Size is the size of each database instance. A class reads one form of\nit: a class that runs the database in pods reads size.resources, and a\nclass that orders a managed database reads size.instanceClass. A server\nthat lacks the form of its class is not Ready, with the reason\nSizeFormMissing. An amount must not be negative, and a limit must not be\nless than its request.",
+        "description": "Size is the size of each database instance. A class reads one form of\nit. A class that runs the database in pods reads size.resources. A class\nthat orders a managed database reads size.instanceClass. A server that\nlacks the form of its class is not Ready, with the reason\nSizeFormMissing. An amount must not be negative, and a limit must not be\nless than its request.",
         "anchor": "#databaseserverspec"
       },
       "spec.size.instanceClass": {
@@ -2769,7 +2769,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#cpuandmemory"
       },
       "spec.storage": {
-        "description": "Storage is the storage of each database instance.",
+        "description": "Storage is the storage of each database instance. A managed database\ncan run without it. Storage cannot be removed once set.",
         "anchor": "#databaseserverspec"
       },
       "spec.storage.className": {
@@ -2785,7 +2785,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverencryption"
       },
       "spec.storage.size": {
-        "description": "Size is the size of the data volume of each instance. It cannot\ndecrease, because a data volume of PostgreSQL cannot become smaller in\nplace.",
+        "description": "Size is the size of the data volume of each instance. A class that runs\nthe database in pods needs it. A server of the class cloudnative-pg\nwithout it is not Ready, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume of PostgreSQL cannot become smaller in\nplace.",
         "anchor": "#databaseserverstorage"
       },
       "spec.suspend": {
@@ -2801,11 +2801,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserver"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, BackupStorageMissing,\nInvalidReference, and more), or the state of the server. A class\ncontroller can report more condition types. The class cloudnative-pg\nreports ClusterReady, ArchiveReady, ContractReady, and MonitoringReady.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nBackupStorageMissing, InvalidReference, and more), or the state of the\nserver. A class controller can report more condition types. The class\ncloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and\nMonitoringReady.",
         "anchor": "#databaseserverstatus"
       },
       "status.ignoredFields": {
-        "description": "IgnoredFields lists each field of the spec that is set and that the\nclass of the server does not use, as a path from spec, for example\nsize.instanceClass.",
+        "description": "IgnoredFields lists each field of the spec that is set and that the\nclass of the server does not use. Each entry is a path from spec, for\nexample size.instanceClass.",
         "anchor": "#databaseserverstatus"
       },
       "status.objectStorageRefs": {

@@ -60,5 +60,6 @@ func TestDatabaseServerReasonVocabularyIsStable(t *testing.T) {
 
 	assert.Equal(t, "ClassNotAccepted", v1.ReasonClassNotAccepted)
 	assert.Equal(t, "SizeFormMissing", v1.ReasonSizeFormMissing)
+	assert.Equal(t, "StorageSizeMissing", v1.ReasonStorageSizeMissing)
 	assert.Equal(t, "BackupStorageMissing", v1.ReasonBackupStorageMissing)
 }

@@ -106,9 +106,9 @@ export interface DatabaseServerSpec {
   releaseRef?: string;
   /**
    * Size is the size of each database instance. A class reads one form of
-   * it: a class that runs the database in pods reads size.resources, and a
-   * class that orders a managed database reads size.instanceClass. A server
-   * that lacks the form of its class is not Ready, with the reason
+   * it. A class that runs the database in pods reads size.resources. A class
+   * that orders a managed database reads size.instanceClass. A server that
+   * lacks the form of its class is not Ready, with the reason
    * SizeFormMissing. An amount must not be negative, and a limit must not be
    * less than its request.
    */
@@ -152,9 +152,10 @@ export interface DatabaseServerSpec {
     };
   };
   /**
-   * Storage is the storage of each database instance.
+   * Storage is the storage of each database instance. A managed database
+   * can run without it. Storage cannot be removed once set.
    */
-  storage: {
+  storage?: {
     /**
      * ClassName is the StorageClass of the data volumes. When unset, the class
      * of the server chooses the StorageClass. ClassName cannot change once
@@ -173,11 +174,15 @@ export interface DatabaseServerSpec {
       keyRef: string;
     };
     /**
-     * Size is the size of the data volume of each instance. It cannot
-     * decrease, because a data volume of PostgreSQL cannot become smaller in
+     * Size is the size of the data volume of each instance. A class that runs
+     * the database in pods needs it. A server of the class cloudnative-pg
+     * without it is not Ready, with the reason StorageSizeMissing.
+     *
+     * Size can be added later. Once set, it cannot decrease and cannot be
+     * removed, because a data volume of PostgreSQL cannot become smaller in
      * place.
      */
-    size: number | string;
+    size?: number | string;
   };
   /**
    * Suspend stops the database instances and keeps their data. Defaults to
@@ -205,10 +210,11 @@ export interface DatabaseServerSpec {
 export interface DatabaseServerStatus {
   /**
    * Conditions represent the current state. Ready holds the reason of a
-   * failed check (ClassNotAccepted, SizeFormMissing, BackupStorageMissing,
-   * InvalidReference, and more), or the state of the server. A class
-   * controller can report more condition types. The class cloudnative-pg
-   * reports ClusterReady, ArchiveReady, ContractReady, and MonitoringReady.
+   * failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
+   * BackupStorageMissing, InvalidReference, and more), or the state of the
+   * server. A class controller can report more condition types. The class
+   * cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
+   * MonitoringReady.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
@@ -248,8 +254,8 @@ export interface DatabaseServerStatus {
   }[];
   /**
    * IgnoredFields lists each field of the spec that is set and that the
-   * class of the server does not use, as a path from spec, for example
-   * size.instanceClass.
+   * class of the server does not use. Each entry is a path from spec, for
+   * example size.instanceClass.
    */
   ignoredFields?: string[];
   /**

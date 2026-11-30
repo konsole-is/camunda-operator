@@ -420,13 +420,29 @@ func TestManagementDatabasesSetTheClassAndTheSize(t *testing.T) {
 	assert.Equal(t, "30Gi", server.Spec.Storage.Size.String(), "an override wins over the value of the registration")
 }
 
-func TestManagementDatabasesRefuseARequestWithoutAStorageSize(t *testing.T) {
+// A managed database can run without a storage size, so the request passes
+// none on.
+func TestManagementDatabasesSetNoStorageSizeWithoutOne(t *testing.T) {
 	request := planeRequest(`["identity"]`)
 	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg"}`)
 
-	_, err := Handler{}.Build(request, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "spec.parameters.storageSize")
+	server := previewServer(t, buildFor(t, request))
+	assert.Nil(t, server.Spec.Storage)
+}
+
+// The API server refuses a server that loses its storage size, so a request
+// without one keeps the live size.
+func TestManagementDatabasesKeepTheLiveStorageSizeOfARequestWithoutOne(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"]}`)
+
+	s, err := Handler{}.Build(request, liveServer("cloudnative-pg", "encrypted", "50Gi"))
+	require.NoError(t, err)
+	server := previewServer(t, s)
+
+	require.NotNil(t, server.Spec.Storage)
+	require.NotNil(t, server.Spec.Storage.Size)
+	assert.Equal(t, "50Gi", server.Spec.Storage.Size.String())
 }
 
 // liveServer returns the live DatabaseServer ops-db with class, a storage
@@ -436,7 +452,7 @@ func liveServer(class, storageClass, size string) adapter.LiveObjects {
 		ObjectMeta: metav1.ObjectMeta{Name: "ops-db", Namespace: "my-cluster-ns"},
 		Spec: v1.DatabaseServerSpec{
 			Class:   class,
-			Storage: v1.DatabaseServerStorage{Size: resource.MustParse(size), ClassName: &storageClass},
+			Storage: &v1.DatabaseServerStorage{Size: new(resource.MustParse(size)), ClassName: &storageClass},
 		},
 	}}
 }

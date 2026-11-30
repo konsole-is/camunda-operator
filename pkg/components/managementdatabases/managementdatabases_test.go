@@ -75,6 +75,17 @@ func TestServerWithoutStorageClassKeepsTheDefault(t *testing.T) {
 	assert.Nil(t, Server(goldenValues(planedatabases.Identity)).Spec.Storage.ClassName)
 }
 
+func TestServerWithoutStorageSizeOrClassSetsNoStorage(t *testing.T) {
+	t.Parallel()
+
+	v := goldenValues(planedatabases.Identity)
+	v.StorageSize = nil
+	assert.Nil(t, Server(v).Spec.Storage)
+
+	v.StorageClassName = new("encrypted")
+	assert.Equal(t, &v1.DatabaseServerStorage{ClassName: new("encrypted")}, Server(v).Spec.Storage)
+}
+
 // The class cloudnative-pg refuses a server that Resolve refuses. The server
 // carries the version and the contract itself, so a size is all that it
 // needs from the registration.
@@ -111,7 +122,7 @@ func goldenValues(databases ...planedatabases.Component) Values {
 		Server:      "ops-db",
 		Class:       "cloudnative-pg",
 		Version:     "17",
-		StorageSize: resource.MustParse("20Gi"),
+		StorageSize: new(resource.MustParse("20Gi")),
 		Databases:   databases,
 		Labels: map[string]string{
 			"plugins.camunda.io/registration": "management-database-server",

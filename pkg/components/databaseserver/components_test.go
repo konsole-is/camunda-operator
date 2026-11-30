@@ -104,7 +104,7 @@ func goldenMinimalDatabaseServer() goldenFixture {
 					},
 				}},
 				Instances:            new(int32(2)),
-				Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("64Gi")},
+				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("64Gi"))},
 				DatabaseServerConfig: "my-database-server",
 			},
 		},
@@ -138,8 +138,8 @@ func goldenRealisticDatabaseServer() goldenFixture {
 					Limits: &v1.CPUAndMemory{Memory: new(resource.MustParse("4Gi"))},
 				}},
 				Instances: new(int32(3)),
-				Storage: v1.DatabaseServerStorage{
-					Size:      resource.MustParse("128Gi"),
+				Storage: &v1.DatabaseServerStorage{
+					Size:      new(resource.MustParse("128Gi")),
 					ClassName: new("ssd"),
 				},
 				Identity: &v1.DatabaseServerIdentity{

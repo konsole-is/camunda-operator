@@ -98,6 +98,7 @@ type Archive struct {
 //
 // A server that the class cannot serve returns a *conditions.PreCheckFailure:
 // reason v1.ReasonSizeFormMissing without size.resources,
+// v1.ReasonStorageSizeMissing without storage.size,
 // v1.ReasonBackupStorageMissing with pitr and no backupStorage, and
 // v1.ReasonInvalidReference without a version, or with a version below
 // MinimumPostgresMajor.
@@ -116,6 +117,14 @@ func Resolve(
 		return Resolved{}, &conditions.PreCheckFailure{
 			Reason:  v1.ReasonSizeFormMissing,
 			Message: "the class " + spec.Class + " reads size.resources, and the server sets none",
+		}
+	}
+
+	if spec.Storage == nil || spec.Storage.Size == nil {
+		return Resolved{}, &conditions.PreCheckFailure{
+			Reason: v1.ReasonStorageSizeMissing,
+			Message: "the class " + spec.Class + " needs spec.storage.size for the data volume of each " +
+				"instance, and the server sets none",
 		}
 	}
 

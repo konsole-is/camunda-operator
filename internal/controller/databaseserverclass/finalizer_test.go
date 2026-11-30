@@ -167,7 +167,7 @@ var _ = Describe("DatabaseServerClass finalizer", func() {
 			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
 			Spec: v1.DatabaseServerSpec{
 				Class:                class.Name,
-				Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("1Gi")},
+				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 				DatabaseServerConfig: "camunda",
 			},
 		}

@@ -20,7 +20,6 @@ package managementdatabase
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -150,13 +149,13 @@ func managementValuesWithParameters(request *pluginsv1alpha1.PluginRequest) (mdb
 	values := p.merged(p.Overrides)
 	v := managementValues(request)
 	v.Class, v.Version, v.Databases = p.Class, p.Version, p.Databases
-	v.Size, v.Instances, v.StorageSize = values.Size, values.Instances, *values.StorageSize
+	v.Size, v.Instances, v.StorageSize = values.Size, values.Instances, values.StorageSize
 	return v, nil
 }
 
 // keepLive sets on v each value of the live server that the API server does
 // not let change: the class, the storage class once set, and a storage size
-// that is larger. It returns a summary item for each value that it kept over
+// that is larger or that v does not set. It returns a summary item for each value that it kept over
 // the one that the request asks for.
 func keepLive(v *mdb.Values, live adapter.LiveObjects) []pluginsv1alpha1.SummaryItem {
 	current, ok := adapter.LiveAs[*v1.DatabaseServer](live, adapter.KindDatabaseServer, v.Server)
@@ -172,13 +171,13 @@ func keepLive(v *mdb.Values, live adapter.LiveObjects) []pluginsv1alpha1.Summary
 		warnings = append(warnings, *kept)
 	}
 
-	v.StorageClassName, kept = adapter.KeepLiveStorageClass(v.StorageClassName, current.Spec.Storage.ClassName)
+	storage := adapter.LiveStorage(current)
+	v.StorageClassName, kept = adapter.KeepLiveStorageClass(v.StorageClassName, storage.ClassName)
 	if kept != nil {
 		warnings = append(warnings, *kept)
 	}
 
-	size, kept := adapter.KeepLiveStorageSize(&v.StorageSize, &current.Spec.Storage.Size, nil)
-	v.StorageSize = *size
+	v.StorageSize, kept = adapter.KeepLiveServerStorageSize(v.StorageSize, storage.Size)
 	if kept != nil {
 		warnings = append(warnings, *kept)
 	}
@@ -238,8 +237,7 @@ func (v sizeValues) merged(overrides sizeValues) sizeValues {
 
 // decodeManagementParameters decodes parameters with no unknown field. A
 // value that does not decode returns a *conditions.PreCheckFailure with
-// reason InvalidParameters, whose message names the field, and so does a
-// request with no storage size. An absent version
+// reason InvalidParameters, whose message names the field. An absent version
 // is pluginstartup.ManagementDatabaseServerVersion. The databases have no
 // duplicates and follow the order of planedatabases.All.
 func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementParameters, error) {
@@ -269,12 +267,6 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 		"storageSize": &p.Overrides.StorageSize,
 	}); err != nil {
 		return managementParameters{}, err
-	}
-
-	if p.merged(p.Overrides).StorageSize == nil {
-		return managementParameters{}, adapter.InvalidParameter(
-			"spec.parameters.storageSize", errors.New("a storage size is required"),
-		)
 	}
 
 	if p.Version == "" {

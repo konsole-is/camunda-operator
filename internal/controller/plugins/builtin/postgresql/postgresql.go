@@ -19,7 +19,6 @@ package postgresql
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -137,9 +136,8 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 }
 
 // decodePostgresParameters decodes parameters with no unknown field. A value
-// that does not decode, and a request with no storage size, return a
-// *conditions.PreCheckFailure with reason InvalidParameters, whose message
-// names the field.
+// that does not decode returns a *conditions.PreCheckFailure with reason
+// InvalidParameters, whose message names the field.
 func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParameters, error) {
 	var top map[string]json.RawMessage
 	if err := adapter.DecodeStrict(parameters, &top); err != nil {
@@ -169,12 +167,6 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 		return postgresParameters{}, err
 	}
 
-	if p.merged(p.Overrides).StorageSize == nil {
-		return postgresParameters{}, adapter.InvalidParameter(
-			"spec.parameters.storageSize", errors.New("a storage size is required"),
-		)
-	}
-
 	return p, nil
 }
 
@@ -198,7 +190,6 @@ func postgresServer(
 			ReleaseRef: p.ReleaseRef,
 			Size:       values.Size,
 			Instances:  values.Instances,
-			Storage:    v1.DatabaseServerStorage{Size: *values.StorageSize},
 			Identity: &v1.DatabaseServerIdentity{
 				ServiceAccountName: name + pluginstartup.SuffixDatabaseServerAccount,
 			},
@@ -206,8 +197,12 @@ func postgresServer(
 		},
 	}
 
+	storage := &v1.DatabaseServerStorage{Size: values.StorageSize}
 	if class := request.Spec.Inputs[pluginstartup.OutputStorageClassName]; class != "" {
-		server.Spec.Storage.ClassName = &class
+		storage.ClassName = &class
+	}
+	if storage.Size != nil || storage.ClassName != nil {
+		server.Spec.Storage = storage
 	}
 
 	annotations, err := adapter.DecodeAnnotations(request.Spec.Inputs)
@@ -234,8 +229,9 @@ func postgresServer(
 
 // keepLive sets on server each value of the live server current that the API
 // server does not let change: the class, the storage class once set, and a
-// storage size that is larger. It returns a summary item for each value that
-// it kept over the one that the request asks for.
+// storage size that is larger or that the request does not set. It returns a
+// summary item for each value that it kept over the one that the request asks
+// for.
 func keepLive(server, current *v1.DatabaseServer) []pluginsv1alpha1.SummaryItem {
 	var warnings []pluginsv1alpha1.SummaryItem
 
@@ -245,17 +241,24 @@ func keepLive(server, current *v1.DatabaseServer) []pluginsv1alpha1.SummaryItem 
 		warnings = append(warnings, *kept)
 	}
 
-	server.Spec.Storage.ClassName, kept = adapter.KeepLiveStorageClass(
-		server.Spec.Storage.ClassName, current.Spec.Storage.ClassName,
-	)
+	storage := &v1.DatabaseServerStorage{}
+	if server.Spec.Storage != nil {
+		storage = server.Spec.Storage
+	}
+	live := adapter.LiveStorage(current)
+
+	storage.ClassName, kept = adapter.KeepLiveStorageClass(storage.ClassName, live.ClassName)
 	if kept != nil {
 		warnings = append(warnings, *kept)
 	}
 
-	size, kept := adapter.KeepLiveStorageSize(&server.Spec.Storage.Size, &current.Spec.Storage.Size, nil)
-	server.Spec.Storage.Size = *size
+	storage.Size, kept = adapter.KeepLiveServerStorageSize(storage.Size, live.Size)
 	if kept != nil {
 		warnings = append(warnings, *kept)
+	}
+
+	if storage.ClassName != nil || storage.Size != nil {
+		server.Spec.Storage = storage
 	}
 
 	return warnings

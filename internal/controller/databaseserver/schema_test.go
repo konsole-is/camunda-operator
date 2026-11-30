@@ -44,7 +44,7 @@ func validDatabaseServer() *v1.DatabaseServer {
 		Spec: v1.DatabaseServerSpec{
 			Class:                schemaTestClass,
 			ReleaseRef:           "camunda-8-9-4",
-			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("20Gi")},
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
 			DatabaseServerConfig: "my-database-server",
 		},
 	}
@@ -69,8 +69,8 @@ func realisticDatabaseServer() *v1.DatabaseServer {
 				InstanceClass: "db.t4g.medium",
 			},
 			Instances: new(int32(2)),
-			Storage: v1.DatabaseServerStorage{
-				Size:       resource.MustParse("128Gi"),
+			Storage: &v1.DatabaseServerStorage{
+				Size:       new(resource.MustParse("128Gi")),
 				ClassName:  new("ssd"),
 				Encryption: &v1.DatabaseServerEncryption{KeyRef: "arn:aws:kms:eu-west-1:123456789012:key/orders"},
 			},
@@ -262,6 +262,18 @@ var _ = Describe("DatabaseServer schema", func() {
 			}, "objectStorageRef",
 		),
 		Entry(
+			"accepts a server without storage",
+			validDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Storage = nil
+			}, "",
+		),
+		Entry(
+			"accepts storage without a size",
+			validDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Storage = &v1.DatabaseServerStorage{ClassName: new("ssd")}
+			}, "",
+		),
+		Entry(
 			"rejects an encryption without a keyRef",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
 				o.Spec.Storage.Encryption.KeyRef = ""
@@ -324,11 +336,11 @@ var _ = Describe("DatabaseServer schema", func() {
 		obj := createdDatabaseServer()
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Storage.Size = resource.MustParse("64Gi")
+			o.Spec.Storage.Size = new(resource.MustParse("64Gi"))
 		})).To(MatchError(ContainSubstring("storage.size cannot decrease")))
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Storage.Size = resource.MustParse("256Gi")
+			o.Spec.Storage.Size = new(resource.MustParse("256Gi"))
 		})).To(Succeed())
 	})
 
@@ -362,6 +374,62 @@ var _ = Describe("DatabaseServer schema", func() {
 		Expect(unstructured.SetNestedField(obj.Object, int64(536870912), "spec", "storage", "size")).To(Succeed())
 		Expect(k8sClient.Update(ctx, obj)).
 			To(MatchError(ContainSubstring("storage.size cannot decrease")), "integer-form shrink")
+	})
+
+	// A removed size hides a shrink.
+	It("rejects the removal of the storage size and of the storage", func() {
+		obj := createdDatabaseServer()
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Size = nil
+		})).To(MatchError(ContainSubstring("storage.size cannot decrease or be removed")))
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage = nil
+		})).To(MatchError(ContainSubstring("storage cannot be removed once set")))
+	})
+
+	It("accepts a storage size on a server that had none, and then refuses a smaller one", func() {
+		obj := validDatabaseServer()
+		obj.Namespace = schemaTestNamespace
+		obj.Spec.Storage = nil
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage = &v1.DatabaseServerStorage{ClassName: new("ssd")}
+		})).To(Succeed(), "storage without a size on a server that had no storage")
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Size = new(resource.MustParse("20Gi"))
+		})).To(Succeed(), "a size on storage that had none")
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Size = new(resource.MustParse("10Gi"))
+		})).To(MatchError(ContainSubstring("storage.size cannot decrease")))
+	})
+
+	It("keeps the storage class and the encryption fixed once set on a server that had no storage", func() {
+		obj := validDatabaseServer()
+		obj.Namespace = schemaTestNamespace
+		obj.Spec.Storage = nil
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage = &v1.DatabaseServerStorage{
+				ClassName:  new("ssd"),
+				Encryption: &v1.DatabaseServerEncryption{KeyRef: "orders-key"},
+			}
+		})).To(Succeed())
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.ClassName = new("hdd")
+		})).To(MatchError(ContainSubstring("storage.className cannot change once set")))
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Encryption = &v1.DatabaseServerEncryption{KeyRef: "another-key"}
+		})).To(MatchError(ContainSubstring("storage.encryption cannot change once set")))
 	})
 
 	It("rejects a change of the storage class once set", func() {

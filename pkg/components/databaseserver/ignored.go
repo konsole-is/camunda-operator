@@ -31,7 +31,7 @@ func IgnoredFields(spec v1.DatabaseServerSpec) []string {
 	if spec.Size != nil && spec.Size.InstanceClass != "" {
 		ignored = append(ignored, "size.instanceClass")
 	}
-	if spec.Storage.Encryption != nil {
+	if spec.Storage != nil && spec.Storage.Encryption != nil {
 		ignored = append(ignored, "storage.encryption")
 	}
 
