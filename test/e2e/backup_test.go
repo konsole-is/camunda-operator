@@ -153,10 +153,9 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("reading the repository name from the storage contract")
-		var contract v1.SecondaryStorageConfig
-		Expect(utils.Get(sscResource, storageConfig, cluster.Namespace, &contract)).To(Succeed())
-		Expect(contract.Spec.Elasticsearch).NotTo(BeNil())
-		Expect(contract.Spec.Elasticsearch.SnapshotRepository).To(Equal(esRepository(cluster, elasticsearch)))
+		var contract v1.SearchConfig
+		Expect(utils.Get(searchResource, storageConfig, cluster.Namespace, &contract)).To(Succeed())
+		Expect(contract.Spec.SnapshotRepository).To(Equal(esRepository(cluster, elasticsearch)))
 
 		By("waiting for the cluster to publish the repository in its management binding")
 		Eventually(func(g Gomega) {
@@ -350,8 +349,8 @@ func runtimeBackupObjects(cluster *v1.CamundaCluster, id int64) ([]utils.RustFSO
 // holds, read through the published storage contract the way a consumer
 // reads it.
 func snapshotNames(namespace, storageConfig, repository string) ([]string, error) {
-	var contract v1.SecondaryStorageConfig
-	if err := utils.Get(sscResource, storageConfig, namespace, &contract); err != nil {
+	var contract v1.SearchConfig
+	if err := utils.Get(searchResource, storageConfig, namespace, &contract); err != nil {
 		return nil, err
 	}
 

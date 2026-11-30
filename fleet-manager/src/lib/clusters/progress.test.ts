@@ -183,7 +183,7 @@ describe("waitedRequests", () => {
     [
       {
         section: "secondary-storage",
-        registration: "existing-secondary-storage",
+        registration: "existing-search",
       },
       { section: "encryption-key", registration: "kms" },
     ],
@@ -191,7 +191,7 @@ describe("waitedRequests", () => {
       requests: [
         {
           section: "secondary-storage",
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
           name: "orders-secondary-storage",
         },
         {
@@ -209,7 +209,7 @@ describe("waitedRequests", () => {
         name: `orders-${section}`,
         generation: 1,
       },
-      spec: { section, registration: "existing-secondary-storage" },
+      spec: { section, registration: "existing-search" },
       status: {
         conditions: [condition("OutputsReady", outputs ? "True" : "False")],
         ...(outputs && { outputs }),
@@ -230,7 +230,7 @@ describe("waitedRequests", () => {
 
   it("waits for no selection whose request reports its outputs", () => {
     const ready = request("secondary-storage", {
-      secondaryStorageConfig: "orders-storage",
+      storage: '{"search":"orders-storage"}',
     });
     expect(waitedRequests(claim, waitSections, [ready])).toEqual([]);
   });

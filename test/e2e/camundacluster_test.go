@@ -58,15 +58,14 @@ const (
 	// layering end to end.
 	ccRDBMSPreset  = "camunda-rdbms-e2e-preset"
 	ccRDBMSRelease = "camunda-rdbms-e2e-release"
-	// ccStorageConfig is the SecondaryStorageConfig of the Elasticsearch
-	// flow, published by its ElasticsearchCluster.
+	// ccStorageConfig is the SearchConfig of the Elasticsearch flow,
+	// published by its ElasticsearchCluster.
 	ccStorageConfig = "camunda-storage"
-	// ccRDBMSServer, ccRDBMSDatabase, and ccRDBMSStorageConfig are the
-	// DatabaseServerConfig, the Database, and its SecondaryStorageConfig of
-	// the RDBMS flow.
-	ccRDBMSServer        = "camunda-rdbms-postgres"
-	ccRDBMSDatabase      = "camunda-rdbms"
-	ccRDBMSStorageConfig = "camunda-rdbms-storage"
+	// ccRDBMSServer and ccRDBMSDatabase are the DatabaseServerConfig and the
+	// Database of the RDBMS flow. The cluster names the DatabaseConfig that the
+	// Database publishes under its own name.
+	ccRDBMSServer   = "camunda-rdbms-postgres"
+	ccRDBMSDatabase = "camunda-rdbms"
 	// processID is the BPMN process id of testdata/process.bpmn.
 	processID   = "e2e-process"
 	processFile = "process.bpmn"
@@ -114,16 +113,21 @@ var webAppPaths = []string{"/operate/", "/tasklist/", "/admin/"}
 
 // newCluster returns the CamundaCluster of a flow: the 8.9 default topology
 // (one broker, one standalone gateway that hosts the web applications) on
-// the named storage binding, sized for a kind node. backupRef names the
-// bucket contract of the backups, or is empty for a flow that takes none.
-func newCluster(namespace, platform, storageRef, backupRef string, connectors bool) *v1.CamundaCluster {
+// storage, sized for a kind node. backupRef names the bucket contract of the
+// backups, or is empty for a flow that takes none.
+func newCluster(
+	namespace, platform string,
+	storage *v1.ClusterStorage,
+	backupRef string,
+	connectors bool,
+) *v1.CamundaCluster {
 	cluster := &v1.CamundaCluster{
 		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaCluster"},
 		ObjectMeta: metav1.ObjectMeta{Name: ccName, Namespace: namespace},
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: platform,
 			Version:           os.Getenv(envCamundaVersion),
-			StorageRef:        storageRef,
+			Storage:           storage,
 			BackupStorageRef:  backupRef,
 			Zeebe: &v1.ZeebeSpec{
 				WorkloadSpec: v1.WorkloadSpec{Resources: requests("1", "1.5Gi")},
@@ -187,16 +191,16 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: ccNamespace},
 			Spec: v1.ElasticsearchClusterSpec{
-				Version:                os.Getenv(envElasticsearchVersion),
-				Replicas:               new(int32(1)),
-				StorageSize:            new(resource.MustParse(esStorageSize)),
-				Resources:              capped("500m", "1Gi", "1536Mi"),
-				ExtraEnv:               esHeapEnv(),
-				SecondaryStorageConfig: ccStorageConfig,
-				SnapshotStorageRef:     backupStorage,
+				Version:            os.Getenv(envElasticsearchVersion),
+				Replicas:           new(int32(1)),
+				StorageSize:        new(resource.MustParse(esStorageSize)),
+				Resources:          capped("500m", "1Gi", "1536Mi"),
+				ExtraEnv:           esHeapEnv(),
+				SearchConfig:       ccStorageConfig,
+				SnapshotStorageRef: backupStorage,
 			},
 		}
-		cluster = newCluster(ccNamespace, ccPlatform, ccStorageConfig, backupStorage, true)
+		cluster = newCluster(ccNamespace, ccPlatform, &v1.ClusterStorage{Search: ccStorageConfig}, backupStorage, true)
 		// brokerClaim is the data volume of the single broker, as it was
 		// bound before suspension.
 		brokerClaim corev1.PersistentVolumeClaim
@@ -213,7 +217,7 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 		Expect(apply(elasticsearch)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, esResource, esName, ccNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, ccStorageConfig, ccNamespace, v1.ReasonHealthy)
+			expectReady(g, searchResource, ccStorageConfig, ccNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("creating the platform config")
@@ -543,12 +547,13 @@ var _ = Describe("CamundaCluster on RDBMS", Ordered, Label(utils.LabelCamundaClu
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "Database"},
 			ObjectMeta: metav1.ObjectMeta{Name: ccRDBMSDatabase, Namespace: ccRDBMSNamespace},
 			Spec: v1.DatabaseSpec{
-				ServerRef:              ccRDBMSServer,
-				DatabaseName:           dbDatabaseName,
-				SecondaryStorageConfig: ccRDBMSStorageConfig,
+				ServerRef:    ccRDBMSServer,
+				DatabaseName: dbDatabaseName,
 			},
 		}
-		cluster = newCluster(ccRDBMSNamespace, ccRDBMSPlatform, ccRDBMSStorageConfig, backupStorage, false)
+		cluster = newCluster(
+			ccRDBMSNamespace, ccRDBMSPlatform, &v1.ClusterStorage{Database: ccRDBMSDatabase}, backupStorage, false,
+		)
 		// The sizing of the cluster moves into a preset and the version into
 		// a release, so this flow runs the layered configuration that a
 		// fleet uses.
@@ -595,7 +600,7 @@ var _ = Describe("CamundaCluster on RDBMS", Ordered, Label(utils.LabelCamundaClu
 		Expect(apply(database)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, dbResource, ccRDBMSDatabase, ccRDBMSNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, ccRDBMSStorageConfig, ccRDBMSNamespace, v1.ReasonHealthy)
+			expectReady(g, dbConfigResource, ccRDBMSDatabase, ccRDBMSNamespace, v1.ReasonHealthy)
 		}, 3*time.Minute).Should(Succeed())
 
 		By("creating the platform config, the preset, and the release")

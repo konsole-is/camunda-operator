@@ -221,19 +221,18 @@ func (res *resolver) checkBucketCredentials(ctx context.Context, bucket *v1.Obje
 // cluster; a hand-written contract needs it set by hand, after the repository
 // is registered.
 func (res *resolver) requireSnapshotRepository(in *components.Input) error {
-	if in.Storage.Type != v1.SecondaryStorageTypeElasticsearch || in.Storage.Elasticsearch == nil {
-		return nil
-	}
-	if in.Storage.Elasticsearch.SnapshotRepository != "" {
+	es := in.Storage.SearchSpec()
+	if es == nil || es.SnapshotRepository != "" {
 		return nil
 	}
 
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonInvalidReference,
 		Message: fmt.Sprintf(
-			"SecondaryStorageConfig %q has no elasticsearch.snapshotRepository, which a cluster with a "+
+			"%s %q has no spec.snapshotRepository, which a cluster with a "+
 				"backupStorageRef needs to write backups to",
-			objectPath(client.ObjectKey{Namespace: res.cluster.Namespace, Name: res.cluster.Spec.StorageRef}),
+			in.Storage.ObjectKind(),
+			objectPath(in.Storage.Key),
 		),
 	}
 }

@@ -1,5 +1,5 @@
 # The Elasticsearch cluster that holds the secondary storage of my-cluster.
-# The operator publishes the SecondaryStorageConfig my-storage-config from it,
+# The operator publishes the SearchConfig my-storage-config from it,
 # with the endpoint and the generated credentials. Do not write that contract
 # by hand.
 #
@@ -20,4 +20,4 @@ spec:
     requests:
       cpu: 500m
       memory: 1Gi
-  secondaryStorageConfig: my-storage-config
+  searchConfig: my-storage-config

@@ -27,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 func TestCannotStart(t *testing.T) {
@@ -46,28 +47,28 @@ func TestCannotStart(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		cluster     *v1.CamundaCluster
-		storageType v1.SecondaryStorageType
-		want        string
+		name    string
+		cluster *v1.CamundaCluster
+		kind    clusterstorage.Kind
+		want    string
 	}{
 		{
-			name:        "a ready RDBMS cluster starts the backup",
-			cluster:     cluster(binding, metav1.ConditionTrue, v1.ReasonHealthy),
-			storageType: v1.SecondaryStorageTypeRDBMS,
-			want:        "",
+			name:    "a ready RDBMS cluster starts the backup",
+			cluster: cluster(binding, metav1.ConditionTrue, v1.ReasonHealthy),
+			kind:    clusterstorage.KindDatabase,
+			want:    "",
 		},
 		{
-			name:        "an RDBMS cluster whose Ready is False names its Ready reason",
-			cluster:     cluster(binding, metav1.ConditionFalse, v1.ReasonInvalidReference),
-			storageType: v1.SecondaryStorageTypeRDBMS,
-			want:        `CamundaCluster "cc" is not ready: Ready is False with reason InvalidReference`,
+			name:    "an RDBMS cluster whose Ready is False names its Ready reason",
+			cluster: cluster(binding, metav1.ConditionFalse, v1.ReasonInvalidReference),
+			kind:    clusterstorage.KindDatabase,
+			want:    `CamundaCluster "cc" is not ready: Ready is False with reason InvalidReference`,
 		},
 		{
-			name:        "an RDBMS cluster whose Ready is Unknown does not start the backup",
-			cluster:     cluster(binding, metav1.ConditionUnknown, v1.ReasonProgressing),
-			storageType: v1.SecondaryStorageTypeRDBMS,
-			want:        `CamundaCluster "cc" is not ready: Ready is Unknown with reason Progressing`,
+			name:    "an RDBMS cluster whose Ready is Unknown does not start the backup",
+			cluster: cluster(binding, metav1.ConditionUnknown, v1.ReasonProgressing),
+			kind:    clusterstorage.KindDatabase,
+			want:    `CamundaCluster "cc" is not ready: Ready is Unknown with reason Progressing`,
 		},
 		{
 			name: "an RDBMS cluster without a Ready condition does not start the backup",
@@ -75,14 +76,14 @@ func TestCannotStart(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "cc", Namespace: "ns"},
 				Status:     v1.CamundaClusterStatus{Management: binding},
 			},
-			storageType: v1.SecondaryStorageTypeRDBMS,
-			want:        `CamundaCluster "cc" is not ready: it reports no Ready condition yet`,
+			kind: clusterstorage.KindDatabase,
+			want: `CamundaCluster "cc" is not ready: it reports no Ready condition yet`,
 		},
 		{
-			name:        "a degraded Elasticsearch cluster that publishes its binding starts the backup",
-			cluster:     cluster(binding, metav1.ConditionFalse, string(component.Degraded)),
-			storageType: v1.SecondaryStorageTypeElasticsearch,
-			want:        "",
+			name:    "a degraded Elasticsearch cluster that publishes its binding starts the backup",
+			cluster: cluster(binding, metav1.ConditionFalse, string(component.Degraded)),
+			kind:    clusterstorage.KindSearch,
+			want:    "",
 		},
 		{
 			name: "an Elasticsearch binding without a backup repository names the Ready reason",
@@ -91,21 +92,21 @@ func TestCannotStart(t *testing.T) {
 				metav1.ConditionFalse,
 				v1.ReasonInvalidReference,
 			),
-			storageType: v1.SecondaryStorageTypeElasticsearch,
+			kind: clusterstorage.KindSearch,
 			want: `CamundaCluster "cc" publishes no backup repository, ` +
 				"and Ready is False with reason InvalidReference",
 		},
 		{
-			name:        "a cluster without a binding does not start the backup of either kind",
-			cluster:     cluster(nil, metav1.ConditionFalse, v1.ReasonInvalidReference),
-			storageType: v1.SecondaryStorageTypeElasticsearch,
+			name:    "a cluster without a binding does not start the backup of either kind",
+			cluster: cluster(nil, metav1.ConditionFalse, v1.ReasonInvalidReference),
+			kind:    clusterstorage.KindSearch,
 			want: "CamundaCluster ns/cc has not published its management binding yet, " +
 				"and Ready is False with reason InvalidReference",
 		},
 		{
-			name:        "a binding without an endpoint counts as not published",
-			cluster:     cluster(&v1.ManagementBinding{}, metav1.ConditionTrue, v1.ReasonHealthy),
-			storageType: v1.SecondaryStorageTypeRDBMS,
+			name:    "a binding without an endpoint counts as not published",
+			cluster: cluster(&v1.ManagementBinding{}, metav1.ConditionTrue, v1.ReasonHealthy),
+			kind:    clusterstorage.KindDatabase,
 			want: "CamundaCluster ns/cc has not published its management binding yet, " +
 				"and Ready is True with reason Healthy",
 		},
@@ -114,7 +115,7 @@ func TestCannotStart(t *testing.T) {
 			cluster: &v1.CamundaCluster{
 				ObjectMeta: metav1.ObjectMeta{Name: "cc", Namespace: "ns"},
 			},
-			storageType: v1.SecondaryStorageTypeRDBMS,
+			kind: clusterstorage.KindDatabase,
 			want: "CamundaCluster ns/cc has not published its management binding yet, " +
 				"and it reports no Ready condition yet",
 		},
@@ -125,7 +126,7 @@ func TestCannotStart(t *testing.T) {
 				metav1.ConditionTrue,
 				v1.ReasonHealthy,
 			),
-			storageType: v1.SecondaryStorageTypeElasticsearch,
+			kind: clusterstorage.KindSearch,
 			want: "the management binding of CamundaCluster ns/cc is unusable: " +
 				`unsupported Camunda version "8.10.0": this client knows 8.9 only, ` +
 				"and Ready is True with reason Healthy",
@@ -135,7 +136,7 @@ func TestCannotStart(t *testing.T) {
 	r := &BackupScheduleReconciler{APIReader: fake.NewClientBuilder().Build()}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := r.cannotStart(context.Background(), tt.cluster, tt.storageType)
+			got, err := r.cannotStart(context.Background(), tt.cluster, tt.kind)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})

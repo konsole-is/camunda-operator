@@ -12,7 +12,7 @@ const CEL_ORDER = [
   "connectors.version",
   "serviceAccount.name",
   "connectors.serviceAccount.name",
-  "storageRef",
+  "storage",
   "backupStorageRef",
 ];
 
@@ -56,7 +56,7 @@ describe("REFUSED_CLUSTER_FIELDS", () => {
       "connectors.version": "release",
       "serviceAccount.name": "claimController",
       "connectors.serviceAccount.name": "claimController",
-      storageRef: "section",
+      storage: "section",
       backupStorageRef: "section",
     });
   });

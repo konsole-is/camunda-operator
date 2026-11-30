@@ -48,11 +48,11 @@ func TestConfigHashStableAndSensitive(t *testing.T) {
 	assert.NotEqual(t, base, hash(bumped), "a changed Secret digest rolls the pods")
 
 	url := fixtureDefault(t)
-	url.Storage.Elasticsearch.Endpoint = "https://other:9200"
+	url.Storage.Search.Endpoint = "https://other:9200"
 	assert.NotEqual(t, base, hash(url), "an env value change rolls the pods")
 
 	secretName := fixtureDefault(t)
-	secretName.Storage.Elasticsearch.CredentialsSecretRef.Name = "other-user"
+	secretName.Storage.Search.CredentialsSecretRef.Name = "other-user"
 	assert.NotEqual(t, base, hash(secretName), "a Secret reference change rolls the pods")
 
 	envFrom := fixtureDefault(t)
@@ -117,7 +117,7 @@ func TestBucketHashInputsKeepTheHashOfTheClusterProcesses(t *testing.T) {
 		"Secret/my-cluster-ns/minio-keys=0123456789abcdef",
 	}
 	scoped := separatedInput(t, s3Bucket(), nil)
-	scoped.HashInputs = []string{"Secret/my-cluster-ns/es-user=12", "SecondaryStorageConfig/my-cluster-ns/es=1"}
+	scoped.HashInputs = []string{"Secret/my-cluster-ns/es-user=12", "SearchConfig/my-cluster-ns/es=1"}
 	scoped.BucketHashInputs = bucketInputs
 	shared := separatedInput(t, s3Bucket(), nil)
 	shared.HashInputs = append(slices.Clone(scoped.HashInputs), bucketInputs...)

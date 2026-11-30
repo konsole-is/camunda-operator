@@ -76,6 +76,8 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "logicalrestorerdbms"
 
+const consumer = "a relational restore"
+
 const (
 	// clusterRefField indexes restores by the namespace and name of their
 	// targetClusterRef, so an event on a cluster wakes the restores that wait
@@ -169,7 +171,7 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // completes. Each write is a server-side apply of one field under a field
 // manager of its own, so patch is the only verb it needs on a CamundaCluster.
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusterpresets;secondarystorageconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;logicalbackuprdbmses,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusterpresets;searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;logicalbackuprdbmses,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=replicasets;deployments,verbs=list
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete

@@ -27,6 +27,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // s3Bucket returns an S3 contract with workload identity, the shape that a
@@ -91,7 +92,7 @@ func TestBackupEnvIsAbsentWithoutABucket(t *testing.T) {
 func TestBackupEnvRendersTheS3StoreAndTheRepositoryName(t *testing.T) {
 	in := newInput(t, func(in *Input) {
 		in.Backup = s3Bucket()
-		in.Storage.Elasticsearch.SnapshotRepository = fixtureSnapshotRepository
+		in.Storage.Search.SnapshotRepository = fixtureSnapshotRepository
 	})
 
 	env := render(in, Process{Component: ComponentZeebe}).env
@@ -291,11 +292,15 @@ func rdbmsBackupInput(t *testing.T, backup *v1.ClusterBackupSpec) Input {
 	return newInput(t, func(in *Input) {
 		in.Backup = s3Bucket()
 		in.Storage = Storage{
-			Type: v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &RDBMSStorage{
-				Host: "postgres.my-cluster-ns.svc", Port: 5432, Database: "camunda",
-				Credentials: v1.LocalCredentialsSecretRef{
-					Name: "db-user", UsernameKey: "username", PasswordKey: "password",
+			Storage: clusterstorage.Storage{
+				Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase},
+				Database: &clusterstorage.Database{
+					Host:         "postgres.my-cluster-ns.svc",
+					Port:         5432,
+					DatabaseName: "camunda",
+					Credentials: v1.LocalCredentialsSecretRef{
+						Name: "db-user", UsernameKey: "username", PasswordKey: "password",
+					},
 				},
 			},
 		}
@@ -628,7 +633,7 @@ func TestBackupStoreEnvIsBrokerOnly(t *testing.T) {
 
 	in := newInput(t, func(in *Input) {
 		in.Backup = minioBucket()
-		in.Storage.Elasticsearch.SnapshotRepository = fixtureSnapshotRepository
+		in.Storage.Search.SnapshotRepository = fixtureSnapshotRepository
 	})
 
 	gateway := render(in, Process{Component: ComponentGateway, Kind: ProcessDeployment})

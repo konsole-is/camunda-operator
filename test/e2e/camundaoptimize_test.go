@@ -52,7 +52,7 @@ const (
 	optimizeName       = "camunda-optimize"
 	optimizePlatform   = "camunda-optimize-e2e"
 	optimizeAuthConfig = "camunda-optimize-e2e-auth"
-	// optimizeStorage is the SecondaryStorageConfig of the flow.
+	// optimizeStorage is the SearchConfig of the flow.
 	optimizeStorage = "camunda-optimize-storage"
 	// optimizeSecretName is the Secret of the namespace that holds the client
 	// secret of the realm, and optimizeClientKey the key inside it.
@@ -76,10 +76,10 @@ const (
 	optimizeImportTimeout = 10 * time.Minute
 )
 
-// optimizeContract is the SecondaryStorageConfig that the
-// ElasticsearchCluster of this flow publishes. BeforeAll reads it, and every
-// call against Elasticsearch authenticates and trusts through it.
-var optimizeContract v1.SecondaryStorageConfig
+// optimizeContract is the SearchConfig that the ElasticsearchCluster of
+// this flow publishes. BeforeAll reads it, and every call against
+// Elasticsearch authenticates and trusts through it.
+var optimizeContract v1.SearchConfig
 
 // optimizeElasticsearch is the Elasticsearch of this flow. It is an
 // ElasticsearchCluster, so its endpoint is HTTPS with the private
@@ -93,12 +93,12 @@ func optimizeElasticsearch() *v1.ElasticsearchCluster {
 		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 		ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: optimizeNamespace},
 		Spec: v1.ElasticsearchClusterSpec{
-			Version:                os.Getenv(envElasticsearchVersion),
-			Replicas:               new(int32(1)),
-			StorageSize:            new(resource.MustParse(esStorageSize)),
-			Resources:              capped("500m", "1Gi", "1536Mi"),
-			ExtraEnv:               esHeapEnv(),
-			SecondaryStorageConfig: optimizeStorage,
+			Version:      os.Getenv(envElasticsearchVersion),
+			Replicas:     new(int32(1)),
+			StorageSize:  new(resource.MustParse(esStorageSize)),
+			Resources:    capped("500m", "1Gi", "1536Mi"),
+			ExtraEnv:     esHeapEnv(),
+			SearchConfig: optimizeStorage,
 		},
 	}
 }
@@ -176,7 +176,13 @@ func newOptimize() *v1.CamundaOptimize {
 
 var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), func() {
 	var (
-		cluster  = newCluster(optimizeNamespace, optimizePlatform, optimizeStorage, "", false)
+		cluster = newCluster(
+			optimizeNamespace,
+			optimizePlatform,
+			&v1.ClusterStorage{Search: optimizeStorage},
+			"",
+			false,
+		)
 		optimize = newOptimize()
 		// exporterEnv are the entries that the operator applies to
 		// spec.zeebe.extraEnv of the cluster. The credentials of the contract
@@ -198,16 +204,15 @@ var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), 
 		Expect(apply(optimizeElasticsearch())).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, esResource, esName, optimizeNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, optimizeStorage, optimizeNamespace, v1.ReasonHealthy)
+			expectReady(g, searchResource, optimizeStorage, optimizeNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("reading the published storage contract")
-		Expect(utils.Get(sscResource, optimizeStorage, optimizeNamespace, &optimizeContract)).To(Succeed())
-		Expect(optimizeContract.Spec.Elasticsearch).NotTo(BeNil())
-		Expect(optimizeContract.Spec.Elasticsearch.Endpoint).To(HavePrefix("https://"))
-		Expect(optimizeContract.Spec.Elasticsearch.CASecretRef).NotTo(BeNil())
+		Expect(utils.Get(searchResource, optimizeStorage, optimizeNamespace, &optimizeContract)).To(Succeed())
+		Expect(optimizeContract.Spec.Endpoint).To(HavePrefix("https://"))
+		Expect(optimizeContract.Spec.CASecretRef).NotTo(BeNil())
 		// The Optimize of this flow sets no indexReplicas.
-		storage := *optimizeContract.Spec.Elasticsearch
+		storage := optimizeContract.Spec
 		exporterEnv = components.ExporterEnv(storage, storage.IndexReplicas(nil))
 
 		By("waiting for Elasticsearch to answer with the credentials of the contract")

@@ -36,7 +36,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/databaseconfig"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
 )
 
 const (
@@ -103,8 +102,6 @@ type PublishedBindings struct {
 	Secrets []string
 	// DatabaseConfigs names the published DatabaseConfigs.
 	DatabaseConfigs []string
-	// SecondaryStorageConfigs names the published SecondaryStorageConfigs.
-	SecondaryStorageConfigs []string
 }
 
 // ResolveBindings applies the documented defaults to the binding names of db.
@@ -168,9 +165,7 @@ func BackupUserName(databaseName string) string {
 
 // BindingsComponent assembles the single bindings component. It holds the
 // application credentials Secret, the backup credentials Secret (gated on
-// backup enabled), the DatabaseConfig, and the SecondaryStorageConfig. The
-// SecondaryStorageConfig is present only when spec.secondaryStorageConfig is
-// set. It registers the database as rdbms secondary storage.
+// backup enabled), and the DatabaseConfig.
 //
 // All children land in the namespace of the Database. Each of them carries an
 // owner reference to it.
@@ -201,32 +196,13 @@ func BindingsComponent(db *v1.Database, rb Bindings) (*component.Component, erro
 		return nil, err
 	}
 
-	builder := bindingsComponentBuilder().
+	return bindingsComponentBuilder().
 		WithResource(appSecret).
 		WithResource(
 			backupSecret, component.GatedBy(feature.NewBooleanGate(rb.BackupEnabled)), component.DeleteOnlyIfOwned(),
 		).
-		WithResource(dbConfig)
-
-	// The SecondaryStorageConfig has no name when the field is unset, so it is
-	// omitted rather than gated. If the field is cleared, the existing contract
-	// stays in place until the Database is deleted and owner-reference garbage
-	// collection removes it.
-	if db.Spec.SecondaryStorageConfig != "" {
-		ssc, err := secondarystorageconfig.NewBuilder(&v1.SecondaryStorageConfig{
-			ObjectMeta: bindingMeta(db, db.Spec.SecondaryStorageConfig),
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: rb.DatabaseConfigName},
-			},
-		}).Build()
-		if err != nil {
-			return nil, err
-		}
-		builder = builder.WithResource(ssc)
-	}
-
-	return builder.Build()
+		WithResource(dbConfig).
+		Build()
 }
 
 // credentialSecret builds the baseline for a published credential Secret. A
@@ -331,16 +307,6 @@ func WithdrawnBindingsComponent(
 	for _, name := range published.DatabaseConfigs {
 		res, err := databaseconfig.NewBuilder(
 			&v1.DatabaseConfig{ObjectMeta: bindingMeta(db, name)},
-		).Build()
-		if err != nil {
-			return nil, err
-		}
-		builder = builder.WithResource(res, component.DeleteOnlyIfOwned())
-	}
-
-	for _, name := range published.SecondaryStorageConfigs {
-		res, err := secondarystorageconfig.NewBuilder(
-			&v1.SecondaryStorageConfig{ObjectMeta: bindingMeta(db, name)},
 		).Build()
 		if err != nil {
 			return nil, err

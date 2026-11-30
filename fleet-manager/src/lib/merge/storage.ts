@@ -21,7 +21,7 @@ export const elasticsearchRules = {
   scheduling: "block",
   snapshotStorageRef: "value",
   secureSettings: "collection",
-  secondaryStorageConfig: { instance: "value" },
+  searchConfig: { instance: "value" },
   monitoring: "block",
   persistentVolumeClaimRetentionPolicy: "block",
   suspend: { instance: "value" },

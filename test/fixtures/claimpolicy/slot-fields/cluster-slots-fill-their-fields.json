@@ -258,7 +258,7 @@
             }
           ],
           "outputs": {
-            "secondaryStorageConfig": "team-a-es"
+            "storage": "{\"search\":\"team-a-es\"}"
           }
         }
       },
@@ -315,9 +315,11 @@
       },
       {
         "kind": "CamundaCluster",
-        "path": "spec.storageRef",
+        "path": "spec.storage",
         "section": "secondary-storage",
-        "value": "team-a-es"
+        "value": {
+          "search": "team-a-es"
+        }
       },
       {
         "kind": "CamundaCluster",

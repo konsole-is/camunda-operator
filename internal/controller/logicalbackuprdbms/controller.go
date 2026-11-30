@@ -68,6 +68,8 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "logicalbackuprdbms"
 
+const consumer = "a relational backup"
+
 const (
 	// clusterKeyIndex indexes backups by the namespace/name of the cluster
 	// they reference, for the serialization pre-check and the cluster watch.
@@ -183,7 +185,7 @@ type LogicalBackupRDBMSReconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackuprdbmses,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackuprdbmses/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackuprdbmses/finalizers,verbs=update
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;secondarystorageconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;camundaclusterpresets,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;camundaclusterpresets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=pods,verbs=list;watch

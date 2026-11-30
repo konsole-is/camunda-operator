@@ -62,7 +62,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 			g.Expect(cluster.Labels).
 				To(HaveKeyWithValue(pluginsv1alpha1.LabelRegistration, pluginstartup.RegistrationElasticsearch))
 			g.Expect(cluster.Labels).To(HaveKeyWithValue(pluginsv1alpha1.LabelRequest, request.Name))
-			g.Expect(cluster.Spec.SecondaryStorageConfig).To(Equal(name))
+			g.Expect(cluster.Spec.SearchConfig).To(Equal(name))
 			g.Expect(cluster.Spec.SnapshotStorageRef).To(Equal("orders-backup"))
 			g.Expect(cluster.Spec.StorageClassName).To(HaveValue(Equal("encrypted")))
 			g.Expect(cluster.Spec.ServiceAccount).NotTo(BeNil())
@@ -76,17 +76,13 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 		}, timeout, interval).Should(Succeed())
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionFalse, "Blocked")
 
-		createContract(&v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: "my-camunda-db"},
-			},
-		})
+		createContract(newSearchConfigNamed(name))
 
 		live := expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
 		Expect(meta.IsStatusConditionTrue(live.Status.Conditions, v1.ConditionReady)).To(BeFalse())
-		Expect(live.Status.Outputs).To(Equal(map[string]string{pluginstartup.OutputSecondaryStorageConfig: name}))
+		Expect(live.Status.Outputs).To(Equal(map[string]string{
+			pluginstartup.OutputStorage: `{"search":"` + name + `"}`,
+		}))
 
 		setClusterReady(name)
 
@@ -226,7 +222,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 			g.Expect(cluster.Labels).
 				To(HaveKeyWithValue(pluginsv1alpha1.LabelRegistration, pluginstartup.RegistrationElasticsearch))
 			g.Expect(cluster.Labels).To(HaveKeyWithValue(pluginsv1alpha1.LabelRequest, request.Name))
-			g.Expect(cluster.Spec.SecondaryStorageConfig).To(Equal(name))
+			g.Expect(cluster.Spec.SearchConfig).To(Equal(name))
 		}, timeout, interval).Should(Succeed())
 	})
 
@@ -243,7 +239,7 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 					APIVersion: "v1", Kind: "ConfigMap", Name: holder.Name, UID: holder.UID, Controller: new(true),
 				}},
 			},
-			Spec: v1.ElasticsearchClusterSpec{SecondaryStorageConfig: name},
+			Spec: v1.ElasticsearchClusterSpec{SearchConfig: name},
 		}
 		createContract(foreign)
 		request := newElasticsearchRequest(

@@ -31,6 +31,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -84,11 +85,12 @@ func (r *LogicalBackupRDBMSReconciler) admit(
 	}()
 
 	precheck, err := logicalbackup.PreCheck(ctx, logicalbackup.PreCheckRequest{
-		Reader:      r.APIReader,
-		Ref:         backup.Spec.ClusterRef,
-		Namespace:   backup.Namespace,
-		StorageType: v1.SecondaryStorageTypeRDBMS,
-		InProgress:  r.inProgress(backup),
+		Reader:     r.APIReader,
+		Ref:        backup.Spec.ClusterRef,
+		Namespace:  backup.Namespace,
+		Kind:       clusterstorage.KindDatabase,
+		Consumer:   consumer,
+		InProgress: r.inProgress(backup),
 	})
 	if err != nil {
 		var failure *conditions.PreCheckFailure
@@ -162,27 +164,34 @@ func (r *LogicalBackupRDBMSReconciler) parkPending(
 	return hold{after: r.opts.RetryInterval}
 }
 
-// resolveDump resolves everything that the dump Job renders from, one concern
-// per helper. The concerns are the database chain, the server it runs on,
-// where the credentials are reachable, and the pod settings. Each helper
-// reports a failure that the user must see or an error to retry. resolveDump
-// composes them.
+// resolveDump resolves everything that the dump Job renders from. A missing
+// object of the database chain reports InvalidReference before any check of
+// what the chain holds. It returns a failure that the user must see, or an
+// error to retry.
 func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
 	precheck *logicalbackup.PreCheckResult,
 ) (*dumpResolution, *conditions.PreCheckFailure, error) {
-	dbConfig, failure, err := r.resolveDatabaseConfig(ctx, precheck.Storage)
-	if err != nil || failure != nil {
-		return nil, failure, err
+	storage, unresolved, err := precheck.Storage.Resolve(ctx, r.APIReader)
+	if err != nil {
+		return nil, nil, err
+	}
+	if unresolved != nil {
+		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
+	}
+	dbConfig := storage.Read.DatabaseConfig
+	server := storage.Read.DatabaseServerConfig
+
+	if failure := requireBackupUser(dbConfig); failure != nil {
+		return nil, failure, nil
 	}
 
-	server, failure, err := r.resolveServer(ctx, dbConfig)
-	if err != nil || failure != nil {
-		return nil, failure, err
+	if failure := requireProbedServer(server); failure != nil {
+		return nil, failure, nil
 	}
 
-	if failure, err := r.zeebeRunsDatabase(ctx, precheck.Cluster, server, dbConfig); err != nil || failure != nil {
+	if failure, err := r.zeebeRunsDatabase(ctx, precheck.Cluster, storage); err != nil || failure != nil {
 		return nil, failure, err
 	}
 
@@ -213,66 +222,35 @@ func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	}, nil, nil
 }
 
-// resolveDatabaseConfig reads the DatabaseConfig that the storage binding
-// names and requires the backup user that a dump runs as.
-func (r *LogicalBackupRDBMSReconciler) resolveDatabaseConfig(
-	ctx context.Context,
-	storage *v1.SecondaryStorageConfig,
-) (*v1.DatabaseConfig, *conditions.PreCheckFailure, error) {
-	var dbConfig v1.DatabaseConfig
-	key := types.NamespacedName{
-		Namespace: storage.Namespace,
-		Name:      storage.Spec.RDBMS.DatabaseConfigRef,
-	}
-	if err := r.APIReader.Get(ctx, key, &dbConfig); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference("DatabaseConfig %s does not exist", key), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading DatabaseConfig %s: %w", key, err)
+// requireBackupUser requires the backup user that a dump runs as.
+func requireBackupUser(dbConfig *v1.DatabaseConfig) *conditions.PreCheckFailure {
+	if dbConfig.Spec.BackupCredentialsSecretRef != nil {
+		return nil
 	}
 
-	if dbConfig.Spec.BackupCredentialsSecretRef == nil {
-		return nil, &conditions.PreCheckFailure{
-			Reason: v1.ReasonMissingSecret,
-			Message: fmt.Sprintf(
-				"DatabaseConfig %s has no backupCredentialsSecretRef, which a dump needs", key,
-			),
-		}, nil
+	return &conditions.PreCheckFailure{
+		Reason: v1.ReasonMissingSecret,
+		Message: fmt.Sprintf(
+			"DatabaseConfig %s has no backupCredentialsSecretRef, which a dump needs",
+			client.ObjectKeyFromObject(dbConfig),
+		),
 	}
-
-	return &dbConfig, nil, nil
 }
 
-// resolveServer reads the DatabaseServerConfig of the database and requires
-// the major version that its controller probed. The dump runs client tools of
-// that major. A guessed major risks a pg_dump that is older than the server.
-func (r *LogicalBackupRDBMSReconciler) resolveServer(
-	ctx context.Context,
-	dbConfig *v1.DatabaseConfig,
-) (*v1.DatabaseServerConfig, *conditions.PreCheckFailure, error) {
-	var server v1.DatabaseServerConfig
-	key := types.NamespacedName{Namespace: dbConfig.Namespace, Name: dbConfig.Spec.ServerRef}
-	if err := r.APIReader.Get(ctx, key, &server); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference(
-				"DatabaseServerConfig %s does not exist", key,
-			), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
+// requireProbedServer requires the major version that the controller of the
+// server probed. The dump runs client tools of that major. A guessed major
+// risks a pg_dump that is older than the server.
+func requireProbedServer(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
+	if serverProbedForCurrentSpec(server) {
+		return nil
 	}
 
-	if !serverProbedForCurrentSpec(&server) {
-		return nil, logicalbackup.InvalidReference(
-			"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
-				"publishes status.serverVersion once it reaches the server as declared, and the "+
-				"dump needs it to run matching client tools",
-			key,
-		), nil
-	}
-
-	return &server, nil, nil
+	return logicalbackup.InvalidReference(
+		"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
+			"publishes status.serverVersion once it reaches the server as declared, and the "+
+			"dump needs it to run matching client tools",
+		client.ObjectKeyFromObject(server),
+	)
 }
 
 // serverProbedForCurrentSpec reports whether the version that the server
@@ -306,8 +284,7 @@ func serverProbedForCurrentSpec(server *v1.DatabaseServerConfig) bool {
 func (r *LogicalBackupRDBMSReconciler) zeebeRunsDatabase(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-	server *v1.DatabaseServerConfig,
-	dbConfig *v1.DatabaseConfig,
+	storage *clusterstorage.Storage,
 ) (*conditions.PreCheckFailure, error) {
 	workload, failure, err := camundacluster.LiveZeebeWorkload(ctx, r.APIReader, cluster)
 	if err != nil || failure != nil {
@@ -325,7 +302,8 @@ func (r *LogicalBackupRDBMSReconciler) zeebeRunsDatabase(
 		}, nil
 	}
 
-	wanted := camundacluster.RDBMSURL(server.Spec.Host, server.Spec.Port, dbConfig.Spec.DatabaseName)
+	db := storage.Database
+	wanted := camundacluster.RDBMSURL(db.Host, db.Port, db.DatabaseName)
 	if running != wanted {
 		return &conditions.PreCheckFailure{
 			Reason: v1.ReasonProgressing,
@@ -334,7 +312,7 @@ func (r *LogicalBackupRDBMSReconciler) zeebeRunsDatabase(
 					"DatabaseServerConfig %s now resolve to %s; the dump waits until Zeebe runs "+
 					"the database it would capture",
 				cluster.Namespace, cluster.Name, running,
-				dbConfig.Namespace, dbConfig.Name, server.Name, wanted,
+				storage.Read.DatabaseConfig.Namespace, storage.Read.DatabaseConfig.Name, db.Server.Name, wanted,
 			),
 		}, nil
 	}

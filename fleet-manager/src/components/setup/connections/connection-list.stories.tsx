@@ -30,9 +30,9 @@ export const ObjectStorageWithEveryWriter: Story = {
   name: "Object storage with every writer",
 };
 
-export const SecondaryStorageWithAnOwner: Story = {
-  name: "Secondary storage with an owner",
-  args: { tab: "secondary-storage" },
+export const SearchEngineWithAnOwner: Story = {
+  name: "Search engine with an owner",
+  args: { tab: "search" },
 };
 
 export const ManagementIdentityWrittenByAPlane: Story = {

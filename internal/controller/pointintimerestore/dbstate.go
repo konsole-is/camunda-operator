@@ -151,7 +151,7 @@ func (r *Reconciler) readState(
 	ctx context.Context,
 	resolved *chain,
 ) ([]v1.PartitionPosition, *conditions.PreCheckFailure, error) {
-	user, password, failure, err := r.credentials(ctx, resolved.dbConfig)
+	user, password, failure, err := r.credentials(ctx, resolved.storage.Read.DatabaseConfig)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
@@ -164,11 +164,11 @@ func (r *Reconciler) readState(
 
 	positions, err := r.opts.ReadPositions(
 		ctx, pgbootstrap.Connection{
-			Host:     resolved.server.Spec.Host,
-			Port:     resolved.server.Spec.Port,
+			Host:     resolved.storage.Read.DatabaseServerConfig.Spec.Host,
+			Port:     resolved.storage.Read.DatabaseServerConfig.Spec.Port,
 			User:     user,
 			Password: password,
-		}, resolved.dbConfig.Spec.DatabaseName,
+		}, resolved.storage.Read.DatabaseConfig.Spec.DatabaseName,
 	)
 	switch {
 	case errors.Is(err, errNoExporterTable):
@@ -176,7 +176,7 @@ func (r *Reconciler) readState(
 			Reason: v1.ReasonDatabaseNotRestored,
 			Message: fmt.Sprintf(
 				"the database %q carries no exporter position, so it holds no Camunda state: %s",
-				resolved.dbConfig.Spec.DatabaseName, err,
+				resolved.storage.Read.DatabaseConfig.Spec.DatabaseName, err,
 			),
 		}, nil
 	case err != nil:
@@ -184,7 +184,9 @@ func (r *Reconciler) readState(
 			Reason: v1.ReasonConnectionFailed,
 			Message: fmt.Sprintf(
 				"the operator cannot read the exporter position of the database %q on %s: %s",
-				resolved.dbConfig.Spec.DatabaseName, resolved.server.Spec.Host, err,
+				resolved.storage.Read.DatabaseConfig.Spec.DatabaseName,
+				resolved.storage.Read.DatabaseServerConfig.Spec.Host,
+				err,
 			),
 		}, nil
 	}

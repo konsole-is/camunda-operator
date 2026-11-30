@@ -27,12 +27,12 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
 )
 
 const (
@@ -200,21 +200,17 @@ func (r *Reconciler) readRecovery(
 		return "", failure, err
 	}
 
-	storage, failure, err := restore.ResolveStorage(ctx, r.APIReader, cluster)
+	storage, backend, failure, err := r.resolveStorage(ctx, cluster)
 	if err != nil || failure != nil {
 		return "", failure, err
 	}
 
 	// A target that moved to another Elasticsearch cannot answer for the recovery on the pinned one.
-	backend, failure, err := restore.BackendOf(ctx, r.APIReader, storage)
-	if err != nil || failure != nil {
-		return "", failure, err
-	}
 	if failure := restore.MovedBackend(cluster, backend, lres.Status.Backend); failure != nil {
 		return "", failure, nil
 	}
 
-	admin, failure, err := secondarystorageconfig.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	admin, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
 	if err != nil || failure != nil {
 		return "", failure, err
 	}

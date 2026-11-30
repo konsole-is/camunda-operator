@@ -20,6 +20,8 @@ limitations under the License.
 package adapter
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -28,14 +30,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
 // The kinds of the contracts that the handlers read.
 const (
-	KindObjectStorageConfig    = "ObjectStorageConfig"
-	KindSecondaryStorageConfig = "SecondaryStorageConfig"
-	KindDatabaseConfig         = "DatabaseConfig"
+	KindObjectStorageConfig = "ObjectStorageConfig"
+	KindSearchConfig        = "SearchConfig"
+	KindDatabaseConfig      = "DatabaseConfig"
 )
 
 // The kinds of the backing resources of database-server and
@@ -145,8 +150,42 @@ type Cleanup struct {
 // ContractRef is one contract that a request reads and publishes.
 type ContractRef struct {
 	Output string // the output key, a pluginstartup.Output* constant
-	Kind   string // KindObjectStorageConfig, KindSecondaryStorageConfig, or KindDatabaseConfig
+	Kind   string // KindObjectStorageConfig, KindSearchConfig, or KindDatabaseConfig
 	Name   string
+	// Value is the value of the output. Name is the value when it is empty.
+	Value string
+}
+
+// OutputValue returns the value that a request reports for the output of r.
+func (r ContractRef) OutputValue() string {
+	if r.Value != "" {
+		return r.Value
+	}
+
+	return r.Name
+}
+
+// StorageContractRef returns the contract of kind and name that a request
+// publishes as the output storage. Its value is the JSON of a spec.storage
+// that names the contract. A storage that is neither KindSearch nor
+// KindDatabase is an error.
+func StorageContractRef(storage clusterstorage.Kind, kind, name string) (ContractRef, error) {
+	var value v1.ClusterStorage
+	switch storage {
+	case clusterstorage.KindSearch:
+		value.Search = name
+	case clusterstorage.KindDatabase:
+		value.Database = name
+	default:
+		return ContractRef{}, fmt.Errorf("no storage output for the storage kind %q", storage)
+	}
+
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return ContractRef{}, fmt.Errorf("encoding the storage output of %s %q: %w", kind, name, err)
+	}
+
+	return ContractRef{Output: pluginstartup.OutputStorage, Kind: kind, Name: name, Value: string(raw)}, nil
 }
 
 // BackingLabels returns the labels of each object that a built-in handler

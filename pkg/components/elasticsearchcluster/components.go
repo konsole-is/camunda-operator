@@ -17,9 +17,9 @@ limitations under the License.
 // Package elasticsearchcluster renders the resources that an
 // ElasticsearchCluster CR publishes. It merges the preset into the spec,
 // validates the merged spec, and assembles the ocf components: the file-realm
-// credentials Secret, the ECK Elasticsearch CR, the SecondaryStorageConfig
-// binding, and the optional metrics exporter. Everything here is pure: spec in, resources out, no API calls. The
-// controller in internal/controller drives it.
+// credentials Secret, the ECK Elasticsearch CR, the SearchConfig, and the
+// optional metrics exporter. Everything here is pure: spec in, resources
+// out, no API calls. The controller in internal/controller drives it.
 package elasticsearchcluster
 
 import (
@@ -45,7 +45,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
 
 const (
@@ -605,7 +605,7 @@ func usesServiceAccount(merged v1.ElasticsearchClusterSpec, storage *SnapshotSto
 }
 
 // StorageContractComponent builds the storage-contract component: the
-// SecondaryStorageConfig that the spec names, published in the namespace of
+// SearchConfig that the spec names, published in the namespace of
 // the CR. It carries the in-cluster HTTPS endpoint, the reference to the user
 // Secret credentials, the reference to the ECK CA certificate, and the node
 // count of the merged spec. A read-only registration guards the contract on
@@ -632,29 +632,27 @@ func StorageContractComponent(
 		return nil, err
 	}
 
-	contract, err := secondarystorageconfig.NewBuilder(&v1.SecondaryStorageConfig{
+	contract, err := searchconfig.NewBuilder(&v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      merged.SecondaryStorageConfig,
+			Name:      merged.SearchConfig,
 			Namespace: cluster.Namespace,
 			Labels:    managedLabels(cluster),
 		},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: HTTPEndpoint(cluster),
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name:        UserSecretName(cluster),
-					UsernameKey: usernameKey,
-					PasswordKey: PasswordKey,
-				},
-				CASecretRef: &v1.LocalSecretKeyRef{
-					Name: CACertSecretName(cluster),
-					Key:  CACertKey,
-				},
-				SnapshotRepository: publishedRepositoryName(cluster, storage, registeredName, suspended),
-				// Suspension does not change the node count.
-				NodeCount: new(*merged.Replicas),
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: HTTPEndpoint(cluster),
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name:        UserSecretName(cluster),
+				UsernameKey: usernameKey,
+				PasswordKey: PasswordKey,
 			},
+			CASecretRef: &v1.LocalSecretKeyRef{
+				Name: CACertSecretName(cluster),
+				Key:  CACertKey,
+			},
+			SnapshotRepository: publishedRepositoryName(cluster, storage, registeredName, suspended),
+			// Suspension does not change the node count.
+			NodeCount: new(*merged.Replicas),
 		},
 	}).Build()
 	if err != nil {
@@ -718,7 +716,7 @@ func publishedRepositoryName(
 
 // RepositoryName returns the name of the snapshot repository that the operator
 // registers for the cluster: "<namespace>.<name>". Consumers read it from the
-// snapshotRepository field of the published SecondaryStorageConfig rather than
+// snapshotRepository field of the published SearchConfig rather than
 // deriving it.
 //
 // A snapshot repository is a name on one Elasticsearch server, and two

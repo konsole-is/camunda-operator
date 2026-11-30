@@ -141,7 +141,8 @@ function sources(over: Partial<FleetSources> = {}): FleetSources {
     sections: [],
     registrations: [],
     requests: [],
-    storage: [],
+    searchConfigs: [],
+    databaseConfigs: [],
     optimizes: [],
     backups: [],
     ...over,
@@ -704,7 +705,8 @@ const KINDS = [
   "CamundaClusterPreset",
   "CamundaRelease",
   "CamundaOptimize",
-  "SecondaryStorageConfig",
+  "SearchConfig",
+  "DatabaseConfig",
 ];
 
 const initial: FleetPageData = { ...fleet, planes: planeSources };

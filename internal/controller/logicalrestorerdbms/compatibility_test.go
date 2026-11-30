@@ -21,8 +21,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // oneMinorNewer is the version one minor release after the version of the
@@ -33,13 +35,12 @@ const oneMinorNewer = "8.10.0"
 // it is about.
 func pair() compatibility {
 	return compatibility{
-		TargetStorageType: v1.SecondaryStorageTypeRDBMS,
-		BackupCluster:     "my-cluster",
-		TargetCluster:     "my-cluster",
-		BackupBucket:      "backups",
-		TargetBucket:      "backups",
-		BackupVersion:     "8.9.9",
-		TargetVersion:     "8.9.9",
+		BackupCluster: "my-cluster",
+		TargetCluster: "my-cluster",
+		BackupBucket:  "backups",
+		TargetBucket:  "backups",
+		BackupVersion: "8.9.9",
+		TargetVersion: "8.9.9",
 	}
 }
 
@@ -82,14 +83,20 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "the target stores its data in elasticsearch",
+			name: "the target names a SearchConfig",
 			in: func() compatibility {
 				in := pair()
-				in.TargetStorageType = v1.SecondaryStorageTypeElasticsearch
+				in.WrongStorage = clusterstorage.Require(&v1.CamundaCluster{
+					ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "my-cluster"},
+					Spec:       v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Search: "orders-es"}},
+				}, clusterstorage.KindDatabase, consumer)
 
 				return in
 			}(),
-			want: []string{"rdbms", "elasticsearch"},
+			want: []string{
+				"CamundaCluster apps/my-cluster names the SearchConfig orders-es in spec.storage.search, " +
+					"and a relational restore needs a relational database",
+			},
 		},
 		{
 			name: "the target backs up through another bucket",

@@ -195,7 +195,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 
 		It("keeps the connectors off the account of the cluster", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Name: "platform-sa"}
 			cluster.Spec.Connectors = connectors()
 			createCluster(cluster)
@@ -210,7 +210,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// instead of leaving the connectors pods unschedulable.
 		It("requires a pre-existing connectors account to exist", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.Connectors = connectors()
 			cluster.Spec.Connectors.ServiceAccount = &v1.ServiceAccountSpec{
 				Name:   "platform-connectors",
@@ -251,7 +251,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// name of the cluster account reaches the pre-check.
 		It("refuses a connectors account that is the cluster account", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{}
 			cluster.Spec.Connectors = connectors()
 			cluster.Spec.Connectors.ServiceAccount = &v1.ServiceAccountSpec{Name: cluster.Name + "-camunda"}
@@ -277,7 +277,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 			Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
 
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.PresetRef = preset.Name
 			cluster.Spec.Connectors = connectors()
 			cluster.Spec.Connectors.ServiceAccount = &v1.ServiceAccountSpec{Annotations: map[string]string{
@@ -301,7 +301,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// account with the derived name is not its own to delete.
 		It("leaves an account of the user with the derived name in place", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.Connectors = connectors()
 			key := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-connectors"}
 			Expect(k8sClient.Create(ctx, &corev1.ServiceAccount{
@@ -319,7 +319,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// for them, also when the block is set.
 		It("leaves an account with the derived name in place while connectors are off", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.Connectors = &v1.ConnectorsSpec{
 				Enabled:        new(false),
 				ServiceAccount: &v1.ServiceAccountSpec{},
@@ -338,7 +338,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 
 		It("moves the connectors back to the default account when the block goes", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.Connectors = connectors()
 			cluster.Spec.Connectors.ServiceAccount = &v1.ServiceAccountSpec{}
 			createCluster(cluster)
@@ -366,7 +366,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// starts, so the pods of the changed account restart, and only those.
 		It("rolls the pods of an account whose annotations change", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Annotations: map[string]string{
 				v1.IRSARoleARNAnnotation: "arn:aws:iam::123456789012:role/old",
 			}}
@@ -419,7 +419,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 
 		It("rolls only the connectors when their account annotations change", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Annotations: map[string]string{
 				v1.IRSARoleARNAnnotation: "arn:aws:iam::123456789012:role/camunda",
 			}}
@@ -470,7 +470,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 	Describe("the published ServiceAccount", func() {
 		It("names the account of the spec", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Name: "platform-sa"}
 			createCluster(cluster)
 
@@ -482,9 +482,9 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// none.
 		It("names the derived account of a workload-identity bucket", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/camunda").Name
 			createCluster(cluster)
 
@@ -496,12 +496,12 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// one here would name an account that does not exist.
 		It("is empty for a bucket with static credentials", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
 			keys := createSecret(ns, "minio-keys", map[string]string{
 				"accessKeyId": "minio", "secretAccessKey": "minio123",
 			})
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = createStaticBucket(ns, keys.Name).Name
 			createCluster(cluster)
 
@@ -517,7 +517,7 @@ var _ = Describe("CamundaCluster ServiceAccount wiring", func() {
 		// cleanup Job of a deleted backup still needs the identity it holds.
 		It("stays published while the cluster is suspended", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Name: "platform-sa"}
 			createCluster(cluster)
 			expectPublishedAccount(cluster, "platform-sa")
@@ -537,7 +537,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 	// cluster.
 	It("releases the cluster account when create switches to false, and adopts it back", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{
 			Annotations: map[string]string{v1.IRSARoleARNAnnotation: roleCamunda},
 		}
@@ -567,7 +567,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 
 	It("releases the connectors account when create switches to false, and adopts it back", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Connectors = &v1.ConnectorsSpec{
 			Enabled: new(true),
 			Version: "8.9.7",
@@ -601,7 +601,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 	// created for them is still the user's once create is false.
 	It("releases the connectors account when connectors are disabled in the same edit", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Connectors = &v1.ConnectorsSpec{
 			Enabled: new(true),
 			Version: "8.9.7",
@@ -635,7 +635,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 		var created corev1.ServiceAccount
 		Expect(k8sClient.Get(ctx, key, &created)).To(Succeed())
 
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{
 			Name:        key.Name,
 			Create:      new(false),
@@ -657,7 +657,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 
 	It("deletes the account that it created once the cluster no longer uses it", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{
 			Annotations: map[string]string{v1.IRSARoleARNAnnotation: roleCamunda},
 		}
@@ -677,7 +677,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 	// user with the derived name survives while the cluster uses none.
 	It("keeps an account of the user with the derived name while the cluster uses none", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		key := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-camunda"}
 		created := createUserAccount(key)
 		createCluster(cluster)
@@ -691,7 +691,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 
 	It("takes over an account of the user with the derived name once the cluster uses it", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{
 			Annotations: map[string]string{v1.IRSARoleARNAnnotation: roleCamunda},
 		}
@@ -709,7 +709,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 	// deletes none that it does not own, so the spec is accepted.
 	It("accepts disabled connectors that name an account of the user with the derived cluster name", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		key := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-camunda"}
 		created := createUserAccount(key)
 		cluster.Spec.Connectors = &v1.ConnectorsSpec{
@@ -729,7 +729,7 @@ var _ = Describe("CamundaCluster ServiceAccount release", func() {
 	// cluster uses its account.
 	It("refuses enabled connectors that name an account of the user with the derived cluster name", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		key := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-camunda"}
 		created := createUserAccount(key)
 		cluster.Spec.Connectors = &v1.ConnectorsSpec{

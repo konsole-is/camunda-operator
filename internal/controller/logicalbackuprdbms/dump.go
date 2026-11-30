@@ -32,6 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
@@ -158,33 +159,21 @@ func (r *LogicalBackupRDBMSReconciler) resolveRunning(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
 ) (*dumpResolution, *conditions.PreCheckFailure, error) {
-	namespace := backup.Namespace
-
 	cluster, failure, err := r.runningCluster(ctx, backup)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
 
-	var storage v1.SecondaryStorageConfig
-	if cluster.Spec.StorageRef == "" {
-		return nil, logicalbackup.InvalidReference(
-			"CamundaCluster %s/%s has no spec.storageRef", namespace, cluster.Name,
-		), nil
+	if wrong := clusterstorage.Require(cluster, clusterstorage.KindDatabase, consumer); wrong != nil {
+		return nil, wrong.PreCheck(v1.ReasonInvalidReference), nil
 	}
-	storageKey := types.NamespacedName{Namespace: namespace, Name: cluster.Spec.StorageRef}
-	if err := r.APIReader.Get(ctx, storageKey, &storage); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference(
-				"SecondaryStorageConfig %s does not exist", storageKey,
-			), nil
-		}
 
-		return nil, nil, fmt.Errorf("reading SecondaryStorageConfig %s: %w", storageKey, err)
+	storage, unresolved, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)
+	if err != nil {
+		return nil, nil, err
 	}
-	if storage.Spec.RDBMS == nil {
-		return nil, logicalbackup.InvalidReference(
-			"SecondaryStorageConfig %s no longer describes a relational backend", storageKey,
-		), nil
+	if unresolved != nil {
+		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
 
 	// The same invariants that admission checked, right before createJob
@@ -207,7 +196,7 @@ func (r *LogicalBackupRDBMSReconciler) resolveRunning(
 
 	return r.resolveDump(ctx, backup, &logicalbackup.PreCheckResult{
 		Cluster: cluster,
-		Storage: &storage,
+		Storage: storage,
 		Bucket:  bucket,
 	})
 }

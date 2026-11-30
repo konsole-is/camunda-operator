@@ -98,7 +98,7 @@ func TestFollowBackendRecordsTheNewBackendWhenTheOldReleaseFails(t *testing.T) {
 	var contract v1.DatabaseServerConfig
 	require.NoError(t, r.APIReader.Get(ctx, client.ObjectKey{Namespace: "ns", Name: "dbsc"}, &contract))
 
-	_, err := r.followBackend(ctx, pitr, &contract)
+	err := r.followBackend(ctx, pitr, &contract)
 
 	require.Error(t, err)
 	assert.Contains(t, pitr.Status.Backend, "recovered.databases.svc")
@@ -126,7 +126,6 @@ func rollbackWithSecondClusterRead(
 			Phase:           v1.PointInTimeRestoreRestoringDatabase,
 			RestoreProgress: v1.RestoreProgress{TargetClusterUID: "pinned"},
 			Storage: &v1.PointInTimeRestoreStorage{
-				SecondaryStorageConfig:  "ssc",
 				DatabaseServerConfig:    "dbsc",
 				DatabaseServerConfigUID: "dbsc-uid",
 				DatabaseName:            "camunda",

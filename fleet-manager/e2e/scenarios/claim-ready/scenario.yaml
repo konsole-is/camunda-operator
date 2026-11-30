@@ -1,9 +1,9 @@
 schemaVersion: 1
 description: >-
   A CamundaCluster made from the CamundaClusterClaim orders in the
-  Environment Production, with the built-in option for an existing
-  secondary storage, and every workload ready. The Environment lets a
-  claim name its SecondaryStorageConfig. The platform config, the
+  Environment Production, with the built-in option for an existing search
+  engine, and every workload ready. The Environment lets a claim name its
+  SearchConfig. The platform config, the
   preset medium, and the release camunda-8-9-0 are those of
   cluster-ready. The claim selects no other option, because envtest runs
   no plugin controller.
@@ -130,9 +130,9 @@ seed:
       sections:
         secondary-storage:
           allowed:
-            - existing-secondary-storage
+            - existing-search
       parameters:
-        existing-secondary-storage:
+        existing-search:
           name:
             claimEditable: true
   - apiVersion: v1
@@ -144,18 +144,17 @@ seed:
       username: camunda
       password: scenario
   - apiVersion: core.camunda.io/v1
-    kind: SecondaryStorageConfig
+    kind: SearchConfig
     metadata:
       name: orders-storage
       namespace: team-orders
     spec:
-      type: elasticsearch
-      elasticsearch:
-        endpoint: "https://orders-es-http:9200"
-        credentialsSecretRef:
-          name: orders-storage-credentials
-          usernameKey: username
-          passwordKey: password
+      engine: elasticsearch
+      endpoint: "https://orders-es-http:9200"
+      credentialsSecretRef:
+        name: orders-storage-credentials
+        usernameKey: username
+        passwordKey: password
   - apiVersion: fleet.camunda.io/v1alpha1
     kind: CamundaClusterClaim
     metadata:
@@ -167,6 +166,6 @@ seed:
       platformConfigRef: camundaplatformconfig-sample
       plugins:
         - section: secondary-storage
-          registration: existing-secondary-storage
+          registration: existing-search
           parameters:
             name: orders-storage

@@ -14,10 +14,14 @@ const pc = (name: string) =>
   }) as unknown as Resource<"CamundaPlatformConfig">;
 
 const storage = {
-  kind: "SecondaryStorageConfig",
+  kind: "SearchConfig",
   metadata: { namespace: "team-a", name: "search" },
-  spec: { type: "elasticsearch" },
-} as unknown as Resource<"SecondaryStorageConfig">;
+  spec: {
+    engine: "elasticsearch",
+    endpoint: "https://search:9200",
+    credentialsSecretRef: { name: "search-user" },
+  },
+} as Resource<"SearchConfig">;
 
 function sessionOf(context: ClusterSlotContext): Session<ClusterClaim> {
   return openSession({

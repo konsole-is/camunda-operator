@@ -164,11 +164,11 @@ export const corePointInTimeRestoreConditionTypes = [
 ] as const;
 export type CorePointInTimeRestoreConditionType = (typeof corePointInTimeRestoreConditionTypes)[number];
 
-export const coreSecondaryStorageConfigConditionTypes = [
+export const coreSearchConfigConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
 ] as const;
-export type CoreSecondaryStorageConfigConditionType = (typeof coreSecondaryStorageConfigConditionTypes)[number];
+export type CoreSearchConfigConditionType = (typeof coreSearchConfigConditionTypes)[number];
 
 export const fleetSharedConditionTypes = [
 ] as const;

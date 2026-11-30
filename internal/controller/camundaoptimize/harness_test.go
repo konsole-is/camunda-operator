@@ -38,6 +38,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -85,10 +86,10 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 	scheme := suspendScheme(t)
 	namespace := "team-a"
 
-	binding := newSecondaryStorageConfigElasticsearch(namespace)
+	search := newSearchConfig(namespace)
 	credentials := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      binding.Spec.Elasticsearch.CredentialsSecretRef.Name,
+			Name:      search.Spec.CredentialsSecretRef.Name,
 			Namespace: namespace,
 		},
 		Data: map[string][]byte{"username": []byte("camunda"), "password": []byte("es-password")},
@@ -118,7 +119,7 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: platform.Name,
 			Version:           "8.9.9",
-			StorageRef:        binding.Name,
+			Storage:           &v1.ClusterStorage{Search: search.Name},
 		},
 	}
 	optimize := &v1.CamundaOptimize{
@@ -136,12 +137,11 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 		},
 	}
 
-	key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-		Type:          binding.Spec.Type,
-		Namespace:     binding.Namespace,
-		Elasticsearch: binding.Spec.Elasticsearch,
-	})
-	require.NoError(t, err)
+	key, unaddressed := (clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(search)},
+		Search: &search.Spec,
+	}).ClaimKey()
+	require.Nil(t, unaddressed)
 	lease := clustercomponents.StorageClaimSchema().NewLease(harnessClaimNamespace, key, cluster)
 
 	h := &reconcileHarness{
@@ -156,7 +156,7 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 	h.client = fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithRESTMapper(mapper).
-		WithObjects(binding, credentials, platform, auth, clientSecret, cluster, optimize, lease).
+		WithObjects(search, credentials, platform, auth, clientSecret, cluster, optimize, lease).
 		WithStatusSubresource(&v1.CamundaOptimize{}, &v1.CamundaCluster{}, &appsv1.Deployment{}).
 		WithInterceptorFuncs(h.interceptors()).
 		Build()

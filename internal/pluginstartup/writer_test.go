@@ -68,14 +68,14 @@ var (
 )
 
 var _ = Describe("Writer", Ordered, func() {
-	It("writes exactly the eight core sections and the six built-in registrations", func() {
+	It("writes exactly the eight core sections and the seven built-in registrations", func() {
 		Eventually(sectionNames, envtest.Timeout, envtest.Interval).Should(ConsistOf(
 			"cloud-identity", "encryption-key", "volume-encryption", "backup-storage",
 			"secondary-storage", "access", "connectors-permissions", "management-database",
 		))
 		Eventually(registrationNames, envtest.Timeout, envtest.Interval).Should(ConsistOf(
 			"elasticsearch", "database-server", "management-database-server",
-			"existing-secondary-storage", "existing-object-storage", "existing-database-configs",
+			"existing-search", "existing-database", "existing-object-storage", "existing-database-configs",
 		))
 	})
 
@@ -110,7 +110,7 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("secondary-storage", "secondary-storage", wantSection{
 			"Secondary storage", "",
-			pluginsv1alpha1.SlotSecondaryStorage, clusterClaim, []string{"secondaryStorageConfig"},
+			pluginsv1alpha1.SlotSecondaryStorage, clusterClaim, []string{"storage"},
 		}),
 		Entry("access", "access", wantSection{
 			"Access", "No access from outside",
@@ -167,18 +167,23 @@ var _ = Describe("Writer", Ordered, func() {
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeDefault,
 			required: []string{"preset", "releaseRef"}, properties: []string{"preset", "releaseRef", "overrides"},
 			claimEditable: []string{"overrides"}, inputs: storageIn,
-			outputs: []string{"secondaryStorageConfig"}, deletionPolicies: bothPolicies,
+			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
 		}),
 		Entry("database-server", "database-server", wantRegistration{
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
 			required: []string{"preset", "releaseRef"}, properties: []string{"preset", "releaseRef", "overrides"},
 			claimEditable: []string{"overrides"}, inputs: storageIn,
-			outputs: []string{"secondaryStorageConfig"}, deletionPolicies: bothPolicies,
+			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
 		}),
-		Entry("existing-secondary-storage", "existing-secondary-storage", wantRegistration{
+		Entry("existing-search", "existing-search", wantRegistration{
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
 			required: []string{"name"}, properties: []string{"name"}, inputs: map[string]string{},
-			outputs: []string{"secondaryStorageConfig"}, deletionPolicies: bothPolicies,
+			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
+		}),
+		Entry("existing-database", "existing-database", wantRegistration{
+			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
+			required: []string{"name"}, properties: []string{"name"}, inputs: map[string]string{},
+			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
 		}),
 		Entry("existing-object-storage", "existing-object-storage", wantRegistration{
 			sections: []string{"backup-storage"}, mode: pluginsv1alpha1.ModeOptional,

@@ -23,7 +23,7 @@ export interface ElasticsearchClusterPresetSpec {
    * Cluster is the complete configuration baseline that the clusters that
    * reference the preset get. It uses the ElasticsearchCluster spec type. A
    * preset must not set the fields that belong to one cluster only:
-   * presetRef, releaseRef, secondaryStorageConfig, and suspend. It must
+   * presetRef, releaseRef, searchConfig, and suspend. It must
    * also not set the version, which belongs to a CamundaRelease. An explicit
    * zero value, such as an empty presetRef or suspend: false, counts as
    * unset. Templated YAML often renders unset fields in this way. A preset
@@ -863,12 +863,13 @@ export interface ElasticsearchClusterPresetSpec {
       }[];
     };
     /**
-     * SecondaryStorageConfig names the SecondaryStorageConfig that the
-     * operator creates in the namespace of this cluster. It holds the
-     * connection details and the generated credentials. Required on an
-     * ElasticsearchCluster, forbidden in a preset.
+     * SearchConfig names the SearchConfig that the operator creates in the
+     * namespace of this cluster. It holds the connection details and the
+     * generated credentials. A CamundaCluster names it in
+     * spec.storage.search. Required on an ElasticsearchCluster, forbidden in
+     * a preset.
      */
-    secondaryStorageConfig?: string;
+    searchConfig?: string;
     /**
      * SecureSettings are Secrets that ECK loads into the keystore of every
      * node. The operator adds the credentials of snapshotStorageRef to the
@@ -956,7 +957,7 @@ export interface ElasticsearchClusterPresetSpec {
      * cluster. When it is set, the operator does all the Elasticsearch work
      * for that bucket. It gives the nodes their credentials, registers the
      * repository, and publishes the repository name in the
-     * SecondaryStorageConfig. A CamundaCluster on this storage needs it for
+     * SearchConfig. A CamundaCluster on this storage needs it for
      * backups. The CamundaCluster must reference the same bucket.
      */
     snapshotStorageRef?: string;

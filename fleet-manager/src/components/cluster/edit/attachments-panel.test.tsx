@@ -18,7 +18,11 @@ import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import type { ClusterField } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
 import { FakeEventSource } from "../../../../test/fakes/event-source";
-import { claim, slotContext } from "../../../../test/fakes/slot-context";
+import {
+  claim,
+  cluster,
+  slotContext,
+} from "../../../../test/fakes/slot-context";
 import { fakeWriter } from "../../../../test/fakes/writer";
 import type { BackupStorage } from "../backups";
 import type { ClusterSlotContext } from "../slots";
@@ -29,12 +33,9 @@ vi.mock("@/lib/write/writer", () => import("../../../../test/fakes/writer"));
 
 const actions = { preview: previewClaimChange, apply: applyClaimChange };
 
-const storage = (type: string) =>
-  ({
-    kind: "SecondaryStorageConfig",
-    metadata: { namespace: "team-a", name: "orders-storage" },
-    spec: { type },
-  }) as unknown as Resource<"SecondaryStorageConfig">;
+const onStorage = (storage: object): Partial<ClusterSlotContext> => ({
+  cluster: cluster({ storage }),
+});
 
 const authConfig = (name: string) =>
   ({
@@ -59,7 +60,7 @@ const withOptimize = (optimize: object) =>
 function panel(over: Partial<ClusterSlotContext> = {}) {
   const contextOf = (o: Partial<ClusterSlotContext>) =>
     slotContext({
-      storage: storage("elasticsearch"),
+      ...onStorage({ search: "orders-storage" }),
       managementAuthConfigs: [authConfig("keycloak"), authConfig("camunda")],
       ...o,
     });
@@ -212,8 +213,8 @@ describe("the Attachments panel", () => {
   });
 
   it.each([
-    ["PostgreSQL", { storage: storage("rdbms") }],
-    ["no", { storage: undefined }],
+    ["PostgreSQL", onStorage({ database: "orders-db" })],
+    ["no", { cluster: cluster() }],
   ])("Optimize is off with a note with %s secondary storage", (_, over) => {
     panel(over);
     expect(box("Attach Optimize").disabled).toBe(true);

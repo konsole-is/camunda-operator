@@ -99,10 +99,9 @@ func TestPostgreSQLWritesTheServerAndTheDatabaseOfTheClaim(t *testing.T) {
 	assert.Equal(t, request.Namespace, db.Namespace)
 	assert.Equal(
 		t, v1.DatabaseSpec{
-			ServerRef:              "orders-pg",
-			DatabaseName:           "camunda",
-			DatabaseConfig:         "orders",
-			SecondaryStorageConfig: "orders-pg",
+			ServerRef:      "orders-pg",
+			DatabaseName:   "camunda",
+			DatabaseConfig: "orders",
 		}, db.Spec,
 	)
 	for _, obj := range []client.Object{server, db} {
@@ -336,12 +335,13 @@ func TestPostgreSQLReadsTheServerTheDatabaseAndThePreset(t *testing.T) {
 	}
 }
 
-func TestPostgreSQLPublishesTheSecondaryStorageConfigOfTheServer(t *testing.T) {
+func TestPostgreSQLPublishesTheDatabaseConfigOfTheDatabase(t *testing.T) {
 	request := postgresRequest(`{"preset":"small"}`, nil)
 	want := adapter.ContractRef{
-		Output: pluginstartup.OutputSecondaryStorageConfig,
-		Kind:   adapter.KindSecondaryStorageConfig,
-		Name:   "orders-pg",
+		Output: pluginstartup.OutputStorage,
+		Kind:   adapter.KindDatabaseConfig,
+		Name:   "orders",
+		Value:  `{"database":"orders"}`,
 	}
 
 	assert.Equal(t, []adapter.ContractRef{want}, Handler{}.Contracts(request))
@@ -352,10 +352,10 @@ func TestPostgreSQLPublishesTheSecondaryStorageConfigOfTheServer(t *testing.T) {
 	reconcileOutputs(t, s, request, fakeReader(t))
 	assert.NotEqual(t, metav1.ConditionTrue, s.Outputs.GetCondition(request).Status)
 
-	ssc := &v1.SecondaryStorageConfig{ObjectMeta: metav1.ObjectMeta{Name: "orders-pg", Namespace: request.Namespace}}
-	reconcileOutputs(t, s, request, fakeReader(t, ssc))
+	config := &v1.DatabaseConfig{ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: request.Namespace}}
+	reconcileOutputs(t, s, request, fakeReader(t, config))
 	assert.Equal(t, metav1.ConditionTrue, s.Outputs.GetCondition(request).Status)
-	assert.Equal(t, map[string]string{"secondaryStorageConfig": "orders-pg"}, s.Report().Outputs)
+	assert.Equal(t, map[string]string{"storage": `{"database":"orders"}`}, s.Report().Outputs)
 }
 
 func TestPostgreSQLReportsTheResourcesAndThePods(t *testing.T) {

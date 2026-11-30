@@ -274,14 +274,14 @@ export interface LogicalBackupElasticsearchStatus {
      */
     bucketRef: string;
     /**
-     * Endpoint is the Elasticsearch endpoint that the contract named.
+     * Endpoint is the Elasticsearch endpoint that the SearchConfig named.
      */
     endpoint: string;
     /**
-     * SecondaryStorageConfig is the name of the storage contract, in the
-     * namespace of the backup.
+     * SearchConfig is the name of the SearchConfig, in the namespace of the
+     * backup.
      */
-    secondaryStorageConfig: string;
+    searchConfig: string;
   };
   /**
    * StorageSizes are the effective restore sizes. The operator computes

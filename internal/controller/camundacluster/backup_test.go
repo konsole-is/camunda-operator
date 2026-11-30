@@ -93,12 +93,12 @@ func createStaticBucket(namespace, secretName string) *v1.ObjectStorageConfig {
 
 // setSnapshotRepository puts a snapshot repository name on the storage
 // contract, which an Elasticsearch cluster that takes backups needs.
-func setSnapshotRepository(binding *v1.SecondaryStorageConfig, name string) {
+func setSnapshotRepository(search *v1.SearchConfig, name string) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var latest v1.SecondaryStorageConfig
-		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(binding), &latest)).To(Succeed())
-		latest.Spec.Elasticsearch.SnapshotRepository = name
+		var latest v1.SearchConfig
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+		latest.Spec.SnapshotRepository = name
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }
@@ -135,7 +135,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// the cluster does not render.
 		It("names the broker Service when the gateway is embedded", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.Gateway = &v1.GatewaySpec{Mode: v1.ComponentModeEmbedded}
 			createCluster(cluster)
 
@@ -185,9 +185,9 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// repository, so the binding must not name one.
 		It("omits the repository when the cluster takes no backups", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "repository-of-this-contract")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "repository-of-this-contract")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			createCluster(cluster)
 
 			expectBinding(cluster, func(g Gomega, published *v1.ManagementBinding) {
@@ -198,9 +198,9 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 
 		It("carries the snapshot repository of the storage contract", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "repository-of-this-contract")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "repository-of-this-contract")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/camunda").Name
 			createCluster(cluster)
 
@@ -217,7 +217,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// backup silently failing later.
 		It("rejects an Elasticsearch cluster whose contract has no snapshot repository", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.BackupStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/camunda").Name
 			createCluster(cluster)
 
@@ -225,7 +225,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 				cluster,
 				metav1.ConditionFalse,
 				Equal(v1.ReasonInvalidReference),
-				ContainSubstring("elasticsearch.snapshotRepository"),
+				ContainSubstring("spec.snapshotRepository"),
 			)
 		})
 
@@ -233,11 +233,11 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// contract of the same name next door belongs to another tenant.
 		It("does not resolve a bucket of another namespace", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
 			elsewhere := createBucket(newNamespace(), "arn:aws:iam::123456789012:role/camunda")
 
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = elsewhere.Name
 			createCluster(cluster)
 
@@ -254,9 +254,9 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// with whichever bucket was read last.
 		It("rejects two buckets that name different identities of one cloud", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/backup").Name
 			cluster.Spec.DocumentStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/documents").Name
 			createCluster(cluster)
@@ -288,11 +288,11 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 			Expect(k8sClient.Create(ctx, bucket)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, bucket) })
 
-			first := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			first := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			first.Spec.BackupStorageRef = bucket.Name
 			createCluster(first)
 
-			second := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			second := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			second.Spec.BackupStorageRef = bucket.Name
 			createCluster(second)
 
@@ -323,9 +323,9 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 
 		It("accepts two buckets that name the same identity", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			role := "arn:aws:iam::123456789012:role/camunda"
 			cluster.Spec.BackupStorageRef = createBucket(ns, role).Name
 			cluster.Spec.DocumentStorageRef = createBucket(ns, role).Name
@@ -342,7 +342,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// pods unschedulable.
 		It("requires a pre-existing ServiceAccount to exist", func() {
 			ns := newNamespace()
-			cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+			cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{
 				Name:   "platform-sa",
 				Create: new(false),
@@ -382,9 +382,9 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 
 		It("renders and annotates the ServiceAccount under a custom name", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Name: "camunda-prod"}
 			cluster.Spec.BackupStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/camunda").Name
 			createCluster(cluster)
@@ -402,9 +402,9 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 
 		It("annotates the ServiceAccount with the identity of the bucket", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = createBucket(ns, "arn:aws:iam::123456789012:role/camunda").Name
 			createCluster(cluster)
 
@@ -427,13 +427,13 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// namespace, so no copy is involved.
 		It("resolves the static credentials of a bucket in the cluster namespace", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
 			createSecret(ns, "minio-keys", map[string]string{
 				"accessKeyId": "minio", "secretAccessKey": "minio123",
 			})
 
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = createStaticBucket(ns, "minio-keys").Name
 			createCluster(cluster)
 
@@ -467,16 +467,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 			}
 			Expect(k8sClient.Create(ctx, dbConfig)).To(Succeed())
 
-			storage := &v1.SecondaryStorageConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "rdbms-" + utilrand.String(8), Namespace: ns},
-				Spec: v1.SecondaryStorageConfigSpec{
-					Type:  v1.SecondaryStorageTypeRDBMS,
-					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: dbConfig.Name},
-				},
-			}
-			Expect(k8sClient.Create(ctx, storage)).To(Succeed())
-
-			cluster := newCluster(ns, createPlatformConfig(), storage)
+			cluster := newCluster(ns, createPlatformConfig(), dbConfig)
 			createCluster(cluster)
 
 			By("rendering the workloads: the pre-check did not park")
@@ -529,16 +520,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 			}
 			Expect(k8sClient.Create(ctx, dbConfig)).To(Succeed())
 
-			storage := &v1.SecondaryStorageConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "rdbms-" + utilrand.String(8), Namespace: ns},
-				Spec: v1.SecondaryStorageConfigSpec{
-					Type:  v1.SecondaryStorageTypeRDBMS,
-					RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: dbConfig.Name},
-				},
-			}
-			Expect(k8sClient.Create(ctx, storage)).To(Succeed())
-
-			cluster := newCluster(ns, createPlatformConfig(), storage)
+			cluster := newCluster(ns, createPlatformConfig(), dbConfig)
 			createCluster(cluster)
 
 			expectHealthyOnceWorkloadsAreReady(cluster)
@@ -556,8 +538,8 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 
 		It("reports MissingSecret when the credentials of the bucket are absent", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
 
 			bucket := &v1.ObjectStorageConfig{
 				ObjectMeta: metav1.ObjectMeta{Name: "osc-" + utilrand.String(8), Namespace: ns},
@@ -580,7 +562,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 			Expect(k8sClient.Create(ctx, bucket)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, bucket) })
 
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = bucket.Name
 			createCluster(cluster)
 
@@ -596,14 +578,14 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 		// of the bucket, so an edit of the bucket must not restart them.
 		It("rolls the processes of the cluster account and not the connectors when the bucket changes", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			setSnapshotRepository(binding, "my-repository")
+			search := createSearchConfig(ns, true)
+			setSnapshotRepository(search, "my-repository")
 			createSecret(ns, "minio-keys", map[string]string{
 				"accessKeyId": "minio", "secretAccessKey": "minio123",
 			})
 			bucket := createStaticBucket(ns, "minio-keys")
 
-			cluster := newCluster(ns, createPlatformConfig(), binding)
+			cluster := newCluster(ns, createPlatformConfig(), search)
 			cluster.Spec.BackupStorageRef = bucket.Name
 			cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: new(true), Version: "8.9.7"}
 			cluster.Spec.Operate = &v1.WebAppSpec{Mode: v1.ComponentModeStandalone}

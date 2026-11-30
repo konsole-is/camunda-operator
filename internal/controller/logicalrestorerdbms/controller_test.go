@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -536,7 +537,7 @@ var _ = Describe("LogicalRestoreRDBMS cluster claim", func() {
 		w := newWorld()
 		backup := createBackup(w)
 		lrr := createRestore(w, backup.Name)
-		contract := restorepkg.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
+		contract := clusterstorage.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
 		var backend string
 		Eventually(func(g Gomega) {
 			current := latest(g, lrr)
@@ -674,6 +675,31 @@ var _ = Describe("LogicalRestoreRDBMS compatibility", func() {
 		lrr := createRestore(w, backup.Name)
 
 		expectPhase(lrr, v1.LogicalRestoreRestoringSecondaryStorage)
+	})
+
+	It("fails a target that stores its data in a search engine", func() {
+		w := newWorld(func(c *v1.CamundaCluster) {
+			search := &v1.SearchConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: c.Name + "-search", Namespace: c.Namespace},
+				Spec: v1.SearchConfigSpec{
+					Engine:   v1.SearchEngineElasticsearch,
+					Endpoint: "https://" + c.Name + "-es-http." + c.Namespace + ".svc:9200",
+					CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+						Name: "es-user", UsernameKey: "username", PasswordKey: "password",
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, search)).To(Succeed())
+			c.Spec.Storage = &v1.ClusterStorage{Search: search.Name}
+		})
+		backup := createBackup(w)
+
+		lrr := createRestore(w, backup.Name)
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonIncompatibleTarget)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring(
+			"in spec.storage.search, and a relational restore needs a relational database",
+		))
 	})
 
 	It("fails a pair whose backup bucket differs from the target's", func() {

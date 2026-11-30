@@ -36,7 +36,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/camundacluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/managementauthconfig"
-	"github.com/konsole-is/camunda-operator/internal/controller/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -131,7 +131,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			refindex.Enqueue(cached, list, managementAuthRefField, refindex.ObjectName),
 		).
 		Watches(&v1.CamundaOptimize{}, r.enqueueSiblings()).
-		Watches(&v1.SecondaryStorageConfig{}, r.enqueueForStorage()).
+		Watches(&v1.SearchConfig{}, r.enqueueForStorage()).
 		Watches(
 			&v1.CamundaClusterPreset{},
 			r.enqueueForClusterDefaults(camundacluster.PresetRefField),
@@ -178,7 +178,7 @@ func (r *Reconciler) enqueueSiblings() handler.EventHandler {
 	})
 }
 
-// enqueueForStorage maps a SecondaryStorageConfig event to every Optimize that
+// enqueueForStorage maps a SearchConfig event to every Optimize that
 // reads it. The reference is two hops away: a cluster names the contract, and
 // an Optimize names the cluster. The first hop goes through the storage index
 // of the cluster controller.
@@ -187,7 +187,7 @@ func (r *Reconciler) enqueueForStorage() handler.EventHandler {
 		key := refindex.NamespacedKey(o.GetNamespace(), o.GetName())
 
 		var clusters v1.CamundaClusterList
-		if err := r.List(ctx, &clusters, client.MatchingFields{camundacluster.StorageRefField: key}); err != nil {
+		if err := r.List(ctx, &clusters, client.MatchingFields{camundacluster.SearchStorageField: key}); err != nil {
 			logf.FromContext(ctx).Error(err, "Listing clusters for a storage enqueue", "storage", key)
 			return nil
 		}
@@ -275,12 +275,12 @@ func (r *Reconciler) enqueueForSecret() handler.EventHandler {
 			set.addList(ctx, r.Client, client.MatchingFields{managementAuthRefField: auth.Name})
 		}
 
-		for _, binding := range listByIndex[v1.SecondaryStorageConfigList](
-			ctx, r.Client, secondarystorageconfig.SecretRefsField, key,
+		for _, search := range listByIndex[v1.SearchConfigList](
+			ctx, r.Client, searchconfig.SecretRefsField, key,
 		).Items {
 			set.addClustersByIndex(
-				ctx, r.Client, camundacluster.StorageRefField,
-				refindex.NamespacedKey(binding.Namespace, binding.Name),
+				ctx, r.Client, camundacluster.SearchStorageField,
+				refindex.NamespacedKey(search.Namespace, search.Name),
 			)
 		}
 

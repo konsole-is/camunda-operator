@@ -54,7 +54,7 @@ func TestTrustStoreIsAbsentWithoutACA(t *testing.T) {
 }
 
 // An RDBMS cluster renders no trust store either: the gate is the certificate
-// authority of an Elasticsearch binding.
+// authority of an Elasticsearch SearchConfig.
 func TestTrustStoreIsAbsentOnRDBMS(t *testing.T) {
 	t.Parallel()
 
@@ -64,15 +64,15 @@ func TestTrustStoreIsAbsentOnRDBMS(t *testing.T) {
 	}
 }
 
-// The gate is the caSecretRef of the binding, so a hand-written contract that
+// The gate is the caSecretRef of the SearchConfig, so a hand-written contract that
 // points at any private-CA Elasticsearch gets the same trust store as one an
 // ElasticsearchCluster publishes.
 func TestTrustStoreFollowsTheCASecretRef(t *testing.T) {
 	t.Parallel()
 
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.Endpoint = "https://es.example.com:9200"
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.Endpoint = "https://es.example.com:9200"
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "corporate-ca", Key: "bundle.pem",
 		}
 	})
@@ -115,7 +115,7 @@ func TestTrustStoreOptionsSurviveAUserOverride(t *testing.T) {
 	t.Parallel()
 
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
 		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{{Name: "JAVA_TOOL_OPTIONS", Value: "-Xmx6g"}}
@@ -136,7 +136,7 @@ func TestTrustStoreOptionsYieldToAUserTrustStore(t *testing.T) {
 
 	own := "-Djavax.net.ssl.trustStore=/my/own.jks -Djavax.net.ssl.trustStorePassword=hunter2"
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
 		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{{Name: "JAVA_TOOL_OPTIONS", Value: own}}
@@ -157,7 +157,7 @@ func TestTrustStoreOptionsIgnoreAPasswordOnItsOwn(t *testing.T) {
 	t.Parallel()
 
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
 		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{
@@ -178,7 +178,7 @@ func TestReferencedJavaToolOptionsNamesEveryProcess(t *testing.T) {
 	t.Parallel()
 
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
 		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{{
@@ -211,7 +211,7 @@ func TestReferencedJavaToolOptionsIsEmptyWhenTheOptionsLand(t *testing.T) {
 	t.Parallel()
 
 	withCA := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
 		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{{Name: "JAVA_TOOL_OPTIONS", Value: "-Xmx6g"}}
@@ -229,7 +229,7 @@ func TestReferencedJavaToolOptionsFollowsTheLastEntry(t *testing.T) {
 	t.Parallel()
 
 	in := newInput(t, func(in *Input) {
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "es-ca", Key: "ca.crt",
 		}
 		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{{

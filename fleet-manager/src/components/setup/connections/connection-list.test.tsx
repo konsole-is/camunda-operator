@@ -76,7 +76,7 @@ describe("ConnectionList", () => {
     show("object-storage");
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Object storage",
-      "Secondary storage",
+      "Search engines",
       "Database servers",
       "Databases",
       "Management Identity",
@@ -94,8 +94,8 @@ describe("ConnectionList", () => {
     ).toBeTruthy();
   });
 
-  it("shows the owner of a secondary storage contract", () => {
-    show("secondary-storage");
+  it("shows the owner of a search engine contract", () => {
+    show("search");
     expect(
       within(rowOf("orders-es")).getByText("ElasticsearchCluster orders-es"),
     ).toBeTruthy();

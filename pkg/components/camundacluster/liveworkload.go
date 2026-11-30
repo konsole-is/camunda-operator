@@ -60,7 +60,7 @@ func LiveZeebeWorkload(
 }
 
 // RunningConfigHash returns the config hash that the pod template of
-// workload carries. Mutable referents, for example a SecondaryStorageConfig,
+// workload carries. Mutable referents, for example a SearchConfig,
 // change this hash without a change of the cluster generation. A template
 // without a hash returns a failure with reason Progressing.
 func RunningConfigHash(workload *appsv1.StatefulSet) (string, *conditions.PreCheckFailure) {

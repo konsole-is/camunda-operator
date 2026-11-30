@@ -6,7 +6,7 @@ import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import {
   ENVIRONMENT_LABEL,
   MANAGEMENT_CLUSTER_LABEL,
@@ -102,10 +102,10 @@ export function connectionFixtures(): ConnectionSources {
       [REQUEST_LABEL]: "old-backup",
     }),
   ];
-  const secondaryStorageConfigs: SecondaryStorageConfig[] = [
+  const searchConfigs: SearchConfig[] = [
     {
       apiVersion: CORE,
-      kind: "SecondaryStorageConfig",
+      kind: "SearchConfig",
       metadata: {
         namespace: "team-a",
         name: "orders-es",
@@ -120,35 +120,31 @@ export function connectionFixtures(): ConnectionSources {
         ],
       },
       spec: {
-        type: "elasticsearch",
-        elasticsearch: {
-          endpoint: "https://orders-es-es-http.team-a:9200",
-          credentialsSecretRef: { name: "orders-es-es-elastic-user" },
-          caSecretRef: {
-            name: "orders-es-es-http-certs-public",
-            key: "ca.crt",
-          },
-          snapshotRepository: "orders-es",
+        engine: "elasticsearch",
+        endpoint: "https://orders-es-es-http.team-a:9200",
+        credentialsSecretRef: { name: "orders-es-es-elastic-user" },
+        caSecretRef: {
+          name: "orders-es-es-http-certs-public",
+          key: "ca.crt",
         },
+        snapshotRepository: "orders-es",
       },
       status: healthy,
     },
     {
       apiVersion: CORE,
-      kind: "SecondaryStorageConfig",
+      kind: "SearchConfig",
       metadata: { namespace: "team-a", name: "shared-es" },
       spec: {
-        type: "elasticsearch",
-        elasticsearch: {
-          endpoint: "https://search.example.com:9243",
-          nodeCount: 3,
-          credentialsSecretRef: {
-            name: "shared-es-user",
-            usernameKey: "user",
-            passwordKey: "pass",
-          },
-          caSecretRef: { name: "shared-es-ca", key: "ca.crt" },
+        engine: "elasticsearch",
+        endpoint: "https://search.example.com:9243",
+        nodeCount: 3,
+        credentialsSecretRef: {
+          name: "shared-es-user",
+          usernameKey: "user",
+          passwordKey: "pass",
         },
+        caSecretRef: { name: "shared-es-ca", key: "ca.crt" },
       },
       status: healthy,
     },
@@ -258,12 +254,12 @@ export function connectionFixtures(): ConnectionSources {
     clusters: [
       cluster(
         "orders",
-        { storageRef: "shared-es", backupStorageRef: "backups" },
+        { storage: { search: "shared-es" }, backupStorageRef: "backups" },
         healthy,
       ),
       cluster(
         "billing",
-        { storageRef: "shared-es" },
+        { storage: { search: "shared-es" } },
         {
           conditions: ready(
             "False",
@@ -283,7 +279,7 @@ export function connectionFixtures(): ConnectionSources {
       databaseConfig("orders-db", "orders"),
       databaseConfig("billing-db", "billing"),
     ],
-    secondaryStorageConfigs,
+    searchConfigs,
     optimizes,
     planes: [],
     elasticsearchBackups: [],

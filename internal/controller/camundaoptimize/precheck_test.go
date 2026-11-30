@@ -18,6 +18,9 @@ package camundaoptimize
 
 import (
 	"context"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,8 +36,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
@@ -63,11 +68,11 @@ func TestPreCheckSuspendsWhileTheClusterDoesNotHoldItsBackend(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
 			holder := cluster.DeepCopy()
 			holder.UID = tc.holderUID
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, holder))
 
 			c := storageClaimPodClient(t, scheme, objects...)
@@ -119,11 +124,11 @@ func TestPreCheckSuspendsWhileAWriterForAnotherClusterWritesTheBackend(t *testin
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, cluster))
 
 			c := storageClaimPodClient(t, scheme, objects...)
@@ -153,7 +158,7 @@ func TestPreCheckSuspendsWhileAWriterForAnotherClusterWritesTheBackend(t *testin
 
 // A restore holds Elasticsearch through a writer on the endpoint it started
 // on. After a move of the endpoint, the importer still waits for a writer that
-// names the SecondaryStorageConfig of the cluster.
+// names the SearchConfig of the cluster.
 func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testing.T) {
 	const claimSpace = "camunda-system"
 
@@ -168,11 +173,11 @@ func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testin
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: gateEndpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: gateEndpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, cluster))
 
 			c := storageClaimPodClient(t, scheme, objects...)
@@ -183,11 +188,12 @@ func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testin
 				Name:       "restore",
 				UID:        "restore-uid",
 				ClusterUID: "other-uid",
-				Contract: clustercomponents.StorageContract(clustercomponents.Storage{
-					Type:      v1.SecondaryStorageTypeElasticsearch,
-					Namespace: gateNamespace,
-					Name:      tc.contractName,
-				}),
+				Contract: (clusterstorage.Storage{
+					Ref: clusterstorage.Ref{
+						Kind: clusterstorage.KindSearch,
+						Key:  types.NamespacedName{Namespace: gateNamespace, Name: tc.contractName},
+					},
+				}).Contract(),
 			}
 			claim := clustercomponents.StorageClaimSchema().LeaseName(old)
 			require.NoError(t, storagewriter.Register(context.Background(), c, c, claimSpace, old, claim, writer))
@@ -255,11 +261,11 @@ func TestPreCheckSuspendsWhileAnotherClusterWritesTheBackend(t *testing.T) {
 	for name, tc := range fastPath {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			claim := clustercomponents.StorageClaimSchema().LeaseName(key)
 			objects = append(
 				objects,
@@ -301,11 +307,11 @@ func TestPreCheckSuspendsWhileAnotherClusterWritesTheBackend(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			scheme, cluster, objects := storageClaimGateFixture(t)
-			key, err := clustercomponents.StorageClaimKey(clustercomponents.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{Endpoint: endpoint},
-			})
-			require.NoError(t, err)
+			key, unaddressed := (clusterstorage.Storage{
+				Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+				Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+			}).ClaimKey()
+			require.Nil(t, unaddressed)
 			claim := clustercomponents.StorageClaimSchema().LeaseName(key)
 			objects = append(
 				objects,
@@ -363,6 +369,110 @@ func TestPreCheckLeavesTheClaimUnreadForASuspendedCluster(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, out.Input.Suspended, "the cluster is suspended, so the workloads are at zero")
 	assert.False(t, out.AwaitsBackendClaim, "no claim was read, so nothing waits on one")
+}
+
+// The pods of Optimize roll when a contract they read changes. They read the
+// search contract that the cluster names and no other storage object.
+func TestPreCheckHashInputsOfTheSearchContract(t *testing.T) {
+	scheme, _, objects := storageClaimGateFixture(t)
+	c := storageClaimPodClient(t, scheme, objects...)
+	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+	var optimize v1.CamundaOptimize
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+	))
+	var contract v1.SearchConfig
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-storage-config"}, &contract,
+	))
+
+	out, err := r.preCheck(context.Background(), &optimize)
+
+	require.NoError(t, err)
+	var storage []string
+	for _, input := range out.Input.HashInputs {
+		if strings.HasPrefix(input, "SearchConfig/") {
+			storage = append(storage, input)
+		}
+		assert.False(t, strings.HasPrefix(input, "DatabaseConfig/"), input)
+		assert.False(t, strings.HasPrefix(input, "DatabaseServerConfig/"), input)
+	}
+	assert.Equal(
+		t,
+		[]string{"SearchConfig/" + gateNamespace + "/my-storage-config=" +
+			strconv.FormatInt(contract.Generation, 10)},
+		storage,
+	)
+}
+
+// Optimize reads no relational database, so a cluster on one reports the
+// wrong kind of storage, also when the chain behind its contract is broken.
+func TestPreCheckReportsStorageTypeMismatchForABrokenDatabaseChain(t *testing.T) {
+	scheme, cluster, objects := storageClaimGateFixture(t)
+	objects = onBrokenDatabaseChain(cluster, objects)
+	c := storageClaimPodClient(t, scheme, objects...)
+	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+	var optimize v1.CamundaOptimize
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+	))
+
+	_, err := r.preCheck(context.Background(), &optimize)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+}
+
+// A cluster that names a DatabaseConfig is the wrong kind before anything is
+// read, so a DatabaseConfig that is gone reports the wrong kind too.
+func TestPreCheckReportsStorageTypeMismatchForAGoneDatabaseConfig(t *testing.T) {
+	scheme, cluster, objects := storageClaimGateFixture(t)
+	cluster.Spec.Storage = &v1.ClusterStorage{Database: "my-database"}
+	objects = slices.DeleteFunc(objects, func(obj client.Object) bool {
+		_, ok := obj.(*v1.SearchConfig)
+		return ok
+	})
+	c := storageClaimPodClient(t, scheme, objects...)
+	reader := &countingReader{Reader: c}
+	r := &Reconciler{Client: c, APIReader: reader, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+	var optimize v1.CamundaOptimize
+	require.NoError(t, c.Get(
+		context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+	))
+
+	_, err := r.preCheck(context.Background(), &optimize)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonStorageTypeMismatch, failure.Reason)
+	assert.Equal(
+		t,
+		"CamundaCluster apps/my-cluster names the DatabaseConfig my-database in spec.storage.database, "+
+			"and Optimize needs a search engine",
+		failure.Message,
+	)
+	assert.Empty(t, reader.gets)
+}
+
+// onBrokenDatabaseChain moves cluster of the storage claim gate fixture onto
+// a DatabaseConfig whose DatabaseServerConfig does not exist, and returns the
+// objects with that DatabaseConfig in place of the SearchConfig.
+func onBrokenDatabaseChain(cluster *v1.CamundaCluster, objects []client.Object) []client.Object {
+	cluster.Spec.Storage = &v1.ClusterStorage{Database: "my-database"}
+	for i, obj := range objects {
+		if _, ok := obj.(*v1.SearchConfig); ok {
+			objects[i] = &v1.DatabaseConfig{
+				ObjectMeta: metav1.ObjectMeta{Namespace: cluster.Namespace, Name: "my-database"},
+				Spec:       v1.DatabaseConfigSpec{ServerRef: "missing-pg", DatabaseName: "camunda"},
+			}
+		}
+	}
+
+	return objects
 }
 
 // storageClaimPodClient builds a fake client for the handover gate. The fake
@@ -431,7 +541,7 @@ func storageClaimGateFixture(t *testing.T) (*runtime.Scheme, *v1.CamundaCluster,
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: "my-platform-config",
 			Version:           "8.9.4",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-storage-config"},
 		},
 	}
 	meta.SetStatusCondition(cluster.GetStatusConditions(), metav1.Condition{
@@ -472,15 +582,13 @@ func storageClaimGateFixture(t *testing.T) (*runtime.Scheme, *v1.CamundaCluster,
 			Data:       data,
 		}
 	}
-	binding := &v1.SecondaryStorageConfig{
+	search := &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "my-storage-config"},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: endpoint,
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name: "es-credentials", UsernameKey: "username", PasswordKey: "password",
-				},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: endpoint,
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: "es-credentials", UsernameKey: "username", PasswordKey: "password",
 			},
 		},
 	}
@@ -489,7 +597,7 @@ func storageClaimGateFixture(t *testing.T) (*runtime.Scheme, *v1.CamundaCluster,
 		cluster,
 		optimize,
 		auth,
-		binding,
+		search,
 		&v1.CamundaPlatformConfig{ObjectMeta: metav1.ObjectMeta{Name: "my-platform-config"}},
 		secret("my-auth-client", map[string][]byte{"client-secret": []byte("s3cret")}),
 		secret("es-credentials", map[string][]byte{

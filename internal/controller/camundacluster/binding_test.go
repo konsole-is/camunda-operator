@@ -55,7 +55,7 @@ var _ = Describe("CamundaCluster gateway binding", func() {
 	// cluster does not render.
 	It("names the broker Service when the gateway is embedded", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Gateway = &v1.GatewaySpec{Mode: v1.ComponentModeEmbedded}
 		createCluster(cluster)
 

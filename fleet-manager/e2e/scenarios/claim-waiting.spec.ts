@@ -48,7 +48,7 @@ test("a name with neither a claim nor a cluster answers 404", async ({
 test("the registration links the waiting request to its cluster page", async ({
   page,
 }) => {
-  await page.goto("/setup/plugins/existing-secondary-storage?tab=used-by");
+  await page.goto("/setup/plugins/existing-search?tab=used-by");
   await page
     .getByRole("region", { name: "team-orders/orders-secondary-storage" })
     .getByRole("link", { name: "orders" })

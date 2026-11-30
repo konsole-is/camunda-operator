@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 )
@@ -37,9 +38,10 @@ import (
 // The restore application reads the exporter position from the restored
 // database and aligns the partitions itself.
 type compatibility struct {
-	// TargetStorageType is the type of the storage contract of the target.
-	// Only a relational target can hold a relational backup.
-	TargetStorageType v1.SecondaryStorageType
+	// WrongStorage is what clusterstorage.Require reports when the target is
+	// not on a relational database, and nil when it is. Only a relational
+	// target can hold a relational backup.
+	WrongStorage *clusterstorage.Failure
 	// BackupCluster is the name of the CamundaCluster the backup was taken
 	// from.
 	BackupCluster string
@@ -75,13 +77,13 @@ func (r *Reconciler) validate(
 	}
 
 	if failure := check(compatibility{
-		TargetStorageType: resolved.storage.Spec.Type,
-		BackupCluster:     resolved.backup.Cluster,
-		TargetCluster:     resolved.cluster.Name,
-		BackupBucket:      resolved.backup.Bucket,
-		TargetBucket:      resolved.cluster.Spec.BackupStorageRef,
-		BackupVersion:     resolved.backup.Version,
-		TargetVersion:     resolved.target.Version,
+		WrongStorage:  clusterstorage.Require(resolved.cluster, clusterstorage.KindDatabase, consumer),
+		BackupCluster: resolved.backup.Cluster,
+		TargetCluster: resolved.cluster.Name,
+		BackupBucket:  resolved.backup.Bucket,
+		TargetBucket:  resolved.cluster.Spec.BackupStorageRef,
+		BackupVersion: resolved.backup.Version,
+		TargetVersion: resolved.target.Version,
 	}); failure != nil {
 		r.fail(lrr, failure.Reason, fmt.Sprintf(
 			"the target cannot hold backup %s/%s: %s",
@@ -113,11 +115,8 @@ func check(in compatibility) *conditions.PreCheckFailure {
 		)
 	}
 
-	if in.TargetStorageType != v1.SecondaryStorageTypeRDBMS {
-		return incompatible(
-			"the backup holds %s data and the target cluster stores its data in %s",
-			v1.SecondaryStorageTypeRDBMS, in.TargetStorageType,
-		)
+	if in.WrongStorage != nil {
+		return in.WrongStorage.PreCheck(v1.ReasonIncompatibleTarget)
 	}
 
 	if in.BackupBucket != in.TargetBucket {

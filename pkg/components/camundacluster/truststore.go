@@ -26,7 +26,6 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives"
 	corev1 "k8s.io/api/core/v1"
 
-	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 )
 
@@ -169,8 +168,8 @@ func usesTrustStore(in Input, p Process) bool {
 
 	// The legacy Elasticsearch exporter has no TLS setting, so this trust store
 	// is how it reaches a private CA (camunda/camunda#9839).
-	es := in.Storage.Elasticsearch
-	return in.Storage.Type == v1.SecondaryStorageTypeElasticsearch && es != nil && es.CASecretRef != nil
+	es := in.Storage.SearchSpec()
+	return es != nil && es.CASecretRef != nil
 }
 
 // trustStoreInitContainer builds the init container that writes the trust
@@ -178,7 +177,7 @@ func usesTrustStore(in Input, p Process) bool {
 // process runs on, so the store is built with the keytool of that JDK and no
 // second image is pulled.
 func trustStoreInitContainer(in Input, p Process) corev1.Container {
-	ca := in.Storage.Elasticsearch.CASecretRef
+	ca := in.Storage.Search.CASecretRef
 
 	return corev1.Container{
 		Name:    InitContainerTrustStore,

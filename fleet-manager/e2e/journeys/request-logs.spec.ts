@@ -12,7 +12,7 @@ function kubectl(...args: string[]): string {
 }
 
 // The journey reads a claim of its own and never touches the claim of the
-// harness. Its cluster names the SecondaryStorageConfig of that claim, so
+// harness. Its cluster names the SearchConfig of that claim, so
 // the operator holds it back; the journey reads only the request of its
 // backup storage, which the fake plugin of the harness serves.
 const claim = `apiVersion: fleet.camunda.io/v1alpha1
@@ -28,7 +28,7 @@ spec:
     - section: backup-storage
       registration: fleet-harness
     - section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       parameters:
         name: fleet-harness-storage
 `;

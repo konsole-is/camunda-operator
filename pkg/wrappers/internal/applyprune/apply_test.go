@@ -67,7 +67,8 @@ func TestWrappersApplyOnlyWhatTheySet(t *testing.T) {
 	cluster, err := camundacluster.NewBuilder(&apiv1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: "default"},
 		Spec: apiv1.CamundaClusterSpec{
-			PlatformConfigRef: "default", StorageRef: "orders-storage", PresetRef: "small", ReleaseRef: "camunda-8-9",
+			PlatformConfigRef: "default", Storage: &apiv1.ClusterStorage{Search: "orders-search"}, PresetRef: "small",
+			ReleaseRef: "camunda-8-9",
 		},
 	}).WithMutation(camundacluster.Mutation{Name: "label", Mutate: func(m *camundacluster.Mutator) error {
 		m.EditObjectMetadata(label)
@@ -140,7 +141,7 @@ func TestWrappersApplyOnlyWhatTheySet(t *testing.T) {
 	}{
 		{
 			name: "CamundaCluster", resource: cluster, readBack: &apiv1.CamundaCluster{},
-			spec: []string{"f:platformConfigRef", "f:presetRef", "f:releaseRef", "f:storageRef"},
+			spec: []string{"f:platformConfigRef", "f:presetRef", "f:releaseRef", "f:storage"},
 		},
 		{
 			name: "CamundaManagementCluster", resource: plane, readBack: &apiv1.CamundaManagementCluster{},

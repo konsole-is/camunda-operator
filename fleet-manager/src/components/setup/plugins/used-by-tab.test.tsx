@@ -35,7 +35,7 @@ const esRequest = pluginRequest(
         onOrphan: "Kept",
       },
       {
-        kind: "SecondaryStorageConfig",
+        kind: "SearchConfig",
         name: "orders-es",
         onOrphan: "Deleted",
       },

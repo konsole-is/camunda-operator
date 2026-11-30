@@ -91,7 +91,7 @@ const versionFloor = "8.9.0"
 // whole block. A release carries only versions, images, and environment, so
 // it takes part in the version and the environment rules alone. The
 // instance-bound fields (platformConfigRef, presetRef, releaseRef,
-// externalUrl, serviceAccount, storageRef, backupStorageRef,
+// externalUrl, serviceAccount, storage, backupStorageRef,
 // documentStorageRef, monitoring, suspend, pause) come from spec, and a
 // preset cannot set connectors.serviceAccount.name. A nil preset or release
 // is an empty layer. The result shares no memory with spec, preset, or
@@ -119,7 +119,7 @@ func MergeSpec(
 	merged.ReleaseRef = spec.ReleaseRef
 	merged.ExternalURL = spec.ExternalURL
 	merged.ServiceAccount = spec.ServiceAccount
-	merged.StorageRef = spec.StorageRef
+	merged.Storage = spec.Storage
 	merged.BackupStorageRef = spec.BackupStorageRef
 	merged.DocumentStorageRef = spec.DocumentStorageRef
 	merged.Monitoring = spec.Monitoring

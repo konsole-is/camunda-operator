@@ -35,6 +35,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -55,29 +56,38 @@ func newNamespace() string {
 	return name
 }
 
-// createWorld builds a cluster whose secondary storage is of the given type,
-// with a backup bucket. Mutators shape the cluster before it is created.
-func createWorld(storageType v1.SecondaryStorageType, mutate ...func(*v1.CamundaCluster)) *world {
+// createWorld builds a cluster whose storage is of the given kind, with a
+// backup bucket. Mutators shape the cluster before it is created.
+func createWorld(kind clusterstorage.Kind, mutate ...func(*v1.CamundaCluster)) *world {
 	namespace := newNamespace()
 	suffix := utilrand.String(6)
 
-	storage := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + suffix, Namespace: namespace},
-		Spec:       v1.SecondaryStorageConfigSpec{Type: storageType},
-	}
-	switch storageType {
-	case v1.SecondaryStorageTypeElasticsearch:
-		storage.Spec.Elasticsearch = &v1.ElasticsearchStorage{
-			Endpoint: "http://elasticsearch.elastic.svc:9200",
-			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-				Name:        "es-user",
-				UsernameKey: "username", PasswordKey: "password",
+	credentials := v1.LocalCredentialsSecretRef{Name: "storage-user", UsernameKey: "username", PasswordKey: "password"}
+	var contract client.Object
+	storage := &v1.ClusterStorage{}
+	switch kind {
+	case clusterstorage.KindSearch:
+		contract = &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "search-" + suffix, Namespace: namespace},
+			Spec: v1.SearchConfigSpec{
+				Engine:               v1.SearchEngineElasticsearch,
+				Endpoint:             "http://elasticsearch.elastic.svc:9200",
+				CredentialsSecretRef: credentials,
 			},
 		}
-	case v1.SecondaryStorageTypeRDBMS:
-		storage.Spec.RDBMS = &v1.RDBMSStorage{DatabaseConfigRef: "camunda-db"}
+		storage.Search = contract.GetName()
+	case clusterstorage.KindDatabase:
+		contract = &v1.DatabaseConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "db-" + suffix, Namespace: namespace},
+			Spec: v1.DatabaseConfigSpec{
+				ServerRef:            "camunda-pg",
+				DatabaseName:         "camunda",
+				CredentialsSecretRef: credentials,
+			},
+		}
+		storage.Database = contract.GetName()
 	}
-	Expect(k8sClient.Create(ctx, storage)).To(Succeed())
+	Expect(k8sClient.Create(ctx, contract)).To(Succeed())
 
 	bucket := &v1.ObjectStorageConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "osc-" + suffix, Namespace: namespace},
@@ -115,7 +125,7 @@ func createWorld(storageType v1.SecondaryStorageType, mutate ...func(*v1.Camunda
 		Spec: v1.CamundaClusterSpec{
 			Version:           "8.9.9",
 			PlatformConfigRef: platform.Name,
-			StorageRef:        storage.Name,
+			Storage:           storage,
 			BackupStorageRef:  bucket.Name,
 		},
 	}
@@ -182,7 +192,7 @@ func holdStorage(w *world) {
 		w,
 		metav1.ConditionFalse,
 		v1.ReasonStorageAlreadyAttached,
-		"another CamundaCluster holds the SecondaryStorageConfig",
+		"another CamundaCluster holds the storage backend",
 	)
 }
 
@@ -320,7 +330,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("creates a LogicalBackupElasticsearch for an Elasticsearch cluster at the trigger", func() {
-		w := createWorld(v1.SecondaryStorageTypeElasticsearch)
+		w := createWorld(clusterstorage.KindSearch)
 		schedule, trigger := createSchedule(w)
 
 		By("reporting Healthy before the first trigger")
@@ -361,7 +371,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("creates a LogicalBackupRDBMS for a relational cluster at the trigger", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, trigger := createSchedule(w)
 
 		clock.Set(trigger.Add(30 * time.Second))
@@ -381,7 +391,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("skips the trigger of a suspended cluster with an event and consumes it", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS, func(c *v1.CamundaCluster) {
+		w := createWorld(clusterstorage.KindDatabase, func(c *v1.CamundaCluster) {
 			c.Spec.Suspend = true
 		})
 		schedule, trigger := createSchedule(w)
@@ -403,7 +413,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("skips the trigger of a cluster whose backend another cluster holds", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		holdStorage(w)
 		schedule, trigger := createSchedule(w)
 
@@ -429,8 +439,8 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("skips the trigger of an RDBMS cluster that is not ready and backs it up once it is", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
-		setClusterReady(w, metav1.ConditionFalse, v1.ReasonInvalidReference, "SecondaryStorageConfig is missing")
+		w := createWorld(clusterstorage.KindDatabase)
+		setClusterReady(w, metav1.ConditionFalse, v1.ReasonInvalidReference, "DatabaseConfig is missing")
 		schedule, trigger := createSchedule(w)
 
 		By("skipping the trigger with an event that names the Ready reason")
@@ -476,9 +486,9 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("skips the trigger of an Elasticsearch cluster without a binding and backs it up while it is degraded", func() {
-		w := createWorld(v1.SecondaryStorageTypeElasticsearch)
+		w := createWorld(clusterstorage.KindSearch)
 		updateClusterStatus(w, func(current *v1.CamundaCluster) {
-			setReady(current, metav1.ConditionFalse, v1.ReasonInvalidReference, "SecondaryStorageConfig is missing")
+			setReady(current, metav1.ConditionFalse, v1.ReasonInvalidReference, "SearchConfig is missing")
 			current.Status.Management = nil
 		})
 		schedule, trigger := createSchedule(w)
@@ -524,7 +534,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("skips the trigger while a backup of the schedule is not terminal", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, trigger := createSchedule(w)
 
 		By("creating the first backup at the first trigger")
@@ -572,7 +582,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("skips the trigger of a cluster without a backup bucket and reports why", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS, func(c *v1.CamundaCluster) {
+		w := createWorld(clusterstorage.KindDatabase, func(c *v1.CamundaCluster) {
 			c.Spec.BackupStorageRef = ""
 		})
 		schedule, trigger := createSchedule(w)
@@ -593,7 +603,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("prunes the oldest terminal backups beyond both bounds and nothing else", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, _ := createSchedule(w, func(s *v1.BackupSchedule) {
 			s.Spec.Retained = &v1.RetainedBackups{
 				Completed: new(int32(2)), Failed: new(int32(1)),
@@ -643,7 +653,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("keeps pruning while spec.schedule does not parse", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, _ := createSchedule(w, func(s *v1.BackupSchedule) {
 			s.Spec.Retained = &v1.RetainedBackups{Completed: new(int32(1))}
 		})
@@ -681,7 +691,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("adopts a backup that a crashed trigger already created, without a second event", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, trigger := createSchedule(w)
 
 		// The backup of the trigger already exists, exactly as a crash
@@ -715,7 +725,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("does not adopt a same-named backup that belongs to something else", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, trigger := createSchedule(w)
 
 		// A backup already holds the name of this trigger, but it backs up
@@ -751,7 +761,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("creates the backup of a schedule whose name is longer than a label value", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		// A DNS subdomain may be 253 characters, a label value only 63. The
 		// schedule writes its name into a label on every backup it creates,
 		// so a longer name only reaches the API server under the bound.
@@ -789,7 +799,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("adopts the backup of a crashed trigger for a schedule with a long name", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		long := "crashed-" + strings.Repeat("z", 92)
 		schedule, trigger := createSchedule(w, func(s *v1.BackupSchedule) { s.Name = long })
 
@@ -798,7 +808,7 @@ var _ = Describe("BackupSchedule controller", func() {
 		// builds the seed, so it carries the bounded name and the bounded
 		// labels of this schedule. Adoption compares the label against the
 		// bounded name: the raw name matches nothing here.
-		existing, _ := newBackup(schedule, v1.SecondaryStorageTypeRDBMS, trigger)
+		existing, _ := newBackup(schedule, clusterstorage.KindDatabase, trigger)
 		Expect(k8sClient.Create(ctx, existing)).To(Succeed())
 
 		clock.Set(trigger.Add(30 * time.Second))
@@ -815,7 +825,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("prunes the backups of a schedule whose name is longer than a label value", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		long := "pruning-" + strings.Repeat("y", 92)
 		schedule, _ := createSchedule(w, func(s *v1.BackupSchedule) {
 			s.Name = long
@@ -839,7 +849,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("leaves the backups behind when the schedule is deleted", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, trigger := createSchedule(w)
 
 		clock.Set(trigger.Add(30 * time.Second))
@@ -861,7 +871,7 @@ var _ = Describe("BackupSchedule controller", func() {
 	})
 
 	It("warns when the retained dumps outlive the primary-storage retention window", func() {
-		w := createWorld(v1.SecondaryStorageTypeRDBMS)
+		w := createWorld(clusterstorage.KindDatabase)
 		schedule, trigger := createSchedule(w, func(s *v1.BackupSchedule) {
 			s.Spec.Retained = &v1.RetainedBackups{Completed: new(int32(200))}
 		})

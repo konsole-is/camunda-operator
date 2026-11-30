@@ -39,7 +39,7 @@ import (
 )
 
 // The suite runs neither the DatabaseServer nor the Database controller, so a
-// spec writes the SecondaryStorageConfig and the Ready conditions itself.
+// spec writes the DatabaseConfig and the Ready conditions itself.
 var _ = Describe("Built-in PostgreSQL requests", func() {
 	It("goes to OutputsReady with the contract, then to Ready with the server and the database", func() {
 		preset := createDatabaseServerPreset(&v1.DatabaseServerArchiveSpec{
@@ -88,17 +88,13 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		)).To(Succeed())
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionFalse, "Blocked")
 
-		createContract(&v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: claim},
-			},
-		})
+		createContract(newDatabaseConfig(claim))
 
 		live := expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionTrue, v1.ReasonHealthy)
 		Expect(meta.IsStatusConditionTrue(live.Status.Conditions, v1.ConditionReady)).To(BeFalse())
-		Expect(live.Status.Outputs).To(Equal(map[string]string{pluginstartup.OutputSecondaryStorageConfig: name}))
+		Expect(live.Status.Outputs).To(Equal(map[string]string{
+			pluginstartup.OutputStorage: `{"database":"` + claim + `"}`,
+		}))
 
 		setBackingReady(&v1.DatabaseServer{}, name)
 		setBackingReady(&v1.Database{}, claim)

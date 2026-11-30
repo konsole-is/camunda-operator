@@ -72,10 +72,7 @@ export function useConnectionSources(
   );
   const databases = useLive("Database", initial.databases);
   const databaseConfigs = useLive("DatabaseConfig", initial.databaseConfigs);
-  const secondaryStorageConfigs = useLive(
-    "SecondaryStorageConfig",
-    initial.secondaryStorageConfigs,
-  );
+  const searchConfigs = useLive("SearchConfig", initial.searchConfigs);
   const optimizes = useLive("CamundaOptimize", initial.optimizes);
   const planes = useLive("CamundaManagementCluster", initial.planes);
   const elasticsearchBackups = useLive(
@@ -117,7 +114,7 @@ export function useConnectionSources(
     databasePresets,
     databases,
     databaseConfigs,
-    secondaryStorageConfigs,
+    searchConfigs,
     optimizes,
     planes,
     elasticsearchBackups,
@@ -154,7 +151,7 @@ export function useConnectionSources(
     databasePresets: databasePresets.items,
     databases: databases.items,
     databaseConfigs: databaseConfigs.items,
-    secondaryStorageConfigs: secondaryStorageConfigs.items,
+    searchConfigs: searchConfigs.items,
     optimizes: optimizes.items,
     planes: planes.items,
     elasticsearchBackups: elasticsearchBackups.items,

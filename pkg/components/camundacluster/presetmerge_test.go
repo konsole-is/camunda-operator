@@ -318,7 +318,7 @@ func TestMergeSpec(t *testing.T) {
 				ReleaseRef:         "camunda-8-9-4",
 				ExternalURL:        "https://example.com",
 				ServiceAccount:     &v1.ServiceAccountSpec{Annotations: map[string]string{"a": "b"}},
-				StorageRef:         "storage",
+				Storage:            &v1.ClusterStorage{Search: "storage"},
 				BackupStorageRef:   "backup",
 				DocumentStorageRef: "documents",
 				Monitoring:         &v1.ClusterMonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
@@ -331,7 +331,7 @@ func TestMergeSpec(t *testing.T) {
 				assert.Equal(t, "camunda-8-9-4", got.ReleaseRef)
 				assert.Equal(t, "https://example.com", got.ExternalURL)
 				assert.Equal(t, map[string]string{"a": "b"}, got.ServiceAccount.Annotations)
-				assert.Equal(t, "storage", got.StorageRef)
+				assert.Equal(t, &v1.ClusterStorage{Search: "storage"}, got.Storage)
 				assert.Equal(t, "backup", got.BackupStorageRef)
 				assert.Equal(t, "documents", got.DocumentStorageRef)
 				assert.True(t, got.Monitoring.ServiceMonitor.Enabled)
@@ -446,7 +446,7 @@ func TestMergeSpecReleaseLayer(t *testing.T) {
 func TestMergeSpecReleaseWithoutAPreset(t *testing.T) {
 	t.Parallel()
 
-	got := MergeSpec(v1.CamundaClusterSpec{StorageRef: "storage"}, nil, fullRelease())
+	got := MergeSpec(v1.CamundaClusterSpec{Storage: &v1.ClusterStorage{Search: "storage"}}, nil, fullRelease())
 
 	assert.Equal(t, "8.9.4", got.Version)
 	assert.Equal(t, "8.9.7", got.Connectors.Version)
@@ -454,7 +454,7 @@ func TestMergeSpecReleaseWithoutAPreset(t *testing.T) {
 	assert.Nil(t, got.Zeebe.Replicas)
 	assert.Nil(t, got.Gateway)
 	assert.Nil(t, got.Operate)
-	assert.Equal(t, "storage", got.StorageRef)
+	assert.Equal(t, &v1.ClusterStorage{Search: "storage"}, got.Storage)
 }
 
 // An empty block on a release counts as unset, so it introduces no block
@@ -610,7 +610,7 @@ func TestMergeEnvKeepsEachNameOnce(t *testing.T) {
 func TestMergeSpecNilPresetReturnsSpecUnchanged(t *testing.T) {
 	t.Parallel()
 
-	spec := v1.CamundaClusterSpec{Version: "8.9.1", StorageRef: "storage"}
+	spec := v1.CamundaClusterSpec{Version: "8.9.1", Storage: &v1.ClusterStorage{Search: "storage"}}
 
 	assert.Equal(t, spec, MergeSpec(spec, nil, nil))
 }

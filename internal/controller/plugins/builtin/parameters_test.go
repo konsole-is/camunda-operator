@@ -38,7 +38,7 @@ func TestCheckParameters(t *testing.T) {
 	}{
 		{"a name passes", pluginstartup.RegistrationExistingObjectStorage, `{"name":"my-bucket"}`, nil},
 		{"absent parameters", pluginstartup.RegistrationExistingObjectStorage, "", []string{"spec.parameters.name"}},
-		{"an empty object", pluginstartup.RegistrationExistingSecondaryStorage, `{}`, []string{"spec.parameters.name"}},
+		{"an empty object", pluginstartup.RegistrationExistingSearch, `{}`, []string{"spec.parameters.name"}},
 		{
 			"a name of the wrong type", pluginstartup.RegistrationExistingObjectStorage,
 			`{"name":3}`, []string{"spec.parameters.name"},

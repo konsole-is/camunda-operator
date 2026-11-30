@@ -32,6 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -73,7 +74,7 @@ type resolved struct {
 	// as the cluster resolves it. The exporter runs in the broker container,
 	// so it reads the copy that the cluster's own controller makes, not the
 	// copy that this controller makes for the Optimize pods.
-	ExporterStorage v1.ElasticsearchStorage
+	ExporterStorage v1.SearchConfigSpec
 }
 
 // resolver accumulates what the pre-checks read: the data of every Secret to
@@ -178,21 +179,15 @@ func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize)
 		}
 	}
 
-	binding, err := res.resolveStorage(ctx, &cluster)
+	storage, err := res.resolveStorage(ctx, &cluster)
 	if err != nil {
 		return out, err
 	}
-	// The type comes from the contract, never from a literal here: the key of
-	// this instance must be the one the cluster computes from the same chain.
-	storage := clustercomponents.Storage{
-		Type:          binding.Spec.Type,
-		Namespace:     binding.Namespace,
-		Name:          binding.Name,
-		Elasticsearch: binding.Spec.Elasticsearch,
-	}
-	key, err := clustercomponents.StorageClaimKey(storage)
-	if err != nil {
-		return out, clustercomponents.StorageClaimKeyFailure(client.ObjectKeyFromObject(binding), err)
+	// The key comes from the same value that the cluster resolves, so this
+	// instance and its cluster meet on one claim.
+	key, failure := storage.ClaimKey()
+	if failure != nil {
+		return out, failure.PreCheck(v1.ReasonInvalidReference)
 	}
 	out.Input.StorageClaim = clustercomponents.StorageClaimSchema().LeaseName(key)
 	out.Input.ClusterUID = cluster.UID
@@ -220,7 +215,7 @@ func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize)
 		return out, err
 	}
 
-	if err := res.resolveElasticsearch(ctx, binding, &out); err != nil {
+	if err := res.resolveElasticsearch(ctx, storage, &out); err != nil {
 		return out, err
 	}
 
@@ -235,36 +230,38 @@ func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize)
 	return out, nil
 }
 
-// resolveStorage reads the SecondaryStorageConfig that the cluster names and
-// makes sure that it is an Elasticsearch one. Optimize reads the exported
-// records out of Elasticsearch, so a cluster on relational storage has nothing
-// for it to import.
+// resolveStorage resolves the storage of the cluster and requires a search
+// engine, because Optimize imports the exported records from Elasticsearch.
+// A cluster on another kind reports StorageTypeMismatch whatever its chain.
+// Each object that the read returned is a hash input.
 func (res *resolver) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-) (*v1.SecondaryStorageConfig, error) {
-	var binding v1.SecondaryStorageConfig
-	key := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Spec.StorageRef}
-	if err := res.get(ctx, key, &binding); err != nil {
+) (*clusterstorage.Storage, error) {
+	if failure := clusterstorage.Require(cluster, clusterstorage.KindSearch, "Optimize"); failure != nil {
+		return nil, failure.PreCheck(v1.ReasonStorageTypeMismatch)
+	}
+
+	ref, failure, err := clusterstorage.Lookup(ctx, res.reader, cluster)
+	if err != nil {
 		return nil, err
 	}
-
-	if binding.Spec.Type != v1.SecondaryStorageTypeElasticsearch {
-		return nil, &conditions.PreCheckFailure{
-			Reason: v1.ReasonStorageTypeMismatch,
-			Message: fmt.Sprintf(
-				"CamundaCluster %q runs on %s secondary storage; Optimize needs elasticsearch",
-				cluster.Name, binding.Spec.Type,
-			),
-		}
-	}
-	if binding.Spec.Elasticsearch == nil {
-		return nil, fmt.Errorf(
-			"SecondaryStorageConfig %q has type elasticsearch and no elasticsearch block", key,
-		)
+	if failure != nil {
+		return nil, failure.PreCheck(v1.ReasonInvalidReference)
 	}
 
-	return &binding, nil
+	storage, failure, err := ref.Resolve(ctx, res.reader)
+	if err != nil {
+		return nil, err
+	}
+	if failure != nil {
+		return nil, failure.PreCheck(v1.ReasonInvalidReference)
+	}
+	for _, obj := range storage.ReadObjects() {
+		res.recordGeneration(obj)
+	}
+
+	return storage, nil
 }
 
 // gateOnStorageClaim parks the workloads of out and sets out.AwaitsBackendClaim,
@@ -273,7 +270,7 @@ func (res *resolver) resolveStorage(
 // key is the claim key of storage.
 func (r *Reconciler) gateOnStorageClaim(
 	ctx context.Context,
-	storage clustercomponents.Storage,
+	storage *clusterstorage.Storage,
 	key string,
 	cluster *v1.CamundaCluster,
 	out *resolved,
@@ -345,7 +342,7 @@ func (r *Reconciler) gateOnStorageClaim(
 		r.ClaimNamespace,
 		key,
 		out.Input.StorageClaim,
-		clustercomponents.StorageContract(storage),
+		storage.Contract(),
 		cluster.UID,
 	)
 	if err != nil {
@@ -475,29 +472,29 @@ func (res *resolver) resolvePlatform(ctx context.Context, cluster *v1.CamundaClu
 }
 
 // resolveElasticsearch fills both storage views: the one the Optimize pods
-// read and the one the exporter patch carries. The binding lives in the
+// read and the one the exporter patch carries. The contract lives in the
 // namespace of the Optimize instance and of its cluster, so both views name
 // the Secrets of that namespace and the two agree.
 func (res *resolver) resolveElasticsearch(
 	ctx context.Context,
-	binding *v1.SecondaryStorageConfig,
+	storage *clusterstorage.Storage,
 	out *resolved,
 ) error {
-	storage := binding.Spec.Elasticsearch.DeepCopy()
+	search := storage.Search.DeepCopy()
 
-	credentials := storage.CredentialsSecretRef
+	credentials := search.CredentialsSecretRef
 	if err := res.checkLocalSecret(
 		ctx, credentials.Name, credentials.UsernameKey, credentials.PasswordKey,
 	); err != nil {
 		return err
 	}
-	if ca := storage.CASecretRef; ca != nil {
+	if ca := search.CASecretRef; ca != nil {
 		if err := res.checkLocalSecret(ctx, ca.Name, ca.Key); err != nil {
 			return err
 		}
 	}
-	out.Input.Storage = *storage
-	out.ExporterStorage = *storage
+	out.Input.Storage = *search
+	out.ExporterStorage = *search
 
 	return nil
 }
@@ -546,13 +543,18 @@ func (res *resolver) get(ctx context.Context, key client.ObjectKey, obj client.O
 	if err := res.exists(ctx, key, obj); err != nil {
 		return err
 	}
-
-	res.inputs = append(
-		res.inputs,
-		res.objectKind(obj)+"/"+objectPath(key)+"="+strconv.FormatInt(obj.GetGeneration(), 10),
-	)
+	res.recordGeneration(obj)
 
 	return nil
+}
+
+// recordGeneration records the generation of obj as a hash input.
+func (res *resolver) recordGeneration(obj client.Object) {
+	res.inputs = append(
+		res.inputs,
+		res.objectKind(obj)+"/"+objectPath(client.ObjectKeyFromObject(obj))+"="+
+			strconv.FormatInt(obj.GetGeneration(), 10),
+	)
 }
 
 // exists reads the referenced object without the cache and records no hash

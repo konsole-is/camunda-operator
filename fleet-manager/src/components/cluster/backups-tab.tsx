@@ -92,7 +92,7 @@ function StorageSection({ storage }: { storage: BackupStorage }) {
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
           {storage.missing && (
             <Term label="Secondary storage">
-              <span className="text-bad">{storage.missing} not found</span>
+              <span className="text-bad">{storage.missing} does not exist</span>
             </Term>
           )}
           <Term label="Bucket">{bucketText(storage.bucket)}</Term>
@@ -114,7 +114,7 @@ function DatabaseTerms({ database }: { database: DatabaseView }) {
   if (database.missing) {
     return (
       <Term label="Database server">
-        <span className="text-bad">{database.missing} not found</span>
+        <span className="text-bad">{database.missing} does not exist</span>
       </Term>
     );
   }

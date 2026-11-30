@@ -540,9 +540,17 @@ export const fieldDocs: FieldDocs = {
         "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
         "anchor": "#serviceaccountspec"
       },
-      "spec.storageRef": {
-        "description": "StorageRef names the SecondaryStorageConfig, in the namespace of this\ncluster, that describes the secondary storage backend. Required on a\nCamundaCluster, forbidden in a preset. One backend serves one\nCamundaCluster. Two contracts that name one address are one backend. If\nanother cluster already holds the backend, the operator suspends this\ncluster with Ready reason StorageAlreadyAttached. The suspension stays\nuntil the other cluster moves to another backend or is deleted.",
+      "spec.storage": {
+        "description": "Storage names the storage contract of this cluster: a DatabaseConfig\nor a SearchConfig, in the namespace of this cluster. Required on a\nCamundaCluster, forbidden in a preset. One backend serves one\nCamundaCluster. Two contracts that name one address are one backend. If\nanother cluster already holds the backend, the operator suspends this\ncluster with Ready reason StorageAlreadyAttached. The suspension stays\nuntil the other cluster moves to another backend or is deleted.",
         "anchor": "#camundaclusterspec"
+      },
+      "spec.storage.database": {
+        "description": "Database names a DatabaseConfig in the namespace of the cluster. The\ncluster stores its secondary data in that relational database.",
+        "anchor": "#clusterstorage"
+      },
+      "spec.storage.search": {
+        "description": "Search names a SearchConfig in the namespace of the cluster. The\ncluster stores its secondary data in that search engine.",
+        "anchor": "#clusterstorage"
       },
       "spec.suspend": {
         "description": "Suspend scales every workload to zero and keeps the data. Defaults to\nfalse. An annotation with the prefix suspension-hold.camunda.io/ on the\nCamundaCluster also suspends it, whatever this field says.",
@@ -753,7 +761,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#managementauth"
       },
       "status.management.backupRepository": {
-        "description": "BackupRepository is the snapshot repository that the components write\nbackups to. It is set only on a cluster with Elasticsearch storage and a\nbackupStorageRef. It comes from the SecondaryStorageConfig.",
+        "description": "BackupRepository is the snapshot repository that the components write\nbackups to. It is set only on a cluster with Elasticsearch storage and a\nbackupStorageRef. It comes from the SearchConfig.",
         "anchor": "#managementbinding"
       },
       "status.management.endpoint": {
@@ -795,7 +803,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterpreset"
       },
       "spec.cluster": {
-        "description": "Cluster is the configuration baseline that the clusters that reference\nthe preset get. It uses the CamundaCluster spec type. A preset must not\nset the references of one cluster: platformConfigRef, presetRef,\nreleaseRef, storageRef, backupStorageRef, and documentStorageRef. It\nmust also not set externalUrl, serviceAccount,\nconnectors.serviceAccount.name, monitoring, suspend, or pause.\nIt must also not set the fields that belong to a CamundaRelease:\nversion and connectors.version. An explicit zero value, such as an\nempty presetRef or suspend: false, counts as unset. Templated YAML\noften renders unset fields in this way. The CamundaCluster doc gives\nthe details of each field. The CamundaClusterPreset doc gives the merge\nrules.",
+        "description": "Cluster is the configuration baseline that the clusters that reference\nthe preset get. It uses the CamundaCluster spec type. A preset must not\nset the references of one cluster: platformConfigRef, presetRef,\nreleaseRef, storage, backupStorageRef, and documentStorageRef. It\nmust also not set externalUrl, serviceAccount,\nconnectors.serviceAccount.name, monitoring, suspend, or pause.\nIt must also not set the fields that belong to a CamundaRelease:\nversion and connectors.version. An explicit zero value, such as an\nempty presetRef or suspend: false, counts as unset. Templated YAML\noften renders unset fields in this way. The CamundaCluster doc gives\nthe details of each field. The CamundaClusterPreset doc gives the merge\nrules.",
         "anchor": "#camundaclusterpresetspec"
       },
       "spec.cluster.admin": {
@@ -1266,9 +1274,17 @@ export const fieldDocs: FieldDocs = {
         "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
         "anchor": "#serviceaccountspec"
       },
-      "spec.cluster.storageRef": {
-        "description": "StorageRef names the SecondaryStorageConfig, in the namespace of this\ncluster, that describes the secondary storage backend. Required on a\nCamundaCluster, forbidden in a preset. One backend serves one\nCamundaCluster. Two contracts that name one address are one backend. If\nanother cluster already holds the backend, the operator suspends this\ncluster with Ready reason StorageAlreadyAttached. The suspension stays\nuntil the other cluster moves to another backend or is deleted.",
+      "spec.cluster.storage": {
+        "description": "Storage names the storage contract of this cluster: a DatabaseConfig\nor a SearchConfig, in the namespace of this cluster. Required on a\nCamundaCluster, forbidden in a preset. One backend serves one\nCamundaCluster. Two contracts that name one address are one backend. If\nanother cluster already holds the backend, the operator suspends this\ncluster with Ready reason StorageAlreadyAttached. The suspension stays\nuntil the other cluster moves to another backend or is deleted.",
         "anchor": "#camundaclusterspec"
+      },
+      "spec.cluster.storage.database": {
+        "description": "Database names a DatabaseConfig in the namespace of the cluster. The\ncluster stores its secondary data in that relational database.",
+        "anchor": "#clusterstorage"
+      },
+      "spec.cluster.storage.search": {
+        "description": "Search names a SearchConfig in the namespace of the cluster. The\ncluster stores its secondary data in that search engine.",
+        "anchor": "#clusterstorage"
       },
       "spec.cluster.suspend": {
         "description": "Suspend scales every workload to zero and keeps the data. Defaults to\nfalse. An annotation with the prefix suspension-hold.camunda.io/ on the\nCamundaCluster also suspends it, whatever this field says.",
@@ -2592,10 +2608,6 @@ export const fieldDocs: FieldDocs = {
         "description": "DatabaseName is the name of the logical database to create, as a valid\nPostgreSQL identifier. It must be unique on each PostgreSQL instance\nthat a contract reaches, not only on each contract. The operator\nrefuses a Database with the same databaseName as a Database of any\nnamespace on the same instance.",
         "anchor": "#databasespec"
       },
-      "spec.secondaryStorageConfig": {
-        "description": "SecondaryStorageConfig, when set, makes the operator also create a\nSecondaryStorageConfig of type rdbms with this name in the namespace of\nthis Database. It references the DatabaseConfig. Omit it for a database\nthat is not Camunda secondary storage (Keycloak, Identity, Web\nModeler).",
-        "anchor": "#databasespec"
-      },
       "spec.serverRef": {
         "description": "ServerRef names the DatabaseServerConfig, in this namespace, of the\nserver on which the operator creates the database.",
         "anchor": "#databasespec"
@@ -3322,8 +3334,8 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
-      "spec.secondaryStorageConfig": {
-        "description": "SecondaryStorageConfig names the SecondaryStorageConfig that the\noperator creates in the namespace of this cluster. It holds the\nconnection details and the generated credentials. Required on an\nElasticsearchCluster, forbidden in a preset.",
+      "spec.searchConfig": {
+        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.secureSettings": {
@@ -3363,7 +3375,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.snapshotStorageRef": {
-        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSecondaryStorageConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
+        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.storageClassName": {
@@ -3395,7 +3407,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterstatus"
       },
       "status.snapshotRepository": {
-        "description": "SnapshotRepository is the snapshot repository that the operator\nregistered in Elasticsearch for this cluster. The published\nSecondaryStorageConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
+        "description": "SnapshotRepository is the snapshot repository that the operator\nregistered in Elasticsearch for this cluster. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
         "anchor": "#elasticsearchclusterstatus"
       },
       "status.version": {
@@ -3421,7 +3433,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterpreset"
       },
       "spec.cluster": {
-        "description": "Cluster is the complete configuration baseline that the clusters that\nreference the preset get. It uses the ElasticsearchCluster spec type. A\npreset must not set the fields that belong to one cluster only:\npresetRef, releaseRef, secondaryStorageConfig, and suspend. It must\nalso not set the version, which belongs to a CamundaRelease. An explicit\nzero value, such as an empty presetRef or suspend: false, counts as\nunset. Templated YAML often renders unset fields in this way. A preset\ncan set monitoring like any other field. Thus it can enable scraping\nand set the exporter image and resources for every cluster that\nreferences it.",
+        "description": "Cluster is the complete configuration baseline that the clusters that\nreference the preset get. It uses the ElasticsearchCluster spec type. A\npreset must not set the fields that belong to one cluster only:\npresetRef, releaseRef, searchConfig, and suspend. It must\nalso not set the version, which belongs to a CamundaRelease. An explicit\nzero value, such as an empty presetRef or suspend: false, counts as\nunset. Templated YAML often renders unset fields in this way. A preset\ncan set monitoring like any other field. Thus it can enable scraping\nand set the exporter image and resources for every cluster that\nreferences it.",
         "anchor": "#elasticsearchclusterpresetspec"
       },
       "spec.cluster.extraEnv": {
@@ -3512,8 +3524,8 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
-      "spec.cluster.secondaryStorageConfig": {
-        "description": "SecondaryStorageConfig names the SecondaryStorageConfig that the\noperator creates in the namespace of this cluster. It holds the\nconnection details and the generated credentials. Required on an\nElasticsearchCluster, forbidden in a preset.",
+      "spec.cluster.searchConfig": {
+        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.cluster.secureSettings": {
@@ -3553,7 +3565,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.snapshotStorageRef": {
-        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSecondaryStorageConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
+        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.cluster.storageClassName": {
@@ -3711,11 +3723,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#pinnedstorage"
       },
       "status.storage.endpoint": {
-        "description": "Endpoint is the Elasticsearch endpoint that the contract named.",
+        "description": "Endpoint is the Elasticsearch endpoint that the SearchConfig named.",
         "anchor": "#pinnedstorage"
       },
-      "status.storage.secondaryStorageConfig": {
-        "description": "SecondaryStorageConfig is the name of the storage contract, in the\nnamespace of the backup.",
+      "status.storage.searchConfig": {
+        "description": "SearchConfig is the name of the SearchConfig, in the namespace of the\nbackup.",
         "anchor": "#pinnedstorage"
       },
       "status.storageSizes": {
@@ -3955,7 +3967,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.contract": {
-        "description": "Contract is the SecondaryStorageConfig that held the endpoint of\nBackend when the restore started. When the endpoint of that contract\nmoves, the restore still holds this contract.",
+        "description": "Contract is the SearchConfig that held the endpoint of\nBackend when the restore started. When the endpoint of that contract\nmoves, the restore still holds this contract.",
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.failureMessage": {
@@ -4423,11 +4435,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#pointintimerestorestatus"
       },
       "status.storage.databaseConfig": {
-        "description": "DatabaseConfig is the contract of the logical database.",
+        "description": "DatabaseConfig is the storage contract of the cluster: the contract\nof the logical database.",
         "anchor": "#pointintimerestorestorage"
       },
       "status.storage.databaseConfigUID": {
-        "description": "DatabaseConfigUID records the identity of that contract.",
+        "description": "DatabaseConfigUID records the identity of that contract. Thus the\nrestore finds a contract that was deleted and created again with the\nsame name.",
         "anchor": "#pointintimerestorestorage"
       },
       "status.storage.databaseName": {
@@ -4446,14 +4458,6 @@ export const fieldDocs: FieldDocs = {
         "description": "Endpoint is the host and port of the server, as the pre-check used it.\nA contract that now names another endpoint names another server.",
         "anchor": "#pointintimerestorestorage"
       },
-      "status.storage.secondaryStorageConfig": {
-        "description": "SecondaryStorageConfig is the storage contract of the cluster.",
-        "anchor": "#pointintimerestorestorage"
-      },
-      "status.storage.secondaryStorageConfigUID": {
-        "description": "SecondaryStorageConfigUID records the identity of that contract. Thus\nthe restore finds a contract that was deleted and created again with\nthe same name.",
-        "anchor": "#pointintimerestorestorage"
-      },
       "status.storage.systemIdentifier": {
         "description": "SystemIdentifier is the identity of the PostgreSQL instance behind that\nendpoint, as the contract published it. The rule for a dedicated server\ncounted this identity. An endpoint that later reports another identity\nis another instance.",
         "anchor": "#pointintimerestorestorage"
@@ -4467,78 +4471,66 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#pointintimerestorestatus"
       }
     },
-    "SecondaryStorageConfig": {
+    "SearchConfig": {
       "spec": {
-        "description": "spec defines the desired state of SecondaryStorageConfig",
-        "anchor": "#secondarystorageconfig"
+        "description": "spec defines the desired state of SearchConfig",
+        "anchor": "#searchconfig"
       },
-      "spec.elasticsearch": {
-        "description": "Elasticsearch holds the Elasticsearch connection details. Required\nwhen type is elasticsearch. Forbidden with other types.",
-        "anchor": "#secondarystorageconfigspec"
-      },
-      "spec.elasticsearch.caSecretRef": {
+      "spec.caSecretRef": {
         "description": "CASecretRef names the CA bundle that consumers use to verify the TLS\ncertificate of the endpoint. Set it when a well-known CA did not sign\nthe certificate of the endpoint. An example is the self-signed\ncertificate of a cluster that ECK runs. Omit it for an endpoint with a\npublicly trusted certificate. It is valid only with an https endpoint.",
-        "anchor": "#elasticsearchstorage"
+        "anchor": "#searchconfigspec"
       },
-      "spec.elasticsearch.caSecretRef.key": {
+      "spec.caSecretRef.key": {
         "description": "Key is the key in the Secret that holds the value.",
         "anchor": "#localsecretkeyref"
       },
-      "spec.elasticsearch.caSecretRef.name": {
+      "spec.caSecretRef.name": {
         "description": "Name is the name of the Secret that holds the value.",
         "anchor": "#localsecretkeyref"
       },
-      "spec.elasticsearch.credentialsSecretRef": {
+      "spec.credentialsSecretRef": {
         "description": "CredentialsSecretRef names a basic-auth user with read and write\naccess to the Camunda indices.",
-        "anchor": "#elasticsearchstorage"
+        "anchor": "#searchconfigspec"
       },
-      "spec.elasticsearch.credentialsSecretRef.name": {
+      "spec.credentialsSecretRef.name": {
         "description": "Name is the name of the Secret that holds the credentials.",
         "anchor": "#localcredentialssecretref"
       },
-      "spec.elasticsearch.credentialsSecretRef.passwordKey": {
+      "spec.credentialsSecretRef.passwordKey": {
         "description": "PasswordKey is the key in the Secret that holds the plaintext password.",
         "anchor": "#localcredentialssecretref"
       },
-      "spec.elasticsearch.credentialsSecretRef.usernameKey": {
+      "spec.credentialsSecretRef.usernameKey": {
         "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
         "anchor": "#localcredentialssecretref"
       },
-      "spec.elasticsearch.endpoint": {
-        "description": "Endpoint is the HTTP(S) endpoint of the Elasticsearch cluster.",
-        "anchor": "#elasticsearchstorage"
+      "spec.endpoint": {
+        "description": "Endpoint is the HTTP(S) endpoint of the search engine.",
+        "anchor": "#searchconfigspec"
       },
-      "spec.elasticsearch.nodeCount": {
-        "description": "NodeCount is the number of data nodes of the Elasticsearch cluster. An\nElasticsearchCluster sets it in the contract that it publishes. For an\nElasticsearch cluster that this operator does not manage, set it\nyourself.\nA consumer that sets no index replica count of its own gets 0 replicas\non one node and 1 replica on two or more nodes. Without a node count,\nthe consumer keeps the default of the Camunda application.",
-        "anchor": "#elasticsearchstorage"
+      "spec.engine": {
+        "description": "Engine is the search engine at the endpoint. The only value is\nelasticsearch.",
+        "anchor": "#searchconfigspec"
       },
-      "spec.elasticsearch.snapshotRepository": {
-        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. An ElasticsearchCluster with a\nsnapshotStorageRef registers the repository and sets this field in the\ncontract that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it. Without it, the\nbackup components have no place to write. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
-        "anchor": "#elasticsearchstorage"
+      "spec.nodeCount": {
+        "description": "NodeCount is the number of data nodes of the Elasticsearch cluster. An\nElasticsearchCluster sets it in the SearchConfig that it publishes. For\nan Elasticsearch cluster that this operator does not manage, set it\nyourself.\nA consumer that sets no index replica count of its own gets 0 replicas\non one node and 1 replica on two or more nodes. Without a node count,\nthe consumer keeps the default of the Camunda application.",
+        "anchor": "#searchconfigspec"
       },
-      "spec.rdbms": {
-        "description": "RDBMS holds the relational database details. Required when type is\nrdbms. Forbidden with other types.",
-        "anchor": "#secondarystorageconfigspec"
-      },
-      "spec.rdbms.databaseConfigRef": {
-        "description": "DatabaseConfigRef names the DatabaseConfig of the logical database to\nuse, in the namespace of this contract.",
-        "anchor": "#rdbmsstorage"
-      },
-      "spec.type": {
-        "description": "Type selects the secondary storage backend that this contract\ndescribes.",
-        "anchor": "#secondarystorageconfigspec"
+      "spec.snapshotRepository": {
+        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. An ElasticsearchCluster with a\nsnapshotStorageRef registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it, and reports\nReady reason InvalidReference without it. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
+        "anchor": "#searchconfigspec"
       },
       "status": {
-        "description": "status defines the observed state of SecondaryStorageConfig",
-        "anchor": "#secondarystorageconfig"
+        "description": "status defines the observed state of SearchConfig",
+        "anchor": "#searchconfig"
       },
       "status.conditions": {
-        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, or InvalidReference.",
-        "anchor": "#secondarystorageconfigstatus"
+        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy or MissingSecret.",
+        "anchor": "#searchconfigstatus"
       },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
-        "anchor": "#secondarystorageconfigstatus"
+        "anchor": "#searchconfigstatus"
       }
     }
   },
@@ -4701,7 +4693,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.cluster": {
-        "description": "Cluster holds the overrides of the cluster. It has the shape of the\nCamundaCluster spec, and it merges over the preset and the release.\n\nThe API server refuses these fields here. suspend: false and an empty\npresetRef, releaseRef, storageRef, or backupStorageRef count as unset.\n  - presetRef, releaseRef, platformConfigRef, and suspend: the claim\n    has its own fields for them.\n  - version and connectors.version: the release sets them. Use\n    allowVersionDowngrade for a downgrade.\n  - serviceAccount.name and connectors.serviceAccount.name: the claim\n    controller sets them.\n  - storageRef and backupStorageRef: the secondary-storage and\n    backup-storage sections fill them.\n\nA selected section fills these fields. The claim controller refuses a\nclaim that sets one of them with reason SlotConflict. Without a\nselection in that section, the claim can set the field.\n  - externalUrl: access.\n  - serviceAccount.annotations: cloud-identity.\n  - connectors.serviceAccount.annotations: connectors-permissions.\n  - zeebe.storageClassName: volume-encryption.",
+        "description": "Cluster holds the overrides of the cluster. It has the shape of the\nCamundaCluster spec, and it merges over the preset and the release.\n\nThe API server refuses these fields here. suspend: false and an empty\npresetRef, releaseRef, or backupStorageRef count as unset.\n  - presetRef, releaseRef, platformConfigRef, and suspend: the claim\n    has its own fields for them.\n  - version and connectors.version: the release sets them. Use\n    allowVersionDowngrade for a downgrade.\n  - serviceAccount.name and connectors.serviceAccount.name: the claim\n    controller sets them.\n  - storage and backupStorageRef: the secondary-storage and\n    backup-storage sections fill them.\n\nA selected section fills these fields. The claim controller refuses a\nclaim that sets one of them with reason SlotConflict. Without a\nselection in that section, the claim can set the field.\n  - externalUrl: access.\n  - serviceAccount.annotations: cloud-identity.\n  - connectors.serviceAccount.annotations: connectors-permissions.\n  - zeebe.storageClassName: volume-encryption.",
         "anchor": "#camundaclusterclaimspec"
       },
       "spec.cluster.admin": {
@@ -5172,9 +5164,17 @@ export const fieldDocs: FieldDocs = {
         "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
         "anchor": "#serviceaccountspec"
       },
-      "spec.cluster.storageRef": {
-        "description": "StorageRef names the SecondaryStorageConfig, in the namespace of this\ncluster, that describes the secondary storage backend. Required on a\nCamundaCluster, forbidden in a preset. One backend serves one\nCamundaCluster. Two contracts that name one address are one backend. If\nanother cluster already holds the backend, the operator suspends this\ncluster with Ready reason StorageAlreadyAttached. The suspension stays\nuntil the other cluster moves to another backend or is deleted.",
+      "spec.cluster.storage": {
+        "description": "Storage names the storage contract of this cluster: a DatabaseConfig\nor a SearchConfig, in the namespace of this cluster. Required on a\nCamundaCluster, forbidden in a preset. One backend serves one\nCamundaCluster. Two contracts that name one address are one backend. If\nanother cluster already holds the backend, the operator suspends this\ncluster with Ready reason StorageAlreadyAttached. The suspension stays\nuntil the other cluster moves to another backend or is deleted.",
         "anchor": "#camundaclusterspec"
+      },
+      "spec.cluster.storage.database": {
+        "description": "Database names a DatabaseConfig in the namespace of the cluster. The\ncluster stores its secondary data in that relational database.",
+        "anchor": "#clusterstorage"
+      },
+      "spec.cluster.storage.search": {
+        "description": "Search names a SearchConfig in the namespace of the cluster. The\ncluster stores its secondary data in that search engine.",
+        "anchor": "#clusterstorage"
       },
       "spec.cluster.suspend": {
         "description": "Suspend scales every workload to zero and keeps the data. Defaults to\nfalse. An annotation with the prefix suspension-hold.camunda.io/ on the\nCamundaCluster also suspends it, whatever this field says.",

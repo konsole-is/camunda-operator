@@ -20,7 +20,7 @@ Some kinds need an operator that this operator does not install. `ElasticsearchC
 
 | Kind | Scope | What it is |
 | --- | --- | --- |
-| [ElasticsearchCluster](elasticsearchcluster.md) | Namespaced | An Elasticsearch cluster run by ECK, published as a `SecondaryStorageConfig`. |
+| [ElasticsearchCluster](elasticsearchcluster.md) | Namespaced | An Elasticsearch cluster run by ECK, published as a `SearchConfig`. |
 | [ElasticsearchClusterPreset](elasticsearchclusterpreset.md) | Cluster | A baseline spec that Elasticsearch clusters inherit. It has no status. Other kinds read it. |
 | [DatabaseServer](databaseserver.md) | Namespaced | A PostgreSQL server run by CloudNativePG, published as a `DatabaseServerConfig`. It can archive to a bucket. |
 | [DatabaseServerPreset](databaseserverpreset.md) | Cluster | A baseline spec that database servers inherit. It has no status. Other kinds read it. |
@@ -32,7 +32,7 @@ A contract is a resource that carries connection details and credential referenc
 
 | Kind | Scope | What it carries |
 | --- | --- | --- |
-| [SecondaryStorageConfig](secondarystorageconfig.md) | Namespaced | The secondary storage of a cluster: Elasticsearch or a relational database. |
+| [SearchConfig](searchconfig.md) | Namespaced | A search engine for the secondary storage of a cluster, and how to authenticate. |
 | [ObjectStorageConfig](objectstorageconfig.md) | Namespaced | One bucket on S3, GCS, or Azure Blob, and how to authenticate. |
 | [DatabaseServerConfig](databaseserverconfig.md) | Namespaced | A database server, its admin credentials, and its point-in-time-recovery capability. |
 | [DatabaseConfig](databaseconfig.md) | Namespaced | One logical database and its credentials. |
@@ -92,7 +92,7 @@ The kinds below are an alpha API in the group `fleet.camunda.io/v1alpha1`. Their
 Each diagram below shows one concern: which kind needs which other kind.
 Solid arrows mean "creates". Dotted arrows mean "references", and the label names the field under `spec` that holds the reference.
 If one label stands for more than one field, a table under the diagram lists the fields.
-A kind that appears in more than one diagram, such as `CamundaCluster` or `SecondaryStorageConfig`, links those diagrams.
+A kind that appears in more than one diagram, such as `CamundaCluster` or `DatabaseConfig`, links those diagrams.
 
 ### Cluster inputs
 
@@ -104,21 +104,23 @@ graph LR
     CCP[CamundaClusterPreset]
     CR[CamundaRelease]
     PFC[CamundaPlatformConfig]
-    SSC[SecondaryStorageConfig]
+    SC[SearchConfig]
+    DBC[DatabaseConfig]
     OSC[ObjectStorageConfig]
 
     CC -.->|presetRef| CCP
     CC -.->|releaseRef| CR
     CC -.->|platformConfigRef| PFC
-    CC -.->|storageRef| SSC
+    CC -.->|storage.search| SC
+    CC -.->|storage.database| DBC
     CC -.->|"backupStorageRef, documentStorageRef"| OSC
 ```
 
-You can write the `SecondaryStorageConfig` by hand. An `ElasticsearchCluster` or a `Database` can also create it, as the next diagrams show.
+A cluster names one of `SearchConfig` and `DatabaseConfig` in `spec.storage`. You can write either contract by hand. An `ElasticsearchCluster` creates a `SearchConfig`, and a `Database` creates a `DatabaseConfig`, as the next diagrams show.
 
 ### Elasticsearch storage
 
-An `ElasticsearchCluster` creates the `SecondaryStorageConfig` that a `CamundaCluster` reads in `storageRef`.
+An `ElasticsearchCluster` creates the `SearchConfig` that a `CamundaCluster` names in `spec.storage.search`.
 
 ```mermaid
 graph LR
@@ -126,12 +128,12 @@ graph LR
     ESCP[ElasticsearchClusterPreset]
     CR[CamundaRelease]
     OSC[ObjectStorageConfig]
-    SSC[SecondaryStorageConfig]
+    SC[SearchConfig]
 
     ESC -.->|presetRef| ESCP
     ESC -.->|releaseRef| CR
     ESC -.->|snapshotStorageRef| OSC
-    ESC -->|creates| SSC
+    ESC -->|creates| SC
 ```
 
 ### PostgreSQL server
@@ -156,20 +158,17 @@ graph LR
 
 ### PostgreSQL databases
 
-A `Database` creates the `DatabaseConfig` of one logical database. If you set `spec.secondaryStorageConfig`, it also creates a `SecondaryStorageConfig` that a `CamundaCluster` can read.
+A `Database` creates the `DatabaseConfig` of one logical database. A `CamundaCluster` names that `DatabaseConfig` in `spec.storage.database`.
 
 ```mermaid
 graph LR
     DB[Database]
     DBSC[DatabaseServerConfig]
     DBC[DatabaseConfig]
-    SSC[SecondaryStorageConfig]
 
     DB -.->|serverRef| DBSC
     DB -->|creates| DBC
-    DB -->|"creates (optional)"| SSC
     DBC -.->|serverRef| DBSC
-    SSC -.->|rdbms.databaseConfigRef| DBC
 ```
 
 ### Backups

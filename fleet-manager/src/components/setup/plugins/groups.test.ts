@@ -303,9 +303,7 @@ describe("registrationRow", () => {
 
 describe("registrationRow on lists that are not read", () => {
   const existing = (sources: ReturnType<typeof registrationSources>) =>
-    sources.registrations.find(
-      (r) => r.metadata.name === "existing-secondary-storage",
-    )!;
+    sources.registrations.find((r) => r.metadata.name === "existing-search")!;
 
   it("gives no request count while PluginRequest is not read", () => {
     const sources = registrationSources();
@@ -356,7 +354,7 @@ describe("registrationSummary", () => {
           condition("Ready", "True", "Healthy"),
         ]),
       ]),
-    ).toEqual({ healthy: 6, notHealthy: 2 });
+    ).toEqual({ healthy: 7, notHealthy: 2 });
   });
 });
 

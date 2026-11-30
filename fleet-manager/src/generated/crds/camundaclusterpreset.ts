@@ -23,7 +23,7 @@ export interface CamundaClusterPresetSpec {
    * Cluster is the configuration baseline that the clusters that reference
    * the preset get. It uses the CamundaCluster spec type. A preset must not
    * set the references of one cluster: platformConfigRef, presetRef,
-   * releaseRef, storageRef, backupStorageRef, and documentStorageRef. It
+   * releaseRef, storage, backupStorageRef, and documentStorageRef. It
    * must also not set externalUrl, serviceAccount,
    * connectors.serviceAccount.name, monitoring, suspend, or pause.
    * It must also not set the fields that belong to a CamundaRelease:
@@ -4859,15 +4859,26 @@ export interface CamundaClusterPresetSpec {
       name?: string;
     };
     /**
-     * StorageRef names the SecondaryStorageConfig, in the namespace of this
-     * cluster, that describes the secondary storage backend. Required on a
+     * Storage names the storage contract of this cluster: a DatabaseConfig
+     * or a SearchConfig, in the namespace of this cluster. Required on a
      * CamundaCluster, forbidden in a preset. One backend serves one
      * CamundaCluster. Two contracts that name one address are one backend. If
      * another cluster already holds the backend, the operator suspends this
      * cluster with Ready reason StorageAlreadyAttached. The suspension stays
      * until the other cluster moves to another backend or is deleted.
      */
-    storageRef?: string;
+    storage?: {
+      /**
+       * Database names a DatabaseConfig in the namespace of the cluster. The
+       * cluster stores its secondary data in that relational database.
+       */
+      database?: string;
+      /**
+       * Search names a SearchConfig in the namespace of the cluster. The
+       * cluster stores its secondary data in that search engine.
+       */
+      search?: string;
+    };
     /**
      * Suspend scales every workload to zero and keeps the data. Defaults to
      * false. An annotation with the prefix suspension-hold.camunda.io/ on the

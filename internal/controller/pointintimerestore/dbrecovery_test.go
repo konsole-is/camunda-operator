@@ -30,9 +30,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
@@ -201,7 +201,7 @@ func expectFailed(pitr *v1.PointInTimeRestore, reason string) string {
 
 // contractOf returns the contract of the database of the world.
 func contractOf(w *world) string {
-	return restore.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
+	return clusterstorage.DatabaseContract(client.ObjectKeyFromObject(w.server), w.dbConfig.Spec.DatabaseName)
 }
 
 // backendsHeldBy returns the backends of the writer Leases that name the
@@ -714,18 +714,10 @@ var _ = Describe("PointInTimeRestore database recovery", func() {
 			},
 		}
 		Expect(k8sClient.Create(ctx, other)).To(Succeed())
-		otherStorage := &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: "other-storage", Namespace: w.namespace},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type:  v1.SecondaryStorageTypeRDBMS,
-				RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: other.Name},
-			},
-		}
-		Expect(k8sClient.Create(ctx, otherStorage)).To(Succeed())
 		Eventually(func(g Gomega) {
 			var cluster v1.CamundaCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.cluster), &cluster)).To(Succeed())
-			cluster.Spec.StorageRef = otherStorage.Name
+			cluster.Spec.Storage = &v1.ClusterStorage{Database: other.Name}
 			g.Expect(k8sClient.Update(ctx, &cluster)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
@@ -733,7 +725,7 @@ var _ = Describe("PointInTimeRestore database recovery", func() {
 		Expect(writersSeenByAnotherCluster(backend, "")).To(HaveLen(1))
 
 		answerRecovery(w, v1.RecoveryResultCompleted, "")
-		Expect(expectFailed(pitr, v1.ReasonFailed)).To(ContainSubstring("other-storage"))
+		Expect(expectFailed(pitr, v1.ReasonFailed)).To(ContainSubstring("other-config"))
 		Eventually(func() []string {
 			return writersSeenByAnotherCluster(backend, "")
 		}, timeout, interval).Should(BeEmpty())
@@ -794,11 +786,11 @@ var _ = Describe("PointInTimeRestore database recovery", func() {
 		Eventually(func(g Gomega) {
 			var cluster v1.CamundaCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.cluster), &cluster)).To(Succeed())
-			cluster.Spec.StorageRef = "no-such-storage"
+			cluster.Spec.Storage = &v1.ClusterStorage{Database: "no-such-config"}
 			g.Expect(k8sClient.Update(ctx, &cluster)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
-		Expect(expectFailed(pitr, v1.ReasonFailed)).To(ContainSubstring("no-such-storage"))
+		Expect(expectFailed(pitr, v1.ReasonFailed)).To(ContainSubstring("no-such-config"))
 		Eventually(func() []string {
 			return writersSeenByAnotherCluster(backend, "")
 		}, timeout, interval).Should(BeEmpty())
@@ -813,8 +805,9 @@ var _ = Describe("PointInTimeRestore database recovery", func() {
 		repointContract(w)
 		recovered := w.server.DeepCopy()
 		recovered.Spec.Host = recoveredHost
-		moved, failure := restore.DatabaseBackend(w.storage, w.dbConfig, recovered)
-		Expect(failure).NotTo(HaveOccurred())
+		moved := clusterstorage.DatabaseClaimKey(
+			w.namespace, recovered.Spec.Host, recovered.Spec.Port, w.dbConfig.Spec.DatabaseName,
+		)
 		Expect(writersSeenByAnotherCluster(moved, contractOf(w))).To(
 			Equal([]string{"PointInTimeRestore " + w.namespace + "/" + pitr.Name}),
 			"the restore holds the new endpoint whether or not it followed the move yet",

@@ -4,6 +4,7 @@ import type { V1Namespace } from "@kubernetes/client-node";
 import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
+import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
@@ -11,7 +12,7 @@ import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useResources, useWatchesFresh } from "@/lib/k8s/hooks";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
@@ -111,7 +112,8 @@ export type ClusterCreateData = {
   accessRequests: Resource<"PluginRequest">[];
   elasticsearchPresets: Resource<"ElasticsearchClusterPreset">[];
   databaseServerPresets: Resource<"DatabaseServerPreset">[];
-  secondaryStorageConfigs: Resource<"SecondaryStorageConfig">[];
+  searchConfigs: Resource<"SearchConfig">[];
+  databaseConfigs: Resource<"DatabaseConfig">[];
   objectStorageConfigs: Resource<"ObjectStorageConfig">[];
   releases: Resource<"CamundaRelease">[];
   platformConfigs: Resource<"CamundaPlatformConfig">[];
@@ -235,10 +237,16 @@ export function ClusterCreateFlow({
       initial.databaseServerPresets,
       readErrors,
     ),
-    SecondaryStorageConfig: useLive(
-      "SecondaryStorageConfig",
+    SearchConfig: useLive(
+      "SearchConfig",
       EVERYWHERE,
-      initial.secondaryStorageConfigs,
+      initial.searchConfigs,
+      readErrors,
+    ),
+    DatabaseConfig: useLive(
+      "DatabaseConfig",
+      EVERYWHERE,
+      initial.databaseConfigs,
       readErrors,
     ),
     ObjectStorageConfig: useLive(
@@ -283,9 +291,8 @@ export function ClusterCreateFlow({
     DatabaseServerPreset: models<DatabaseServerPreset>(
       sources.DatabaseServerPreset.items,
     ),
-    SecondaryStorageConfig: models<SecondaryStorageConfig>(
-      sources.SecondaryStorageConfig.items,
-    ),
+    SearchConfig: models<SearchConfig>(sources.SearchConfig.items),
+    DatabaseConfig: models<DatabaseConfig>(sources.DatabaseConfig.items),
     ObjectStorageConfig: models<ObjectStorageConfig>(
       sources.ObjectStorageConfig.items,
     ),

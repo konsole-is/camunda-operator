@@ -34,7 +34,7 @@ The tables list the objects and the values that the promise covers. Other object
 | `camunda.io/cluster` | The name of the `CamundaCluster`. | The pods, workloads, Services, Secrets, ServiceMonitors, and broker volume claims of the cluster. The pods, Deployments, Services, and Secrets of a `CamundaOptimize`, with the name in its `clusterRef`. |
 | `camunda.io/elasticsearch-cluster` | The name of the `ElasticsearchCluster`. | The ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database-server` | The name of the `DatabaseServer`. | The CloudNativePG `Cluster` resource, the PostgreSQL instance pods, their volume claims, and their Services. |
-| `camunda.io/database` | The name of the `Database`. | The Secrets, `DatabaseConfig` resources, and `SecondaryStorageConfig` resources that the `Database` publishes. A `Database` runs no pods. |
+| `camunda.io/database` | The name of the `Database`. | The Secrets and the `DatabaseConfig` that the `Database` publishes. A `Database` runs no pods. |
 | `camunda.io/component` | The role of the object inside its owner. The next table lists the values. | Every object in the rows above. |
 
 | Owner | Values of `camunda.io/component` |
@@ -92,7 +92,7 @@ A feature that must stop a cluster, such as a restore, adds an annotation with t
 The kinds pass connection details to each other through contract kinds, never through direct references. The [CRD reference](crds/index.md#contracts) lists the contract kinds.
 
 The resource that provides a backend writes the contract. The resource that uses the backend reads the contract by name.
-An `ElasticsearchCluster` writes a `SecondaryStorageConfig`. A `Database` writes a `DatabaseConfig`. A `CamundaManagementCluster` writes a `ManagementAuthConfig`. A `CamundaCluster` reads the `SecondaryStorageConfig` in `storageRef` and does not know who wrote it.
+An `ElasticsearchCluster` writes a `SearchConfig`. A `Database` writes a `DatabaseConfig`. A `CamundaManagementCluster` writes a `ManagementAuthConfig`. A `CamundaCluster` reads the `SearchConfig` or the `DatabaseConfig` that `spec.storage` names, and does not know who wrote it.
 
 You can also write a contract by hand, or let another tool write it. An Elasticsearch cluster that the operator does not manage, or a bucket that another tool provisions, looks the same to the consumer.
 
@@ -102,7 +102,7 @@ The operator validates every contract and reports the result on `Ready`. It chec
 
 ## References and namespaces
 
-A reference by name points into the namespace of the resource that holds it. A `CamundaCluster` in `my-cluster-ns` reads the `SecondaryStorageConfig` of `storageRef` and the `ObjectStorageConfig` of `backupStorageRef` in `my-cluster-ns`. A reference to a cluster-scoped kind carries a plain name. `CamundaPlatformConfig`, `ManagementAuthConfig`, `CamundaRelease`, and the three preset kinds are cluster-scoped.
+A reference by name points into the namespace of the resource that holds it. A `CamundaCluster` in `my-cluster-ns` reads the contract of `spec.storage` and the `ObjectStorageConfig` of `backupStorageRef` in `my-cluster-ns`. A reference to a cluster-scoped kind carries a plain name. `CamundaPlatformConfig`, `ManagementAuthConfig`, `CamundaRelease`, and the three preset kinds are cluster-scoped.
 
 The same rule holds for Secrets. A namespaced kind reads its Secrets from its own namespace, so its Secret references name a Secret and a key, and never a namespace. `CamundaPlatformConfig` and `ManagementAuthConfig` are cluster-scoped, so their Secret references also name a namespace. The operator copies those Secrets into each namespace that reads them. A preset names no namespace. A Secret reference on a preset resolves in the namespace of each cluster that inherits it.
 
@@ -155,13 +155,13 @@ The operator gives many objects a name that it derives from the resource, for ex
 
 ## Claims
 
-Claims sit above the core kinds. A [CamundaClusterClaim](crds/camundaclusterclaim.md) asks for a cluster under the policy of an [Environment](crds/environment.md). The operator turns it into one [PluginRequest](crds/pluginrequest.md) for each option that the claim selects, and into a `CamundaCluster` with the name of the claim. The plugins answer the requests, and their outputs fill fields of the `CamundaCluster`, such as `spec.storageRef`. The core kinds never read a claim, so a `CamundaCluster` that you write yourself works the same way. A [CamundaManagementClusterClaim](crds/camundamanagementclusterclaim.md) does the same for a management plane. Its requests give the databases and the URLs of the `CamundaManagementCluster`.
+Claims sit above the core kinds. A [CamundaClusterClaim](crds/camundaclusterclaim.md) asks for a cluster under the policy of an [Environment](crds/environment.md). The operator turns it into one [PluginRequest](crds/pluginrequest.md) for each option that the claim selects, and into a `CamundaCluster` with the name of the claim. The plugins answer the requests, and their outputs fill fields of the `CamundaCluster`, such as `spec.storage`. The core kinds never read a claim, so a `CamundaCluster` that you write yourself works the same way. A [CamundaManagementClusterClaim](crds/camundamanagementclusterclaim.md) does the same for a management plane. Its requests give the databases and the URLs of the `CamundaManagementCluster`.
 
 The fields that a claim writes have a field manager that starts with `CamundaClusterClaim/` or `CamundaManagementClusterClaim/`. A GitOps tool that writes the same field of a generated `CamundaCluster` reports a conflict with that manager. Set the field in `spec.cluster` or `spec.management` of the claim instead.
 
 ## Plugins
 
-A plugin is a Helm chart that installs a plugin controller and one or more [PluginRegistrations](crds/pluginregistration.md). Each registration is an option of one or more [PluginSections](crds/pluginsection.md), for example "New S3 bucket" in the section `backup-storage`. The operator brings the core sections and six [built-in registrations](crds/pluginregistration.md#built-in-registrations), and it serves the built-in registrations itself.
+A plugin is a Helm chart that installs a plugin controller and one or more [PluginRegistrations](crds/pluginregistration.md). Each registration is an option of one or more [PluginSections](crds/pluginsection.md), for example "New S3 bucket" in the section `backup-storage`. The operator brings the core sections and seven [built-in registrations](crds/pluginregistration.md#built-in-registrations), and it serves the built-in registrations itself.
 
 A claim selects at most one option in a section, or more than one in a section with `selection: Many`. For each option that it selects, the claim writes one [PluginRequest](crds/pluginrequest.md). The plugin controller of the registration answers the request with outputs in `status.outputs`. The claim fills fields of the `CamundaCluster` from these outputs, or of the `CamundaManagementCluster` for a management plane claim. It also gives the outputs of one section to the requests of other sections as inputs.
 

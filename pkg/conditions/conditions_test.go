@@ -84,7 +84,7 @@ func TestBoundMessagesKeepsEachConditionUnderTheCap(t *testing.T) {
 }
 
 func TestStageBoundsAConditionBuiltElsewhere(t *testing.T) {
-	owner := &v1.SecondaryStorageConfig{}
+	owner := &v1.SearchConfig{}
 	owner.Generation = 4
 	oversized := metav1.Condition{
 		Type: v1.ConditionReady, Status: metav1.ConditionFalse, Reason: v1.ReasonFailed,

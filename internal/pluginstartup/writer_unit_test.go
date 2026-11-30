@@ -77,7 +77,11 @@ func TestStartDoesNotApplyTheResponseOfOneRegistrationToAnother(t *testing.T) {
 
 	require.NoError(t, New(c, "0.3.0", testServiceAccount).Start(t.Context()))
 
-	for _, name := range []string{RegistrationDatabaseServer, RegistrationExistingSecondaryStorage} {
+	for _, name := range []string{
+		RegistrationDatabaseServer,
+		RegistrationExistingSearch,
+		RegistrationExistingDatabase,
+	} {
 		require.Contains(t, sent, name)
 		assert.Empty(t, sent[name][0].Format, name)
 	}

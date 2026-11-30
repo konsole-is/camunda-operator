@@ -65,21 +65,19 @@ func newDatabaseConfig() *v1.DatabaseConfig {
 	}
 }
 
-// newSecondaryStorageConfigElasticsearch returns an Elasticsearch binding
-// with a unique name in namespace. Its credentials Secret is
-// <name>-credentials in the same namespace, with the keys username and
-// password. The caller creates that Secret.
-func newSecondaryStorageConfigElasticsearch(namespace string) *v1.SecondaryStorageConfig {
-	name := "ssc-" + utilrand.String(8)
-	return &v1.SecondaryStorageConfig{
+// newSearchConfig returns an Elasticsearch SearchConfig with a unique name
+// in namespace. Its credentials Secret is <name>-credentials in the same
+// namespace, with the keys username and password. The caller creates that
+// Secret.
+func newSearchConfig(namespace string) *v1.SearchConfig {
+	name := "search-" + utilrand.String(8)
+	return &v1.SearchConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: "https://" + name + "-es-http." + namespace + ".svc:9200",
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name: name + "-credentials", UsernameKey: "username", PasswordKey: "password",
-				},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://" + name + "-es-http." + namespace + ".svc:9200",
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name: name + "-credentials", UsernameKey: "username", PasswordKey: "password",
 			},
 		},
 	}

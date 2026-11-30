@@ -52,7 +52,7 @@ func TestClusterCarriesTheSlotFieldsFromTheOutputs(t *testing.T) {
 		map[string]string{"eks.amazonaws.com/role-arn": "arn:connectors"},
 		cluster.Spec.Connectors.ServiceAccount.Annotations,
 	)
-	assert.Equal(t, "orders-es", cluster.Spec.StorageRef)
+	assert.Equal(t, &v1.ClusterStorage{Search: "orders-es"}, cluster.Spec.Storage)
 	assert.Equal(t, "orders-backups", cluster.Spec.BackupStorageRef)
 	assert.Equal(t, new("orders-encrypted"), cluster.Spec.Zeebe.StorageClassName)
 	assert.Equal(t, "https://orders.example.com", cluster.Spec.ExternalURL)
@@ -324,7 +324,7 @@ func TestClusterApplySendsOnlyTheClaimAndOutputFields(t *testing.T) {
 	require.NoError(t, json.Unmarshal(sent, &applied))
 	assert.Equal(
 		t,
-		[]string{"connectors", "platformConfigRef", "presetRef", "releaseRef", "serviceAccount", "storageRef"},
+		[]string{"connectors", "platformConfigRef", "presetRef", "releaseRef", "serviceAccount", "storage"},
 		slices.Sorted(maps.Keys(applied.Spec)),
 	)
 	assert.JSONEq(t, `{"serviceAccount":{"name":"orders-connectors"}}`, string(applied.Spec["connectors"]))

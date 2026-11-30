@@ -118,9 +118,9 @@ var _ = Describe("ElasticsearchClusterPreset schema", func() {
 			}, "belongs to a CamundaRelease",
 		),
 		Entry(
-			"rejects secondaryStorageConfig inside a preset",
+			"rejects searchConfig inside a preset",
 			validElasticsearchClusterPreset, func(o *v1.ElasticsearchClusterPreset) {
-				o.Spec.Cluster.SecondaryStorageConfig = "my-storage-config"
+				o.Spec.Cluster.SearchConfig = "my-storage-config"
 			}, "instance-bound",
 		),
 		Entry(
@@ -197,16 +197,16 @@ var _ = Describe("ElasticsearchClusterPreset schema", func() {
 		Expect(k8sClient.Create(ctx, obj)).To(MatchError(ContainSubstring("should match")))
 	})
 
-	It("rejects an empty-string secondaryStorageConfig by the name pattern", func() {
+	It("rejects an empty-string searchConfig by the name pattern", func() {
 		obj := &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion": "core.camunda.io/v1",
 			"kind":       "ElasticsearchClusterPreset",
 			"metadata":   map[string]any{"name": "escp-" + utilrand.String(8)},
 			"spec": map[string]any{
 				"cluster": map[string]any{
-					"replicas":               int64(3),
-					"storageSize":            "64Gi",
-					"secondaryStorageConfig": "",
+					"replicas":     int64(3),
+					"storageSize":  "64Gi",
+					"searchConfig": "",
 				},
 			},
 		}}

@@ -23,12 +23,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
 var _ = Describe("LogicalRestoreElasticsearch hold on its contract", func() {
-	It("pins its SecondaryStorageConfig and holds it at every endpoint", func() {
+	It("pins its SearchConfig and holds it at every endpoint", func() {
 		w := newWorld()
 		backup := createBackup(w)
 		restore := startedRestore(w, backup)
@@ -89,37 +90,35 @@ var _ = Describe("LogicalRestoreElasticsearch hold on its contract", func() {
 })
 
 // contractOf returns the contract of the Elasticsearch that storage names.
-func contractOf(storage *v1.SecondaryStorageConfig) string {
-	return camundacluster.StorageContract(camundacluster.Storage{
-		Type:      storage.Spec.Type,
-		Namespace: storage.Namespace,
-		Name:      storage.Name,
-	})
+func contractOf(storage *v1.SearchConfig) string {
+	return (clusterstorage.Storage{Ref: clusterstorage.Ref{
+		Kind: clusterstorage.KindSearch,
+		Key:  client.ObjectKeyFromObject(storage),
+	}}).Contract()
 }
 
 // moveEndpoint points the storage contract of w at endpoint.
 func moveEndpoint(w *world, endpoint string) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var latest v1.SecondaryStorageConfig
+		var latest v1.SearchConfig
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.storage), &latest)).To(Succeed())
-		latest.Spec.Elasticsearch.Endpoint = endpoint
+		latest.Spec.Endpoint = endpoint
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
-	w.storage.Spec.Elasticsearch.Endpoint = endpoint
+	w.storage.Spec.Endpoint = endpoint
 }
 
 // keyAt returns the claim key of the storage contract of w at endpoint.
 func keyAt(w *world, endpoint string) string {
 	GinkgoHelper()
-	elasticsearch := w.storage.Spec.Elasticsearch.DeepCopy()
-	elasticsearch.Endpoint = endpoint
-	key, err := camundacluster.StorageClaimKey(camundacluster.Storage{
-		Type:          w.storage.Spec.Type,
-		Namespace:     w.storage.Namespace,
-		Elasticsearch: elasticsearch,
-	})
-	Expect(err).NotTo(HaveOccurred())
+	search := w.storage.Spec.DeepCopy()
+	search.Endpoint = endpoint
+	key, unaddressed := (clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(w.storage)},
+		Search: search,
+	}).ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }

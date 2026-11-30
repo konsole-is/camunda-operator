@@ -40,6 +40,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
@@ -67,13 +68,12 @@ const (
 const backupID = int64(1772001869309)
 
 // world is one suspended, relational-backed target cluster with everything a
-// restore of it reads: the storage contract, the logical database, the server
+// restore of it reads: the DatabaseConfig of the logical database, the server
 // that holds it, the backup bucket, the broker StatefulSet, and the volumes
 // the brokers hold.
 type world struct {
 	namespace string
 	cluster   *v1.CamundaCluster
-	storage   *v1.SecondaryStorageConfig
 	bucket    *v1.ObjectStorageConfig
 	dbConfig  *v1.DatabaseConfig
 	server    *v1.DatabaseServerConfig
@@ -146,15 +146,6 @@ func newWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	}
 	Expect(k8sClient.Create(ctx, w.dbConfig)).To(Succeed())
 
-	w.storage = &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + suffix, Namespace: w.namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: w.dbConfig.Name},
-		},
-	}
-	Expect(k8sClient.Create(ctx, w.storage)).To(Succeed())
-
 	w.finish(mutate...)
 
 	return w
@@ -190,7 +181,7 @@ func (w *world) finish(mutate ...func(*v1.CamundaCluster)) {
 		Spec: v1.CamundaClusterSpec{
 			Version:           worldVersion,
 			PlatformConfigRef: platform.Name,
-			StorageRef:        w.storage.Name,
+			Storage:           &v1.ClusterStorage{Database: w.dbConfig.Name},
 			BackupStorageRef:  w.bucket.Name,
 			Suspend:           true,
 		},
@@ -213,12 +204,11 @@ func (w *world) finish(mutate ...func(*v1.CamundaCluster)) {
 func (w *world) holdBackend(holder *v1.CamundaCluster) {
 	GinkgoHelper()
 
-	storage, failure, err := restorepkg.ResolveStorage(ctx, k8sClient, w.cluster)
+	storage, unresolved, err := clusterstorage.Resolve(ctx, k8sClient, w.cluster)
 	Expect(err).NotTo(HaveOccurred())
-	Expect(failure).NotTo(HaveOccurred())
-	key, failure, err := restorepkg.BackendOf(ctx, k8sClient, storage)
-	Expect(err).NotTo(HaveOccurred())
-	Expect(failure).NotTo(HaveOccurred())
+	Expect(unresolved).To(BeNil())
+	key, unaddressed := storage.ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	lease := camundacluster.StorageClaimSchema().NewLease(claimNamespace, key, holder)
 	err = k8sClient.Create(ctx, lease)

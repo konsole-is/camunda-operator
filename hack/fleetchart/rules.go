@@ -41,7 +41,7 @@ var appRules = []grant{
 	{"core.camunda.io", "camundareleases", writeVerbs},
 	{"core.camunda.io", "camundaplatformconfigs", writeVerbs},
 	{"core.camunda.io", "objectstorageconfigs", writeVerbs},
-	{"core.camunda.io", "secondarystorageconfigs", writeVerbs},
+	{"core.camunda.io", "searchconfigs", writeVerbs},
 	{"core.camunda.io", "databaseserverconfigs", writeVerbs},
 	{"core.camunda.io", "databaseconfigs", writeVerbs},
 	{"core.camunda.io", "managementauthconfigs", writeVerbs},

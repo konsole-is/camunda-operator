@@ -39,6 +39,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	elasticsearchcluster "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
@@ -97,7 +98,7 @@ var targetIndices = []string{
 type world struct {
 	namespace string
 	cluster   *v1.CamundaCluster
-	storage   *v1.SecondaryStorageConfig
+	storage   *v1.SearchConfig
 	bucket    *v1.ObjectStorageConfig
 
 	// search is the fake Elasticsearch of the target.
@@ -144,19 +145,17 @@ func newWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	}
 	Expect(k8sClient.Create(ctx, ca)).To(Succeed())
 
-	w.storage = &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "ssc-" + utilrand.String(6), Namespace: w.namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type: v1.SecondaryStorageTypeElasticsearch,
-			Elasticsearch: &v1.ElasticsearchStorage{
-				Endpoint: w.search.URL(),
-				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
-					Name:        credentials.Name,
-					UsernameKey: "username",
-					PasswordKey: "password",
-				},
-				CASecretRef: &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"},
+	w.storage = &v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "search-" + utilrand.String(6), Namespace: w.namespace},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: w.search.URL(),
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name:        credentials.Name,
+				UsernameKey: "username",
+				PasswordKey: "password",
 			},
+			CASecretRef: &v1.LocalSecretKeyRef{Name: ca.Name, Key: "ca.crt"},
 		},
 	}
 	Expect(k8sClient.Create(ctx, w.storage)).To(Succeed())
@@ -201,7 +200,7 @@ func (w *world) finish(mutate ...func(*v1.CamundaCluster)) {
 		Spec: v1.CamundaClusterSpec{
 			Version:           worldVersion,
 			PlatformConfigRef: platform.Name,
-			StorageRef:        w.storage.Name,
+			Storage:           &v1.ClusterStorage{Search: w.storage.Name},
 			BackupStorageRef:  w.bucket.Name,
 			Suspend:           true,
 		},
@@ -224,12 +223,11 @@ func (w *world) finish(mutate ...func(*v1.CamundaCluster)) {
 func (w *world) holdBackend(holder *v1.CamundaCluster) {
 	GinkgoHelper()
 
-	storage, failure, err := restorepkg.ResolveStorage(ctx, k8sClient, w.cluster)
+	storage, unresolved, err := clusterstorage.Resolve(ctx, k8sClient, w.cluster)
 	Expect(err).NotTo(HaveOccurred())
-	Expect(failure).NotTo(HaveOccurred())
-	key, failure, err := restorepkg.BackendOf(ctx, k8sClient, storage)
-	Expect(err).NotTo(HaveOccurred())
-	Expect(failure).NotTo(HaveOccurred())
+	Expect(unresolved).To(BeNil())
+	key, unaddressed := storage.ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	lease := camundacluster.StorageClaimSchema().NewLease(claimNamespace, key, holder)
 	err = k8sClient.Create(ctx, lease)
@@ -444,9 +442,9 @@ func createBackup(
 		HistorySnapshots: elasticsearchSnapshots,
 		StorageSizes:     v1.LogicalBackupStorageSizes{Zeebe: &size},
 		Storage: &v1.PinnedStorage{
-			SecondaryStorageConfig: w.storage.Name,
-			BucketRef:              w.bucket.Name,
-			BucketLocation:         w.bucket.Location(),
+			SearchConfig:   w.storage.Name,
+			BucketRef:      w.bucket.Name,
+			BucketLocation: w.bucket.Location(),
 		},
 	}
 	for _, m := range mutate {

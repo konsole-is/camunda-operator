@@ -25,7 +25,8 @@ spec:
         value: "-XX:+ExitOnOutOfMemoryError -Xmx2g"
   connectors:
     enabled: true
-  storageRef: "camundacluster-sample-storage"
+  storage:
+    search: "camundacluster-sample-storage"
   backupStorageRef: "my-backup-config"
   monitoring:
     serviceMonitor:

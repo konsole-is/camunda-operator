@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
@@ -90,7 +91,7 @@ func TestReleaseWritersEndsTheRegistrationsOfTheOwnerOnEveryBackend(t *testing.T
 func TestADatabaseWriterHoldsItsContractAtAMovedAddress(t *testing.T) {
 	ctx := context.Background()
 	c := writerClient(t)
-	contract := DatabaseContract(types.NamespacedName{Namespace: "apps", Name: "pg"}, "camunda")
+	contract := clusterstorage.DatabaseContract(types.NamespacedName{Namespace: "apps", Name: "pg"}, "camunda")
 	earlier, next := writingRestore("earlier"), writingRestore("next")
 	require.NoError(t, RegisterWriter(
 		ctx, c, c, writerNamespace, "rdbms|old.apps.svc:5432/camunda", contract, earlier, "uid-target",

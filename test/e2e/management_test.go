@@ -105,9 +105,8 @@ const (
 	mcKeycloakDatabase        = "management-keycloak-db"
 	mcKeycloakIdentityDB      = "management-identity-db"
 	mcKeycloakWebModelerDB    = "management-web-modeler-db"
-	// mcKeycloakStorage is the SecondaryStorageConfig that the
-	// ElasticsearchCluster of the flow publishes. Optimize reads the
-	// exported records from it.
+	// mcKeycloakStorage is the SearchConfig that the ElasticsearchCluster of
+	// the flow publishes. Optimize reads the exported records from it.
 	mcKeycloakStorage = "camunda-management-storage"
 	// mcOptimizeName is the CamundaOptimize that attaches through the
 	// contract.
@@ -142,7 +141,6 @@ const (
 	mcOIDCIdentityDB      = "management-oidc-identity-db"
 	mcOIDCWebModelerDB    = "management-oidc-web-modeler-db"
 	mcOIDCClusterDB       = "management-oidc-cluster-db"
-	mcOIDCStorage         = "camunda-management-oidc-storage"
 
 	// The clients of testdata/keycloak.yaml that a management plane in the
 	// oidc mode names. Every confidential one takes the client secret of the
@@ -199,15 +197,17 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: mcKeycloakNamespace},
 			Spec: v1.ElasticsearchClusterSpec{
-				Version:                os.Getenv(envElasticsearchVersion),
-				Replicas:               new(int32(1)),
-				StorageSize:            new(resource.MustParse(esStorageSize)),
-				Resources:              capped("200m", "1Gi", "1536Mi"),
-				ExtraEnv:               esHeapEnv(),
-				SecondaryStorageConfig: mcKeycloakStorage,
+				Version:      os.Getenv(envElasticsearchVersion),
+				Replicas:     new(int32(1)),
+				StorageSize:  new(resource.MustParse(esStorageSize)),
+				Resources:    capped("200m", "1Gi", "1536Mi"),
+				ExtraEnv:     esHeapEnv(),
+				SearchConfig: mcKeycloakStorage,
 			},
 		}
-		cluster = newCluster(mcKeycloakNamespace, mcKeycloakClusterPlatform, mcKeycloakStorage, "", false)
+		cluster = newCluster(
+			mcKeycloakNamespace, mcKeycloakClusterPlatform, &v1.ClusterStorage{Search: mcKeycloakStorage}, "", false,
+		)
 		// The two planes of the realm journeys, on the Keycloak that this
 		// flow runs. The first one starts on realm A and moves to realm B,
 		// and the second one names realm B while the first one holds it.
@@ -251,9 +251,9 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		By("describing the PostgreSQL server and creating the three management databases")
 		Expect(apply(databaseServer(mcKeycloakServer, mcKeycloakNamespace))).To(Succeed())
 		for _, database := range []*v1.Database{
-			managementDatabase(mcKeycloakDatabase, mcKeycloakServer, mcKeycloakNamespace, "keycloak", ""),
-			managementDatabase(mcKeycloakIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "identity", ""),
-			managementDatabase(mcKeycloakWebModelerDB, mcKeycloakServer, mcKeycloakNamespace, "web_modeler", ""),
+			managementDatabase(mcKeycloakDatabase, mcKeycloakServer, mcKeycloakNamespace, "keycloak"),
+			managementDatabase(mcKeycloakIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "identity"),
+			managementDatabase(mcKeycloakWebModelerDB, mcKeycloakServer, mcKeycloakNamespace, "web_modeler"),
 		} {
 			Expect(apply(database)).To(Succeed())
 		}
@@ -268,7 +268,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		Expect(apply(elasticsearch)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, esResource, esName, mcKeycloakNamespace, v1.ReasonHealthy)
-			expectReady(g, sscResource, mcKeycloakStorage, mcKeycloakNamespace, v1.ReasonHealthy)
+			expectReady(g, searchResource, mcKeycloakStorage, mcKeycloakNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("creating the platform config of the management plane")
@@ -395,7 +395,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 	It("moves the login callbacks of Optimize to the realm that the spec names", func() {
 		By("creating the Management Identity database of the retargeted plane")
 		Expect(apply(managementDatabase(
-			mcRetargetIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "retarget_identity", "",
+			mcRetargetIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "retarget_identity",
 		))).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, dbResource, mcRetargetIdentityDB, mcKeycloakNamespace, v1.ReasonHealthy)
@@ -484,7 +484,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 	It("parks a second plane on a claimed realm and hands the realm over when the holder goes", func() {
 		By("creating the Management Identity database of the second plane")
 		Expect(apply(managementDatabase(
-			mcClaimantIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "claimant_identity", "",
+			mcClaimantIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "claimant_identity",
 		))).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, dbResource, mcClaimantIdentityDB, mcKeycloakNamespace, v1.ReasonHealthy)
@@ -845,7 +845,9 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.LabelManagementOIDC), func() {
 	var (
 		mc      = oidcManagementCluster()
-		cluster = newCluster(mcOIDCNamespace, mcOIDCClusterPlatform, mcOIDCStorage, "", false)
+		cluster = newCluster(
+			mcOIDCNamespace, mcOIDCClusterPlatform, &v1.ClusterStorage{Database: mcOIDCClusterDB}, "", false,
+		)
 	)
 
 	// The same four-vCPU room as the Keycloak flow.
@@ -867,9 +869,9 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 		By("describing the PostgreSQL server and creating the three databases")
 		Expect(apply(databaseServer(mcOIDCServer, mcOIDCNamespace))).To(Succeed())
 		for _, database := range []*v1.Database{
-			managementDatabase(mcOIDCIdentityDB, mcOIDCServer, mcOIDCNamespace, "identity", ""),
-			managementDatabase(mcOIDCWebModelerDB, mcOIDCServer, mcOIDCNamespace, "web_modeler", ""),
-			managementDatabase(mcOIDCClusterDB, mcOIDCServer, mcOIDCNamespace, "camunda", mcOIDCStorage),
+			managementDatabase(mcOIDCIdentityDB, mcOIDCServer, mcOIDCNamespace, "identity"),
+			managementDatabase(mcOIDCWebModelerDB, mcOIDCServer, mcOIDCNamespace, "web_modeler"),
+			managementDatabase(mcOIDCClusterDB, mcOIDCServer, mcOIDCNamespace, "camunda"),
 		} {
 			Expect(apply(database)).To(Succeed())
 		}
@@ -878,7 +880,6 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 				expectReady(g, dbResource, name, mcOIDCNamespace, v1.ReasonHealthy)
 				expectReady(g, dbConfigResource, name, mcOIDCNamespace, v1.ReasonHealthy)
 			}
-			expectReady(g, sscResource, mcOIDCStorage, mcOIDCNamespace, v1.ReasonHealthy)
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
 		By("waiting for the Keycloak realm to be served")
@@ -1320,17 +1321,15 @@ func databaseServer(name, namespace string) *v1.DatabaseServerConfig {
 	}
 }
 
-// managementDatabase returns one logical database of a flow. storageRef names
-// the SecondaryStorageConfig it publishes, and is empty for a database that
-// no orchestration cluster stores its records in.
-func managementDatabase(name, serverRef, namespace, databaseName, storageRef string) *v1.Database {
+// managementDatabase returns one logical database of a flow. It publishes a
+// DatabaseConfig of its own name.
+func managementDatabase(name, serverRef, namespace, databaseName string) *v1.Database {
 	return &v1.Database{
 		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "Database"},
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: v1.DatabaseSpec{
-			ServerRef:              serverRef,
-			DatabaseName:           databaseName,
-			SecondaryStorageConfig: storageRef,
+			ServerRef:    serverRef,
+			DatabaseName: databaseName,
 		},
 	}
 }

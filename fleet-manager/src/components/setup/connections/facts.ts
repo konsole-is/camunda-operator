@@ -2,18 +2,18 @@ import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
 import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import type { ContractKind } from "@/lib/usage";
 
 /** ContractObject is a contract of any kind of CONTRACT_KINDS. */
 export type ContractObject =
   | ObjectStorageConfig
-  | SecondaryStorageConfig
+  | SearchConfig
   | DatabaseServerConfig
   | DatabaseConfig
   | ManagementAuthConfig;
 
-/** NODE_COUNT_HINT says what nodeCount of an Elasticsearch contract changes. */
+/** NODE_COUNT_HINT says what nodeCount of a SearchConfig changes. */
 export const NODE_COUNT_HINT =
   "Sets the index replicas when the cluster sets no replica count.";
 
@@ -41,7 +41,7 @@ export type KeyFacts = { label: string; value: string }[];
 /** KEY_FACT_LABELS are the labels of the KeyFacts of each kind, in order. */
 export const KEY_FACT_LABELS: Record<ContractKind, readonly string[]> = {
   ObjectStorageConfig: ["Type", "Bucket"],
-  SecondaryStorageConfig: ["Type", "Endpoint"],
+  SearchConfig: ["Engine", "Endpoint"],
   DatabaseServerConfig: ["Host"],
   DatabaseConfig: ["Database", "Server"],
   ManagementAuthConfig: ["Issuer", "Client ID"],
@@ -53,10 +53,16 @@ const STORAGE_TYPE: Record<ObjectStorageConfig["spec"]["type"], string> = {
   AzureBlob: "Azure Blob",
 };
 
-const SECONDARY_TYPE: Record<SecondaryStorageConfig["spec"]["type"], string> = {
+const SEARCH_ENGINE: Record<SearchConfig["spec"]["engine"], string> = {
   elasticsearch: "Elasticsearch",
-  rdbms: "RDBMS",
 };
+
+/** searchEngineLabel returns the name of a SearchConfig engine as a user reads it, or the value itself for an engine that it does not know. */
+export function searchEngineLabel(engine: string): string {
+  return Object.hasOwn(SEARCH_ENGINE, engine)
+    ? SEARCH_ENGINE[engine as SearchConfig["spec"]["engine"]]
+    : engine;
+}
 
 const ENGINE: Record<DatabaseServerConfig["spec"]["engine"], string> = {
   postgres: "PostgreSQL",
@@ -76,8 +82,8 @@ export function contractFacts(contract: ContractObject): Fact[] {
   switch (contract.kind) {
     case "ObjectStorageConfig":
       return objectStorageFacts(contract.spec);
-    case "SecondaryStorageConfig":
-      return secondaryStorageFacts(contract.spec);
+    case "SearchConfig":
+      return searchFacts(contract.spec);
     case "DatabaseServerConfig":
       return compact([
         value("Engine", ENGINE[contract.spec.engine] ?? contract.spec.engine),
@@ -145,13 +151,9 @@ function keyValues(contract: ContractObject): string[] {
             : spec.s3?.bucketName;
       return [STORAGE_TYPE[spec.type] ?? spec.type, bucket ?? ""];
     }
-    case "SecondaryStorageConfig": {
+    case "SearchConfig": {
       const { spec } = contract;
-      const target =
-        spec.type === "rdbms"
-          ? spec.rdbms && `Database config ${spec.rdbms.databaseConfigRef}`
-          : spec.elasticsearch?.endpoint;
-      return [SECONDARY_TYPE[spec.type] ?? spec.type, target ?? ""];
+      return [searchEngineLabel(spec.engine), spec.endpoint];
     }
     case "DatabaseServerConfig":
       return [`${contract.spec.host}:${contract.spec.port}`];
@@ -226,34 +228,22 @@ function objectStorageFacts(spec: ObjectStorageConfig["spec"]): Fact[] {
   }
 }
 
-function secondaryStorageFacts(spec: SecondaryStorageConfig["spec"]): Fact[] {
-  const type: Fact = {
-    label: "Type",
-    value: SECONDARY_TYPE[spec.type] ?? spec.type,
-  };
-  if (spec.type === "rdbms") {
-    return compact([
-      type,
-      value("Database config", spec.rdbms?.databaseConfigRef),
-    ]);
-  }
-  const es = spec.elasticsearch;
-  if (!es) return [type];
+function searchFacts(spec: SearchConfig["spec"]): Fact[] {
   return compact([
-    type,
-    value("Endpoint", es.endpoint),
-    es.nodeCount !== undefined && {
+    value("Engine", searchEngineLabel(spec.engine)),
+    value("Endpoint", spec.endpoint),
+    spec.nodeCount !== undefined && {
       label: "Node count",
-      value: String(es.nodeCount),
+      value: String(spec.nodeCount),
       note: NODE_COUNT_HINT,
     },
-    value("Snapshot repository", es.snapshotRepository),
-    { label: "Credentials", secret: userPassword(es.credentialsSecretRef) },
-    es.caSecretRef && {
+    value("Snapshot repository", spec.snapshotRepository),
+    { label: "Credentials", secret: userPassword(spec.credentialsSecretRef) },
+    spec.caSecretRef && {
       label: "CA certificate",
       secret: {
-        name: es.caSecretRef.name,
-        keys: [["Key", es.caSecretRef.key]],
+        name: spec.caSecretRef.name,
+        keys: [["Key", spec.caSecretRef.key]],
       },
     },
   ]);

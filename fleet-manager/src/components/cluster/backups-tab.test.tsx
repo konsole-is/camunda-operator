@@ -196,12 +196,12 @@ describe("BackupsTab", () => {
     expect(within(storage).getByText("Not registered yet")).toBeTruthy();
   });
 
-  it("names a missing SecondaryStorageConfig", () => {
+  it("names a missing SearchConfig", () => {
     render(
       <BackupsTab
         storage={{
-          kind: "unknown",
-          missing: "SecondaryStorageConfig orders-es",
+          kind: "elasticsearch",
+          missing: "SearchConfig orders-es",
           bucket: { name: "backups", location: "s3://acme-backups" },
           schedules: [],
         }}
@@ -211,8 +211,9 @@ describe("BackupsTab", () => {
     );
     const storage = screen.getByRole("region", { name: "Backup storage" });
     expect(
-      within(storage).getByText("SecondaryStorageConfig orders-es not found"),
+      within(storage).getByText("SearchConfig orders-es does not exist"),
     ).toBeTruthy();
+    expect(within(storage).getByText("Secondary storage")).toBeTruthy();
   });
 
   it("names the missing link of the PostgreSQL chain", () => {
@@ -228,7 +229,9 @@ describe("BackupsTab", () => {
         restores={[]}
       />,
     );
-    expect(screen.getByText("DatabaseConfig orders-db not found")).toBeTruthy();
+    expect(
+      screen.getByText("DatabaseConfig orders-db does not exist"),
+    ).toBeTruthy();
   });
 
   function pgStorage(

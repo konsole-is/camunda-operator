@@ -29,17 +29,19 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
 
 func TestStorageMissingSeparatesAGoneContractFromATransientRead(t *testing.T) {
-	resource := schema.GroupResource{Group: "core.camunda.io", Resource: "secondarystorageconfigs"}
+	resource := schema.GroupResource{Group: "core.camunda.io", Resource: "searchconfigs"}
 	tests := []struct {
 		name    string
 		err     error
@@ -53,14 +55,14 @@ func TestStorageMissingSeparatesAGoneContractFromATransientRead(t *testing.T) {
 		{
 			name: "the named contract does not exist",
 			err: fmt.Errorf(
-				"reading SecondaryStorageConfig ns/storage: %w",
+				"reading SearchConfig ns/storage: %w",
 				apierrors.NewNotFound(resource, "storage"),
 			),
 			missing: true,
 		},
 		{
 			name:    "the API server timed out",
-			err:     fmt.Errorf("reading SecondaryStorageConfig ns/storage: %w", apierrors.NewTimeoutError("etcd", 1)),
+			err:     fmt.Errorf("reading SearchConfig ns/storage: %w", apierrors.NewTimeoutError("etcd", 1)),
 			missing: false,
 		},
 		{
@@ -131,6 +133,22 @@ func zeebeWorkload(hash, endpoint string) *appsv1.StatefulSet {
 	return workload
 }
 
+// searchStorage is the search contract ns/storage at endpoint, which declares
+// the snapshot repository.
+func searchStorage(endpoint, repository string) *clusterstorage.Storage {
+	return &clusterstorage.Storage{
+		Ref: clusterstorage.Ref{
+			Kind: clusterstorage.KindSearch,
+			Key:  types.NamespacedName{Namespace: "ns", Name: "storage"},
+		},
+		Search: &v1.SearchConfigSpec{
+			Engine:             v1.SearchEngineElasticsearch,
+			Endpoint:           endpoint,
+			SnapshotRepository: repository,
+		},
+	}
+}
+
 // workloadReader is a fake API reader that holds objects.
 func workloadReader(t *testing.T, objects ...client.Object) client.Reader {
 	t.Helper()
@@ -140,6 +158,7 @@ func workloadReader(t *testing.T, objects ...client.Object) client.Reader {
 }
 
 func TestZeebeRunsDestinationPinsTheHashOnlyWhenZeebeRunsTheDeclaredEndpoint(t *testing.T) {
+	storage := searchStorage("https://es-new:9200/", "repo")
 	res := &logicalbackup.PreCheckResult{
 		Cluster: &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "cc"},
@@ -147,16 +166,8 @@ func TestZeebeRunsDestinationPinsTheHashOnlyWhenZeebeRunsTheDeclaredEndpoint(t *
 				Management: &v1.ManagementBinding{BackupRepository: "repo", Version: "8.9.9"},
 			},
 		},
-		Storage: &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "storage"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type: v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{
-					Endpoint: "https://es-new:9200/", SnapshotRepository: "repo",
-				},
-			},
-		},
-		Bucket: testBucket("b"),
+		Storage: storage.Ref,
+		Bucket:  testBucket("b"),
 	}
 	tests := []struct {
 		name     string
@@ -249,7 +260,7 @@ func TestZeebeRunsDestinationPinsTheHashOnlyWhenZeebeRunsTheDeclaredEndpoint(t *
 		t.Run(tt.name, func(t *testing.T) {
 			r := &Reconciler{APIReader: workloadReader(t, tt.workload)}
 
-			hash, failure, err := r.zeebeRunsDestination(t.Context(), res)
+			hash, failure, err := r.zeebeRunsDestination(t.Context(), res, storage)
 			require.NoError(t, err)
 			if tt.wait == "" {
 				assert.Nil(t, failure)
@@ -267,6 +278,7 @@ func TestZeebeRunsDestinationPinsTheHashOnlyWhenZeebeRunsTheDeclaredEndpoint(t *
 // An in-place edit of snapshotRepository reaches the published binding later
 // than the contract. Until then the backup would pin the old repository.
 func TestZeebeRunsDestinationWaitsForTheBindingOfTheDeclaredRepository(t *testing.T) {
+	storage := searchStorage("https://es:9200", "repo")
 	res := &logicalbackup.PreCheckResult{
 		Cluster: &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "cc"},
@@ -274,20 +286,12 @@ func TestZeebeRunsDestinationWaitsForTheBindingOfTheDeclaredRepository(t *testin
 				Management: &v1.ManagementBinding{BackupRepository: "old-repo", Version: "8.9.9"},
 			},
 		},
-		Storage: &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "storage"},
-			Spec: v1.SecondaryStorageConfigSpec{
-				Type: v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{
-					Endpoint: "https://es:9200", SnapshotRepository: "repo",
-				},
-			},
-		},
-		Bucket: testBucket("b"),
+		Storage: storage.Ref,
+		Bucket:  testBucket("b"),
 	}
 	r := &Reconciler{APIReader: workloadReader(t, zeebeWorkload("hash-1", "https://es:9200"))}
 
-	hash, failure, err := r.zeebeRunsDestination(t.Context(), res)
+	hash, failure, err := r.zeebeRunsDestination(t.Context(), res, storage)
 	require.NoError(t, err)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonProgressing, failure.Reason)

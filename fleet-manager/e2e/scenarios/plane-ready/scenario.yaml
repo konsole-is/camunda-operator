@@ -269,18 +269,17 @@ states:
           username: camunda
           password: scenario
       - apiVersion: core.camunda.io/v1
-        kind: SecondaryStorageConfig
+        kind: SearchConfig
         metadata:
           name: orders-storage
           namespace: team-orders
         spec:
-          type: elasticsearch
-          elasticsearch:
-            endpoint: "https://orders-es-http:9200"
-            credentialsSecretRef:
-              name: orders-storage-credentials
-              usernameKey: username
-              passwordKey: password
+          engine: elasticsearch
+          endpoint: "https://orders-es-http:9200"
+          credentialsSecretRef:
+            name: orders-storage-credentials
+            usernameKey: username
+            passwordKey: password
       - apiVersion: core.camunda.io/v1
         kind: CamundaCluster
         metadata:
@@ -291,7 +290,8 @@ states:
           presetRef: small
           releaseRef: camunda-8-9
           externalUrl: "https://orders.example.com"
-          storageRef: orders-storage
+          storage:
+            search: orders-storage
     thenApply:
       - apiVersion: core.camunda.io/v1
         kind: CamundaOptimize

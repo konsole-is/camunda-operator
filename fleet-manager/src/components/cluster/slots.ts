@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
+import type { StorageObject } from "@/lib/clusters/storage-contract";
 import type { ClusterField } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { Merged } from "@/lib/merge";
@@ -28,8 +29,8 @@ export type ActionSlotName = (typeof ACTION_SLOTS)[number];
  * of the page, as its hooks follow them. claim is undefined when the claim
  * of the cluster is not in the namespace. environment is the Environment
  * that the label of the namespace names. requests are the PluginRequests
- * of the claim. storage is the SecondaryStorageConfig of spec.storageRef of
- * the cluster. backups and restores hold every backup and restore of the
+ * of the claim. storage is the contract that spec.storage of the cluster
+ * names. backups and restores hold every backup and restore of the
  * namespace. fields are the field states of the cluster (clusterFields).
  * writeMode is undefined when the page could not read the write mode.
  * openId is the component whose detail the Overview tab shows: a process,
@@ -53,7 +54,7 @@ export type ClusterSlotContext = {
   sections: readonly Resource<"PluginSection">[];
   registrations: readonly Resource<"PluginRegistration">[];
   requests: readonly Resource<"PluginRequest">[];
-  storage?: Resource<"SecondaryStorageConfig">;
+  storage?: StorageObject;
   backups: readonly BackupObject[];
   restores: readonly RestoreObject[];
   backupStorage: BackupStorage;

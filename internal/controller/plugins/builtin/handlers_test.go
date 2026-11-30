@@ -55,13 +55,26 @@ func TestExistingRegistrationsReadTheirContracts(t *testing.T) {
 			},
 		},
 		{
-			pluginstartup.RegistrationExistingSecondaryStorage,
+			pluginstartup.RegistrationExistingSearch,
 			`{"name":"my-es"}`,
 			[]adapter.ContractRef{
 				{
-					Output: pluginstartup.OutputSecondaryStorageConfig,
-					Kind:   adapter.KindSecondaryStorageConfig,
+					Output: pluginstartup.OutputStorage,
+					Kind:   adapter.KindSearchConfig,
 					Name:   "my-es",
+					Value:  `{"search":"my-es"}`,
+				},
+			},
+		},
+		{
+			pluginstartup.RegistrationExistingDatabase,
+			`{"name":"my-db"}`,
+			[]adapter.ContractRef{
+				{
+					Output: pluginstartup.OutputStorage,
+					Kind:   adapter.KindDatabaseConfig,
+					Name:   "my-db",
+					Value:  `{"database":"my-db"}`,
 				},
 			},
 		},

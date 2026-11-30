@@ -114,7 +114,7 @@ export const clusterRules = {
   podLabels: "byKey",
   podAnnotations: "byKey",
   scheduling: "block",
-  storageRef: { instance: "value" },
+  storage: { instance: "block" },
   indexReplicas: "pointer",
   backupStorageRef: { instance: "value" },
   documentStorageRef: { instance: "value" },

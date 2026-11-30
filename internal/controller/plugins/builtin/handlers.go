@@ -26,6 +26,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/managementdatabase"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/postgresql"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // Served returns the sorted names of the built-in registrations whose
@@ -44,9 +45,13 @@ func handlers() map[string]adapter.Handler {
 			pluginstartup.OutputObjectStorageConfig,
 			adapter.KindObjectStorageConfig,
 		),
-		pluginstartup.RegistrationExistingSecondaryStorage: existing.OneContract(
-			pluginstartup.OutputSecondaryStorageConfig,
-			adapter.KindSecondaryStorageConfig,
+		pluginstartup.RegistrationExistingSearch: existing.StorageContract(
+			adapter.KindSearchConfig,
+			clusterstorage.KindSearch,
+		),
+		pluginstartup.RegistrationExistingDatabase: existing.StorageContract(
+			adapter.KindDatabaseConfig,
+			clusterstorage.KindDatabase,
 		),
 		pluginstartup.RegistrationExistingDatabaseConfigs:  existing.DatabaseConfigs(),
 		pluginstartup.RegistrationManagementDatabaseServer: managementdatabase.Handler{},

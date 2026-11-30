@@ -210,13 +210,24 @@ describe("BackupHeaderActions", () => {
     [
       context({
         storage: {
-          kind: "unknown",
-          missing: "SecondaryStorageConfig orders-es",
+          kind: "elasticsearch",
+          missing: "SearchConfig orders-es",
           bucket: { name: "backups" },
           schedules: [],
         },
       }),
-      "SecondaryStorageConfig orders-es not found, so the kind of backup is not known.",
+      "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
+    ],
+    [
+      context({
+        storage: {
+          kind: "rdbms",
+          missing: "DatabaseConfig orders-db",
+          bucket: { name: "backups" },
+          schedules: [],
+        },
+      }),
+      "The DatabaseConfig orders-db does not exist. A PostgreSQL backup needs it.",
     ],
     [
       context({ suspension: "requested" }),

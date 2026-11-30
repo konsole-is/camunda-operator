@@ -23,6 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // The golden fixtures are named after the state they encode. Each one is an
@@ -81,7 +82,7 @@ func mediumRelease() *v1.CamundaReleaseSpec {
 	}
 }
 
-// fixtureMinimal is the doc's minimal cluster: an Elasticsearch binding
+// fixtureMinimal is the doc's minimal cluster: an Elasticsearch SearchConfig
 // without CA, basic auth, and a platform config without license or registry.
 func fixtureMinimal(t *testing.T) Input {
 	t.Helper()
@@ -131,8 +132,8 @@ func fixtureDefault(t *testing.T) Input {
 					LocalObjectReference: corev1.LocalObjectReference{Name: "overrides"},
 				},
 			}},
-			PodLabels:  map[string]string{"team": "platform"},
-			StorageRef: "my-storage-config",
+			PodLabels: map[string]string{"team": "platform"},
+			Storage:   &v1.ClusterStorage{Search: "my-storage-config"},
 			Monitoring: &v1.ClusterMonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{
 				Enabled: true,
 				Labels:  map[string]string{"release": "prometheus"},
@@ -146,13 +147,13 @@ func fixtureDefault(t *testing.T) Input {
 				Connectors: "registry.example.com/camunda/connectors-bundle",
 			},
 		}
-		in.Storage.Elasticsearch.CASecretRef = &v1.LocalSecretKeyRef{
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{
 			Name: "my-cluster-es-es-http-certs-public", Key: "ca.crt",
 		}
 		in.HashInputs = []string{
 			"Secret/my-cluster-ns/es-user=12",
 			"CamundaPlatformConfig//my-platform-config=3",
-			"SecondaryStorageConfig/my-cluster-ns/my-storage-config=2",
+			"SearchConfig/my-cluster-ns/my-storage-config=2",
 		}
 		in.ServiceMonitorSupported = true
 	})
@@ -184,13 +185,15 @@ func fixtureRDBMS(t *testing.T) Input {
 	t.Helper()
 	return newInput(t, func(in *Input) {
 		in.Storage = Storage{
-			Type: v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &RDBMSStorage{
-				Host:     "my-db-rw.my-cluster-ns.svc",
-				Port:     5432,
-				Database: "camunda",
-				Credentials: v1.LocalCredentialsSecretRef{
-					Name: "camunda-db-user", UsernameKey: "username", PasswordKey: "password",
+			Storage: clusterstorage.Storage{
+				Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase},
+				Database: &clusterstorage.Database{
+					Host:         "my-db-rw.my-cluster-ns.svc",
+					Port:         5432,
+					DatabaseName: "camunda",
+					Credentials: v1.LocalCredentialsSecretRef{
+						Name: "camunda-db-user", UsernameKey: "username", PasswordKey: "password",
+					},
 				},
 			},
 		}
@@ -235,7 +238,7 @@ func fixturePreset(t *testing.T) Input {
 			PlatformConfigRef: "my-platform-config",
 			PresetRef:         "medium",
 			ReleaseRef:        "camunda-8-9-0",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-storage-config"},
 		}
 		in.Effective = NewEffective(MergeSpec(in.Cluster.Spec, mediumPreset(), mediumRelease()))
 	})
@@ -251,7 +254,7 @@ func fixtureRelease(t *testing.T) Input {
 			PlatformConfigRef: "my-platform-config",
 			PresetRef:         "medium",
 			ReleaseRef:        "camunda-8-9-0",
-			StorageRef:        "my-storage-config",
+			Storage:           &v1.ClusterStorage{Search: "my-storage-config"},
 		}
 		release := mediumRelease()
 		release.Images = &v1.ReleaseImagesSpec{
@@ -281,7 +284,7 @@ func fixtureBackupElasticsearch(t *testing.T) Input {
 	return newInput(t, func(in *Input) {
 		in.Cluster.Spec.BackupStorageRef = "my-backup-config"
 		in.Effective = NewEffective(in.Cluster.Spec)
-		in.Storage.Elasticsearch.SnapshotRepository = fixtureSnapshotRepository
+		in.Storage.Search.SnapshotRepository = fixtureSnapshotRepository
 		in.Backup = minioBucket()
 	})
 }
@@ -301,13 +304,15 @@ func fixtureBackupRDBMS(t *testing.T) Input {
 		}
 		in.Effective = NewEffective(in.Cluster.Spec)
 		in.Storage = Storage{
-			Type: v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &RDBMSStorage{
-				Host:     "my-db-rw.my-cluster-ns.svc",
-				Port:     5432,
-				Database: "camunda",
-				Credentials: v1.LocalCredentialsSecretRef{
-					Name: "camunda-db-user", UsernameKey: "username", PasswordKey: "password",
+			Storage: clusterstorage.Storage{
+				Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase},
+				Database: &clusterstorage.Database{
+					Host:         "my-db-rw.my-cluster-ns.svc",
+					Port:         5432,
+					DatabaseName: "camunda",
+					Credentials: v1.LocalCredentialsSecretRef{
+						Name: "camunda-db-user", UsernameKey: "username", PasswordKey: "password",
+					},
 				},
 			},
 		}

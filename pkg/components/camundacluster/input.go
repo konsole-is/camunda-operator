@@ -23,25 +23,14 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 )
 
-// Storage is the resolved secondary storage binding, filled by the
-// controller from the SecondaryStorageConfig that spec.storageRef names.
+// Storage is the resolved storage of the cluster, filled by the controller
+// from clusterstorage.Resolve, with the state of its storage claim.
 type Storage struct {
-	// Type selects which of the two blocks is set.
-	Type v1.SecondaryStorageType
-	// Namespace is the namespace of the contract the chain resolves from,
-	// which is the namespace of the cluster. A bare Service name in an
-	// endpoint resolves there, so the claim key qualifies it with this
-	// namespace, see StorageClaimKey.
-	Namespace string
-	// Name is the name of the SecondaryStorageConfig. See StorageContract.
-	Name string
-	// Elasticsearch is set when Type is elasticsearch.
-	Elasticsearch *v1.ElasticsearchStorage
-	// RDBMS is set when Type is rdbms.
-	RDBMS *RDBMSStorage
+	clusterstorage.Storage
 	// Claim is the name of the storage claim Lease of the backend. Every pod
 	// carries it, so a cluster that takes the backend over finds the pods
 	// that still write it. It is set once the controller took the claim or
@@ -65,14 +54,14 @@ type Storage struct {
 type StorageHolder struct {
 	// Cluster is the namespace and name of the holder.
 	Cluster types.NamespacedName
-	// Backend is the claim key of the backend, see StorageClaimKey.
+	// Backend is the claim key of the backend, see clusterstorage.Storage.ClaimKey.
 	Backend string
 }
 
 // StorageHandover is the wait for what else still writes the backend this
 // cluster is on.
 type StorageHandover struct {
-	// Backend is the claim key of the backend, see StorageClaimKey.
+	// Backend is the claim key of the backend, see clusterstorage.Storage.ClaimKey.
 	Backend string
 	// Pods are the pods and workloads of other clusters on the storage claim,
 	// see OtherPodsOnClaim.
@@ -80,20 +69,6 @@ type StorageHandover struct {
 	// Writers are the writers for other clusters on the backend, see
 	// storagewriter.Live.
 	Writers []string
-}
-
-// RDBMSStorage is the DatabaseConfig and DatabaseServerConfig chain of an
-// rdbms binding, flattened to what the JDBC URL and the credentials need.
-type RDBMSStorage struct {
-	// Server is the DatabaseServerConfig of the chain. See StorageContract.
-	Server types.NamespacedName
-	// Host and Port come from the DatabaseServerConfig.
-	Host string
-	Port int32
-	// Database is the databaseName of the DatabaseConfig.
-	Database string
-	// Credentials is the credentialsSecretRef of the DatabaseConfig.
-	Credentials v1.LocalCredentialsSecretRef
 }
 
 // Input is everything the pure package needs to render one cluster.
@@ -113,7 +88,7 @@ type Input struct {
 	Images *v1.ReleaseImagesSpec
 	// Platform is the spec of the referenced CamundaPlatformConfig.
 	Platform v1.CamundaPlatformConfigSpec
-	// Storage is the resolved secondary storage binding.
+	// Storage is the resolved storage of the cluster.
 	Storage Storage
 	// Backup is the ObjectStorageConfig that spec.backupStorageRef names,
 	// with its credentials reference already pointed at the copy in the

@@ -51,7 +51,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtinregistration"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/pluginregistration"
 	"github.com/konsole-is/camunda-operator/internal/controller/pointintimerestore"
-	"github.com/konsole-is/camunda-operator/internal/controller/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 )
@@ -155,8 +155,8 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				Scheme:    scheme,
 			}).SetupWithManager(mgr)
 		}},
-		{"SecondaryStorageConfig", func() error {
-			return (&secondarystorageconfig.SecondaryStorageConfigReconciler{
+		{"SearchConfig", func() error {
+			return (&searchconfig.SearchConfigReconciler{
 				Client:    c,
 				APIReader: reader,
 				Scheme:    scheme,

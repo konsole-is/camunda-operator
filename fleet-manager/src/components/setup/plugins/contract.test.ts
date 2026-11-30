@@ -17,9 +17,9 @@ describe("contractOf", () => {
     const contract = contractOf(es, sources.sections, []);
     expect(contract.outputs).toEqual([
       {
-        key: "secondaryStorageConfig",
+        key: "storage",
         description:
-          "The name of the SecondaryStorageConfig that the cluster reads.",
+          "The storage contract of the cluster, as a JSON object with one key. The key search names a SearchConfig, and the key database names a DatabaseConfig.",
       },
     ]);
     expect(contract.inputs).toContainEqual({

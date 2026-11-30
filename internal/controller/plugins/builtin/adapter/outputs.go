@@ -28,7 +28,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/databaseconfig"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/objectstorageconfig"
-	"github.com/konsole-is/camunda-operator/pkg/wrappers/secondarystorageconfig"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
 
 // OutputsComponent returns the component with condition type OutputsReady
@@ -77,9 +77,9 @@ func readContract(
 		})
 		res, err := b.Build()
 		return res, cell, err
-	case KindSecondaryStorageConfig:
-		b := secondarystorageconfig.NewBuilder(&v1.SecondaryStorageConfig{ObjectMeta: object})
-		secondarystorageconfig.ExtractInto(b, cell, func(c v1.SecondaryStorageConfig) (metav1.Condition, error) {
+	case KindSearchConfig:
+		b := searchconfig.NewBuilder(&v1.SearchConfig{ObjectMeta: object})
+		searchconfig.ExtractInto(b, cell, func(c v1.SearchConfig) (metav1.Condition, error) {
 			return ReadyOf(c.Status.Conditions), nil
 		})
 		res, err := b.Build()

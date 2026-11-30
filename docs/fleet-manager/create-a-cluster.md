@@ -82,7 +82,7 @@ spec:
   releaseRef: camunda-8-9-0
   plugins:
     - section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       parameters:
         name: my-cluster-storage
 ```

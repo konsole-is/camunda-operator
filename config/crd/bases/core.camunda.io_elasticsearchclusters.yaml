@@ -33,7 +33,7 @@ spec:
         description: |-
           ElasticsearchCluster runs an Elasticsearch cluster for secondary storage,
           through the external ECK operator. It publishes the connection details and
-          generated credentials as a SecondaryStorageConfig.
+          generated credentials as a SearchConfig.
         properties:
           apiVersion:
             description: |-
@@ -1068,12 +1068,13 @@ spec:
                       type: object
                     type: array
                 type: object
-              secondaryStorageConfig:
+              searchConfig:
                 description: |-
-                  SecondaryStorageConfig names the SecondaryStorageConfig that the
-                  operator creates in the namespace of this cluster. It holds the
-                  connection details and the generated credentials. Required on an
-                  ElasticsearchCluster, forbidden in a preset.
+                  SearchConfig names the SearchConfig that the operator creates in the
+                  namespace of this cluster. It holds the connection details and the
+                  generated credentials. A CamundaCluster names it in
+                  spec.storage.search. Required on an ElasticsearchCluster, forbidden in
+                  a preset.
                 maxLength: 253
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                 type: string
@@ -1178,7 +1179,7 @@ spec:
                   cluster. When it is set, the operator does all the Elasticsearch work
                   for that bucket. It gives the nodes their credentials, registers the
                   repository, and publishes the repository name in the
-                  SecondaryStorageConfig. A CamundaCluster on this storage needs it for
+                  SearchConfig. A CamundaCluster on this storage needs it for
                   backups. The CamundaCluster must reference the same bucket.
                 maxLength: 253
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
@@ -1227,8 +1228,8 @@ spec:
                 type: string
             type: object
             x-kubernetes-validations:
-            - message: secondaryStorageConfig is required
-              rule: has(self.secondaryStorageConfig)
+            - message: searchConfig is required
+              rule: has(self.searchConfig)
             - message: storageSize may not be shrunk
               rule: '!has(oldSelf.storageSize) || !has(self.storageSize) || !quantity(string(self.storageSize)).isLessThan(quantity(string(oldSelf.storageSize)))'
           status:
@@ -1311,7 +1312,7 @@ spec:
                 description: |-
                   SnapshotRepository is the snapshot repository that the operator
                   registered in Elasticsearch for this cluster. The published
-                  SecondaryStorageConfig holds the same name. It is empty until the first
+                  SearchConfig holds the same name. It is empty until the first
                   registration succeeds. It shows the last registration that succeeded,
                   not a new check that the repository still exists.
                 type: string

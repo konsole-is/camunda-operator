@@ -29,10 +29,11 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// exporterStorage is the secondary storage contract that the exporter patch is
+// exporterStorage is the SearchConfig spec that the exporter patch is
 // rendered from.
-func exporterStorage() v1.ElasticsearchStorage {
-	return v1.ElasticsearchStorage{
+func exporterStorage() v1.SearchConfigSpec {
+	return v1.SearchConfigSpec{
+		Engine:   v1.SearchEngineElasticsearch,
 		Endpoint: "http://elasticsearch.camunda.svc:9200",
 		CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 			Name:        "es-credentials",

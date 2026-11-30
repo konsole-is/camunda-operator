@@ -43,7 +43,7 @@ func connectorsInput(t *testing.T, bucket *v1.ObjectStorageConfig, mutate func(*
 		if bucket != nil {
 			in.Cluster.Spec.BackupStorageRef = bucket.Name
 			in.Backup = bucket
-			in.Storage.Elasticsearch.SnapshotRepository = fixtureSnapshotRepository
+			in.Storage.Search.SnapshotRepository = fixtureSnapshotRepository
 			annotations, err := DerivedServiceAccountAnnotations(bucket)
 			require.NoError(t, err)
 			in.ServiceAccountAnnotations = annotations

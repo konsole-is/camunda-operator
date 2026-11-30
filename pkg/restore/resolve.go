@@ -64,37 +64,6 @@ func ResolveCluster(
 	return &cluster, nil, nil
 }
 
-// ResolveStorage reads the SecondaryStorageConfig of the target cluster. An
-// unset spec.storageRef, or a config that does not exist, is a failure.
-func ResolveStorage(
-	ctx context.Context,
-	reader client.Reader,
-	cluster *v1.CamundaCluster,
-) (*v1.SecondaryStorageConfig, *conditions.PreCheckFailure, error) {
-	// A Get with an empty name is an invalid request, not a NotFound, so an
-	// unset reference loops as a transient error without this check.
-	if cluster.Spec.StorageRef == "" {
-		return nil, logicalbackup.InvalidReference(
-			"CamundaCluster %s/%s has no spec.storageRef", cluster.Namespace, cluster.Name,
-		), nil
-	}
-
-	key := types.NamespacedName{Namespace: cluster.Namespace, Name: cluster.Spec.StorageRef}
-
-	var storage v1.SecondaryStorageConfig
-	if err := reader.Get(ctx, key, &storage); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference(
-				"SecondaryStorageConfig %s does not exist", key,
-			), nil
-		}
-
-		return nil, nil, fmt.Errorf("reading SecondaryStorageConfig %s: %w", key, err)
-	}
-
-	return &storage, nil, nil
-}
-
 // ResolveTarget reads the facts a restore needs off the live broker
 // StatefulSet of the cluster. It works on a suspended cluster, whose
 // management binding is unset. A StatefulSet that cannot answer one of the

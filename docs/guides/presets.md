@@ -50,7 +50,8 @@ spec:
   presetRef: medium
   releaseRef: camunda-8-9-4
   platformConfigRef: production
-  storageRef: orders-storage
+  storage:
+    search: orders-storage
   externalUrl: "https://orders.camunda.example.com"
 ```
 
@@ -58,7 +59,7 @@ The broker count, the partitions, the volumes, the connectors, the backup policy
 
 A cluster sets the fields that belong to it alone: the references, the URL, the ServiceAccount, monitoring, `suspend`, and `pause`. The name of the connectors ServiceAccount also belongs to the cluster alone. The API server rejects a preset that sets one of them, or that sets `version` or `connectors.version`. The [validation rules](../crds/camundaclusterpreset.md#validation-rules) list them. A preset can set the annotations of `connectors.serviceAccount`, so every cluster on it gives its connectors the same role settings.
 
-An `ElasticsearchCluster` works the same way. The instance-bound fields are `presetRef`, `releaseRef`, `secondaryStorageConfig`, and `suspend`:
+An `ElasticsearchCluster` works the same way. The instance-bound fields are `presetRef`, `releaseRef`, `searchConfig`, and `suspend`:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -69,7 +70,7 @@ metadata:
 spec:
   presetRef: standard
   releaseRef: camunda-8-9-4
-  secondaryStorageConfig: orders-storage
+  searchConfig: orders-storage
 ```
 
 A `DatabaseServer` reads the same release through `spec.releaseRef`. It takes its PostgreSQL major from the `spec.databaseServer.version` of that release.
@@ -172,7 +173,8 @@ metadata:
 spec:
   presetRef: medium
   platformConfigRef: production
-  storageRef: payments-storage
+  storage:
+    search: payments-storage
   externalUrl: "https://payments.camunda.example.com"
   zeebe:
     replicas: 5

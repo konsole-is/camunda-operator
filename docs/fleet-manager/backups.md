@@ -34,7 +34,8 @@ The new backup shows in the table of backups, where you follow its phase.
 | --- | --- |
 | "This cluster has no backup storage." | The backup storage of a cluster is fixed at creation. Create a cluster with a bucket in **Backup storage**. |
 | "The cluster is suspended. A backup waits until it runs again, so resume the cluster first." | Resume the cluster, as [Suspend and resume](../guides/operations.md#suspend-and-resume) shows. |
-| A message about a suspension hold or about the secondary storage | The cluster is held suspended. Do what the message says. |
+| "The SearchConfig my-storage-config does not exist. An Elasticsearch backup needs it." or "The DatabaseConfig my-camunda-db does not exist. A PostgreSQL backup needs it." | Create the contract that `spec.storage` of the cluster names, in the namespace of the cluster. Or correct `spec.storage`. |
+| A message about a suspension hold, or about another cluster or writer on the secondary storage | The cluster is held suspended. Do what the message says. |
 
 A cluster takes one backup or one restore at a time. While another backup or restore runs, the new backup waits in `Pending` and then starts on its own.
 

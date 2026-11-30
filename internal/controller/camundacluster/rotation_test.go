@@ -130,7 +130,7 @@ var _ = Describe("Admin password rotation", func() {
 
 	It("rotates the password through the user API, records it, and rolls connectors", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		enabled := true
 		cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: &enabled, Version: "8.9.7"}
 		createCluster(cluster)
@@ -175,7 +175,7 @@ var _ = Describe("Admin password rotation", func() {
 
 	It("keeps the connectors hash on the published password when the Secret write fails", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		enabled := true
 		cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: &enabled, Version: "8.9.7"}
 		createCluster(cluster)
@@ -687,7 +687,7 @@ var _ = Describe("Admin password rotation", func() {
 
 	It("sets a changed admin email on the cluster without touching the password", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Auth = &v1.ClusterAuthSpec{
 			Basic: &v1.BasicAuthSpec{AdminEmail: "first@example.com"},
 		}
@@ -726,7 +726,7 @@ var _ = Describe("Admin password rotation", func() {
 
 	It("keeps the applied admin email when the cluster refuses the new one", func() {
 		ns := newNamespace()
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.Auth = &v1.ClusterAuthSpec{
 			Basic: &v1.BasicAuthSpec{AdminEmail: "first@example.com"},
 		}
@@ -767,7 +767,7 @@ var _ = Describe("Admin password rotation", func() {
 		Expect(k8sClient.Create(ctx, preset)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
 
-		cluster := newCluster(ns, createPlatformConfig(), createBinding(ns, true))
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
 		cluster.Spec.PresetRef = preset.Name
 		createCluster(cluster)
 		serveCluster(cluster)
@@ -827,7 +827,7 @@ var _ = Describe("Admin password rotation", func() {
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
-		cluster := newCluster(ns, cfg, createBinding(ns, true))
+		cluster := newCluster(ns, cfg, createSearchConfig(ns, true))
 		cluster.Spec.Auth = &v1.ClusterAuthSpec{Basic: &v1.BasicAuthSpec{PasswordRotation: "2026-08"}}
 		createCluster(cluster)
 

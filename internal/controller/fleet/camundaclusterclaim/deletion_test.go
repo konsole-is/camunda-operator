@@ -50,7 +50,7 @@ var _ = Describe("Deleting a cluster claim", func() {
 
 	It("uses the default of the snapshot after the Environment changed", func() {
 		environment := allowingEnvironment(map[string][]string{
-			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSecondaryStorage},
+			pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationExistingSearch},
 			pluginstartup.SectionEncryptionKey:    {registrationKey},
 		})
 		environment.Spec.DeletionPolicy = pluginsv1alpha1.DeletionPolicyOrphan

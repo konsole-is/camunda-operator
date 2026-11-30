@@ -81,11 +81,46 @@ describe("backup rules", () => {
     expect(
       backupKindOf({
         kind: "unknown",
-        missing: "SecondaryStorageConfig orders-es",
         bucket: { name: "backups" },
         schedules: [],
       }),
     ).toBeUndefined();
+  });
+
+  it("back up now is disabled when the SearchConfig of the cluster does not exist", () => {
+    expect(
+      backUpNow(
+        context({
+          storage: {
+            kind: "elasticsearch",
+            missing: "SearchConfig orders-es",
+            bucket: { name: "backups" },
+            schedules: [],
+          },
+        }),
+      ),
+    ).toEqual({
+      disabled:
+        "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
+    });
+  });
+
+  it("back up now is disabled when the DatabaseConfig of the cluster does not exist", () => {
+    expect(
+      backUpNow(
+        context({
+          storage: {
+            kind: "rdbms",
+            missing: "DatabaseConfig orders-db",
+            bucket: { name: "backups" },
+            schedules: [],
+          },
+        }),
+      ),
+    ).toEqual({
+      disabled:
+        "The DatabaseConfig orders-db does not exist. A PostgreSQL backup needs it.",
+    });
   });
 
   it("the manual name is the cluster, manual, and the UTC date and time", () => {
@@ -174,7 +209,7 @@ describe("backup rules", () => {
     },
   );
 
-  it("back up now is disabled without backup storage, with unknown storage, and on a suspended cluster", () => {
+  it("back up now is disabled without backup storage, without a storage contract, and on a suspended cluster", () => {
     expect(
       backUpNow(context({ storage: { kind: "none", schedules: [] } })),
     ).toEqual({ disabled: "This cluster has no backup storage." });
@@ -183,7 +218,6 @@ describe("backup rules", () => {
         context({
           storage: {
             kind: "unknown",
-            missing: "SecondaryStorageConfig orders-es",
             bucket: { name: "backups" },
             schedules: [],
           },
@@ -191,7 +225,7 @@ describe("backup rules", () => {
       ),
     ).toEqual({
       disabled:
-        "SecondaryStorageConfig orders-es not found, so the kind of backup is not known.",
+        "The cluster names no storage contract in spec.storage, so the kind of backup is not known.",
     });
     const suspended = {
       disabled:

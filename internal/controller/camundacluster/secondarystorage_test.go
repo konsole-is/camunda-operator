@@ -42,6 +42,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -343,12 +344,9 @@ func TestClaimStorageWaitsUnderThePodsOnAFreeBackend(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	storage := components.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es.data.svc:9200"},
-	}
-	key, err := components.StorageClaimKey(storage)
-	require.NoError(t, err)
+	storage := components.Storage{Storage: searchStorage("https://es.data.svc:9200")}
+	key, unaddressed := (storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	claim := components.StorageClaimSchema().LeaseName(key)
 	self := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "parked", UID: "uid-parked"},
@@ -385,12 +383,10 @@ func TestClaimStorageWaitsUnderThePodsOnAFreeBackend(t *testing.T) {
 			in.Effective = components.NewEffective(v1.CamundaClusterSpec{Suspend: tc.suspended})
 			c := storageClaimPodClient(t, scheme, tc.pods...)
 			res := &resolver{
-				reader:  c,
-				claims:  components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
-				cluster: self,
-				storage: &v1.SecondaryStorageConfig{
-					ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
-				},
+				reader:   c,
+				claims:   components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
+				cluster:  self,
+				scheme:   scheme,
 				recorder: events.NewFakeRecorder(10),
 			}
 
@@ -434,12 +430,9 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	storage := components.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es.data.svc:9200"},
-	}
-	key, err := components.StorageClaimKey(storage)
-	require.NoError(t, err)
+	storage := components.Storage{Storage: searchStorage("https://es.data.svc:9200")}
+	key, unaddressed := (storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	self := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "next", UID: "uid-next"},
 	}
@@ -512,10 +505,8 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 				claims:         components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
 				claimNamespace: "camunda-system",
 				cluster:        self,
-				storage: &v1.SecondaryStorageConfig{
-					ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
-				},
-				recorder: events.NewFakeRecorder(10),
+				scheme:         scheme,
+				recorder:       events.NewFakeRecorder(10),
 			}
 
 			require.NoError(t, res.claimStorage(context.Background(), in))
@@ -620,12 +611,9 @@ func TestClaimStorageReportsAForeignLeaseAsUnwatched(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	in := &components.Input{Storage: components.Storage{
-		Type:          v1.SecondaryStorageTypeElasticsearch,
-		Elasticsearch: &v1.ElasticsearchStorage{Endpoint: "https://es.data.svc:9200"},
-	}}
-	key, err := components.StorageClaimKey(in.Storage)
-	require.NoError(t, err)
+	in := &components.Input{Storage: components.Storage{Storage: searchStorage("https://es.data.svc:9200")}}
+	key, unaddressed := (in.Storage).ClaimKey()
+	require.Nil(t, unaddressed)
 	foreign := &coordinationv1.Lease{ObjectMeta: metav1.ObjectMeta{
 		Namespace: "camunda-system",
 		Name:      components.StorageClaimSchema().LeaseName(key),
@@ -636,12 +624,10 @@ func TestClaimStorageReportsAForeignLeaseAsUnwatched(t *testing.T) {
 		reader:  c,
 		claims:  components.StorageClaimSchema().NewClaim(c, c, "camunda-system"),
 		cluster: &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "uid-1"}},
-		storage: &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
-		},
+		scheme:  scheme,
 	}
 
-	err = res.claimStorage(context.Background(), in)
+	err := res.claimStorage(context.Background(), in)
 
 	var unwatched *conditions.UnwatchedPreCheckFailure
 	require.ErrorAs(t, err, &unwatched)
@@ -745,6 +731,23 @@ func TestStorageHandover(t *testing.T) {
 	})
 }
 
+// searchStorage is the resolved storage of the search contract apps/storage
+// at endpoint, with the contract as its read returned it.
+func searchStorage(endpoint string) clusterstorage.Storage {
+	key := types.NamespacedName{Namespace: "apps", Name: "storage"}
+
+	return clusterstorage.Storage{
+		Ref: clusterstorage.Ref{
+			Kind: clusterstorage.KindSearch,
+			Key:  key,
+			Object: &v1.SearchConfig{
+				ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name},
+			},
+		},
+		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+	}
+}
+
 // storageClaimPodClient builds a fake client for the handover gate. The fake
 // client refuses a "!=" field selector, which the API server serves, so the
 // interceptor asserts that the phase selector reached it and then drops it. An
@@ -789,18 +792,18 @@ func storageClaimPodClient(t *testing.T, scheme *runtime.Scheme, objects ...clie
 func newNamedCluster(
 	prefix, namespace string,
 	cfg *v1.CamundaPlatformConfig,
-	binding *v1.SecondaryStorageConfig,
+	contract client.Object,
 ) *v1.CamundaCluster {
-	cluster := newCluster(namespace, cfg, binding)
+	cluster := newCluster(namespace, cfg, contract)
 	cluster.Name = prefix + utilrand.String(8)
 	return cluster
 }
 
-// expectClaimedBy polls until the storage claim of the backend that binding
+// expectClaimedBy polls until the storage claim of the backend that search
 // names records cluster.
-func expectClaimedBy(binding *v1.SecondaryStorageConfig, cluster *v1.CamundaCluster) {
+func expectClaimedBy(search *v1.SearchConfig, cluster *v1.CamundaCluster) {
 	GinkgoHelper()
-	key := storageKeyOf(binding)
+	key := storageKeyOf(search)
 	Eventually(func(g Gomega) {
 		var lease coordinationv1.Lease
 		name := client.ObjectKey{
@@ -815,15 +818,14 @@ func expectClaimedBy(binding *v1.SecondaryStorageConfig, cluster *v1.CamundaClus
 	}, timeout, interval).Should(Succeed())
 }
 
-// storageKeyOf returns the claim key of the backend that binding names. The
-// test bindings are Elasticsearch ones.
-func storageKeyOf(binding *v1.SecondaryStorageConfig) string {
+// storageKeyOf returns the claim key of the backend that search names.
+func storageKeyOf(search *v1.SearchConfig) string {
 	GinkgoHelper()
-	key, err := components.StorageClaimKey(components.Storage{
-		Type:          binding.Spec.Type,
-		Elasticsearch: binding.Spec.Elasticsearch,
-	})
-	Expect(err).NotTo(HaveOccurred())
+	key, unaddressed := (clusterstorage.Storage{
+		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+		Search: &search.Spec,
+	}).ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }
@@ -845,10 +847,10 @@ func expectParked(cluster, holder *v1.CamundaCluster) {
 }
 
 // createStoragePod creates a pod that carries the storage labels of cluster
-// on the backend of binding, the way a rendered pod of that cluster does.
+// on the backend of search, the way a rendered pod of that cluster does.
 // envtest runs no kubelet, so a pod of the holder must be made by hand. It is
 // deleted with the namespace.
-func createStoragePod(cluster *v1.CamundaCluster, binding *v1.SecondaryStorageConfig) *corev1.Pod {
+func createStoragePod(cluster *v1.CamundaCluster, search *v1.SearchConfig) *corev1.Pod {
 	GinkgoHelper()
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -857,7 +859,7 @@ func createStoragePod(cluster *v1.CamundaCluster, binding *v1.SecondaryStorageCo
 			Labels: components.StoragePodLabels(
 				cluster.Name,
 				cluster.UID,
-				components.StorageClaimSchema().LeaseName(storageKeyOf(binding)),
+				components.StorageClaimSchema().LeaseName(storageKeyOf(search)),
 			),
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "camunda", Image: "camunda/camunda:8.9.0"}}},
@@ -867,15 +869,15 @@ func createStoragePod(cluster *v1.CamundaCluster, binding *v1.SecondaryStorageCo
 }
 
 // expectWaitingForHandover polls until cluster reports WaitingForHandover
-// naming the backend of binding and pod, and checks that its broker
+// naming the backend of search and pod, and checks that its broker
 // StatefulSet stays at zero replicas meanwhile.
-func expectWaitingForHandover(cluster *v1.CamundaCluster, binding *v1.SecondaryStorageConfig, pod *corev1.Pod) {
+func expectWaitingForHandover(cluster *v1.CamundaCluster, search *v1.SearchConfig, pod *corev1.Pod) {
 	GinkgoHelper()
 	expectReady(
 		cluster,
 		metav1.ConditionFalse,
 		Equal(v1.ReasonWaitingForHandover),
-		And(ContainSubstring(storageKeyOf(binding)), ContainSubstring(pod.Name)),
+		And(ContainSubstring(storageKeyOf(search)), ContainSubstring(pod.Name)),
 	)
 	zeebeKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe"}
 	Consistently(func(g Gomega) {
@@ -883,19 +885,19 @@ func expectWaitingForHandover(cluster *v1.CamundaCluster, binding *v1.SecondaryS
 	}, "2s", interval).Should(Succeed(), "a cluster that waits for the handover renders nothing")
 }
 
-// createBindingAt creates an Elasticsearch contract in namespace that names
-// endpoint, so two contracts can name one backend. createBinding gives every
-// contract an endpoint of its own.
-func createBindingAt(namespace, endpoint string) *v1.SecondaryStorageConfig {
+// createSearchConfigAt creates an Elasticsearch SearchConfig in namespace that
+// names endpoint, so two contracts can name one backend. createSearchConfig
+// gives every contract an endpoint of its own.
+func createSearchConfigAt(namespace, endpoint string) *v1.SearchConfig {
 	GinkgoHelper()
-	binding := newSecondaryStorageConfigElasticsearch(namespace)
-	binding.Spec.Elasticsearch.Endpoint = endpoint
-	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-	createSecret(namespace, binding.Spec.Elasticsearch.CredentialsSecretRef.Name, map[string]string{
+	search := newSearchConfig(namespace)
+	search.Spec.Endpoint = endpoint
+	Expect(k8sClient.Create(ctx, search)).To(Succeed())
+	createSecret(namespace, search.Spec.CredentialsSecretRef.Name, map[string]string{
 		"username": "camunda", "password": "es-password",
 	})
 
-	return binding
+	return search
 }
 
 // createStorageLeaseFor writes a storage claim Lease that records holder, the
@@ -930,13 +932,13 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// holder releases it.
 	It("lets the first cluster hold a contract and suspends the second", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
+		search := createSearchConfig(ns, true)
 
-		first := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		first := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(first)
-		expectClaimedBy(binding, first)
+		expectClaimedBy(search, first)
 
-		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(second)
 
 		expectParked(second, first)
@@ -944,7 +946,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 			second,
 			metav1.ConditionFalse,
 			Equal(v1.ReasonStorageAlreadyAttached),
-			ContainSubstring(binding.Name),
+			ContainSubstring(search.Name),
 		)
 		expectHolds(first)
 	})
@@ -954,13 +956,13 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	It("parks the second cluster when two contracts name one address", func() {
 		ns := newNamespace()
 		first := newNamedCluster(
-			"cc-a-", ns, createPlatformConfig(), createBindingAt(ns, "https://shared.es:9200"),
+			"cc-a-", ns, createPlatformConfig(), createSearchConfigAt(ns, "https://shared.es:9200"),
 		)
 		createCluster(first)
 		expectHolds(first)
 
-		binding := createBindingAt(ns, "https://SHARED.es:9200/")
-		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		search := createSearchConfigAt(ns, "https://SHARED.es:9200/")
+		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(second)
 		expectParked(second, first)
 		expectReady(
@@ -973,9 +975,9 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 
 	It("lets two clusters on two contracts both run", func() {
 		ns := newNamespace()
-		first := newNamedCluster("cc-a-", ns, createPlatformConfig(), createBinding(ns, true))
+		first := newNamedCluster("cc-a-", ns, createPlatformConfig(), createSearchConfig(ns, true))
 		createCluster(first)
-		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), createBinding(ns, true))
+		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), createSearchConfig(ns, true))
 		createCluster(second)
 
 		expectHolds(first)
@@ -986,12 +988,12 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// happens on the retry timer.
 	It("resumes the parked cluster when the holder is deleted", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		Expect(k8sClient.Create(ctx, holder)).To(Succeed())
-		expectClaimedBy(binding, holder)
+		expectClaimedBy(search, holder)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
@@ -1002,7 +1004,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 		}, timeout, interval).Should(Succeed())
 
 		expectHolds(parked)
-		expectClaimedBy(binding, parked)
+		expectClaimedBy(search, parked)
 	})
 
 	// The pods of a deleted holder go through garbage collection after the
@@ -1010,13 +1012,13 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// write the backend at once.
 	It("waits for the pods of a deleted holder before it resumes", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		Expect(k8sClient.Create(ctx, holder)).To(Succeed())
-		expectClaimedBy(binding, holder)
-		pod := createStoragePod(holder, binding)
+		expectClaimedBy(search, holder)
+		pod := createStoragePod(holder, search)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
@@ -1025,7 +1027,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 		// claim of it is left for the next claimant to clear.
 		claim := client.ObjectKey{
 			Namespace: testClaimNamespace,
-			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(binding)),
+			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(search)),
 		}
 		Eventually(func(g Gomega) {
 			err := k8sClient.Get(ctx, claim, &coordinationv1.Lease{})
@@ -1038,11 +1040,11 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 
 		// The pods it left behind keep the parked cluster off the free
 		// backend, so the two never write it at once.
-		expectWaitingForHandover(parked, binding, pod)
+		expectWaitingForHandover(parked, search, pod)
 
 		Expect(k8sClient.Delete(ctx, pod)).To(Succeed())
 		expectHolds(parked)
-		expectClaimedBy(binding, parked)
+		expectClaimedBy(search, parked)
 	})
 
 	// The pods of a repointed holder write the old backend until its rollout
@@ -1051,46 +1053,46 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// holds the backend it left.
 	It("keeps the backend of a repointed holder while its pods still write it", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
-		pod := createStoragePod(holder, binding)
+		expectClaimedBy(search, holder)
+		pod := createStoragePod(holder, search)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
-		other := createBinding(ns, true)
-		updateCluster(holder, func(c *v1.CamundaCluster) { c.Spec.StorageRef = other.Name })
+		other := createSearchConfig(ns, true)
+		updateCluster(holder, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: other.Name} })
 		expectHolds(holder)
 		expectClaimedBy(other, holder)
 		expectParked(parked, holder)
-		expectClaimedBy(binding, holder)
+		expectClaimedBy(search, holder)
 
 		Expect(k8sClient.Delete(ctx, pod)).To(Succeed())
 		expectHolds(parked)
-		expectClaimedBy(binding, parked)
+		expectClaimedBy(search, parked)
 	})
 
 	// A holder that names another contract releases this one, so the parked
 	// cluster takes the claim over and both clusters run.
-	It("resumes the parked cluster when the holder repoints its storageRef", func() {
+	It("resumes the parked cluster when the holder repoints its storage", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
+		expectClaimedBy(search, holder)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
-		other := createBinding(ns, true)
-		updateCluster(holder, func(c *v1.CamundaCluster) { c.Spec.StorageRef = other.Name })
+		other := createSearchConfig(ns, true)
+		updateCluster(holder, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: other.Name} })
 
 		expectHolds(parked)
-		expectClaimedBy(binding, parked)
+		expectClaimedBy(search, parked)
 		expectHolds(holder)
 		expectClaimedBy(other, holder)
 	})
@@ -1101,20 +1103,20 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// lower image.
 	It("parks a repointed cluster whose version is also refused, and refuses it again once released", func() {
 		ns := newNamespace()
-		own := createBinding(ns, true)
+		own := createSearchConfig(ns, true)
 		repointed := newNamedCluster("cc-a-", ns, createPlatformConfig(), own)
 		createCluster(repointed)
 		expectClaimedBy(own, repointed)
 		Expect(zeebeContainer(repointed).Image).To(HaveSuffix(":" + runningVersion))
 
-		held := createBinding(ns, true)
+		held := createSearchConfig(ns, true)
 		holder := newNamedCluster("cc-b-", ns, createPlatformConfig(), held)
 		createCluster(holder)
 		expectClaimedBy(held, holder)
 
 		By("repointing to the held contract and lowering the version in one edit")
 		updateCluster(repointed, func(c *v1.CamundaCluster) {
-			c.Spec.StorageRef = held.Name
+			c.Spec.Storage = &v1.ClusterStorage{Search: held.Name}
 			c.Spec.Version = lowerVersion
 		})
 		expectParked(repointed, holder)
@@ -1147,21 +1149,21 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// that backend. Ready reports the dangling reference.
 	It("keeps a running cluster on its workloads when its contract goes away", func() {
 		ns := newNamespace()
-		first := newNamedCluster("cc-a-", ns, createPlatformConfig(), createBinding(ns, true))
+		first := newNamedCluster("cc-a-", ns, createPlatformConfig(), createSearchConfig(ns, true))
 		createCluster(first)
-		binding := createBinding(ns, true)
-		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		second := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(second)
 		expectHolds(first)
 		expectHolds(second)
 
 		By("deleting the contract of the second cluster")
-		Expect(k8sClient.Delete(ctx, binding)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, search)).To(Succeed())
 		expectReady(
 			second,
 			metav1.ConditionFalse,
 			Equal(v1.ReasonInvalidReference),
-			ContainSubstring(binding.Name),
+			ContainSubstring(search.Name),
 		)
 		zeebeKey := client.ObjectKey{Namespace: ns, Name: second.Name + "-zeebe"}
 		Consistently(func(g Gomega) {
@@ -1177,19 +1179,19 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 		expectHolds(first)
 		// The claim outlives the contract that named the backend. The brokers
 		// of the second cluster still write it, so it stays theirs.
-		expectClaimedBy(binding, second)
+		expectClaimedBy(search, second)
 
 		By("parking a third cluster that names the same backend")
 		third := newNamedCluster(
-			"cc-c-", ns, createPlatformConfig(), createBindingAt(ns, binding.Spec.Elasticsearch.Endpoint),
+			"cc-c-", ns, createPlatformConfig(), createSearchConfigAt(ns, search.Spec.Endpoint),
 		)
 		createCluster(third)
 		expectParked(third, second)
 
 		By("recreating the contract")
-		recreated := &v1.SecondaryStorageConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: binding.Name, Namespace: ns},
-			Spec:       *binding.Spec.DeepCopy(),
+		recreated := &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: search.Name, Namespace: ns},
+			Spec:       *search.Spec.DeepCopy(),
 		}
 		Expect(k8sClient.Create(ctx, recreated)).To(Succeed())
 		expectHolds(second)
@@ -1202,37 +1204,37 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	It("releases the claim and goes when a cluster whose contract is gone is deleted", func() {
 		ns := newNamespace()
 		address := "https://handover.es:9200"
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), createBindingAt(ns, address))
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), createSearchConfigAt(ns, address))
 		createCluster(holder)
 		expectHolds(holder)
-		holderPod := createStoragePod(holder, createBindingAt(ns, address))
+		holderPod := createStoragePod(holder, createSearchConfigAt(ns, address))
 
-		binding := createBindingAt(ns, address)
-		next := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		search := createSearchConfigAt(ns, address)
+		next := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(next)
 		expectParked(next, holder)
 
 		By("deleting the holder and its pod")
 		Expect(k8sClient.Delete(ctx, holder)).To(Succeed())
-		expectWaitingForHandover(next, binding, holderPod)
+		expectWaitingForHandover(next, search, holderPod)
 		Expect(k8sClient.Delete(ctx, holderPod)).To(Succeed())
 		expectHolds(next)
-		createStoragePod(next, binding)
+		createStoragePod(next, search)
 
 		By("deleting the contract of the cluster that took the backend over")
-		Expect(k8sClient.Delete(ctx, binding)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, search)).To(Succeed())
 		expectReady(
 			next,
 			metav1.ConditionFalse,
 			Equal(v1.ReasonInvalidReference),
-			ContainSubstring(binding.Name),
+			ContainSubstring(search.Name),
 		)
 
 		By("deleting that cluster")
 		Expect(k8sClient.Delete(ctx, next)).To(Succeed())
 		claim := client.ObjectKey{
 			Namespace: testClaimNamespace,
-			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(binding)),
+			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(search)),
 		}
 		Eventually(func(g Gomega) {
 			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, claim, &coordinationv1.Lease{}))).To(BeTrue())
@@ -1246,19 +1248,19 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// own workloads still write the backend it left.
 	It("scales a running cluster to zero while it waits for a handover", func() {
 		ns := newNamespace()
-		own := createBinding(ns, true)
+		own := createSearchConfig(ns, true)
 		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), own)
 		createCluster(cluster)
 		expectHolds(cluster)
 
-		target := createBinding(ns, true)
+		target := createSearchConfig(ns, true)
 		ghost := &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "ghost", UID: "ghost-uid"},
 		}
 		createStorageLeaseFor(storageKeyOf(target), ghost)
 		pod := createStoragePod(ghost, target)
 
-		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.StorageRef = target.Name })
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: target.Name} })
 		expectWaitingForHandover(cluster, target, pod)
 
 		Expect(k8sClient.Delete(ctx, pod)).To(Succeed())
@@ -1271,18 +1273,18 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// still write the backend it left.
 	It("scales a running cluster to zero under the pods on an unclaimed backend", func() {
 		ns := newNamespace()
-		own := createBinding(ns, true)
+		own := createSearchConfig(ns, true)
 		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), own)
 		createCluster(cluster)
 		expectHolds(cluster)
 
-		target := createBinding(ns, true)
+		target := createSearchConfig(ns, true)
 		ghost := &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "ghost", UID: "ghost-uid"},
 		}
 		pod := createStoragePod(ghost, target)
 
-		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.StorageRef = target.Name })
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: target.Name} })
 		expectWaitingForHandover(cluster, target, pod)
 		var lease coordinationv1.Lease
 		name := client.ObjectKey{
@@ -1302,13 +1304,13 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// next cluster on that backend parks on a claim nothing writes.
 	It("releases the old backend when the holder repoints and the new one resolves", func() {
 		ns := newNamespace()
-		old := createBinding(ns, true)
+		old := createSearchConfig(ns, true)
 		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), old)
 		createCluster(holder)
 		expectClaimedBy(old, holder)
 
-		other := createBinding(ns, true)
-		updateCluster(holder, func(c *v1.CamundaCluster) { c.Spec.StorageRef = other.Name })
+		other := createSearchConfig(ns, true)
+		updateCluster(holder, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: other.Name} })
 		expectClaimedBy(other, holder)
 		Eventually(func(g Gomega) {
 			var lease coordinationv1.Lease
@@ -1325,8 +1327,8 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// and the two never block each other for good.
 	It("lets two clusters swap their backends in one step", func() {
 		ns := newNamespace()
-		first := createBinding(ns, true)
-		second := createBinding(ns, true)
+		first := createSearchConfig(ns, true)
+		second := createSearchConfig(ns, true)
 		a := newNamedCluster("cc-a-", ns, createPlatformConfig(), first)
 		createCluster(a)
 		b := newNamedCluster("cc-b-", ns, createPlatformConfig(), second)
@@ -1334,8 +1336,8 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 		expectClaimedBy(first, a)
 		expectClaimedBy(second, b)
 
-		updateCluster(a, func(c *v1.CamundaCluster) { c.Spec.StorageRef = second.Name })
-		updateCluster(b, func(c *v1.CamundaCluster) { c.Spec.StorageRef = first.Name })
+		updateCluster(a, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: second.Name} })
+		updateCluster(b, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: first.Name} })
 
 		expectClaimedBy(second, a)
 		expectClaimedBy(first, b)
@@ -1348,36 +1350,36 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// of the next cluster for good.
 	It("ignores a pod of a previous holder that ended", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
+		search := createSearchConfig(ns, true)
 		ghost := &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "ghost", UID: "ghost-uid"},
 		}
-		createStorageLeaseFor(storageKeyOf(binding), ghost)
-		pod := createStoragePod(ghost, binding)
+		createStorageLeaseFor(storageKeyOf(search), ghost)
+		pod := createStoragePod(ghost, search)
 
 		By("failing the pod the way an eviction does")
 		pod.Status.Phase = corev1.PodFailed
 		Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
 
-		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(cluster)
 
 		expectHolds(cluster)
-		expectClaimedBy(binding, cluster)
+		expectClaimedBy(search, cluster)
 	})
 
 	// The render at zero deletes the real pods, so a hand-made pod stands in
 	// for one that drains slowly.
 	It("keeps the claim of the old backend while its own pods still write it", func() {
 		ns := newNamespace()
-		old := createBinding(ns, true)
+		old := createSearchConfig(ns, true)
 		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), old)
 		createCluster(cluster)
 		expectClaimedBy(old, cluster)
 		pod := createStoragePod(cluster, old)
 
-		other := createBinding(ns, true)
-		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.StorageRef = other.Name })
+		other := createSearchConfig(ns, true)
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Storage = &v1.ClusterStorage{Search: other.Name} })
 		expectClaimedBy(other, cluster)
 
 		oldClaim := client.ObjectKey{
@@ -1400,27 +1402,27 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// the holder writes its claim again and the parked cluster keeps waiting.
 	It("gives a hand-deleted claim back to the cluster whose pods write the backend", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
 		expectHolds(holder)
-		expectClaimedBy(binding, holder)
-		createStoragePod(holder, binding)
+		expectClaimedBy(search, holder)
+		createStoragePod(holder, search)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
 		By("deleting the claim of the backend by hand")
 		claim := client.ObjectKey{
 			Namespace: testClaimNamespace,
-			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(binding)),
+			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(search)),
 		}
 		var lease coordinationv1.Lease
 		Expect(k8sClient.Get(ctx, claim, &lease)).To(Succeed())
 		Expect(k8sClient.Delete(ctx, &lease)).To(Succeed())
 
-		expectClaimedBy(binding, holder)
+		expectClaimedBy(search, holder)
 		expectHolds(holder)
 		expectParked(parked, holder)
 	})
@@ -1431,14 +1433,14 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// forever.
 	It("keeps the backend of a suspended cluster whose platform config goes away", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
+		search := createSearchConfig(ns, true)
 		cfg := createPlatformConfig()
-		holder := newNamedCluster("cc-a-", ns, cfg, binding)
+		holder := newNamedCluster("cc-a-", ns, cfg, search)
 		holder.Spec.Suspend = true
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
+		expectClaimedBy(search, holder)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
@@ -1448,7 +1450,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 
 		claim := client.ObjectKey{
 			Namespace: testClaimNamespace,
-			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(binding)),
+			Name:      components.StorageClaimSchema().LeaseName(storageKeyOf(search)),
 		}
 		Consistently(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, claim, &coordinationv1.Lease{})).To(Succeed())
@@ -1460,17 +1462,17 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// ran, must not park every later cluster forever.
 	It("takes over a claim whose holder does not exist", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
+		search := createSearchConfig(ns, true)
 		ghost := &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "ghost", UID: "ghost-uid"},
 		}
-		createStorageLeaseFor(storageKeyOf(binding), ghost)
+		createStorageLeaseFor(storageKeyOf(search), ghost)
 
-		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		cluster := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(cluster)
 
 		expectHolds(cluster)
-		expectClaimedBy(binding, cluster)
+		expectClaimedBy(search, cluster)
 	})
 
 	// A holder deleted mid-restore gives the backend back, and the next cluster
@@ -1480,13 +1482,13 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	for _, kind := range []string{"LogicalRestoreElasticsearch", "LogicalRestoreRDBMS"} {
 		It("waits for a live "+kind+" writer for a deleted holder before it resumes", func() {
 			ns := newNamespace()
-			binding := createBinding(ns, true)
-			holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+			search := createSearchConfig(ns, true)
+			holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 			createCluster(holder)
-			expectClaimedBy(binding, holder)
-			writer := registerWriter(kind, holder, storageKeyOf(binding), "")
+			expectClaimedBy(search, holder)
+			writer := registerWriter(kind, holder, storageKeyOf(search), "")
 
-			parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+			parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 			createCluster(parked)
 			expectParked(parked, holder)
 
@@ -1496,15 +1498,15 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 				parked,
 				metav1.ConditionFalse,
 				Equal(v1.ReasonWaitingForHandover),
-				And(ContainSubstring(storageKeyOf(binding)), ContainSubstring(writer.String())),
+				And(ContainSubstring(storageKeyOf(search)), ContainSubstring(writer.String())),
 			)
 			expectRendersNothing(parked)
 
 			Expect(
-				storagewriter.Release(ctx, k8sClient, testClaimNamespace, storageKeyOf(binding), writer),
+				storagewriter.Release(ctx, k8sClient, testClaimNamespace, storageKeyOf(search), writer),
 			).To(Succeed())
 			expectHolds(parked)
-			expectClaimedBy(binding, parked)
+			expectClaimedBy(search, parked)
 		})
 	}
 
@@ -1514,14 +1516,14 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// next cluster must wait whether or not the writer followed the move yet.
 	It("waits for a writer of the contract after the database of a deleted holder moves", func() {
 		ns := newNamespace()
-		binding, server := createDatabaseBinding(ns)
+		database, server := createDatabaseContract(ns)
 		old := databaseKeyOf(server)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), database)
 		createCluster(holder)
 		expectDatabaseClaimedBy(old, holder)
 		writer := registerWriter("PointInTimeRestore", holder, old, databaseContractOf(server))
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), database)
 		createCluster(parked)
 		expectParked(parked, holder)
 
@@ -1559,15 +1561,15 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// order in which a key match alone lets it start beside the writer.
 	It("waits for a writer of the contract when the next cluster reaches the moved database first", func() {
 		ns := newNamespace()
-		binding, server := createDatabaseBinding(ns)
+		database, server := createDatabaseContract(ns)
 		old := databaseKeyOf(server)
 		cfg := createPlatformConfig()
-		holder := newNamedCluster("cc-a-", ns, cfg, binding)
+		holder := newNamedCluster("cc-a-", ns, cfg, database)
 		createCluster(holder)
 		expectDatabaseClaimedBy(old, holder)
 		writer := registerWriter("PointInTimeRestore", holder, old, databaseContractOf(server))
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), database)
 		createCluster(parked)
 		expectParked(parked, holder)
 
@@ -1593,14 +1595,14 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// one-second duration, which no reader measures.
 	It("waits for a leftover writer Lease until it is deleted by hand", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
-		writer := registerWriter("LogicalRestoreRDBMS", holder, storageKeyOf(binding), "")
-		ageWriter(storageKeyOf(binding), writer)
+		expectClaimedBy(search, holder)
+		writer := registerWriter("LogicalRestoreRDBMS", holder, storageKeyOf(search), "")
+		ageWriter(storageKeyOf(search), writer)
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
@@ -1632,7 +1634,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 			},
 		)).To(Succeed())
 		expectHolds(parked)
-		expectClaimedBy(binding, parked)
+		expectClaimedBy(search, parked)
 	})
 
 })
@@ -1693,10 +1695,10 @@ func expectRendersNothing(cluster *v1.CamundaCluster) {
 	}, "2s", interval).Should(Succeed())
 }
 
-// createDatabaseBinding creates an rdbms contract in namespace: a
-// DatabaseServerConfig, a DatabaseConfig for the database camunda with its
-// credentials Secret, and the SecondaryStorageConfig that names them.
-func createDatabaseBinding(namespace string) (*v1.SecondaryStorageConfig, *v1.DatabaseServerConfig) {
+// createDatabaseContract creates a database contract in namespace: a
+// DatabaseServerConfig and a DatabaseConfig for the database camunda with its
+// credentials Secret.
+func createDatabaseContract(namespace string) (*v1.DatabaseConfig, *v1.DatabaseServerConfig) {
 	GinkgoHelper()
 	server := newDatabaseServerConfig(namespace)
 	Expect(k8sClient.Create(ctx, server)).To(Succeed())
@@ -1707,24 +1709,15 @@ func createDatabaseBinding(namespace string) (*v1.SecondaryStorageConfig, *v1.Da
 	createSecret(namespace, dbConfig.Spec.CredentialsSecretRef.Name, map[string]string{
 		"username": "camunda", "password": "db-password",
 	})
-	binding := &v1.SecondaryStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "rdbms-" + utilrand.String(8), Namespace: namespace},
-		Spec: v1.SecondaryStorageConfigSpec{
-			Type:  v1.SecondaryStorageTypeRDBMS,
-			RDBMS: &v1.RDBMSStorage{DatabaseConfigRef: dbConfig.Name},
-		},
-	}
-	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
-
-	return binding, server
+	return dbConfig, server
 }
 
 // databaseKeyOf returns the claim key of the database camunda at the address
 // that server names.
 func databaseKeyOf(server *v1.DatabaseServerConfig) string {
 	GinkgoHelper()
-	key, err := components.StorageClaimKey(databaseOf(server))
-	Expect(err).NotTo(HaveOccurred())
+	key, unaddressed := (databaseOf(server)).ClaimKey()
+	Expect(unaddressed).To(BeNil())
 
 	return key
 }
@@ -1732,18 +1725,22 @@ func databaseKeyOf(server *v1.DatabaseServerConfig) string {
 // databaseContractOf returns the contract of the database camunda behind
 // server.
 func databaseContractOf(server *v1.DatabaseServerConfig) string {
-	return components.StorageContract(databaseOf(server))
+	return (databaseOf(server)).Contract()
 }
 
 func databaseOf(server *v1.DatabaseServerConfig) components.Storage {
 	return components.Storage{
-		Type:      v1.SecondaryStorageTypeRDBMS,
-		Namespace: server.Namespace,
-		RDBMS: &components.RDBMSStorage{
-			Server:   client.ObjectKeyFromObject(server),
-			Host:     server.Spec.Host,
-			Port:     server.Spec.Port,
-			Database: "camunda",
+		Storage: clusterstorage.Storage{
+			Ref: clusterstorage.Ref{
+				Kind: clusterstorage.KindDatabase,
+				Key:  types.NamespacedName{Namespace: server.Namespace},
+			},
+			Database: &clusterstorage.Database{
+				Server:       client.ObjectKeyFromObject(server),
+				Host:         server.Spec.Host,
+				Port:         server.Spec.Port,
+				DatabaseName: "camunda",
+			},
 		},
 	}
 }
@@ -1792,26 +1789,25 @@ func expectWaitingForWriter(cluster *v1.CamundaCluster, backend string, writer s
 
 var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func() {
 	// A restore into Elasticsearch holds it through a writer that names the
-	// SecondaryStorageConfig. A move of the endpoint does not move that
-	// writer, so the next cluster on the contract must wait at the new
-	// endpoint too.
+	// SearchConfig. A move of the endpoint does not move that writer, so the
+	// next cluster on the contract must wait at the new endpoint too.
 	It("waits for a writer of the contract after the endpoint of a deleted holder moves", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		old := storageKeyOf(binding)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		old := storageKeyOf(search)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
-		writer := registerWriter("LogicalRestoreElasticsearch", holder, old, elasticsearchContractOf(binding))
+		expectClaimedBy(search, holder)
+		writer := registerWriter("LogicalRestoreElasticsearch", holder, old, elasticsearchContractOf(search))
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
 		deleteHolder(holder)
 		expectWaitingForWriter(parked, old, writer)
 
-		moved := moveEndpoint(binding, "https://moved-es."+ns+".svc:9200")
+		moved := moveEndpoint(search, "https://moved-es."+ns+".svc:9200")
 		expectWaitingForWriter(parked, moved, writer)
 		expectUnclaimed(moved, "a cluster that waits for a writer takes no claim")
 
@@ -1825,22 +1821,22 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 	// order in which a key match alone lets it start beside the writer.
 	It("waits for a writer of the contract when the next cluster reaches the moved endpoint first", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		old := storageKeyOf(binding)
+		search := createSearchConfig(ns, true)
+		old := storageKeyOf(search)
 		cfg := createPlatformConfig()
-		holder := newNamedCluster("cc-a-", ns, cfg, binding)
+		holder := newNamedCluster("cc-a-", ns, cfg, search)
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
-		writer := registerWriter("LogicalRestoreElasticsearch", holder, old, elasticsearchContractOf(binding))
+		expectClaimedBy(search, holder)
+		writer := registerWriter("LogicalRestoreElasticsearch", holder, old, elasticsearchContractOf(search))
 
-		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), binding)
+		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
 		expectParked(parked, holder)
 
 		Expect(k8sClient.Delete(ctx, cfg)).To(Succeed())
 		expectReady(holder, metav1.ConditionFalse, Equal(v1.ReasonInvalidReference), ContainSubstring(cfg.Name))
 
-		moved := moveEndpoint(binding, "https://moved-es."+ns+".svc:9200")
+		moved := moveEndpoint(search, "https://moved-es."+ns+".svc:9200")
 		expectWaitingForWriter(parked, moved, writer)
 		expectUnclaimed(moved, "a cluster that waits for a writer takes no claim")
 
@@ -1853,13 +1849,13 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 	// cluster on another contract at another endpoint.
 	It("lets a cluster run beside a writer of another contract", func() {
 		ns := newNamespace()
-		binding := createBinding(ns, true)
-		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), binding)
+		search := createSearchConfig(ns, true)
+		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
-		expectClaimedBy(binding, holder)
-		registerWriter("LogicalRestoreElasticsearch", holder, storageKeyOf(binding), elasticsearchContractOf(binding))
+		expectClaimedBy(search, holder)
+		registerWriter("LogicalRestoreElasticsearch", holder, storageKeyOf(search), elasticsearchContractOf(search))
 
-		other := createBinding(ns, true)
+		other := createSearchConfig(ns, true)
 		free := newNamedCluster("cc-b-", ns, createPlatformConfig(), other)
 		createCluster(free)
 		expectHolds(free)
@@ -1868,27 +1864,26 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 })
 
 // elasticsearchContractOf returns the contract of the Elasticsearch that
-// binding names.
-func elasticsearchContractOf(binding *v1.SecondaryStorageConfig) string {
-	return components.StorageContract(components.Storage{
-		Type:      binding.Spec.Type,
-		Namespace: binding.Namespace,
-		Name:      binding.Name,
-	})
+// search names.
+func elasticsearchContractOf(search *v1.SearchConfig) string {
+	return (clusterstorage.Storage{Ref: clusterstorage.Ref{
+		Kind: clusterstorage.KindSearch,
+		Key:  client.ObjectKeyFromObject(search),
+	}}).Contract()
 }
 
-// moveEndpoint points binding at endpoint and returns the claim key there.
-func moveEndpoint(binding *v1.SecondaryStorageConfig, endpoint string) string {
+// moveEndpoint points search at endpoint and returns the claim key there.
+func moveEndpoint(search *v1.SearchConfig, endpoint string) string {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		var latest v1.SecondaryStorageConfig
-		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(binding), &latest)).To(Succeed())
-		latest.Spec.Elasticsearch.Endpoint = endpoint
+		var latest v1.SearchConfig
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+		latest.Spec.Endpoint = endpoint
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
-	binding.Spec.Elasticsearch.Endpoint = endpoint
+	search.Spec.Endpoint = endpoint
 
-	return storageKeyOf(binding)
+	return storageKeyOf(search)
 }
 
 // expectUnclaimed checks that no cluster takes the storage claim of backend.

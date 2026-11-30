@@ -19,6 +19,7 @@ package pluginstartup
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -82,6 +83,37 @@ func TestRegistrationsServeCoreSectionsAndListTheirOutputs(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A registration must write each output of its section, so each registration
+// of secondary-storage declares the one output of that section.
+func TestRegistrationsDeclareTheSectionOutputs(t *testing.T) {
+	var sectionOutputs []string
+	for _, s := range Sections() {
+		if s.Name == SectionSecondaryStorage {
+			sectionOutputs = outputKeys(s.Spec.Outputs)
+		}
+	}
+	require.Equal(t, []string{OutputStorage}, sectionOutputs)
+
+	var registrations []string
+	for _, r := range Registrations("0.3.0", testServiceAccount) {
+		if !slices.Contains(r.Spec.Sections, SectionSecondaryStorage) {
+			continue
+		}
+		registrations = append(registrations, r.Name)
+		assert.Equal(t, sectionOutputs, outputKeys(r.Spec.Outputs), r.Name)
+	}
+	assert.ElementsMatch(
+		t,
+		[]string{
+			RegistrationElasticsearch,
+			RegistrationDatabaseServer,
+			RegistrationExistingSearch,
+			RegistrationExistingDatabase,
+		},
+		registrations,
+	)
 }
 
 func TestInputsNameAnOutputOfACoreSection(t *testing.T) {

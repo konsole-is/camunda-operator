@@ -82,7 +82,7 @@ A connection contract tells a cluster where its storage or its identity provider
 | Tab | Kind | What the contract holds |
 | --- | --- | --- |
 | **Object storage** | [ObjectStorageConfig](../crds/objectstorageconfig.md) | A bucket for backups, documents, Elasticsearch snapshots, or the archive of a PostgreSQL server. |
-| **Secondary storage** | [SecondaryStorageConfig](../crds/secondarystorageconfig.md) | The Elasticsearch or the relational database that a cluster writes its data to. |
+| **Search engines** | [SearchConfig](../crds/searchconfig.md) | The Elasticsearch that a cluster writes its secondary storage to. A cluster on PostgreSQL names a contract of the **Databases** tab instead. |
 | **Database servers** | [DatabaseServerConfig](../crds/databaseserverconfig.md) | A PostgreSQL server and its admin credentials. |
 | **Databases** | [DatabaseConfig](../crds/databaseconfig.md) | One database on a database server, with its credentials. |
 | **Management Identity** | [ManagementAuthConfig](../crds/managementauthconfig.md) | How Optimize signs in to the Management Identity of a management plane. |

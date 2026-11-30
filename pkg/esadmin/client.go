@@ -19,7 +19,7 @@ limitations under the License.
 // index resolution and deletion, index recovery, secure-settings reload, and
 // node filesystem statistics. It is pure HTTP with no Kubernetes types; the
 // caller resolves the endpoint, the CA, and the credentials from the
-// SecondaryStorageConfig contract and passes them in.
+// SearchConfig contract and passes them in.
 //
 // Snapshot deletion always names one exact snapshot. There is no
 // delete-by-prefix on purpose: a backup finalizer must only ever remove its

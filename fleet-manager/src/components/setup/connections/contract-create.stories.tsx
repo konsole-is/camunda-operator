@@ -61,9 +61,9 @@ export const ObjectStorage: Story = {
   },
 };
 
-export const SecondaryStorage: Story = {
-  name: "Secondary storage",
-  args: { tab: "secondary-storage" },
+export const SearchEngine: Story = {
+  name: "Search engine",
+  args: { tab: "search" },
   play: inTeamA,
 };
 

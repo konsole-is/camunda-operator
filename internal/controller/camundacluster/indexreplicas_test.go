@@ -24,6 +24,7 @@ import (
 	"k8s.io/client-go/tools/events"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 )
 
@@ -39,8 +40,10 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 		{
 			name: "a count the nodes cannot place records a warning",
 			storage: components.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{NodeCount: new(int32(1))},
+				Storage: clusterstorage.Storage{
+					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
+				},
 			},
 			requested: new(int32(1)),
 			want: []string{
@@ -51,8 +54,10 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 		{
 			name: "the largest count names its node count without overflow",
 			storage: components.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{NodeCount: new(int32(1))},
+				Storage: clusterstorage.Storage{
+					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
+				},
 			},
 			requested: new(int32(math.MaxInt32)),
 			want: []string{
@@ -63,29 +68,39 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 		{
 			name: "the default count always fits the nodes",
 			storage: components.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{NodeCount: new(int32(1))},
+				Storage: clusterstorage.Storage{
+					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
+				},
 			},
 		},
 		{
 			name: "a count that fits the nodes records nothing",
 			storage: components.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{NodeCount: new(int32(3))},
+				Storage: clusterstorage.Storage{
+					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Search: &v1.SearchConfigSpec{NodeCount: new(int32(3))},
+				},
 			},
 			requested: new(int32(2)),
 		},
 		{
 			name: "a contract without a node count records nothing",
 			storage: components.Storage{
-				Type:          v1.SecondaryStorageTypeElasticsearch,
-				Elasticsearch: &v1.ElasticsearchStorage{},
+				Storage: clusterstorage.Storage{
+					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Search: &v1.SearchConfigSpec{},
+				},
 			},
 			requested: new(int32(5)),
 		},
 		{
-			name:      "a relational storage records nothing",
-			storage:   components.Storage{Type: v1.SecondaryStorageTypeRDBMS},
+			name: "a relational storage records nothing",
+			storage: components.Storage{
+				Storage: clusterstorage.Storage{
+					Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase},
+				},
+			},
 			requested: new(int32(5)),
 		},
 	}

@@ -28,8 +28,8 @@ import (
 const eventReasonIndexReplicasExceedNodes = "IndexReplicasExceedNodes"
 
 func (r *CamundaClusterReconciler) recordUnplaceableReplicas(cluster *v1.CamundaCluster, in components.Input) {
-	es := in.Storage.Elasticsearch
-	if in.Storage.Type != v1.SecondaryStorageTypeElasticsearch || es == nil {
+	es := in.Storage.SearchSpec()
+	if es == nil {
 		return
 	}
 

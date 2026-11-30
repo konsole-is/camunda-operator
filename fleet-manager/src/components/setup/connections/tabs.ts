@@ -6,7 +6,7 @@ import type { ConnectionSources } from "./sources";
 /** ConnectionTab is the URL value of one tab of the Connections page. */
 export type ConnectionTab =
   | "object-storage"
-  | "secondary-storage"
+  | "search"
   | "database-servers"
   | "databases"
   | "management-identity";
@@ -22,11 +22,7 @@ export const CONNECTION_TABS: readonly {
     label: "Object storage",
     kind: "ObjectStorageConfig",
   },
-  {
-    value: "secondary-storage",
-    label: "Secondary storage",
-    kind: "SecondaryStorageConfig",
-  },
+  { value: "search", label: "Search engines", kind: "SearchConfig" },
   {
     value: "database-servers",
     label: "Database servers",
@@ -98,8 +94,8 @@ export function contractsOf(
   switch (kind) {
     case "ObjectStorageConfig":
       return sources.objectStorageConfigs;
-    case "SecondaryStorageConfig":
-      return sources.secondaryStorageConfigs;
+    case "SearchConfig":
+      return sources.searchConfigs;
     case "DatabaseServerConfig":
       return sources.databaseServerConfigs;
     case "DatabaseConfig":

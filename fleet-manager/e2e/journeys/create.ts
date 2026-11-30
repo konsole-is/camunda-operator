@@ -5,7 +5,7 @@ import { CLAIM_LABEL } from "../../src/lib/labels";
 /** HARNESS_NAMESPACE is the namespace of the harness claim and of the claims that the create journeys make. */
 export const HARNESS_NAMESPACE = "fleet-smoke";
 
-/** HARNESS_STORAGE is the SecondaryStorageConfig of the harness claim. */
+/** HARNESS_STORAGE is the SearchConfig of the harness claim. */
 export const HARNESS_STORAGE = "fleet-harness-storage";
 
 /**
@@ -16,7 +16,7 @@ export const HARNESS_STORAGE = "fleet-harness-storage";
  */
 export const HARNESS_REFUSAL = {
   reason: "InvalidReference",
-  message: `SecondaryStorageConfig "${HARNESS_NAMESPACE}/${HARNESS_STORAGE}" has no elasticsearch.snapshotRepository`,
+  message: `SearchConfig "${HARNESS_NAMESPACE}/${HARNESS_STORAGE}" has no spec.snapshotRepository`,
 };
 
 /** kubectl runs kubectl with args and returns its output. It throws when kubectl fails. */
@@ -53,7 +53,7 @@ export const createdSpec = {
     { section: "backup-storage", registration: "fleet-harness" },
     {
       section: "secondary-storage",
-      registration: "existing-secondary-storage",
+      registration: "existing-search",
       parameters: { name: HARNESS_STORAGE },
     },
   ],
@@ -78,7 +78,7 @@ export function bySection<T extends { plugins?: { section: string }[] }>(
  * fillCreateForm opens the cluster create flow and fills steps 1 to 4 with
  * the options of the harness claim: the environment Fleet harness, the
  * claim name, the existing namespace fleet-smoke, the preset fleet-harness,
- * Echo for Access and Backup storage, and Existing secondary storage with
+ * Echo for Access and Backup storage, and Existing search engine with
  * HARNESS_STORAGE. Steps 3 and 4 keep their defaults. It returns on the
  * Review step.
  */
@@ -105,9 +105,7 @@ export async function fillCreateForm(page: Page, name: string): Promise<void> {
       .check();
   }
   const storage = page.getByRole("group", { name: /^Secondary storage/ });
-  await storage
-    .getByRole("radio", { name: /^Existing secondary storage/ })
-    .check();
+  await storage.getByRole("radio", { name: /^Existing search engine/ }).check();
   await storage
     .getByRole("combobox", { name: "Name" })
     .selectOption({ label: HARNESS_STORAGE });

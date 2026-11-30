@@ -27,7 +27,6 @@ import {
   deletionChoice,
   lockedSummary,
   offeredSection,
-  resolve,
   slotOf,
   withMissingInputs,
 } from "@/lib/policy";
@@ -229,9 +228,7 @@ const OPTIMIZE_URL_OUTPUT = SLOT_FIELDS.find(
 /**
  * storageSummary returns the summary of the step 2 picks of draft, section
  * after section in the order of storageViews, with the default of a section
- * that the step has not reported yet. The type of a selection that names a
- * SecondaryStorageConfig is the type of that object in the namespace of
- * draft.
+ * that the step has not reported yet.
  */
 export function storageSummary(
   draft: ClusterDraft,
@@ -261,12 +258,7 @@ export function storageSummary(
       if (!registration) continue;
       if (slot === "backupStorage") summary.backupStorage = selection;
       if (slot === "secondaryStorage") {
-        summary.secondaryStorageType = storageType(
-          registration,
-          selection,
-          draft,
-          data,
-        );
+        summary.secondaryStorageType = storageType(registration);
       }
       if (slot === "externalAccess") {
         summary.optimizeUrl = (registration.spec.outputs ?? []).some(
@@ -333,29 +325,8 @@ function pickValue(
 
 function storageType(
   registration: PluginRegistration,
-  selection: PluginSelection,
-  draft: ClusterDraft,
-  data: StorageData,
 ): StorageSummary["secondaryStorageType"] {
-  const entry = builtinEntry(registration);
-  if (!entry) return undefined;
-  if (entry.storageType) return entry.storageType;
-  const parameter = Object.entries(entry.lists).find(
-    ([, kind]) => kind === "SecondaryStorageConfig",
-  )?.[0];
-  if (!parameter) return undefined;
-  const result = resolve({
-    environment: data.environment,
-    registrations: [registration],
-    selections: [selection],
-  });
-  if (!("value" in result)) return undefined;
-  const name = result.value.requests?.[0]?.parameters?.[parameter];
-  return data.objects.SecondaryStorageConfig?.find(
-    (c) =>
-      c.metadata?.namespace === draft.namespace?.name &&
-      c.metadata?.name === name,
-  )?.spec.type;
+  return builtinEntry(registration)?.storageType;
 }
 
 function isEmptyMap(value: unknown): boolean {

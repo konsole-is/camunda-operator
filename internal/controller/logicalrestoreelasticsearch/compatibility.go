@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 )
@@ -33,9 +34,10 @@ import (
 // the live broker StatefulSet and the storage contract of the target, because
 // the management binding of a suspended cluster is unset.
 type compatibility struct {
-	// TargetStorageType is the type of the storage contract of the target. An
-	// Elasticsearch backup restores into Elasticsearch alone.
-	TargetStorageType v1.SecondaryStorageType
+	// WrongStorage is what clusterstorage.Require reports when the target is
+	// not on a search engine, and nil when it is. An Elasticsearch backup
+	// restores into a search engine alone.
+	WrongStorage *clusterstorage.Failure
 	// BackupCluster is the cluster that the backup was taken from.
 	BackupCluster string
 	// TargetCluster is the cluster that the restore writes into.
@@ -74,15 +76,15 @@ func (r *Reconciler) validate(
 	}
 
 	if failure := check(compatibility{
-		TargetStorageType: resolved.storage.Spec.Type,
-		BackupCluster:     resolved.backup.Cluster,
-		TargetCluster:     resolved.cluster.Name,
-		BackupPartitions:  resolved.backup.Partitions,
-		TargetPartitions:  resolved.target.Partitions,
-		BackupBucket:      resolved.backup.Bucket,
-		TargetBucket:      resolved.cluster.Spec.BackupStorageRef,
-		BackupVersion:     resolved.backup.Version,
-		TargetVersion:     resolved.target.Version,
+		WrongStorage:     clusterstorage.Require(resolved.cluster, clusterstorage.KindSearch, consumer),
+		BackupCluster:    resolved.backup.Cluster,
+		TargetCluster:    resolved.cluster.Name,
+		BackupPartitions: resolved.backup.Partitions,
+		TargetPartitions: resolved.target.Partitions,
+		BackupBucket:     resolved.backup.Bucket,
+		TargetBucket:     resolved.cluster.Spec.BackupStorageRef,
+		BackupVersion:    resolved.backup.Version,
+		TargetVersion:    resolved.target.Version,
 	}); failure != nil {
 		r.fail(lres, failure.Reason, fmt.Sprintf(
 			"the target cannot hold backup %s/%s: %s",
@@ -103,11 +105,8 @@ func (r *Reconciler) validate(
 // nil when it can. Every answer carries v1.ReasonIncompatibleTarget: the
 // restore fails on it, because no change to the restore resource resolves it.
 func check(in compatibility) *conditions.PreCheckFailure {
-	if in.TargetStorageType != v1.SecondaryStorageTypeElasticsearch {
-		return incompatible(
-			"the backup holds %s data and the target cluster stores its data in %s",
-			v1.SecondaryStorageTypeElasticsearch, in.TargetStorageType,
-		)
+	if in.WrongStorage != nil {
+		return in.WrongStorage.PreCheck(v1.ReasonIncompatibleTarget)
 	}
 
 	// The restore Jobs copy the broker configuration of the target, and that

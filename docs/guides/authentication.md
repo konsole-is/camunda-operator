@@ -210,7 +210,8 @@ metadata:
   namespace: my-cluster-ns
 spec:
   platformConfigRef: my-platform-config
-  storageRef: my-storage-config
+  storage:
+    search: my-storage-config
   externalUrl: "https://camunda.example.com"
   auth:
     admin:
@@ -287,7 +288,7 @@ metadata:
   name: my-cluster
   namespace: my-cluster-ns
 spec:
-  # ... platformConfigRef, storageRef, externalUrl, and the rest of your cluster
+  # ... platformConfigRef, storage, externalUrl, and the rest of your cluster
   auth:
     clientId: "camunda-my-cluster"
     # Optional. Defaults to the clientId.
@@ -387,7 +388,8 @@ The identity provider has one confidential client `camunda`. Its access tokens c
       presetRef: medium
       releaseRef: camunda-8-9-4
       platformConfigRef: production
-      storageRef: orders-storage
+      storage:
+        search: orders-storage
       externalUrl: "https://orders.camunda.example.com"
     ```
 
@@ -404,7 +406,8 @@ The identity provider has one confidential client `camunda`. Its access tokens c
     spec:
       presetRef: medium
       platformConfigRef: production
-      storageRef: payments-storage
+      storage:
+        search: payments-storage
       externalUrl: "https://payments.camunda.example.com"
       auth:
         clientId: "camunda-payments"

@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -33,17 +34,33 @@ import (
 
 func TestExistingHandlersReadTheNamedContract(t *testing.T) {
 	tests := []struct {
-		registration, kind, output, identity string
+		registration, identity string
+		want                   adapter.ContractRef
 	}{
 		{
-			pluginstartup.RegistrationExistingObjectStorage, adapter.KindObjectStorageConfig,
-			pluginstartup.OutputObjectStorageConfig,
+			pluginstartup.RegistrationExistingObjectStorage,
 			"core.camunda.io/v1/ObjectStorageConfig/my-cluster-ns/my-bucket",
+			adapter.ContractRef{
+				Output: pluginstartup.OutputObjectStorageConfig,
+				Kind:   adapter.KindObjectStorageConfig,
+				Name:   "my-bucket",
+			},
 		},
 		{
-			pluginstartup.RegistrationExistingSecondaryStorage, adapter.KindSecondaryStorageConfig,
-			pluginstartup.OutputSecondaryStorageConfig,
-			"core.camunda.io/v1/SecondaryStorageConfig/my-cluster-ns/my-bucket",
+			pluginstartup.RegistrationExistingSearch,
+			"core.camunda.io/v1/SearchConfig/my-cluster-ns/my-bucket",
+			adapter.ContractRef{
+				Output: pluginstartup.OutputStorage, Kind: adapter.KindSearchConfig, Name: "my-bucket",
+				Value: `{"search":"my-bucket"}`,
+			},
+		},
+		{
+			pluginstartup.RegistrationExistingDatabase,
+			"core.camunda.io/v1/DatabaseConfig/my-cluster-ns/my-bucket",
+			adapter.ContractRef{
+				Output: pluginstartup.OutputStorage, Kind: adapter.KindDatabaseConfig, Name: "my-bucket",
+				Value: `{"database":"my-bucket"}`,
+			},
 		},
 	}
 
@@ -58,14 +75,52 @@ func TestExistingHandlersReadTheNamedContract(t *testing.T) {
 			assert.Nil(t, s.Backing, "an existing handler writes nothing")
 			_, ok := s.Outputs.Resource(tt.identity)
 			assert.True(t, ok)
-			assert.Equal(
-				t,
-				[]adapter.ContractRef{{Output: tt.output, Kind: tt.kind, Name: "my-bucket"}},
-				h.Contracts(request),
-			)
+			assert.Equal(t, []adapter.ContractRef{tt.want}, h.Contracts(request))
 		})
 	}
 }
+
+// The storage output names the contract and its kind, so a SearchConfig
+// fills spec.storage.search and a DatabaseConfig fills spec.storage.database.
+func TestExistingStoragePublishesTheHalfOfItsKind(t *testing.T) {
+	tests := []struct {
+		registration string
+		contract     client.Object
+		want         string
+	}{
+		{
+			pluginstartup.RegistrationExistingSearch,
+			&v1.SearchConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: "my-cluster-ns"},
+				Status:     v1.SearchConfigStatus{Conditions: []metav1.Condition{healthy}},
+			},
+			`{"search":"orders"}`,
+		},
+		{
+			pluginstartup.RegistrationExistingDatabase,
+			&v1.DatabaseConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: "my-cluster-ns"},
+				Status:     v1.DatabaseConfigStatus{Conditions: []metav1.Condition{healthy}},
+			},
+			`{"database":"orders"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.registration, func(t *testing.T) {
+			request := requestFor(tt.registration, `{"name":"orders"}`)
+			s, err := handlerFor(tt.registration).Build(request, nil)
+			require.NoError(t, err)
+
+			reconcileOutputs(t, s, request, fakeReader(t, tt.contract))
+
+			assert.Equal(t, metav1.ConditionTrue, s.Outputs.GetCondition(request).Status)
+			assert.Equal(t, map[string]string{pluginstartup.OutputStorage: tt.want}, s.Report().Outputs)
+		})
+	}
+}
+
+var healthy = metav1.Condition{Type: v1.ConditionReady, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy}
 
 func TestDatabaseConfigsReadEachNamedConfig(t *testing.T) {
 	request := requestFor(pluginstartup.RegistrationExistingDatabaseConfigs, `{"webModeler":"wm","keycloak":"kc"}`)
@@ -269,7 +324,8 @@ func TestExistingCleanupWritesNothing(t *testing.T) {
 func TestExistingHasNoBackingObjects(t *testing.T) {
 	for _, name := range []string{
 		pluginstartup.RegistrationExistingObjectStorage,
-		pluginstartup.RegistrationExistingSecondaryStorage,
+		pluginstartup.RegistrationExistingSearch,
+		pluginstartup.RegistrationExistingDatabase,
 		pluginstartup.RegistrationExistingDatabaseConfigs,
 	} {
 		t.Run(name, func(t *testing.T) {
