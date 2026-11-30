@@ -45,7 +45,7 @@ const (
 var _ = Describe("Claims on the built-in storage", func() {
 	It("creates a cluster with spec.storage.search for a claim on elasticsearch", func() {
 		namespace := newClaimNamespace("small")
-		claim := createStorageClaim(namespace, pluginstartup.RegistrationElasticsearch, "small")
+		claim := createStorageClaim(namespace, pluginstartup.RegistrationElasticsearch, `{"preset":"small"}`)
 		name := claim.Name + pluginstartup.BackingSuffixElasticsearch
 
 		eventuallyExists(&v1.ElasticsearchCluster{}, namespace, name)
@@ -58,7 +58,9 @@ var _ = Describe("Claims on the built-in storage", func() {
 	It("creates a cluster with spec.storage.database for a claim on database-server", func() {
 		preset := createDatabaseServerPreset(nil)
 		namespace := newClaimNamespace(preset.Name)
-		claim := createStorageClaim(namespace, pluginstartup.RegistrationDatabaseServer, preset.Name)
+		claim := createStorageClaim(
+			namespace, pluginstartup.RegistrationDatabaseServer, `{"preset":"`+preset.Name+`"}`,
+		)
 		server := claim.Name + pluginstartup.BackingSuffixDatabaseServer
 
 		eventuallyExists(&v1.DatabaseServer{}, namespace, server)
@@ -70,6 +72,26 @@ var _ = Describe("Claims on the built-in storage", func() {
 		setReadyIn(&v1.Database{}, namespace, claim.Name)
 
 		expectClaimStorage(claim, &v1.ClusterStorage{Database: claim.Name})
+	})
+
+	It("creates a cluster with spec.storage.search for a claim on existing-search", func() {
+		namespace := newClaimNamespace("small")
+		createContract(searchConfigIn(namespace, "shared-es"))
+
+		claim := createStorageClaim(namespace, pluginstartup.RegistrationExistingSearch, `{"name":"shared-es"}`)
+
+		expectClaimStorage(claim, &v1.ClusterStorage{Search: "shared-es"})
+	})
+
+	It("creates a cluster with spec.storage.database for a claim on existing-database", func() {
+		namespace := newClaimNamespace("small")
+		database := newDatabaseConfig("shared-db")
+		database.Namespace = namespace
+		createContract(database)
+
+		claim := createStorageClaim(namespace, pluginstartup.RegistrationExistingDatabase, `{"name":"shared-db"}`)
+
+		expectClaimStorage(claim, &v1.ClusterStorage{Database: "shared-db"})
 	})
 })
 
@@ -96,13 +118,14 @@ func createClaimFixtures() {
 	})).To(Succeed())
 }
 
-// newClaimNamespace creates an Environment that allows both built-in storage
-// registrations with the claim-editable preset, and a namespace of it. It
-// deletes the Environment after the spec, because an Environment refuses
-// each claim in a namespace without its label.
+// newClaimNamespace creates an Environment that allows the four built-in
+// storage registrations, with the claim-editable preset or name, and a
+// namespace of it. It deletes the Environment after the spec, because an
+// Environment refuses each claim in a namespace without its label.
 func newClaimNamespace(preset string) string {
 	GinkgoHelper()
 	editable := fleetv1alpha1.ParameterPolicies{"preset": {ClaimEditable: true}}
+	editableName := fleetv1alpha1.ParameterPolicies{"name": {ClaimEditable: true}}
 	environment := &fleetv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{Name: "env-" + utilrand.String(6)},
 		Spec: fleetv1alpha1.EnvironmentSpec{
@@ -118,12 +141,17 @@ func newClaimNamespace(preset string) string {
 			},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionSecondaryStorage: {Allowed: []string{
-					pluginstartup.RegistrationElasticsearch, pluginstartup.RegistrationDatabaseServer,
+					pluginstartup.RegistrationElasticsearch,
+					pluginstartup.RegistrationDatabaseServer,
+					pluginstartup.RegistrationExistingSearch,
+					pluginstartup.RegistrationExistingDatabase,
 				}},
 			},
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
-				pluginstartup.RegistrationElasticsearch:  editable,
-				pluginstartup.RegistrationDatabaseServer: editable,
+				pluginstartup.RegistrationElasticsearch:    editable,
+				pluginstartup.RegistrationDatabaseServer:   editable,
+				pluginstartup.RegistrationExistingSearch:   editableName,
+				pluginstartup.RegistrationExistingDatabase: editableName,
 			},
 		},
 	}
@@ -145,9 +173,9 @@ func newClaimNamespace(preset string) string {
 }
 
 // createStorageClaim creates the claim orders in namespace that selects
-// registration in the section secondary-storage with preset, and registers
-// its deletion.
-func createStorageClaim(namespace, registration, preset string) *fleetv1alpha1.CamundaClusterClaim {
+// registration in the section secondary-storage with the JSON parameters, and
+// registers its deletion.
+func createStorageClaim(namespace, registration, parameters string) *fleetv1alpha1.CamundaClusterClaim {
 	GinkgoHelper()
 	claim := &fleetv1alpha1.CamundaClusterClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: namespace},
@@ -158,7 +186,7 @@ func createStorageClaim(namespace, registration, preset string) *fleetv1alpha1.C
 			Plugins: []fleetv1alpha1.PluginSelection{{
 				Section:      pluginstartup.SectionSecondaryStorage,
 				Registration: registration,
-				Parameters:   &apiextensionsv1.JSON{Raw: []byte(`{"preset":"` + preset + `"}`)},
+				Parameters:   &apiextensionsv1.JSON{Raw: []byte(parameters)},
 			}},
 		},
 	}
