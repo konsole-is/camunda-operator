@@ -210,13 +210,13 @@ describe("BackupHeaderActions", () => {
     [
       context({
         storage: {
-          kind: "unknown",
+          kind: "elasticsearch",
           missing: "SearchConfig orders-es",
           bucket: { name: "backups" },
           schedules: [],
         },
       }),
-      "SearchConfig orders-es not found, so the kind of backup is not known.",
+      "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
     ],
     [
       context({ suspension: "requested" }),

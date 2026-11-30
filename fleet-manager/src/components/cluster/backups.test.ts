@@ -624,7 +624,7 @@ describe("backupStorageOf", () => {
     expect(storage.kind !== "none" && storage.bucket).toEqual({ name: "gone" });
   });
 
-  it("is unknown when the SearchConfig is missing", () => {
+  it("keeps the kind elasticsearch and names the SearchConfig when it is missing", () => {
     expect(
       backupStorageOf(
         input({
@@ -633,7 +633,7 @@ describe("backupStorageOf", () => {
         }),
       ),
     ).toEqual({
-      kind: "unknown",
+      kind: "elasticsearch",
       missing: "SearchConfig gone",
       bucket: {
         name: "backups",
@@ -1260,9 +1260,9 @@ describe("backupStorageOf", () => {
     });
   });
 
-  it("is unknown when the DatabaseConfig is missing, and names it", () => {
+  it("keeps the kind rdbms and names the DatabaseConfig when it is missing", () => {
     expect(backupStorageOf(rdbmsChain({ databaseConfig: false }))).toEqual({
-      kind: "unknown",
+      kind: "rdbms",
       missing: "DatabaseConfig orders-db",
       bucket: {
         name: "backups",
@@ -1281,11 +1281,20 @@ describe("backupStorageOf", () => {
 
   it("is unknown without a contract in spec.storage", () => {
     expect(
-      backupStorageOf(input({ spec: { backupStorageRef: "backups" } })),
-    ).toMatchObject({ kind: "unknown" });
-    expect(
-      backupStorageOf(input({ spec: { backupStorageRef: "backups" } })),
-    ).not.toHaveProperty("missing");
+      backupStorageOf(
+        input({
+          spec: { backupStorageRef: "backups" },
+          objectStorage: [s3Backups],
+        }),
+      ),
+    ).toEqual({
+      kind: "unknown",
+      bucket: {
+        name: "backups",
+        location: "s3://acme-backups/orders (region eu-west-1)",
+      },
+      schedules: [],
+    });
   });
 
   it("lists only the schedules of the cluster, by name", () => {

@@ -200,7 +200,7 @@ describe("BackupsTab", () => {
     render(
       <BackupsTab
         storage={{
-          kind: "unknown",
+          kind: "elasticsearch",
           missing: "SearchConfig orders-es",
           bucket: { name: "backups", location: "s3://acme-backups" },
           schedules: [],

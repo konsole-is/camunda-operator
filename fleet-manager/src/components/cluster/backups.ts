@@ -244,11 +244,11 @@ export type DatabaseView = {
 };
 
 /**
- * BackupStorage is the backup storage of a cluster. It is none when the
- * cluster has no backupStorageRef, and unknown when the contract that
- * spec.storage names is not found. missing then names that contract, as
- * "SearchConfig orders-es" or "DatabaseConfig orders-db". repository is set
- * only for elasticsearch, and database only for rdbms.
+ * BackupStorage is the backup storage of a cluster: none without a
+ * backupStorageRef, unknown when spec.storage names no contract, else
+ * elasticsearch or rdbms by the contract that spec.storage names. missing
+ * names that contract when it is not found, as "SearchConfig orders-es".
+ * repository is set only for elasticsearch, and database only for rdbms.
  */
 export type BackupStorage =
   | { kind: "none"; schedules: ScheduleView[] }
@@ -335,15 +335,10 @@ export function backupStorageOf(input: BackupStorageInput): BackupStorage {
   const bucket = bucketOf(input.objectStorage, ref);
   const contract = storageContractOf(input.spec);
   if (!contract) return { kind: "unknown", bucket, schedules };
-  const missing = {
-    kind: "unknown",
-    missing: `${contract.kind} ${contract.name}`,
-    bucket,
-    schedules,
-  } as const;
+  const missing = `${contract.kind} ${contract.name}`;
   if (contract.kind === "SearchConfig") {
     const search = byName(input.searchConfigs, contract.name);
-    if (!search) return missing;
+    if (!search) return { kind: "elasticsearch", missing, bucket, schedules };
     return {
       kind: "elasticsearch",
       bucket,
@@ -355,7 +350,7 @@ export function backupStorageOf(input: BackupStorageInput): BackupStorage {
     };
   }
   const databaseConfig = byName(input.databaseConfigs, contract.name);
-  if (!databaseConfig) return missing;
+  if (!databaseConfig) return { kind: "rdbms", missing, bucket, schedules };
   return {
     kind: "rdbms",
     bucket,
