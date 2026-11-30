@@ -29,7 +29,7 @@ If another cluster already uses a host of the access option, the step says so. G
 The option **New PostgreSQL server** asks for a class. The cards show the classes that the environment allows, each with its controller and its state. Below the classes, **Server size** sets the size of the server:
 
 - If the class offers sizes, pick one, or keep **The size of the environment**. The claim gets the size of the offer. An offer that the operator refuses shows as not available, with the reason.
-- If the class offers no sizes, the fields of the CPU and memory requests and limits and of the instance class show the size of the environment. Change the fields that you need. The claim then gets the whole size with your changes.
+- If the class offers no sizes, fields show the size of the environment: the CPU and memory requests and limits, and the instance class. Change the fields that you need. The claim then gets the whole size with your changes.
 - Type the **Storage size**, for example `20Gi`, and the number of **Instances**. The class `cloudnative-pg` needs a storage size, from the environment or from this field.
 - **Retention in days** sets how far back a restore to a point in time can reach. It applies only with a bucket from **Backup storage**.
 
