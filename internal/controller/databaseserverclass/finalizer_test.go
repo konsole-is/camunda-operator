@@ -17,6 +17,7 @@ limitations under the License.
 package databaseserverclass
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -33,8 +34,10 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
@@ -93,6 +96,43 @@ func TestReconcileKeepsTheFinalizerWhileALiveReadFindsAServer(t *testing.T) {
 	var current v1.DatabaseServerClass
 	require.NoError(t, cache.Get(t.Context(), client.ObjectKeyFromObject(class), &current))
 	assert.Contains(t, current.Finalizers, components.ControllerName)
+}
+
+// A write from a stale read must not drop a finalizer that another party
+// added after the read.
+func TestReconcileRequeuesWhenTheClassChangedSinceTheRead(t *testing.T) {
+	t.Parallel()
+
+	const other = "example.com/other"
+	class := deletedClass(other)
+	cache, live := finalizerClients(t, []client.Object{class}, nil)
+	stale := interceptor.NewClient(cache, interceptor.Funcs{
+		Get: func(
+			ctx context.Context,
+			c client.WithWatch,
+			key client.ObjectKey,
+			obj client.Object,
+			opts ...client.GetOption,
+		) error {
+			if err := c.Get(ctx, key, obj, opts...); err != nil {
+				return err
+			}
+			if read, ok := obj.(*v1.DatabaseServerClass); ok {
+				read.Finalizers = []string{components.ControllerName}
+				read.ResourceVersion = "1"
+			}
+			return nil
+		},
+	})
+	r := &Reconciler{Client: stale, APIReader: live, Scheme: cache.Scheme()}
+
+	res, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(class)})
+	require.NoError(t, err)
+	assert.Equal(t, ownerstatus.ConflictRequeue, res.RequeueAfter)
+
+	var current v1.DatabaseServerClass
+	require.NoError(t, cache.Get(t.Context(), client.ObjectKeyFromObject(class), &current))
+	assert.ElementsMatch(t, []string{components.ControllerName, other}, current.Finalizers)
 }
 
 // acceptedClass creates settings and a class that points to them, and

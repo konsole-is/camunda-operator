@@ -71,7 +71,9 @@ type Reconciler struct {
 // components.ControllerName, from components.AcceptClass. An accepted class
 // gets the finalizer components.ControllerName, and a deleted class keeps it
 // while a DatabaseServer names the class. A class of another controller gets
-// no write. Reconcile returns an error only when a read or a write fails.
+// no write. A finalizer write that loses a conflict asks for a new pass after
+// ownerstatus.ConflictRequeue. Reconcile returns an error only when a read or
+// a write fails.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var class v1.DatabaseServerClass
 	if err := r.Get(ctx, req.NamespacedName, &class); err != nil {
@@ -98,11 +100,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			return ctrl.Result{}, err
 		}
 		if !inUse {
-			return ctrl.Result{}, r.setFinalizer(ctx, &class, false)
+			return settleFinalizer(r.setFinalizer(ctx, &class, false))
 		}
 	} else if accepted.Status == metav1.ConditionTrue {
 		if err := r.setFinalizer(ctx, &class, true); err != nil {
-			return ctrl.Result{}, err
+			return settleFinalizer(err)
 		}
 	}
 
@@ -164,9 +166,20 @@ func (r *Reconciler) inUse(ctx context.Context, class *v1.DatabaseServerClass) (
 	}), nil
 }
 
+// settleFinalizer returns the result of a pass that ends on the finalizer
+// write err.
+func settleFinalizer(err error) (ctrl.Result, error) {
+	if apierrors.IsConflict(err) {
+		return ctrl.Result{RequeueAfter: ownerstatus.ConflictRequeue}, nil
+	}
+
+	return ctrl.Result{}, err
+}
+
 // setFinalizer adds the finalizer components.ControllerName to class, or
 // removes it, and writes the change when there is one. class carries the
-// written object afterwards.
+// written object afterwards. When the class changed since class was read,
+// the write fails with a conflict and changes nothing.
 func (r *Reconciler) setFinalizer(ctx context.Context, class *v1.DatabaseServerClass, keep bool) error {
 	original := class.DeepCopy()
 
@@ -180,7 +193,10 @@ func (r *Reconciler) setFinalizer(ctx context.Context, class *v1.DatabaseServerC
 		return nil
 	}
 
-	if err := r.Patch(ctx, class, client.MergeFrom(original)); err != nil {
+	// A merge patch replaces the whole list of finalizers, so without the
+	// lock a stale read drops a finalizer that another party added since.
+	patch := client.MergeFromWithOptions(original, client.MergeFromWithOptimisticLock{})
+	if err := r.Patch(ctx, class, patch); err != nil {
 		return fmt.Errorf("writing the finalizer of DatabaseServerClass %q: %w", class.Name, err)
 	}
 
