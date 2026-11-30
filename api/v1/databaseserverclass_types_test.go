@@ -57,4 +57,5 @@ func TestDatabaseServerClassConditionVocabularyIsStable(t *testing.T) {
 	assert.Equal(t, "Accepted", v1.ConditionAccepted)
 	assert.Equal(t, "Accepted", v1.ReasonAccepted)
 	assert.Equal(t, "InvalidParameters", v1.ReasonInvalidParameters)
+	assert.Equal(t, "InvalidSizes", v1.ReasonInvalidSizes)
 }

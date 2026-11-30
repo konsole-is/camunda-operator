@@ -81,6 +81,32 @@ var _ = Describe("DatabaseServerClass controller", func() {
 		expectAccepted(class, metav1.ConditionFalse, v1.ReasonInvalidParameters, "FRI-MON")
 	})
 
+	It("does not accept a class with an offer whose limit is less than its request, and accepts it once corrected",
+		func() {
+			settings := newSettings()
+			create(settings)
+			class := newClass(settings.Name)
+			class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+				Name: "small",
+				Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{Memory: quantity("2Gi")},
+					Limits:   &v1.CPUAndMemory{Memory: quantity("1Gi")},
+				}},
+			}}
+			create(class)
+
+			expectAccepted(
+				class, metav1.ConditionFalse, v1.ReasonInvalidSizes,
+				`Size offer "small": the memory limit 1Gi is less than the memory request 2Gi`,
+			)
+
+			original := class.DeepCopy()
+			class.Spec.Sizes[0].Size.Resources.Limits.Memory = quantity("2Gi")
+			Expect(k8sClient.Patch(ctx, class, client.MergeFrom(original))).To(Succeed())
+
+			expectAccepted(class, metav1.ConditionTrue, v1.ReasonAccepted, "")
+		})
+
 	It("records the new generation after a spec change", func() {
 		settings := newSettings()
 		create(settings)

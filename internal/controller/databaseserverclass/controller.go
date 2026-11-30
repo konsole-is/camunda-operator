@@ -23,6 +23,8 @@ package databaseserverclass
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -58,8 +60,10 @@ type Reconciler struct {
 
 // Reconcile writes the Accepted condition of a class whose spec.controller is
 // components.ControllerName. Accepted is True when the settings that the
-// class points to resolve, and False with reason InvalidParameters when they
-// do not. A class of another controller gets no write. Reconcile returns an
+// class points to resolve and every size offer passes
+// components.CheckSizeLimits. It is False with reason InvalidParameters when
+// the settings do not resolve, and else with reason InvalidSizes when an offer
+// fails. A class of another controller gets no write. Reconcile returns an
 // error only when a read fails.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var class v1.DatabaseServerClass
@@ -101,6 +105,7 @@ func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass
 	}
 
 	_, err := components.ResolveSettings(ctx, r.Client, class)
+	sizes := invalidSizes(class)
 	var failure *conditions.PreCheckFailure
 	switch {
 	case errors.As(err, &failure):
@@ -109,7 +114,24 @@ func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass
 		condition.Message = failure.Message
 	case err != nil:
 		return metav1.Condition{}, err
+	case sizes != "":
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = v1.ReasonInvalidSizes
+		condition.Message = sizes
 	}
 
 	return condition, nil
+}
+
+// invalidSizes returns a sentence for each size offer of class whose limit
+// is less than its request, or "" when every offer passes.
+func invalidSizes(class *v1.DatabaseServerClass) string {
+	var problems []string
+	for _, offer := range class.Spec.Sizes {
+		if err := components.CheckSizeLimits(offer.Size); err != nil {
+			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
+		}
+	}
+
+	return strings.Join(problems, " ")
 }

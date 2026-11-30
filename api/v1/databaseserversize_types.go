@@ -38,9 +38,7 @@ type DatabaseServerSize struct {
 }
 
 // DatabaseServerResources are the CPU and memory of each database instance.
-// A limit is never less than its request.
-// +kubebuilder:validation:XValidation:rule="!has(self.requests) || !has(self.limits) || !has(self.requests.cpu) || !has(self.limits.cpu) || !quantity(string(self.limits.cpu)).isLessThan(quantity(string(self.requests.cpu)))",message="limits.cpu is less than requests.cpu"
-// +kubebuilder:validation:XValidation:rule="!has(self.requests) || !has(self.limits) || !has(self.requests.memory) || !has(self.limits.memory) || !quantity(string(self.limits.memory)).isLessThan(quantity(string(self.requests.memory)))",message="limits.memory is less than requests.memory"
+// A limit must not be less than its request.
 type DatabaseServerResources struct {
 	// Requests are the CPU and memory that the scheduler keeps free for each
 	// instance.

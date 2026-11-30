@@ -33,6 +33,9 @@ const (
 	// a settings object that is missing, of a kind that the controller does
 	// not read, or that holds a value the controller cannot use.
 	ReasonInvalidParameters = "InvalidParameters"
+	// ReasonInvalidSizes is the Accepted reason when a size offer of the
+	// class has a limit that is less than its request.
+	ReasonInvalidSizes = "InvalidSizes"
 )
 
 // DatabaseServerClassSpec defines the desired state of DatabaseServerClass.
@@ -59,10 +62,14 @@ type DatabaseServerClassSpec struct {
 	// description, and a size. A tool such as the fleet manager copies the
 	// values of an offer into a new server. A server does not keep the name
 	// of the offer, so a change to an offer changes no server. A class
-	// without sizes offers free input. A class offers at most six sizes.
+	// without sizes offers free input. A class offers at most 32 sizes.
+	//
+	// A limit of an offer must not be less than its request. When one is,
+	// Accepted is False with the reason InvalidSizes, and the message names
+	// the offer.
 	// +listType=map
 	// +listMapKey=name
-	// +kubebuilder:validation:MaxItems=6
+	// +kubebuilder:validation:MaxItems=32
 	// +optional
 	Sizes []DatabaseServerSizeOffer `json:"sizes,omitempty"`
 }
@@ -114,7 +121,7 @@ type DatabaseServerClassStatus struct {
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
 	// Conditions represent the current state of the class. The Accepted
-	// condition has the reasons Accepted and InvalidParameters.
+	// condition has the reasons Accepted, InvalidParameters, and InvalidSizes.
 	// +listType=map
 	// +listMapKey=type
 	// +optional

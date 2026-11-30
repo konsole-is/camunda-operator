@@ -17,6 +17,8 @@ limitations under the License.
 package databaseserverclass
 
 import (
+	"fmt"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -26,10 +28,32 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
+// maxOffers is the most size offers that a class can hold.
+const maxOffers = 32
+
 // quantity returns a pointer to the parsed quantity s.
 func quantity(s string) *resource.Quantity {
 	q := resource.MustParse(s)
 	return &q
+}
+
+// offers returns n size offers with distinct names, each with both forms.
+func offers(n int) []v1.DatabaseServerSizeOffer {
+	out := make([]v1.DatabaseServerSizeOffer, 0, n)
+	for i := range n {
+		out = append(out, v1.DatabaseServerSizeOffer{
+			Name: fmt.Sprintf("size-%d", i),
+			Size: v1.DatabaseServerSize{
+				Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{CPU: quantity("1"), Memory: quantity("2Gi")},
+					Limits:   &v1.CPUAndMemory{CPU: quantity("2"), Memory: quantity("2Gi")},
+				},
+				InstanceClass: "db.t4g.medium",
+			},
+		})
+	}
+
+	return out
 }
 
 var _ = Describe("DatabaseServerClass schema", func() {
@@ -74,26 +98,14 @@ var _ = Describe("DatabaseServerClass schema", func() {
 			}, "size needs resources, instanceClass, or both",
 		),
 		Entry(
-			"refuses a memory limit less than the memory request", func(c *v1.DatabaseServerClass) {
-				c.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
-					Name: "small",
-					Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
-						Requests: &v1.CPUAndMemory{Memory: quantity("2Gi")},
-						Limits:   &v1.CPUAndMemory{Memory: quantity("1Gi")},
-					}},
-				}}
-			}, "limits.memory is less than requests.memory",
+			"accepts as many offers as the cap", func(c *v1.DatabaseServerClass) {
+				c.Spec.Sizes = offers(maxOffers)
+			}, "",
 		),
 		Entry(
-			"refuses a CPU limit less than the CPU request", func(c *v1.DatabaseServerClass) {
-				c.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
-					Name: "small",
-					Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
-						Requests: &v1.CPUAndMemory{CPU: quantity("2")},
-						Limits:   &v1.CPUAndMemory{CPU: quantity("500m")},
-					}},
-				}}
-			}, "limits.cpu is less than requests.cpu",
+			"refuses one offer more than the cap", func(c *v1.DatabaseServerClass) {
+				c.Spec.Sizes = offers(maxOffers + 1)
+			}, "spec.sizes",
 		),
 		Entry(
 			"refuses two offers of one name", func(c *v1.DatabaseServerClass) {
