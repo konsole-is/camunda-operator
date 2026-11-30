@@ -69,7 +69,9 @@ func smallClusterSpec() providersv1.ElasticsearchClusterSpec {
 
 // createElasticsearchClusterPreset creates a uniquely named preset with the
 // given cluster baseline and registers its deletion.
-func createElasticsearchClusterPreset(spec providersv1.ElasticsearchClusterSpec) *providersv1.ElasticsearchClusterPreset {
+func createElasticsearchClusterPreset(
+	spec providersv1.ElasticsearchClusterSpec,
+) *providersv1.ElasticsearchClusterPreset {
 	GinkgoHelper()
 	preset := &providersv1.ElasticsearchClusterPreset{
 		ObjectMeta: metav1.ObjectMeta{Name: "escp-" + utilrand.String(8)},
@@ -308,7 +310,10 @@ func expectVolumes(cluster *providersv1.ElasticsearchCluster, want map[string]st
 // createDataClaim creates a data claim of cluster with the given ordinal, as
 // ECK would name and label it, bound with the given capacity, and registers
 // its deletion.
-func createDataClaim(cluster *providersv1.ElasticsearchCluster, ordinal, capacity string) *corev1.PersistentVolumeClaim {
+func createDataClaim(
+	cluster *providersv1.ElasticsearchCluster,
+	ordinal, capacity string,
+) *corev1.PersistentVolumeClaim {
 	GinkgoHelper()
 	claim := &corev1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{

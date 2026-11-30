@@ -185,7 +185,9 @@ var _ = Describe("Built-in elasticsearch requests", func() {
 			`{"preset":"small","releaseRef":"camunda"}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
 		)
-		cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: claim + "-es", Namespace: "default"}}
+		cluster := &providersv1.ElasticsearchCluster{
+			ObjectMeta: metav1.ObjectMeta{Name: claim + "-es", Namespace: "default"},
+		}
 		Eventually(func(g Gomega) { liveCluster(g, cluster.Name) }, timeout, interval).Should(Succeed())
 
 		Expect(k8sClient.Delete(ctx, request)).To(Succeed())

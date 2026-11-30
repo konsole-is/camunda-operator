@@ -95,7 +95,10 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 			},
 		})).To(Succeed())
 		Expect(apply(&providersv1.ElasticsearchClusterPreset{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchClusterPreset"},
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: providersv1.GroupVersion.String(),
+				Kind:       "ElasticsearchClusterPreset",
+			},
 			ObjectMeta: metav1.ObjectMeta{Name: builtinPreset},
 			Spec: providersv1.ElasticsearchClusterPresetSpec{
 				Cluster: providersv1.ElasticsearchClusterSpec{

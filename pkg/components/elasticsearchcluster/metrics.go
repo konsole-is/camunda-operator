@@ -116,7 +116,10 @@ func MetricsComponent(
 // to the ECK HTTPS service with the Camunda user from the file-realm Secret,
 // checks TLS against the CA that ECK publishes, and serves metrics in plain
 // HTTP on the metrics port.
-func exporterDeployment(cluster *providersv1.ElasticsearchCluster, merged providersv1.ElasticsearchClusterSpec) *appsv1.Deployment {
+func exporterDeployment(
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
+) *appsv1.Deployment {
 	image := DefaultExporterImage
 	var resources corev1.ResourceRequirements
 	if merged.Monitoring != nil && merged.Monitoring.Exporter != nil {
@@ -235,7 +238,10 @@ func metricsService(cluster *providersv1.ElasticsearchCluster) *corev1.Service {
 // serviceMonitor renders the ServiceMonitor that scrapes the metrics Service.
 // The exporter serves plain HTTP inside the cluster, so the endpoint needs no
 // auth and no TLS.
-func serviceMonitor(cluster *providersv1.ElasticsearchCluster, merged providersv1.ElasticsearchClusterSpec) *monitoringv1.ServiceMonitor {
+func serviceMonitor(
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
+) *monitoringv1.ServiceMonitor {
 	var userLabels, annotations map[string]string
 	if merged.Monitoring != nil && merged.Monitoring.ServiceMonitor != nil {
 		userLabels = merged.Monitoring.ServiceMonitor.Labels

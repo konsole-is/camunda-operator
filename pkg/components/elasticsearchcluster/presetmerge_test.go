@@ -294,7 +294,9 @@ func TestMergeSpecMonitoringIsInheritedAndOverriddenWholesale(t *testing.T) {
 	preset := &providersv1.ElasticsearchClusterPresetSpec{Cluster: providersv1.ElasticsearchClusterSpec{
 		Monitoring: &providersv1.MonitoringSpec{
 			ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true, Labels: map[string]string{"release": "prometheus"}},
-			Exporter:       &providersv1.ExporterSpec{Image: "registry.example.com/mirror/elasticsearch-exporter:v1.9.0"},
+			Exporter: &providersv1.ExporterSpec{
+				Image: "registry.example.com/mirror/elasticsearch-exporter:v1.9.0",
+			},
 		},
 	}}
 

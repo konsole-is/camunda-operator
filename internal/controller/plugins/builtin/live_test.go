@@ -58,7 +58,9 @@ func TestReadBackingReadsAClusterScopedObject(t *testing.T) {
 	}}}
 	stored := &providersv1.ElasticsearchClusterPreset{
 		ObjectMeta: metav1.ObjectMeta{Name: "small"},
-		Spec:       providersv1.ElasticsearchClusterPresetSpec{Cluster: providersv1.ElasticsearchClusterSpec{Replicas: new(int32(3))}},
+		Spec: providersv1.ElasticsearchClusterPresetSpec{
+			Cluster: providersv1.ElasticsearchClusterSpec{Replicas: new(int32(3))},
+		},
 	}
 	r := &Reconciler{APIReader: fakeReader(t, stored)}
 

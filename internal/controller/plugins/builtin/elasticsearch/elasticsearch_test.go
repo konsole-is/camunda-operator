@@ -358,7 +358,10 @@ func TestElasticsearchSummary(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cluster := providersv1.ElasticsearchCluster{
 				ObjectMeta: metav1.ObjectMeta{Generation: tt.generation},
-				Status:     providersv1.ElasticsearchClusterStatus{ObservedGeneration: tt.statusGeneration, Volumes: tt.volumes},
+				Status: providersv1.ElasticsearchClusterStatus{
+					ObservedGeneration: tt.statusGeneration,
+					Volumes:            tt.volumes,
+				},
 			}
 			if tt.ready != nil {
 				cluster.Status.Conditions = []metav1.Condition{*tt.ready}

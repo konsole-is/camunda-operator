@@ -68,8 +68,13 @@ func AdditionalServiceAccounts(
 ) []string {
 	var accounts []string
 	if slices.ContainsFunc(selections, registered(storage.ElasticsearchRegistration)) {
-		backing := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: claim + storage.ElasticsearchSuffix}}
-		accounts = append(accounts, elasticsearchcluster.ServiceAccountName(backing, providersv1.ElasticsearchClusterSpec{}))
+		backing := &providersv1.ElasticsearchCluster{
+			ObjectMeta: metav1.ObjectMeta{Name: claim + storage.ElasticsearchSuffix},
+		}
+		accounts = append(
+			accounts,
+			elasticsearchcluster.ServiceAccountName(backing, providersv1.ElasticsearchClusterSpec{}),
+		)
 	}
 	if slices.ContainsFunc(selections, registered(storage.DatabaseServerRegistration)) {
 		backing := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: claim + storage.DatabaseServerSuffix}}

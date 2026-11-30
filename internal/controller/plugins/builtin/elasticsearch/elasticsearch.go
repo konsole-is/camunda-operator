@@ -148,7 +148,11 @@ func elasticsearchClusterFor(
 		cluster.Spec.StorageClassName = &class
 	}
 
-	if current, ok := adapter.LiveAs[*providersv1.ElasticsearchCluster](live, adapter.KindElasticsearchCluster, name); ok {
+	if current, ok := adapter.LiveAs[*providersv1.ElasticsearchCluster](
+		live,
+		adapter.KindElasticsearchCluster,
+		name,
+	); ok {
 		cluster.Spec.StorageSize, shrink = adapter.KeepLiveStorageSize(
 			cluster.Spec.StorageSize, current.Spec.StorageSize, current.Status.Volumes,
 		)
@@ -166,7 +170,10 @@ func elasticsearchClusterFor(
 // With the bucket input or the annotations input, it pins the name that the
 // cloud identity request trusts, so that a preset cannot move the account
 // away from it. Without both, it is nil and the preset decides.
-func serviceAccountFor(cluster *providersv1.ElasticsearchCluster, inputs map[string]string) (*v1.ServiceAccountSpec, error) {
+func serviceAccountFor(
+	cluster *providersv1.ElasticsearchCluster,
+	inputs map[string]string,
+) (*v1.ServiceAccountSpec, error) {
 	annotations, err := adapter.DecodeAnnotations(inputs)
 	if err != nil {
 		return nil, err

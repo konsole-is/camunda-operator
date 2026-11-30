@@ -74,7 +74,9 @@ func TestKeepAppliedStorageSizeRecordsNothingUnderAForeignCR(t *testing.T) {
 	require.NoError(t, esv1.AddToScheme(s))
 	require.NoError(t, providersv1.AddToScheme(s))
 
-	cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: "cluster-uid"}}
+	cluster := &providersv1.ElasticsearchCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: "cluster-uid"},
+	}
 	foreign := &esv1.Elasticsearch{ObjectMeta: metav1.ObjectMeta{
 		Name:      "es",
 		Namespace: "ns",

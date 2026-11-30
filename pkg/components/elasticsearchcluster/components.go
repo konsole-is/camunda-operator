@@ -361,7 +361,10 @@ func ServiceAccountName(cluster *providersv1.ElasticsearchCluster, merged provid
 // template and data volume claim, and the file-realm auth block.
 // elasticsearchMutations layers the optional concerns (resources, env, pod
 // metadata, scheduling, service account) on top.
-func elasticsearch(cluster *providersv1.ElasticsearchCluster, merged providersv1.ElasticsearchClusterSpec) *esv1.Elasticsearch {
+func elasticsearch(
+	cluster *providersv1.ElasticsearchCluster,
+	merged providersv1.ElasticsearchClusterSpec,
+) *esv1.Elasticsearch {
 	return &esv1.Elasticsearch{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      cluster.Name,

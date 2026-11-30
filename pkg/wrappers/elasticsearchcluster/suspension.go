@@ -38,7 +38,9 @@ func DefaultSuspendMutationHandler(m *Mutator) error {
 // DefaultSuspensionStatusHandler reports Suspended once the applied
 // ElasticsearchCluster asks for suspension, the operator observed that
 // generation, and Ready is True with the reason Suspended.
-func DefaultSuspensionStatusHandler(esc *providersv1.ElasticsearchCluster) (concepts.SuspensionStatusWithReason, error) {
+func DefaultSuspensionStatusHandler(
+	esc *providersv1.ElasticsearchCluster,
+) (concepts.SuspensionStatusWithReason, error) {
 	return readycondition.Suspension(observed(esc), esc.Spec.Suspend), nil
 }
 

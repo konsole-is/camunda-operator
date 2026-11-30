@@ -33,7 +33,10 @@ import (
 
 // updateElasticsearchCluster applies mutate to the latest copy of cluster and
 // polls until the update lands.
-func updateElasticsearchCluster(cluster *providersv1.ElasticsearchCluster, mutate func(*providersv1.ElasticsearchCluster)) {
+func updateElasticsearchCluster(
+	cluster *providersv1.ElasticsearchCluster,
+	mutate func(*providersv1.ElasticsearchCluster),
+) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		var latest providersv1.ElasticsearchCluster
