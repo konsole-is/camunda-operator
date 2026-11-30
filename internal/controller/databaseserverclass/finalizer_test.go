@@ -146,49 +146,80 @@ func acceptedClass() *v1.DatabaseServerClass {
 	create(class)
 
 	expectAccepted(class, metav1.ConditionTrue, v1.ReasonAccepted, "")
+	expectFinalizer(class)
+
+	return class
+}
+
+// expectFinalizer waits until class holds the finalizer of the controller.
+func expectFinalizer(class *v1.DatabaseServerClass) {
+	GinkgoHelper()
+
 	Eventually(func(g Gomega) {
 		var latest v1.DatabaseServerClass
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(class), &latest)).To(Succeed())
 		g.Expect(latest.Finalizers).To(ContainElement(components.ControllerName))
 	}, timeout, interval).Should(Succeed())
+}
 
-	return class
+// expectKeptWhileAServerNamesIt creates a server of class, deletes class, and
+// expects class to stay while the server exists and to go once it is gone.
+func expectKeptWhileAServerNamesIt(class *v1.DatabaseServerClass) {
+	GinkgoHelper()
+
+	namespace := "dbsc-" + utilrand.String(8)
+	Expect(k8sClient.Create(ctx, &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{Name: namespace},
+	})).To(Succeed())
+	server := &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
+		Spec: v1.DatabaseServerSpec{
+			Class:                class.Name,
+			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+			DatabaseServerConfig: "camunda",
+		},
+	}
+	Expect(k8sClient.Create(ctx, server)).To(Succeed())
+
+	Expect(k8sClient.Delete(ctx, class)).To(Succeed())
+
+	Consistently(func(g Gomega) {
+		var latest v1.DatabaseServerClass
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(class), &latest)).To(Succeed())
+		g.Expect(latest.DeletionTimestamp).NotTo(BeNil())
+		g.Expect(latest.Finalizers).To(ContainElement(components.ControllerName))
+	}, 3*time.Second, interval).Should(Succeed())
+
+	By("deleting the server")
+	Expect(k8sClient.Delete(ctx, server)).To(Succeed())
+
+	Eventually(func() bool {
+		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(class), &v1.DatabaseServerClass{})
+		return apierrors.IsNotFound(err)
+	}, timeout, interval).Should(BeTrue(), "the class stayed after its last server went")
 }
 
 var _ = Describe("DatabaseServerClass finalizer", func() {
 	It("keeps a class while a server names it", func() {
-		class := acceptedClass()
+		expectKeptWhileAServerNamesIt(acceptedClass())
+	})
 
-		namespace := "dbsc-" + utilrand.String(8)
-		Expect(k8sClient.Create(ctx, &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{Name: namespace},
-		})).To(Succeed())
-		server := &v1.DatabaseServer{
-			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
-			Spec: v1.DatabaseServerSpec{
-				Class:                class.Name,
-				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
-				DatabaseServerConfig: "camunda",
-			},
-		}
-		Expect(k8sClient.Create(ctx, server)).To(Succeed())
+	// The servers of the class read no offer, so they keep running on it.
+	It("keeps a class with an invalid size offer while a server names it", func() {
+		settings := newSettings()
+		create(settings)
+		class := newClass(settings.Name)
+		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+			Name: "small",
+			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Requests: &v1.CPUAndMemory{CPU: quantity("-1")},
+			}},
+		}}
+		create(class)
 
-		Expect(k8sClient.Delete(ctx, class)).To(Succeed())
-
-		Consistently(func(g Gomega) {
-			var latest v1.DatabaseServerClass
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(class), &latest)).To(Succeed())
-			g.Expect(latest.DeletionTimestamp).NotTo(BeNil())
-			g.Expect(latest.Finalizers).To(ContainElement(components.ControllerName))
-		}, 3*time.Second, interval).Should(Succeed())
-
-		By("deleting the server")
-		Expect(k8sClient.Delete(ctx, server)).To(Succeed())
-
-		Eventually(func() bool {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(class), &v1.DatabaseServerClass{})
-			return apierrors.IsNotFound(err)
-		}, timeout, interval).Should(BeTrue(), "the class stayed after its last server went")
+		expectAccepted(class, metav1.ConditionFalse, v1.ReasonInvalidSizes, `Size offer "small"`)
+		expectFinalizer(class)
+		expectKeptWhileAServerNamesIt(class)
 	})
 
 	It("lets a class that no server names go", func() {
@@ -202,15 +233,11 @@ var _ = Describe("DatabaseServerClass finalizer", func() {
 		}, timeout, interval).Should(BeTrue())
 	})
 
-	It("puts no finalizer on a class that it does not accept", func() {
+	It("holds the finalizer of a class that it does not accept", func() {
 		class := newClass(newSettings().Name)
 		create(class)
 
 		expectAccepted(class, metav1.ConditionFalse, v1.ReasonInvalidParameters, "not found")
-		Consistently(func(g Gomega) {
-			var latest v1.DatabaseServerClass
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(class), &latest)).To(Succeed())
-			g.Expect(latest.Finalizers).To(BeEmpty())
-		}, 2*time.Second, interval).Should(Succeed())
+		expectFinalizer(class)
 	})
 })

@@ -68,9 +68,10 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=providers.camunda.io,resources=cloudnativepgsettings,verbs=get;list;watch
 
 // Reconcile writes the Accepted condition of a class whose spec.controller is
-// components.ControllerName, from components.AcceptClass. An accepted class
-// gets the finalizer components.ControllerName, and a deleted class keeps it
-// while a DatabaseServer names the class. A class of another controller gets
+// components.ControllerName, from components.AcceptClass. Every such class
+// gets the finalizer components.ControllerName, whatever Accepted says,
+// because the servers of a class that is not accepted can still run on it. A
+// deleted class keeps the finalizer while a DatabaseServer names the class. A class of another controller gets
 // no write. A finalizer write that loses a conflict asks for a new pass after
 // ownerstatus.ConflictRequeue. Reconcile returns an error only when a read or
 // a write fails.
@@ -102,10 +103,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if !inUse {
 			return settleFinalizer(r.setFinalizer(ctx, &class, false))
 		}
-	} else if accepted.Status == metav1.ConditionTrue {
-		if err := r.setFinalizer(ctx, &class, true); err != nil {
-			return settleFinalizer(err)
-		}
+	} else if err := r.setFinalizer(ctx, &class, true); err != nil {
+		return settleFinalizer(err)
 	}
 
 	conditions.Stage(&class, accepted)
