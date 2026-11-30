@@ -85,9 +85,6 @@ resources:
 - searchconfig_admin_role.yaml
 - searchconfig_editor_role.yaml
 - searchconfig_viewer_role.yaml
-- secondarystorageconfig_admin_role.yaml
-- secondarystorageconfig_editor_role.yaml
-- secondarystorageconfig_viewer_role.yaml
 - databaseconfig_admin_role.yaml
 - databaseconfig_editor_role.yaml
 - databaseconfig_viewer_role.yaml

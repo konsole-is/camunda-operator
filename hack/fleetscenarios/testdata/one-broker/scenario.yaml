@@ -21,18 +21,17 @@ seed:
       username: camunda
       password: es-password
   - apiVersion: core.camunda.io/v1
-    kind: SecondaryStorageConfig
+    kind: SearchConfig
     metadata:
       name: es
       namespace: team-b
     spec:
-      type: elasticsearch
-      elasticsearch:
-        endpoint: https://es-es-http.team-b.svc:9200
-        credentialsSecretRef:
-          name: es-credentials
-          usernameKey: username
-          passwordKey: password
+      engine: elasticsearch
+      endpoint: https://es-es-http.team-b.svc:9200
+      credentialsSecretRef:
+        name: es-credentials
+        usernameKey: username
+        passwordKey: password
   - apiVersion: core.camunda.io/v1
     kind: CamundaCluster
     metadata:
@@ -41,7 +40,8 @@ seed:
     spec:
       platformConfigRef: basic
       version: "8.9.23"
-      storageRef: es
+      storage:
+        search: es
       zeebe:
         replicas: 3
       connectors:
@@ -77,18 +77,17 @@ states:
       the cluster audit asks for the same backend and waits for it.
     apply:
       - apiVersion: core.camunda.io/v1
-        kind: SecondaryStorageConfig
+        kind: SearchConfig
         metadata:
           name: refunds-es
           namespace: team-b
         spec:
-          type: elasticsearch
-          elasticsearch:
-            endpoint: https://refunds-es-http.team-b.svc:9200
-            credentialsSecretRef:
-              name: es-credentials
-              usernameKey: username
-              passwordKey: password
+          engine: elasticsearch
+          endpoint: https://refunds-es-http.team-b.svc:9200
+          credentialsSecretRef:
+            name: es-credentials
+            usernameKey: username
+            passwordKey: password
       - apiVersion: core.camunda.io/v1
         kind: CamundaCluster
         metadata:
@@ -97,7 +96,8 @@ states:
         spec:
           platformConfigRef: basic
           version: "8.9.23"
-          storageRef: refunds-es
+          storage:
+            search: refunds-es
           zeebe:
             replicas: 1
           connectors:
@@ -111,7 +111,8 @@ states:
         spec:
           platformConfigRef: basic
           version: "8.9.23"
-          storageRef: refunds-es
+          storage:
+            search: refunds-es
           zeebe:
             replicas: 1
           connectors:

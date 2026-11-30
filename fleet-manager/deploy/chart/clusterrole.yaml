@@ -19,7 +19,6 @@ rules:
       - camundaplatformconfigs
       - objectstorageconfigs
       - searchconfigs
-      - secondarystorageconfigs
       - databaseserverconfigs
       - databaseconfigs
       - managementauthconfigs

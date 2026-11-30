@@ -155,7 +155,6 @@ rules:
   - objectstorageconfigs/status
   - pointintimerestores/status
   - searchconfigs/status
-  - secondarystorageconfigs/status
   verbs:
   - get
   - patch
@@ -169,7 +168,6 @@ rules:
   - databaseserverpresets
   - elasticsearchclusterpresets
   - objectstorageconfigs
-  - secondarystorageconfigs
   verbs:
   - get
   - list
