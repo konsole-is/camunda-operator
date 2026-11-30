@@ -152,7 +152,8 @@ function sources(over: Partial<FleetSources> = {}): FleetSources {
     sections: [],
     registrations: [],
     requests: [],
-    storage: [],
+    searchConfigs: [],
+    databaseConfigs: [],
     optimizes: [],
     backups: [],
     ...over,
@@ -284,59 +285,62 @@ describe("componentDots", () => {
     expect(dots.at(-1)?.label).toBe("Secondary storage (gone)");
   });
 
-  it("gives an unmanaged cluster its processes and its secondary storage from storageRef", () => {
-    const legacy = cluster("team-a", "legacy", {
-      spec: { storageRef: "legacy-db" },
-    });
-    const dots = componentDots(
-      legacy,
-      sources({
-        storage: [
-          {
-            kind: "SecondaryStorageConfig",
-            metadata: { namespace: "team-a", name: "legacy-db" },
-            spec: { type: "rdbms" },
-            status: { conditions: [ready("Ready")] },
-          } as unknown as Resource<"SecondaryStorageConfig">,
-        ],
-      }),
-    );
-    expect(dots.at(-1)).toMatchObject({
-      label: "Secondary storage (Relational database)",
-      used: true,
-      condition: { status: "True" },
-    });
-  });
+  const contract = (kind: string, namespace: string, name: string) =>
+    ({
+      kind,
+      metadata: { namespace, name },
+      spec: {},
+      status: { conditions: [ready("Ready")] },
+    }) as never;
 
-  it("gives an unmanaged cluster a storage dot without a state when its SecondaryStorageConfig is missing", () => {
+  it.each([
+    [
+      { database: "legacy" },
+      "databaseConfigs",
+      "DatabaseConfig",
+      "Relational database",
+    ],
+    [{ search: "legacy" }, "searchConfigs", "SearchConfig", "Elasticsearch"],
+  ] as const)(
+    "gives an unmanaged cluster its processes and the dot of the contract that spec.storage %j names",
+    (storage, list, kind, type) => {
+      const legacy = cluster("team-a", "legacy", { spec: { storage } });
+      const dots = componentDots(
+        legacy,
+        sources({ [list]: [contract(kind, "team-a", "legacy")] }),
+      );
+      expect(dots.at(-1)).toMatchObject({
+        label: `Secondary storage (${type})`,
+        used: true,
+        condition: { status: "True" },
+      });
+    },
+  );
+
+  it("gives an unmanaged cluster a storage dot without a state when its contract is missing", () => {
     const legacy = cluster("team-a", "legacy", {
-      spec: { storageRef: "legacy-db" },
+      spec: { storage: { database: "legacy-db" } },
     });
     const dot = componentDots(legacy, sources()).at(-1);
-    expect(dot?.label).toBe("Secondary storage");
+    expect(dot?.label).toBe("Secondary storage (Relational database)");
     expect(dot?.condition).toBeUndefined();
   });
 
-  it("ignores a SecondaryStorageConfig of the same name in another namespace", () => {
+  it("ignores a contract of the same name in another namespace or of the other kind", () => {
     const legacy = cluster("team-a", "legacy", {
-      spec: { storageRef: "legacy-db" },
+      spec: { storage: { database: "legacy-db" } },
     });
     const dot = componentDots(
       legacy,
       sources({
-        storage: [
-          {
-            kind: "SecondaryStorageConfig",
-            metadata: { namespace: "team-b", name: "legacy-db" },
-            spec: { type: "rdbms" },
-          } as unknown as Resource<"SecondaryStorageConfig">,
-        ],
+        databaseConfigs: [contract("DatabaseConfig", "team-b", "legacy-db")],
+        searchConfigs: [contract("SearchConfig", "team-a", "legacy-db")],
       }),
     ).at(-1);
-    expect(dot?.label).toBe("Secondary storage");
+    expect(dot?.condition).toBeUndefined();
   });
 
-  it("gives a cluster without storageRef and without a claim no storage dot", () => {
+  it("gives a cluster without spec.storage and without a claim no storage dot", () => {
     const dots = componentDots(cluster("team-a", "legacy"), sources());
     expect(labels(dots)).not.toContain("Secondary storage");
   });

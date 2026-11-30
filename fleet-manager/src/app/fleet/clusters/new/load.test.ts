@@ -40,7 +40,8 @@ describe("loadCreateCluster", () => {
       "PluginRegistration",
       "ElasticsearchClusterPreset",
       "DatabaseServerPreset",
-      "SecondaryStorageConfig",
+      "SearchConfig",
+      "DatabaseConfig",
       "ObjectStorageConfig",
       "CamundaRelease",
       "CamundaPlatformConfig",
@@ -74,7 +75,8 @@ describe("loadCreateCluster", () => {
       "PluginRequest",
       "ElasticsearchClusterPreset",
       "DatabaseServerPreset",
-      "SecondaryStorageConfig",
+      "SearchConfig",
+      "DatabaseConfig",
       "ObjectStorageConfig",
       "CamundaRelease",
       "CamundaPlatformConfig",
@@ -93,13 +95,15 @@ describe("loadCreateCluster", () => {
     expect([
       data.elasticsearchPresets,
       data.databaseServerPresets,
-      data.secondaryStorageConfigs,
+      data.searchConfigs,
+      data.databaseConfigs,
       data.objectStorageConfigs,
     ]).toEqual(
       [
         "ElasticsearchClusterPreset",
         "DatabaseServerPreset",
-        "SecondaryStorageConfig",
+        "SearchConfig",
+        "DatabaseConfig",
         "ObjectStorageConfig",
       ].map((kind) => [{ kind, metadata: { name: "x" } }]),
     );

@@ -1,15 +1,19 @@
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
+import {
+  type StorageObject,
+  storageContractOf,
+} from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { Process } from "./topology";
 
 /**
- * PodContext is the platform config and the secondary storage of a
- * cluster. Each one is optional: without it, podInputs keeps each setting
- * that it could render.
+ * PodContext is the platform config of a cluster and the storage contract
+ * that its spec.storage names. Each one is optional: without it, podInputs
+ * keeps each setting that it could render.
  */
 export type PodContext = {
   platform?: Resource<"CamundaPlatformConfig">;
-  storage?: Resource<"SecondaryStorageConfig">;
+  storage?: StorageObject;
 };
 
 /**
@@ -59,7 +63,7 @@ export function podInputs(
     secret,
     account: accountOf(spec),
     buckets: [spec.backupStorageRef, spec.documentStorageRef],
-    backup: backupOf(spec, ctx.storage, p),
+    backup: backupOf(spec, p),
   };
 }
 
@@ -108,14 +112,14 @@ function oidcOf(
   };
 }
 
-// indexReplicas follows IndexReplicas of ElasticsearchStorage in api/v1.
+// indexReplicas follows IndexReplicas of SearchConfigSpec in api/v1.
 function indexReplicas(
   spec: CamundaClusterSpec,
-  storage: Resource<"SecondaryStorageConfig"> | undefined,
+  storage: StorageObject | undefined,
 ): number | undefined {
-  if (!storage) return spec.indexReplicas;
-  if (storage.spec.type !== "elasticsearch") return undefined;
-  const nodes = storage.spec.elasticsearch?.nodeCount;
+  if (storageContractOf(spec)?.kind === "DatabaseConfig") return undefined;
+  const nodes =
+    storage?.kind === "SearchConfig" ? storage.spec.nodeCount : undefined;
   return (
     spec.indexReplicas ??
     (nodes === undefined ? undefined : Math.min(1, nodes - 1))
@@ -124,13 +128,9 @@ function indexReplicas(
 
 // backupOf follows backupEnv in pkg/components/camundacluster/backup.go and
 // the defaults of PrimaryStorageBackup.
-function backupOf(
-  spec: CamundaClusterSpec,
-  storage: Resource<"SecondaryStorageConfig"> | undefined,
-  p: Process,
-): unknown {
+function backupOf(spec: CamundaClusterSpec, p: Process): unknown {
   if (!spec.backupStorageRef) return undefined;
-  if (storage && storage.spec.type !== "rdbms") return undefined;
+  if (storageContractOf(spec)?.kind === "SearchConfig") return undefined;
   const ps = spec.backup?.primaryStorage ?? {};
   const schedule = ps.schedule || "PT1H";
   const idMode = [

@@ -49,7 +49,7 @@ function sourcesOnServer(): ConnectionSources {
   });
   for (const contract of [
     ...sources.objectStorageConfigs,
-    ...sources.secondaryStorageConfigs,
+    ...sources.searchConfigs,
     ...sources.databaseServerConfigs,
     ...sources.databaseConfigs,
     ...sources.managementAuthConfigs,
@@ -163,7 +163,7 @@ describe("applyContractChange", () => {
   });
 
   it("refuses a change that writes more than one contract, and writes nothing", async () => {
-    const change = update("SecondaryStorageConfig", "team-a", "shared-es");
+    const change = update("SearchConfig", "team-a", "shared-es");
     const removed = remove("DatabaseConfig", "team-a", "orders-db");
     change.delete = removed.delete;
     change.preconditions = {
@@ -296,12 +296,7 @@ describe("applyContractChange", () => {
   });
 
   it.each([
-    [
-      "SecondaryStorageConfig",
-      "team-a",
-      "orders-es",
-      "ElasticsearchCluster orders-es",
-    ],
+    ["SearchConfig", "team-a", "orders-es", "ElasticsearchCluster orders-es"],
     ["ObjectStorageConfig", "team-a", "orders-backup", "Registration aws-s3"],
     [
       "ManagementAuthConfig",
@@ -366,6 +361,22 @@ describe("applyContractChange", () => {
       "Forbidden",
     );
     expect(messages[0]).toContain("ObjectStorageConfig");
+  });
+
+  it("refuses the delete of a search engine contract while clusters use it, and creates and changes one by hand", async () => {
+    expect(
+      await refusedWith(
+        remove("SearchConfig", "team-a", "shared-es"),
+        "Forbidden",
+      ),
+    ).toEqual([
+      "Delete is possible when no resource uses SearchConfig team-a/shared-es. Used by CamundaCluster team-a/billing, CamundaCluster team-a/orders.",
+    ]);
+    const created = create("SearchConfig", "team-a", "search-two");
+    expect((await applyContractChange(created)).ok).toBe(true);
+    const changed = update("SearchConfig", "team-a", "shared-es");
+    expect((await applyContractChange(changed)).ok).toBe(true);
+    expect(fakeWriter.applied).toEqual([created, changed]);
   });
 
   it("deletes an unused contract created by hand", async () => {
@@ -451,6 +462,125 @@ describe("applyContractChange", () => {
     await refusedWith(
       remove("ObjectStorageConfig", "camunda-system", "archive"),
       "Forbidden",
+    );
+  });
+
+  describe("a custom registration whose storage output names a SearchConfig", () => {
+    const request = (storage: string) => ({
+      kind: "PluginRequest",
+      metadata: { namespace: "camunda-system", name: "orders-storage" },
+      spec: {
+        section: "secondary-storage",
+        registration: "acme-search",
+        parameters: {},
+      },
+      status: {
+        outputs: { storage },
+        conditions: [
+          { type: "OutputsReady", status: "True", observedGeneration: 0 },
+        ],
+      },
+    });
+    beforeEach(() => {
+      cache.lists.PluginSection = [
+        {
+          kind: "PluginSection",
+          metadata: { name: "secondary-storage" },
+          spec: { selection: "One", slot: "secondaryStorage" },
+        },
+      ];
+      cache.lists.SearchConfig = [
+        ...(cache.lists.SearchConfig ?? []),
+        ...["orders-es", "other-es"].map((name) => ({
+          kind: "SearchConfig",
+          metadata: {
+            namespace: "camunda-system",
+            name,
+            resourceVersion: "41",
+          },
+          spec: {
+            engine: "elasticsearch",
+            endpoint: `https://${name}:9200`,
+            credentialsSecretRef: { name: `${name}-user` },
+          },
+        })),
+      ];
+      cache.lists.DatabaseConfig = [
+        ...(cache.lists.DatabaseConfig ?? []),
+        {
+          kind: "DatabaseConfig",
+          metadata: {
+            namespace: "camunda-system",
+            name: "orders-db",
+            resourceVersion: "41",
+          },
+          spec: {
+            databaseName: "orders",
+            serverRef: "orders-pg",
+            credentialsSecretRef: { name: "orders-db-user" },
+          },
+        },
+      ];
+    });
+    const usedBy = (kind: string, name: string) =>
+      `Delete is possible when no resource uses ${kind} camunda-system/${name}. Used by PluginRequest camunda-system/orders-storage.`;
+
+    // The claim controller makes a cluster on orders-es from each output.
+    it.each([
+      '{"search":"orders-es"}',
+      '{"search":"orders-es","database":""}',
+      '{"search":"orders-es","database":null}',
+      '{"Search":"orders-es"}',
+    ])(
+      "refuses a delete of the SearchConfig that the output %s names",
+      async (storage) => {
+        cache.lists.PluginRequest = [request(storage)];
+        expect(
+          await refusedWith(
+            remove("SearchConfig", "camunda-system", "orders-es"),
+            "Forbidden",
+          ),
+        ).toEqual([usedBy("SearchConfig", "orders-es")]);
+      },
+    );
+
+    it.each([
+      [
+        '{"search":"orders-es","SEARCH":"other-es"}',
+        [
+          ["SearchConfig", "orders-es"],
+          ["SearchConfig", "other-es"],
+        ],
+      ],
+      [
+        '{"search":"orders-es","database":"orders-db"}',
+        [
+          ["SearchConfig", "orders-es"],
+          ["DatabaseConfig", "orders-db"],
+        ],
+      ],
+    ])(
+      "refuses a delete of each contract that the output %s names under any key",
+      async (storage, contracts) => {
+        cache.lists.PluginRequest = [request(storage)];
+        for (const [kind, name] of contracts) {
+          expect(
+            await refusedWith(
+              remove(kind, "camunda-system", name),
+              "Forbidden",
+            ),
+          ).toEqual([usedBy(kind, name)]);
+        }
+      },
+    );
+
+    it.each(["orders-es", '["orders-es"]'])(
+      "deletes the SearchConfig when the output %s is not a JSON object",
+      async (storage) => {
+        cache.lists.PluginRequest = [request(storage)];
+        const change = remove("SearchConfig", "camunda-system", "orders-es");
+        expect((await applyContractChange(change)).ok).toBe(true);
+      },
     );
   });
 

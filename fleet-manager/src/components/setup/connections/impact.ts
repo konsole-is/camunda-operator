@@ -20,9 +20,9 @@ const EFFECTS: Record<ContractKind, Record<string, string>> = {
     PluginRequest:
       "passes the change to the cluster of its claim, which restarts its pods.",
   },
-  SecondaryStorageConfig: {
+  SearchConfig: {
     CamundaCluster:
-      "restarts all its pods and the pods of its Optimize. A new endpoint, host, port, or database is a new storage backend for the cluster.",
+      "restarts all its pods and the pods of its Optimize. A new endpoint is a new storage backend for the cluster.",
     CamundaClusterClaim:
       "passes the change to its cluster, which restarts its pods.",
     LogicalBackupElasticsearch:
@@ -40,14 +40,16 @@ const EFFECTS: Record<ContractKind, Record<string, string>> = {
       "fails when the host or the port changes before its recovery step.",
   },
   DatabaseConfig: {
-    SecondaryStorageConfig:
-      "checks the database config again. A cluster that uses this secondary storage restarts its pods. A new database name is a new storage backend for that cluster.",
+    CamundaCluster:
+      "restarts all its pods and the pods of its Optimize. A new database name or another server is a new storage backend for the cluster.",
+    CamundaClusterClaim:
+      "passes the change to its cluster, which restarts its pods.",
     CamundaManagementCluster:
       "restarts its pods: Identity, Console, and Web Modeler for the Keycloak or the Identity database, the Web Modeler REST API for the Web Modeler database. Keycloak gets the new database settings.",
     CamundaManagementClusterClaim:
       "passes the change to its management plane, which restarts its pods.",
     PluginRequest:
-      "passes the change to the management plane of its claim, which restarts its pods.",
+      "passes the change to the cluster or the management plane of its claim, which restarts its pods.",
   },
   ManagementAuthConfig: {
     CamundaOptimize: "restarts its pods.",

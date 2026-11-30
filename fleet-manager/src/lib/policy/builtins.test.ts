@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
@@ -7,7 +8,7 @@ import type {
   PluginRegistrationSpec,
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import {
   BUILTIN_OPTIONS,
   type BuiltinContext,
@@ -96,16 +97,17 @@ function dbPreset(
   };
 }
 
-function storageConfig(
-  name: string,
-  namespace: string,
-): SecondaryStorageConfig {
+function storageConfig(name: string, namespace: string): SearchConfig {
   return {
     apiVersion: "core.camunda.io/v1",
-    kind: "SecondaryStorageConfig",
+    kind: "SearchConfig",
     metadata: { name, namespace },
-    spec: { type: "rdbms" },
-  } as SecondaryStorageConfig;
+    spec: {
+      engine: "elasticsearch",
+      endpoint: "https://es:9200",
+      credentialsSecretRef: { name: "es-user" },
+    },
+  };
 }
 
 function environment(spec: Partial<Environment["spec"]>): Environment {
@@ -148,7 +150,14 @@ function ctx(env: Environment | undefined, namespace?: string): BuiltinContext {
     ...(namespace && { namespace }),
     objects: {
       ElasticsearchClusterPreset: [small, large],
-      SecondaryStorageConfig: [shared, other],
+      SearchConfig: [shared, other],
+      DatabaseConfig: [
+        {
+          apiVersion: "core.camunda.io/v1",
+          kind: "DatabaseConfig",
+          metadata: { name: "orders-db", namespace: "team-a" },
+        } as DatabaseConfig,
+      ],
     },
   };
 }
@@ -321,7 +330,7 @@ describe("builtinOption", () => {
   );
 
   it("lists the config objects of the namespace for a claim-editable name", () => {
-    const existing = builtin("existing-secondary-storage", {
+    const existing = builtin("existing-search", {
       claimEditable: ["name"],
       parameters: {
         type: "object",
@@ -346,7 +355,7 @@ describe("builtinOption", () => {
   });
 
   it("disables the option when the namespace has no object of the kind", () => {
-    const existing = builtin("existing-secondary-storage", {
+    const existing = builtin("existing-search", {
       claimEditable: ["name"],
     });
 
@@ -356,11 +365,41 @@ describe("builtinOption", () => {
       ctx(undefined, "team-c"),
     );
 
-    expect(option.disabledReason).toBe("No SecondaryStorageConfig in team-c");
+    expect(option.disabledReason).toBe("No SearchConfig in team-c");
+  });
+
+  it("lists the DatabaseConfig objects of the namespace for the name of an existing database", () => {
+    const existing = builtin("existing-database", {
+      claimEditable: ["name"],
+      parameters: {
+        type: "object",
+        properties: { name: { type: "string", title: "Name" } },
+      },
+    });
+
+    const option = builtinOption(
+      optionOf(existing, undefined),
+      [existing],
+      ctx(undefined, "team-a"),
+    );
+
+    expect(option.parameters).toEqual([
+      expect.objectContaining({
+        name: "name",
+        allowed: [{ name: "orders-db", label: "orders-db" }],
+      }),
+    ]);
+    expect(
+      builtinOption(
+        optionOf(existing, undefined),
+        [existing],
+        ctx(undefined, "team-b"),
+      ).disabledReason,
+    ).toBe("No DatabaseConfig in team-b");
   });
 
   it("gives a config parameter no list without a namespace", () => {
-    const existing = builtin("existing-secondary-storage", {
+    const existing = builtin("existing-search", {
       claimEditable: ["name"],
     });
     const option = optionOf(existing, undefined);
@@ -371,7 +410,7 @@ describe("builtinOption", () => {
   });
 
   it("keeps the reason of an option that is disabled already", () => {
-    const existing = builtin("existing-secondary-storage", {
+    const existing = builtin("existing-search", {
       claimEditable: ["name"],
     });
     const option = {
@@ -537,7 +576,7 @@ describe("bucketNote", () => {
 
   it("gives nothing for a registration without a bucket entry", () => {
     expect(
-      bucketNote(builtin("existing-secondary-storage"), [], SECTIONS, {
+      bucketNote(builtin("existing-search"), [], SECTIONS, {
         environment: undefined,
         objects,
       }),

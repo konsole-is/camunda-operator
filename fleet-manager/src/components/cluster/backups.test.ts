@@ -416,7 +416,7 @@ function input(
       backupRepository ? { management: { backupRepository } } : {},
     ),
     spec: {},
-    storage: [],
+    searchConfigs: [],
     objectStorage: [],
     databaseConfigs: [],
     databaseServerConfigs: [],
@@ -429,12 +429,10 @@ function input(
   };
 }
 
-const esStorage = obj("SecondaryStorageConfig", "orders-es", {
-  type: "elasticsearch",
-  elasticsearch: {
-    endpoint: "http://es:9200",
-    snapshotRepository: "from-config",
-  },
+const esStorage = obj("SearchConfig", "orders-es", {
+  engine: "elasticsearch",
+  endpoint: "http://es:9200",
+  snapshotRepository: "from-config",
 });
 
 const s3Backups = osc("backups", {
@@ -473,13 +471,7 @@ function rdbmsChain(
   } = {},
 ): BackupStorageInput {
   return input({
-    spec: { storageRef: "orders-db-storage", backupStorageRef: "backups" },
-    storage: [
-      obj("SecondaryStorageConfig", "orders-db-storage", {
-        type: "rdbms",
-        rdbms: { databaseConfigRef: "orders-db" },
-      }),
-    ],
+    spec: { storage: { database: "orders-db" }, backupStorageRef: "backups" },
     objectStorage: [
       s3Backups,
       osc("wal", { type: "GCS", gcs: { bucketName: "acme-wal" } }),
@@ -586,9 +578,12 @@ describe("backupStorageOf", () => {
     expect(
       backupStorageOf(
         input({
-          spec: { storageRef: "orders-es", backupStorageRef: "backups" },
+          spec: {
+            storage: { search: "orders-es" },
+            backupStorageRef: "backups",
+          },
           backupRepository: "camunda-backups",
-          storage: [esStorage],
+          searchConfigs: [esStorage],
           objectStorage: [s3Backups],
         }),
       ),
@@ -603,12 +598,15 @@ describe("backupStorageOf", () => {
     });
   });
 
-  it("falls back to the snapshotRepository of the SecondaryStorageConfig", () => {
+  it("falls back to the snapshotRepository of the SearchConfig", () => {
     expect(
       backupStorageOf(
         input({
-          spec: { storageRef: "orders-es", backupStorageRef: "backups" },
-          storage: [esStorage],
+          spec: {
+            storage: { search: "orders-es" },
+            backupStorageRef: "backups",
+          },
+          searchConfigs: [esStorage],
           objectStorage: [s3Backups],
         }),
       ),
@@ -618,25 +616,25 @@ describe("backupStorageOf", () => {
   it("names a missing bucket", () => {
     const storage = backupStorageOf(
       input({
-        spec: { storageRef: "orders-es", backupStorageRef: "gone" },
-        storage: [esStorage],
+        spec: { storage: { search: "orders-es" }, backupStorageRef: "gone" },
+        searchConfigs: [esStorage],
         objectStorage: [s3Backups],
       }),
     );
     expect(storage.kind !== "none" && storage.bucket).toEqual({ name: "gone" });
   });
 
-  it("is unknown when the SecondaryStorageConfig is missing", () => {
+  it("keeps the kind elasticsearch and names the SearchConfig when it is missing", () => {
     expect(
       backupStorageOf(
         input({
-          spec: { storageRef: "gone", backupStorageRef: "backups" },
+          spec: { storage: { search: "gone" }, backupStorageRef: "backups" },
           objectStorage: [s3Backups],
         }),
       ),
     ).toEqual({
-      kind: "unknown",
-      missing: "SecondaryStorageConfig gone",
+      kind: "elasticsearch",
+      missing: "SearchConfig gone",
       bucket: {
         name: "backups",
         location: "s3://acme-backups/orders (region eu-west-1)",
@@ -1262,16 +1260,42 @@ describe("backupStorageOf", () => {
     });
   });
 
-  it.each([
-    ["DatabaseConfig orders-db", rdbmsChain({ databaseConfig: false })],
-    ["DatabaseServerConfig orders-pg", rdbmsChain({ serverConfig: false })],
-  ])(
-    "names the first missing link of the PostgreSQL chain: %s",
-    (missing, data) => {
-      const storage = backupStorageOf(data);
-      expect(storage.kind === "rdbms" && storage.database).toEqual({ missing });
-    },
-  );
+  it("keeps the kind rdbms and names the DatabaseConfig when it is missing", () => {
+    expect(backupStorageOf(rdbmsChain({ databaseConfig: false }))).toEqual({
+      kind: "rdbms",
+      missing: "DatabaseConfig orders-db",
+      bucket: {
+        name: "backups",
+        location: "s3://acme-backups/orders (region eu-west-1)",
+      },
+      schedules: [],
+    });
+  });
+
+  it("names the missing DatabaseServerConfig of the DatabaseConfig", () => {
+    const storage = backupStorageOf(rdbmsChain({ serverConfig: false }));
+    expect(storage.kind === "rdbms" && storage.database).toEqual({
+      missing: "DatabaseServerConfig orders-pg",
+    });
+  });
+
+  it("is unknown without a contract in spec.storage", () => {
+    expect(
+      backupStorageOf(
+        input({
+          spec: { backupStorageRef: "backups" },
+          objectStorage: [s3Backups],
+        }),
+      ),
+    ).toEqual({
+      kind: "unknown",
+      bucket: {
+        name: "backups",
+        location: "s3://acme-backups/orders (region eu-west-1)",
+      },
+      schedules: [],
+    });
+  });
 
   it("lists only the schedules of the cluster, by name", () => {
     expect(

@@ -46,7 +46,6 @@ const meta = {
     ...argsOf(backups),
     errors: [],
     namespaces: ["camunda-system", "platform", "team-a"],
-    databaseConfigs: ["orders-db", "billing-db"],
     databaseServerConfigs: ["postgres"],
     onChange: fn(),
   },
@@ -129,15 +128,7 @@ export const AzureWithWorkloadIdentity: Story = {
 
 export const ElasticsearchWithACaCertificate: Story = {
   name: "Elasticsearch with a CA certificate",
-  args: argsOf(sources.secondaryStorageConfigs[1]),
-};
-
-export const Rdbms: Story = {
-  name: "RDBMS",
-  args: argsOf({
-    ...sources.secondaryStorageConfigs[1],
-    spec: { type: "rdbms", rdbms: { databaseConfigRef: "orders-db" } },
-  }),
+  args: argsOf(sources.searchConfigs[1]),
 };
 
 export const DatabaseServer: Story = {

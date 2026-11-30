@@ -41,7 +41,7 @@ const esRows = usedByRows(
               onOrphan: "Kept",
             },
             {
-              kind: "SecondaryStorageConfig",
+              kind: "SearchConfig",
               name: "orders-es",
               onOrphan: "Kept",
             },

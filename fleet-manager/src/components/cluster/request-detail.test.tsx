@@ -407,17 +407,13 @@ describe("RequestOverview", () => {
   it("shows an existing contract as Connected without resources", () => {
     show("secondary-storage", {
       contracts: {
-        SecondaryStorageConfig: [fixtureContract("orders-storage")],
+        SearchConfig: [fixtureContract("orders-storage")],
       },
     });
     const row = within(region("Connected")).getByRole("row", {
-      name: /SecondaryStorageConfig orders-storage/,
+      name: /SearchConfig orders-storage/,
     });
-    expect(cells(row)).toEqual([
-      "SecondaryStorageConfig",
-      "orders-storage",
-      "Ready",
-    ]);
+    expect(cells(row)).toEqual(["SearchConfig", "orders-storage", "Ready"]);
     expect(screen.queryByRole("region", { name: "Resources" })).toBeNull();
   });
 
@@ -426,7 +422,7 @@ describe("RequestOverview", () => {
     expect(
       cells(
         within(region("Connected")).getByRole("row", {
-          name: /SecondaryStorageConfig/,
+          name: /SearchConfig/,
         }),
       ).at(-1),
     ).toBe("Not in the namespace");
@@ -435,12 +431,12 @@ describe("RequestOverview", () => {
   it("marks the Ready of a connected contract Not known while its kind is not read", () => {
     show("secondary-storage", {
       contracts: {
-        SecondaryStorageConfig: [fixtureContract("orders-storage")],
+        SearchConfig: [fixtureContract("orders-storage")],
       },
-      unread: ["SecondaryStorageConfig"],
+      unread: ["SearchConfig"],
     });
     const row = within(region("Connected")).getByRole("row", {
-      name: /SecondaryStorageConfig/,
+      name: /SearchConfig/,
     });
     expect(cells(row).at(-1)).toBe("Ready: Not known");
   });

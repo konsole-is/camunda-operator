@@ -196,12 +196,12 @@ describe("BackupsTab", () => {
     expect(within(storage).getByText("Not registered yet")).toBeTruthy();
   });
 
-  it("names a missing SecondaryStorageConfig", () => {
+  it("names a missing SearchConfig", () => {
     render(
       <BackupsTab
         storage={{
-          kind: "unknown",
-          missing: "SecondaryStorageConfig orders-es",
+          kind: "elasticsearch",
+          missing: "SearchConfig orders-es",
           bucket: { name: "backups", location: "s3://acme-backups" },
           schedules: [],
         }}
@@ -211,7 +211,7 @@ describe("BackupsTab", () => {
     );
     const storage = screen.getByRole("region", { name: "Backup storage" });
     expect(
-      within(storage).getByText("SecondaryStorageConfig orders-es not found"),
+      within(storage).getByText("SearchConfig orders-es not found"),
     ).toBeTruthy();
   });
 

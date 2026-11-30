@@ -17,7 +17,7 @@ import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import {
   ENVIRONMENT_LABEL,
   MANAGEMENT_CLUSTER_LABEL,
@@ -315,7 +315,7 @@ function sourcesWith(
     databasePresets: [],
     databases: [],
     databaseConfigs: [],
-    secondaryStorageConfigs: [],
+    searchConfigs: [],
     objectStorageConfigs: [],
     optimizes: [],
     planes: [],
@@ -356,9 +356,12 @@ describe("contractUsage", () => {
     const sources = sourcesWith({
       clusters: [
         object<CamundaCluster>("CamundaCluster", "team-a", "orders", {
-          storageRef: "es",
+          storage: { search: "es" },
           backupStorageRef: "b",
           documentStorageRef: "b",
+        }),
+        object<CamundaCluster>("CamundaCluster", "team-a", "billing", {
+          storage: { database: "billing-db" },
         }),
       ],
     });
@@ -372,7 +375,7 @@ describe("contractUsage", () => {
     ]);
     expect(
       usersOf(sources, {
-        kind: "SecondaryStorageConfig",
+        kind: "SearchConfig",
         namespace: "team-a",
         name: "es",
       }),
@@ -381,7 +384,21 @@ describe("contractUsage", () => {
         kind: "CamundaCluster",
         namespace: "team-a",
         name: "orders",
-        fields: ["spec.storageRef"],
+        fields: ["spec.storage.search"],
+      },
+    ]);
+    expect(
+      usersOf(sources, {
+        kind: "DatabaseConfig",
+        namespace: "team-a",
+        name: "billing-db",
+      }),
+    ).toEqual([
+      {
+        kind: "CamundaCluster",
+        namespace: "team-a",
+        name: "billing",
+        fields: ["spec.storage.database"],
       },
     ]);
   });
@@ -701,7 +718,7 @@ describe("contractUsage", () => {
           {},
           {
             storage: {
-              secondaryStorageConfig: "old-es",
+              searchConfig: "old-es",
               bucketRef: "b",
               bucketLocation: "l",
               endpoint: "e",
@@ -712,7 +729,7 @@ describe("contractUsage", () => {
     });
     expect(
       usersOf(sources, {
-        kind: "SecondaryStorageConfig",
+        kind: "SearchConfig",
         namespace: "team-a",
         name: "old-es",
       }),
@@ -721,7 +738,7 @@ describe("contractUsage", () => {
         kind: "LogicalBackupElasticsearch",
         namespace: "team-a",
         name: "es-backup",
-        fields: ["status.storage.secondaryStorageConfig"],
+        fields: ["status.storage.searchConfig"],
       },
     ]);
   });
@@ -739,7 +756,6 @@ describe("contractUsage", () => {
         {
           phase,
           storage: {
-            secondaryStorageConfig: "rdbms",
             databaseConfig: "orders-db",
             databaseServerConfig: "postgres",
             databaseName: "orders",
@@ -769,13 +785,6 @@ describe("contractUsage", () => {
         ["status.storage.databaseServerConfig"],
       ],
     ]);
-    expect(
-      fieldsOf({
-        kind: "SecondaryStorageConfig",
-        namespace: "team-a",
-        name: "rdbms",
-      }),
-    ).toEqual([]);
     expect(
       fieldsOf({
         kind: "DatabaseConfig",
@@ -889,7 +898,7 @@ describe("contractUsage", () => {
         ...(orders.spec.plugins ?? []),
         {
           section: "secondary-storage",
-          registration: "existing-secondary-storage",
+          registration: "existing-search",
           parameters: "not an object" as unknown as object,
         },
       ];
@@ -921,19 +930,27 @@ describe("contractUsage", () => {
       expect(usersOf(sources, objectStorage("team-a", "backups"))).toEqual([]);
     });
 
-    it("counts a claim that selects secondary storage", () => {
+    it("counts a claim that selects an existing search engine or an existing database", () => {
       const sources = sourcesWith({
         clusterClaims: [
-          claim("team-a", "existing-secondary-storage", { name: "shared-es" }),
+          claim("team-a", "existing-search", { name: "shared-es" }),
+          claim("team-b", "existing-database", { name: "shared-db" }),
         ],
       });
       expect(
         usersOf(sources, {
-          kind: "SecondaryStorageConfig",
+          kind: "SearchConfig",
           namespace: "team-a",
           name: "shared-es",
         }).map((u) => u.fields),
-      ).toEqual([["spec.plugins.existing-secondary-storage.parameters.name"]]);
+      ).toEqual([["spec.plugins.existing-search.parameters.name"]]);
+      expect(
+        usersOf(sources, {
+          kind: "DatabaseConfig",
+          namespace: "team-b",
+          name: "shared-db",
+        }).map((u) => u.fields),
+      ).toEqual([["spec.plugins.existing-database.parameters.name"]]);
     });
 
     it("counts a plane claim under each database config that it selects", () => {
@@ -1056,6 +1073,64 @@ describe("contractUsage", () => {
         ).toEqual([["status.outputs.webModelerDatabaseConfig"]]);
       });
 
+      it("counts the contract that the storage output names by its key", () => {
+        const sources = sourcesWith({
+          sections: [section("storage", "secondaryStorage")],
+          requests: [
+            request("storage", { storage: '{"search":"orders-es"}' }),
+            request("storage", { storage: '{"database":"orders-db"}' }, "db"),
+          ],
+        });
+        expect(
+          usersOf(sources, {
+            kind: "SearchConfig",
+            namespace: "team-a",
+            name: "orders-es",
+          }).map((u) => [u.name, u.fields]),
+        ).toEqual([["orders-backups", ["status.outputs.storage"]]]);
+        expect(
+          usersOf(sources, {
+            kind: "DatabaseConfig",
+            namespace: "team-a",
+            name: "orders-db",
+          }).map((u) => [u.name, u.fields]),
+        ).toEqual([["db", ["status.outputs.storage"]]]);
+      });
+
+      it("ignores a storage output that names no contract", () => {
+        const sources = sourcesWith({
+          sections: [section("storage", "secondaryStorage")],
+          requests: [
+            request("storage", { storage: "orders-es" }, "plain"),
+            request("storage", { storage: '{"other":"x"}' }, "other"),
+            request("storage", { storage: '{"search":7}' }, "number"),
+          ],
+        });
+        expect(contractUsage(sources).size).toBe(0);
+      });
+
+      it("does not count a request as a user of the search engine that it wrote", () => {
+        const sources = sourcesWith({
+          sections: [section("storage", "secondaryStorage")],
+          requests: [request("storage", { storage: '{"search":"orders-es"}' })],
+          searchConfigs: [
+            {
+              kind: "SearchConfig",
+              metadata: {
+                namespace: "team-a",
+                name: "orders-es",
+                labels: {
+                  "plugins.camunda.io/registration": "acme-s3",
+                  "plugins.camunda.io/request": "orders-backups",
+                },
+              },
+              spec: {},
+            } as unknown as SearchConfig,
+          ],
+        });
+        expect(contractUsage(sources).size).toBe(0);
+      });
+
       it("does not count a request as a user of the contract that it wrote", () => {
         const sources = sourcesWith({
           sections: [section("backups", "backupStorage")],
@@ -1150,36 +1225,6 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("lists the secondary storage contracts of a database config", () => {
-    const sources = sourcesWith({
-      secondaryStorageConfigs: [
-        object<SecondaryStorageConfig>(
-          "SecondaryStorageConfig",
-          "team-a",
-          "rdbms",
-          {
-            type: "rdbms",
-            rdbms: { databaseConfigRef: "orders-db" },
-          },
-        ),
-      ],
-    });
-    expect(
-      usersOf(sources, {
-        kind: "DatabaseConfig",
-        namespace: "team-a",
-        name: "orders-db",
-      }),
-    ).toEqual([
-      {
-        kind: "SecondaryStorageConfig",
-        namespace: "team-a",
-        name: "rdbms",
-        fields: ["spec.rdbms.databaseConfigRef"],
-      },
-    ]);
-  });
-
   it.each([
     [
       { identityProvider: { keycloak: { databaseConfigRef: "db" } } },
@@ -1242,7 +1287,7 @@ describe("contractUsage", () => {
           "CamundaCluster",
           "team-a",
           "billing",
-          { storageRef: "shared-es" },
+          { storage: { search: "shared-es" } },
           {
             conditions: [
               {
@@ -1259,7 +1304,7 @@ describe("contractUsage", () => {
     });
     expect(
       usersOf(sources, {
-        kind: "SecondaryStorageConfig",
+        kind: "SearchConfig",
         namespace: "team-a",
         name: "shared-es",
       }),
@@ -1268,7 +1313,7 @@ describe("contractUsage", () => {
         kind: "CamundaCluster",
         namespace: "team-a",
         name: "billing",
-        fields: ["spec.storageRef"],
+        fields: ["spec.storage.search"],
         ready: {
           status: "False",
           reason: "StorageAlreadyAttached",
@@ -1283,7 +1328,7 @@ describe("contractUsage", () => {
     const sources = sourcesWith({
       clusters: [
         object<CamundaCluster>("CamundaCluster", "team-a", "orders", {
-          storageRef: "",
+          storage: { search: "" },
           backupStorageRef: "",
         }),
       ],
@@ -1435,6 +1480,19 @@ describe("waitingRequests", () => {
     expect(waitingRequests(archive, sources, [])).toEqual([]);
   });
 
+  it.each(["SearchConfig", "DatabaseConfig"] as const)(
+    "names a request of a secondaryStorage section that has no outputs yet for a %s",
+    (kind) => {
+      const sources = sourcesWith({
+        sections: [section("storage", "secondaryStorage")],
+        requests: [request("orders-storage", { section: "storage" })],
+      });
+      expect(
+        waitingRequests({ kind, namespace: "team-a", name: "x" }, sources, []),
+      ).toEqual([{ request: "PluginRequest team-a/orders-storage" }]);
+    },
+  );
+
   it.each(["PluginSection", "PluginRequest"])(
     "names no request while %s is not read, also when a section is missing",
     (kind) => {
@@ -1503,7 +1561,7 @@ describe("unreadUserKinds", () => {
   it("names the lists that resolve a claim selection for a kind that a claim can select", () => {
     const unread = ["Environment", "Namespace", "PluginRegistration"];
     expect(unreadUserKinds("ObjectStorageConfig", unread)).toEqual(unread);
-    expect(unreadUserKinds("SecondaryStorageConfig", unread)).toEqual(unread);
+    expect(unreadUserKinds("SearchConfig", unread)).toEqual(unread);
     expect(unreadUserKinds("DatabaseConfig", unread)).toEqual(unread);
     expect(unreadUserKinds("ManagementAuthConfig", unread)).toEqual([]);
   });
@@ -1517,7 +1575,7 @@ describe("unreadUserKinds", () => {
   it("names an unread section list for each kind that a slot output can name", () => {
     const unread = ["PluginSection"];
     expect(unreadUserKinds("ObjectStorageConfig", unread)).toEqual(unread);
-    expect(unreadUserKinds("SecondaryStorageConfig", unread)).toEqual(unread);
+    expect(unreadUserKinds("SearchConfig", unread)).toEqual(unread);
     expect(unreadUserKinds("DatabaseConfig", unread)).toEqual(unread);
     expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual([]);
     expect(unreadUserKinds("ManagementAuthConfig", unread)).toEqual([]);
@@ -1526,19 +1584,22 @@ describe("unreadUserKinds", () => {
   it("names an unread point-in-time restore only for a database server contract", () => {
     const unread = ["PointInTimeRestore"];
     expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual(unread);
-    expect(unreadUserKinds("SecondaryStorageConfig", unread)).toEqual([]);
+    expect(unreadUserKinds("SearchConfig", unread)).toEqual([]);
     expect(unreadUserKinds("DatabaseConfig", unread)).toEqual([]);
   });
 
   // A new reference of contractUsage belongs in these sources too, or this
   // test misses its kind.
   it("knows every kind that contractUsage lists as a user", () => {
-    const named = { storageRef: "s", backupStorageRef: "o" };
+    const named = { storage: { search: "s" }, backupStorageRef: "o" };
     const sources = sourcesWith({
       clusters: [
         object<CamundaCluster>("CamundaCluster", "ns", "c", {
           ...named,
           documentStorageRef: "o",
+        }),
+        object<CamundaCluster>("CamundaCluster", "ns", "c-db", {
+          storage: { database: "dc" },
         }),
       ],
       clusterClaims: [
@@ -1572,11 +1633,6 @@ describe("unreadUserKinds", () => {
           serverRef: "dsc",
         }),
       ],
-      secondaryStorageConfigs: [
-        object<SecondaryStorageConfig>("SecondaryStorageConfig", "ns", "s", {
-          rdbms: { databaseConfigRef: "dc" },
-        }),
-      ],
       optimizes: [
         object<CamundaOptimize>("CamundaOptimize", "ns", "o", {
           managementAuthRef: "m",
@@ -1598,7 +1654,7 @@ describe("unreadUserKinds", () => {
           "ns",
           "eb",
           {},
-          { storage: { secondaryStorageConfig: "s", bucketRef: "o" } },
+          { storage: { searchConfig: "s", bucketRef: "o" } },
         ),
       ],
       rdbmsBackups: [
@@ -1636,8 +1692,15 @@ describe("unreadUserKinds", () => {
         {
           metadata: { namespace: "ns", name: "rq" },
           spec: {
-            registration: "existing-secondary-storage",
+            registration: "existing-search",
             parameters: { name: "s" },
+          },
+        } as unknown as PluginRequest,
+        {
+          metadata: { namespace: "ns", name: "rq-db" },
+          spec: {
+            registration: "existing-database",
+            parameters: { name: "dc" },
           },
         } as unknown as PluginRequest,
         {
@@ -1654,7 +1717,6 @@ describe("unreadUserKinds", () => {
           {},
           {
             storage: {
-              secondaryStorageConfig: "s",
               databaseConfig: "dc",
               databaseServerConfig: "dsc",
             },

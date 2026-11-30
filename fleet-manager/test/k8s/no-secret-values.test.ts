@@ -166,11 +166,27 @@ beforeAll(async () => {
       },
     },
   });
+  // A search engine contract created by hand that reads its credentials
+  // from the Secret leak, and a cluster that names it.
+  await api.create({
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchConfig",
+    metadata: { name: "leak", namespace },
+    spec: {
+      engine: "elasticsearch",
+      endpoint: "https://leak:9200",
+      credentialsSecretRef: {
+        name: "leak",
+        usernameKey: "username",
+        passwordKey: "password",
+      },
+    },
+  });
   await api.create({
     apiVersion: "core.camunda.io/v1",
     kind: "CamundaCluster",
     metadata: { name: "leak", namespace },
-    spec: { storageRef: "storage", platformConfigRef: "platform" },
+    spec: { storage: { search: "leak" }, platformConfigRef: "platform" },
   });
   // A version in the range of the backpressure query makes the warnings
   // route ask Prometheus.

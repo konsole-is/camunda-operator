@@ -97,7 +97,7 @@ test("the Claim tab of a ready cluster shows a panel for each choice", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("region", {
-      name: "Secondary storage: Existing secondary storage",
+      name: "Secondary storage: Existing search engine",
       exact: true,
     }),
   ).toBeVisible();

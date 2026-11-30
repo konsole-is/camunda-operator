@@ -120,7 +120,7 @@ export const SPEC_FIELDS = {
   podLabels: "brokers",
   podAnnotations: "brokers",
   scheduling: "brokers",
-  storageRef: "brokers",
+  storage: "brokers",
   indexReplicas: "brokers",
   backupStorageRef: "brokers",
   documentStorageRef: "brokers",
@@ -202,7 +202,7 @@ function impactsOf(input: ClusterChangeInput): {
   const restartsAll =
     (["presetRef", "releaseRef", "platformConfigRef"] as const).some(
       (name) => changed(name) && refs[name] !== live.spec[name],
-    ) || before.spec.storageRef !== after.spec.storageRef;
+    ) || !equalJSON(before.spec.storage, after.spec.storage);
   if (restartsAll) {
     lines.add(RESTART_ALL);
     brokers = true;

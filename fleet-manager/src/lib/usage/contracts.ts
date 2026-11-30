@@ -18,7 +18,11 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
+import {
+  storageContractOf,
+  storageOutputNames,
+} from "@/lib/clusters/storage-contract";
 import {
   MANAGEMENT_CLUSTER_LABEL,
   MANAGEMENT_CLUSTER_NAMESPACE_LABEL,
@@ -44,7 +48,7 @@ import { requestedParameters } from "./requested";
 /** CONTRACT_KINDS are the kinds of the connection contracts, in the order of the Connections tabs. */
 export const CONTRACT_KINDS = [
   "ObjectStorageConfig",
-  "SecondaryStorageConfig",
+  "SearchConfig",
   "DatabaseServerConfig",
   "DatabaseConfig",
   "ManagementAuthConfig",
@@ -196,7 +200,7 @@ export type ContractUserSources = {
   databasePresets: readonly DatabaseServerPreset[];
   databases: readonly Database[];
   databaseConfigs: readonly DatabaseConfig[];
-  secondaryStorageConfigs: readonly SecondaryStorageConfig[];
+  searchConfigs: readonly SearchConfig[];
   objectStorageConfigs: readonly ObjectStorageConfig[];
   optimizes: readonly CamundaOptimize[];
   planes: readonly CamundaManagementCluster[];
@@ -334,12 +338,17 @@ export function contractUsage(
   };
 
   for (const cluster of sources.clusters) {
+    const storage = storageContractOf(cluster.spec);
     add("CamundaCluster", cluster, [
-      {
-        kind: "SecondaryStorageConfig",
-        name: cluster.spec.storageRef,
-        field: "spec.storageRef",
-      },
+      ...(storage
+        ? [
+            {
+              kind: storage.kind,
+              name: storage.name,
+              field: `spec.storage.${storage.key}`,
+            },
+          ]
+        : []),
       {
         kind: "ObjectStorageConfig",
         name: cluster.spec.backupStorageRef,
@@ -436,9 +445,9 @@ export function contractUsage(
         field: "status.storage.bucketRef",
       },
       {
-        kind: "SecondaryStorageConfig",
-        name: backup.status?.storage?.secondaryStorageConfig,
-        field: "status.storage.secondaryStorageConfig",
+        kind: "SearchConfig",
+        name: backup.status?.storage?.searchConfig,
+        field: "status.storage.searchConfig",
       },
     ]);
   }
@@ -477,15 +486,6 @@ export function contractUsage(
         kind: "DatabaseServerConfig",
         name: config.spec.serverRef,
         field: "spec.serverRef",
-      },
-    ]);
-  }
-  for (const config of sources.secondaryStorageConfigs) {
-    add("SecondaryStorageConfig", config, [
-      {
-        kind: "DatabaseConfig",
-        name: config.spec.rdbms?.databaseConfigRef,
-        field: "spec.rdbms.databaseConfigRef",
       },
     ]);
   }
@@ -606,15 +606,28 @@ function contractParameters(
   });
 }
 
-// OUTPUT_CONTRACTS gives the contract kind of each output of SLOT_FIELDS
-// that fills a contract reference.
-const OUTPUT_CONTRACTS: Readonly<Record<string, ContractKind>> = {
-  objectStorageConfig: "ObjectStorageConfig",
-  secondaryStorageConfig: "SecondaryStorageConfig",
-  keycloakDatabaseConfig: "DatabaseConfig",
-  identityDatabaseConfig: "DatabaseConfig",
-  webModelerDatabaseConfig: "DatabaseConfig",
+// OUTPUT_CONTRACTS gives the contract kinds that each output of
+// SLOT_FIELDS that fills a contract reference can name.
+const OUTPUT_CONTRACTS: Readonly<Record<string, readonly ContractKind[]>> = {
+  objectStorageConfig: ["ObjectStorageConfig"],
+  storage: ["SearchConfig", "DatabaseConfig"],
+  keycloakDatabaseConfig: ["DatabaseConfig"],
+  identityDatabaseConfig: ["DatabaseConfig"],
+  webModelerDatabaseConfig: ["DatabaseConfig"],
 };
+
+// outputContractsOf returns the contracts that value of output names. For the
+// storage output, these are all the names of storageOutputNames, so a
+// contract stays in use whichever one the claim controller picks.
+function outputContractsOf(
+  output: string,
+  value: string,
+): [ContractKind, string][] {
+  const kinds = own(OUTPUT_CONTRACTS, output);
+  if (!kinds) return [];
+  if (output !== "storage") return [[kinds[0], value]];
+  return storageOutputNames(value).map(({ kind, name }) => [kind, name]);
+}
 
 // outputContracts returns the contracts that the status outputs of request
 // name through the slot of its section. A built-in registration names its
@@ -634,10 +647,13 @@ function outputContracts(
     ),
   );
   return [...outputKeys].flatMap((output) => {
-    const kind = own(OUTPUT_CONTRACTS, output);
-    const name = own(outputs, output);
-    if (!kind || !name || writtenBy(request, kind, name, sources)) return [];
-    return [{ kind, name, field: `status.outputs.${output}` }];
+    const value = own(outputs, output);
+    if (!value) return [];
+    return outputContractsOf(output, value).flatMap(([kind, name]) =>
+      writtenBy(request, kind, name, sources)
+        ? []
+        : [{ kind, name, field: `status.outputs.${output}` }],
+    );
   });
 }
 
@@ -659,7 +675,7 @@ function writtenBy(
 ): boolean {
   const lists: Partial<Record<ContractKind, readonly LabeledObject[]>> = {
     ObjectStorageConfig: sources.objectStorageConfigs,
-    SecondaryStorageConfig: sources.secondaryStorageConfigs,
+    SearchConfig: sources.searchConfigs,
     DatabaseConfig: sources.databaseConfigs,
   };
   const namespace = request.metadata.namespace;
@@ -703,8 +719,8 @@ export function waitingRequests(
 ): WaitingRequest[] {
   if (WAITING_KINDS.some((k) => unread.includes(k))) return [];
   const slots = new Set(
-    SLOT_FIELDS.filter(
-      (row) => own(OUTPUT_CONTRACTS, row.output) === ref.kind,
+    SLOT_FIELDS.filter((row) =>
+      own(OUTPUT_CONTRACTS, row.output)?.includes(ref.kind),
     ).map((row) => row.slot),
   );
   if (slots.size === 0) return [];
@@ -790,7 +806,7 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "LogicalBackupRDBMS",
     ...SELECTION_KINDS,
   ],
-  SecondaryStorageConfig: [
+  SearchConfig: [
     "CamundaCluster",
     "CamundaClusterClaim",
     "LogicalBackupElasticsearch",
@@ -803,9 +819,10 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "PointInTimeRestore",
   ],
   DatabaseConfig: [
+    "CamundaCluster",
+    "CamundaClusterClaim",
     "CamundaManagementCluster",
     "CamundaManagementClusterClaim",
-    "SecondaryStorageConfig",
     ...SELECTION_KINDS,
   ],
   ManagementAuthConfig: ["CamundaClusterClaim", "CamundaOptimize"],

@@ -111,7 +111,8 @@ export const empty: FleetSources = {
   sections: [],
   registrations: [],
   requests: [],
-  storage: [],
+  searchConfigs: [],
+  databaseConfigs: [],
   optimizes: [],
   backups: [],
 };

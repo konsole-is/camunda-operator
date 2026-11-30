@@ -269,7 +269,8 @@ function data(over: Partial<ClusterCreateData> = {}): ClusterCreateData {
     accessRequests: [billingAccess],
     elasticsearchPresets: [],
     databaseServerPresets: [],
-    secondaryStorageConfigs: [],
+    searchConfigs: [],
+    databaseConfigs: [],
     objectStorageConfigs: [],
     releases: [
       release("camunda-8-8", "8.8.4"),
@@ -631,7 +632,7 @@ describe("ClusterCreateFlow", () => {
   it("blocks step 2 when a storage config list cannot be read", async ({
     user,
   }) => {
-    live.errors.SecondaryStorageConfig = "forbidden";
+    live.errors.SearchConfig = "forbidden";
     show(data({ accessRequests: [] }));
     await fillBasics(user, "search");
     expect(next().disabled).toBe(false);
@@ -640,7 +641,7 @@ describe("ClusterCreateFlow", () => {
 
     expect(
       screen.getAllByText(
-        "The fleet manager could not read the SecondaryStorageConfig objects: forbidden",
+        "The fleet manager could not read the SearchConfig objects: forbidden",
       ).length,
     ).toBeGreaterThan(0);
     expect(next().disabled).toBe(true);
@@ -1230,6 +1231,118 @@ const newNamespace = {
   kind: "Namespace",
   metadata: { name: "team-new", labels: { [ENVIRONMENT_LABEL]: "prod" } },
 };
+
+// existingStorageData offers the secondary storage section with the two
+// existing options: an existing search engine and an existing database,
+// with one contract of each in team-a.
+function existingStorageData(): ClusterCreateData {
+  const section: Resource<"PluginSection"> = {
+    ...backupSection,
+    metadata: { name: "secondary-storage" },
+    spec: {
+      ...backupSection.spec,
+      label: "Secondary storage",
+      order: 50,
+      slot: "secondaryStorage",
+      emptyOptionLabel: "No secondary storage",
+    },
+  };
+  const existing = (
+    name: string,
+    label: string,
+  ): Resource<"PluginRegistration"> => ({
+    ...gateway,
+    metadata: { name },
+    spec: {
+      sections: ["secondary-storage"],
+      mode: "Optional",
+      label,
+      deletionPolicies: ["Delete", "Orphan"],
+      serviceAccount: { name: "camunda-operator", namespace: "system" },
+      controller: { name: "camunda-operator", version: "0.0.0" },
+      parameters: {
+        type: "object",
+        required: ["name"],
+        properties: { name: { type: "string", minLength: 1, title: "Name" } },
+      },
+    },
+  });
+  const environment = prod();
+  environment.spec.sections = {
+    ...environment.spec.sections,
+    "secondary-storage": { allowed: ["existing-search", "existing-database"] },
+  };
+  environment.spec.parameters = {
+    "existing-search": { name: { claimEditable: true } },
+    "existing-database": { name: { claimEditable: true } },
+  };
+  const contract = <K extends "SearchConfig" | "DatabaseConfig">(
+    kind: K,
+    name: string,
+  ) =>
+    ({
+      apiVersion: "core.camunda.io/v1",
+      kind,
+      metadata: { namespace: "team-a", name },
+      spec: {},
+    }) as unknown as Resource<K>;
+  return data({
+    environments: [environment],
+    sections: [accessSection, section],
+    registrations: [
+      gateway,
+      internal,
+      existing("existing-search", "Existing search engine"),
+      existing("existing-database", "Existing database"),
+    ],
+    accessRequests: [],
+    searchConfigs: [contract("SearchConfig", "orders-search")],
+    databaseConfigs: [contract("DatabaseConfig", "orders-db")],
+  });
+}
+
+describe("ClusterCreateFlow existing storage", () => {
+  it.for([
+    ["Existing search engine", "existing-search", "orders-search"],
+    ["Existing database", "existing-database", "orders-db"],
+  ] as const)(
+    "offers %s next to the other existing option and sends the picked name",
+    async ([label, registration, name], { user }) => {
+      show(existingStorageData());
+      await fillBasics(user, "orders");
+      await user.click(next());
+      const storage = screen.getByRole("group", { name: "Secondary storage" });
+      expect(
+        within(storage).getByRole("radio", { name: /^Existing search engine/ }),
+      ).toBeTruthy();
+      expect(
+        within(storage).getByRole("radio", { name: /^Existing database/ }),
+      ).toBeTruthy();
+      await user.click(
+        within(storage).getByRole("radio", { name: new RegExp(`^${label}`) }),
+      );
+      await user.selectOptions(
+        within(storage).getByRole("combobox", { name: "Name" }),
+        name,
+      );
+      for (let i = 0; i < 3; i++) await user.click(next());
+      expect(heading("Review")).toBeTruthy();
+      await waitFor(() => expect(create().disabled).toBe(false));
+      await user.click(create());
+      await screen.findByRole("heading", {
+        name: "Creating the cluster orders",
+      });
+      const claim = fakeWriter.applied[0].apply.at(-1) as unknown as {
+        spec: { plugins: unknown[] };
+      };
+      expect(claim.spec.plugins).toContainEqual({
+        section: "secondary-storage",
+        registration,
+        parameters: { name },
+      });
+    },
+  );
+});
 
 describe("ClusterCreateFlow write", () => {
   it("Create in direct mode writes the new namespace and the claim, then shows the progress", async ({

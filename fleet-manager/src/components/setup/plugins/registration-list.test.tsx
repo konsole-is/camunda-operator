@@ -98,7 +98,7 @@ describe("RegistrationList", () => {
 
   it("shows the controller, the version, and how long a row is healthy", () => {
     list();
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).getByText("camunda-operator 0.0.0-dev")).toBeTruthy();
     expect(within(row).getByText(/Healthy since 3d ago/)).toBeTruthy();
     expect(
@@ -112,17 +112,17 @@ describe("RegistrationList", () => {
 
   it("links each option to its detail page", () => {
     list();
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(
       within(row)
-        .getByRole("link", { name: /existing-secondary-storage/ })
+        .getByRole("link", { name: /existing-search/ })
         .getAttribute("href"),
-    ).toBe("/setup/plugins/existing-secondary-storage");
+    ).toBe("/setup/plugins/existing-search");
   });
 
   it("shows the mode, the requests by environment, the operator versions, and Orphan", () => {
     list();
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).getByText("Optional")).toBeTruthy();
     expect(within(row).getByText("Production 1")).toBeTruthy();
     expect(within(row).getByText("Any")).toBeTruthy();
@@ -169,7 +169,7 @@ describe("RegistrationList", () => {
         ],
       }),
     });
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).queryByText(/Production/)).toBeNull();
   });
 
@@ -221,7 +221,7 @@ describe("RegistrationList", () => {
   it("makes no health claim on a row while PluginRegistration is not read", () => {
     const unread = { ...sources, stale: ["PluginRegistration"] };
     list({ groups: registrationGroups(unread), stale: unread.stale });
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).getByText("Accepted: Not known")).toBeTruthy();
     expect(within(row).getByText("Ready: Not known")).toBeTruthy();
     expect(within(row).queryByText(/Ready: True/)).toBeNull();
@@ -245,14 +245,14 @@ describe("RegistrationList", () => {
   it("shows the requests as not known while PluginRequest is not read", () => {
     const unread = { ...sources, requests: [], stale: ["PluginRequest"] };
     list({ groups: registrationGroups(unread), stale: unread.stale });
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).getByText("Not known")).toBeTruthy();
   });
 
   it("shows the total but not the environments of the requests while Environment is not read", () => {
     const unread = { ...sources, stale: ["Environment"] };
     list({ groups: registrationGroups(unread), stale: unread.stale });
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).getByText("1")).toBeTruthy();
     expect(within(row).getByText("Environments not known")).toBeTruthy();
     expect(within(row).queryByText(/Production/)).toBeNull();
@@ -427,7 +427,7 @@ describe("RegistrationListLive", () => {
         now="2026-11-13T09:00:00Z"
       />,
     );
-    const row = rowOf("Secondary storage", "existing-secondary-storage");
+    const row = rowOf("Secondary storage", "existing-search");
     expect(within(row).getByText("Ready: Not known")).toBeTruthy();
     expect(within(row).queryByText(/Ready: True/)).toBeNull();
     expect(within(row).queryByText(/Healthy since/)).toBeNull();
@@ -445,9 +445,9 @@ describe("RegistrationListLive", () => {
         />,
       );
       const healthy = () =>
-        within(
-          rowOf("Secondary storage", "existing-secondary-storage"),
-        ).getByText(/Healthy since/).textContent;
+        within(rowOf("Secondary storage", "existing-search")).getByText(
+          /Healthy since/,
+        ).textContent;
       expect(healthy()).toBe("Healthy since 3d ago");
       act(() => vi.advanceTimersByTime(24 * 60 * 60 * 1000));
       expect(healthy()).toBe("Healthy since 4d ago");

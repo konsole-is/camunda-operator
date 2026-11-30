@@ -13,7 +13,7 @@ function kubectl(...args: string[]): string {
 }
 
 // The journey deletes a claim of its own and never touches the claim of the
-// harness. Its cluster takes backups to a SecondaryStorageConfig without a
+// harness. Its cluster takes backups to a SearchConfig without a
 // snapshot repository, so the operator refuses it. The journey checks only
 // the delete.
 const claim = `apiVersion: fleet.camunda.io/v1alpha1
@@ -29,7 +29,7 @@ spec:
     - section: backup-storage
       registration: fleet-harness
     - section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       parameters:
         name: fleet-harness-storage
 `;

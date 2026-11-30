@@ -10,7 +10,7 @@ const refused: ContractUser = {
   kind: "CamundaCluster",
   namespace: "team-a",
   name: "billing",
-  fields: ["spec.storageRef"],
+  fields: ["spec.storage.search"],
   ready: {
     status: "False",
     reason: "StorageAlreadyAttached",
@@ -49,7 +49,7 @@ describe("UsersTable", () => {
     ).toBeTruthy();
   });
 
-  it("shows a cluster refused by a secondary storage contract with its own Ready", () => {
+  it("shows a cluster refused by a search engine contract with its own Ready", () => {
     render(<UsersTable users={[refused]} />);
     const row = rowOf("team-a/billing");
     expect(

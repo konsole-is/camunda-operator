@@ -37,7 +37,7 @@ test("lists a contract created by hand with its user", async ({ page }) => {
   await expect(user.getByText("spec.backupStorageRef")).toBeVisible();
   await checkPage(page, "connection-detail");
 
-  await page.goto("/setup/connections?tab=secondary-storage");
+  await page.goto("/setup/connections?tab=search");
   await page
     .getByRole("link", { name: "camundacluster-sample-storage" })
     .click();
@@ -46,7 +46,7 @@ test("lists a contract created by hand with its user", async ({ page }) => {
       .getByRole("region", { name: "Used by" })
       .getByRole("row")
       .filter({ hasText: "team-a/camundacluster-sample" })
-      .getByText("spec.storageRef"),
+      .getByText("spec.storage.search"),
   ).toBeVisible();
 });
 

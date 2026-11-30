@@ -91,7 +91,7 @@ function StorageSection({ storage }: { storage: BackupStorage }) {
       ) : (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
           {storage.missing && (
-            <Term label="Secondary storage">
+            <Term label="Storage">
               <span className="text-bad">{storage.missing} not found</span>
             </Term>
           )}

@@ -65,8 +65,9 @@ export const SLOT_FIELDS: readonly SlotField[] = (
       claimKind: cluster,
       slot: "secondaryStorage",
       kind: "CamundaCluster",
-      names: ["spec", "storageRef"],
-      output: "secondaryStorageConfig",
+      names: ["spec", "storage"],
+      output: "storage",
+      object: true,
     },
     {
       claimKind: cluster,

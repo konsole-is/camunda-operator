@@ -69,7 +69,7 @@ function data(managed = true): ClusterPageData {
     ],
     presets: [],
     releases: [],
-    storage: [],
+    searchConfigs: [],
     requests: [],
     pods: [],
     podSelector: "camunda.io/cluster=orders",

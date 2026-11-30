@@ -474,7 +474,12 @@ export function FleetViewLive({
     initial.registrations,
   );
   const requests = useResources("PluginRequest", {}, initial.requests);
-  const storage = useResources("SecondaryStorageConfig", {}, initial.storage);
+  const searchConfigs = useResources("SearchConfig", {}, initial.searchConfigs);
+  const databaseConfigs = useResources(
+    "DatabaseConfig",
+    {},
+    initial.databaseConfigs,
+  );
   const optimizes = useResources("CamundaOptimize", {}, initial.optimizes);
   const backupsES = useResources(
     "LogicalBackupElasticsearch",
@@ -502,7 +507,8 @@ export function FleetViewLive({
       sections: sections.items,
       registrations: registrations.items,
       requests: requests.items,
-      storage: storage.items,
+      searchConfigs: searchConfigs.items,
+      databaseConfigs: databaseConfigs.items,
       optimizes: optimizes.items,
       backups: [...backupsES.items, ...backupsRDBMS.items],
     }),
@@ -516,7 +522,8 @@ export function FleetViewLive({
       sections.items,
       registrations.items,
       requests.items,
-      storage.items,
+      searchConfigs.items,
+      databaseConfigs.items,
       optimizes.items,
       backupsES.items,
       backupsRDBMS.items,
@@ -531,7 +538,8 @@ export function FleetViewLive({
     ["PluginSection", sections],
     ["PluginRegistration", registrations],
     ["PluginRequest", requests],
-    ["SecondaryStorageConfig", storage],
+    ["SearchConfig", searchConfigs],
+    ["DatabaseConfig", databaseConfigs],
     ["CamundaOptimize", optimizes],
     ["LogicalBackupElasticsearch", backupsES],
     ["LogicalBackupRDBMS", backupsRDBMS],

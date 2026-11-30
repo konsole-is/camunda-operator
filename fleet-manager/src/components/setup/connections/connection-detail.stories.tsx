@@ -48,7 +48,7 @@ const meta = {
   component: ConnectionDetail,
   args: {
     target: {
-      kind: "SecondaryStorageConfig",
+      kind: "SearchConfig",
       namespace: "team-a",
       name: "shared-es",
     },
@@ -71,7 +71,7 @@ export const ManagedByAnElasticsearchCluster: Story = {
   name: "Managed by an Elasticsearch cluster",
   args: {
     target: {
-      kind: "SecondaryStorageConfig",
+      kind: "SearchConfig",
       namespace: "team-a",
       name: "orders-es",
     },
@@ -207,13 +207,13 @@ export const DeleteRefusedForAUsedContract: Story = {
     target: { kind: "DatabaseConfig", namespace: "team-a", name: "orders-db" },
     sources: {
       ...connectionFixtures(),
-      secondaryStorageConfigs: [
-        ...connectionFixtures().secondaryStorageConfigs,
+      clusters: [
+        ...connectionFixtures().clusters,
         {
           apiVersion: "core.camunda.io/v1",
-          kind: "SecondaryStorageConfig",
+          kind: "CamundaCluster",
           metadata: { namespace: "team-a", name: "orders-rdbms" },
-          spec: { type: "rdbms", rdbms: { databaseConfigRef: "orders-db" } },
+          spec: { storage: { database: "orders-db" } },
         },
       ],
       errors: [],

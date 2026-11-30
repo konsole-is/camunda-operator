@@ -41,7 +41,7 @@ export const LOCK_FIELDS: readonly LockRow[] = [
     reason: "claimController",
     names: ["spec", "clusterRef", "name"],
   },
-  { kind: "CamundaCluster", reason: "section", names: ["spec", "storageRef"] },
+  { kind: "CamundaCluster", reason: "section", names: ["spec", "storage"] },
   {
     kind: "CamundaCluster",
     reason: "section",

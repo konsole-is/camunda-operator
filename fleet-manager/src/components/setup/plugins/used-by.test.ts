@@ -33,7 +33,7 @@ const esRequest = pluginRequest(
     ],
     resources: [
       { kind: "ElasticsearchCluster", name: "orders-es", onOrphan: "Kept" },
-      { kind: "SecondaryStorageConfig", name: "orders-es", onOrphan: "Kept" },
+      { kind: "SearchConfig", name: "orders-es", onOrphan: "Kept" },
     ],
   },
 );
@@ -69,7 +69,7 @@ describe("usedByRows", () => {
         resources: [
           { kind: "ElasticsearchCluster", name: "orders-es", onOrphan: "Kept" },
           {
-            kind: "SecondaryStorageConfig",
+            kind: "SearchConfig",
             name: "orders-es",
             onOrphan: "Kept",
           },

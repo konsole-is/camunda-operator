@@ -4,7 +4,7 @@ import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
 import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
+import type { SearchConfig } from "@/generated/crds/searchconfig";
 import { LAST_APPLIED_ANNOTATION, referenceNameError } from "@/lib/labels";
 import { child } from "@/lib/merge";
 import { equalJSON, isObject } from "@/lib/policy";
@@ -32,10 +32,6 @@ const OBJECT_STORAGE_BLOCK = {
   GCS: "gcs",
   AzureBlob: "azureBlob",
 } as const;
-const SECONDARY_STORAGE_BLOCK = {
-  elasticsearch: "elasticsearch",
-  rdbms: "rdbms",
-} as const;
 
 /** draftOf returns a copy of the spec of contract, or an empty spec without a contract. */
 export function draftOf(contract: ContractObject | undefined): ContractDraft {
@@ -47,9 +43,9 @@ export function draftOf(contract: ContractObject | undefined): ContractDraft {
 }
 
 /**
- * draftErrors returns the fields that the CRD of kind requires and draft
- * leaves empty, each with its spec path and a message for the admin. It
- * checks no other rule: the dry run of the review does.
+ * draftErrors returns an error for each field that the CRD of kind requires
+ * and draft leaves empty, and for some other rules of the CRD, each with its
+ * spec path and a message for the admin. The dry run checks the rest.
  */
 export function draftErrors(
   kind: ContractKind,
@@ -97,35 +93,34 @@ export function draftErrors(
       }
       break;
     }
-    case "SecondaryStorageConfig": {
-      const spec = draft.spec as SecondaryStorageConfig["spec"];
-      if (spec.type === "elasticsearch" && spec.elasticsearch) {
-        const es = spec.elasticsearch;
-        need(es.endpoint, "elasticsearch.endpoint", "Enter the endpoint.");
-        if (es.nodeCount !== undefined)
-          need(
-            Number.isInteger(es.nodeCount) && es.nodeCount >= 1,
-            "elasticsearch.nodeCount",
-            "Enter a node count of 1 or more, or leave it empty.",
-          );
+    case "SearchConfig": {
+      const spec = draft.spec as SearchConfig["spec"];
+      need(spec.endpoint, "endpoint", "Enter the endpoint.");
+      if (spec.nodeCount !== undefined)
         need(
-          es.credentialsSecretRef?.name,
-          "elasticsearch.credentialsSecretRef",
-          "Pick the Secret of the credentials.",
+          Number.isInteger(spec.nodeCount) && spec.nodeCount >= 1,
+          "nodeCount",
+          "Enter a node count of 1 or more, or leave it empty.",
         );
-        if (es.caSecretRef)
-          need(
-            es.caSecretRef.name && es.caSecretRef.key,
-            "elasticsearch.caSecretRef",
-            "Pick the Secret and the key of the CA certificate.",
-          );
+      need(
+        spec.credentialsSecretRef?.name,
+        "credentialsSecretRef",
+        "Pick the Secret of the credentials.",
+      );
+      if (spec.caSecretRef) {
+        need(
+          spec.caSecretRef.name && spec.caSecretRef.key,
+          "caSecretRef",
+          "Pick the Secret and the key of the CA certificate.",
+        );
+        // The CEL rule of the CRD refuses a CA certificate on any other
+        // scheme. An endpoint that is not entered yet has its own error.
+        need(
+          !spec.endpoint || /^https:/i.test(spec.endpoint),
+          "caSecretRef",
+          "A CA certificate needs an https endpoint.",
+        );
       }
-      if (spec.type === "rdbms" && spec.rdbms)
-        need(
-          spec.rdbms.databaseConfigRef,
-          "rdbms.databaseConfigRef",
-          "Pick the database config.",
-        );
       break;
     }
     case "DatabaseServerConfig": {
@@ -270,9 +265,9 @@ export function updateChange(
 
 /**
  * newSpec returns the spec of a new contract of kind: an S3 object storage
- * with a workload identity, an Elasticsearch secondary storage, a
- * PostgreSQL database server, and an empty spec of the other kinds. Each
- * call gives a new object.
+ * with a workload identity, an Elasticsearch search engine, a PostgreSQL
+ * database server, and an empty spec of the other kinds. Each call gives a
+ * new object.
  */
 export function newSpec(kind: ContractKind): ContractObject["spec"] {
   const specs: Record<ContractKind, () => Record<string, unknown>> = {
@@ -280,10 +275,7 @@ export function newSpec(kind: ContractKind): ContractObject["spec"] {
       type: "S3",
       s3: { auth: { type: "workloadIdentity" } },
     }),
-    SecondaryStorageConfig: () => ({
-      type: "elasticsearch",
-      elasticsearch: {},
-    }),
+    SearchConfig: () => ({ engine: "elasticsearch" }),
     DatabaseServerConfig: () => ({ engine: "postgres" }),
     DatabaseConfig: () => ({}),
     ManagementAuthConfig: () => ({}),
@@ -313,30 +305,18 @@ export function copyDraft(
 }
 
 /**
- * withStorageType returns the draft of a contract of kind with the storage
- * type type and a new block of that type: a workload identity for an
- * object storage type, empty for a secondary storage type. A pick of
- * another type starts from it, so the spec holds only the block of its
- * type.
+ * withStorageType returns the draft of an object storage contract with the
+ * storage type type and a new block of that type with a workload identity.
+ * A pick of another type starts from it, so the spec holds only the block
+ * of its type.
  */
 export function withStorageType(
-  kind: "ObjectStorageConfig" | "SecondaryStorageConfig",
-  type: string,
+  type: ObjectStorageConfig["spec"]["type"],
 ): ContractDraft {
-  const spec =
-    kind === "ObjectStorageConfig"
-      ? {
-          type,
-          [OBJECT_STORAGE_BLOCK[type as keyof typeof OBJECT_STORAGE_BLOCK]]: {
-            auth: { type: "workloadIdentity" },
-          },
-        }
-      : {
-          type,
-          [SECONDARY_STORAGE_BLOCK[
-            type as keyof typeof SECONDARY_STORAGE_BLOCK
-          ]]: {},
-        };
+  const spec = {
+    type,
+    [OBJECT_STORAGE_BLOCK[type]]: { auth: { type: "workloadIdentity" } },
+  };
   return { spec: spec as unknown as ContractDraft["spec"] };
 }
 
@@ -478,7 +458,7 @@ function specOf(
 
 const KIND_WORDS: Record<ContractKind, string> = {
   ObjectStorageConfig: "object storage",
-  SecondaryStorageConfig: "secondary storage",
+  SearchConfig: "search engine",
   DatabaseServerConfig: "database server",
   DatabaseConfig: "database",
   ManagementAuthConfig: "Management Identity",

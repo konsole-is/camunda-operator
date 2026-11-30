@@ -23,15 +23,13 @@ import { Radio } from "@/components/ui/radio";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
 import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
-import type { SecondaryStorageConfig } from "@/generated/crds/secondarystorageconfig";
 import { isObject } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
 import type { ContractKind } from "@/lib/usage";
 import { type ContractDraft, withAuthType, withStorageType } from "./draft";
-import { NODE_COUNT_HINT } from "./facts";
+import { NODE_COUNT_HINT, searchEngineLabel } from "./facts";
 
 const STORAGE_TYPE = { S3: "S3", GCS: "GCS", AzureBlob: "Azure Blob" };
-const SECONDARY_TYPE = { elasticsearch: "Elasticsearch", rdbms: "RDBMS" };
 const AUTH_TYPE = {
   workloadIdentity: "Workload identity",
   credentials: "Credentials",
@@ -43,9 +41,9 @@ const AUTH_TYPE = {
  * the auth type show as text, because an edit keeps them. Each field shows
  * its error of errors by spec path. The Secret pickers read the Secrets of
  * namespace; the client secret of a Management Identity contract can be in
- * any of namespaces. databaseConfigs and databaseServerConfigs are the
- * names that the pickers of a reference offer, undefined while the list is
- * not known; a name that a known list lacks shows as not found.
+ * any of namespaces. databaseServerConfigs are the names that the picker
+ * of the server offers, undefined while the list is not known; a name that
+ * a known list lacks shows as not found.
  *
  * With choose, for a new contract, the storage type and the auth type are
  * radio choices: a pick of a storage type replaces the whole spec, and a
@@ -57,7 +55,6 @@ export function ContractForm({
   draft,
   errors,
   namespaces,
-  databaseConfigs,
   databaseServerConfigs,
   choose = false,
   onChange,
@@ -67,7 +64,6 @@ export function ContractForm({
   draft: ContractDraft;
   errors: readonly ValidationError[];
   namespaces: readonly string[];
-  databaseConfigs?: readonly string[];
   databaseServerConfigs?: readonly string[];
   choose?: boolean;
   onChange: (draft: ContractDraft) => void;
@@ -93,14 +89,40 @@ export function ContractForm({
           spec={draft.spec as ObjectStorageConfig["spec"]}
         />
       );
-    case "SecondaryStorageConfig":
+    case "SearchConfig": {
+      const engine = String(spec.engine ?? "");
       return (
-        <SecondaryStorageForm
-          form={form}
-          spec={draft.spec as SecondaryStorageConfig["spec"]}
-          databaseConfigs={databaseConfigs}
-        />
+        <Fields>
+          <Fixed label="Engine" value={searchEngineLabel(engine)} />
+          <Text form={form} path="endpoint" label="Endpoint" mono />
+          <NumberField
+            form={form}
+            path="nodeCount"
+            label="Node count"
+            hint={NODE_COUNT_HINT}
+          />
+          <Text
+            form={form}
+            path="snapshotRepository"
+            label="Snapshot repository"
+            mono
+          />
+          <Keys
+            form={form}
+            path="credentialsSecretRef"
+            label="Credentials"
+            slots={CREDENTIALS_SLOTS}
+          />
+          <Keys
+            form={form}
+            path="caSecretRef"
+            label="CA certificate"
+            slots={KEY_SLOT}
+            optional
+          />
+        </Fields>
       );
+    }
     case "DatabaseServerConfig":
       return (
         <Fields>
@@ -193,9 +215,7 @@ function ObjectStorageForm({
         label="Storage type"
         value={spec.type}
         options={STORAGE_TYPE}
-        onPick={(type) =>
-          form.pick(withStorageType("ObjectStorageConfig", type))
-        }
+        onPick={(type) => form.pick(withStorageType(type))}
       />
       {block === "azureBlob" ? (
         <>
@@ -254,73 +274,6 @@ function ObjectStorageForm({
           label="Client ID"
           mono
         />
-      )}
-    </Fields>
-  );
-}
-
-function SecondaryStorageForm({
-  form,
-  spec,
-  databaseConfigs,
-}: {
-  form: Form;
-  spec: SecondaryStorageConfig["spec"];
-  databaseConfigs?: readonly string[];
-}) {
-  return (
-    <Fields>
-      <TypeField
-        form={form}
-        label="Storage type"
-        value={spec.type}
-        options={SECONDARY_TYPE}
-        onPick={(type) =>
-          form.pick(withStorageType("SecondaryStorageConfig", type))
-        }
-      />
-      {spec.type === "rdbms" ? (
-        <NameSelect
-          form={form}
-          path="rdbms.databaseConfigRef"
-          label="Database config"
-          names={databaseConfigs}
-          none="Pick a database config"
-        />
-      ) : (
-        <>
-          <Text
-            form={form}
-            path="elasticsearch.endpoint"
-            label="Endpoint"
-            mono
-          />
-          <NumberField
-            form={form}
-            path="elasticsearch.nodeCount"
-            label="Node count"
-            hint={NODE_COUNT_HINT}
-          />
-          <Text
-            form={form}
-            path="elasticsearch.snapshotRepository"
-            label="Snapshot repository"
-            mono
-          />
-          <Keys
-            form={form}
-            path="elasticsearch.credentialsSecretRef"
-            label="Credentials"
-            slots={CREDENTIALS_SLOTS}
-          />
-          <Keys
-            form={form}
-            path="elasticsearch.caSecretRef"
-            label="CA certificate"
-            slots={KEY_SLOT}
-            optional
-          />
-        </>
       )}
     </Fields>
   );

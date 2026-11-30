@@ -22,7 +22,7 @@ describe("messageOf", () => {
 
 describe("breakParts", () => {
   it.each([
-    ["SecondaryStorageConfig", ["Secondary", "Storage", "Config"]],
+    ["DatabaseServerConfig", ["Database", "Server", "Config"]],
     [
       "https://login.example.com/realms/camunda",
       ["https:/", "/", "login.", "example.", "com/", "realms/", "camunda"],
@@ -36,7 +36,7 @@ describe("breakParts", () => {
   });
 
   it("keeps every character", () => {
-    const text = "s3://acme-backups/eu.west.1 SecondaryStorageConfig";
+    const text = "s3://acme-backups/eu.west.1 DatabaseServerConfig";
     expect(breakParts(text).join("")).toBe(text);
   });
 });

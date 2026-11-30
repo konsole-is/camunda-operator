@@ -3,9 +3,9 @@
 # as it does for a user. up.sh labels the namespace fleet-smoke with the
 # Environment before it applies this file.
 #
-# The Environment lets the claim name the SecondaryStorageConfig of the
-# existing-secondary-storage option: without an Environment, no parameter
-# of a built-in option is claim-editable. It also gives the cluster its
+# The Environment lets the claim name the SearchConfig of the
+# existing-search option: without an Environment, no parameter of a
+# built-in option is claim-editable. It also gives the cluster its
 # platform config, which a CamundaCluster needs.
 apiVersion: fleet.camunda.io/v1alpha1
 kind: Environment
@@ -31,9 +31,9 @@ spec:
         - fleet-harness
     secondary-storage:
       allowed:
-        - existing-secondary-storage
+        - existing-search
   parameters:
-    existing-secondary-storage:
+    existing-search:
       name:
         claimEditable: true
 ---
@@ -74,7 +74,7 @@ metadata:
 spec:
   version: "8.9.1"
 ---
-# A CamundaCluster needs spec.storageRef, and only a section of the claim
+# A CamundaCluster needs spec.storage, and only a section of the claim
 # fills it. No server answers at the endpoint: the cluster is suspended, so
 # no component connects to it.
 apiVersion: v1
@@ -88,18 +88,17 @@ stringData:
   password: fleet-harness
 ---
 apiVersion: core.camunda.io/v1
-kind: SecondaryStorageConfig
+kind: SearchConfig
 metadata:
   name: fleet-harness-storage
   namespace: fleet-smoke
 spec:
-  type: elasticsearch
-  elasticsearch:
-    endpoint: http://fleet-harness-storage.fleet-smoke.svc:9200
-    credentialsSecretRef:
-      name: fleet-harness-storage-credentials
-      usernameKey: username
-      passwordKey: password
+  engine: elasticsearch
+  endpoint: http://fleet-harness-storage.fleet-smoke.svc:9200
+  credentialsSecretRef:
+    name: fleet-harness-storage-credentials
+    usernameKey: username
+    passwordKey: password
 ---
 # The claim is suspended, so the operator starts no Camunda pod on kind.
 # The fake plugin serves access and backup-storage.
@@ -118,6 +117,6 @@ spec:
     - section: backup-storage
       registration: fleet-harness
     - section: secondary-storage
-      registration: existing-secondary-storage
+      registration: existing-search
       parameters:
         name: fleet-harness-storage

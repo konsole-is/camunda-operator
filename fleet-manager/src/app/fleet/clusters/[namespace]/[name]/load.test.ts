@@ -153,7 +153,7 @@ describe("loadClusterPage", () => {
     await loadClusterPage("team-a", "orders");
     for (const kind of [
       "CamundaClusterClaim",
-      "SecondaryStorageConfig",
+      "SearchConfig",
       "LogicalBackupRDBMS",
       "PointInTimeRestore",
       "ObjectStorageConfig",

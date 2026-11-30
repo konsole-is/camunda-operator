@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import { slotFields, slotOf } from "./slots";
 
@@ -39,6 +40,53 @@ describe("slotFields", () => {
         path,
         section: "management-databases",
       })),
+    });
+  });
+
+  it("fills spec.storage of a cluster whole from the object of the storage output", () => {
+    const storage = (value: string) =>
+      slotFields(
+        "CamundaClusterClaim",
+        [section("secondary-storage", "secondaryStorage")],
+        [{ section: "secondary-storage", registration: "existing-search" }],
+        [
+          {
+            metadata: { name: "orders-secondary-storage", generation: 1 },
+            spec: {
+              section: "secondary-storage",
+              registration: "existing-search",
+            },
+            status: {
+              outputs: { storage: value },
+              conditions: [
+                {
+                  type: "OutputsReady",
+                  status: "True",
+                  observedGeneration: 1,
+                },
+              ],
+            },
+          } as unknown as PluginRequest,
+        ],
+      );
+
+    expect(storage('{"search":"orders-es"}')).toEqual({
+      value: [
+        {
+          kind: "CamundaCluster",
+          path: "spec.storage",
+          section: "secondary-storage",
+          value: { search: "orders-es" },
+        },
+      ],
+    });
+    expect(storage("orders-es")).toEqual({
+      error:
+        'output storage of section "secondary-storage": the value is not JSON',
+    });
+    expect(storage('{"search":7}')).toEqual({
+      error:
+        'output storage of section "secondary-storage": the search value is not a name',
     });
   });
 

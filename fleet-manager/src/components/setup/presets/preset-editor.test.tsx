@@ -249,7 +249,7 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
     for (const label of [
       "presetRef",
       "releaseRef",
-      "secondaryStorageConfig",
+      "searchConfig",
       "suspend",
       "version",
     ])
