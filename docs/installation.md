@@ -314,7 +314,7 @@ kubectl delete -f https://github.com/konsole-is/camunda-operator/releases/downlo
 Without the release file, delete every CRD of the operator. They are in the groups `core.camunda.io`, `providers.camunda.io`, `plugins.camunda.io`, and `fleet.camunda.io`:
 
 ```bash
-crds=$(kubectl get crd -o name | grep '\.camunda\.io$')
+crds=$(kubectl get crd -o name | grep -E '\.(core|providers|plugins|fleet)\.camunda\.io$')
 if [ -n "$crds" ]; then kubectl delete $crds; fi
 ```
 
