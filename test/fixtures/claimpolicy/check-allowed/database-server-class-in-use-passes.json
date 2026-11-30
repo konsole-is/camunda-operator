@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "name": "A PostgreSQL class that the request of the selection already carries passes after the Environment drops it",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "databaseServerClasses": [
+          "cloudnative-pg"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "elasticsearch",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "database-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "database-server",
+        "parameters": {
+          "class": "aws-rds"
+        }
+      }
+    ],
+    "requests": [
+      {
+        "metadata": {
+          "name": "orders-secondary-storage"
+        },
+        "spec": {
+          "section": "secondary-storage",
+          "registration": "database-server",
+          "parameters": {
+            "class": "aws-rds"
+          }
+        }
+      }
+    ]
+  },
+  "result": {
+    "value": {}
+  }
+}

@@ -31,19 +31,26 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
 
 // SetupWithManager registers the controller for the classes of the
-// CloudNativePG controller, and a watch that enqueues each such class when
-// the settings that it points to change.
+// CloudNativePG controller, a watch that enqueues each such class when the
+// settings that it points to change, and a watch that enqueues the class of a
+// DatabaseServer that changes.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.Metrics == nil {
 		r.Metrics = observability.Recorder(controllerName)
 	}
 
+	if err := refindex.EnsureDatabaseServerClassIndex(mgr); err != nil {
+		return err
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1.DatabaseServerClass{}, builder.WithPredicates(predicate.NewPredicateFuncs(served))).
 		Watches(&providersv1.CloudNativePGSettings{}, handler.EnqueueRequestsFromMapFunc(r.classesOf)).
+		Watches(&v1.DatabaseServer{}, handler.EnqueueRequestsFromMapFunc(classOf)).
 		Named(controllerName).
 		Complete(r)
 }
@@ -67,14 +74,20 @@ func (r *Reconciler) classesOf(ctx context.Context, settings client.Object) []re
 	var requests []reconcile.Request
 	for i := range classes.Items {
 		class := &classes.Items[i]
-		ref := class.Spec.ParametersRef
-		if !served(class) || ref == nil || ref.Group != providersv1.GroupVersion.Group ||
-			ref.Kind != components.SettingsKind || ref.Name != settings.GetName() {
-			continue
+		if components.PointsTo(class, settings.GetName()) {
+			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(class)})
 		}
-
-		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(class)})
 	}
 
 	return requests
+}
+
+// classOf returns a request for the class that a DatabaseServer names.
+func classOf(_ context.Context, o client.Object) []reconcile.Request {
+	server, ok := o.(*v1.DatabaseServer)
+	if !ok || server.Spec.Class == "" {
+		return nil
+	}
+
+	return []reconcile.Request{{NamespacedName: client.ObjectKey{Name: server.Spec.Class}}}
 }

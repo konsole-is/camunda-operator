@@ -56,10 +56,11 @@ const controllerName = "camundaclusterclaim"
 // builtinStorage names the built-in storage whose ServiceAccounts the cloud
 // identity of a claim trusts.
 var builtinStorage = components.BuiltinStorage{
-	ElasticsearchRegistration:  pluginstartup.RegistrationElasticsearch,
-	ElasticsearchSuffix:        pluginstartup.BackingSuffixElasticsearch,
-	DatabaseServerRegistration: pluginstartup.RegistrationDatabaseServer,
-	DatabaseServerSuffix:       pluginstartup.BackingSuffixDatabaseServer,
+	ElasticsearchRegistration:   pluginstartup.RegistrationElasticsearch,
+	ElasticsearchSuffix:         pluginstartup.BackingSuffixElasticsearch,
+	DatabaseServerRegistration:  pluginstartup.RegistrationDatabaseServer,
+	DatabaseServerSuffix:        pluginstartup.BackingSuffixDatabaseServer,
+	DatabaseServerAccountSuffix: pluginstartup.SuffixDatabaseServerAccount,
 }
 
 // Reconciler turns a CamundaClusterClaim into its PluginRequests, its

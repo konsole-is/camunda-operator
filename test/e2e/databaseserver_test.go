@@ -26,6 +26,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -85,15 +86,19 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: dsServer, Namespace: dsNamespace},
 			Spec: v1.DatabaseServerSpec{
-				ReleaseRef:           dsRelease,
+				Class:      dscomponents.ShippedClass,
+				ReleaseRef: dsRelease,
+				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{
+						CPU:    new(resource.MustParse("250m")),
+						Memory: new(resource.MustParse("512Mi")),
+					},
+				}},
 				Instances:            new(int32(1)),
-				Resources:            requests("250m", "512Mi"),
-				StorageSize:          new(resource.MustParse("2Gi")),
+				Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("2Gi")},
+				PITR:                 &v1.DatabaseServerPITR{RetentionDays: dsRetentionDays},
+				BackupStorage:        &v1.DatabaseServerBackupStorage{ObjectStorageRef: backupStorage},
 				DatabaseServerConfig: dsServer,
-				Archive: &v1.DatabaseServerArchiveSpec{
-					ObjectStorageRef:    backupStorage,
-					RetentionPeriodDays: dsRetentionDays,
-				},
 			},
 		}
 		database = &v1.Database{
@@ -161,24 +166,27 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		}, dsReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("reading what the server records about the instance it runs")
-		var current v1.DatabaseServer
-		Expect(utils.Get(dsResource, dsServer, dsNamespace, &current)).To(Succeed())
-		Expect(current.Status.Cluster).To(Equal(dsServer))
-		Expect(current.Status.SystemIdentifier).NotTo(BeEmpty())
-		Expect(current.Status.Archive).NotTo(BeNil())
-		Expect(current.Status.Archive.History).To(HaveLen(1))
-		Expect(current.Status.Archive.History[0].ServerName).To(Equal(dsServer))
-		Expect(current.Status.Archive.History[0].To).To(BeNil(), "the archive the server writes to is closed")
-		Expect(current.Status.Volumes).NotTo(BeEmpty())
+		var read v1.DatabaseServer
+		Expect(utils.Get(dsResource, dsServer, dsNamespace, &read)).To(Succeed())
+		current := serverState(Default, &read)
+		Expect(current.Cluster).To(Equal(dsServer))
+		Expect(current.SystemIdentifier).NotTo(BeEmpty())
+		Expect(current.Archive).NotTo(BeNil())
+		Expect(current.Archive.History).To(HaveLen(1))
+		Expect(current.Archive.History[0].ServerName).To(Equal(dsServer))
+		Expect(current.Archive.History[0].To).To(BeNil(), "the archive the server writes to is closed")
+		Expect(current.Volumes).NotTo(BeEmpty())
+		Expect(read.Status.ReachableFrom).NotTo(BeNil())
+		Expect(read.Status.ObjectStorageRefs).To(Equal([]string{backupStorage}))
 
 		By("reading the published DatabaseServerConfig")
 		var contract v1.DatabaseServerConfig
 		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
 		Expect(contract.OwnerReferences).To(ContainElement(HaveField("Name", dsServer)))
 		Expect(contract.Spec.Engine).To(Equal(v1.DatabaseEnginePostgres))
-		Expect(contract.Spec.Host).To(Equal(dscomponents.ReadWriteHost(&current)))
+		Expect(contract.Spec.Host).To(Equal(dscomponents.ReadWriteHost(current)))
 		Expect(contract.Spec.Port).To(BeEquivalentTo(dscomponents.PostgresPort))
-		Expect(contract.Spec.AdminCredentialsSecretRef.Name).To(Equal(dscomponents.SuperuserSecretName(&current)))
+		Expect(contract.Spec.AdminCredentialsSecretRef.Name).To(Equal(dscomponents.SuperuserSecretName(current)))
 		Expect(contract.Spec.PITR).NotTo(BeNil())
 		Expect(contract.Spec.PITR.Enabled).To(BeTrue())
 		Expect(contract.Spec.PITR.Recovery).To(Equal(v1.RecoveryModeOperator))
@@ -188,31 +196,50 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Eventually(func(g Gomega) {
 			var probed v1.DatabaseServerConfig
 			g.Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &probed)).To(Succeed())
-			g.Expect(probed.Status.SystemIdentifier).To(Equal(current.Status.SystemIdentifier))
+			g.Expect(probed.Status.SystemIdentifier).To(Equal(current.SystemIdentifier))
 			g.Expect(probed.Status.ServerVersion).To(Equal(dsVersion))
 			expectReady(g, dbServerResource, dsServer, dsNamespace, v1.ReasonHealthy)
 		}, 3*time.Minute, 5*time.Second).Should(Succeed())
 	})
 
-	It("shows its readiness, its reason, and its version in the resource table", func() {
+	It("shows its readiness, its reason, its class, and its version in the resource table", func() {
 		out, err := utils.Kubectl("get", dsResource, dsServer, "-n", dsNamespace)
 		Expect(err).NotTo(HaveOccurred())
 
 		lines := strings.Split(strings.TrimSpace(out), "\n")
 		Expect(lines).To(HaveLen(2), out)
-		Expect(strings.Fields(lines[0])).To(Equal([]string{"NAME", "READY", "REASON", "VERSION", "AGE"}), out)
+		Expect(strings.Fields(lines[0])).To(Equal([]string{"NAME", "READY", "REASON", "CLASS", "AGE"}), out)
 		Expect(strings.Fields(lines[1])).To(
-			HaveExactElements(dsServer, "True", v1.ReasonHealthy, dsVersion, Not(BeEmpty())), out,
+			HaveExactElements(dsServer, "True", v1.ReasonHealthy, dscomponents.ShippedClass, Not(BeEmpty())), out,
 		)
+
+		out, err = utils.Kubectl("get", dsResource, dsServer, "-n", dsNamespace, "-o", "wide")
+		Expect(err).NotTo(HaveOccurred())
+		lines = strings.Split(strings.TrimSpace(out), "\n")
+		Expect(lines).To(HaveLen(2), out)
+		Expect(strings.Fields(lines[0])).To(
+			Equal([]string{"NAME", "READY", "REASON", "CLASS", "VERSION", "AGE"}), out,
+		)
+		Expect(strings.Fields(lines[1])[4]).To(Equal(dsVersion), out)
+	})
+
+	It("runs on the shipped class, which the operator accepts", func() {
+		var class v1.DatabaseServerClass
+		Expect(utils.Get("databaseserverclass", dscomponents.ShippedClass, "", &class)).To(Succeed())
+		accepted := meta.FindStatusCondition(class.Status.Conditions, v1.ConditionAccepted)
+		Expect(accepted).NotTo(BeNil())
+		Expect(accepted.Status).To(Equal(metav1.ConditionTrue))
+		Expect(accepted.Reason).To(Equal(v1.ReasonAccepted))
 	})
 
 	It("holds a base backup in the archive prefix of the bucket", func() {
-		var current v1.DatabaseServer
-		Expect(utils.Get(dsResource, dsServer, dsNamespace, &current)).To(Succeed())
+		var read v1.DatabaseServer
+		Expect(utils.Get(dsResource, dsServer, dsNamespace, &read)).To(Succeed())
+		current := serverState(Default, &read)
 
 		prefix := strings.Join([]string{
 			backupBasePath, dsArchivePathSegment, dsNamespace,
-			dscomponents.ArchiveSegment(&current), dscomponents.ClusterName(&current), "base",
+			dscomponents.ArchiveSegment(current), dscomponents.ClusterName(current), "base",
 		}, "/") + "/"
 
 		objects, err := utils.RustFSObjectsWithPrefix(rustfsNamespace, prefix, storeTimeout)

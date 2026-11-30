@@ -30,7 +30,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
@@ -82,10 +81,10 @@ type recoveryRefusal struct {
 // answer is the request itself.
 func (r *DatabaseServerReconciler) reconcileRecovery(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	resolved resolvedSpec,
 ) (bool, error) {
-	contract, err := r.recoveryContract(ctx, server, resolved.merged)
+	contract, err := r.recoveryContract(ctx, server, resolved.values)
 	if err != nil || contract == nil {
 		return false, err
 	}
@@ -103,8 +102,8 @@ func (r *DatabaseServerReconciler) reconcileRecovery(
 	// answered request a second time.
 	published := publishedOutcome(contract)
 	switch {
-	case recoveryAnswered(server.Status.Recovery, request):
-		if err := r.republishRecoveryOutcome(ctx, contract, server.Status.Recovery); err != nil {
+	case recoveryAnswered(server.Recovery, request):
+		if err := r.republishRecoveryOutcome(ctx, contract, server.Recovery); err != nil {
 			return false, err
 		}
 
@@ -135,20 +134,20 @@ func (r *DatabaseServerReconciler) reconcileRecovery(
 	// the cluster to build. A name derived again later moves with the archive
 	// history, so a recovery that resumes after the history grew builds a
 	// second cluster.
-	if !recoveryMatches(server.Status.Recovery, request) {
-		server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{
+	if !recoveryMatches(server.Recovery, request) {
+		server.Recovery = &components.Recovery{
 			RequestID:   request.RequestID,
 			Contract:    contract.Name,
 			RequestedBy: request.RequestedBy,
 			TargetTime:  request.TargetTime,
 			Cluster:     components.RecoveryClusterName(server),
 			StartedAt:   new(metav1.Now()),
-			// recoverySource refuses a request the merged spec has no archive
+			// recoverySource refuses a request the values has no archive
 			// for, so the block is here on every path that records one.
-			Archive: recordedArchive(source, *resolved.merged.Archive, resolved.archive),
+			Archive: recordedArchive(source, *resolved.values.Archive, resolved.archive),
 		}
 		r.EventRecorder.Eventf(
-			server,
+			server.DatabaseServer,
 			nil,
 			corev1.EventTypeNormal,
 			eventReasonRecoveryStarted,
@@ -156,7 +155,7 @@ func (r *DatabaseServerReconciler) reconcileRecovery(
 			"%s asked for a rollback to %s. The server recovers into %q from the archive of %q",
 			request.RequestedBy,
 			request.TargetTime,
-			server.Status.Recovery.Cluster,
+			server.Recovery.Cluster,
 			source.ServerName,
 		)
 
@@ -168,15 +167,15 @@ func (r *DatabaseServerReconciler) reconcileRecovery(
 
 // recordedArchive returns the archive record of a recovery that is about to
 // start: what it reads, the archive settings of the server at that moment, and
-// the identity of the bucket. Every edit of spec.archive is held against those
+// the identity of the bucket. Every edit of spec.pitr is held against those
 // settings while the rollback is unanswered, so the archive keeps being
 // rendered as it was.
 func recordedArchive(
-	source v1.ArchiveRecord,
-	spec v1.DatabaseServerArchiveSpec,
+	source components.ArchiveRecord,
+	spec components.Archive,
 	archive *components.ArchiveStorage,
-) *v1.RecoveryArchiveRef {
-	return &v1.RecoveryArchiveRef{
+) *components.RecoveryArchiveRef {
+	return &components.RecoveryArchiveRef{
 		ServerName:          source.ServerName,
 		ObjectStorageRef:    source.ObjectStorageRef,
 		Location:            source.Location,
@@ -188,13 +187,13 @@ func recordedArchive(
 
 // cutOver reports whether the contract of the server already points at the
 // cluster that the recorded recovery built.
-func cutOver(server *v1.DatabaseServer) bool {
-	recovery := server.Status.Recovery
+func cutOver(server *components.Server) bool {
+	recovery := server.Recovery
 	if recovery == nil || recovery.CompletedAt != nil || recovery.Cluster == "" {
 		return false
 	}
 
-	return recovery.Cluster == server.Status.Cluster
+	return recovery.Cluster == server.Cluster
 }
 
 // recoveryContract reads the contract that the recovery is answered on: the
@@ -204,7 +203,7 @@ func cutOver(server *v1.DatabaseServer) bool {
 //
 // The record wins while a recovery is unanswered. A spec that is repointed at
 // another contract mid-recovery abandons the cluster that is building and
-// leaves whoever asked with no answer. preCheck keeps the merged spec on this
+// leaves whoever asked with no answer. preCheck keeps the values on this
 // contract in that case, and Ready reports why. The record always names a
 // contract this server published, so the ownership test never hides one.
 //
@@ -212,11 +211,11 @@ func cutOver(server *v1.DatabaseServer) bool {
 // comes back here.
 func (r *DatabaseServerReconciler) recoveryContract(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *components.Server,
+	values components.Resolved,
 ) (*v1.DatabaseServerConfig, error) {
-	name := merged.DatabaseServerConfig
-	if running := server.Status.Recovery; running != nil && running.CompletedAt == nil {
+	name := values.DatabaseServerConfig
+	if running := server.Recovery; running != nil && running.CompletedAt == nil {
 		name = running.Contract
 	}
 	if name == "" {
@@ -254,10 +253,10 @@ func (r *DatabaseServerReconciler) recoveryContract(
 // cluster answers a question nobody asked. The later request starts once
 // the recorded one is answered, and it starts under a name of its own.
 func pendingRequest(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 ) (v1.RecoveryRequest, bool) {
-	if running := server.Status.Recovery; running != nil && running.CompletedAt == nil {
+	if running := server.Recovery; running != nil && running.CompletedAt == nil {
 		return recordedRequest(running), true
 	}
 
@@ -285,7 +284,7 @@ func pendingRequest(
 // it, which is the moment the outcome carries.
 func (r *DatabaseServerReconciler) recordPublishedOutcome(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	published *v1.RecoveryOutcome,
 ) error {
@@ -295,9 +294,9 @@ func (r *DatabaseServerReconciler) recordPublishedOutcome(
 		TargetTime:  published.TargetTime,
 	}
 
-	var carry *v1.DatabaseServerRecoveryStatus
-	if recoveryMatches(server.Status.Recovery, request) {
-		carry = server.Status.Recovery
+	var carry *components.Recovery
+	if recoveryMatches(server.Recovery, request) {
+		carry = server.Recovery
 	}
 
 	answered := answeredRecovery(
@@ -315,7 +314,7 @@ func (r *DatabaseServerReconciler) recordPublishedOutcome(
 			return err
 		}
 		if current != "" {
-			server.Status.Cluster = current
+			server.Cluster = current
 			answered.Cluster = current
 		}
 
@@ -327,12 +326,12 @@ func (r *DatabaseServerReconciler) recordPublishedOutcome(
 	// whose record of that move was lost still names the abandoned cluster,
 	// and the sweep would remove the one that holds the data.
 	if published.Result == v1.RecoveryResultFailed && carry != nil && carry.Cluster != "" &&
-		carry.Cluster == server.Status.Cluster && carry.PreviousCluster != "" {
-		server.Status.Cluster = carry.PreviousCluster
+		carry.Cluster == server.Cluster && carry.PreviousCluster != "" {
+		server.Cluster = carry.PreviousCluster
 		answered.Cluster = ""
 	}
 
-	server.Status.Recovery = answered
+	server.Recovery = answered
 
 	return nil
 }
@@ -342,7 +341,7 @@ func (r *DatabaseServerReconciler) recordPublishedOutcome(
 // them.
 //
 // The contract is the record of which cluster the server runs from, and a
-// recovery that finished and lost its status write left status.cluster naming
+// recovery that finished and lost its status write left status.provider.cluster naming
 // a cluster that is gone. Reading the endpoint back is what puts that right.
 //
 // A name parsed out of an endpoint is not proof on its own. Two servers can
@@ -352,7 +351,7 @@ func (r *DatabaseServerReconciler) recordPublishedOutcome(
 // of it.
 func (r *DatabaseServerReconciler) recoveredClusterOf(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 ) (string, error) {
 	name := components.ClusterFromReadWriteHost(server, contract.Spec.Host)
@@ -375,7 +374,7 @@ func (r *DatabaseServerReconciler) recoveredClusterOf(
 	}
 	if !ownedByServer(server, &candidate) {
 		r.EventRecorder.Eventf(
-			server,
+			server.DatabaseServer,
 			nil,
 			corev1.EventTypeWarning,
 			eventReasonRecoveryClusterNotOwned,
@@ -398,7 +397,7 @@ func (r *DatabaseServerReconciler) recoveredClusterOf(
 func (r *DatabaseServerReconciler) republishRecoveryOutcome(
 	ctx context.Context,
 	contract *v1.DatabaseServerConfig,
-	answered *v1.DatabaseServerRecoveryStatus,
+	answered *components.Recovery,
 ) error {
 	if recordedRequest(answered).AnsweredBy(publishedOutcome(contract)) {
 		return nil
@@ -415,7 +414,7 @@ func (r *DatabaseServerReconciler) republishRecoveryOutcome(
 }
 
 // recordedRequest returns the request that the record holds.
-func recordedRequest(recorded *v1.DatabaseServerRecoveryStatus) v1.RecoveryRequest {
+func recordedRequest(recorded *components.Recovery) v1.RecoveryRequest {
 	return v1.RecoveryRequest{
 		RequestID:   recorded.RequestID,
 		RequestedBy: recorded.RequestedBy,
@@ -443,7 +442,7 @@ func publishedOutcome(contract *v1.DatabaseServerConfig) *v1.RecoveryOutcome {
 // that tries it.
 func (r *DatabaseServerReconciler) cleanUpAnsweredRecovery(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) error {
 	if err := r.removeAbandonedRecoveryCluster(ctx, server); err != nil {
 		return err
@@ -458,9 +457,9 @@ func (r *DatabaseServerReconciler) cleanUpAnsweredRecovery(
 // removeSupersededCluster takes instead.
 func (r *DatabaseServerReconciler) removeAbandonedRecoveryCluster(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) error {
-	answered := server.Status.Recovery
+	answered := server.Recovery
 	if answered.Cluster == "" || answered.Cluster == components.ClusterName(server) {
 		return nil
 	}
@@ -486,7 +485,7 @@ func (r *DatabaseServerReconciler) removeAbandonedRecoveryCluster(
 
 // recoveryAnswered reports whether the server already published the answer to
 // request.
-func recoveryAnswered(recorded *v1.DatabaseServerRecoveryStatus, request v1.RecoveryRequest) bool {
+func recoveryAnswered(recorded *components.Recovery, request v1.RecoveryRequest) bool {
 	return recoveryMatches(recorded, request) && recorded.CompletedAt != nil
 }
 
@@ -501,29 +500,29 @@ func recoveryAnswered(recorded *v1.DatabaseServerRecoveryStatus, request v1.Reco
 // server whose ObjectStore another owner takes mid-recovery refuses the same
 // way, because the recovered cluster reads the archive that object describes.
 func recoverySource(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	resolved resolvedSpec,
 	request v1.RecoveryRequest,
-) (v1.ArchiveRecord, *recoveryRefusal) {
-	merged := resolved.merged
+) (components.ArchiveRecord, *recoveryRefusal) {
+	values := resolved.values
 
 	// The archive of a recovery that is already running is the one it
 	// recorded, whatever the history says now. The rules below still answer:
 	// a server that is suspended in the middle refuses the request it was
 	// working on.
-	recorded := server.Status.Recovery
+	recorded := server.Recovery
 	pinned := recoveryMatches(recorded, request) && recorded.Archive != nil
 
 	switch {
-	case merged.Suspend:
-		return v1.ArchiveRecord{}, &recoveryRefusal{
+	case values.Suspend:
+		return components.ArchiveRecord{}, &recoveryRefusal{
 			result: v1.RecoveryResultFailed,
 			message: "The server is suspended, so it cannot roll back to a point in time. " +
 				"Unsuspend it, then create a new restore",
 		}
 
-	case merged.Archive == nil:
-		return v1.ArchiveRecord{}, &recoveryRefusal{
+	case values.Archive == nil:
+		return components.ArchiveRecord{}, &recoveryRefusal{
 			result:  v1.RecoveryResultUnavailable,
 			message: "The server writes no archive, so it holds no point to roll back to",
 		}
@@ -532,7 +531,7 @@ func recoverySource(
 	// the server, and that object belongs to somebody else. Recovering from it
 	// puts the database of another server under this name.
 	case resolved.archiveTaken != "":
-		return v1.ArchiveRecord{}, &recoveryRefusal{
+		return components.ArchiveRecord{}, &recoveryRefusal{
 			result: v1.RecoveryResultUnavailable,
 			message: "A Barman Cloud ObjectStore that another owner controls holds the name of " +
 				"the archive of this server, so the server reads no archive of its own. " +
@@ -542,7 +541,7 @@ func recoverySource(
 	// The recovered cluster runs under this account, and so under the
 	// identity of whoever controls it.
 	case resolved.serviceAccountTaken != "":
-		return v1.ArchiveRecord{}, &recoveryRefusal{
+		return components.ArchiveRecord{}, &recoveryRefusal{
 			result: v1.RecoveryResultFailed,
 			message: resolved.serviceAccountTaken + ". The instance pods of this server run " +
 				"under it, so the server does not roll back. Remove that ServiceAccount, then " +
@@ -552,7 +551,7 @@ func recoverySource(
 
 	target, err := time.Parse(time.RFC3339Nano, request.TargetTime)
 	if err != nil {
-		return v1.ArchiveRecord{}, &recoveryRefusal{
+		return components.ArchiveRecord{}, &recoveryRefusal{
 			result:  v1.RecoveryResultFailed,
 			message: fmt.Sprintf("targetTime %q is not a timestamp with a zone", request.TargetTime),
 		}
@@ -560,38 +559,38 @@ func recoverySource(
 
 	// The retention of a recovery that is already running is the one it
 	// recorded, for the same reason the archive is.
-	retention := merged.Archive.RetentionPeriodDays
+	retention := values.Archive.RetentionPeriodDays
 	if pinned && recorded.Archive.RetentionPeriodDays > 0 {
 		retention = recorded.Archive.RetentionPeriodDays
 	}
 
 	var reachableFrom *metav1.Time
-	if server.Status.Archive != nil {
-		reachableFrom = server.Status.Archive.ReachableFrom
+	if server.Archive != nil {
+		reachableFrom = server.Archive.ReachableFrom
 	}
 
 	if refusal := outOfReach(time.Now(), target, retention, reachableFrom); refusal != nil {
-		return v1.ArchiveRecord{}, refusal
+		return components.ArchiveRecord{}, refusal
 	}
 
 	if pinned {
-		return v1.ArchiveRecord{
+		return components.ArchiveRecord{
 			ServerName:       recorded.Archive.ServerName,
 			ObjectStorageRef: recorded.Archive.ObjectStorageRef,
 			Location:         recorded.Archive.Location,
 		}, nil
 	}
 
-	var history []v1.ArchiveRecord
-	if server.Status.Archive != nil {
-		history = server.Status.Archive.History
+	var history []components.ArchiveRecord
+	if server.Archive != nil {
+		history = server.Archive.History
 	}
 
 	source, err := components.SelectArchive(
-		history, target, resolved.archiveLocation, merged.Archive.ObjectStorageRef,
+		history, target, resolved.archiveLocation, values.Archive.ObjectStorageRef,
 	)
 	if err != nil {
-		return v1.ArchiveRecord{}, &recoveryRefusal{
+		return components.ArchiveRecord{}, &recoveryRefusal{
 			result:  v1.RecoveryResultUnavailable,
 			message: err.Error(),
 		}
@@ -606,7 +605,7 @@ func recoverySource(
 // still there: the record that is open has no end, and the bucket drops
 // everything older than the retention period.
 //
-// reachableFrom is status.archive.reachableFrom, the floor that the prunes of
+// reachableFrom is status.provider.archive.reachableFrom, the floor that the prunes of
 // a shorter retention period left. It is nil for a server that archived before
 // that field existed, and the retention period alone bounds that one.
 func outOfReach(
@@ -656,13 +655,13 @@ func outOfReach(
 // whether it is still running.
 func (r *DatabaseServerReconciler) advanceRecovery(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	resolved resolvedSpec,
 	request v1.RecoveryRequest,
-	source v1.ArchiveRecord,
+	source components.ArchiveRecord,
 ) (bool, error) {
-	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 
 	// Live: a cached read can miss a cluster the operator created moments ago,
 	// and a second create under one name is a second recovery of one request.
@@ -696,7 +695,7 @@ func (r *DatabaseServerReconciler) advanceRecovery(
 	if !ownedByServer(server, &recovered) {
 		// The refusal owns no cluster, so the record must not name one. The
 		// cleanup reads that name, and this cluster is somebody else's.
-		server.Status.Recovery.Cluster = ""
+		server.Recovery.Cluster = ""
 
 		return false, r.answerRecovery(
 			ctx, server, contract, request, v1.RecoveryResultFailed,
@@ -724,8 +723,8 @@ func (r *DatabaseServerReconciler) advanceRecovery(
 		return true, nil
 	}
 
-	server.Status.Recovery.PreviousCluster = server.Status.Cluster
-	server.Status.Cluster = recovered.Name
+	server.Recovery.PreviousCluster = server.Cluster
+	server.Cluster = recovered.Name
 
 	return true, nil
 }
@@ -735,11 +734,11 @@ func (r *DatabaseServerReconciler) advanceRecovery(
 // outcome, and removes what the recovery replaced.
 func (r *DatabaseServerReconciler) completeRecovery(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	request v1.RecoveryRequest,
 ) (bool, error) {
-	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 
 	var recovered cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &recovered); err != nil {
@@ -787,7 +786,7 @@ func (r *DatabaseServerReconciler) completeRecovery(
 	}
 
 	// The components of the previous reconcile republish the contract from
-	// status.cluster, and the contract controller then reaches the server it
+	// status.provider.cluster, and the contract controller then reaches the server it
 	// names now. Both are read back here: the endpoint says the contract was
 	// republished, and the observed generation with the identity says the
 	// probe answered for that endpoint rather than for the one before it.
@@ -807,7 +806,7 @@ func (r *DatabaseServerReconciler) completeRecovery(
 	// base backup whenever CloudNativePG gets to it, so its own record can
 	// already be open here, and closing it leaves the server with an archive
 	// that no restore can reach.
-	closeArchiveRecord(server, server.Status.Recovery.PreviousCluster, metav1.Now())
+	closeArchiveRecord(server, server.Recovery.PreviousCluster, metav1.Now())
 
 	if err := r.answerRecovery(
 		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
@@ -826,29 +825,29 @@ func (r *DatabaseServerReconciler) completeRecovery(
 // the answer is this refusal.
 //
 // A record that names no cluster to go back to is refused instead. Leaving
-// status.cluster on the cluster it abandons points the sweep of the next look
+// status.provider.cluster on the cluster it abandons points the sweep of the next look
 // at every other cluster of this server, and the one holding the data is among
 // them. The record is written with the cutover in one status write, so no
 // reconcile reaches this without it.
 func (r *DatabaseServerReconciler) abandonRecovery(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	request v1.RecoveryRequest,
 	cause string,
 ) error {
-	previous := server.Status.Recovery.PreviousCluster
+	previous := server.Recovery.PreviousCluster
 	if previous == "" {
 		return fmt.Errorf(
-			"%s, and DatabaseServer %s records no cluster to go back to. Its status.recovery names "+
-				"%q with no previousCluster beside it",
-			cause, client.ObjectKeyFromObject(server), server.Status.Recovery.Cluster,
+			"%s, and DatabaseServer %s records no cluster to go back to. Its recovery names the "+
+				"cluster %q and no previous cluster",
+			cause, client.ObjectKeyFromObject(server), server.Recovery.Cluster,
 		)
 	}
 
 	before := server.DeepCopy()
-	server.Status.Cluster = previous
-	server.Status.Recovery.Cluster = ""
+	server.Cluster = previous
+	server.Recovery.Cluster = ""
 
 	if err := r.answerRecovery(
 		ctx, server, contract, request, v1.RecoveryResultFailed,
@@ -862,7 +861,7 @@ func (r *DatabaseServerReconciler) abandonRecovery(
 	// The move back is recorded at once, not left to the status write at the
 	// end of the pass, which a conflict loses. A look that finds it lost still
 	// repairs it from the Failed answer: see recordPublishedOutcome.
-	return ownerstatus.Record(ctx, r.Client, r.APIReader, before, server)
+	return r.recordStatus(ctx, before, server)
 }
 
 // createRecoveryCluster creates the cluster that recovers the server to the
@@ -877,16 +876,16 @@ func (r *DatabaseServerReconciler) abandonRecovery(
 // ServiceAccount and the account carries the annotations the cluster needs.
 func (r *DatabaseServerReconciler) createRecoveryCluster(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	resolved resolvedSpec,
-	source v1.ArchiveRecord,
+	source components.ArchiveRecord,
 	target string,
 ) error {
 	// The pods take the identity that the account carries when they start,
 	// and the cluster component applies the account after this step. The
 	// watch on the account brings the create back once it is there.
 	var account corev1.ServiceAccount
-	key := types.NamespacedName{Namespace: server.Namespace, Name: components.ServiceAccountName(server)}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: components.ServiceAccountName(server.DatabaseServer)}
 	if err := r.APIReader.Get(ctx, key, &account); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil
@@ -895,19 +894,19 @@ func (r *DatabaseServerReconciler) createRecoveryCluster(
 		return fmt.Errorf("reading the ServiceAccount %s: %w", key, err)
 	}
 	if !metav1.IsControlledBy(&account, server) ||
-		!components.ServiceAccountCarries(&account, server, resolved.merged, resolved.archive) {
+		!components.ServiceAccountCarries(&account, server, resolved.values, resolved.archive) {
 		return nil
 	}
 
 	recovered, err := components.RecoveryCluster(
-		server, resolved.merged, resolved.requested, resolved.archive, resolved.archiveTaken,
-		resolved.platform, source, target,
+		server, resolved.values, resolved.requested, resolved.archive, resolved.archiveTaken,
+		source, target,
 	)
 	if err != nil {
 		return err
 	}
 
-	if err := ctrl.SetControllerReference(server, recovered, r.Scheme); err != nil {
+	if err := ctrl.SetControllerReference(server.DatabaseServer, recovered, r.Scheme); err != nil {
 		return fmt.Errorf("setting the owner of the recovery cluster %q: %w", recovered.Name, err)
 	}
 
@@ -943,7 +942,7 @@ func (r *DatabaseServerReconciler) createRecoveryCluster(
 // nothing.
 func (r *DatabaseServerReconciler) removeSupersededCluster(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) error {
 	current := components.ClusterName(server)
 	scope := []client.ListOption{
@@ -987,7 +986,7 @@ func (r *DatabaseServerReconciler) removeSupersededCluster(
 // ownedByServer reports whether server is the controller of obj and labelled
 // it. Both are what the operator writes on everything it builds, so an object
 // that carries neither is somebody else's, whatever its name is.
-func ownedByServer(server *v1.DatabaseServer, obj client.Object) bool {
+func ownedByServer(server *components.Server, obj client.Object) bool {
 	return metav1.IsControlledBy(obj, server) &&
 		obj.GetLabels()[labels.DatabaseServerKey] == labels.OwnerName(server.Name)
 }
@@ -1013,7 +1012,7 @@ func (r *DatabaseServerReconciler) deleteOwned(ctx context.Context, obj client.O
 // all, and it still has to answer the request it refuses.
 func (r *DatabaseServerReconciler) answerRecovery(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	request v1.RecoveryRequest,
 	result v1.RecoveryResult,
@@ -1027,11 +1026,11 @@ func (r *DatabaseServerReconciler) answerRecovery(
 		return err
 	}
 
-	var carry *v1.DatabaseServerRecoveryStatus
-	if recoveryMatches(server.Status.Recovery, request) {
-		carry = server.Status.Recovery
+	var carry *components.Recovery
+	if recoveryMatches(server.Recovery, request) {
+		carry = server.Recovery
 	}
-	server.Status.Recovery = answeredRecovery(
+	server.Recovery = answeredRecovery(
 		carry, request, contract.Name, result, message, now,
 	)
 
@@ -1042,7 +1041,7 @@ func (r *DatabaseServerReconciler) answerRecovery(
 
 // recoveryMatches reports whether the recorded recovery is the one that
 // request asks for.
-func recoveryMatches(recorded *v1.DatabaseServerRecoveryStatus, request v1.RecoveryRequest) bool {
+func recoveryMatches(recorded *components.Recovery, request v1.RecoveryRequest) bool {
 	return recorded != nil &&
 		recorded.RequestID == request.RequestID &&
 		recorded.RequestedBy == request.RequestedBy &&
@@ -1059,14 +1058,14 @@ func recoveryMatches(recorded *v1.DatabaseServerRecoveryStatus, request v1.Recov
 // Both writers of status.recovery build the record here, so neither of them
 // can drop a part that the other keeps.
 func answeredRecovery(
-	carry *v1.DatabaseServerRecoveryStatus,
+	carry *components.Recovery,
 	request v1.RecoveryRequest,
 	contract string,
 	result v1.RecoveryResult,
 	message string,
 	completedAt metav1.Time,
-) *v1.DatabaseServerRecoveryStatus {
-	answered := &v1.DatabaseServerRecoveryStatus{
+) *components.Recovery {
+	answered := &components.Recovery{
 		RequestID:   request.RequestID,
 		Contract:    contract,
 		RequestedBy: request.RequestedBy,
@@ -1125,14 +1124,14 @@ func (r *DatabaseServerReconciler) publishRecoveryOutcome(
 // recordRecoveryOutcome publishes the outcome of request as an event on the
 // server.
 func (r *DatabaseServerReconciler) recordRecoveryOutcome(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	request v1.RecoveryRequest,
 	result v1.RecoveryResult,
 	message string,
 ) {
 	if result == v1.RecoveryResultCompleted {
 		r.EventRecorder.Eventf(
-			server,
+			server.DatabaseServer,
 			nil,
 			corev1.EventTypeNormal,
 			eventReasonRecoveryCompleted,
@@ -1146,7 +1145,7 @@ func (r *DatabaseServerReconciler) recordRecoveryOutcome(
 	}
 
 	r.EventRecorder.Eventf(
-		server,
+		server.DatabaseServer,
 		nil,
 		corev1.EventTypeWarning,
 		eventReasonRecoveryFailed,

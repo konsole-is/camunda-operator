@@ -61,10 +61,10 @@ func Registrations(
 		{RegistrationDatabaseServer, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:      []string{SectionSecondaryStorage},
 			Label:         "New PostgreSQL server",
-			Description:   "Runs a PostgreSQL server and a database for the cluster, from a database server preset.",
+			Description:   "Runs a PostgreSQL server of a database server class and a database for the cluster.",
 			Mode:          pluginsv1alpha1.ModeOptional,
 			Parameters:    schema(databaseServerParameters),
-			ClaimEditable: []string{"overrides"},
+			ClaimEditable: []string{"class", "overrides"},
 			Inputs:        storageInputs,
 			Outputs:       storageOutputs,
 		}},
@@ -97,17 +97,21 @@ func Registrations(
 				},
 			},
 		}},
-		{RegistrationManagementDatabaseServer, pluginsv1alpha1.PluginRegistrationSpec{
-			Sections:    []string{SectionManagementDatabase},
-			Label:       "New PostgreSQL server",
-			Description: "Runs a PostgreSQL server with one database for each component of the management plane.",
-			Mode:        pluginsv1alpha1.ModeDefault,
-			Parameters:  schema(managementDatabaseServerParameters),
-			Inputs: []pluginsv1alpha1.InputDecl{
-				{Name: OutputStorageClassName, From: SectionVolumeEncryption + "/" + OutputStorageClassName},
+		{
+			RegistrationManagementDatabaseServer,
+			pluginsv1alpha1.PluginRegistrationSpec{
+				Sections:      []string{SectionManagementDatabase},
+				Label:         "New PostgreSQL server",
+				Description:   "Runs a PostgreSQL server of a database server class with one database for each component of the management plane.",
+				Mode:          pluginsv1alpha1.ModeDefault,
+				Parameters:    schema(managementDatabaseServerParameters),
+				ClaimEditable: []string{"class", "overrides"},
+				Inputs: []pluginsv1alpha1.InputDecl{
+					{Name: OutputStorageClassName, From: SectionVolumeEncryption + "/" + OutputStorageClassName},
+				},
+				Outputs: databaseOutputs,
 			},
-			Outputs: databaseOutputs,
-		}},
+		},
 		{RegistrationExistingDatabaseConfigs, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:    []string{SectionManagementDatabase},
 			Label:       "Existing databases",

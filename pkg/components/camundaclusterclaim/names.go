@@ -27,7 +27,6 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 )
 
@@ -77,8 +76,7 @@ func AdditionalServiceAccounts(
 		)
 	}
 	if slices.ContainsFunc(selections, registered(storage.DatabaseServerRegistration)) {
-		backing := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: claim + storage.DatabaseServerSuffix}}
-		accounts = append(accounts, databaseserver.ServiceAccountName(backing))
+		accounts = append(accounts, claim+storage.DatabaseServerSuffix+storage.DatabaseServerAccountSuffix)
 	}
 
 	return accounts

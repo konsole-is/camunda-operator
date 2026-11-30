@@ -48,8 +48,8 @@ const msgVersionChangeRefused = "The version %s that the spec asks for is not th
 // about the PostgreSQL version of the server.
 const eventActionUpgrade = "Upgrade"
 
-// keepRunningVersion pins merged.Version to the PostgreSQL major that the data
-// directory of the server runs, when merged names another one, and returns the
+// keepRunningVersion pins values.Version to the PostgreSQL major that the data
+// directory of the server runs, when values names another one, and returns the
 // refusal that Ready reports for it. It returns nil when the two agree.
 //
 // The server keeps running rather than stopping. Everything the reconcile
@@ -62,21 +62,21 @@ const eventActionUpgrade = "Upgrade"
 // CloudNativePG needs to start the upgrade.
 func (r *DatabaseServerReconciler) keepRunningVersion(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	merged *v1.DatabaseServerSpec,
+	server *components.Server,
+	values *components.Resolved,
 ) (*conditions.PreCheckFailure, error) {
-	cluster, err := r.runningCluster(ctx, server, merged.DatabaseServerConfig)
+	cluster, err := r.runningCluster(ctx, server, values.DatabaseServerConfig)
 	if err != nil || cluster == nil {
 		return nil, err
 	}
 
 	running := cluster.Status.PGDataImageInfo
-	refused := refusedMajorChange(merged.Version, running)
+	refused := refusedMajorChange(values.Version, running)
 	if refused == nil {
 		return nil, nil
 	}
 
-	merged.Version = strconv.Itoa(running.MajorVersion)
+	values.Version = strconv.Itoa(running.MajorVersion)
 
 	return refused, nil
 }
@@ -84,12 +84,12 @@ func (r *DatabaseServerReconciler) keepRunningVersion(
 // runningCluster returns the CloudNativePG cluster whose data directory the
 // server runs on, or nil when it runs on none.
 //
-// status.cluster names it, and Reconcile fills an empty one with the name of
+// status.provider.cluster names it, and Reconcile fills an empty one with the name of
 // the server. Neither is certain: a rollback whose status write was lost leaves
 // that field on the cluster the rollback already removed, and the name of the
 // server is that same cluster. The contracts the server owns are the second
 // record of which cluster it runs from, and reconcileRecovery repairs
-// status.cluster from one of them a step further on.
+// status.provider.cluster from one of them a step further on.
 //
 // Every owned contract is read, not the one the spec names now: a rename that
 // lands before the repair leaves the name of the spec unpublished, and the
@@ -97,7 +97,7 @@ func (r *DatabaseServerReconciler) keepRunningVersion(
 // because a guard that finds nothing lets the change through.
 func (r *DatabaseServerReconciler) runningCluster(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contractName string,
 ) (*cnpgv1.Cluster, error) {
 	cluster, err := r.clusterOrNil(ctx, server.Namespace, components.ClusterName(server))
@@ -149,12 +149,12 @@ func (r *DatabaseServerReconciler) runningCluster(
 // the server published under an earlier name can still name a cluster it has
 // replaced since.
 func contractsByPreference(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	contractName string,
 	published []v1.DatabaseServerConfig,
 ) []v1.DatabaseServerConfig {
 	answering := ""
-	if running := server.Status.Recovery; running != nil {
+	if running := server.Recovery; running != nil {
 		answering = running.Contract
 	}
 
@@ -229,7 +229,7 @@ func refusedMajorChange(version string, running *cnpgv1.ImageInfo) *conditions.P
 // reconcile left it, because this one stages over it before the event is
 // recorded.
 func (r *DatabaseServerReconciler) recordRefusedVersionChange(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	standing *metav1.Condition,
 	refused *conditions.PreCheckFailure,
 ) {
@@ -239,7 +239,7 @@ func (r *DatabaseServerReconciler) recordRefusedVersionChange(
 	}
 
 	r.EventRecorder.Eventf(
-		server,
+		server.DatabaseServer,
 		nil,
 		corev1.EventTypeWarning,
 		v1.ReasonVersionChangeRefused,

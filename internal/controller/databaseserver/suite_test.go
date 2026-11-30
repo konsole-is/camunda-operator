@@ -34,6 +34,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverclass"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/pkg/pgbootstrap"
@@ -397,6 +398,10 @@ var _ = BeforeSuite(func() {
 	})
 
 	ctx, k8sClient = env.Ctx, env.Client
+
+	// Each server of the specs names the shipped class, unless a spec names a
+	// class of its own.
+	Expect(databaseserverclass.NewShipped(k8sClient).Apply(ctx)).To(Succeed())
 })
 
 var _ = AfterSuite(func() {

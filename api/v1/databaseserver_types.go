@@ -17,118 +17,33 @@ limitations under the License.
 package v1
 
 import (
-	corev1 "k8s.io/api/core/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// DatabaseServerServiceAccountSpec configures the ServiceAccount of the
-// instance pods. The operator creates it with the name <server name>-postgres.
-// Every CloudNativePG cluster of the server runs under it, also the cluster
-// that a rollback builds. The operator adds the workload-identity
-// annotations of the archive bucket. An annotation set here wins over the
-// operator annotation with the same key.
-type DatabaseServerServiceAccountSpec struct {
-	// Annotations to set on the ServiceAccount. Usually these are
-	// workload-identity annotations (IRSA, GCP Workload Identity, and more)
-	// that give the instance pods access to cloud resources.
-	// +optional
-	Annotations map[string]string `json:"annotations,omitempty"`
-}
-
-// DatabaseServerMonitoringSpec groups the Prometheus scraping integration of
-// a database server.
-type DatabaseServerMonitoringSpec struct {
-	// PodMonitor configures the Prometheus PodMonitor over the instance pods.
-	// +optional
-	PodMonitor *PodMonitorSpec `json:"podMonitor,omitempty"`
-}
-
-// DatabaseServerArchiveSpec points a server at the bucket of its continuous
-// archive. The archive holds the write-ahead log of every instance, and the
-// base backups that a recovery starts from. A server with an archive publishes
-// pitr.enabled true on its contract. A server without one publishes false,
-// and no point-in-time restore can reach it.
-//
-// The archive is not the backup model of the operator. BackupSchedule and
-// LogicalBackupRDBMS take logical dumps and never use these base backups.
-type DatabaseServerArchiveSpec struct {
-	// ObjectStorageRef names an ObjectStorageConfig in the namespace of this
-	// server. The operator writes the archive under a prefix of that bucket
-	// that only this server uses.
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
-	// +kubebuilder:validation:MaxLength=253
-	ObjectStorageRef string `json:"objectStorageRef"`
-	// RetentionPeriodDays is how far into the past a restore can reach. The
-	// operator enforces this value on the bucket, and the contract of this
-	// server publishes the same value.
-	//
-	// The maximum is 36500 days, which is a hundred years. The operator counts
-	// the reachable window in nanoseconds, and that count overflows at about
-	// 292 years. The maximum stays well below that limit.
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=36500
-	RetentionPeriodDays int32 `json:"retentionPeriodDays"`
-	// BaseBackupSchedule is when the server takes a base backup. It is the
-	// six-field cron of CloudNativePG (seconds first, in UTC), or one of the
-	// descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,
-	// @hourly and @every. The first base backup runs as soon as the server is
-	// up, whatever the schedule says. A recovery from the archive is possible
-	// only after that backup completes.
-	//
-	// The API server refuses the five-field cron of a Kubernetes CronJob.
-	// CloudNativePG reads the first field as seconds, so a five-field value
-	// runs at a different time than intended.
-	//
-	// Each field has the bounds that CloudNativePG accepts. Seconds and
-	// minutes take 0-59, and hours take 0-23. The day of the month takes
-	// 1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes
-	// 0-6 or SUN-SAT. The schema cannot find a range whose first value is
-	// above its second, such as FRI-MON. The operator refuses such a range
-	// with Ready reason InvalidReference, before it applies anything.
-	//
-	// A step has at most three digits. An @every number has at most six
-	// digits on each side of the point. These limits are stricter than the
-	// parser of CloudNativePG. That parser accepts a longer number, then
-	// overflows and stops taking base backups.
-	// +kubebuilder:validation:Pattern=`^(\s*([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?(,([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?)*\s+([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?(,([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?)*\s+([*?]|([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?)(/[1-9]\d{0,2})?(,([*?]|([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?)(/[1-9]\d{0,2})?)*\s+([*?]|([1-9]|[12]\d|3[01])(-([1-9]|[12]\d|3[01]))?)(/[1-9]\d{0,2})?(,([*?]|([1-9]|[12]\d|3[01])(-([1-9]|[12]\d|3[01]))?)(/[1-9]\d{0,2})?)*\s+([*?]|([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc])(-([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc]))?)(/[1-9]\d{0,2})?(,([*?]|([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc])(-([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc]))?)(/[1-9]\d{0,2})?)*\s+([*?]|([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii])(-([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii]))?)(/[1-9]\d{0,2})?(,([*?]|([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii])(-([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii]))?)(/[1-9]\d{0,2})?)*\s*|@((year|annual|month|week|dai|hour)ly|midnight|every (\d{1,6}(\.\d{1,6})?[hms])+))$`
-	// +kubebuilder:default="0 0 2 * * *"
-	// +optional
-	BaseBackupSchedule string `json:"baseBackupSchedule,omitempty"`
-}
-
 // DatabaseServerSpec defines the desired state of DatabaseServer.
-//
-// A DatabaseServerPreset uses the same type as its baseline. For this reason,
-// the schema marks databaseServerConfig as optional, and the DatabaseServer
-// requires it. A preset refuses the fields that belong to one server only.
-// A preset also refuses the version, which belongs to a CamundaRelease.
 type DatabaseServerSpec struct {
-	// PresetRef names a cluster-scoped DatabaseServerPreset to use as the
-	// configuration baseline. A field set on the server replaces the value of
-	// the preset for that field completely.
-	// +optional
-	PresetRef string `json:"presetRef,omitempty"`
+	// Class names the cluster-scoped DatabaseServerClass of the server. The
+	// controller that the class names provides the server. Class cannot
+	// change after the server is created.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="class is immutable"
+	// +required
+	Class string `json:"class"`
 	// ReleaseRef names a cluster-scoped CamundaRelease that provides the
-	// PostgreSQL major version. It merges over the preset and under this spec.
-	// Forbidden in a preset.
+	// PostgreSQL major version. A version on the server wins over the
+	// release.
 	// +optional
 	ReleaseRef string `json:"releaseRef,omitempty"`
-	// PlatformConfigRef names a cluster-scoped CamundaPlatformConfig. The
-	// server reads only its image settings. spec.images.postgres sets where
-	// the server pulls the PostgreSQL image from, for example in an air-gapped
-	// cluster. When empty, the server uses the default image repository.
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
-	// +kubebuilder:validation:MaxLength=253
-	// +optional
-	PlatformConfigRef string `json:"platformConfigRef,omitempty"`
 	// Version is the PostgreSQL major version to run, as a number such as
-	// "17". It selects the image tag. Camunda 8.9 supports PostgreSQL 14 and
-	// later. The operator refuses a version below 14, also when it comes
-	// from the release. Required unless the resolved release provides it.
-	// Forbidden in a preset.
+	// "17". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses
+	// a version below 14, also when it comes from the release. Required
+	// unless the release provides it.
 	//
-	// The major version of a running server cannot change. The operator
+	// The major version of a running server cannot change. The server
 	// refuses another major version, higher or lower, with Ready reason
 	// VersionChangeRefused. The server then keeps the major version it has.
 	// The same applies to a new major version from a release. To run another
@@ -136,79 +51,151 @@ type DatabaseServerSpec struct {
 	// +kubebuilder:validation:Pattern=`^\d+$`
 	// +optional
 	Version string `json:"version,omitempty"`
-	// Instances is the number of PostgreSQL instances. Defaults to 1. One
+	// Size is the size of each database instance. A class reads one form of
+	// it: a class that runs the database in pods reads size.resources, and a
+	// class that orders a managed database reads size.instanceClass. A server
+	// that lacks the form of its class is not Ready, with the reason
+	// SizeFormMissing. An amount must not be negative, and a limit must not be
+	// less than its request.
+	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || ((!has(self.resources.requests) || ((!has(self.resources.requests.cpu) || !quantity(string(self.resources.requests.cpu)).isLessThan(quantity('0'))) && (!has(self.resources.requests.memory) || !quantity(string(self.resources.requests.memory)).isLessThan(quantity('0'))))) && (!has(self.resources.limits) || ((!has(self.resources.limits.cpu) || !quantity(string(self.resources.limits.cpu)).isLessThan(quantity('0'))) && (!has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity('0'))))))",message="size.resources amounts must not be negative"
+	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits) || !has(self.resources.requests.cpu) || !has(self.resources.limits.cpu) || !quantity(string(self.resources.limits.cpu)).isLessThan(quantity(string(self.resources.requests.cpu)))",message="size.resources.limits.cpu must not be less than size.resources.requests.cpu"
+	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits) || !has(self.resources.requests.memory) || !has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity(string(self.resources.requests.memory)))",message="size.resources.limits.memory must not be less than size.resources.requests.memory"
+	// +optional
+	Size *DatabaseServerSize `json:"size,omitempty"`
+	// Instances is the number of database instances. Defaults to 1. One
 	// instance has no failover. If its node goes away, the server is down
 	// until the volume is attached again.
 	// +kubebuilder:validation:Minimum=1
 	// +optional
 	Instances *int32 `json:"instances,omitempty"`
-	// Resources are the CPU and memory of each instance.
+	// Storage is the storage of each database instance.
+	// +required
+	Storage DatabaseServerStorage `json:"storage"`
+	// PITR asks for point-in-time recovery. Without it, no point-in-time
+	// restore can reach the server, and its contract publishes
+	// pitr.enabled false.
 	// +optional
-	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`
-	// StorageSize is the size of the data volume of each instance. Required
-	// unless the resolved preset provides it. It cannot shrink, because a
-	// PostgreSQL data volume cannot become smaller in place. The API server
-	// refuses a change of this field in a DatabaseServer to a smaller value.
-	// A smaller value is accepted when the field was not set before, or when
-	// a preset lowers the size. A server whose volumes are already larger
-	// then keeps that size and records a StorageShrinkIgnored event.
+	PITR *DatabaseServerPITR `json:"pitr,omitempty"`
+	// BackupStorage names the bucket that a class uses for the backups of the
+	// server. A class that keeps its own backups lists this field in
+	// status.ignoredFields. The class cloudnative-pg needs it for pitr: a
+	// server with pitr and no backupStorage is not Ready, with the reason
+	// BackupStorageMissing.
 	// +optional
-	StorageSize *resource.Quantity `json:"storageSize,omitempty"`
-	// StorageClassName is the StorageClass of the data volumes. Defaults to
-	// the default StorageClass of the Kubernetes cluster.
+	BackupStorage *DatabaseServerBackupStorage `json:"backupStorage,omitempty"`
+	// Identity is the identity of the workloads of the server.
 	// +optional
-	StorageClassName *string `json:"storageClassName,omitempty"`
-	// WALStorageSize puts the write-ahead log on a separate volume of this
-	// size. When unset, the log stays on the data volume. It cannot shrink,
-	// as storageSize cannot. The server ignores a smaller value from a preset
-	// in the same way.
-	//
-	// You can add it to a running server, but you cannot remove it again.
-	// CloudNativePG refuses a cluster that removes the volume. If the field
-	// is cleared, on the server or in a preset, the volume keeps its size and
-	// the server records a WALStorageKept event.
-	// +optional
-	WALStorageSize *resource.Quantity `json:"walStorageSize,omitempty"`
-	// ServiceAccount configures the ServiceAccount of the instance pods.
-	// +optional
-	ServiceAccount *DatabaseServerServiceAccountSpec `json:"serviceAccount,omitempty"`
-	// Scheduling holds the scheduling constraints of the instance pods. When
-	// set, it replaces the scheduling block of the preset, with no merge.
-	// +optional
-	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
-	// PodLabels are extra labels applied to the instance pods.
-	// +optional
-	PodLabels map[string]string `json:"podLabels,omitempty"`
-	// PodAnnotations are extra annotations applied to the instance pods.
-	// +optional
-	PodAnnotations map[string]string `json:"podAnnotations,omitempty"`
-	// Monitoring configures the Prometheus scraping integration.
-	// +optional
-	Monitoring *DatabaseServerMonitoringSpec `json:"monitoring,omitempty"`
-	// DatabaseServerConfig names the DatabaseServerConfig that the operator
-	// publishes in the namespace of this server. It holds the endpoint, the
-	// admin credentials, and the point-in-time recovery capability of the
-	// server. Required on a DatabaseServer, forbidden in a preset.
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Identity *DatabaseServerIdentity `json:"identity,omitempty"`
+	// DatabaseServerConfig names the DatabaseServerConfig that the server
+	// publishes in its namespace. It holds the endpoint, the admin
+	// credentials, and the point-in-time recovery capability of the server.
+	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
-	// +optional
-	DatabaseServerConfig string `json:"databaseServerConfig,omitempty"`
-	// Archive points the server at the bucket that holds its continuous
-	// archive. Without it the server takes no part in point-in-time restore.
-	// +optional
-	Archive *DatabaseServerArchiveSpec `json:"archive,omitempty"`
-	// Suspend stops the PostgreSQL instances and keeps their data volumes.
-	// Defaults to false. The operator hibernates the CloudNativePG cluster:
-	// it removes the instance pods and keeps the volumes. When you set the
-	// field back to false, the instances start again on the same volumes.
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	// +required
+	DatabaseServerConfig string `json:"databaseServerConfig"`
+	// Suspend stops the database instances and keeps their data. Defaults to
+	// false. When you set the field back to false, the instances start again
+	// on the same data.
 	// +optional
 	Suspend bool `json:"suspend,omitempty"`
 }
 
-// The per-component conditions of a DatabaseServer. Ready follows
-// ClusterReady, ContractReady, and, on a server with an archive,
-// ArchiveReady. MonitoringReady never affects Ready. ArchiveReady on a server
-// with no archive does not affect Ready either.
+// DatabaseServerStorage is the storage of each database instance.
+// +kubebuilder:validation:XValidation:rule="!quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size)))",message="storage.size cannot decrease"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.className) || (has(self.className) && self.className == oldSelf.className)",message="storage.className cannot change once set"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.encryption) || (has(self.encryption) && self.encryption == oldSelf.encryption)",message="storage.encryption cannot change once set"
+type DatabaseServerStorage struct {
+	// Size is the size of the data volume of each instance. It cannot
+	// decrease, because a data volume of PostgreSQL cannot become smaller in
+	// place.
+	// +required
+	Size resource.Quantity `json:"size"`
+	// ClassName is the StorageClass of the data volumes. When unset, the class
+	// of the server chooses the StorageClass. ClassName cannot change once
+	// set.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +optional
+	ClassName *string `json:"className,omitempty"`
+	// Encryption is the key that encrypts the data at rest, for a class that
+	// can use a key of its own. Encryption cannot change once set.
+	// +optional
+	Encryption *DatabaseServerEncryption `json:"encryption,omitempty"`
+}
+
+// DatabaseServerEncryption names the key that encrypts the data of a server
+// at rest.
+type DatabaseServerEncryption struct {
+	// KeyRef names the key, as the class of the server reads it, for example
+	// the ARN of a key in AWS KMS.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=2048
+	// +required
+	KeyRef string `json:"keyRef"`
+}
+
+// DatabaseServerPITR asks for point-in-time recovery of a server.
+type DatabaseServerPITR struct {
+	// RetentionDays is how far into the past a restore can reach. The
+	// contract of the server publishes the same value.
+	//
+	// The maximum is 36500 days, which is a hundred years. The operator counts
+	// the reachable window in nanoseconds, and that count overflows at about
+	// 292 years. The maximum stays well below that limit.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=36500
+	// +required
+	RetentionDays int32 `json:"retentionDays"`
+}
+
+// DatabaseServerBackupStorage names the bucket for the backups of a server.
+type DatabaseServerBackupStorage struct {
+	// ObjectStorageRef names an ObjectStorageConfig in the namespace of the
+	// server. The server writes under a prefix of that bucket that only this
+	// server uses.
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	// +kubebuilder:validation:MaxLength=253
+	// +required
+	ObjectStorageRef string `json:"objectStorageRef"`
+}
+
+// DatabaseServerIdentity is the identity of the workloads of a server.
+type DatabaseServerIdentity struct {
+	// ServiceAccountName is the ServiceAccount of the workloads of the server.
+	// A class that runs pods creates it and runs each pod under it. When
+	// unset, the class cloudnative-pg uses <server name>-postgres. It cannot
+	// change once set.
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
+	// +optional
+	ServiceAccountName string `json:"serviceAccountName,omitempty"`
+	// ServiceAccountAnnotations are set on that ServiceAccount. Usually these
+	// are workload-identity annotations (IRSA, GCP Workload Identity, and
+	// more) that give the workloads access to cloud resources. An annotation
+	// set here wins over an annotation that the server adds with the same key.
+	// +optional
+	ServiceAccountAnnotations map[string]string `json:"serviceAccountAnnotations,omitempty"`
+}
+
+// The reasons of a DatabaseServer that each class controller reports.
+const (
+	// ReasonClassNotAccepted is the Ready reason of a server whose class the
+	// controller of the class does not accept. The message gives the cause.
+	// The running workloads of the server do not change.
+	ReasonClassNotAccepted = "ClassNotAccepted"
+	// ReasonSizeFormMissing is the Ready reason of a server that does not set
+	// the form of size that its class reads. The message names the field.
+	ReasonSizeFormMissing = "SizeFormMissing"
+	// ReasonBackupStorageMissing is the Ready reason of a server that asks for
+	// pitr on a class that needs backupStorage for it, and sets none.
+	ReasonBackupStorageMissing = "BackupStorageMissing"
+)
+
+// The per-component conditions of a DatabaseServer of the class
+// cloudnative-pg. Ready follows ClusterReady, ContractReady, and, on a server
+// with pitr, ArchiveReady. MonitoringReady never affects Ready. ArchiveReady
+// on a server with no pitr does not affect Ready either.
 const (
 	// ConditionClusterReady reports whether the CloudNativePG cluster that the
 	// published contract points at is healthy.
@@ -216,7 +203,7 @@ const (
 	// ConditionArchiveReady reports whether a recovery from the current
 	// archive of the server is possible. This is true when the first base
 	// backup completed and the write-ahead log of the server still reaches
-	// the bucket. It reads Disabled on a server with no spec.archive.
+	// the bucket. It reads Disabled on a server with no spec.pitr.
 	ConditionArchiveReady = "ArchiveReady"
 	// ConditionContractReady reports whether the DatabaseServerConfig of the
 	// server is published and the superuser Secret behind it exists.
@@ -226,24 +213,25 @@ const (
 	ConditionMonitoringReady = "MonitoringReady"
 )
 
-// ReasonCNPGNotInstalled is the Ready reason of a DatabaseServer on a cluster
-// that did not serve the CloudNativePG Cluster kind when the operator
-// started. Restart the operator after you install CloudNativePG.
+// ReasonCNPGNotInstalled is the Ready reason of a DatabaseServer of the class
+// cloudnative-pg on a cluster that did not serve the CloudNativePG Cluster
+// kind when the operator started. Restart the operator after you install
+// CloudNativePG.
 const ReasonCNPGNotInstalled = "CNPGNotInstalled"
 
-// ReasonBarmanPluginNotInstalled is the Ready reason of a DatabaseServer that
-// asks for an archive on a cluster that did not serve the ObjectStore kind of
-// the Barman Cloud plugin when the operator started. A server without an
-// archive block is unaffected.
+// ReasonBarmanPluginNotInstalled is the Ready reason of a DatabaseServer of
+// the class cloudnative-pg that asks for pitr on a cluster that did not serve
+// the ObjectStore kind of the Barman Cloud plugin when the operator started.
+// A server without pitr is unaffected.
 const ReasonBarmanPluginNotInstalled = "BarmanPluginNotInstalled"
 
 // ReasonContractTaken is the ContractReady reason of a DatabaseServer whose
-// merged spec.databaseServerConfig names a DatabaseServerConfig that already
-// exists and that this server did not publish. The server does not write to
-// it, so its consumers keep the endpoint and the credentials that they read.
-// The server also refuses a contract with no owner. Such a contract is the
-// bring-your-own-server API: a person wrote it for a server that the
-// operator does not run.
+// spec.databaseServerConfig names a DatabaseServerConfig that already exists
+// and that this server did not publish. The server does not write to it, so
+// its consumers keep the endpoint and the credentials that they read. The
+// server also refuses a contract with no owner. Such a contract is the
+// bring-your-own-server API: a person wrote it for a server that the operator
+// does not run.
 // The message names the owner, or says that no owner controls it. Give this
 // server a name of its own, or remove that contract.
 const ReasonContractTaken = "ContractTaken"
@@ -274,151 +262,17 @@ const ReasonArchiveTaken = "ArchiveTaken"
 // failed uploads on its cluster. The server waits a grace period before it
 // reports them, so a segment that the plugin retries does not change the
 // condition. The archive holds every point up to the last segment that
-// arrived. The open record of status.archive.history sets unverifiedFrom to
-// that point. The message gives the CloudNativePG report. Repair the bucket
-// or the credentials of the bucket.
+// arrived. A restore cannot reach a point after it. The message gives the
+// CloudNativePG report. Repair the bucket or the credentials of the bucket.
 const ReasonArchiveFailing = "ArchiveFailing"
 
 // ReasonVersionChangeRefused is the Ready reason of a DatabaseServer whose
-// merged version names a PostgreSQL major version other than the one of its
-// data directory. The server keeps its current major version. A rollback in
-// progress finishes, and the operator keeps the contract and the archive up
-// to date. A change of the major version needs a new server. No annotation
+// version names a PostgreSQL major version other than the one of its data
+// directory. The server keeps its current major version. A rollback in
+// progress finishes, and the server keeps the contract and the archive up to
+// date. A change of the major version needs a new server. No annotation
 // permits it.
 const ReasonVersionChangeRefused = "VersionChangeRefused"
-
-// ArchiveRecord is one continuous archive that a server wrote. A recovery
-// replays it from a base backup up to the requested point. A restore can
-// reach only a point inside the interval of a record.
-type ArchiveRecord struct {
-	// ServerName is the archive directory in the bucket, equal to the name of
-	// the CloudNativePG cluster that wrote it.
-	ServerName string `json:"serverName"`
-	// ObjectStorageRef is the ObjectStorageConfig, in the namespace of this
-	// server, that holds this archive. When the server moves to another
-	// bucket, it closes this record and opens a new one. Thus every interval
-	// names the bucket that a restore of that interval reads.
-	// +optional
-	ObjectStorageRef string `json:"objectStorageRef,omitempty"`
-	// Location is where in object storage the server wrote this archive: the
-	// provider, the bucket, and the path, as one URL. Two intervals hold the
-	// same archive only when their locations are equal. The name of an
-	// ObjectStorageConfig is not sufficient, because you can edit the object
-	// or create it again with the same name. A record without a location gets
-	// the current location of the server.
-	// +optional
-	Location string `json:"location,omitempty"`
-	// From is the earliest point that a recovery from this archive can reach:
-	// the time when its first base backup completed.
-	From metav1.Time `json:"from"`
-	// To is the latest point that a recovery from this archive can reach. It
-	// is unset while the server still writes to this archive.
-	// +optional
-	To *metav1.Time `json:"to,omitempty"`
-	// UnverifiedFrom is the point after which this archive can miss parts of
-	// the write-ahead log. It is set while CloudNativePG reports that the
-	// uploads of the server fail. A restore cannot reach a point after it.
-	// When the uploads work again, the plugin uploads the segments that it
-	// held back. The field is then cleared, and a restore can reach the whole
-	// interval again. Only the record that the server writes to now has it.
-	// +optional
-	UnverifiedFrom *metav1.Time `json:"unverifiedFrom,omitempty"`
-}
-
-// ArchiveBoundary is the moment when a server moved its archive to another
-// location while no interval was open. Only a base backup that began after
-// this moment belongs to the current archive. A base backup that began
-// before it wrote to the old location.
-type ArchiveBoundary struct {
-	// At is when the server moved.
-	At metav1.Time `json:"at"`
-	// Location is the new location, in the form of ArchiveRecord.Location.
-	// The boundary ends when the archive of that location opens a record. It
-	// moves when the location moves again.
-	Location string `json:"location"`
-	// ObjectStorageRef is the ObjectStorageConfig of that location. It is
-	// information for the reader only.
-	// +optional
-	ObjectStorageRef string `json:"objectStorageRef,omitempty"`
-}
-
-// DatabaseServerArchiveStatus is the observed state of the archive of a
-// server.
-type DatabaseServerArchiveStatus struct {
-	// History lists every archive that the server wrote, oldest first. A
-	// recovery uses the record whose interval holds the requested point. The
-	// operator never removes a record. Thus a restore can reach back across
-	// an earlier recovery for as long as the bucket keeps the objects. When
-	// you remove spec.archive, the open record closes and the list stays.
-	// When you add an archive again, a new record opens. A move of
-	// spec.archive to another bucket does the same. No restore can reach a
-	// point in a time without an archive.
-	// +optional
-	History []ArchiveRecord `json:"history,omitempty"`
-	// Boundary is the last move of the archive that no record holds yet. The
-	// move happens when spec.archive is enabled again on another location,
-	// or when the location moves again before a base backup opens a record.
-	// It prevents a base backup of the old location from opening the
-	// interval of the new location. It is cleared when that interval opens.
-	// +optional
-	Boundary *ArchiveBoundary `json:"boundary,omitempty"`
-	// ReachableFrom is the oldest point that the objects in the bucket still
-	// cover, rounded down to the minute. The bucket can miss up to one minute
-	// after it. The retention period removes old objects from the bucket. A
-	// longer retention period does not bring back what a shorter one already
-	// removed. The window grows to the new retention period only as the
-	// archive writes past this point. The server refuses a rollback to a
-	// point before it. When it is unset, only the retention period limits
-	// the window.
-	// +optional
-	ReachableFrom *metav1.Time `json:"reachableFrom,omitempty"`
-}
-
-// RecoveryArchiveRef names the archive that a recovery reads: the directory in
-// the bucket, the location of that bucket, and the bucket contract that
-// names it. It also holds the archive settings of the server at that moment.
-// Until the rollback has an answer, the operator keeps the archive as it
-// was. It does not apply an edit of spec.archive in that time: a moved
-// bucket, a changed retention or schedule, or a removal.
-type RecoveryArchiveRef struct {
-	// ServerName is the archive directory, equal to the name of the
-	// CloudNativePG cluster that wrote it.
-	ServerName string `json:"serverName"`
-	// ObjectStorageRef is the ObjectStorageConfig, in the namespace of this
-	// server, that the archive lives in.
-	ObjectStorageRef string `json:"objectStorageRef"`
-	// Location is where in object storage the archive is, in the form of
-	// ArchiveRecord.Location. A running recovery reads the location that it
-	// recorded, so an edit of the ObjectStorageConfig does not move it.
-	// +optional
-	Location string `json:"location,omitempty"`
-	// RetentionPeriodDays is spec.archive.retentionPeriodDays as it stood
-	// when the rollback started.
-	// +optional
-	RetentionPeriodDays int32 `json:"retentionPeriodDays,omitempty"`
-	// BaseBackupSchedule is spec.archive.baseBackupSchedule as it stood when
-	// the rollback started.
-	// +optional
-	BaseBackupSchedule string `json:"baseBackupSchedule,omitempty"`
-	// Identity is the workload identity of that bucket when the rollback
-	// started. The pods keep this identity while they read the bucket. It is
-	// unset for a bucket with static credentials, and for a bucket that
-	// names no identity.
-	// +optional
-	Identity *RecoveryArchiveIdentity `json:"identity,omitempty"`
-}
-
-// RecoveryArchiveIdentity is the workload identity of a bucket: what the pods
-// of a consumer use to read the objects in it. A bucket with static
-// credentials has none.
-type RecoveryArchiveIdentity struct {
-	// Annotations are the annotations of the ServiceAccount of the pods.
-	// +optional
-	Annotations map[string]string `json:"annotations,omitempty"`
-	// PodLabels are the labels that the pods need. Only Azure needs one.
-	// +optional
-	PodLabels map[string]string `json:"podLabels,omitempty"`
-}
 
 // DatabaseServerRecoveryStatus is the recovery request that the server works
 // on now, or the last one that it answered. With it, a recovery can
@@ -439,35 +293,11 @@ type DatabaseServerRecoveryStatus struct {
 	RequestedBy string `json:"requestedBy"`
 	// TargetTime is the targetTime of the request, as the contract carries it.
 	TargetTime string `json:"targetTime"`
-	// Cluster is the CloudNativePG cluster that the recovery builds. It is
-	// empty for a request that the server refused, also when the server had
-	// built a cluster before.
-	// +optional
-	Cluster string `json:"cluster,omitempty"`
-	// PreviousCluster is the cluster that the contract pointed at before the
-	// recovery moved it. If a recovery fails after the move, the contract
-	// points at this cluster again, because it still holds the data.
-	// +optional
-	PreviousCluster string `json:"previousCluster,omitempty"`
-	// Archive is the archive that the recovery reads. The server records it
-	// before the recovery builds anything. A spec change to another bucket
-	// does not move a recovery that is already running.
-	// +optional
-	Archive *RecoveryArchiveRef `json:"archive,omitempty"`
 	// StartedAt is when the server took the request. The server waits up to
 	// five minutes from this time for the archive to hold the requested
 	// point.
 	// +optional
 	StartedAt *metav1.Time `json:"startedAt,omitempty"`
-	// ClosedSegment is the write-ahead log file that the server closed after
-	// it took the request. This file and the files before it hold the
-	// requested point. The server starts the recovery when the archive holds
-	// this file, or after five minutes. The server closes no file for a
-	// recovery from an earlier archive. It closes none while ArchiveReady
-	// reports ArchiveFailing, while the primary instance does not answer, or
-	// while another owner controls the cluster it runs from.
-	// +optional
-	ClosedSegment string `json:"closedSegment,omitempty"`
 	// Result is the result that the server published for the request. It is
 	// unset while the recovery runs.
 	// +optional
@@ -483,56 +313,52 @@ type DatabaseServerRecoveryStatus struct {
 
 // DatabaseServerStatus is the observed state of a DatabaseServer.
 type DatabaseServerStatus struct {
-	// ObservedGeneration is the last generation that the operator processed.
+	// ObservedGeneration is the last generation that the controller of the
+	// class processed.
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
 	// Version is the PostgreSQL major version that the server runs, as a
-	// number such as "17". It comes from the merged spec, so it is correct
-	// when the release or the server gives the version. While
-	// the operator refuses a version change, it shows the major version of the
-	// data directory. It is empty until the operator resolves the references
-	// of the server for the first time.
+	// number such as "17". It comes from the server or from its release.
+	// While the server refuses a version change, it shows the major version
+	// of the data directory. It is empty until the controller of the class
+	// resolves the references of the server for the first time.
 	// +optional
 	Version string `json:"version,omitempty"`
-	// Cluster is the CloudNativePG cluster that the published contract points
-	// at. It is the name of the server until a recovery replaces it.
+	// IgnoredFields lists each field of the spec that is set and that the
+	// class of the server does not use, as a path from spec, for example
+	// size.instanceClass.
+	// +listType=set
 	// +optional
-	Cluster string `json:"cluster,omitempty"`
-	// SystemIdentifier is the identity of the PostgreSQL instance behind the
-	// contract, as CloudNativePG reports it. A recovery restores the
-	// pg_control of its base backup, so the recovered instance keeps the
-	// identity and this value does not change. A recovery replaces the
-	// endpoint of the contract.
+	IgnoredFields []string `json:"ignoredFields,omitempty"`
+	// ReachableFrom is the earliest point that a point-in-time restore of the
+	// server can reach, when the backups still hold it. A restore also cannot
+	// reach a point older than spec.pitr.retentionDays. It is unset while no
+	// backup can serve a restore.
 	// +optional
-	SystemIdentifier string `json:"systemIdentifier,omitempty"`
-	// Archive is the observed state of the continuous archive of the server.
-	// It is unset until the server writes an archive. A removal of
-	// spec.archive does not clear it. The bucket still holds what the server
-	// wrote, and a server that archives again can recover from it.
+	ReachableFrom *metav1.Time `json:"reachableFrom,omitempty"`
+	// ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of
+	// the server, whose buckets hold backups of the server. A bucket stays
+	// listed after spec.backupStorage moves away from it, because it still
+	// holds the backups that the server wrote there.
+	// +listType=set
 	// +optional
-	Archive *DatabaseServerArchiveStatus `json:"archive,omitempty"`
+	ObjectStorageRefs []string `json:"objectStorageRefs,omitempty"`
 	// Recovery is the recovery request that the server works on now, or the
 	// last one it answered. The answer itself is published on the contract,
 	// in spec.pitr.lastRecovery.
 	// +optional
 	Recovery *DatabaseServerRecoveryStatus `json:"recovery,omitempty"`
-	// Volumes lists the bound PersistentVolumeClaims of the current cluster
-	// and the capacity that each one reports, sorted by name. A server with a
-	// write-ahead log volume also shows that claim. A server that does not own
-	// the cluster of its derived name shows no claims, because they belong
-	// to the other cluster.
-	// +listType=map
-	// +listMapKey=name
+	// Provider is the state that the controller of the class keeps for the
+	// server. Only that controller writes and reads it. Its keys are not part
+	// of the API, and no other reader can depend on them.
+	// +kubebuilder:validation:Type=object
 	// +optional
-	Volumes []VolumeStatus `json:"volumes,omitempty"`
+	Provider *apiextensionsv1.JSON `json:"provider,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
-	// failed pre-check (InvalidReference, MissingSecret, CNPGNotInstalled,
-	// BarmanPluginNotInstalled). Otherwise it follows the cluster, the
-	// contract, and, when the server has an archive, the archive. The
-	// per-component conditions (ClusterReady, ArchiveReady, ContractReady,
-	// MonitoringReady) also appear here. MonitoringReady never affects Ready,
-	// so a broken PodMonitor does not make the server not ready. ArchiveReady
-	// without spec.archive does not affect Ready either.
+	// failed check (ClassNotAccepted, SizeFormMissing, BackupStorageMissing,
+	// InvalidReference, and more), or the state of the server. A class
+	// controller can report more condition types. The class cloudnative-pg
+	// reports ClusterReady, ArchiveReady, ContractReady, and MonitoringReady.
 	// +listType=map
 	// +listMapKey=type
 	// +optional
@@ -544,27 +370,23 @@ type DatabaseServerStatus struct {
 // +kubebuilder:resource:scope=Namespaced
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
 // +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
-// +kubebuilder:printcolumn:name="Version",type=string,JSONPath=`.status.version`
+// +kubebuilder:printcolumn:name="Class",type=string,JSONPath=`.spec.class`
+// +kubebuilder:printcolumn:name="Version",type=string,JSONPath=`.status.version`,priority=1
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:validation:XValidation:rule="oldSelf.hasValue() || (self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$') && self.metadata.name.size() <= 46)",message="metadata.name must be a DNS-1035 label of at most 46 characters, because it names the CloudNativePG cluster of the server",optionalOldSelf=true
+// +kubebuilder:validation:XValidation:rule="oldSelf.hasValue() || (self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$') && self.metadata.name.size() <= 46)",message="metadata.name must be a DNS-1035 label of at most 46 characters",optionalOldSelf=true
 
-// DatabaseServer runs one PostgreSQL instance through the external
-// CloudNativePG operator. It archives the instance continuously to an object
-// storage bucket. It publishes the connection details as a
-// DatabaseServerConfig, which a Database and a PointInTimeRestore use. One or
-// more orchestration clusters use the instance, each through its own
-// Database.
+// DatabaseServer is one PostgreSQL server. The controller that its
+// DatabaseServerClass names provides it, and only that controller writes its
+// status. A server of a class that no controller serves has no status. The
+// server publishes its connection details as a DatabaseServerConfig, which a
+// Database and a PointInTimeRestore use. One or more orchestration clusters
+// use the server, each through its own Database.
 //
-// A PointInTimeRestore rolls the whole instance back. It needs a server that
+// A PointInTimeRestore rolls the whole server back. It needs a server that
 // holds the database of its cluster and nothing else.
 //
-// The name of the CR is also the name of the CloudNativePG cluster. On
-// create, the name must be a DNS-1035 label of at most 46 characters.
-// CloudNativePG accepts 50 characters, and a rollback appends up to four
-// ("-r99"). While the recovery index is below 100, the cluster of a rollback
-// gets the full name. Above that, the operator shortens the name to a head
-// and a hash. Each archive record adds one to the index: a rollback, an
-// archive that is enabled again, and a change of bucket.
+// On create, the name must be a DNS-1035 label of at most 46 characters, so
+// that each class can name its resources after the server.
 type DatabaseServer struct {
 	metav1.TypeMeta `json:",inline"`
 
@@ -573,9 +395,7 @@ type DatabaseServer struct {
 	metav1.ObjectMeta `json:"metadata,omitzero"`
 
 	// spec defines the desired state of DatabaseServer
-	// +kubebuilder:validation:XValidation:rule="has(self.databaseServerConfig)",message="databaseServerConfig is required"
-	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.storageSize) || !has(self.storageSize) || !quantity(string(self.storageSize)).isLessThan(quantity(string(oldSelf.storageSize)))",message="storageSize may not be shrunk"
-	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.walStorageSize) || !has(self.walStorageSize) || !quantity(string(self.walStorageSize)).isLessThan(quantity(string(oldSelf.walStorageSize)))",message="walStorageSize may not be shrunk"
+	// +kubebuilder:validation:XValidation:rule="!has(oldSelf.identity) || !has(oldSelf.identity.serviceAccountName) || (has(self.identity) && has(self.identity.serviceAccountName) && self.identity.serviceAccountName == oldSelf.identity.serviceAccountName)",message="identity.serviceAccountName cannot change once set"
 	// +required
 	Spec DatabaseServerSpec `json:"spec"`
 

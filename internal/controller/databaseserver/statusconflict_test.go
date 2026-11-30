@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
@@ -44,7 +45,7 @@ var _ = Describe("DatabaseServer status write that loses a conflict", func() {
 		// between.
 		It("keeps the boundary that the pass of the move recorded after "+tc.writer, func() {
 			first := archiveBucket()
-			server := serverInBucketNamespace(first, &v1.DatabaseServerArchiveSpec{
+			server := serverInBucketNamespace(first, &components.Archive{
 				ObjectStorageRef:    first.Name,
 				RetentionPeriodDays: 30,
 			})
@@ -75,15 +76,15 @@ var _ = Describe("DatabaseServer status write that loses a conflict", func() {
 			})
 			DeferCleanup(func() { objectStoreApplies.onApply(nil) })
 
-			setArchive(server, &v1.DatabaseServerArchiveSpec{
+			setArchive(server, &components.Archive{
 				ObjectStorageRef:    second.Name,
 				RetentionPeriodDays: 30,
 			})
 			Eventually(touched, timeout, interval).Should(Receive(Succeed()))
 
-			var boundary *v1.ArchiveBoundary
+			var boundary *components.ArchiveBoundary
 			Eventually(func(g Gomega) {
-				boundary = reconciledServer(server).Status.Archive.Boundary
+				boundary = providerState(reconciledServer(server)).Archive.Boundary
 				g.Expect(boundary).NotTo(BeNil())
 				g.Expect(boundary.ObjectStorageRef).To(Equal(second.Name))
 			}, timeout, interval).Should(Succeed())
@@ -103,7 +104,7 @@ var _ = Describe("DatabaseServer abandoned recovery whose status write loses a c
 		askForRecovery(server, from.Add(time.Hour))
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 		}, timeout, interval).Should(Succeed())
 
 		// The pass that sees the stranger own camunda-r1 abandons the
@@ -131,7 +132,7 @@ var _ = Describe("DatabaseServer abandoned recovery whose status write loses a c
 		expectLastRecovery(server, v1.RecoveryResultFailed)
 		Eventually(touched, timeout, interval).Should(Receive(Succeed()))
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda"))
 		}, timeout, interval).Should(Succeed())
 		Consistently(func(g Gomega) {
 			g.Expect(k8sClient.Get(
@@ -149,7 +150,7 @@ var _ = Describe("DatabaseServer abandoned recovery whose receipt is lost", func
 		askForRecovery(server, from.Add(time.Hour))
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 		}, timeout, interval).Should(Succeed())
 
 		// The pass that sees the stranger own camunda-r1 abandons the
@@ -180,7 +181,7 @@ var _ = Describe("DatabaseServer abandoned recovery whose receipt is lost", func
 		expectLastRecovery(server, v1.RecoveryResultFailed)
 		Eventually(touched, timeout, interval).Should(Receive(Succeed()))
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda"))
 		}, timeout, interval).Should(Succeed())
 		Consistently(func(g Gomega) {
 			g.Expect(k8sClient.Get(

@@ -183,7 +183,8 @@ func harnessRESTMapper(scheme *runtime.Scheme) meta.RESTMapper {
 		"CamundaRelease":             true,
 		"CamundaClusterPreset":       true,
 		"ManagementAuthConfig":       true,
-		"DatabaseServerPreset":       true,
+		"DatabaseServerClass":        true,
+		"CloudNativePGSettings":      true,
 		"ElasticsearchClusterPreset": true,
 	}
 

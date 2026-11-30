@@ -16,15 +16,15 @@ limitations under the License.
 
 // Package databaseserverclass serves the DatabaseServerClasses of the
 // CloudNativePG controller. It writes the Accepted condition of each class
-// whose spec.controller is camunda.io/cloudnative-pg, and leaves every other
-// class alone. Its start task creates the shipped class and its settings.
+// whose spec.controller is camunda.io/cloudnative-pg, keeps such a class while
+// a server names it, and leaves every other class alone. Its start task
+// creates the shipped class and its settings.
 package databaseserverclass
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -32,12 +32,14 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
 
 // controllerName is the name the controller registers with controller-runtime.
@@ -54,17 +56,17 @@ type Reconciler struct {
 	Metrics component.MetricsRecorder
 }
 
-// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverclasses,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverclasses,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverclasses/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverclasses/finalizers,verbs=update
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseservers,verbs=get;list;watch
 // +kubebuilder:rbac:groups=providers.camunda.io,resources=cloudnativepgsettings,verbs=get;list;watch
 
 // Reconcile writes the Accepted condition of a class whose spec.controller is
-// components.ControllerName. Accepted is True when the settings that the
-// class points to resolve and every size offer passes
-// components.CheckSize. It is False with reason InvalidParameters when
-// the settings do not resolve, and else with reason InvalidSizes when an offer
-// fails. A class of another controller gets no write. Reconcile returns an
-// error only when a read fails.
+// components.ControllerName, from components.AcceptClass. An accepted class
+// gets the finalizer components.ControllerName, and a deleted class keeps it
+// while a DatabaseServer names the class. A class of another controller gets
+// no write. Reconcile returns an error only when a read or a write fails.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var class v1.DatabaseServerClass
 	if err := r.Get(ctx, req.NamespacedName, &class); err != nil {
@@ -83,6 +85,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	accepted, err := r.accepted(ctx, &class)
 	if err != nil {
 		return ctrl.Result{}, err
+	}
+
+	if !class.DeletionTimestamp.IsZero() {
+		inUse, err := r.inUse(ctx, &class)
+		if err != nil || !inUse {
+			return ctrl.Result{}, errors.Join(err, r.setFinalizer(ctx, &class, false))
+		}
+	} else if accepted.Status == metav1.ConditionTrue {
+		if err := r.setFinalizer(ctx, &class, true); err != nil {
+			return ctrl.Result{}, err
+		}
 	}
 
 	conditions.Stage(&class, accepted)
@@ -104,8 +117,7 @@ func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass
 		ObservedGeneration: class.Generation,
 	}
 
-	_, err := components.ResolveSettings(ctx, r.Client, class)
-	sizes := invalidSizes(class)
+	_, err := components.AcceptClass(ctx, r.Client, class)
 	var failure *conditions.PreCheckFailure
 	switch {
 	case errors.As(err, &failure):
@@ -114,24 +126,42 @@ func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass
 		condition.Message = failure.Message
 	case err != nil:
 		return metav1.Condition{}, err
-	case sizes != "":
-		condition.Status = metav1.ConditionFalse
-		condition.Reason = v1.ReasonInvalidSizes
-		condition.Message = sizes
 	}
 
 	return condition, nil
 }
 
-// invalidSizes returns a sentence for each size offer of class that fails
-// components.CheckSize, or "" when every offer passes.
-func invalidSizes(class *v1.DatabaseServerClass) string {
-	var problems []string
-	for _, offer := range class.Spec.Sizes {
-		if err := components.CheckSize(offer.Size); err != nil {
-			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
-		}
+// inUse reports whether a DatabaseServer names class.
+func (r *Reconciler) inUse(ctx context.Context, class *v1.DatabaseServerClass) (bool, error) {
+	var servers v1.DatabaseServerList
+	if err := r.List(
+		ctx, &servers, client.MatchingFields{refindex.DatabaseServerClassField: class.Name}, client.Limit(1),
+	); err != nil {
+		return false, fmt.Errorf("listing the DatabaseServers of class %q: %w", class.Name, err)
 	}
 
-	return strings.Join(problems, " ")
+	return len(servers.Items) > 0, nil
+}
+
+// setFinalizer adds the finalizer components.ControllerName to class, or
+// removes it, and writes the change when there is one. class carries the
+// written object afterwards.
+func (r *Reconciler) setFinalizer(ctx context.Context, class *v1.DatabaseServerClass, keep bool) error {
+	original := class.DeepCopy()
+
+	var changed bool
+	if keep {
+		changed = controllerutil.AddFinalizer(class, components.ControllerName)
+	} else {
+		changed = controllerutil.RemoveFinalizer(class, components.ControllerName)
+	}
+	if !changed {
+		return nil
+	}
+
+	if err := r.Patch(ctx, class, client.MergeFrom(original)); err != nil {
+		return fmt.Errorf("writing the finalizer of DatabaseServerClass %q: %w", class.Name, err)
+	}
+
+	return nil
 }

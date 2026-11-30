@@ -168,9 +168,9 @@ var _ = Describe("Environment schema", func() {
 			}, "spec.presets.elasticsearchCluster[0]",
 		),
 		Entry(
-			"refuses an empty database server preset name", func(e *fleetv1alpha1.Environment) {
-				e.Spec.Presets.DatabaseServer = []string{""}
-			}, "spec.presets.databaseServer[0]",
+			"refuses an empty database server class name", func(e *fleetv1alpha1.Environment) {
+				e.Spec.DatabaseServerClasses = []string{""}
+			}, "spec.databaseServerClasses[0]",
 		),
 		Entry(
 			"refuses an empty section name", func(e *fleetv1alpha1.Environment) {

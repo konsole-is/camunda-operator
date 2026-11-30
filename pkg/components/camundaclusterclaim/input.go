@@ -27,12 +27,15 @@ import (
 
 // BuiltinStorage names the built-in storage registrations whose pods the
 // cloud identity also trusts, and the suffix that each adds to the claim
-// name in the name of the resource it writes.
+// name in the name of the resource it writes. DatabaseServerAccountSuffix is
+// what the built-in PostgreSQL adds to the name of its DatabaseServer to name
+// the ServiceAccount of the server.
 type BuiltinStorage struct {
-	ElasticsearchRegistration  string
-	ElasticsearchSuffix        string
-	DatabaseServerRegistration string
-	DatabaseServerSuffix       string
+	ElasticsearchRegistration   string
+	ElasticsearchSuffix         string
+	DatabaseServerRegistration  string
+	DatabaseServerSuffix        string
+	DatabaseServerAccountSuffix string
 }
 
 // Input is what the components of one cluster claim read. The controller

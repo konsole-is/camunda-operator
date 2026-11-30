@@ -4,16 +4,23 @@
 # Do not write that contract or that Secret by hand. A contract of this name
 # that already exists is refused with the reason ContractTaken.
 #
-# presetRef names the shared DatabaseServerPreset standard, which carries the
-# instance count, the volume size, and the resources. releaseRef names the
-# shared CamundaRelease camunda-8-9, which carries the PostgreSQL version.
-# Only the fields that belong to this one server stay here.
+# class names the DatabaseServerClass cloudnative-pg, which the operator
+# creates at its start. releaseRef names the shared CamundaRelease
+# camunda-8-9, which carries the PostgreSQL version.
 apiVersion: core.camunda.io/v1
 kind: DatabaseServer
 metadata:
   name: my-db
   namespace: my-cluster-ns
 spec:
-  presetRef: standard
+  class: cloudnative-pg
   releaseRef: camunda-8-9
+  size:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+  instances: 1
+  storage:
+    size: 8Gi
   databaseServerConfig: my-db-server

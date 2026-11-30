@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "name": "Without an Environment every PostgreSQL class passes",
+  "input": {
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "elasticsearch",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "database-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "database-server",
+        "parameters": {
+          "class": "aws-rds"
+        }
+      }
+    ]
+  },
+  "result": {
+    "value": {}
+  }
+}

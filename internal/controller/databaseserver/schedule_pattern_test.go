@@ -36,8 +36,8 @@ import (
 //
 // The rule is that the pattern accepts nothing the parser rejects. A range
 // that reads downward is the one exception, because a pattern cannot compare
-// the two ends of one. The pattern stays this loose on purpose: ValidateMerged
-// reads the schedule with this parser and refuses that range. Every difference
+// the two ends of one. The pattern stays this loose on purpose:
+// ResolveSettings reads the schedule with this parser and refuses that range. Every difference
 // either way carries its reason, so a difference nobody wrote down fails the
 // test.
 type scheduleCase struct {
@@ -55,17 +55,8 @@ type schemaNode struct {
 
 func TestBaseBackupSchedulePattern(t *testing.T) {
 	pattern := schedulePattern(
-		t, "core.camunda.io_databaseservers.yaml",
+		t, "providers.camunda.io_cloudnativepgsettings.yaml",
 		"spec", "archive", "baseBackupSchedule",
-	)
-	require.Equal(
-		t,
-		pattern,
-		schedulePattern(
-			t, "core.camunda.io_databaseserverpresets.yaml",
-			"spec", "server", "archive", "baseBackupSchedule",
-		),
-		"the preset and the server must bound the schedule the same way",
 	)
 
 	// The API server matches the pattern with ECMA 262. An inline flag group
@@ -181,11 +172,11 @@ func TestBaseBackupSchedulePattern(t *testing.T) {
 		},
 		{
 			input: "0 0 2 * * FRI-MON", pattern: true, parser: false,
-			why: "a pattern cannot compare the two ends of a range, so ValidateMerged refuses this one",
+			why: "a pattern cannot compare the two ends of a range, so ResolveSettings refuses this one",
 		},
 		{
 			input: "0 0 23-1 * * *", pattern: true, parser: false,
-			why: "a pattern cannot compare the two ends of a range, so ValidateMerged refuses this one",
+			why: "a pattern cannot compare the two ends of a range, so ResolveSettings refuses this one",
 		},
 	}
 

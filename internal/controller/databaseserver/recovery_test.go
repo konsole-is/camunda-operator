@@ -31,7 +31,6 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	eventsv1 "k8s.io/api/events/v1"
-	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -42,6 +41,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -93,7 +93,7 @@ func archivingServer() (*v1.DatabaseServer, metav1.Time) {
 	GinkgoHelper()
 
 	bucket := archiveBucket()
-	server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+	server := serverInBucketNamespace(bucket, &components.Archive{
 		ObjectStorageRef:    bucket.Name,
 		RetentionPeriodDays: 30,
 	})
@@ -103,7 +103,7 @@ func archivingServer() (*v1.DatabaseServer, metav1.Time) {
 	from := metav1.NewTime(time.Now().Add(-2 * time.Hour).Truncate(time.Second))
 	completeBaseBackup(server, "base-1", from)
 
-	Eventually(func() []v1.ArchiveRecord {
+	Eventually(func() []components.ArchiveRecord {
 		return archiveHistory(server)
 	}, timeout, interval).Should(HaveLen(1))
 
@@ -121,59 +121,59 @@ func archivingServerIn(namespace, name, contract string, from metav1.Time) *v1.D
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: v1.DatabaseServerSpec{
+			Class:                components.ShippedClass,
 			Version:              "17",
+			Size:                 serverSize(),
 			Instances:            new(int32(1)),
-			StorageSize:          new(resource.MustParse("1Gi")),
+			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("1Gi")},
 			DatabaseServerConfig: contract,
-			Archive: &v1.DatabaseServerArchiveSpec{
-				ObjectStorageRef:    bucket.Name,
-				RetentionPeriodDays: 30,
-			},
 		},
 	}
+	applyArchive(&server.Spec, &components.Archive{ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30})
 	createServer(server)
 
 	makeClusterHealthy(server, "7000000000000000001")
 	completeBaseBackup(server, "base-1", from)
 
-	Eventually(func() []v1.ArchiveRecord {
+	Eventually(func() []components.ArchiveRecord {
 		return archiveHistory(server)
 	}, timeout, interval).Should(HaveLen(1))
 
 	return server
 }
 
-// archivingServerOnPreset is archivingServer with the archive block on a
-// cluster-scoped preset instead of inline, so a spec can edit the baseline
-// that the preset merge reads. It returns the server, the preset, and the
-// point its archive opens at.
-func archivingServerOnPreset() (*v1.DatabaseServer, *v1.DatabaseServerPreset, metav1.Time) {
+// archivingServerOnSettings is archivingServer on a class of its own, so a
+// spec can edit the settings that the class points to. It returns the server,
+// the settings, and the point its archive opens at.
+func archivingServerOnSettings() (*v1.DatabaseServer, *providersv1.CloudNativePGSettings, metav1.Time) {
 	GinkgoHelper()
 
-	// The server has to exist first: the preset's archive block names a
-	// bucket in the server's own namespace.
-	server := serverInNamespace(nil)
-	bucket := bucketInNamespace(server.Namespace)
-	preset := &v1.DatabaseServerPreset{
-		ObjectMeta: metav1.ObjectMeta{Name: "dbsp-" + utilrand.String(8)},
-		Spec: v1.DatabaseServerPresetSpec{
-			Server: v1.DatabaseServerSpec{
-				Archive: &v1.DatabaseServerArchiveSpec{
-					ObjectStorageRef:    bucket.Name,
-					RetentionPeriodDays: 30,
-				},
-			},
+	settings := &providersv1.CloudNativePGSettings{
+		ObjectMeta: metav1.ObjectMeta{Name: "dbss-" + utilrand.String(8)},
+	}
+	Expect(k8sClient.Create(ctx, settings)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, settings) })
+	class := classOf(settings)
+
+	namespace := "dbs-" + utilrand.String(8)
+	Expect(k8sClient.Create(ctx, &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{Name: namespace},
+	})).To(Succeed())
+	bucket := bucketInNamespace(namespace)
+
+	server := &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
+		Spec: v1.DatabaseServerSpec{
+			Class:                class.Name,
+			Version:              "17",
+			Size:                 serverSize(),
+			Instances:            new(int32(1)),
+			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("1Gi")},
+			DatabaseServerConfig: "camunda",
 		},
 	}
-	Expect(k8sClient.Create(ctx, preset)).To(Succeed())
-	DeferCleanup(func() { _ = k8sClient.Delete(ctx, preset) })
-
-	Eventually(func(g Gomega) {
-		var latest v1.DatabaseServer
-		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-		latest.Spec.PresetRef = preset.Name
-		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-	}, timeout, interval).Should(Succeed())
+	applyArchive(&server.Spec, &components.Archive{ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30})
+	createServer(server)
 
 	writeSuperuserSecret(server)
 	makeClusterHealthy(server, "7000000000000000001")
@@ -181,11 +181,11 @@ func archivingServerOnPreset() (*v1.DatabaseServer, *v1.DatabaseServerPreset, me
 	from := metav1.NewTime(time.Now().Add(-2 * time.Hour).Truncate(time.Second))
 	completeBaseBackup(server, "base-1", from)
 
-	Eventually(func() []v1.ArchiveRecord {
+	Eventually(func() []components.ArchiveRecord {
 		return archiveHistory(server)
 	}, timeout, interval).Should(HaveLen(1))
 
-	return server, preset, from
+	return server, settings, from
 }
 
 // askForRecovery writes a recovery request on the contract of the server, the
@@ -355,8 +355,8 @@ func reconciledServer(server *v1.DatabaseServer) *v1.DatabaseServer {
 // each time it runs.
 func loseRecord(
 	server *v1.DatabaseServer,
-	lose func(*v1.DatabaseServerStatus),
-	repaired func(v1.DatabaseServerStatus) bool,
+	lose func(*components.Server),
+	repaired func(*components.Server) bool,
 ) {
 	GinkgoHelper()
 
@@ -372,8 +372,8 @@ func loseUntilRepaired(
 	g Gomega,
 	quiet *quietServer,
 	server *v1.DatabaseServer,
-	lose func(*v1.DatabaseServerStatus),
-	repaired func(v1.DatabaseServerStatus) bool,
+	lose func(*components.Server),
+	repaired func(*components.Server) bool,
 ) {
 	var current v1.DatabaseServer
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &current)).To(Succeed())
@@ -382,21 +382,22 @@ func loseUntilRepaired(
 	// copy over the write on a conflict. No reconcile then reads the loss,
 	// and the old record passes every check of the repair. So the loss is
 	// written again whenever the old record is back.
-	done := repaired(current.Status)
+	done := repaired(providerState(&current))
 	if !done && quiet.since(&current) >= time.Second {
-		lost := current.DeepCopy()
-		lose(&lost.Status)
-		if !equality.Semantic.DeepEqual(lost.Status, current.Status) {
-			g.Expect(k8sClient.Status().Update(ctx, lost)).To(Succeed())
+		lost := providerState(current.DeepCopy())
+		lose(lost)
+		g.Expect(lost.WriteStatus()).To(Succeed())
+		if !sameStatus(lost, providerState(&current)) {
+			g.Expect(k8sClient.Status().Update(ctx, lost.DatabaseServer)).To(Succeed())
 		}
 	}
-	g.Expect(done).To(BeTrue(), "no reconcile has repaired the loss yet: %+v", current.Status.Recovery)
+	g.Expect(done).To(BeTrue(), "no reconcile has repaired the loss yet: %+v", providerState(&current).Recovery)
 }
 
 // settleStatus applies mutate to the status of server and returns once no
 // reconcile can write an older copy over it. mutate must give the same result
 // each time it runs.
-func settleStatus(server *v1.DatabaseServer, mutate func(*v1.DatabaseServerStatus)) {
+func settleStatus(server *v1.DatabaseServer, mutate func(*components.Server)) {
 	GinkgoHelper()
 
 	// The write drops Ready. An older copy cannot bring Ready back, because a
@@ -411,12 +412,13 @@ func settleStatus(server *v1.DatabaseServer, mutate func(*v1.DatabaseServerStatu
 		g.Expect(meta.FindStatusCondition(current.Status.Conditions, v1.ConditionReady)).
 			NotTo(BeNil(), "no reconcile has read the last write yet")
 
-		written := current.DeepCopy()
-		mutate(&written.Status)
-		held := equality.Semantic.DeepEqual(written.Status, current.Status)
+		written := providerState(current.DeepCopy())
+		mutate(written)
+		g.Expect(written.WriteStatus()).To(Succeed())
+		held := sameStatus(written, providerState(&current))
 		if !held && quiet.since(&current) >= time.Second {
 			meta.RemoveStatusCondition(&written.Status.Conditions, v1.ConditionReady)
-			g.Expect(k8sClient.Status().Update(ctx, written)).To(Succeed())
+			g.Expect(k8sClient.Status().Update(ctx, written.DatabaseServer)).To(Succeed())
 		}
 		g.Expect(held).To(BeTrue(), "the write does not hold yet")
 	}, statusWriteTimeout, interval).Should(Succeed())
@@ -444,7 +446,7 @@ func moveLastRecovery(server *v1.DatabaseServer) metav1.Time {
 
 // loseWholeRecord takes away the record of a recovery that completed, and
 // the name of the cluster it moved the server to.
-func loseWholeRecord(status *v1.DatabaseServerStatus) {
+func loseWholeRecord(status *components.Server) {
 	status.Recovery = nil
 	status.Cluster = "camunda"
 }
@@ -452,7 +454,7 @@ func loseWholeRecord(status *v1.DatabaseServerStatus) {
 // readBackOffContract reports whether a reconcile read the record back off
 // the contract after loseWholeRecord. Only the record that the recovery
 // wrote names the cluster it came from, and the contract does not carry it.
-func readBackOffContract(status v1.DatabaseServerStatus) bool {
+func readBackOffContract(status *components.Server) bool {
 	return status.Recovery != nil && status.Recovery.PreviousCluster == ""
 }
 
@@ -473,7 +475,7 @@ func expectLastRecovery(server *v1.DatabaseServer, result v1.RecoveryResult) *v1
 		// operator publishes it first, so a status write that is lost leaves
 		// the answer published. Every caller reads status.recovery next, so
 		// the record is waited on here.
-		recorded := reconciledServer(server).Status.Recovery
+		recorded := providerState(reconciledServer(server)).Recovery
 		g.Expect(recorded).NotTo(BeNil())
 		g.Expect(recorded.RequestID).To(Equal(outcome.RequestID))
 	}, timeout, interval).Should(Succeed())
@@ -485,12 +487,12 @@ func expectLastRecovery(server *v1.DatabaseServer, result v1.RecoveryResult) *v1
 // answer to the given request, and returns that record. The outcome reaches
 // the contract before the status of the server is written, so a spec that
 // waited on the contract alone can read a status from before the answer.
-func expectAnsweredRecovery(server *v1.DatabaseServer, requestID string) *v1.DatabaseServerRecoveryStatus {
+func expectAnsweredRecovery(server *v1.DatabaseServer, requestID string) *components.Recovery {
 	GinkgoHelper()
 
-	var recovery *v1.DatabaseServerRecoveryStatus
+	var recovery *components.Recovery
 	Eventually(func(g Gomega) {
-		recovery = reconciledServer(server).Status.Recovery
+		recovery = providerState(reconciledServer(server)).Recovery
 		g.Expect(recovery).NotTo(BeNil())
 		g.Expect(recovery.RequestID).To(Equal(requestID))
 		g.Expect(recovery.CompletedAt).NotTo(BeNil())
@@ -506,7 +508,7 @@ func recoveryCluster(server *v1.DatabaseServer) string {
 
 	var name string
 	Eventually(func(g Gomega) {
-		recovery := reconciledServer(server).Status.Recovery
+		recovery := providerState(reconciledServer(server)).Recovery
 		g.Expect(recovery).NotTo(BeNil())
 		g.Expect(recovery.Cluster).NotTo(BeEmpty())
 		name = recovery.Cluster
@@ -663,7 +665,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		By("recording the request before it builds anything")
 		Eventually(func(g Gomega) {
-			recovery := reconciledServer(server).Status.Recovery
+			recovery := providerState(reconciledServer(server)).Recovery
 			g.Expect(recovery).NotTo(BeNil())
 			g.Expect(recovery.RequestID).To(Equal(request.RequestID))
 			g.Expect(recovery.RequestedBy).To(Equal(request.RequestedBy))
@@ -746,13 +748,13 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("recording the answer, so the request is not answered twice")
 		Eventually(func(g Gomega) {
 			latest := reconciledServer(server)
-			g.Expect(latest.Status.Cluster).To(Equal("camunda-r1"))
-			g.Expect(latest.Status.SystemIdentifier).To(Equal(recoveredSystemIdentifier))
-			g.Expect(latest.Status.Recovery.CompletedAt).NotTo(BeNil())
+			g.Expect(providerState(latest).Cluster).To(Equal("camunda-r1"))
+			g.Expect(providerState(latest).SystemIdentifier).To(Equal(recoveredSystemIdentifier))
+			g.Expect(providerState(latest).Recovery.CompletedAt).NotTo(BeNil())
 			// The answer keeps the whole record: nothing else holds the
 			// cluster the server came from or the archive it read.
-			g.Expect(latest.Status.Recovery.PreviousCluster).To(Equal("camunda"))
-			g.Expect(latest.Status.Recovery.Archive).NotTo(BeNil())
+			g.Expect(providerState(latest).Recovery.PreviousCluster).To(Equal("camunda"))
+			g.Expect(providerState(latest).Recovery.Archive).NotTo(BeNil())
 		}, timeout, interval).Should(Succeed())
 
 		By("closing the archive it recovered from at the moment the contract moved")
@@ -836,7 +838,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 	It("refuses a point the retention period no longer reaches", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 7,
 		})
@@ -847,7 +849,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// days, so the record reaches further than the objects do.
 		from := metav1.NewTime(time.Now().Add(-30 * day).Truncate(time.Second))
 		completeBaseBackup(server, "base-1", from)
-		Eventually(func() []v1.ArchiveRecord {
+		Eventually(func() []components.ArchiveRecord {
 			return archiveHistory(server)
 		}, timeout, interval).Should(HaveLen(1))
 
@@ -866,7 +868,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 	It("reaches a raised retention period only as the archive writes past the prune", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 7,
 		})
@@ -877,13 +879,13 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// lies inside it. What the bucket still holds is the only question.
 		from := metav1.NewTime(time.Now().Add(-30 * day).Truncate(time.Second))
 		completeBaseBackup(server, "base-1", from)
-		Eventually(func() []v1.ArchiveRecord {
+		Eventually(func() []components.ArchiveRecord {
 			return archiveHistory(server)
 		}, timeout, interval).Should(HaveLen(1))
 
 		By("recording the floor that a retention period of 7 days prunes to")
 		Eventually(func(g Gomega) {
-			archive := reconciledServer(server).Status.Archive
+			archive := providerState(reconciledServer(server)).Archive
 			g.Expect(archive).NotTo(BeNil())
 			g.Expect(archive.ReachableFrom).NotTo(BeNil())
 		}, timeout, interval).Should(Succeed())
@@ -892,7 +894,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			latest.Spec.Archive.RetentionPeriodDays = 30
+			latest.Spec.PITR.RetentionDays = 30
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 		Eventually(func(g Gomega) {
@@ -911,11 +913,11 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// The floor stops moving under the longer period, so the point the
 		// message names is the one the server holds now.
 		latest := reconciledServer(server)
-		Expect(latest.Status.Archive.ReachableFrom).NotTo(BeNil())
+		Expect(providerState(latest).Archive.ReachableFrom).NotTo(BeNil())
 		Expect(outcome.Message).To(ContainSubstring(
-			latest.Status.Archive.ReachableFrom.UTC().Format(time.RFC3339),
+			providerState(latest).Archive.ReachableFrom.UTC().Format(time.RFC3339),
 		))
-		Expect(latest.Status.Recovery.Cluster).To(BeEmpty())
+		Expect(providerState(latest).Recovery.Cluster).To(BeEmpty())
 
 		By("recovering to a point of 3 days ago, which the archive still holds")
 		askForRecovery(server, time.Now().Add(-3*day))
@@ -995,7 +997,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Consistently(func(g Gomega) {
 			contract := publishedContract(g, server)
 			g.Expect(contract.Spec.PITR.LastRecovery).To(BeNil())
-			g.Expect(reconciledServer(server).Status.Recovery).To(BeNil())
+			g.Expect(providerState(reconciledServer(server)).Recovery).To(BeNil())
 		}, "2s", interval).Should(Succeed())
 	})
 
@@ -1029,7 +1031,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		askForRecoveryOn(owner, shared, from.Add(time.Hour))
 
 		Eventually(func(g Gomega) {
-			recovery := reconciledServer(owner).Status.Recovery
+			recovery := providerState(reconciledServer(owner)).Recovery
 			g.Expect(recovery).NotTo(BeNil())
 			g.Expect(recovery.Cluster).To(Equal("camunda-r1"))
 		}, timeout, interval).Should(Succeed())
@@ -1038,7 +1040,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// A server that reads it off a contract it does not own recovers its
 		// own archive and answers a question nobody asked it.
 		Consistently(func(g Gomega) {
-			g.Expect(reconciledServer(loser).Status.Recovery).To(BeNil())
+			g.Expect(providerState(reconciledServer(loser)).Recovery).To(BeNil())
 			g.Expect(k8sClient.Get(
 				ctx, client.ObjectKey{Namespace: namespace, Name: "second-r1"}, &cnpgv1.Cluster{},
 			)).To(MatchError(apierrors.IsNotFound, "not found"))
@@ -1055,7 +1057,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		request := askForRecovery(server, from.Add(time.Hour))
 		expectRecoveryCluster(server)
 
-		recorded := reconciledServer(server).Status.Recovery.Archive
+		recorded := providerState(reconciledServer(server)).Recovery.Archive
 		Expect(recorded).NotTo(BeNil())
 
 		storeKey := client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}
@@ -1068,7 +1070,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		setArchive(server, nil)
 
 		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
-		Expect(ready.Message).To(ContainSubstring("Put spec.archive back"))
+		Expect(ready.Message).To(ContainSubstring("Put spec.pitr and spec.backupStorage back"))
 
 		// The rollback recovers out of this archive, so the removal reaches
 		// neither the archive it reads nor the record that holds the point it
@@ -1078,7 +1080,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(store.Spec.Configuration.DestinationPath).To(Equal(reading))
 			g.Expect(archiveOnCluster(g, server)).To(Equal(rendered))
 
-			archive := reconciledServer(server).Status.Archive
+			archive := providerState(reconciledServer(server)).Archive
 			g.Expect(archive).NotTo(BeNil())
 			g.Expect(archive.History).To(HaveLen(1))
 			g.Expect(archive.History[0].To).To(BeNil())
@@ -1110,10 +1112,10 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// The name of the recovery cluster is derived from the number of
 		// archives. A recovery that read it again after the history grew would
 		// build a second cluster and abandon the first.
-		settleStatus(server, func(status *v1.DatabaseServerStatus) {
-			grown := func(record v1.ArchiveRecord) bool { return record.ServerName == "camunda-x" }
-			if !slices.ContainsFunc(status.Archive.History, grown) {
-				status.Archive.History = append(status.Archive.History, v1.ArchiveRecord{
+		settleStatus(server, func(state *components.Server) {
+			grown := func(record components.ArchiveRecord) bool { return record.ServerName == "camunda-x" }
+			if !slices.ContainsFunc(state.Archive.History, grown) {
+				state.Archive.History = append(state.Archive.History, components.ArchiveRecord{
 					ServerName: "camunda-x",
 					From:       from,
 					To:         &from,
@@ -1124,7 +1126,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		recoverySucceeds(server)
 		expectLastRecovery(server, v1.RecoveryResultCompleted)
 
-		Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+		Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 		expectAbsent(server, "camunda-r2")
 	})
 
@@ -1141,15 +1143,15 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("losing the record of the answer")
 		loseRecord(
 			server,
-			func(status *v1.DatabaseServerStatus) {
+			func(status *components.Server) {
 				status.Recovery.CompletedAt = nil
 				status.Recovery.Result = ""
 			},
-			func(status v1.DatabaseServerStatus) bool {
+			func(status *components.Server) bool {
 				return status.Recovery.CompletedAt != nil && status.Recovery.CompletedAt.Equal(&published)
 			},
 		)
-		Expect(reconciledServer(server).Status.Recovery.Result).To(Equal(v1.RecoveryResultFailed))
+		Expect(providerState(reconciledServer(server)).Recovery.Result).To(Equal(v1.RecoveryResultFailed))
 		Expect(expectLastRecovery(server, v1.RecoveryResultFailed).Message).
 			To(ContainSubstring(cnpgv1.PhaseUnrecoverable))
 
@@ -1195,7 +1197,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("asking for another point while the first recovery builds")
 		second := askForRecovery(server, from.Add(90*time.Minute))
 		Consistently(func() string {
-			return reconciledServer(server).Status.Recovery.RequestID
+			return providerState(reconciledServer(server)).Recovery.RequestID
 		}, "1s", interval).Should(Equal(first.RequestID))
 
 		recoverySucceeds(server)
@@ -1210,7 +1212,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		completeBaseBackup(reconciledServer(server), "base-2", metav1.Now())
 		Eventually(func(g Gomega) {
-			recovery := reconciledServer(server).Status.Recovery
+			recovery := providerState(reconciledServer(server)).Recovery
 			g.Expect(recovery.RequestID).To(Equal(second.RequestID))
 			g.Expect(recovery.Cluster).NotTo(Equal("camunda-r1"))
 		}, timeout, interval).Should(Succeed())
@@ -1281,7 +1283,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("waiting until the contract points at the recovered cluster")
 		host := "camunda-r1-rw." + server.Namespace + ".svc"
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(host))
 		}, timeout, interval).Should(Succeed())
 
@@ -1315,7 +1317,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		By("running from the cluster it came from again")
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda"))
 			g.Expect(publishedContract(g, server).Spec.Host).
 				To(Equal("camunda-rw." + server.Namespace + ".svc"))
 		}, timeout, interval).Should(Succeed())
@@ -1341,7 +1343,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("waiting until the contract points at the recovered cluster")
 		host := "camunda-r1-rw." + server.Namespace + ".svc"
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(host))
 		}, timeout, interval).Should(Succeed())
 
@@ -1365,7 +1367,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		By("running from the cluster it came from again")
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda"))
 			g.Expect(publishedContract(g, server).Spec.Host).
 				To(Equal("camunda-rw." + server.Namespace + ".svc"))
 		}, timeout, interval).Should(Succeed())
@@ -1386,7 +1388,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		bringRecoveryClusterUp(server, "camunda-r1")
 
 		Eventually(func() string {
-			return reconciledServer(server).Status.Cluster
+			return providerState(reconciledServer(server)).Cluster
 		}, timeout, interval).Should(Equal("camunda-r1"))
 
 		// Nothing applies over the cluster the rollback replaced while the
@@ -1420,7 +1422,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 				g.Expect(k8sClient.Delete(ctx, &cluster)).To(Succeed())
 			}
 
-			recorded := reconciledServer(server).Status.Recovery
+			recorded := providerState(reconciledServer(server)).Recovery
 			g.Expect(recorded).NotTo(BeNil())
 			g.Expect(recorded.CompletedAt).NotTo(BeNil())
 			g.Expect(recorded.Result).To(Equal(v1.RecoveryResultFailed))
@@ -1522,7 +1524,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("asking again while the cluster of the refusal is still going")
 		second := askForRecovery(server, from.Add(90*time.Minute))
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Recovery.RequestID).To(Equal(second.RequestID))
+			g.Expect(providerState(reconciledServer(server)).Recovery.RequestID).To(Equal(second.RequestID))
 		}, timeout, interval).Should(Succeed())
 
 		// Grading the cluster that is going answers the new request from the
@@ -1550,7 +1552,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func() string {
-			return reconciledServer(server).Status.Cluster
+			return providerState(reconciledServer(server)).Cluster
 		}, timeout, interval).Should(Equal("camunda-r1"))
 
 		// Past the cutover the contract already names the recovered server and
@@ -1569,7 +1571,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func() string {
-			return reconciledServer(server).Status.Cluster
+			return providerState(reconciledServer(server)).Cluster
 		}, timeout, interval).Should(Equal("camunda-r1"))
 
 		// It broke after the contract moved to it. The cluster it replaced is
@@ -1582,8 +1584,8 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		Eventually(func(g Gomega) {
 			latest := reconciledServer(server)
-			g.Expect(latest.Status.Cluster).To(Equal("camunda"))
-			g.Expect(latest.Status.Recovery.Cluster).To(BeEmpty())
+			g.Expect(providerState(latest).Cluster).To(Equal("camunda"))
+			g.Expect(providerState(latest).Recovery.Cluster).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 
 		Eventually(func(g Gomega) string {
@@ -1617,7 +1619,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		// The cleanup reads that name. A refusal owns no cluster.
 		Eventually(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Recovery.Cluster).To(BeEmpty())
+			g.Expect(providerState(reconciledServer(server)).Recovery.Cluster).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 		Consistently(func() error {
 			return k8sClient.Get(
@@ -1632,7 +1634,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func() string {
-			return reconciledServer(server).Status.Cluster
+			return providerState(reconciledServer(server)).Cluster
 		}, timeout, interval).Should(Equal("camunda-r1"))
 
 		// The pointer moved and nothing has reached the new server yet. A
@@ -1677,12 +1679,12 @@ var _ = Describe("DatabaseServer recovery", func() {
 		By("losing the status write of the pass that answered")
 		loseRecord(
 			server,
-			func(status *v1.DatabaseServerStatus) {
+			func(status *components.Server) {
 				status.Recovery.CompletedAt = nil
 				status.Recovery.Result = ""
 				status.Archive.History[0].To = nil
 			},
-			func(status v1.DatabaseServerStatus) bool {
+			func(status *components.Server) bool {
 				return status.Recovery.CompletedAt != nil && status.Recovery.CompletedAt.Equal(&published)
 			},
 		)
@@ -1701,7 +1703,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func() string {
-			return reconciledServer(server).Status.Cluster
+			return providerState(reconciledServer(server)).Cluster
 		}, timeout, interval).Should(Equal("camunda-r1"))
 
 		// CloudNativePG takes the first base backup of the recovered cluster
@@ -1751,10 +1753,12 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		var bucket v1.ObjectStorageConfig
 		Expect(k8sClient.Get(
-			ctx, client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.Archive.ObjectStorageRef}, &bucket,
+			ctx,
+			client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.BackupStorage.ObjectStorageRef},
+			&bucket,
 		)).To(Succeed())
 
-		recorded := reconciledServer(server).Status.Recovery.Archive
+		recorded := providerState(reconciledServer(server)).Recovery.Archive
 		Expect(recorded).NotTo(BeNil())
 		Expect(recorded.Location).To(ContainSubstring("s3://" + bucket.Name + "/"))
 
@@ -1779,7 +1783,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(k8sClient.Get(ctx, storeKey, &store)).To(Succeed())
 			g.Expect(store.Spec.Configuration.DestinationPath).To(Equal(reading))
 
-			archive := reconciledServer(server).Status.Archive
+			archive := providerState(reconciledServer(server)).Archive
 			g.Expect(archive).NotTo(BeNil())
 			g.Expect(archive.History).To(HaveLen(1))
 			g.Expect(archive.History[0].To).To(BeNil())
@@ -1796,7 +1800,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// The hold left the history as it was. The rollback closes the record
 		// of the cluster it replaces itself, at the moment the contract moves,
 		// and it is still the record of the location the server wrote to.
-		archive := reconciledServer(server).Status.Archive
+		archive := providerState(reconciledServer(server)).Archive
 		Expect(archive.History).To(HaveLen(1))
 		Expect(archive.History[0].Location).To(Equal(recorded.Location))
 		Expect(archive.Boundary).To(BeNil())
@@ -1813,7 +1817,9 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		var bucket v1.ObjectStorageConfig
 		Expect(k8sClient.Get(
-			ctx, client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.Archive.ObjectStorageRef}, &bucket,
+			ctx,
+			client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.BackupStorage.ObjectStorageRef},
+			&bucket,
 		)).To(Succeed())
 
 		By("putting the bucket on workload identity before the rollback starts")
@@ -1825,7 +1831,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		askForRecovery(server, from.Add(time.Hour))
 		expectRecoveryCluster(server)
 
-		recorded := reconciledServer(server).Status.Recovery.Archive
+		recorded := providerState(reconciledServer(server)).Recovery.Archive
 		Expect(recorded).NotTo(BeNil())
 		Expect(recorded.Identity).NotTo(BeNil())
 		Expect(recorded.Identity.Annotations).
@@ -1865,7 +1871,9 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		var bucket v1.ObjectStorageConfig
 		Expect(k8sClient.Get(
-			ctx, client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.Archive.ObjectStorageRef}, &bucket,
+			ctx,
+			client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.BackupStorage.ObjectStorageRef},
+			&bucket,
 		)).To(Succeed())
 
 		By("pointing the contract at a rotated key pair")
@@ -1887,7 +1895,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 
 		key := client.ObjectKey{
-			Namespace: server.Namespace, Name: components.ArchiveSecretName(server),
+			Namespace: server.Namespace, Name: components.ArchiveSecretName(providerState(server)),
 		}
 		Eventually(func(g Gomega) []byte {
 			var secret corev1.Secret
@@ -1905,7 +1913,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		askForRecovery(server, from.Add(time.Hour))
 		expectRecoveryCluster(server)
 
-		recorded := reconciledServer(server).Status.Recovery.Archive
+		recorded := providerState(reconciledServer(server)).Recovery.Archive
 		Expect(recorded).NotTo(BeNil())
 		Expect(recorded.ServerName).To(Equal("camunda"))
 		Expect(recorded.RetentionPeriodDays).To(BeEquivalentTo(30))
@@ -1915,14 +1923,14 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		By("pointing the archive at another bucket, and shrinking it, while the recovery runs")
 		other := bucketInNamespace(server.Namespace)
-		setArchive(server, &v1.DatabaseServerArchiveSpec{
+		setArchive(server, &components.Archive{
 			ObjectStorageRef:    other.Name,
 			RetentionPeriodDays: 1,
 			BaseBackupSchedule:  "0 0 5 * * *",
 		})
 
 		ready := expectCondition(server, v1.ConditionReady, metav1.ConditionFalse)
-		Expect(ready.Message).To(ContainSubstring("Set spec.archive.objectStorageRef back"))
+		Expect(ready.Message).To(ContainSubstring("Set spec.backupStorage.objectStorageRef back"))
 
 		// A shrunk retention would become the retention policy of the bucket
 		// and prune the base backup the rollback starts from, so the hold
@@ -1941,12 +1949,12 @@ var _ = Describe("DatabaseServer recovery", func() {
 		expectLastRecovery(server, v1.RecoveryResultCompleted)
 	})
 
-	It("keeps the archive of a running recovery that a preset shrinks", func() {
-		server, preset, from := archivingServerOnPreset()
+	It("keeps the archive of a running recovery whose settings change the schedule", func() {
+		server, settings, from := archivingServerOnSettings()
 		askForRecovery(server, from.Add(time.Hour))
 		expectRecoveryCluster(server)
 
-		recorded := reconciledServer(server).Status.Recovery.Archive
+		recorded := providerState(reconciledServer(server)).Recovery.Archive
 		Expect(recorded).NotTo(BeNil())
 		Expect(recorded.RetentionPeriodDays).To(BeEquivalentTo(30))
 		Expect(recorded.BaseBackupSchedule).To(Equal(components.DefaultBaseBackupSchedule))
@@ -1954,29 +1962,26 @@ var _ = Describe("DatabaseServer recovery", func() {
 		rendered := archiveOnCluster(Default, server)
 		Expect(rendered.retentionPolicy).To(Equal("30d"))
 
-		// The preset merge runs before the hold, so a baseline that shrinks
-		// the retention reaches the merged spec the same way an inline edit
-		// does, and the hold has to catch it there.
-		By("shrinking the retention of the baseline while the recovery runs")
-		updatePreset(preset, func(p *v1.DatabaseServerPreset) {
-			p.Spec.Server.Archive.RetentionPeriodDays = 1
-			p.Spec.Server.Archive.BaseBackupSchedule = "0 0 5 * * *"
+		// The settings resolve before the hold, so a schedule that the
+		// settings change reaches the values the same way an edit of the
+		// server does, and the hold has to catch it there.
+		By("changing the schedule of the settings while the recovery runs")
+		updateSettings(settings, func(s *providersv1.CloudNativePGSettings) {
+			s.Spec.Archive = &providersv1.CloudNativePGArchive{BaseBackupSchedule: "0 0 5 * * *"}
 		})
 
 		Consistently(func(g Gomega) {
 			g.Expect(archiveOnCluster(g, server)).To(Equal(rendered))
 		}, "2s", interval).Should(Succeed())
 
-		By("letting the shrink through once the rollback is answered")
+		By("letting the schedule through once the rollback is answered")
 		recoverySucceeds(server)
 		expectLastRecovery(server, v1.RecoveryResultCompleted)
 
 		Eventually(func(g Gomega) {
-			var store barmanobjectstore.ObjectStore
-			g.Expect(k8sClient.Get(
-				ctx, client.ObjectKey{Namespace: server.Namespace, Name: server.Name}, &store,
-			)).To(Succeed())
-			g.Expect(store.Spec.RetentionPolicy).To(Equal("1d"))
+			var baseBackups cnpgv1.ScheduledBackupList
+			g.Expect(k8sClient.List(ctx, &baseBackups, client.InNamespace(server.Namespace))).To(Succeed())
+			g.Expect(baseBackups.Items).To(ContainElement(HaveField("Spec.Schedule", "0 0 5 * * *")))
 		}, timeout, interval).Should(Succeed())
 	})
 
@@ -2024,7 +2029,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		// The contract names the recovered server. Reading status back from
 		// the record alone calls the recovered cluster the one to remove.
-		Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+		Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 
 		Consistently(func() error {
 			return k8sClient.Get(
@@ -2039,7 +2044,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		bringRecoveryClusterUp(server, "camunda-r1")
 		Eventually(func() string {
-			return reconciledServer(server).Status.Cluster
+			return providerState(reconciledServer(server)).Cluster
 		}, timeout, interval).Should(Equal("camunda-r1"))
 
 		// Somebody removed it after the contract moved to it. Reading a
@@ -2059,7 +2064,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 				g.Expect(k8sClient.Delete(ctx, &recovered)).To(Succeed())
 			}
 
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda"))
 		}, timeout, interval).Should(Succeed())
 
 		outcome := expectLastRecovery(server, v1.RecoveryResultFailed)
@@ -2139,16 +2144,17 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Eventually(func(g Gomega) {
 			var latest v1.DatabaseServer
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			if latest.Status.Recovery != nil {
-				latest.Status.Recovery = nil
-				g.Expect(k8sClient.Status().Update(ctx, &latest)).To(Succeed())
+			if state := providerState(&latest); state.Recovery != nil {
+				state.Recovery = nil
+				g.Expect(state.WriteStatus()).To(Succeed())
+				g.Expect(k8sClient.Status().Update(ctx, state.DatabaseServer)).To(Succeed())
 			}
 
 			g.Expect(recoveryEventReasons(server)).To(ContainElement("RecoveryClusterNotOwned"))
 		}, timeout, interval).Should(Succeed())
 
 		Consistently(func(g Gomega) {
-			g.Expect(reconciledServer(server).Status.Cluster).To(Equal("camunda-r1"))
+			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), &cnpgv1.Cluster{})).
 				To(Succeed())
 			g.Expect(k8sClient.Get(
@@ -2159,7 +2165,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 	It("answers a request while the server is suspended and its bucket is gone", func() {
 		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &v1.DatabaseServerArchiveSpec{
+		server := serverInBucketNamespace(bucket, &components.Archive{
 			ObjectStorageRef:    bucket.Name,
 			RetentionPeriodDays: 30,
 		})
@@ -2241,16 +2247,16 @@ var _ = Describe("DatabaseServer recovery", func() {
 		// again, and it releases the cleanup of the clusters the recovery
 		// replaced.
 		By("recording nothing while no contract carries the answer")
-		server := &v1.DatabaseServer{
-			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: contract.Namespace},
-			Status: v1.DatabaseServerStatus{
-				Recovery: &v1.DatabaseServerRecoveryStatus{
-					RequestID:   outcome.RequestID,
-					Contract:    contract.Name,
-					RequestedBy: outcome.RequestedBy,
-					TargetTime:  outcome.TargetTime,
-					Cluster:     "camunda-r1",
-				},
+		server := &components.Server{
+			DatabaseServer: &v1.DatabaseServer{
+				ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: contract.Namespace},
+			},
+			Recovery: &components.Recovery{
+				RequestID:   outcome.RequestID,
+				Contract:    contract.Name,
+				RequestedBy: outcome.RequestedBy,
+				TargetTime:  outcome.TargetTime,
+				Cluster:     "camunda-r1",
 			},
 		}
 		request := v1.RecoveryRequest{
@@ -2263,8 +2269,8 @@ var _ = Describe("DatabaseServer recovery", func() {
 			ctx, server, contract, request, v1.RecoveryResultCompleted, "",
 		)
 		Expect(err).To(HaveOccurred())
-		Expect(server.Status.Recovery.CompletedAt).To(BeNil())
-		Expect(server.Status.Recovery.Cluster).To(Equal("camunda-r1"))
+		Expect(server.Recovery.CompletedAt).To(BeNil())
+		Expect(server.Recovery.Cluster).To(Equal("camunda-r1"))
 
 		By("answering on the replacement once it is read")
 		Expect(reconciler.publishRecoveryOutcome(ctx, replacement, outcome)).To(Succeed())
@@ -2391,29 +2397,25 @@ func TestOutOfReach(t *testing.T) {
 // recoveryWrite is the server, the resolved spec and the archive record that
 // the write of a recovery cluster reads. The server records the recovery, so
 // the name of the cluster to build is fixed.
-func recoveryWrite() (*v1.DatabaseServer, resolvedSpec, v1.ArchiveRecord) {
-	server := &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "camunda", Namespace: "camunda-ns", UID: "server-uid",
-		},
-		Status: v1.DatabaseServerStatus{
-			Cluster: "camunda",
-			Recovery: &v1.DatabaseServerRecoveryStatus{
-				RequestID:   "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
-				Contract:    "camunda",
-				RequestedBy: "camunda-ns/pitr-1",
-				TargetTime:  recoveryWriteTarget,
-				Cluster:     "camunda-r1",
-			},
-		},
-	}
+func recoveryWrite() (*components.Server, resolvedSpec, components.ArchiveRecord) {
+	server := &components.Server{DatabaseServer: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{
+		Name: "camunda", Namespace: "camunda-ns", UID: "server-uid",
+	}}, Cluster: "camunda", Recovery: &components.Recovery{
+		RequestID:   "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
+		Contract:    "camunda",
+		RequestedBy: "camunda-ns/pitr-1",
+		TargetTime:  recoveryWriteTarget,
+		Cluster:     "camunda-r1",
+	}}
 
-	merged := v1.DatabaseServerSpec{
+	values := components.Resolved{
 		Version:              "17",
-		Instances:            new(int32(1)),
-		StorageSize:          new(resource.MustParse("1Gi")),
+		ImageRepository:      components.DefaultImageRepository,
 		DatabaseServerConfig: "camunda",
-		Archive: &v1.DatabaseServerArchiveSpec{
+		Instances:            1,
+		StorageSize:          resource.MustParse("1Gi"),
+		ServiceAccountName:   "camunda-postgres",
+		Archive: &components.Archive{
 			ObjectStorageRef:    "bucket",
 			RetentionPeriodDays: 30,
 		},
@@ -2438,8 +2440,8 @@ func recoveryWrite() (*v1.DatabaseServer, resolvedSpec, v1.ArchiveRecord) {
 		},
 	}
 
-	return server, resolvedSpec{merged: merged, archive: archive},
-		v1.ArchiveRecord{ServerName: "camunda", From: metav1.Now()}
+	return server, resolvedSpec{values: values, archive: archive},
+		components.ArchiveRecord{ServerName: "camunda", From: metav1.Now()}
 }
 
 // recoveryWriteTarget is the point the recovery of recoveryWrite asks for.
@@ -2499,13 +2501,13 @@ func TestCreateRecoveryClusterLeavesTheClusterOfAnotherOwnerAlone(t *testing.T) 
 
 	server, resolved, source := recoveryWrite()
 	occupant := &cnpgv1.Cluster{
-		ObjectMeta: foreignClusterMeta(server, "other-uid"),
+		ObjectMeta: foreignClusterMeta(server.DatabaseServer, "other-uid"),
 		Spec: cnpgv1.ClusterSpec{
 			Instances:            3,
 			StorageConfiguration: cnpgv1.StorageConfiguration{Size: "10Gi"},
 		},
 	}
-	occupant.Name = server.Status.Recovery.Cluster
+	occupant.Name = server.Recovery.Cluster
 	reconciler := recoveryWriter(t, occupant)
 
 	require.NoError(t, reconciler.createRecoveryCluster(
@@ -2513,7 +2515,7 @@ func TestCreateRecoveryClusterLeavesTheClusterOfAnotherOwnerAlone(t *testing.T) 
 	))
 
 	var read cnpgv1.Cluster
-	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 	require.NoError(t, reconciler.Get(t.Context(), key, &read))
 
 	assert.False(t, ownedByServer(server, &read))
@@ -2534,7 +2536,7 @@ func TestCreateRecoveryClusterBuildsUnderAFreeName(t *testing.T) {
 	))
 
 	var read cnpgv1.Cluster
-	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 	require.NoError(t, reconciler.Get(t.Context(), key, &read))
 
 	assert.True(t, ownedByServer(server, &read))
@@ -2557,7 +2559,7 @@ func TestCreateRecoveryClusterCarriesTheRequestedSizes(t *testing.T) {
 	))
 
 	var read cnpgv1.Cluster
-	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 	require.NoError(t, reconciler.Get(t.Context(), key, &read))
 
 	assert.Equal(t, "512Mi", read.Annotations[components.RequestedStorageSizeAnnotation])
@@ -2577,7 +2579,7 @@ func TestCreateRecoveryClusterWaitsForTheIdentityOfTheServiceAccount(t *testing.
 		t.Context(), server, resolved, source, recoveryWriteTarget,
 	))
 
-	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 	err := reconciler.Get(t.Context(), key, &cnpgv1.Cluster{})
 	assert.True(t, apierrors.IsNotFound(err), "no cluster before the account carries the identity")
 }
@@ -2594,7 +2596,7 @@ func TestCreateRecoveryClusterWaitsWhileAnotherOwnerHoldsTheServiceAccount(t *te
 		t.Context(), server, resolved, source, recoveryWriteTarget,
 	))
 
-	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Status.Recovery.Cluster}
+	key := client.ObjectKey{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 	err := reconciler.Get(t.Context(), key, &cnpgv1.Cluster{})
 	assert.True(t, apierrors.IsNotFound(err), "no cluster under an account of another owner")
 }

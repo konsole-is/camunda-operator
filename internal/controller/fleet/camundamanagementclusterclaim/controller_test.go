@@ -182,15 +182,15 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		})
 	})
 
-	It("keeps a database server preset that the Environment drops", func() {
+	It("keeps a database server class that the Environment drops", func() {
 		environment := planeEnvironment()
-		fixDatabasePreset(environment, "small", "small")
+		fixDatabaseClass(environment, "small", "small")
 		claim := newClaim(newEnvironmentNamespace(environment), environment.Name)
 		create(claim)
 		eventuallyPlane(claim, nil)
 
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(environment), environment)).To(Succeed())
-		environment.Spec.Presets.DatabaseServer = []string{"medium"}
+		environment.Spec.DatabaseServerClasses = []string{"medium"}
 		Expect(k8sClient.Update(ctx, environment)).To(Succeed())
 		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.Versions.Console = "8.9.123" })
 

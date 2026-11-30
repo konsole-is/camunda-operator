@@ -172,7 +172,7 @@ func TestElasticsearchOrphanReadsTheClusterWithoutTheCache(t *testing.T) {
 }
 
 func TestPostgreSQLDeleteKeepsTheFinalizerWhileTheDatabaseRemains(t *testing.T) {
-	stored := postgresRequest(`{"preset":"small"}`, nil)
+	stored := postgresRequest(`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi"}`, nil)
 	stored.UID = requestUID
 	stored.Finalizers = []string{pluginsv1alpha1.FinalizerCleanup}
 	owner := []metav1.OwnerReference{{

@@ -32,7 +32,6 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
-	servercomponents "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
@@ -40,39 +39,42 @@ import (
 // go test ./internal/controller/plugins/builtin/postgresql/ -run Golden -update-golden
 var updateGolden = flag.Bool("update-golden", false, "update golden files")
 
+// baseParameters are the parameters of a database-server request that the
+// registration sets: a class, a release, and a storage size.
+const baseParameters = `{"class":"cloudnative-pg","releaseRef":"camunda-8-9","storageSize":"20Gi"}`
+
+// parametersWith returns baseParameters with the JSON members of extra added.
+func parametersWith(extra string) string {
+	return baseParameters[:len(baseParameters)-1] + "," + extra + "}"
+}
+
 func TestPostgreSQLGolden(t *testing.T) {
-	archived := livePreset(&v1.DatabaseServerArchiveSpec{
-		ObjectStorageRef: "fleet-backups", RetentionPeriodDays: 7, BaseBackupSchedule: "0 0 3 * * *",
-	})
 	tests := []struct {
 		name, params string
 		inputs       map[string]string
-		live         adapter.LiveObjects
 	}{
-		{"preset", `{"preset":"small","releaseRef":"camunda-8-9"}`, nil, nil},
+		{"class", parametersWith(`"size":{"resources":{"requests":{"cpu":"1","memory":"2Gi"}}}`), nil},
 		{
 			"overrides",
-			`{"preset":"small","releaseRef":"camunda-8-9","overrides":{"instances":3,` +
-				`"resources":{"limits":{"memory":"2Gi"}},"storageSize":"30Gi",` +
-				`"scheduling":{"tolerations":[{"key":"pool","value":"pg"}]},"podLabels":{"team":"a"}}}`,
-			nil,
+			parametersWith(`"size":{"resources":{"requests":{"cpu":"1"}}},"instances":1,"retentionDays":7,` +
+				`"overrides":{"instances":3,"size":{"resources":{"limits":{"memory":"2Gi"}}},"storageSize":"30Gi",` +
+				`"retentionDays":14}`),
 			nil,
 		},
 		{
 			"inputs",
-			`{"preset":"small","releaseRef":"camunda-8-9"}`,
+			parametersWith(`"retentionDays":7`),
 			map[string]string{
 				"storageClassName":          "encrypted",
 				"objectStorageConfig":       "orders-backup",
 				"serviceAccountAnnotations": `{"eks.amazonaws.com/role-arn":"arn:aws:iam::1:role/orders"}`,
 			},
-			archived,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s, err := Handler{}.Build(postgresRequest(tt.params, tt.inputs), tt.live)
+			s, err := Handler{}.Build(postgresRequest(tt.params, tt.inputs), nil)
 			require.NoError(t, err)
 
 			golden.AssertComponentYAML(
@@ -84,7 +86,7 @@ func TestPostgreSQLGolden(t *testing.T) {
 }
 
 func TestPostgreSQLWritesTheServerAndTheDatabaseOfTheClaim(t *testing.T) {
-	request := postgresRequest(`{"preset":"small","releaseRef":"camunda-8-9"}`, nil)
+	request := postgresRequest(baseParameters, nil)
 
 	s, err := Handler{}.Build(request, nil)
 	require.NoError(t, err)
@@ -92,7 +94,6 @@ func TestPostgreSQLWritesTheServerAndTheDatabaseOfTheClaim(t *testing.T) {
 	server, db := renderedPostgres(t, s)
 	assert.Equal(t, "orders-pg", server.Name)
 	assert.Equal(t, request.Namespace, server.Namespace)
-	assert.Equal(t, "small", server.Spec.PresetRef)
 	assert.Equal(t, "camunda-8-9", server.Spec.ReleaseRef)
 	assert.Equal(t, "orders-pg", server.Spec.DatabaseServerConfig)
 	assert.Equal(t, "orders", db.Name)
@@ -115,150 +116,205 @@ func TestPostgreSQLWritesTheServerAndTheDatabaseOfTheClaim(t *testing.T) {
 	}
 }
 
-func TestPostgreSQLServerPassesTheValidationOfItsKind(t *testing.T) {
-	s, err := Handler{}.Build(postgresRequest(`{"preset":"small","releaseRef":"camunda-8-9"}`, nil), nil)
-	require.NoError(t, err)
-	server, _ := renderedPostgres(t, s)
-	preset := v1.DatabaseServerPresetSpec{Server: v1.DatabaseServerSpec{StorageSize: new(resource.MustParse("10Gi"))}}
-	release := v1.CamundaReleaseSpec{Version: "8.9.0", DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "17"}}
+func TestPostgresServerSetsTheClassAndTheSize(t *testing.T) {
+	params := parametersWith(`"size":{"resources":{"requests":{"cpu":"1"},"limits":{"memory":"2Gi"}}},"instances":2`)
 
-	assert.NoError(t, servercomponents.ValidateMerged(servercomponents.MergeSpec(server.Spec, &preset, &release)))
+	s, err := Handler{}.Build(postgresRequest(params, nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(t, "cloudnative-pg", server.Spec.Class)
+	require.NotNil(t, server.Spec.Size)
+	assert.Equal(t, "1", server.Spec.Size.Resources.Requests.CPU.String())
+	assert.Equal(t, "2Gi", server.Spec.Size.Resources.Limits.Memory.String())
+	assert.Equal(t, new(int32(2)), server.Spec.Instances)
+	assert.Equal(t, "20Gi", server.Spec.Storage.Size.String())
 }
 
-func TestPostgreSQLKeepsTheLiveStorageSize(t *testing.T) {
+func TestPostgresServerTakesOverridesOverTheTopLevelValues(t *testing.T) {
+	params := parametersWith(`"size":{"instanceClass":"db.t4g.small"},"instances":1,"retentionDays":7,` +
+		`"overrides":{"size":{"instanceClass":"db.t4g.large"},"instances":3,"storageSize":"40Gi","retentionDays":14}`)
+	request := postgresRequest(params, map[string]string{"objectStorageConfig": "orders-backup"})
+
+	s, err := Handler{}.Build(request, nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(t, "db.t4g.large", server.Spec.Size.InstanceClass)
+	assert.Equal(t, new(int32(3)), server.Spec.Instances)
+	assert.Equal(t, "40Gi", server.Spec.Storage.Size.String())
+	assert.Equal(t, &v1.DatabaseServerPITR{RetentionDays: 14}, server.Spec.PITR)
+}
+
+func TestPostgresServerSetsPITROnlyWithABucket(t *testing.T) {
 	tests := []struct {
-		name, asked, live, volume, wantSize string
-		wantItem                            bool
+		name, params, bucket string
+		wantPITR             *v1.DatabaseServerPITR
+		wantStorage          *v1.DatabaseServerBackupStorage
+		warning              string
 	}{
-		{"smaller", "20Gi", "50Gi", "", "50Gi", true},
-		{"larger", "80Gi", "50Gi", "", "80Gi", false},
-		{"no live size", "20Gi", "", "", "20Gi", false},
-		{"no override, live 50Gi", "", "50Gi", "", "", false},
-		{"smaller than the volume of a preset size", "20Gi", "", "50Gi", "50Gi", true},
-		{"larger than the data volume, smaller than the WAL volume", "30Gi", "20Gi", "20Gi", "30Gi", false},
+		{
+			name: "retention and bucket", params: parametersWith(`"retentionDays":7`), bucket: "orders-backup",
+			wantPITR:    &v1.DatabaseServerPITR{RetentionDays: 7},
+			wantStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"},
+		},
+		{
+			name: "retention without a bucket", params: parametersWith(`"retentionDays":7`),
+			warning: "retentionDays is not used: no bucket was given in the backup storage section",
+		},
+		{
+			name: "a bucket without retention", params: baseParameters, bucket: "orders-backup",
+			warning: "orders-backup is not used: the registration sets no retentionDays",
+		},
+		{name: "neither", params: baseParameters},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			params := `{"preset":"small","releaseRef":"camunda-8-9"}`
-			if tt.asked != "" {
-				params = `{"preset":"small","releaseRef":"camunda-8-9","overrides":{"storageSize":"` + tt.asked + `"}}`
-			}
-			current := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "orders-pg"}}
-			if tt.live != "" {
-				current.Spec.StorageSize = new(resource.MustParse(tt.live))
-			}
-			if tt.volume != "" {
-				current.Status.Volumes = []v1.VolumeStatus{
-					{Name: "orders-pg-1", Capacity: resource.MustParse(tt.volume)},
-				}
-			}
-			current.Status.Volumes = append(
-				current.Status.Volumes,
-				v1.VolumeStatus{Name: "orders-pg-1-wal", Capacity: resource.MustParse("100Gi")},
+			s, err := Handler{}.Build(
+				postgresRequest(tt.params, map[string]string{"objectStorageConfig": tt.bucket}), nil,
 			)
-			live := adapter.LiveObjects{{Kind: adapter.KindDatabaseServer, Name: "orders-pg"}: current}
-
-			s, err := Handler{}.Build(postgresRequest(params, nil), live)
 			require.NoError(t, err)
 
 			server, _ := renderedPostgres(t, s)
-			if tt.wantSize == "" {
-				assert.Nil(t, server.Spec.StorageSize)
-			} else {
-				require.NotNil(t, server.Spec.StorageSize)
-				assert.Equal(t, tt.wantSize, server.Spec.StorageSize.String())
-			}
-			if tt.wantItem {
-				assert.Contains(t, s.Report().Summary, pluginsv1alpha1.SummaryItem{
-					Label:    "Storage size",
-					Value:    "Storage size 20Gi is smaller than 50Gi, kept 50Gi",
-					Severity: pluginsv1alpha1.SeverityWarning,
-				})
-			} else {
-				for _, item := range s.Report().Summary {
-					assert.NotEqual(t, "Storage size", item.Label)
+			assert.Equal(t, tt.wantPITR, server.Spec.PITR)
+			assert.Equal(t, tt.wantStorage, server.Spec.BackupStorage)
+			for _, item := range s.Report().Summary {
+				if item.Label == "Backup storage" {
+					assert.Equal(t, tt.warning, item.Value)
+					return
 				}
+			}
+			assert.Empty(t, tt.warning, "no warning in the summary")
+		})
+	}
+}
+
+func TestPostgresServerSetsTheServiceAccountName(t *testing.T) {
+	s, err := Handler{}.Build(postgresRequest(baseParameters, nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	require.NotNil(t, server.Spec.Identity)
+	assert.Equal(t, "orders-pg-postgres", server.Spec.Identity.ServiceAccountName)
+}
+
+// liveOrders returns the live DatabaseServer orders-pg with class, storage
+// class, and storage size.
+func liveOrders(class string, storageClass *string, size string) adapter.LiveObjects {
+	return adapter.LiveObjects{{Kind: adapter.KindDatabaseServer, Name: "orders-pg"}: &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "orders-pg"},
+		Spec: v1.DatabaseServerSpec{
+			Class:   class,
+			Storage: v1.DatabaseServerStorage{Size: resource.MustParse(size), ClassName: storageClass},
+		},
+	}}
+}
+
+// warningOf returns the value of the summary item of s with label.
+func warningOf(s adapter.Served, label string) string {
+	for _, item := range s.Report().Summary {
+		if item.Label == label {
+			return item.Value
+		}
+	}
+
+	return ""
+}
+
+func TestPostgresServerKeepsTheLiveClass(t *testing.T) {
+	params := `{"class":"b","releaseRef":"camunda-8-9","storageSize":"20Gi"}`
+
+	s, err := Handler{}.Build(postgresRequest(params, nil), liveOrders("a", nil, "20Gi"))
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(t, "a", server.Spec.Class)
+	assert.Equal(t, "class b is not used: the server keeps the class a, which cannot change", warningOf(s, "Class"))
+}
+
+func TestPostgresServerKeepsTheLiveStorageClass(t *testing.T) {
+	request := postgresRequest(baseParameters, map[string]string{"storageClassName": "standard"})
+
+	s, err := Handler{}.Build(request, liveOrders("cloudnative-pg", new("encrypted"), "20Gi"))
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(t, new("encrypted"), server.Spec.Storage.ClassName)
+	assert.Equal(
+		t,
+		"storage class standard is not used: the server keeps the storage class encrypted, "+
+			"which cannot change once set",
+		warningOf(s, "Storage class"),
+	)
+
+	// A live server with no storage class takes the one that the request asks for.
+	s, err = Handler{}.Build(request, liveOrders("cloudnative-pg", nil, "20Gi"))
+	require.NoError(t, err)
+	server, _ = renderedPostgres(t, s)
+	assert.Equal(t, new("standard"), server.Spec.Storage.ClassName)
+	assert.Empty(t, warningOf(s, "Storage class"))
+}
+
+func TestPostgresServerKeepsTheLiveStorageSize(t *testing.T) {
+	tests := []struct {
+		name, asked, live, want string
+		warning                 bool
+	}{
+		{"smaller", "10Gi", "20Gi", "20Gi", true},
+		{"larger", "40Gi", "20Gi", "40Gi", false},
+		{"equal", "20Gi", "20Gi", "20Gi", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			params := `{"class":"cloudnative-pg","releaseRef":"camunda-8-9","storageSize":"` + tt.asked + `"}`
+
+			s, err := Handler{}.Build(postgresRequest(params, nil), liveOrders("cloudnative-pg", nil, tt.live))
+			require.NoError(t, err)
+
+			server, _ := renderedPostgres(t, s)
+			assert.Equal(t, tt.want, server.Spec.Storage.Size.String())
+			if tt.warning {
+				assert.Equal(t, "Storage size 10Gi is smaller than 20Gi, kept 20Gi", warningOf(s, "Storage size"))
+			} else {
+				assert.Empty(t, warningOf(s, "Storage size"))
 			}
 		})
 	}
 }
 
 func TestPostgreSQLSetsTheInputs(t *testing.T) {
-	request := postgresRequest(`{"preset":"small","releaseRef":"camunda-8-9"}`, map[string]string{
+	request := postgresRequest(parametersWith(`"retentionDays":7`), map[string]string{
 		"storageClassName":          "encrypted",
 		"objectStorageConfig":       "orders-backup",
 		"serviceAccountAnnotations": `{"iam.gke.io/gcp-service-account":"orders@p.iam"}`,
 	})
-	live := livePreset(&v1.DatabaseServerArchiveSpec{
-		ObjectStorageRef: "fleet-backups", RetentionPeriodDays: 7, BaseBackupSchedule: "0 0 3 * * *",
-	})
 
-	s, err := Handler{}.Build(request, live)
+	s, err := Handler{}.Build(request, nil)
 	require.NoError(t, err)
 
 	server, _ := renderedPostgres(t, s)
-	assert.Equal(t, new("encrypted"), server.Spec.StorageClassName)
+	assert.Equal(t, new("encrypted"), server.Spec.Storage.ClassName)
+	assert.Equal(t, &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"}, server.Spec.BackupStorage)
 	assert.Equal(
-		t, &v1.DatabaseServerArchiveSpec{
-			ObjectStorageRef: "orders-backup", RetentionPeriodDays: 7, BaseBackupSchedule: "0 0 3 * * *",
-		}, server.Spec.Archive,
+		t, map[string]string{"iam.gke.io/gcp-service-account": "orders@p.iam"},
+		server.Spec.Identity.ServiceAccountAnnotations,
 	)
-	assert.Equal(
-		t, &v1.DatabaseServerServiceAccountSpec{
-			Annotations: map[string]string{"iam.gke.io/gcp-service-account": "orders@p.iam"},
-		}, server.Spec.ServiceAccount,
-	)
-	for _, item := range s.Report().Summary {
-		assert.NotEqual(t, "Backup storage", item.Label)
-	}
+	assert.Empty(t, warningOf(s, "Backup storage"))
 }
 
-func TestPostgreSQLLeavesTheArchiveToThePresetWithoutTheBucketInput(t *testing.T) {
-	live := livePreset(&v1.DatabaseServerArchiveSpec{ObjectStorageRef: "fleet-backups", RetentionPeriodDays: 7})
+func TestPostgreSQLRefusesARequestWithoutAStorageSize(t *testing.T) {
+	_, err := Handler{}.Build(postgresRequest(`{"class":"cloudnative-pg","releaseRef":"camunda-8-9"}`, nil), nil)
 
-	s, err := Handler{}.Build(postgresRequest(`{"preset":"small","releaseRef":"camunda-8-9"}`, nil), live)
-	require.NoError(t, err)
-
-	server, _ := renderedPostgres(t, s)
-	assert.Nil(t, server.Spec.Archive)
-}
-
-func TestPostgreSQLSkipsTheBucketWithoutTheArchiveOfThePreset(t *testing.T) {
-	tests := []struct {
-		name string
-		live adapter.LiveObjects
-		want string
-	}{
-		{"no preset", nil, "orders-backup is not used: the DatabaseServerPreset small does not exist"},
-		{
-			"preset without archive",
-			livePreset(nil),
-			"orders-backup is not used: the DatabaseServerPreset small sets no archive retention",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			request := postgresRequest(
-				`{"preset":"small","releaseRef":"camunda-8-9"}`,
-				map[string]string{"objectStorageConfig": "orders-backup"},
-			)
-
-			s, err := Handler{}.Build(request, tt.live)
-			require.NoError(t, err)
-
-			server, _ := renderedPostgres(t, s)
-			assert.Nil(t, server.Spec.Archive)
-			assert.Contains(t, s.Report().Summary, pluginsv1alpha1.SummaryItem{
-				Label: "Backup storage", Value: tt.want, Severity: pluginsv1alpha1.SeverityWarning,
-			})
-		})
-	}
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+	assert.Contains(t, failure.Message, "spec.parameters.storageSize")
 }
 
 func TestPostgreSQLTreatsAnEmptyInputAsAbsent(t *testing.T) {
-	request := postgresRequest(`{"preset":"small","releaseRef":"camunda-8-9"}`, map[string]string{
+	request := postgresRequest(parametersWith(`"retentionDays":7`), map[string]string{
 		"storageClassName": "", "objectStorageConfig": "", "serviceAccountAnnotations": "",
 	})
 
@@ -266,17 +322,17 @@ func TestPostgreSQLTreatsAnEmptyInputAsAbsent(t *testing.T) {
 	require.NoError(t, err)
 
 	server, _ := renderedPostgres(t, s)
-	assert.Nil(t, server.Spec.StorageClassName)
-	assert.Nil(t, server.Spec.Archive)
-	assert.Nil(t, server.Spec.ServiceAccount)
+	assert.Nil(t, server.Spec.Storage.ClassName)
+	assert.Nil(t, server.Spec.BackupStorage)
+	assert.Nil(t, server.Spec.Identity.ServiceAccountAnnotations)
 }
 
 func TestPostgreSQLRefusesParametersThatDoNotDecode(t *testing.T) {
 	tests := []struct{ params, field string }{
-		{`{"preset":"small","overrides":{"storageSize":"ten gigs"}}`, "storageSize"},
-		{`{"preset":"small","overrides":{"resources":{"cpu":"1"}}}`, "cpu"},
-		{`{"preset":"small","overrides":{"replicas":3}}`, "replicas"},
-		{`{"preset":"small","version":"17"}`, "version"},
+		{parametersWith(`"overrides":{"storageSize":"ten gigs"}`), "storageSize"},
+		{parametersWith(`"overrides":{"size":{"cpu":"1"}}`), "cpu"},
+		{parametersWith(`"overrides":{"replicas":3}`), "replicas"},
+		{parametersWith(`"version":"17"`), "version"},
 	}
 
 	for _, tt := range tests {
@@ -294,7 +350,7 @@ func TestPostgreSQLRefusesParametersThatDoNotDecode(t *testing.T) {
 func TestPostgreSQLRefusesAnnotationsThatAreNotAnObject(t *testing.T) {
 	for _, value := range []string{`["a"]`, `{"a":1}`, `role`, `null`, `{"a":null}`} {
 		t.Run(value, func(t *testing.T) {
-			request := postgresRequest(`{"preset":"small"}`, map[string]string{"serviceAccountAnnotations": value})
+			request := postgresRequest(baseParameters, map[string]string{"serviceAccountAnnotations": value})
 
 			_, err := Handler{}.Build(request, nil)
 
@@ -306,37 +362,18 @@ func TestPostgreSQLRefusesAnnotationsThatAreNotAnObject(t *testing.T) {
 	}
 }
 
-func TestPostgreSQLReadsTheServerTheDatabaseAndThePreset(t *testing.T) {
-	tests := []struct {
-		name, params string
-		want         []string
-	}{
-		{"parameters", `{"preset":"small"}`, []string{
-			"DatabaseServer my-cluster-ns/orders-pg", "Database my-cluster-ns/orders", "DatabaseServerPreset /small",
-		}},
-		{"a preset name that is not an object name", `{"preset":"default/small"}`, []string{
-			"DatabaseServer my-cluster-ns/orders-pg", "Database my-cluster-ns/orders",
-		}},
-		{"parameters that do not decode", `{"preset":"small","size":1}`, []string{
-			"DatabaseServer my-cluster-ns/orders-pg", "Database my-cluster-ns/orders",
-		}},
+func TestPostgreSQLReadsTheServerAndTheDatabase(t *testing.T) {
+	refs := Handler{}.Backing(postgresRequest(baseParameters, nil))
+	got := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		got = append(got, ref.Kind+" "+ref.Object.GetNamespace()+"/"+ref.Object.GetName())
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			refs := Handler{}.Backing(postgresRequest(tt.params, nil))
-			got := make([]string, 0, len(refs))
-			for _, ref := range refs {
-				got = append(got, ref.Kind+" "+ref.Object.GetNamespace()+"/"+ref.Object.GetName())
-			}
-
-			assert.Equal(t, tt.want, got)
-		})
-	}
+	assert.Equal(t, []string{"DatabaseServer my-cluster-ns/orders-pg", "Database my-cluster-ns/orders"}, got)
 }
 
 func TestPostgreSQLPublishesTheDatabaseConfigOfTheDatabase(t *testing.T) {
-	request := postgresRequest(`{"preset":"small"}`, nil)
+	request := postgresRequest(baseParameters, nil)
 	want := adapter.ContractRef{
 		Output: pluginstartup.OutputStorage,
 		Kind:   adapter.KindDatabaseConfig,
@@ -345,7 +382,7 @@ func TestPostgreSQLPublishesTheDatabaseConfigOfTheDatabase(t *testing.T) {
 	}
 
 	assert.Equal(t, []adapter.ContractRef{want}, Handler{}.Contracts(request))
-	assert.Empty(t, Handler{}.Contracts(postgresRequest(`{"preset":"small","size":1}`, nil)))
+	assert.Empty(t, Handler{}.Contracts(postgresRequest(parametersWith(`"size":1`), nil)))
 
 	s, err := Handler{}.Build(request, nil)
 	require.NoError(t, err)
@@ -359,7 +396,7 @@ func TestPostgreSQLPublishesTheDatabaseConfigOfTheDatabase(t *testing.T) {
 }
 
 func TestPostgreSQLReportsTheResourcesAndThePods(t *testing.T) {
-	s, err := Handler{}.Build(postgresRequest(`{"preset":"small"}`, nil), nil)
+	s, err := Handler{}.Build(postgresRequest(baseParameters, nil), nil)
 	require.NoError(t, err)
 
 	rep := s.Report()
@@ -386,7 +423,7 @@ func TestPostgreSQLCleanupWaitsForTheServerAndTheDatabase(t *testing.T) {
 		pluginsv1alpha1.DeletionPolicyOrphan,
 	} {
 		t.Run(string(policy), func(t *testing.T) {
-			c, err := Handler{}.Cleanup(postgresRequest(`{"preset":"small"}`, nil), policy, nil)
+			c, err := Handler{}.Cleanup(postgresRequest(baseParameters, nil), policy, nil)
 			require.NoError(t, err)
 
 			assert.NotNil(t, c.Backing)
@@ -406,15 +443,6 @@ func postgresRequest(params string, inputs map[string]string) *pluginsv1alpha1.P
 	request.Spec.Inputs = inputs
 
 	return request
-}
-
-// livePreset returns the live objects with the DatabaseServerPreset small
-// that carries archive.
-func livePreset(archive *v1.DatabaseServerArchiveSpec) adapter.LiveObjects {
-	preset := &v1.DatabaseServerPreset{ObjectMeta: metav1.ObjectMeta{Name: "small"}}
-	preset.Spec.Server.Archive = archive
-
-	return adapter.LiveObjects{{Kind: adapter.KindDatabaseServerPreset, Name: "small"}: preset}
 }
 
 // renderedPostgres returns the DatabaseServer and the Database that the

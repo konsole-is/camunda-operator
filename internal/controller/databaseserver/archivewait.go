@@ -71,8 +71,8 @@ type WriteAheadLog interface {
 // archive does not reach.
 func (r *DatabaseServerReconciler) awaitArchivedTarget(
 	ctx context.Context,
-	server *v1.DatabaseServer,
-	source v1.ArchiveRecord,
+	server *components.Server,
+	source components.ArchiveRecord,
 ) bool {
 	// An archive that the server stopped writing takes no more write-ahead
 	// log, and one whose uploads fail takes none until they are repaired.
@@ -82,7 +82,7 @@ func (r *DatabaseServerReconciler) awaitArchivedTarget(
 		return false
 	}
 
-	recovery := server.Status.Recovery
+	recovery := server.Recovery
 	now := time.Now()
 
 	// A record that an older operator wrote has no start.
@@ -141,7 +141,7 @@ func (r *DatabaseServerReconciler) awaitArchivedTarget(
 
 // readsLiveArchive reports whether source is the archive that the server
 // writes now, the open record of its archive history.
-func readsLiveArchive(server *v1.DatabaseServer, source v1.ArchiveRecord) bool {
+func readsLiveArchive(server *components.Server, source components.ArchiveRecord) bool {
 	open := openArchiveRecord(server)
 
 	return open != nil && open.ServerName == source.ServerName && open.Location == source.Location
@@ -149,7 +149,7 @@ func readsLiveArchive(server *v1.DatabaseServer, source v1.ArchiveRecord) bool {
 
 // reportsArchiveOutage reports whether ArchiveReady, as the last reconcile left
 // it, says that the uploads of the write-ahead log of server fail.
-func reportsArchiveOutage(server *v1.DatabaseServer) bool {
+func reportsArchiveOutage(server *components.Server) bool {
 	archive := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionArchiveReady)
 
 	return archive != nil && archive.Reason == v1.ReasonArchiveFailing
@@ -166,7 +166,7 @@ func (r *DatabaseServerReconciler) archiveWait() time.Duration {
 
 // ownsRunningCluster reports whether the server owns the CloudNativePG
 // cluster that it runs from. A cluster that is gone is not owned.
-func (r *DatabaseServerReconciler) ownsRunningCluster(ctx context.Context, server *v1.DatabaseServer) (bool, error) {
+func (r *DatabaseServerReconciler) ownsRunningCluster(ctx context.Context, server *components.Server) (bool, error) {
 	key := types.NamespacedName{Namespace: server.Namespace, Name: components.ClusterName(server)}
 
 	// Live: another owner can take the name at any moment.
@@ -187,7 +187,7 @@ func (r *DatabaseServerReconciler) ownsRunningCluster(ctx context.Context, serve
 // writes.
 func (r *DatabaseServerReconciler) primaryConnection(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) (pgbootstrap.Connection, error) {
 	key := types.NamespacedName{Namespace: server.Namespace, Name: components.SuperuserSecretName(server)}
 

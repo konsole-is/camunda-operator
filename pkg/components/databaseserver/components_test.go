@@ -36,6 +36,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
@@ -64,70 +65,94 @@ func goldenScheme(t *testing.T) *runtime.Scheme {
 // a server is derived from it, so the goldens need one that does not move.
 const goldenServerUID = "b7e4d2a1-3c58-4f60-9a1d-2e5f8c0b4d71"
 
-// goldenMinimalDatabaseServer is the minimal example of the CRD doc with a
-// deterministic name, resolved against the "standard" preset and the
-// "camunda-8-9" release of the doc.
-func goldenMinimalDatabaseServer() (
-	*v1.DatabaseServer,
-	*v1.DatabaseServerPresetSpec,
-	*v1.CamundaReleaseSpec,
-) {
-	server := &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-cluster-db",
-			Namespace: "my-cluster-ns",
-			UID:       goldenServerUID,
-		},
-		Spec: v1.DatabaseServerSpec{
-			PresetRef:            "standard",
-			ReleaseRef:           "camunda-8-9",
-			DatabaseServerConfig: "my-database-server",
-		},
-	}
-	preset := &v1.DatabaseServerPresetSpec{
-		Server: v1.DatabaseServerSpec{
-			Instances:   new(int32(2)),
-			StorageSize: new(resource.MustParse("64Gi")),
-		},
-	}
-	release := &v1.CamundaReleaseSpec{
-		Version:        "8.9.18",
-		DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "17"},
-	}
+// goldenFixture is a server with the settings of its class and its release:
+// everything that Resolve reduces.
+type goldenFixture struct {
+	server   *v1.DatabaseServer
+	settings *providersv1.CloudNativePGSettingsSpec
+	release  *v1.CamundaReleaseSpec
+}
 
-	return server, preset, release
+// resolve returns the server of f and the values that it renders from.
+func (f goldenFixture) resolve(t *testing.T) (*Server, Resolved) {
+	t.Helper()
+
+	values, err := Resolve(f.server, f.settings, f.release)
+	require.NoError(t, err)
+
+	return &Server{DatabaseServer: f.server}, values
+}
+
+// goldenMinimalDatabaseServer is the minimal example of the CRD doc with a
+// deterministic name, on the settings default of the shipped class and the
+// "camunda-8-9" release of the doc.
+func goldenMinimalDatabaseServer() goldenFixture {
+	return goldenFixture{
+		server: &v1.DatabaseServer{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "my-cluster-db",
+				Namespace: "my-cluster-ns",
+				UID:       goldenServerUID,
+			},
+			Spec: v1.DatabaseServerSpec{
+				Class:      ShippedClass,
+				ReleaseRef: "camunda-8-9",
+				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{
+						CPU:    new(resource.MustParse("1")),
+						Memory: new(resource.MustParse("2Gi")),
+					},
+				}},
+				Instances:            new(int32(2)),
+				Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("64Gi")},
+				DatabaseServerConfig: "my-database-server",
+			},
+		},
+		settings: &providersv1.CloudNativePGSettingsSpec{ImageRepository: DefaultImageRepository},
+		release: &v1.CamundaReleaseSpec{
+			Version:        "8.9.18",
+			DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "17"},
+		},
+	}
 }
 
 // goldenRealisticDatabaseServer is the realistic example of the CRD doc with a
-// deterministic name. It adds every optional rendering input, so the goldens
-// pin all of them.
-func goldenRealisticDatabaseServer() *v1.DatabaseServer {
-	return &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-cluster-db",
-			Namespace: "my-cluster-ns",
-			UID:       goldenServerUID,
+// deterministic name. It adds every optional rendering input of the server
+// and of the settings, so the goldens pin all of them.
+func goldenRealisticDatabaseServer() goldenFixture {
+	return goldenFixture{
+		server: &v1.DatabaseServer{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "my-cluster-db",
+				Namespace: "my-cluster-ns",
+				UID:       goldenServerUID,
+			},
+			Spec: v1.DatabaseServerSpec{
+				Class:   ShippedClass,
+				Version: "17",
+				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{
+						CPU:    new(resource.MustParse("2")),
+						Memory: new(resource.MustParse("4Gi")),
+					},
+					Limits: &v1.CPUAndMemory{Memory: new(resource.MustParse("4Gi"))},
+				}},
+				Instances: new(int32(3)),
+				Storage: v1.DatabaseServerStorage{
+					Size:      resource.MustParse("128Gi"),
+					ClassName: new("ssd"),
+				},
+				Identity: &v1.DatabaseServerIdentity{
+					ServiceAccountAnnotations: map[string]string{
+						"eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/my-archive-role",
+					},
+				},
+				DatabaseServerConfig: "my-database-server",
+			},
 		},
-		Spec: v1.DatabaseServerSpec{
-			Version:   "17",
-			Instances: new(int32(3)),
-			Resources: &corev1.ResourceRequirements{
-				Requests: corev1.ResourceList{
-					corev1.ResourceCPU:    resource.MustParse("2"),
-					corev1.ResourceMemory: resource.MustParse("4Gi"),
-				},
-				Limits: corev1.ResourceList{
-					corev1.ResourceMemory: resource.MustParse("4Gi"),
-				},
-			},
-			StorageSize:      new(resource.MustParse("128Gi")),
-			StorageClassName: new("ssd"),
-			WALStorageSize:   new(resource.MustParse("16Gi")),
-			ServiceAccount: &v1.DatabaseServerServiceAccountSpec{
-				Annotations: map[string]string{
-					"eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/my-archive-role",
-				},
-			},
+		settings: &providersv1.CloudNativePGSettingsSpec{
+			ImageRepository: DefaultImageRepository,
+			WALStorageSize:  new(resource.MustParse("16Gi")),
 			Scheduling: &v1.SchedulingSpec{
 				Tolerations: []corev1.Toleration{{
 					Key:      "dedicated",
@@ -138,34 +163,33 @@ func goldenRealisticDatabaseServer() *v1.DatabaseServer {
 			},
 			PodLabels:      map[string]string{"team": "platform"},
 			PodAnnotations: map[string]string{"prometheus.io/scrape": "true"},
-			Monitoring: &v1.DatabaseServerMonitoringSpec{
+			Monitoring: &providersv1.CloudNativePGMonitoring{
 				PodMonitor: &v1.PodMonitorSpec{
 					Enabled:  true,
 					Labels:   map[string]string{"release": "prometheus"},
 					Interval: "30s",
 				},
 			},
-			DatabaseServerConfig: "my-database-server",
 		},
 	}
 }
 
-// assertDatabaseServerGoldens renders the components for the merged spec and
-// pins each against its golden manifest under dir. The monitoring component is
-// pinned only when the fixture enables scraping.
+// assertDatabaseServerGoldens renders the components of f and pins each
+// against its golden manifest under dir. The monitoring component is pinned
+// only when the fixture enables scraping.
 func assertDatabaseServerGoldens(
 	t *testing.T,
 	dir string,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	f goldenFixture,
 	archive *ArchiveStorage,
 ) {
 	t.Helper()
 
+	server, values := f.resolve(t)
 	scheme := goldenScheme(t)
 	base := filepath.Join("testdata", "golden", dir)
 
-	cluster, _, err := ClusterComponent(server, merged, requestedOf(merged), archive, "", nil, "", 0)
+	cluster, _, err := ClusterComponent(server, values, requestedOf(values), archive, "", "", 0)
 	require.NoError(t, err)
 	golden.AssertComponentYAML(
 		t, filepath.Join(base, "cluster.yaml"), cluster,
@@ -175,8 +199,8 @@ func assertDatabaseServerGoldens(
 	// Preview renders the desired state of a resource whatever its gate says,
 	// so a server without an archive would pin an ObjectStore that the
 	// component only ever deletes.
-	if merged.Archive != nil {
-		archiveComp, _, err := ArchiveComponent(server, merged, archive, nil, nil, "", "")
+	if values.Archive != nil {
+		archiveComp, _, err := ArchiveComponent(server, values, archive, nil, nil, "", "")
 		require.NoError(t, err)
 		golden.AssertComponentYAML(
 			t, filepath.Join(base, "archive.yaml"), archiveComp,
@@ -184,15 +208,15 @@ func assertDatabaseServerGoldens(
 		)
 	}
 
-	contract, err := ContractComponent(server, merged, "", "", "")
+	contract, err := ContractComponent(server, values, "", "", "")
 	require.NoError(t, err)
 	golden.AssertComponentYAML(
 		t, filepath.Join(base, "contract.yaml"), contract,
 		golden.WithScheme(scheme), golden.Update(*updateGolden),
 	)
 
-	if MonitoringEnabled(merged) {
-		monitoring, err := MonitoringComponent(server, merged, true, "")
+	if MonitoringEnabled(values) {
+		monitoring, err := MonitoringComponent(server, values, true, "")
 		require.NoError(t, err)
 		golden.AssertComponentYAML(
 			t, filepath.Join(base, "monitoring.yaml"), monitoring,
@@ -204,17 +228,13 @@ func assertDatabaseServerGoldens(
 func TestDatabaseServerGoldenMinimal(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-
-	assertDatabaseServerGoldens(t, "minimal", server, MergeSpec(server.Spec, preset, release), nil)
+	assertDatabaseServerGoldens(t, "minimal", goldenMinimalDatabaseServer(), nil)
 }
 
 func TestDatabaseServerGoldenRealistic(t *testing.T) {
 	t.Parallel()
 
-	server := goldenRealisticDatabaseServer()
-
-	assertDatabaseServerGoldens(t, "realistic", server, MergeSpec(server.Spec, nil, nil), nil)
+	assertDatabaseServerGoldens(t, "realistic", goldenRealisticDatabaseServer(), nil)
 }
 
 // goldenBucketName is the bucket contract that the archive cases reference.
@@ -237,13 +257,13 @@ func archiveBucket(auth v1.S3StorageAuth) *v1.ObjectStorageConfig {
 	}
 }
 
-// archiveSpec is the archive block that every archive golden case uses.
-func archiveSpec() *v1.DatabaseServerArchiveSpec {
-	return &v1.DatabaseServerArchiveSpec{
-		ObjectStorageRef:    goldenBucketName,
-		RetentionPeriodDays: 30,
-		BaseBackupSchedule:  DefaultBaseBackupSchedule,
-	}
+// withArchive asks f for point-in-time recovery into the bucket that every
+// archive golden case uses, and returns f.
+func withArchive(f goldenFixture) goldenFixture {
+	f.server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 30}
+	f.server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: goldenBucketName}
+
+	return f
 }
 
 // A server whose bucket uses workload identity gets the identity annotation on
@@ -253,8 +273,7 @@ func archiveSpec() *v1.DatabaseServerArchiveSpec {
 func TestDatabaseServerGoldenArchiveWorkloadIdentity(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-	server.Spec.Archive = archiveSpec()
+	f := withArchive(goldenMinimalDatabaseServer())
 	archive := &ArchiveStorage{
 		Config: archiveBucket(v1.S3StorageAuth{
 			Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
@@ -263,7 +282,7 @@ func TestDatabaseServerGoldenArchiveWorkloadIdentity(t *testing.T) {
 	}
 
 	assertDatabaseServerGoldens(
-		t, "archive-workload-identity", server, MergeSpec(server.Spec, preset, release), archive,
+		t, "archive-workload-identity", f, archive,
 	)
 }
 
@@ -272,8 +291,7 @@ func TestDatabaseServerGoldenArchiveWorkloadIdentity(t *testing.T) {
 func TestDatabaseServerGoldenArchiveCredentials(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-	server.Spec.Archive = archiveSpec()
+	f := withArchive(goldenMinimalDatabaseServer())
 	archive := &ArchiveStorage{
 		Config: archiveBucket(v1.S3StorageAuth{
 			Type: v1.ObjectStorageAuthTypeCredentials,
@@ -289,7 +307,7 @@ func TestDatabaseServerGoldenArchiveCredentials(t *testing.T) {
 	}
 
 	assertDatabaseServerGoldens(
-		t, "archive-credentials", server, MergeSpec(server.Spec, preset, release), archive,
+		t, "archive-credentials", f, archive,
 	)
 }
 
@@ -298,8 +316,7 @@ func TestDatabaseServerGoldenArchiveCredentials(t *testing.T) {
 func TestDatabaseServerGoldenArchiveGCSCredentials(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-	server.Spec.Archive = archiveSpec()
+	f := withArchive(goldenMinimalDatabaseServer())
 	archive := &ArchiveStorage{
 		Config: &v1.ObjectStorageConfig{
 			ObjectMeta: metav1.ObjectMeta{Name: goldenBucketName},
@@ -323,7 +340,7 @@ func TestDatabaseServerGoldenArchiveGCSCredentials(t *testing.T) {
 	}
 
 	assertDatabaseServerGoldens(
-		t, "archive-gcs-credentials", server, MergeSpec(server.Spec, preset, release), archive,
+		t, "archive-gcs-credentials", f, archive,
 	)
 }
 
@@ -333,8 +350,7 @@ func TestDatabaseServerGoldenArchiveGCSCredentials(t *testing.T) {
 func TestDatabaseServerGoldenArchiveAzureWorkloadIdentity(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-	server.Spec.Archive = archiveSpec()
+	f := withArchive(goldenMinimalDatabaseServer())
 	archive := &ArchiveStorage{
 		Config: &v1.ObjectStorageConfig{
 			ObjectMeta: metav1.ObjectMeta{Name: goldenBucketName},
@@ -356,7 +372,7 @@ func TestDatabaseServerGoldenArchiveAzureWorkloadIdentity(t *testing.T) {
 	}
 
 	assertDatabaseServerGoldens(
-		t, "archive-azure-workload-identity", server, MergeSpec(server.Spec, preset, release), archive,
+		t, "archive-azure-workload-identity", f, archive,
 	)
 }
 
@@ -371,9 +387,8 @@ func TestDatabaseServerGoldenArchiveAzureWorkloadIdentity(t *testing.T) {
 func TestDatabaseServerGoldenSuspended(t *testing.T) {
 	t.Parallel()
 
-	server := goldenRealisticDatabaseServer()
-	server.Spec.Archive = archiveSpec()
-	server.Spec.Suspend = true
+	f := withArchive(goldenRealisticDatabaseServer())
+	f.server.Spec.Suspend = true
 	archive := &ArchiveStorage{
 		Config: archiveBucket(v1.S3StorageAuth{
 			Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
@@ -381,7 +396,7 @@ func TestDatabaseServerGoldenSuspended(t *testing.T) {
 		}),
 	}
 
-	assertDatabaseServerGoldens(t, "suspended", server, MergeSpec(server.Spec, nil, nil), archive)
+	assertDatabaseServerGoldens(t, "suspended", f, archive)
 }
 
 // renderComponent returns the YAML of comp, the same bytes a golden holds.
@@ -413,16 +428,15 @@ func TestSuspensionKeepsTheDeclaredState(t *testing.T) {
 	}
 
 	render := func(suspend bool) (cluster, contract, archived string) {
-		server, preset, release := goldenMinimalDatabaseServer()
-		server.Spec.Archive = archiveSpec()
-		server.Spec.Suspend = suspend
-		merged := MergeSpec(server.Spec, preset, release)
+		f := withArchive(goldenMinimalDatabaseServer())
+		f.server.Spec.Suspend = suspend
+		server, values := f.resolve(t)
 
-		clusterComp, _, err := ClusterComponent(server, merged, requestedOf(merged), archive, "", nil, "", 0)
+		clusterComp, _, err := ClusterComponent(server, values, requestedOf(values), archive, "", "", 0)
 		require.NoError(t, err)
-		contractComp, err := ContractComponent(server, merged, "", "", "")
+		contractComp, err := ContractComponent(server, values, "", "", "")
 		require.NoError(t, err)
-		archiveComp, _, err := ArchiveComponent(server, merged, archive, nil, nil, "", "")
+		archiveComp, _, err := ArchiveComponent(server, values, archive, nil, nil, "", "")
 		require.NoError(t, err)
 
 		return renderComponent(t, clusterComp),
@@ -453,9 +467,9 @@ func TestSuspensionKeepsTheDeclaredState(t *testing.T) {
 func TestMonitoringComponentOmitsUnsupportedPodMonitor(t *testing.T) {
 	t.Parallel()
 
-	server := goldenRealisticDatabaseServer()
+	server, values := goldenRealisticDatabaseServer().resolve(t)
 
-	comp, err := MonitoringComponent(server, server.Spec, false, "")
+	comp, err := MonitoringComponent(server, values, false, "")
 	require.NoError(t, err)
 
 	objects, err := comp.Preview()
@@ -468,14 +482,15 @@ func TestMonitoringComponentOmitsUnsupportedPodMonitor(t *testing.T) {
 func TestPodLabelsDoNotOverrideDiscoveryLabels(t *testing.T) {
 	t.Parallel()
 
-	server := goldenRealisticDatabaseServer()
-	server.Spec.PodLabels = map[string]string{
+	f := goldenRealisticDatabaseServer()
+	f.settings.PodLabels = map[string]string{
 		"camunda.io/database-server": "someone-else",
 		"camunda.io/component":       "not-postgres",
 		"team":                       "platform",
 	}
+	server, values := f.resolve(t)
 
-	comp, _, err := ClusterComponent(server, server.Spec, RequestedStorage{}, nil, "", nil, "", 0)
+	comp, _, err := ClusterComponent(server, values, RequestedStorage{}, nil, "", "", 0)
 	require.NoError(t, err)
 
 	cluster := previewCluster(t, comp)
@@ -485,24 +500,41 @@ func TestPodLabelsDoNotOverrideDiscoveryLabels(t *testing.T) {
 	assert.Equal(t, "platform", inherited["team"])
 }
 
-// The image of a server is resolved through pkg/images, so the platform config
-// renames it the way it renames every other image.
-func TestClusterImageComesFromThePlatformConfig(t *testing.T) {
+// The image of a server is the image repository of the settings, tagged with
+// the major version, so a mirror publishes the same tags.
+func TestClusterImageComesFromTheSettings(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-	merged := MergeSpec(server.Spec, preset, release)
+	f := goldenMinimalDatabaseServer()
+	server, values := f.resolve(t)
 
-	comp, _, err := ClusterComponent(server, merged, RequestedStorage{}, nil, "", nil, "", 0)
+	comp, _, err := ClusterComponent(server, values, RequestedStorage{}, nil, "", "", 0)
 	require.NoError(t, err)
 	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:17", previewCluster(t, comp).Spec.ImageName)
 
-	platform := &v1.CamundaPlatformConfigSpec{
-		Images: &v1.ImagesSpec{Postgres: "mirror.example.com/postgresql"},
-	}
-	comp, _, err = ClusterComponent(server, merged, RequestedStorage{}, nil, "", platform, "", 0)
+	f.settings.ImageRepository = "mirror.example.com/postgresql/"
+	server, values = f.resolve(t)
+	comp, _, err = ClusterComponent(server, values, RequestedStorage{}, nil, "", "", 0)
 	require.NoError(t, err)
 	assert.Equal(t, "mirror.example.com/postgresql:17", previewCluster(t, comp).Spec.ImageName)
+}
+
+// The instance pods run under the ServiceAccount that the server names, and
+// the cluster that the contract points at is the one of status.provider.
+func TestClusterRunsUnderTheResolvedAccountAndName(t *testing.T) {
+	t.Parallel()
+
+	f := goldenMinimalDatabaseServer()
+	f.server.Spec.Identity = &v1.DatabaseServerIdentity{ServiceAccountName: "orders-pg"}
+	server, values := f.resolve(t)
+	server.Cluster = "my-cluster-db-r1"
+
+	comp, _, err := ClusterComponent(server, values, RequestedStorage{}, nil, "", "", 0)
+	require.NoError(t, err)
+	cluster := previewCluster(t, comp)
+	assert.Equal(t, "orders-pg", cluster.Spec.ServiceAccountName)
+	assert.Equal(t, "my-cluster-db-r1", cluster.Name)
+	assert.Equal(t, "my-cluster-db-r1", ClusterName(server))
 }
 
 // A CloudNativePG cluster of the name a server derives holds a database when
@@ -550,24 +582,23 @@ func previewCluster(t *testing.T, comp *component.Component) *cnpgv1.Cluster {
 	return nil
 }
 
-// requestedOf returns the sizes that merged asks for, as the controller passes
+// requestedOf returns the sizes that values asks for, as the controller passes
 // them for a server whose volumes are no larger.
-func requestedOf(merged v1.DatabaseServerSpec) RequestedStorage {
-	return RequestedStorage{Data: merged.StorageSize, WAL: merged.WALStorageSize}
+func requestedOf(values Resolved) RequestedStorage {
+	return RequestedStorage{Data: &values.StorageSize, WAL: values.WALStorageSize}
 }
 
-// The cluster carries the sizes that the merged spec asks for, also when the
+// The cluster carries the sizes that the server asks for, also when the
 // rendered volumes are larger, and the empty value when it asks for no
 // write-ahead log volume.
 func TestClusterCarriesTheRequestedSizes(t *testing.T) {
 	t.Parallel()
 
-	server, preset, release := goldenMinimalDatabaseServer()
-	merged := MergeSpec(server.Spec, preset, release)
-	merged.StorageSize = new(resource.MustParse("8Gi"))
+	server, values := goldenMinimalDatabaseServer().resolve(t)
+	values.StorageSize = resource.MustParse("8Gi")
 
 	comp, _, err := ClusterComponent(
-		server, merged, RequestedStorage{Data: new(resource.MustParse("1Gi"))}, nil, "", nil, "", 0,
+		server, values, RequestedStorage{Data: new(resource.MustParse("1Gi"))}, nil, "", "", 0,
 	)
 	require.NoError(t, err)
 	annotations := previewCluster(t, comp).Annotations
@@ -576,7 +607,7 @@ func TestClusterCarriesTheRequestedSizes(t *testing.T) {
 	assert.Empty(t, annotations[RequestedWALStorageSizeAnnotation])
 
 	requested := RequestedStorage{Data: new(resource.MustParse("1Gi")), WAL: new(resource.MustParse("512Mi"))}
-	comp, _, err = ClusterComponent(server, merged, requested, nil, "", nil, "", 0)
+	comp, _, err = ClusterComponent(server, values, requested, nil, "", "", 0)
 	require.NoError(t, err)
 	assert.Equal(t, "512Mi", previewCluster(t, comp).Annotations[RequestedWALStorageSizeAnnotation])
 }

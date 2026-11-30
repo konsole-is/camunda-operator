@@ -21,7 +21,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -30,8 +29,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 )
+
+// schemaTestClass is the class of the servers of the schema specs. No class
+// of that name exists, so no controller writes to these servers while a spec
+// updates them.
+const schemaTestClass = "schema-test"
 
 // validDatabaseServer returns the minimal example of the CRD doc with a
 // unique name. The caller chooses the namespace.
@@ -39,8 +42,9 @@ func validDatabaseServer() *v1.DatabaseServer {
 	return &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: "dbs-" + utilrand.String(8)},
 		Spec: v1.DatabaseServerSpec{
-			PresetRef:            "standard",
+			Class:                schemaTestClass,
 			ReleaseRef:           "camunda-8-9-4",
+			Storage:              v1.DatabaseServerStorage{Size: resource.MustParse("20Gi")},
 			DatabaseServerConfig: "my-database-server",
 		},
 	}
@@ -52,48 +56,33 @@ func realisticDatabaseServer() *v1.DatabaseServer {
 	return &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: "dbs-" + utilrand.String(8)},
 		Spec: v1.DatabaseServerSpec{
-			Version:   "17",
-			Instances: new(int32(2)),
-			Resources: &corev1.ResourceRequirements{
-				Requests: corev1.ResourceList{
-					corev1.ResourceCPU:    resource.MustParse("2"),
-					corev1.ResourceMemory: resource.MustParse("4Gi"),
+			Class:   schemaTestClass,
+			Version: "17",
+			Size: &v1.DatabaseServerSize{
+				Resources: &v1.DatabaseServerResources{
+					Requests: &v1.CPUAndMemory{
+						CPU:    new(resource.MustParse("2")),
+						Memory: new(resource.MustParse("4Gi")),
+					},
+					Limits: &v1.CPUAndMemory{Memory: new(resource.MustParse("4Gi"))},
 				},
-				Limits: corev1.ResourceList{
-					corev1.ResourceMemory: resource.MustParse("4Gi"),
-				},
+				InstanceClass: "db.t4g.medium",
 			},
-			StorageSize:      new(resource.MustParse("128Gi")),
-			StorageClassName: new("ssd"),
-			WALStorageSize:   new(resource.MustParse("16Gi")),
-			ServiceAccount: &v1.DatabaseServerServiceAccountSpec{
-				Annotations: map[string]string{
+			Instances: new(int32(2)),
+			Storage: v1.DatabaseServerStorage{
+				Size:       resource.MustParse("128Gi"),
+				ClassName:  new("ssd"),
+				Encryption: &v1.DatabaseServerEncryption{KeyRef: "arn:aws:kms:eu-west-1:123456789012:key/orders"},
+			},
+			PITR:          &v1.DatabaseServerPITR{RetentionDays: 30},
+			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "my-backup-config"},
+			Identity: &v1.DatabaseServerIdentity{
+				ServiceAccountName: "orders-pg",
+				ServiceAccountAnnotations: map[string]string{
 					"eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/my-archive-role",
 				},
 			},
-			Scheduling: &v1.SchedulingSpec{
-				Tolerations: []corev1.Toleration{{
-					Key:      "dedicated",
-					Operator: corev1.TolerationOpEqual,
-					Value:    "postgres",
-					Effect:   corev1.TaintEffectNoSchedule,
-				}},
-			},
-			PodLabels:      map[string]string{"team": "platform"},
-			PodAnnotations: map[string]string{"prometheus.io/scrape": "true"},
-			Monitoring: &v1.DatabaseServerMonitoringSpec{
-				PodMonitor: &v1.PodMonitorSpec{
-					Enabled:  true,
-					Labels:   map[string]string{"release": "prometheus"},
-					Interval: "30s",
-				},
-			},
 			DatabaseServerConfig: "my-database-server",
-			Archive: &v1.DatabaseServerArchiveSpec{
-				ObjectStorageRef:    "my-backup-config",
-				RetentionPeriodDays: 30,
-				BaseBackupSchedule:  "0 0 2 * * *",
-			},
 		},
 	}
 }
@@ -112,11 +101,10 @@ func createdDatabaseServer() *v1.DatabaseServer {
 	return obj
 }
 
-// resize applies mutate to the latest revision of obj and returns what
-// admission answered. The controller writes the status of the same object, so
-// a conflict is retried: without that the update fails on the stale revision
-// rather than on the rule under test.
-func resize(obj *v1.DatabaseServer, mutate func(*v1.DatabaseServer)) error {
+// update applies mutate to the latest revision of obj and returns what
+// admission answered. A conflict is retried, so that the update fails on the
+// rule under test and not on a stale revision.
+func update(obj *v1.DatabaseServer, mutate func(*v1.DatabaseServer)) error {
 	GinkgoHelper()
 
 	var err error
@@ -156,6 +144,18 @@ var _ = Describe("DatabaseServer schema", func() {
 			realisticDatabaseServer, func(*v1.DatabaseServer) {}, "",
 		),
 		Entry(
+			"rejects a server with no class",
+			validDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Class = ""
+			}, "spec.class",
+		),
+		Entry(
+			"rejects a class that is not a DNS-1123 subdomain",
+			validDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Class = notAResourceName
+			}, "spec.class",
+		),
+		Entry(
 			"rejects a missing databaseServerConfig",
 			validDatabaseServer, func(o *v1.DatabaseServer) {
 				o.Spec.DatabaseServerConfig = ""
@@ -186,135 +186,96 @@ var _ = Describe("DatabaseServer schema", func() {
 			}, "instances",
 		),
 		Entry(
-			"rejects a retention period of zero days",
+			"rejects a size with no form",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.RetentionPeriodDays = 0
-			}, "retentionPeriodDays",
+				o.Spec.Size = &v1.DatabaseServerSize{}
+			}, "size needs resources, instanceClass, or both",
+		),
+		Entry(
+			"accepts a size with only an instance class",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
+			}, "",
+		),
+		Entry(
+			"rejects a CPU limit that is less than its request",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size.Resources.Limits.CPU = new(resource.MustParse("1"))
+			}, "size.resources.limits.cpu must not be less than size.resources.requests.cpu",
+		),
+		Entry(
+			"rejects a memory limit that is less than its request",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size.Resources.Limits.Memory = new(resource.MustParse("2Gi"))
+			}, "size.resources.limits.memory must not be less than size.resources.requests.memory",
+		),
+		Entry(
+			"rejects a negative CPU request",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size.Resources.Requests.CPU = new(resource.MustParse("-1"))
+			}, "size.resources amounts must not be negative",
+		),
+		Entry(
+			"rejects a negative memory limit",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size.Resources.Limits.Memory = new(resource.MustParse("-1Gi"))
+			}, "size.resources amounts must not be negative",
+		),
+		Entry(
+			"accepts a request of zero",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size.Resources.Requests.CPU = new(resource.MustParse("0"))
+			}, "",
+		),
+		Entry(
+			"accepts a limit equal to its request",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Size.Resources.Limits.CPU = new(resource.MustParse("2000m"))
+			}, "",
+		),
+		Entry(
+			"rejects a retention of zero days",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.PITR.RetentionDays = 0
+			}, "retentionDays",
 		),
 		// The operator counts the reachable window in nanoseconds, which holds
 		// 106751 days. A longer period overflows that count and puts the
 		// oldest reachable point in the future, so every rollback request
 		// reads as unreachable.
 		Entry(
-			"accepts a retention period of a hundred years",
+			"accepts a retention of a hundred years",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.RetentionPeriodDays = 36500
+				o.Spec.PITR.RetentionDays = 36500
 			}, "",
 		),
 		Entry(
-			"rejects a retention period above a hundred years",
+			"rejects a retention above a hundred years",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.RetentionPeriodDays = 36501
-			}, "retentionPeriodDays",
+				o.Spec.PITR.RetentionDays = 36501
+			}, "retentionDays",
 		),
 		Entry(
-			"rejects an archive without an objectStorageRef",
+			"rejects backup storage without an objectStorageRef",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.ObjectStorageRef = ""
+				o.Spec.BackupStorage.ObjectStorageRef = ""
 			}, "objectStorageRef",
 		),
 		Entry(
-			"accepts the documented default baseBackupSchedule",
+			"rejects an encryption without a keyRef",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = components.DefaultBaseBackupSchedule
-			}, "",
+				o.Spec.Storage.Encryption.KeyRef = ""
+			}, "keyRef",
 		),
 		Entry(
-			"accepts a step in baseBackupSchedule",
+			"rejects a service account name that is not a DNS-1123 subdomain",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 */15 * * * *"
-			}, "",
+				o.Spec.Identity.ServiceAccountName = notAResourceName
+			}, "serviceAccountName",
 		),
-		Entry(
-			"accepts a named weekday in baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 3 * * SUN"
-			}, "",
-		),
-		// CloudNativePG reads the first field as seconds, so the five-field
-		// cron of a Kubernetes CronJob runs at a different time from the one
-		// its author meant.
-		Entry(
-			"rejects a five-field baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 2 * * *"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"rejects a word in baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 2 * * daily"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"rejects a seven-field baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 2 * * * 2026"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"accepts a descriptor as baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "@daily"
-			}, "",
-		),
-		Entry(
-			"accepts a baseBackupSchedule that a manifest indented",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "  0 0 2 * * *  "
-			}, "",
-		),
-		// Each field is bounded to what CloudNativePG takes there, so a value
-		// that reads plausibly but names no hour, no weekday, or no second is
-		// refused rather than left to stop the base backups.
-		Entry(
-			"rejects an hour of 24 in baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 24 * * *"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"rejects a weekday of 7 in baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 2 * * 7"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"rejects a month name in the seconds field of baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "JAN 0 0 * * *"
-			}, "baseBackupSchedule",
-		),
-		// A number long enough to overflow the parser of CloudNativePG stops
-		// the base backups, which is what the bounds on the field exist to
-		// prevent. The numbers a schedule is written with are far shorter.
-		Entry(
-			"rejects an @every interval of twenty-four digits in baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "@every 999999999999999999999999h"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"rejects a step of twenty digits in baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 2 * * */99999999999999999999"
-			}, "baseBackupSchedule",
-		),
-		Entry(
-			"accepts a fractional @every interval as baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "@every 1.5h"
-			}, "",
-		),
-		Entry(
-			"accepts a step in the weekday field of baseBackupSchedule",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Archive.BaseBackupSchedule = "0 0 2 * * */2"
-			}, "",
-		),
-		// The name of the CR names the CloudNativePG cluster, and
-		// CloudNativePG takes a DNS-1035 label of at most 50 characters. The
-		// "-r99" of a rollback leaves 46 for the name itself.
+		// A class names its resources after the server, and CloudNativePG
+		// takes a DNS-1035 label of at most 50 characters. The "-r99" of a
+		// rollback leaves 46 for the name itself.
 		Entry(
 			"rejects a dot in the name",
 			validDatabaseServer, func(o *v1.DatabaseServer) {
@@ -339,12 +300,6 @@ var _ = Describe("DatabaseServer schema", func() {
 				o.Name = strings.Repeat("a", 46)
 			}, "",
 		),
-		Entry(
-			"rejects a scrape interval that is not a Prometheus duration",
-			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Monitoring.PodMonitor.Interval = "every 30 seconds"
-			}, "interval",
-		),
 	)
 
 	// The name rule runs on create only. A name never changes on update, so an
@@ -352,14 +307,34 @@ var _ = Describe("DatabaseServer schema", func() {
 	It("checks the name on create and leaves an update alone", func() {
 		obj := createdDatabaseServer()
 
-		Expect(resize(obj, func(o *v1.DatabaseServer) {
+		Expect(update(obj, func(o *v1.DatabaseServer) {
 			o.Labels = map[string]string{"team": "platform"}
 		})).To(Succeed())
 	})
 
-	// storageSize serializes as int-or-string, so the no-shrink rule must
-	// handle the integer form that a raw manifest can submit.
-	It("accepts integer-form storageSize and still rejects shrink", func() {
+	It("rejects a change of the class", func() {
+		obj := createdDatabaseServer()
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Class = "other"
+		})).To(MatchError(ContainSubstring("class is immutable")))
+	})
+
+	It("rejects a smaller storage size and accepts growth", func() {
+		obj := createdDatabaseServer()
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Size = resource.MustParse("64Gi")
+		})).To(MatchError(ContainSubstring("storage.size cannot decrease")))
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Size = resource.MustParse("256Gi")
+		})).To(Succeed())
+	})
+
+	// storage.size serializes as int-or-string, so the rule must handle the
+	// integer form that a raw manifest can submit.
+	It("accepts an integer-form storage size and still rejects a smaller one", func() {
 		obj := &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion": "core.camunda.io/v1",
 			"kind":       "DatabaseServer",
@@ -368,9 +343,9 @@ var _ = Describe("DatabaseServer schema", func() {
 				"namespace": schemaTestNamespace,
 			},
 			"spec": map[string]any{
+				"class":                schemaTestClass,
 				"version":              "17",
-				"instances":            int64(1),
-				"storageSize":          int64(1073741824),
+				"storage":              map[string]any{"size": int64(1073741824)},
 				"databaseServerConfig": "my-database-server",
 			},
 		}}
@@ -378,39 +353,72 @@ var _ = Describe("DatabaseServer schema", func() {
 		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
 
-		Expect(unstructured.SetNestedField(obj.Object, int64(2147483648), "spec", "storageSize")).To(Succeed())
+		Expect(unstructured.SetNestedField(obj.Object, int64(2147483648), "spec", "storage", "size")).To(Succeed())
 		Expect(k8sClient.Update(ctx, obj)).To(Succeed(), "integer-form growth")
 
-		Expect(unstructured.SetNestedField(obj.Object, "3Gi", "spec", "storageSize")).To(Succeed())
+		Expect(unstructured.SetNestedField(obj.Object, "3Gi", "spec", "storage", "size")).To(Succeed())
 		Expect(k8sClient.Update(ctx, obj)).To(Succeed(), "integer-to-string growth")
 
-		Expect(unstructured.SetNestedField(obj.Object, int64(536870912), "spec", "storageSize")).To(Succeed())
-		Expect(k8sClient.Update(ctx, obj)).To(MatchError(ContainSubstring("storageSize")), "integer-form shrink")
+		Expect(unstructured.SetNestedField(obj.Object, int64(536870912), "spec", "storage", "size")).To(Succeed())
+		Expect(k8sClient.Update(ctx, obj)).
+			To(MatchError(ContainSubstring("storage.size cannot decrease")), "integer-form shrink")
 	})
 
-	It("rejects shrinking storageSize on update and accepts growth", func() {
+	It("rejects a change of the storage class once set", func() {
 		obj := createdDatabaseServer()
 
-		Expect(resize(obj, func(o *v1.DatabaseServer) {
-			o.Spec.StorageSize = new(resource.MustParse("64Gi"))
-		})).To(MatchError(ContainSubstring("storageSize")))
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.ClassName = new("hdd")
+		})).To(MatchError(ContainSubstring("storage.className cannot change once set")))
 
-		Expect(resize(obj, func(o *v1.DatabaseServer) {
-			o.Spec.StorageSize = new(resource.MustParse("256Gi"))
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.ClassName = nil
+		})).To(MatchError(ContainSubstring("storage.className cannot change once set")))
+	})
+
+	It("accepts a storage class on a server that had none", func() {
+		obj := validDatabaseServer()
+		obj.Namespace = schemaTestNamespace
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.ClassName = new("ssd")
 		})).To(Succeed())
 	})
 
-	// The write-ahead log volume cannot shrink either, and it is a separate
-	// claim from the data volume, so it carries its own rule.
-	It("rejects shrinking walStorageSize on update", func() {
+	It("rejects a change of the encryption once set", func() {
 		obj := createdDatabaseServer()
 
-		Expect(resize(obj, func(o *v1.DatabaseServer) {
-			o.Spec.WALStorageSize = new(resource.MustParse("8Gi"))
-		})).To(MatchError(ContainSubstring("walStorageSize")))
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Encryption = &v1.DatabaseServerEncryption{KeyRef: "another-key"}
+		})).To(MatchError(ContainSubstring("storage.encryption cannot change once set")))
 
-		Expect(resize(obj, func(o *v1.DatabaseServer) {
-			o.Spec.WALStorageSize = new(resource.MustParse("32Gi"))
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Storage.Encryption = nil
+		})).To(MatchError(ContainSubstring("storage.encryption cannot change once set")))
+	})
+
+	It("rejects a change of the service account name once set", func() {
+		obj := createdDatabaseServer()
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Identity.ServiceAccountName = "another-account"
+		})).To(MatchError(ContainSubstring("identity.serviceAccountName cannot change once set")))
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Identity = nil
+		})).To(MatchError(ContainSubstring("identity.serviceAccountName cannot change once set")))
+	})
+
+	It("accepts a service account name on a server that had none", func() {
+		obj := validDatabaseServer()
+		obj.Namespace = schemaTestNamespace
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		Expect(update(obj, func(o *v1.DatabaseServer) {
+			o.Spec.Identity = &v1.DatabaseServerIdentity{ServiceAccountName: "orders-pg"}
 		})).To(Succeed())
 	})
 })

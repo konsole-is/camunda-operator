@@ -1,17 +1,15 @@
 {
   "schemaVersion": 1,
-  "name": "A plane database server preset that the Environment does not list is refused",
+  "name": "A plane database server class that the Environment does not list is refused",
   "input": {
     "environment": {
       "metadata": {
         "name": "dev"
       },
       "spec": {
-        "presets": {
-          "databaseServer": [
-            "small"
-          ]
-        }
+        "databaseServerClasses": [
+          "cloudnative-pg"
+        ]
       }
     },
     "kind": "CamundaManagementClusterClaim",
@@ -25,7 +23,7 @@
       },
       "parameters": {
         "management-database-server": {
-          "preset": {
+          "class": {
             "claimEditable": true
           }
         }
@@ -36,7 +34,7 @@
         "section": "management-database",
         "registration": "management-database-server",
         "parameters": {
-          "preset": "large"
+          "class": "aws-rds"
         }
       }
     ]
@@ -44,7 +42,7 @@
   "result": {
     "refusal": {
       "reason": "NotAllowed",
-      "message": "DatabaseServerPreset \"large\" is not in spec.presets.databaseServer of Environment \"dev\""
+      "message": "DatabaseServerClass \"aws-rds\" is not in spec.databaseServerClasses of Environment \"dev\""
     }
   }
 }

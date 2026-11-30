@@ -180,13 +180,13 @@ func planeEnvironment() *fleetv1alpha1.Environment {
 	}
 }
 
-// fixDatabasePreset sets the preset of management-database-server in
-// environment to preset, and its database server preset list to listed.
-func fixDatabasePreset(environment *fleetv1alpha1.Environment, preset string, listed ...string) {
-	environment.Spec.Presets.DatabaseServer = listed
+// fixDatabaseClass sets the class of management-database-server in
+// environment to class, and its list of database server classes to listed.
+func fixDatabaseClass(environment *fleetv1alpha1.Environment, class string, listed ...string) {
+	environment.Spec.DatabaseServerClasses = listed
 	environment.Spec.Parameters = map[string]fleetv1alpha1.ParameterPolicies{
 		pluginstartup.RegistrationManagementDatabaseServer: {
-			"preset": {Value: &apiextensionsv1.JSON{Raw: []byte(`"` + preset + `"`)}},
+			"class": {Value: &apiextensionsv1.JSON{Raw: []byte(`"` + class + `"`)}},
 		},
 	}
 }

@@ -40,14 +40,14 @@ const recoveredClusterName = "my-cluster-db-r1"
 const archiveServerUID = "3f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e"
 
 // archiveServer is the server that the archive cases render for.
-func archiveServer() *v1.DatabaseServer {
-	return &v1.DatabaseServer{
+func archiveServer() *Server {
+	return &Server{DatabaseServer: &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "my-cluster-db",
 			Namespace: "my-cluster-ns",
 			UID:       archiveServerUID,
 		},
-	}
+	}}
 }
 
 func TestDestinationPath(t *testing.T) {
@@ -320,10 +320,8 @@ func TestArchiveOutageOf(t *testing.T) {
 func TestRetentionPolicyMatchesTheDeclaredWindow(t *testing.T) {
 	t.Parallel()
 
-	assert.Empty(t, retentionPolicy(v1.DatabaseServerSpec{}))
-	assert.Equal(t, "30d", retentionPolicy(v1.DatabaseServerSpec{
-		Archive: &v1.DatabaseServerArchiveSpec{RetentionPeriodDays: 30},
-	}))
+	assert.Empty(t, retentionPolicy(Resolved{}))
+	assert.Equal(t, "30d", retentionPolicy(Resolved{Archive: &Archive{RetentionPeriodDays: 30}}))
 }
 
 // A recovered cluster must archive under its own serverName, or it overwrites
@@ -332,7 +330,7 @@ func TestArchivePluginNamesTheClusterAsTheArchiveServer(t *testing.T) {
 	t.Parallel()
 
 	server := archiveServer()
-	server.Status.Cluster = recoveredClusterName
+	server.Cluster = recoveredClusterName
 
 	plugin := archivePlugin(server)
 
@@ -351,12 +349,13 @@ func TestATakenObjectStoreTakesTheArchiveOffTheCluster(t *testing.T) {
 	t.Parallel()
 
 	server := archiveServer()
-	merged := v1.DatabaseServerSpec{
-		Version:     "17",
-		StorageSize: new(resource.MustParse("1Gi")),
-		Archive: &v1.DatabaseServerArchiveSpec{
-			ObjectStorageRef: "backups", RetentionPeriodDays: 30,
-		},
+	values := Resolved{
+		Version:            "17",
+		ImageRepository:    DefaultImageRepository,
+		Instances:          1,
+		StorageSize:        resource.MustParse("1Gi"),
+		ServiceAccountName: "my-cluster-db-postgres",
+		Archive:            &Archive{ObjectStorageRef: "backups", RetentionPeriodDays: 30},
 	}
 	archive := &ArchiveStorage{Config: &v1.ObjectStorageConfig{
 		Spec: v1.ObjectStorageConfigSpec{
@@ -368,13 +367,13 @@ func TestATakenObjectStoreTakesTheArchiveOffTheCluster(t *testing.T) {
 		Kind: "DatabaseServer", Name: "other",
 	})
 
-	free, _, err := ClusterComponent(server, merged, RequestedStorage{}, archive, "", nil, "", 0)
+	free, _, err := ClusterComponent(server, values, RequestedStorage{}, archive, "", "", 0)
 	require.NoError(t, err)
 	plugins := previewCluster(t, free).Spec.Plugins
 	require.Len(t, plugins, 1)
 	assert.Equal(t, ObjectStoreName(server), plugins[0].Parameters["barmanObjectName"])
 
-	held, _, err := ClusterComponent(server, merged, RequestedStorage{}, archive, taken, nil, "", 0)
+	held, _, err := ClusterComponent(server, values, RequestedStorage{}, archive, taken, "", 0)
 	require.NoError(t, err)
 	assert.Empty(t, previewCluster(t, held).Spec.Plugins)
 
@@ -387,11 +386,11 @@ func TestATakenObjectStoreTakesTheArchiveOffTheCluster(t *testing.T) {
 	// bucket, and the archive that the server wrote before is in it.
 	assert.Equal(
 		t, []string{"*v1.Secret", "*barmanobjectstore.ObjectStore", "*v1.ScheduledBackup"},
-		previewKinds(t, server, merged, archive, ""),
+		previewKinds(t, server, values, archive, ""),
 	)
 	assert.Equal(
 		t, []string{"*v1.Secret", "*barmanobjectstore.ObjectStore"},
-		previewKinds(t, server, merged, archive, taken),
+		previewKinds(t, server, values, archive, taken),
 	)
 }
 
@@ -400,14 +399,14 @@ func TestATakenObjectStoreTakesTheArchiveOffTheCluster(t *testing.T) {
 // TypeMeta, so the Go type is what names the object here.
 func previewKinds(
 	t *testing.T,
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	archive *ArchiveStorage,
 	archiveTaken string,
 ) []string {
 	t.Helper()
 
-	comp, _, err := ArchiveComponent(server, merged, archive, nil, nil, "", archiveTaken)
+	comp, _, err := ArchiveComponent(server, values, archive, nil, nil, "", archiveTaken)
 	require.NoError(t, err)
 
 	objects, err := comp.Preview()
@@ -474,14 +473,14 @@ func TestArchiveIdentity(t *testing.T) {
 			},
 		}
 	}
-	held := &v1.RecoveryArchiveIdentity{
+	held := &RecoveryArchiveIdentity{
 		Annotations: map[string]string{v1.IRSARoleARNAnnotation: "arn:aws:iam::123456789012:role/held"},
 	}
 
 	tests := []struct {
 		name    string
 		archive *ArchiveStorage
-		want    *v1.RecoveryArchiveIdentity
+		want    *RecoveryArchiveIdentity
 	}{
 		{name: "no bucket", archive: nil, want: nil},
 		{
@@ -502,7 +501,7 @@ func TestArchiveIdentity(t *testing.T) {
 				Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
 				WorkloadIdentity: &v1.S3WorkloadIdentity{RoleARN: role},
 			})},
-			want: &v1.RecoveryArchiveIdentity{
+			want: &RecoveryArchiveIdentity{
 				Annotations: map[string]string{v1.IRSARoleARNAnnotation: role},
 			},
 		},

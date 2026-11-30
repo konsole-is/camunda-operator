@@ -69,6 +69,21 @@ spec:
                   as a hex color such as #2E7D32. It changes nothing for a claim.
                 pattern: ^#[0-9a-fA-F]{6}$
                 type: string
+              databaseServerClasses:
+                description: |-
+                  DatabaseServerClasses are the names of the DatabaseServerClasses that
+                  the built-in PostgreSQL of a claim can use: the parameter class of the
+                  registrations database-server and management-database-server. The
+                  claim controller checks a new claim, and a class change of an existing
+                  claim, against the current list. A list that is empty or not set
+                  allows no class. A class that an existing claim already uses stays
+                  allowed when the list drops it.
+                items:
+                  minLength: 1
+                  type: string
+                maxItems: 64
+                type: array
+                x-kubernetes-list-type: set
               deletionPolicy:
                 default: Delete
                 description: |-
@@ -229,16 +244,6 @@ spec:
                     description: |-
                       CamundaCluster are the names of the CamundaClusterPresets that a
                       cluster claim can use.
-                    items:
-                      minLength: 1
-                      type: string
-                    type: array
-                    x-kubernetes-list-type: set
-                  databaseServer:
-                    description: |-
-                      DatabaseServer are the names of the DatabaseServerPresets that the
-                      built-in PostgreSQL of a claim can use: the parameter preset of the
-                      registrations database-server and management-database-server.
                     items:
                       minLength: 1
                       type: string

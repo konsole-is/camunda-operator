@@ -20,6 +20,7 @@ limitations under the License.
 package managementdatabases
 
 import (
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -33,14 +34,20 @@ type Values struct {
 	Plane string
 	// Server is the name of the DatabaseServer and of its DatabaseServerConfig.
 	Server string
-	// Preset is the name of a DatabaseServerPreset.
-	Preset string
+	// Class is the name of the DatabaseServerClass of the server.
+	Class string
 	// Version is the PostgreSQL major version of the server.
 	Version string
-	// StorageClassName is the StorageClass of the server volumes. Empty
-	// keeps the StorageClass of the preset, or the default StorageClass
-	// when the preset sets none.
-	StorageClassName string
+	// Size is the size of each instance of the server.
+	Size *v1.DatabaseServerSize
+	// Instances is the number of instances. Nil leaves the choice to the
+	// class.
+	Instances *int32
+	// StorageSize is the volume size of each instance.
+	StorageSize resource.Quantity
+	// StorageClassName is the StorageClass of the server volumes. Nil leaves
+	// the choice to the class.
+	StorageClassName *string
 	// Databases are the listed components, without duplicates, in the order
 	// of planedatabases.All.
 	Databases []planedatabases.Component
@@ -53,13 +60,13 @@ func Server(v Values) *v1.DatabaseServer {
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: v.Server, Namespace: v.Namespace, Labels: v.Labels},
 		Spec: v1.DatabaseServerSpec{
-			PresetRef:            v.Preset,
+			Class:                v.Class,
 			Version:              v.Version,
+			Size:                 v.Size,
+			Instances:            v.Instances,
+			Storage:              v1.DatabaseServerStorage{Size: v.StorageSize, ClassName: v.StorageClassName},
 			DatabaseServerConfig: v.Server,
 		},
-	}
-	if v.StorageClassName != "" {
-		server.Spec.StorageClassName = &v.StorageClassName
 	}
 
 	return server

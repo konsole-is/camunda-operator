@@ -20,9 +20,11 @@ package managementdatabase
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -47,6 +49,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 	if err != nil {
 		return adapter.Served{}, err
 	}
+	liveKept := keepLive(&v, live)
 
 	refs := managementContracts(v)
 	outputs, _, err := adapter.OutputsComponent(refs, request.Namespace)
@@ -85,6 +88,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 					Kind: adapter.KindDatabase, Name: ref.Name, OnOrphan: pluginsv1alpha1.OnOrphanKept,
 				})
 			}
+			rep.Summary = append(rep.Summary, liveKept...)
 			rep.Summary = append(rep.Summary, kept...)
 			return rep
 		},
@@ -143,35 +147,99 @@ func managementValuesWithParameters(request *pluginsv1alpha1.PluginRequest) (mdb
 		return mdb.Values{}, err
 	}
 
+	values := p.merged(p.Overrides)
 	v := managementValues(request)
-	v.Preset, v.Version, v.Databases = p.Preset, p.Version, p.Databases
+	v.Class, v.Version, v.Databases = p.Class, p.Version, p.Databases
+	v.Size, v.Instances, v.StorageSize = values.Size, values.Instances, *values.StorageSize
 	return v, nil
+}
+
+// keepLive sets on v each value of the live server that the API server does
+// not let change: the class, the storage class once set, and a storage size
+// that is larger. It returns a summary item for each value that it kept over
+// the one that the request asks for.
+func keepLive(v *mdb.Values, live adapter.LiveObjects) []pluginsv1alpha1.SummaryItem {
+	current, ok := adapter.LiveAs[*v1.DatabaseServer](live, adapter.KindDatabaseServer, v.Server)
+	if !ok {
+		return nil
+	}
+
+	var warnings []pluginsv1alpha1.SummaryItem
+
+	var kept *pluginsv1alpha1.SummaryItem
+	v.Class, kept = adapter.KeepLiveClass(v.Class, current.Spec.Class)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	v.StorageClassName, kept = adapter.KeepLiveStorageClass(v.StorageClassName, current.Spec.Storage.ClassName)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	size, kept := adapter.KeepLiveStorageSize(&v.StorageSize, &current.Spec.Storage.Size, nil)
+	v.StorageSize = *size
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	return warnings
 }
 
 // managementValues returns the values of request that do not depend on its
 // parameters.
 func managementValues(request *pluginsv1alpha1.PluginRequest) mdb.Values {
 	plane := request.Spec.ClaimRef.Name
-	return mdb.Values{
-		Namespace:        request.Namespace,
-		Plane:            plane,
-		Server:           plane + pluginstartup.BackingSuffixManagementDatabaseServer,
-		StorageClassName: request.Spec.Inputs[pluginstartup.OutputStorageClassName],
-		Labels:           adapter.BackingLabels(request),
+	v := mdb.Values{
+		Namespace: request.Namespace,
+		Plane:     plane,
+		Server:    plane + pluginstartup.BackingSuffixManagementDatabaseServer,
+		Labels:    adapter.BackingLabels(request),
 	}
+	if class := request.Spec.Inputs[pluginstartup.OutputStorageClassName]; class != "" {
+		v.StorageClassName = &class
+	}
+
+	return v
 }
 
 // managementParameters are the parameters of a management-database-server
 // request.
 type managementParameters struct {
-	Preset    string
+	Class     string
 	Version   string
 	Databases []planedatabases.Component
+	sizeValues
+	Overrides sizeValues
+}
+
+// sizeValues are the values that the registration sets and that a claim
+// replaces through overrides.
+type sizeValues struct {
+	Size        *v1.DatabaseServerSize
+	Instances   *int32
+	StorageSize *resource.Quantity
+}
+
+// merged returns v with each value of overrides that is set over it.
+func (v sizeValues) merged(overrides sizeValues) sizeValues {
+	if overrides.Size != nil {
+		v.Size = overrides.Size
+	}
+	if overrides.Instances != nil {
+		v.Instances = overrides.Instances
+	}
+	if overrides.StorageSize != nil {
+		v.StorageSize = overrides.StorageSize
+	}
+
+	return v
 }
 
 // decodeManagementParameters decodes parameters with no unknown field. A
 // value that does not decode returns a *conditions.PreCheckFailure with
-// reason InvalidParameters, whose message names the field. An absent version
+// reason InvalidParameters, whose message names the field, and so does a
+// request with no storage size. An absent version
 // is pluginstartup.ManagementDatabaseServerVersion. The databases have no
 // duplicates and follow the order of planedatabases.All.
 func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementParameters, error) {
@@ -182,12 +250,31 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 
 	var p managementParameters
 	var listed []planedatabases.Component
+	var overrides map[string]json.RawMessage
 	if err := adapter.DecodeFields(top, "spec.parameters.", map[string]any{
-		"preset":    &p.Preset,
-		"version":   &p.Version,
-		"databases": &listed,
+		"class":       &p.Class,
+		"version":     &p.Version,
+		"databases":   &listed,
+		"size":        &p.Size,
+		"instances":   &p.Instances,
+		"storageSize": &p.StorageSize,
+		"overrides":   &overrides,
 	}); err != nil {
 		return managementParameters{}, err
+	}
+
+	if err := adapter.DecodeFields(overrides, "spec.parameters.overrides.", map[string]any{
+		"size":        &p.Overrides.Size,
+		"instances":   &p.Overrides.Instances,
+		"storageSize": &p.Overrides.StorageSize,
+	}); err != nil {
+		return managementParameters{}, err
+	}
+
+	if p.merged(p.Overrides).StorageSize == nil {
+		return managementParameters{}, adapter.InvalidParameter(
+			"spec.parameters.storageSize", errors.New("a storage size is required"),
+		)
 	}
 
 	if p.Version == "" {

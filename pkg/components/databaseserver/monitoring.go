@@ -44,12 +44,12 @@ const podMonitorSuffix = "-metrics"
 // removed, and MonitoringReady names that owner. A disabled gate also keeps a
 // PodMonitor of that name that the server does not own.
 func MonitoringComponent(
-	server *v1.DatabaseServer,
-	merged v1.DatabaseServerSpec,
+	server *Server,
+	values Resolved,
 	podMonitorSupported bool,
 	clusterTaken string,
 ) (*component.Component, error) {
-	monitor, err := podmonitor.NewBuilder(podMonitor(server, merged)).Build()
+	monitor, err := podmonitor.NewBuilder(podMonitor(server, values)).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -60,27 +60,27 @@ func MonitoringComponent(
 	return component.NewComponentBuilder().
 		WithName("monitoring").
 		WithConditionType(v1.ConditionMonitoringReady).
-		WithFeatureGate(feature.NewBooleanGate(MonitoringEnabled(merged) && clusterTaken == "")).
+		WithFeatureGate(feature.NewBooleanGate(MonitoringEnabled(values) && clusterTaken == "")).
 		IncludeWhen(
 			podMonitorSupported,
 			func() component.Resource { return monitor },
 			component.BlockOnForeignController(),
 			component.DeleteOnlyIfOwned(),
 		).
-		Suspend(merged.Suspend).
+		Suspend(values.Suspend).
 		Build()
 }
 
 // podMonitor renders the PodMonitor over the instance pods. CloudNativePG
 // labels every pod of a cluster with the cluster name and serves the metrics on
 // a named port, so the selector needs nothing this operator applies itself.
-func podMonitor(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *monitoringv1.PodMonitor {
+func podMonitor(server *Server, values Resolved) *monitoringv1.PodMonitor {
 	var userLabels, annotations map[string]string
 	var interval monitoringv1.Duration
-	if merged.Monitoring != nil && merged.Monitoring.PodMonitor != nil {
-		userLabels = merged.Monitoring.PodMonitor.Labels
-		annotations = merged.Monitoring.PodMonitor.Annotations
-		interval = monitoringv1.Duration(merged.Monitoring.PodMonitor.Interval)
+	if values.PodMonitor != nil {
+		userLabels = values.PodMonitor.Labels
+		annotations = values.PodMonitor.Annotations
+		interval = monitoringv1.Duration(values.PodMonitor.Interval)
 	}
 
 	return &monitoringv1.PodMonitor{
@@ -104,13 +104,11 @@ func podMonitor(server *v1.DatabaseServer, merged v1.DatabaseServerSpec) *monito
 
 // PodMonitorName returns the name of the PodMonitor that scrapes the instance
 // pods of the server.
-func PodMonitorName(server *v1.DatabaseServer) string {
+func PodMonitorName(server *Server) string {
 	return server.Name + podMonitorSuffix
 }
 
 // MonitoringEnabled reports whether the spec asks for Prometheus scraping.
-func MonitoringEnabled(merged v1.DatabaseServerSpec) bool {
-	return merged.Monitoring != nil &&
-		merged.Monitoring.PodMonitor != nil &&
-		merged.Monitoring.PodMonitor.Enabled
+func MonitoringEnabled(values Resolved) bool {
+	return values.PodMonitor != nil && values.PodMonitor.Enabled
 }

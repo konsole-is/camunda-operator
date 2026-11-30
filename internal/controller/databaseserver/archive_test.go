@@ -39,8 +39,8 @@ var archiveOpenedAt = metav1.NewTime(time.Date(2026, 8, 25, 10, 0, 0, 0, time.UT
 
 // archiveRecord is one record of the current cluster at locationA. The cases
 // vary where the server archives to now, never where a record was written.
-func archiveRecord(to *metav1.Time) v1.ArchiveRecord {
-	return v1.ArchiveRecord{
+func archiveRecord(to *metav1.Time) components.ArchiveRecord {
+	return components.ArchiveRecord{
 		ServerName: "camunda", ObjectStorageRef: "bucket", Location: locationA,
 		From: archiveOpenedAt, To: to,
 	}
@@ -48,8 +48,8 @@ func archiveRecord(to *metav1.Time) v1.ArchiveRecord {
 
 // legacyArchiveRecord is a record from before the location was recorded. It
 // carries the bucket contract that named it and nothing else.
-func legacyArchiveRecord(ref string, to *metav1.Time) v1.ArchiveRecord {
-	return v1.ArchiveRecord{
+func legacyArchiveRecord(ref string, to *metav1.Time) components.ArchiveRecord {
+	return components.ArchiveRecord{
 		ServerName: "camunda", ObjectStorageRef: ref, From: archiveOpenedAt, To: to,
 	}
 }
@@ -57,15 +57,13 @@ func legacyArchiveRecord(ref string, to *metav1.Time) v1.ArchiveRecord {
 // archivingServerWith returns a server whose archive status holds history and
 // boundary.
 func archivingServerWith(
-	history []v1.ArchiveRecord,
-	boundary *v1.ArchiveBoundary,
-) *v1.DatabaseServer {
-	return &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "ns"},
-		Status: v1.DatabaseServerStatus{
-			Cluster: "camunda",
-			Archive: &v1.DatabaseServerArchiveStatus{History: history, Boundary: boundary},
-		},
+	history []components.ArchiveRecord,
+	boundary *components.ArchiveBoundary,
+) *components.Server {
+	return &components.Server{
+		DatabaseServer: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "ns"}},
+		Cluster:        "camunda",
+		Archive:        &components.ArchiveState{History: history, Boundary: boundary},
 	}
 }
 
@@ -80,8 +78,8 @@ func TestArchiveMoved(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		history  []v1.ArchiveRecord
-		boundary *v1.ArchiveBoundary
+		history  []components.ArchiveRecord
+		boundary *components.ArchiveBoundary
 		ref      string
 		location string
 		want     bool
@@ -93,70 +91,70 @@ func TestArchiveMoved(t *testing.T) {
 		},
 		{
 			name:     "the archive of the location the spec names is open",
-			history:  []v1.ArchiveRecord{archiveRecord(nil)},
+			history:  []components.ArchiveRecord{archiveRecord(nil)},
 			ref:      "bucket",
 			location: locationA,
 		},
 		{
 			name:     "the spec moved the archive, and the record is still open",
-			history:  []v1.ArchiveRecord{archiveRecord(nil)},
+			history:  []components.ArchiveRecord{archiveRecord(nil)},
 			ref:      "bucket",
 			location: locationB,
 			want:     true,
 		},
 		{
 			name:     "the archive was re-enabled elsewhere, with every record closed",
-			history:  []v1.ArchiveRecord{archiveRecord(&closedAt)},
+			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
 			ref:      "bucket",
 			location: locationB,
 			want:     true,
 		},
 		{
 			name:     "the recorded move still names the location the spec does",
-			history:  []v1.ArchiveRecord{archiveRecord(&closedAt)},
-			boundary: &v1.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
+			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
+			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
 			ref:      "bucket",
 			location: locationB,
 		},
 		{
 			name:     "the archive moved again before a record opened",
-			history:  []v1.ArchiveRecord{archiveRecord(&closedAt)},
-			boundary: &v1.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
+			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
+			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
 			ref:      "bucket",
 			location: locationC,
 			want:     true,
 		},
 		{
 			name:     "the archive moved back before a record opened",
-			history:  []v1.ArchiveRecord{archiveRecord(&closedAt)},
-			boundary: &v1.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
+			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
+			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB, ObjectStorageRef: "bucket"},
 			ref:      "bucket",
 			location: locationA,
 			want:     true,
 		},
 		{
 			name:    "the bucket does not resolve",
-			history: []v1.ArchiveRecord{archiveRecord(nil)},
+			history: []components.ArchiveRecord{archiveRecord(nil)},
 			ref:     "bucket",
 		},
 		// The location says nothing about these two, so the contract that
 		// named the record is all there is to place it by.
 		{
 			name:     "a record from before the location was recorded, under its own contract",
-			history:  []v1.ArchiveRecord{legacyArchiveRecord("bucket", nil)},
+			history:  []components.ArchiveRecord{legacyArchiveRecord("bucket", nil)},
 			ref:      "bucket",
 			location: locationB,
 		},
 		{
 			name:     "a record from before the location was recorded, under another contract",
-			history:  []v1.ArchiveRecord{legacyArchiveRecord("bucket-before", &closedAt)},
+			history:  []components.ArchiveRecord{legacyArchiveRecord("bucket-before", &closedAt)},
 			ref:      "bucket",
 			location: locationB,
 			want:     true,
 		},
 		{
 			name:     "a record with neither a location nor a contract",
-			history:  []v1.ArchiveRecord{legacyArchiveRecord("", &closedAt)},
+			history:  []components.ArchiveRecord{legacyArchiveRecord("", &closedAt)},
 			ref:      "bucket",
 			location: locationB,
 		},
@@ -186,8 +184,8 @@ func TestArchiveBoundary(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		history  []v1.ArchiveRecord
-		boundary *v1.ArchiveBoundary
+		history  []components.ArchiveRecord
+		boundary *components.ArchiveBoundary
 		noSpec   bool
 		want     *metav1.Time
 	}{
@@ -196,28 +194,28 @@ func TestArchiveBoundary(t *testing.T) {
 		},
 		{
 			name:    "the archive the server writes is open",
-			history: []v1.ArchiveRecord{archiveRecord(nil)},
+			history: []components.ArchiveRecord{archiveRecord(nil)},
 		},
 		{
 			name:    "an archive closed before, and none open",
-			history: []v1.ArchiveRecord{archiveRecord(&closedAt)},
+			history: []components.ArchiveRecord{archiveRecord(&closedAt)},
 			want:    &closedAt,
 		},
 		{
 			name:     "a move recorded before, later than every close",
-			history:  []v1.ArchiveRecord{archiveRecord(&closedAt)},
-			boundary: &v1.ArchiveBoundary{At: movedAt, Location: locationB},
+			history:  []components.ArchiveRecord{archiveRecord(&closedAt)},
+			boundary: &components.ArchiveBoundary{At: movedAt, Location: locationB},
 			want:     &movedAt,
 		},
 		{
 			name:     "a close later than the recorded move",
-			history:  []v1.ArchiveRecord{archiveRecord(&movedAt)},
-			boundary: &v1.ArchiveBoundary{At: closedAt, Location: locationB},
+			history:  []components.ArchiveRecord{archiveRecord(&movedAt)},
+			boundary: &components.ArchiveBoundary{At: closedAt, Location: locationB},
 			want:     &movedAt,
 		},
 		{
 			name:    "the server asks for no archive",
-			history: []v1.ArchiveRecord{archiveRecord(&closedAt)},
+			history: []components.ArchiveRecord{archiveRecord(&closedAt)},
 			noSpec:  true,
 			want:    &closedAt,
 		},
@@ -228,14 +226,14 @@ func TestArchiveBoundary(t *testing.T) {
 			t.Parallel()
 
 			server := archivingServerWith(tt.history, tt.boundary)
-			merged := v1.DatabaseServerSpec{}
+			values := components.Resolved{}
 			if !tt.noSpec {
-				merged.Archive = &v1.DatabaseServerArchiveSpec{
+				values.Archive = &components.Archive{
 					ObjectStorageRef: "bucket", RetentionPeriodDays: 30,
 				}
 			}
 
-			got := archiveBoundary(server, merged)
+			got := archiveBoundary(server, values)
 
 			if tt.want == nil {
 				assert.Nil(t, got)
@@ -263,22 +261,22 @@ func TestReconcileArchiveHistoryRecordsAMoveAtTheGivenInstant(t *testing.T) {
 
 	appliedAt := metav1.NewTime(archiveOpenedAt.Add(2 * time.Hour))
 	started := metav1.NewTime(archiveOpenedAt.Add(time.Hour))
-	merged := v1.DatabaseServerSpec{
-		Archive: &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
+	values := components.Resolved{
+		Archive: &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
 	}
 
-	server := archivingServerWith([]v1.ArchiveRecord{archiveRecord(nil)}, nil)
+	server := archivingServerWith([]components.ArchiveRecord{archiveRecord(nil)}, nil)
 
 	// A base backup that completed before the ObjectStore moved. The move wins
 	// over it: the component is never consulted, which a nil one shows.
-	reconcileArchiveHistory(server, merged, nil, &started, locationB, true, true, appliedAt)
+	reconcileArchiveHistory(server, values, nil, &started, locationB, true, true, appliedAt)
 
-	history := server.Status.Archive.History
+	history := server.Archive.History
 	require.Len(t, history, 1, "a move opens no record")
 	require.NotNil(t, history[0].To)
 	assert.True(t, history[0].To.Equal(&appliedAt), history[0].To)
 
-	boundary := server.Status.Archive.Boundary
+	boundary := server.Archive.Boundary
 	require.NotNil(t, boundary)
 	assert.True(t, boundary.At.Equal(&appliedAt), boundary.At)
 	assert.Equal(t, locationB, boundary.Location)
@@ -293,18 +291,18 @@ func TestReconcileArchiveHistoryHoldsAMoveTheApplyDidNotReach(t *testing.T) {
 
 	now := metav1.NewTime(archiveOpenedAt.Add(2 * time.Hour))
 	started := metav1.NewTime(archiveOpenedAt.Add(time.Hour))
-	merged := v1.DatabaseServerSpec{
-		Archive: &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
+	values := components.Resolved{
+		Archive: &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
 	}
 
-	server := archivingServerWith([]v1.ArchiveRecord{archiveRecord(nil)}, nil)
+	server := archivingServerWith([]components.ArchiveRecord{archiveRecord(nil)}, nil)
 
-	reconcileArchiveHistory(server, merged, nil, &started, locationB, true, false, now)
+	reconcileArchiveHistory(server, values, nil, &started, locationB, true, false, now)
 
-	history := server.Status.Archive.History
+	history := server.Archive.History
 	require.Len(t, history, 1)
 	assert.Nil(t, history[0].To, "the archive is where it was, so its record is still open")
-	assert.Nil(t, server.Status.Archive.Boundary)
+	assert.Nil(t, server.Archive.Boundary)
 }
 
 // ArchiveReady reports the uploads of the archive the server writes now. A
@@ -315,10 +313,10 @@ func TestReconcileArchiveHistoryHoldsAMoveTheApplyDidNotReach(t *testing.T) {
 func TestReportedAndPendingArchiveOutage(t *testing.T) {
 	t.Parallel()
 
-	archiving := v1.DatabaseServerSpec{
-		Archive: &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
+	archiving := components.Resolved{
+		Archive: &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
 	}
-	suspended := v1.DatabaseServerSpec{Archive: archiving.Archive, Suspend: true}
+	suspended := components.Resolved{Archive: archiving.Archive, Suspend: true}
 	stoppedAt := metav1.NewTime(archiveOpenedAt.Time)
 	confirmed := &components.ArchiveOutage{
 		Reason: "ContinuousArchivingFailing", Since: stoppedAt, Confirmed: true,
@@ -328,7 +326,7 @@ func TestReportedAndPendingArchiveOutage(t *testing.T) {
 	assert.Same(t, confirmed, reportedArchiveOutage(confirmed, archiving))
 	assert.Nil(t, reportedArchiveOutage(held, archiving))
 	assert.Nil(t, reportedArchiveOutage(confirmed, suspended))
-	assert.Nil(t, reportedArchiveOutage(confirmed, v1.DatabaseServerSpec{}))
+	assert.Nil(t, reportedArchiveOutage(confirmed, components.Resolved{}))
 	assert.Nil(t, reportedArchiveOutage(nil, archiving))
 
 	minuteIn := stoppedAt.Add(time.Minute)
@@ -344,7 +342,7 @@ func TestReportedAndPendingArchiveOutage(t *testing.T) {
 
 	assert.Zero(t, pendingArchiveOutageWait(confirmed, archiving, minuteIn))
 	assert.Zero(t, pendingArchiveOutageWait(held, suspended, minuteIn))
-	assert.Zero(t, pendingArchiveOutageWait(held, v1.DatabaseServerSpec{}, minuteIn))
+	assert.Zero(t, pendingArchiveOutageWait(held, components.Resolved{}, minuteIn))
 	assert.Zero(t, pendingArchiveOutageWait(nil, archiving, minuteIn))
 }
 
@@ -361,32 +359,32 @@ func TestMarkArchiveOutageClearsTheMarkOffClosedRecords(t *testing.T) {
 
 	closed := archiveRecord(&closedAt)
 	closed.UnverifiedFrom = &stoppedAt
-	server := archivingServerWith([]v1.ArchiveRecord{closed}, nil)
+	server := archivingServerWith([]components.ArchiveRecord{closed}, nil)
 
 	// The drop of spec.archive closes the record and reports on no outage.
 	markArchiveOutage(server, nil)
-	assert.Nil(t, server.Status.Archive.History[0].UnverifiedFrom)
+	assert.Nil(t, server.Archive.History[0].UnverifiedFrom)
 
 	// A record that closes while the uploads are still failing loses it too.
 	// The outage belongs to the archive the server writes now, and there is
 	// none.
 	closed = archiveRecord(&closedAt)
 	closed.UnverifiedFrom = &stoppedAt
-	server = archivingServerWith([]v1.ArchiveRecord{closed}, nil)
+	server = archivingServerWith([]components.ArchiveRecord{closed}, nil)
 
 	markArchiveOutage(server, outage)
-	assert.Nil(t, server.Status.Archive.History[0].UnverifiedFrom)
+	assert.Nil(t, server.Archive.History[0].UnverifiedFrom)
 
 	// The open record still takes it, and the closed one beside it does not.
 	server = archivingServerWith(
-		[]v1.ArchiveRecord{archiveRecord(&closedAt), archiveRecord(nil)}, nil,
+		[]components.ArchiveRecord{archiveRecord(&closedAt), archiveRecord(nil)}, nil,
 	)
-	server.Status.Archive.History[0].UnverifiedFrom = &stoppedAt
+	server.Archive.History[0].UnverifiedFrom = &stoppedAt
 
 	markArchiveOutage(server, outage)
-	assert.Nil(t, server.Status.Archive.History[0].UnverifiedFrom)
-	require.NotNil(t, server.Status.Archive.History[1].UnverifiedFrom)
-	assert.True(t, server.Status.Archive.History[1].UnverifiedFrom.Equal(&stoppedAt))
+	assert.Nil(t, server.Archive.History[0].UnverifiedFrom)
+	require.NotNil(t, server.Archive.History[1].UnverifiedFrom)
+	assert.True(t, server.Archive.History[1].UnverifiedFrom.Equal(&stoppedAt))
 }
 
 // The floor is the point the highest retention period ever in force pruned
@@ -403,41 +401,41 @@ func TestAdvanceArchiveFloor(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		spec   *v1.DatabaseServerArchiveSpec
-		status *v1.DatabaseServerArchiveStatus
+		spec   *components.Archive
+		status *components.ArchiveState
 		now    metav1.Time
 		want   *metav1.Time
 	}{
 		{
 			name: "records the floor of an archive that carries none",
-			spec: &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
+			spec: &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
 			now:  archiveOpenedAt,
 			want: floorAt(-7 * day),
 		},
 		{
 			name:   "moves the floor with the clock",
-			spec:   &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
-			status: &v1.DatabaseServerArchiveStatus{ReachableFrom: floorAt(-7 * day)},
+			spec:   &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
+			status: &components.ArchiveState{ReachableFrom: floorAt(-7 * day)},
 			now:    metav1.NewTime(archiveOpenedAt.Add(day)),
 			want:   floorAt(-6 * day),
 		},
 		{
 			name:   "keeps the floor when the retention period is raised",
-			spec:   &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
-			status: &v1.DatabaseServerArchiveStatus{ReachableFrom: floorAt(-7 * day)},
+			spec:   &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 30},
+			status: &components.ArchiveState{ReachableFrom: floorAt(-7 * day)},
 			now:    archiveOpenedAt,
 			want:   floorAt(-7 * day),
 		},
 		{
 			name:   "moves the floor up when the retention period is lowered",
-			spec:   &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
-			status: &v1.DatabaseServerArchiveStatus{ReachableFrom: floorAt(-30 * day)},
+			spec:   &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
+			status: &components.ArchiveState{ReachableFrom: floorAt(-30 * day)},
 			now:    archiveOpenedAt,
 			want:   floorAt(-7 * day),
 		},
 		{
 			name:   "leaves the floor of a server that archives nothing",
-			status: &v1.DatabaseServerArchiveStatus{ReachableFrom: floorAt(-7 * day)},
+			status: &components.ArchiveState{ReachableFrom: floorAt(-7 * day)},
 			now:    metav1.NewTime(archiveOpenedAt.Add(30 * day)),
 			want:   floorAt(-7 * day),
 		},
@@ -447,21 +445,21 @@ func TestAdvanceArchiveFloor(t *testing.T) {
 		},
 		{
 			name: "records the floor in whole minutes",
-			spec: &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
+			spec: &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
 			now:  metav1.NewTime(archiveOpenedAt.Add(59 * time.Second)),
 			want: floorAt(-7 * day),
 		},
 		{
 			name:   "keeps the floor through the rest of its minute",
-			spec:   &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
-			status: &v1.DatabaseServerArchiveStatus{ReachableFrom: floorAt(-7 * day)},
+			spec:   &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
+			status: &components.ArchiveState{ReachableFrom: floorAt(-7 * day)},
 			now:    metav1.NewTime(archiveOpenedAt.Add(30 * time.Second)),
 			want:   floorAt(-7 * day),
 		},
 		{
 			name:   "moves the floor once the next minute starts",
-			spec:   &v1.DatabaseServerArchiveSpec{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
-			status: &v1.DatabaseServerArchiveStatus{ReachableFrom: floorAt(-7 * day)},
+			spec:   &components.Archive{ObjectStorageRef: "bucket", RetentionPeriodDays: 7},
+			status: &components.ArchiveState{ReachableFrom: floorAt(-7 * day)},
 			now:    metav1.NewTime(archiveOpenedAt.Add(time.Minute)),
 			want:   floorAt(-7*day + time.Minute),
 		},
@@ -471,28 +469,28 @@ func TestAdvanceArchiveFloor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := &v1.DatabaseServer{Status: v1.DatabaseServerStatus{Archive: tt.status}}
+			server := &components.Server{DatabaseServer: &v1.DatabaseServer{}, Archive: tt.status}
 
-			advanceArchiveFloor(server, v1.DatabaseServerSpec{Archive: tt.spec}, tt.now)
+			advanceArchiveFloor(server, components.Resolved{Archive: tt.spec}, tt.now)
 
 			if tt.want == nil {
-				assert.Nil(t, server.Status.Archive)
+				assert.Nil(t, server.Archive)
 
 				return
 			}
 
-			require.NotNil(t, server.Status.Archive)
-			require.NotNil(t, server.Status.Archive.ReachableFrom)
+			require.NotNil(t, server.Archive)
+			require.NotNil(t, server.Archive.ReachableFrom)
 			assert.True(
-				t, server.Status.Archive.ReachableFrom.Equal(tt.want),
-				server.Status.Archive.ReachableFrom,
+				t, server.Archive.ReachableFrom.Equal(tt.want),
+				server.Archive.ReachableFrom,
 			)
 		})
 	}
 }
 
 func TestHeldArchive(t *testing.T) {
-	recorded := &v1.RecoveryArchiveRef{
+	recorded := &components.RecoveryArchiveRef{
 		ServerName:          "camunda",
 		ObjectStorageRef:    "backups",
 		Location:            locationA,
@@ -502,19 +500,19 @@ func TestHeldArchive(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		recorded *v1.RecoveryArchiveRef
-		spec     *v1.DatabaseServerArchiveSpec
-		want     v1.DatabaseServerArchiveSpec
+		recorded *components.RecoveryArchiveRef
+		spec     *components.Archive
+		want     components.Archive
 	}{
 		{
 			name:     "takes every setting from the record when the spec keeps an archive",
 			recorded: recorded,
-			spec: &v1.DatabaseServerArchiveSpec{
+			spec: &components.Archive{
 				ObjectStorageRef:    "other",
 				RetentionPeriodDays: 1,
 				BaseBackupSchedule:  "0 0 5 * * *",
 			},
-			want: v1.DatabaseServerArchiveSpec{
+			want: components.Archive{
 				ObjectStorageRef:    "backups",
 				RetentionPeriodDays: 30,
 				BaseBackupSchedule:  "0 0 2 * * *",
@@ -524,7 +522,7 @@ func TestHeldArchive(t *testing.T) {
 			name:     "takes every setting from the record when the spec removed the archive",
 			recorded: recorded,
 			spec:     nil,
-			want: v1.DatabaseServerArchiveSpec{
+			want: components.Archive{
 				ObjectStorageRef:    "backups",
 				RetentionPeriodDays: 30,
 				BaseBackupSchedule:  "0 0 2 * * *",
@@ -533,17 +531,17 @@ func TestHeldArchive(t *testing.T) {
 		// A record written before the settings were recorded carries neither.
 		{
 			name: "falls back to the spec for the settings an older record lacks",
-			recorded: &v1.RecoveryArchiveRef{
+			recorded: &components.RecoveryArchiveRef{
 				ServerName:       "camunda",
 				ObjectStorageRef: "backups",
 				Location:         locationA,
 			},
-			spec: &v1.DatabaseServerArchiveSpec{
+			spec: &components.Archive{
 				ObjectStorageRef:    "other",
 				RetentionPeriodDays: 7,
 				BaseBackupSchedule:  "0 0 5 * * *",
 			},
-			want: v1.DatabaseServerArchiveSpec{
+			want: components.Archive{
 				ObjectStorageRef:    "backups",
 				RetentionPeriodDays: 7,
 				BaseBackupSchedule:  "0 0 5 * * *",
@@ -551,13 +549,13 @@ func TestHeldArchive(t *testing.T) {
 		},
 		{
 			name: "renders no retention when neither the older record nor the spec holds one",
-			recorded: &v1.RecoveryArchiveRef{
+			recorded: &components.RecoveryArchiveRef{
 				ServerName:       "camunda",
 				ObjectStorageRef: "backups",
 				Location:         locationA,
 			},
 			spec: nil,
-			want: v1.DatabaseServerArchiveSpec{ObjectStorageRef: "backups"},
+			want: components.Archive{ObjectStorageRef: "backups"},
 		},
 	}
 
@@ -577,27 +575,23 @@ func TestHeldArchive(t *testing.T) {
 // refuses, and publish a retention that the contract refuses. The removal
 // applies instead, and the rollback is refused.
 func TestRecoveryHoldsSpecOnArchiveRemoval(t *testing.T) {
-	server := func(retentionDays int32) *v1.DatabaseServer {
-		return &v1.DatabaseServer{
-			Status: v1.DatabaseServerStatus{
-				Recovery: &v1.DatabaseServerRecoveryStatus{
-					Contract:    "camunda",
-					RequestedBy: "ns/pitr-1",
-					Archive: &v1.RecoveryArchiveRef{
-						ServerName:          "camunda",
-						ObjectStorageRef:    "backups",
-						RetentionPeriodDays: retentionDays,
-					},
-				},
+	server := func(retentionDays int32) *components.Server {
+		return &components.Server{DatabaseServer: &v1.DatabaseServer{}, Recovery: &components.Recovery{
+			Contract:    "camunda",
+			RequestedBy: "ns/pitr-1",
+			Archive: &components.RecoveryArchiveRef{
+				ServerName:          "camunda",
+				ObjectStorageRef:    "backups",
+				RetentionPeriodDays: retentionDays,
 			},
-		}
+		}}
 	}
-	merged := v1.DatabaseServerSpec{DatabaseServerConfig: "camunda"}
+	values := components.Resolved{DatabaseServerConfig: "camunda"}
 
-	hold := recoveryHoldsSpec(server(30), merged)
+	hold := recoveryHoldsSpec(server(30), values)
 	require.NotNil(t, hold)
 	assert.Equal(t, v1.ReasonInvalidReference, hold.Reason)
-	assert.Contains(t, hold.Message, "Put spec.archive back")
+	assert.Contains(t, hold.Message, "Put spec.pitr and spec.backupStorage back")
 
-	assert.Nil(t, recoveryHoldsSpec(server(0), merged))
+	assert.Nil(t, recoveryHoldsSpec(server(0), values))
 }

@@ -13,7 +13,6 @@ rules:
   - apiGroups: [core.camunda.io]
     resources:
       - camundaclusterpresets
-      - databaseserverpresets
       - camundareleases
       - camundaplatformconfigs
       - objectstorageconfigs

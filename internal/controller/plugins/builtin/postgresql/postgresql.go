@@ -19,18 +19,14 @@ package postgresql
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"slices"
-	"strings"
 
-	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
-	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
@@ -50,23 +46,44 @@ const postgresDatabaseName = "camunda"
 
 // Handler serves the built-in registration database-server. It applies
 // the DatabaseServer <claim>-pg and the Database <claim> on it, and publishes
-// the DatabaseConfig <claim> that the Database writes. An override
-// never lowers the live storage size.
+// the DatabaseConfig <claim> that the Database writes. It never changes a
+// value of the live server that cannot change, and never lowers the live
+// storage size.
 type Handler struct{}
 
 // postgresParameters are the parameters of a database-server request.
 type postgresParameters struct {
-	Preset     string
+	Class      string
 	ReleaseRef string
-	Overrides  postgresOverrides
+	postgresValues
+	Overrides postgresValues
 }
 
-type postgresOverrides struct {
-	Instances   *int32
-	Resources   *corev1.ResourceRequirements
-	StorageSize *resource.Quantity
-	Scheduling  *v1.SchedulingSpec
-	PodLabels   map[string]string
+// postgresValues are the values that the registration sets and that a claim
+// replaces through overrides.
+type postgresValues struct {
+	Size          *v1.DatabaseServerSize
+	Instances     *int32
+	StorageSize   *resource.Quantity
+	RetentionDays *int32
+}
+
+// merged returns v with each value of overrides that is set over it.
+func (v postgresValues) merged(overrides postgresValues) postgresValues {
+	if overrides.Size != nil {
+		v.Size = overrides.Size
+	}
+	if overrides.Instances != nil {
+		v.Instances = overrides.Instances
+	}
+	if overrides.StorageSize != nil {
+		v.StorageSize = overrides.StorageSize
+	}
+	if overrides.RetentionDays != nil {
+		v.RetentionDays = overrides.RetentionDays
+	}
+
+	return v
 }
 
 // Build implements adapter.Handler.
@@ -120,8 +137,9 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 }
 
 // decodePostgresParameters decodes parameters with no unknown field. A value
-// that does not decode returns a *conditions.PreCheckFailure with reason
-// InvalidParameters, whose message names the field.
+// that does not decode, and a request with no storage size, return a
+// *conditions.PreCheckFailure with reason InvalidParameters, whose message
+// names the field.
 func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParameters, error) {
 	var top map[string]json.RawMessage
 	if err := adapter.DecodeStrict(parameters, &top); err != nil {
@@ -131,34 +149,43 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 	var p postgresParameters
 	var overrides map[string]json.RawMessage
 	if err := adapter.DecodeFields(top, "spec.parameters.", map[string]any{
-		"preset":     &p.Preset,
-		"releaseRef": &p.ReleaseRef,
-		"overrides":  &overrides,
+		"class":         &p.Class,
+		"releaseRef":    &p.ReleaseRef,
+		"size":          &p.Size,
+		"instances":     &p.Instances,
+		"storageSize":   &p.StorageSize,
+		"retentionDays": &p.RetentionDays,
+		"overrides":     &overrides,
 	}); err != nil {
 		return postgresParameters{}, err
 	}
 
 	if err := adapter.DecodeFields(overrides, "spec.parameters.overrides.", map[string]any{
-		"instances":   &p.Overrides.Instances,
-		"resources":   &p.Overrides.Resources,
-		"storageSize": &p.Overrides.StorageSize,
-		"scheduling":  &p.Overrides.Scheduling,
-		"podLabels":   &p.Overrides.PodLabels,
+		"size":          &p.Overrides.Size,
+		"instances":     &p.Overrides.Instances,
+		"storageSize":   &p.Overrides.StorageSize,
+		"retentionDays": &p.Overrides.RetentionDays,
 	}); err != nil {
 		return postgresParameters{}, err
+	}
+
+	if p.merged(p.Overrides).StorageSize == nil {
+		return postgresParameters{}, adapter.InvalidParameter(
+			"spec.parameters.storageSize", errors.New("a storage size is required"),
+		)
 	}
 
 	return p, nil
 }
 
 // postgresServer returns the DatabaseServer to apply for request, and the
-// summary items that warn about an input or an override that it does not
-// apply.
+// summary items that warn about an input or a value that it does not apply.
 func postgresServer(
 	request *pluginsv1alpha1.PluginRequest,
 	p postgresParameters,
 	live adapter.LiveObjects,
 ) (*v1.DatabaseServer, []pluginsv1alpha1.SummaryItem, error) {
+	values := p.merged(p.Overrides)
 	name := postgresServerName(request)
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{
@@ -167,45 +194,36 @@ func postgresServer(
 			Labels:    adapter.BackingLabels(request),
 		},
 		Spec: v1.DatabaseServerSpec{
-			PresetRef:            p.Preset,
-			ReleaseRef:           p.ReleaseRef,
+			Class:      p.Class,
+			ReleaseRef: p.ReleaseRef,
+			Size:       values.Size,
+			Instances:  values.Instances,
+			Storage:    v1.DatabaseServerStorage{Size: *values.StorageSize},
+			Identity: &v1.DatabaseServerIdentity{
+				ServiceAccountName: name + pluginstartup.SuffixDatabaseServerAccount,
+			},
 			DatabaseServerConfig: name,
-			Instances:            p.Overrides.Instances,
-			Resources:            p.Overrides.Resources,
-			StorageSize:          p.Overrides.StorageSize,
-			Scheduling:           p.Overrides.Scheduling,
-			PodLabels:            p.Overrides.PodLabels,
 		},
 	}
 
 	if class := request.Spec.Inputs[pluginstartup.OutputStorageClassName]; class != "" {
-		server.Spec.StorageClassName = &class
+		server.Spec.Storage.ClassName = &class
 	}
 
 	annotations, err := adapter.DecodeAnnotations(request.Spec.Inputs)
 	if err != nil {
 		return nil, nil, err
 	}
-	if annotations != nil {
-		server.Spec.ServiceAccount = &v1.DatabaseServerServiceAccountSpec{Annotations: annotations}
-	}
+	server.Spec.Identity.ServiceAccountAnnotations = annotations
 
 	var warnings []pluginsv1alpha1.SummaryItem
 	if current, ok := adapter.LiveAs[*v1.DatabaseServer](live, adapter.KindDatabaseServer, name); ok {
-		var shrink *pluginsv1alpha1.SummaryItem
-		server.Spec.StorageSize, shrink = adapter.KeepLiveStorageSize(
-			server.Spec.StorageSize, current.Spec.StorageSize, dataVolumes(current.Status.Volumes),
-		)
-		if shrink != nil {
-			warnings = append(warnings, *shrink)
-		}
+		warnings = keepLive(server, current)
 	}
 
 	var skipped *pluginsv1alpha1.SummaryItem
-	server.Spec.Archive, skipped = postgresArchive(
-		request.Spec.Inputs[pluginstartup.OutputObjectStorageConfig],
-		p.Preset,
-		live,
+	server.Spec.PITR, server.Spec.BackupStorage, skipped = postgresPITR(
+		request.Spec.Inputs[pluginstartup.OutputObjectStorageConfig], values.RetentionDays,
 	)
 	if skipped != nil {
 		warnings = append(warnings, *skipped)
@@ -214,51 +232,65 @@ func postgresServer(
 	return server, warnings, nil
 }
 
-// dataVolumes returns volumes without the write-ahead log volumes, which
-// spec.walStorageSize sizes.
-func dataVolumes(volumes []v1.VolumeStatus) []v1.VolumeStatus {
-	return slices.DeleteFunc(slices.Clone(volumes), func(volume v1.VolumeStatus) bool {
-		return strings.HasSuffix(volume.Name, cnpgv1.WalArchiveVolumeSuffix)
-	})
+// keepLive sets on server each value of the live server current that the API
+// server does not let change: the class, the storage class once set, and a
+// storage size that is larger. It returns a summary item for each value that
+// it kept over the one that the request asks for.
+func keepLive(server, current *v1.DatabaseServer) []pluginsv1alpha1.SummaryItem {
+	var warnings []pluginsv1alpha1.SummaryItem
+
+	var kept *pluginsv1alpha1.SummaryItem
+	server.Spec.Class, kept = adapter.KeepLiveClass(server.Spec.Class, current.Spec.Class)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	server.Spec.Storage.ClassName, kept = adapter.KeepLiveStorageClass(
+		server.Spec.Storage.ClassName, current.Spec.Storage.ClassName,
+	)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	size, kept := adapter.KeepLiveStorageSize(&server.Spec.Storage.Size, &current.Spec.Storage.Size, nil)
+	server.Spec.Storage.Size = *size
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	return warnings
 }
 
 func postgresServerName(request *pluginsv1alpha1.PluginRequest) string {
 	return request.Spec.ClaimRef.Name + pluginstartup.BackingSuffixDatabaseServer
 }
 
-// postgresArchive returns the archive of the server for the bucket input,
-// with the retention and the schedule of the archive of the preset. The
-// archive replaces the archive of the preset whole, and its retention is
-// required. It returns nil without the input. It returns nil and the
-// summary item that says why when the preset is absent or has no archive.
-func postgresArchive(
-	bucket, preset string,
-	live adapter.LiveObjects,
-) (*v1.DatabaseServerArchiveSpec, *pluginsv1alpha1.SummaryItem) {
-	if bucket == "" {
-		return nil, nil
-	}
-
+// postgresPITR returns the point-in-time recovery and the backup storage of
+// the server for the bucket input and the retention. Both are nil without a
+// bucket or without a retention. With only one of the two it also returns
+// the summary item that says why it set nothing.
+func postgresPITR(
+	bucket string,
+	retentionDays *int32,
+) (*v1.DatabaseServerPITR, *v1.DatabaseServerBackupStorage, *pluginsv1alpha1.SummaryItem) {
 	skipped := &pluginsv1alpha1.SummaryItem{
 		Label:    "Backup storage",
 		Severity: pluginsv1alpha1.SeverityWarning,
 	}
-	current, ok := adapter.LiveAs[*v1.DatabaseServerPreset](live, adapter.KindDatabaseServerPreset, preset)
 	switch {
-	case !ok:
-		skipped.Value = bucket + " is not used: the " + adapter.KindDatabaseServerPreset + " " + preset + " does not exist"
-		return nil, skipped
-	case current.Spec.Server.Archive == nil:
-		skipped.Value = bucket + " is not used: the " + adapter.KindDatabaseServerPreset + " " + preset +
-			" sets no archive retention"
-		return nil, skipped
+	case bucket == "" && retentionDays == nil:
+		return nil, nil, nil
+	case bucket == "":
+		skipped.Value = "retentionDays is not used: no bucket was given in the backup storage section"
+		return nil, nil, skipped
+	case retentionDays == nil:
+		skipped.Value = bucket + " is not used: the registration sets no retentionDays"
+		return nil, nil, skipped
 	}
 
-	return &v1.DatabaseServerArchiveSpec{
-		ObjectStorageRef:    bucket,
-		RetentionPeriodDays: current.Spec.Server.Archive.RetentionPeriodDays,
-		BaseBackupSchedule:  current.Spec.Server.Archive.BaseBackupSchedule,
-	}, nil
+	return &v1.DatabaseServerPITR{RetentionDays: *retentionDays},
+		&v1.DatabaseServerBackupStorage{ObjectStorageRef: bucket},
+		nil
 }
 
 // postgresDatabase returns the Database of request. It publishes the
@@ -363,11 +395,9 @@ func (Handler) Contracts(request *pluginsv1alpha1.PluginRequest) []adapter.Contr
 	return []adapter.ContractRef{contract}
 }
 
-// Backing returns the DatabaseServer, the Database, and the
-// DatabaseServerPreset of the parameters, which gives the retention of the
-// archive.
+// Backing returns the DatabaseServer and the Database.
 func (Handler) Backing(request *pluginsv1alpha1.PluginRequest) []adapter.BackingRef {
-	refs := []adapter.BackingRef{
+	return []adapter.BackingRef{
 		{Kind: adapter.KindDatabaseServer, Object: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{
 			Name: postgresServerName(request), Namespace: request.Namespace,
 		}}},
@@ -375,16 +405,4 @@ func (Handler) Backing(request *pluginsv1alpha1.PluginRequest) []adapter.Backing
 			Name: request.Spec.ClaimRef.Name, Namespace: request.Namespace,
 		}}},
 	}
-
-	// A name that is not an object name fails the read with an error that is
-	// not NotFound, which would hold the build and the finalizer.
-	p, err := decodePostgresParameters(request.Spec.Parameters)
-	if err != nil || len(validation.IsDNS1123Subdomain(p.Preset)) > 0 {
-		return refs
-	}
-
-	return append(refs, adapter.BackingRef{
-		Kind:   adapter.KindDatabaseServerPreset,
-		Object: &v1.DatabaseServerPreset{ObjectMeta: metav1.ObjectMeta{Name: p.Preset}},
-	})
 }

@@ -19,6 +19,7 @@ package databaseserver
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/robfig/cron/v3"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -52,6 +53,48 @@ var baseBackupScheduleParser = cron.NewParser(
 	cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.DowOptional |
 		cron.Descriptor,
 )
+
+// AcceptClass returns the settings of a class of the CloudNativePG
+// controller when the controller can serve the class. The class controller
+// and the server controller both decide with it, so a class and its servers
+// never disagree. A class that the controller cannot serve returns a
+// *conditions.PreCheckFailure: the failures of ResolveSettings, or reason
+// v1.ReasonInvalidSizes when a size offer fails CheckSizeLimits. Any other
+// error is a failed read.
+func AcceptClass(
+	ctx context.Context,
+	r client.Reader,
+	class *v1.DatabaseServerClass,
+) (*providersv1.CloudNativePGSettingsSpec, error) {
+	settings, err := ResolveSettings(ctx, r, class)
+	if err != nil {
+		return nil, err
+	}
+
+	var problems []string
+	for _, offer := range class.Spec.Sizes {
+		if err := CheckSizeLimits(offer.Size); err != nil {
+			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
+		}
+	}
+	if len(problems) > 0 {
+		return nil, &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidSizes,
+			Message: strings.Join(problems, " "),
+		}
+	}
+
+	return settings, nil
+}
+
+// PointsTo reports whether class is a class of the CloudNativePG controller
+// whose parametersRef names the CloudNativePGSettings settings.
+func PointsTo(class *v1.DatabaseServerClass, settings string) bool {
+	ref := class.Spec.ParametersRef
+
+	return class.Spec.Controller == ControllerName && ref != nil &&
+		ref.Group == providersv1.GroupVersion.Group && ref.Kind == SettingsKind && ref.Name == settings
+}
 
 // ResolveSettings returns the settings that class points to. A class with no
 // parametersRef has none. A reference to another group or kind, a settings

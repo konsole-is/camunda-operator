@@ -1,0 +1,58 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package adapter
+
+import (
+	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+)
+
+// KeepLiveClass returns the class to apply for a DatabaseServer whose live
+// class is live, which cannot change. An empty live, or an asked class equal
+// to it, returns asked and no item. Otherwise it returns live and the summary
+// item that says why asked is not used.
+func KeepLiveClass(asked, live string) (string, *pluginsv1alpha1.SummaryItem) {
+	if live == "" || asked == live {
+		return asked, nil
+	}
+
+	return live, &pluginsv1alpha1.SummaryItem{
+		Label:    "Class",
+		Value:    "class " + asked + " is not used: the server keeps the class " + live + ", which cannot change",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
+}
+
+// KeepLiveStorageClass returns the storage class to apply for a server whose
+// live storage class is live, which cannot change once set. A nil live, or an
+// asked class equal to it, returns asked and no item. Otherwise it returns
+// live and the summary item that says why asked is not used.
+func KeepLiveStorageClass(asked, live *string) (*string, *pluginsv1alpha1.SummaryItem) {
+	if live == nil || (asked != nil && *asked == *live) {
+		return asked, nil
+	}
+
+	value := "the storage class is not removed"
+	if asked != nil {
+		value = "storage class " + *asked + " is not used"
+	}
+
+	return new(*live), &pluginsv1alpha1.SummaryItem{
+		Label:    "Storage class",
+		Value:    value + ": the server keeps the storage class " + *live + ", which cannot change once set",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
+}

@@ -24,9 +24,9 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
 
-// The parameter schemas of the built-in registrations, in OpenAPI v3.
-// resources and scheduling keep unknown fields, because the adapter applies
-// them to a kind whose own schema validates them.
+// The parameter schemas of the built-in registrations, in OpenAPI v3. The
+// resources and the scheduling of elasticsearch keep unknown fields, because
+// the adapter applies them to a kind whose own schema validates them.
 const (
 	elasticsearchParameters = `{
   "type": "object",
@@ -44,27 +44,6 @@ const (
         "storageSize": {"type": "string", "description": "The volume size of each node, for example 50Gi. An override never lowers the live storage size."},
         "scheduling": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "Where the nodes run, as spec.scheduling of an ElasticsearchCluster."},
         "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels to add to the Elasticsearch pods."}
-      }
-    }
-  }
-}`
-
-	databaseServerParameters = `{
-  "type": "object",
-  "required": ["preset", "releaseRef"],
-  "properties": {
-    "preset": {"type": "string", "minLength": 1, "title": "Preset", "description": "The name of the DatabaseServerPreset that the PostgreSQL server starts from."},
-    "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the PostgreSQL major version. The claim controller sets it to the release of the claim."},
-    "overrides": {
-      "type": "object",
-      "title": "Overrides",
-      "description": "The values that replace the values of the preset.",
-      "properties": {
-        "instances": {"type": "integer", "format": "int32", "minimum": 1, "description": "The number of PostgreSQL instances."},
-        "resources": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "The CPU and memory of each instance, as spec.resources of a DatabaseServer."},
-        "storageSize": {"type": "string", "description": "The volume size of each instance, for example 20Gi. The size only grows."},
-        "scheduling": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "Where the instances run, as spec.scheduling of a DatabaseServer."},
-        "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels to add to the PostgreSQL pods."}
       }
     }
   }
@@ -95,20 +74,82 @@ const (
 }`
 )
 
+// The properties that the parameter schemas of the database server
+// registrations share. They describe the fields of a DatabaseServer that the
+// built-in sets.
+const (
+	databaseServerClassProperty = `{"type": "string", "minLength": 1, "title": "Class", "description": "The name of the DatabaseServerClass of the PostgreSQL server. The class cannot change once the server exists."}`
+
+	databaseServerCPUAndMemory = `{"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}`
+
+	databaseServerSizeProperty = `{
+      "type": "object",
+      "title": "Size",
+      "description": "The size of each instance, as spec.size of a DatabaseServer. A class that runs pods reads resources, and a class that orders a managed database reads instanceClass.",
+      "properties": {
+        "resources": {"type": "object", "description": "The CPU and memory of each instance.", "properties": {"requests": ` + databaseServerCPUAndMemory + `, "limits": ` + databaseServerCPUAndMemory + `}},
+        "instanceClass": {"type": "string", "description": "The instance type of a managed database, for example db.t4g.medium."}
+      }
+    }`
+
+	databaseServerInstancesProperty = `{"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of PostgreSQL instances."}`
+
+	databaseServerStorageSizeProperty = `{"type": "string", "title": "Storage size", "description": "The volume size of each instance, for example 20Gi. The size only grows."}`
+
+	databaseServerRetentionProperty = `{"type": "integer", "format": "int32", "minimum": 1, "maximum": 36500, "title": "Retention", "description": "How many days into the past a point-in-time restore can reach. It applies only with a bucket from the backup storage section."}`
+)
+
 // The parameter schemas of the management database registrations. They
 // list the components of planedatabases.All.
 var (
+	databaseServerParameters = `{
+  "type": "object",
+  "required": ["class", "releaseRef", "storageSize"],
+  "properties": {
+    "class": ` + databaseServerClassProperty + `,
+    "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the PostgreSQL major version. The claim controller sets it to the release of the claim."},
+    "size": ` + databaseServerSizeProperty + `,
+    "instances": ` + databaseServerInstancesProperty + `,
+    "storageSize": ` + databaseServerStorageSizeProperty + `,
+    "retentionDays": ` + databaseServerRetentionProperty + `,
+    "overrides": {
+      "type": "object",
+      "title": "Overrides",
+      "description": "The values of the claim that replace the values of the registration.",
+      "properties": {
+        "size": ` + databaseServerSizeProperty + `,
+        "instances": ` + databaseServerInstancesProperty + `,
+        "storageSize": ` + databaseServerStorageSizeProperty + `,
+        "retentionDays": ` + databaseServerRetentionProperty + `
+      }
+    }
+  }
+}`
+
 	managementDatabaseServerParameters = `{
   "type": "object",
-  "required": ["preset"],
+  "required": ["class", "storageSize"],
   "properties": {
-    "preset": {"type": "string", "minLength": 1, "title": "Preset", "description": "The name of the DatabaseServerPreset that the PostgreSQL server starts from."},
+    "class": ` + databaseServerClassProperty + `,
     "version": {"type": "string", "title": "PostgreSQL version", "pattern": "^\\d+$", "default": "` + ManagementDatabaseServerVersion + `", "description": "The PostgreSQL major version of the server, for example 17."},
     "databases": {
       "type": "array",
       "title": "Databases",
       "description": "The components that get a database. The management plane claim sets it.",
       "items": {"type": "string", "enum": ` + managementDatabaseEnum() + `}
+    },
+    "size": ` + databaseServerSizeProperty + `,
+    "instances": ` + databaseServerInstancesProperty + `,
+    "storageSize": ` + databaseServerStorageSizeProperty + `,
+    "overrides": {
+      "type": "object",
+      "title": "Overrides",
+      "description": "The values of the claim that replace the values of the registration.",
+      "properties": {
+        "size": ` + databaseServerSizeProperty + `,
+        "instances": ` + databaseServerInstancesProperty + `,
+        "storageSize": ` + databaseServerStorageSizeProperty + `
+      }
     }
   }
 }`

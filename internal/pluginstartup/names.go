@@ -54,6 +54,11 @@ const (
 	BackingSuffixManagementDatabaseServer = "-db"
 )
 
+// SuffixDatabaseServerAccount is the suffix that the built-in database-server
+// adds to the name of its DatabaseServer to name the ServiceAccount of the
+// server, in spec.identity.serviceAccountName.
+const SuffixDatabaseServerAccount = "-postgres"
+
 // ManagementDatabaseServerVersion is the PostgreSQL major version of the
 // server of management-database-server when its parameters set none. Management
 // Identity supports PostgreSQL 14 to 17.

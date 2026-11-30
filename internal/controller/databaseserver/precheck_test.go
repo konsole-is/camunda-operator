@@ -23,6 +23,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
 )
 
 // The recovery answers on the contract, so a rollback that cut over keeps it
@@ -38,7 +39,7 @@ func TestContractWithdrawalReason(t *testing.T) {
 	tests := []struct {
 		name     string
 		cluster  string
-		recovery *v1.DatabaseServerRecoveryStatus
+		recovery *components.Recovery
 		expected string
 	}{
 		{
@@ -49,13 +50,13 @@ func TestContractWithdrawalReason(t *testing.T) {
 		{
 			name:     "a rollback that has not cut over",
 			cluster:  "camunda",
-			recovery: &v1.DatabaseServerRecoveryStatus{Cluster: "camunda-r1"},
+			recovery: &components.Recovery{Cluster: "camunda-r1"},
 			expected: taken,
 		},
 		{
 			name:    "a rollback that cut over",
 			cluster: "camunda-r1",
-			recovery: &v1.DatabaseServerRecoveryStatus{
+			recovery: &components.Recovery{
 				Cluster:         "camunda-r1",
 				PreviousCluster: "camunda",
 			},
@@ -64,7 +65,7 @@ func TestContractWithdrawalReason(t *testing.T) {
 		{
 			name:    "a rollback that is answered",
 			cluster: "camunda-r1",
-			recovery: &v1.DatabaseServerRecoveryStatus{
+			recovery: &components.Recovery{
 				Cluster:     "camunda-r1",
 				CompletedAt: &completed,
 			},
@@ -76,9 +77,12 @@ func TestContractWithdrawalReason(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := &v1.DatabaseServer{
-				ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"},
-				Status:     v1.DatabaseServerStatus{Cluster: tt.cluster, Recovery: tt.recovery},
+			server := &components.Server{
+				DatabaseServer: &v1.DatabaseServer{
+					ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"},
+				},
+				Cluster:  tt.cluster,
+				Recovery: tt.recovery,
 			}
 
 			assert.Equal(t, tt.expected, contractWithdrawalReason(server, derivedCluster{taken: taken}))

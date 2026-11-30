@@ -34,14 +34,14 @@ import (
 )
 
 // eventReasonStorageShrinkIgnored is the Warning event that the controller
-// records when a merged volume size is below the size that is already there
+// records when a values volume size is below the size that is already there
 // and the applied cluster does not carry that request yet, except while the
 // server is held for suspension. It keeps the size that is there, because
 // PostgreSQL volumes cannot be reduced in place.
 const eventReasonStorageShrinkIgnored = "StorageShrinkIgnored"
 
 // eventReasonWALStorageKept is the Warning event that the controller records
-// when a merged spec asks for no write-ahead log volume under a server that
+// when values asks for no write-ahead log volume under a server that
 // has one, on the same terms as eventReasonStorageShrinkIgnored. It keeps the
 // volume, because CloudNativePG refuses a cluster that gives one up.
 const eventReasonWALStorageKept = "WALStorageKept"
@@ -98,7 +98,7 @@ func (v serverVolumes) requestApplied(key string, size *resource.Quantity) bool 
 // else's database.
 func (r *DatabaseServerReconciler) volumeClaims(
 	ctx context.Context,
-	server *v1.DatabaseServer,
+	server *components.Server,
 ) (serverVolumes, error) {
 	key := types.NamespacedName{Namespace: server.Namespace, Name: components.ClusterName(server)}
 
@@ -176,28 +176,25 @@ func parsedSize(size string) *resource.Quantity {
 	return &quantity
 }
 
-// keepAppliedStorageSize raises each merged volume size back to the size that
-// is already there, and keeps a write-ahead log volume that the merged spec no
-// longer asks for.
+// keepAppliedStorageSize raises each volume size of the values back to the
+// size that is already there, and keeps a write-ahead log volume that the
+// values no longer ask for.
 //
-// It guards against the edits that admission cannot see: a preset baseline
-// lowered or cleared under a server, or an inline size set below a size that a
-// preset provided before. The CEL transition rules of storageSize and
-// walStorageSize bind the spec of the DatabaseServer, and none of those edits
-// touches it.
-// CloudNativePG refuses a cluster whose storage is smaller than the one it
-// applied, so a size that reaches it stops the server from converging.
+// It guards against the changes that admission cannot see: a volume that grew
+// outside the spec, and a walStorageSize that the settings of the class lower
+// or clear. CloudNativePG refuses a cluster whose storage is smaller than the
+// one it applied, so a size that reaches it stops the server from converging.
 //
-// It sets resolved.requested to the sizes that the merged spec asked for. It
+// It sets resolved.requested to the sizes that the values asked for. It
 // records a Warning event only for a request that the applied cluster does not
 // carry yet.
 func (r *DatabaseServerReconciler) keepAppliedStorageSize(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	resolved *resolvedSpec,
 	volumes serverVolumes,
 ) {
-	merged := &resolved.merged
-	requested := components.RequestedStorage{Data: merged.StorageSize, WAL: merged.WALStorageSize}
+	values := &resolved.values
+	requested := components.RequestedStorage{Data: new(values.StorageSize.DeepCopy()), WAL: values.WALStorageSize}
 	resolved.requested = requested
 
 	// A held server applies no cluster to carry the request, so the event
@@ -206,11 +203,11 @@ func (r *DatabaseServerReconciler) keepAppliedStorageSize(
 		return resolved.holdForSuspension || volumes.requestApplied(key, size)
 	}
 
-	merged.StorageSize = r.keepAppliedSize(
-		server, "storageSize", requested.Data, largestVolume(volumes.data, volumes.appliedData),
+	values.StorageSize = *r.keepAppliedSize(
+		server, "storage.size", requested.Data, largestVolume(volumes.data, volumes.appliedData),
 		reported(components.RequestedStorageSizeAnnotation, requested.Data),
 	)
-	merged.WALStorageSize = r.keepAppliedWALSize(
+	values.WALStorageSize = r.keepAppliedWALSize(
 		server, requested.WAL, largestVolume(volumes.wal, volumes.appliedWAL),
 		reported(components.RequestedWALStorageSizeAnnotation, requested.WAL),
 	)
@@ -220,7 +217,7 @@ func (r *DatabaseServerReconciler) keepAppliedStorageSize(
 // requested, or existing when requested is below it. It records the Warning
 // event when it keeps existing, unless reported is true.
 func (r *DatabaseServerReconciler) keepAppliedSize(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	field string,
 	requested, existing *resource.Quantity,
 	reported bool,
@@ -233,7 +230,7 @@ func (r *DatabaseServerReconciler) keepAppliedSize(
 	}
 
 	r.EventRecorder.Eventf(
-		server,
+		server.DatabaseServer,
 		nil,
 		corev1.EventTypeWarning,
 		eventReasonStorageShrinkIgnored,
@@ -251,31 +248,32 @@ func (r *DatabaseServerReconciler) keepAppliedSize(
 
 // keepAppliedWALSize returns the size to render for the write-ahead log volume
 // of the server: the clamp of keepAppliedSize, and the size that is there when
-// the merged spec asks for no such volume at all. reported applies to both
+// the values ask for no such volume at all. reported applies to both
 // events as it does in keepAppliedSize.
 //
 // CloudNativePG refuses a cluster that gives up the write-ahead log volume it
 // applied, with "walStorage cannot be disabled once configured". It accepts
 // one that adds it, so the field itself stays free to set.
 func (r *DatabaseServerReconciler) keepAppliedWALSize(
-	server *v1.DatabaseServer,
+	server *components.Server,
 	requested, existing *resource.Quantity,
 	reported bool,
 ) *resource.Quantity {
 	if requested != nil || existing == nil {
-		return r.keepAppliedSize(server, "walStorageSize", requested, existing, reported)
+		return r.keepAppliedSize(server, "walStorageSize of the settings", requested, existing, reported)
 	}
 	if reported {
 		return existing
 	}
 
 	r.EventRecorder.Eventf(
-		server,
+		server.DatabaseServer,
 		nil,
 		corev1.EventTypeWarning,
 		eventReasonWALStorageKept,
 		eventActionResize,
-		"walStorageSize is no longer set, and the write-ahead log volume of %s is already there. "+
+		"The settings of the class no longer set walStorageSize, and the write-ahead log volume of %s "+
+			"is already there. "+
 			"Keeping it, because CloudNativePG does not take a write-ahead log volume away from "+
 			"a server that has one",
 		existing,

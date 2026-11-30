@@ -31,7 +31,6 @@
         "version": "8.9.28"
       },
       "postgres": {
-        "repository": "ghcr.io/cloudnative-pg/postgresql",
         "version": "17"
       },
       "web-modeler-restapi": {
