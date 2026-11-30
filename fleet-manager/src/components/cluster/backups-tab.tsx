@@ -142,11 +142,13 @@ function DatabaseTerms({ database }: { database: DatabaseView }) {
       </Term>
       {archive && (
         <>
-          <Term label="Archive">
-            <Tone tone={archive.state.tone} title={archive.state.message}>
-              {archive.state.label}
-            </Tone>
-          </Term>
+          {archive.state && (
+            <Term label="Archive">
+              <Tone tone={archive.state.tone} title={archive.state.message}>
+                {archive.state.label}
+              </Tone>
+            </Term>
+          )}
           {archive.bucket && (
             <Term label="Archive bucket">{bucketText(archive.bucket)}</Term>
           )}

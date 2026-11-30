@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   offerOf,
+  overrideOf,
   sizeFacts,
-  sizeFieldOf,
+  sizeOf,
+  sizePartOf,
   withOffer,
-  withSizeField,
+  withOverride,
+  withSizePart,
 } from "./size";
 
 const small = {
@@ -16,16 +19,32 @@ const large = {
   name: "large",
   size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
 };
+const managed = { name: "managed", size: { instanceClass: "db.t4g.medium" } };
+const environment = {
+  resources: { requests: { cpu: "2", memory: "4Gi" } },
+  instanceClass: "db.t4g.large",
+};
 
-describe("withSizeField", () => {
-  it("sets each field at its place in the overrides", () => {
-    let overrides = withSizeField(undefined, "cpuRequest", "1");
-    overrides = withSizeField(overrides, "memoryRequest", "2Gi");
-    overrides = withSizeField(overrides, "memoryLimit", "4Gi");
-    overrides = withSizeField(overrides, "storageSize", "20Gi");
-    overrides = withSizeField(overrides, "instances", 2);
-    overrides = withSizeField(overrides, "retentionDays", 7);
-    expect(overrides).toEqual({
+describe("withSizePart", () => {
+  it("writes the complete size of the environment with the changed part", () => {
+    expect(withSizePart(undefined, environment, "cpuRequest", "3")).toEqual({
+      size: {
+        resources: { requests: { cpu: "3", memory: "4Gi" } },
+        instanceClass: "db.t4g.large",
+      },
+    });
+  });
+
+  it("writes no size while the size equals the size of the environment", () => {
+    const changed = withSizePart(undefined, environment, "cpuRequest", "3");
+    expect(
+      withSizePart(changed, environment, "cpuRequest", "2"),
+    ).toBeUndefined();
+  });
+
+  it("changes the size of the overrides, not the size of the environment, once the overrides hold one", () => {
+    const overrides = { size: small.size, storageSize: "20Gi" };
+    expect(withSizePart(overrides, environment, "memoryLimit", "4Gi")).toEqual({
       size: {
         resources: {
           requests: { cpu: "1", memory: "2Gi" },
@@ -33,40 +52,60 @@ describe("withSizeField", () => {
         },
       },
       storageSize: "20Gi",
-      instances: 2,
-      retentionDays: 7,
     });
   });
 
-  it("removes a cleared field and each object that it leaves empty", () => {
-    const overrides = { size: { resources: { requests: { cpu: "1" } } } };
-    expect(withSizeField(overrides, "cpuRequest", "")).toBeUndefined();
+  it("removes a cleared part and each object that it leaves empty", () => {
     expect(
-      withSizeField({ ...overrides, instances: 2 }, "cpuRequest", undefined),
-    ).toEqual({ instances: 2 });
+      withSizePart(
+        { size: { resources: { requests: { cpu: "1" } }, instanceClass: "x" } },
+        undefined,
+        "cpuRequest",
+        "",
+      ),
+    ).toEqual({ size: { instanceClass: "x" } });
   });
 
-  it("keeps the other keys and does not change its input", () => {
+  it("does not change its inputs", () => {
     const overrides = Object.freeze({
-      size: Object.freeze({ instanceClass: "db.t4g.medium" }),
-      extra: true,
+      size: Object.freeze({ instanceClass: "a" }),
     });
-    expect(withSizeField(overrides, "cpuRequest", "500m")).toEqual({
-      size: {
-        instanceClass: "db.t4g.medium",
-        resources: { requests: { cpu: "500m" } },
-      },
-      extra: true,
-    });
+    withSizePart(overrides, environment, "instanceClass", "b");
+    expect(overrides).toEqual({ size: { instanceClass: "a" } });
   });
 });
 
-describe("sizeFieldOf", () => {
-  it("reads a field, and gives undefined for one that is not there", () => {
-    const overrides = { size: { resources: { limits: { cpu: "2" } } } };
-    expect(sizeFieldOf(overrides, "cpuLimit")).toBe("2");
-    expect(sizeFieldOf(overrides, "cpuRequest")).toBeUndefined();
-    expect(sizeFieldOf("not an object", "storageSize")).toBeUndefined();
+describe("sizeOf", () => {
+  it("takes the size of the overrides as a whole, else the size of the environment", () => {
+    expect(sizeOf({ size: small.size }, environment)).toEqual(small.size);
+    expect(sizeOf({ storageSize: "1Gi" }, environment)).toBe(environment);
+    expect(sizeOf(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("sizePartOf", () => {
+  it("reads a part, and gives undefined for one that is not there", () => {
+    expect(sizePartOf(environment, "memoryRequest")).toBe("4Gi");
+    expect(sizePartOf(environment, "cpuLimit")).toBeUndefined();
+    expect(sizePartOf(undefined, "instanceClass")).toBeUndefined();
+  });
+});
+
+describe("withOverride", () => {
+  it("sets and removes instances, the storage size, and the retention, and keeps the size", () => {
+    let overrides = withOverride({ size: small.size }, "storageSize", "20Gi");
+    overrides = withOverride(overrides, "instances", 2);
+    overrides = withOverride(overrides, "retentionDays", 7);
+    expect(overrides).toEqual({
+      size: small.size,
+      storageSize: "20Gi",
+      instances: 2,
+      retentionDays: 7,
+    });
+    expect(overrideOf(overrides, "instances")).toBe(2);
+    expect(
+      withOverride({ instances: 2 }, "instances", undefined),
+    ).toBeUndefined();
   });
 });
 
@@ -81,13 +120,18 @@ describe("withOffer", () => {
   });
 
   it("removes the size without an offer", () => {
-    expect(withOffer({ size: small.size }, undefined)).toBeUndefined();
+    expect(withOffer({ size: small.size, instances: 2 }, undefined)).toEqual({
+      instances: 2,
+    });
   });
 });
 
 describe("offerOf", () => {
-  it("finds the offer whose size the overrides hold", () => {
+  it("finds the offer whose size the overrides hold, also one of an instance class only", () => {
     expect(offerOf({ size: large.size }, [small, large])).toBe(large);
+    expect(offerOf(withOffer(undefined, managed), [small, managed])).toBe(
+      managed,
+    );
   });
 
   it("finds none for a size that no offer has, and for no size", () => {

@@ -63,7 +63,7 @@ const REFUSED_PATHS = REFUSED_CLUSTER_FIELDS.map((row) => row.names.join("."));
  * group block (spec.cluster.<group> for a process, the top level of
  * spec.cluster outside the six process blocks for "cluster",
  * spec.attachments.optimize for "optimize", and the whole preset body for
- * "elasticsearch" and "databaseServer"), without the fields of
+ * "elasticsearch"), without the fields of
  * REFUSED_CLUSTER_FIELDS under spec.cluster of the claim. A path is under
  * its root, for example
  * "tasklist.replicas" or "importer.replicas". A block that holds other

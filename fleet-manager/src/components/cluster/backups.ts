@@ -189,8 +189,11 @@ export type ScheduleView = {
 export type RestoreInterval = { from: string; to?: string };
 
 /**
- * ArchiveView is the WAL archive of a DatabaseServer. bucket is unset when
- * the server asks for no point-in-time recovery or names no bucket. window
+ * ArchiveView is the WAL archive of a DatabaseServer. state is Off for a
+ * server without spec.pitr. With spec.pitr it follows the condition
+ * ArchiveReady, and is unset while the server reports no such condition,
+ * because only some classes report one. bucket is unset when the server
+ * asks for no point-in-time recovery or names no bucket. window
  * is set only when the DatabaseServerConfig offers a rollback by the
  * operator. It holds one interval, from the later of status.reachableFrom
  * and now minus spec.pitr.retentionDays, to now. An empty window has no
@@ -198,7 +201,7 @@ export type RestoreInterval = { from: string; to?: string };
  */
 export type ArchiveView = {
   server: string;
-  state: { tone: StatusTone; label: string; message?: string };
+  state?: { tone: StatusTone; label: string; message?: string };
   bucket?: BucketView;
   window?: RestoreInterval[];
 };
@@ -464,6 +467,7 @@ function archiveOf(
   const { pitr, backupStorage } = server.spec;
   if (!pitr) return view;
 
+  delete view.state;
   const ready = server.status?.conditions?.find(
     (c) => c.type === "ArchiveReady",
   );
@@ -472,8 +476,8 @@ function archiveOf(
     view.state = { tone: "ok", label: "Archiving" };
   } else if (ready?.status === "False") {
     view.state = { tone: "bad", label: ready.reason, message };
-  } else {
-    view.state = { tone: "warn", label: ready?.reason || "Waiting", message };
+  } else if (ready) {
+    view.state = { tone: "warn", label: ready.reason || "Waiting", message };
   }
   if (backupStorage)
     view.bucket = bucketOf(input.objectStorage, backupStorage.objectStorageRef);

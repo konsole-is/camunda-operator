@@ -18,6 +18,8 @@ import type {
 } from "@/lib/policy/types";
 import { givesNoValue, valueProblem } from "@/lib/drafts";
 import { type ValidationError, schemaRules } from "@/lib/schema";
+import { overridesProblems } from "@/lib/databaseservers/check";
+import { withOffer } from "@/lib/databaseservers/size";
 import { cn } from "@/lib/utils";
 import { ParameterField, RuleHints } from "./parameter-field";
 import { ServerSizeFields } from "./server-size-fields";
@@ -52,7 +54,11 @@ function parameterKey(registration: string, parameter: string): string {
  * select or a checkbox group for an array that shows the labels and submits
  * the names. An array whose choices are whole lists is a select of one name.
  * The size values of a built-in database server (OptionView.serverSize) get
- * ServerSizeFields, with the size offers of the class that the option picks.
+ * ServerSizeFields, with the size offers of the class that the option picks,
+ * in place of the locked rows of the values that they cover. A change of the
+ * class removes the size of the size values, so the size of the
+ * environment applies until the person picks a size for the new class. The
+ * form checks the size values by the rules of the operator.
  * Nothing is preselected in an allowed list unless the environment value is
  * one of its names. A selection holds only the parameters that differ
  * from the policy. A parameter that givesNoValue names stays out of it, so
@@ -134,15 +140,31 @@ export function SectionCards({
     value: unknown,
     parse: ValidationError[] = [],
   ) => {
+    const changed: Record<string, unknown> = { [name]: value };
+    const serverSize = findOption(section, registration)?.serverSize;
+    const current = values[registration] ?? {};
+    // A size of one class is no choice of another class.
+    if (
+      serverSize &&
+      name === serverSize.classParameter &&
+      !same(value, current[name])
+    )
+      changed[serverSize.parameter] = withOffer(
+        current[serverSize.parameter],
+        undefined,
+      );
     setValues({
       ...values,
-      [registration]: { ...values[registration], [name]: value },
+      [registration]: { ...current, ...changed },
     });
     setParseErrors({
       ...parseErrors,
       [registration]: { ...parseErrors[registration], [name]: parse },
     });
-    setTouched(new Set(touched).add(parameterKey(registration, name)));
+    const nextTouched = new Set(touched);
+    for (const key of Object.keys(changed))
+      nextTouched.add(parameterKey(registration, key));
+    setTouched(nextTouched);
   };
 
   const many = section.selection === "Many";
@@ -314,7 +336,25 @@ function OptionParameters({
   const errorOf = (name: string) =>
     errors.find((f) => f.key === parameterKey(option.registration, name))?.error
       .message;
-  const rest = option.parameters.filter((r) => r.name !== choices?.parameter);
+  const serverSize = option.serverSize;
+  const sized =
+    serverSize !== undefined &&
+    option.parameters.some(
+      (r) => r.name === serverSize.parameter && r.claimEditable,
+    );
+  const rest = option.parameters.filter(
+    (r) =>
+      r.name !== choices?.parameter &&
+      !(sized && !r.claimEditable && serverSize.covers.includes(r.name)),
+  );
+  const fieldErrorsOf = (name: string) => {
+    const key = parameterKey(option.registration, name);
+    return Object.fromEntries(
+      errors
+        .filter((f) => f.key === key && f.error.path.startsWith(`${key}.`))
+        .map((f) => [f.error.path.slice(key.length + 1), f.error.message]),
+    );
+  };
   const choiceError = choices && errorOf(choices.parameter);
   const choiceRules =
     choices && choiceRule?.claimEditable
@@ -389,9 +429,12 @@ function OptionParameters({
             key={rule.name}
             id={`${idPrefix}-${index}`}
             serverSize={option.serverSize}
-            serverClass={values[option.serverSize.classParameter]}
+            serverClass={
+              values[option.serverSize.classParameter] ??
+              option.serverSize.lockedClass
+            }
             value={values[rule.name]}
-            error={errorOf(rule.name)}
+            errors={fieldErrorsOf(rule.name)}
             onValue={(v) => onValue(rule.name, v)}
           />
         ) : (
@@ -571,6 +614,11 @@ function sectionErrors(
       const parse = ownEntry(ownEntry(parseErrors, registration), rule.name);
       if (parse?.length) {
         for (const e of parse) add(e.message);
+        continue;
+      }
+      if (option.serverSize?.parameter === rule.name) {
+        for (const p of overridesProblems(value))
+          add(p.message, `${key}.${p.field}`);
         continue;
       }
       const problem = valueProblem(

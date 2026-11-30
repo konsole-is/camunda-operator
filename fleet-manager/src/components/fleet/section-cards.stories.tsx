@@ -336,6 +336,13 @@ const databaseServer: OptionView = {
   isDefault: true,
   parameters: [
     { name: "class", label: "Class", claimEditable: true },
+    { name: "size", label: "Size", claimEditable: false, summary: "2 fields" },
+    {
+      name: "storageSize",
+      label: "Storage size",
+      claimEditable: false,
+      summary: "20Gi",
+    },
     {
       name: "overrides",
       label: "Overrides",
@@ -354,11 +361,19 @@ const databaseServer: OptionView = {
         ],
       },
       {
+        name: "other",
+        specs: [{ label: "Controller", value: "example.com/other" }],
+      },
+      {
         name: "managed",
         specs: [
           { label: "Controller", value: "example.com/managed-postgres" },
           { label: "State", value: "No controller accepted the class" },
         ],
+      },
+      {
+        name: "aws",
+        specs: [{ label: "Controller", value: "example.com/rds" }],
       },
     ],
   },
@@ -366,6 +381,11 @@ const databaseServer: OptionView = {
     parameter: "overrides",
     classParameter: "class",
     retention: true,
+    environment: {
+      size: { resources: { requests: { cpu: "2", memory: "4Gi" } } },
+      storageSize: "20Gi",
+    },
+    covers: ["size", "storageSize"],
     offers: {
       "cloudnative-pg": [
         {
@@ -378,8 +398,21 @@ const databaseServer: OptionView = {
           description: "For production.",
           size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
         },
+        {
+          name: "broken",
+          size: {
+            resources: { requests: { cpu: "2" }, limits: { cpu: "1" } },
+          },
+        },
+      ],
+      other: [
+        {
+          name: "medium",
+          size: { resources: { requests: { cpu: "2", memory: "8Gi" } } },
+        },
       ],
       managed: [],
+      aws: [{ name: "db", size: { instanceClass: "db.t4g.medium" } }],
     },
   },
 };

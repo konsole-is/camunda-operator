@@ -48,13 +48,26 @@ export type OptionView = {
  * ServerSize marks the parameter of a built-in database server option that
  * holds the size values of a claim. parameter names that parameter (an
  * object of size, instances, storageSize, and with retention also
- * retentionDays), classParameter names the class parameter, and offers holds
- * the size offers of each DatabaseServerClass by class name.
+ * retentionDays), and classParameter names the class parameter. lockedClass
+ * is the class that the policy fixes when a claim cannot edit the class.
+ * environment holds the values that the policy gives size, instances,
+ * storageSize, and retentionDays, and covers names each of those parameters
+ * that the option has, which the size inputs show in place of their own
+ * rows. offers holds the size offers of each DatabaseServerClass by class
+ * name.
  */
 export type ServerSize = {
   parameter: string;
   classParameter: string;
+  lockedClass?: string;
   retention: boolean;
+  environment: {
+    size?: SizeOffer["size"];
+    instances?: unknown;
+    storageSize?: unknown;
+    retentionDays?: unknown;
+  };
+  covers: string[];
   offers: Record<string, SizeOffer[]>;
 };
 

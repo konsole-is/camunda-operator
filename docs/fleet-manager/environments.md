@@ -52,7 +52,7 @@ spec:
 
 A cluster can use only the presets, the database server classes, and the releases that its environment allows. The Elasticsearch presets are for the built-in option **New Elasticsearch cluster**. The classes are for the built-in option **New PostgreSQL server**, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.
 
-A database server class says which controller runs a PostgreSQL server. The operator ships the class `cloudnative-pg`. The list shows the state of a class that no controller accepted, for example `No controller accepted the class`. A server of such a class gets no status and does not start.
+A database server class says which controller runs a PostgreSQL server. The operator ships the class `cloudnative-pg`. The list shows the state of each class that is not accepted. With `No controller accepted the class`, no controller serves the class, and its servers get no status and do not start. A class that its controller refused shows the reason of the refusal. Its servers keep running. With `InvalidParameters`, they are not Ready, with the reason `ClassNotAccepted`.
 
 A cluster that names no release uses the default release. A cluster that names no platform config uses the one of the environment. So a change of either default moves such clusters to the new value.
 

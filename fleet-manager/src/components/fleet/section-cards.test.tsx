@@ -1739,6 +1739,18 @@ describe("SectionCards of a built-in database server", () => {
     parameters: [
       { name: "class", label: "Class", claimEditable: true },
       {
+        name: "size",
+        label: "Size",
+        claimEditable: false,
+        summary: "2 fields",
+      },
+      {
+        name: "storageSize",
+        label: "Storage size",
+        claimEditable: false,
+        summary: "20Gi",
+      },
+      {
         name: "overrides",
         label: "Overrides",
         schema: { type: "object" },
@@ -1756,11 +1768,19 @@ describe("SectionCards of a built-in database server", () => {
           ],
         },
         {
+          name: "other",
+          specs: [{ label: "Controller", value: "example.com/other" }],
+        },
+        {
           name: "managed",
           specs: [
             { label: "Controller", value: "example.com/managed-postgres" },
             { label: "State", value: "No controller accepted the class" },
           ],
+        },
+        {
+          name: "aws",
+          specs: [{ label: "Controller", value: "example.com/rds" }],
         },
       ],
     },
@@ -1768,6 +1788,11 @@ describe("SectionCards of a built-in database server", () => {
       parameter: "overrides",
       classParameter: "class",
       retention: true,
+      environment: {
+        size: { resources: { requests: { cpu: "2", memory: "4Gi" } } },
+        storageSize: "20Gi",
+      },
+      covers: ["size", "storageSize"],
       offers: {
         "cloudnative-pg": [
           {
@@ -1780,33 +1805,47 @@ describe("SectionCards of a built-in database server", () => {
             description: "For production.",
             size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
           },
+          {
+            name: "broken",
+            size: {
+              resources: { requests: { cpu: "2" }, limits: { cpu: "1" } },
+            },
+          },
+        ],
+        other: [
+          {
+            name: "medium",
+            size: { resources: { requests: { cpu: "2", memory: "8Gi" } } },
+          },
         ],
         managed: [],
+        aws: [{ name: "db", size: { instanceClass: "db.t4g.medium" } }],
       },
     },
   };
-  const storage = (): SectionView => ({
+  const storage = (option: OptionView = server): SectionView => ({
     name: "secondary-storage",
     label: "Secondary storage",
     selection: "One",
     required: true,
-    options: [server],
+    options: [option],
   });
   const last = (onChange: ReturnType<typeof vi.fn>) =>
     onChange.mock.calls.at(-1)?.[0];
+  const pickClass = (name: string) =>
+    userEvent.click(screen.getByRole("radio", { name: new RegExp(name) }));
+  const offers = () =>
+    screen.getByRole("group", { name: "Size offers of the class" });
 
   it("offers the size offers of the picked class and copies the values of the picked offer", async () => {
     const onChange = vi.fn();
     render(<SectionCards section={storage()} onChange={onChange} />);
+    await pickClass("cloudnative-pg");
     await userEvent.click(
-      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      within(offers()).getByRole("radio", { name: /large/ }),
     );
-    const offers = screen.getByRole("group", {
-      name: "Size offers of the class",
-    });
-    await userEvent.click(within(offers).getByRole("radio", { name: /large/ }));
     expect(screen.queryByLabelText("CPU request")).toBeNull();
-    await userEvent.type(screen.getByLabelText("Storage size"), "20Gi");
+    await userEvent.type(screen.getByLabelText("Storage size"), "30Gi");
     expect(last(onChange)).toEqual([
       {
         section: "secondary-storage",
@@ -1815,52 +1854,182 @@ describe("SectionCards of a built-in database server", () => {
           class: "cloudnative-pg",
           overrides: {
             size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
-            storageSize: "20Gi",
+            storageSize: "30Gi",
           },
         },
       },
     ]);
   });
 
-  it("gives a class without offers free inputs for CPU and memory", async () => {
+  it("shows the facts of the size of the environment on its card", async () => {
+    render(<SectionCards section={storage()} />);
+    await pickClass("cloudnative-pg");
+    const card = within(offers())
+      .getByRole("radio", { name: /The size of the environment/ })
+      .closest("label")!;
+    expect(card.textContent).toContain("CPU2");
+    expect(card.textContent).toContain("Memory4Gi");
+  });
+
+  it("shows an offer that the operator refuses as not available, with the reason", async () => {
+    render(<SectionCards section={storage()} />);
+    await pickClass("cloudnative-pg");
+    const broken = within(offers()).getByRole("radio", { name: /broken/ });
+    expect(broken).toHaveProperty("disabled", true);
+    expect(broken.closest("label")!.textContent).toContain(
+      "Not available: The CPU limit 1 is less than the CPU request 2.",
+    );
+  });
+
+  it("removes the size of an offer when the class changes, and keeps the other values", async () => {
     const onChange = vi.fn();
     render(<SectionCards section={storage()} onChange={onChange} />);
-    await userEvent.click(screen.getByRole("radio", { name: /managed/ }));
+    await pickClass("cloudnative-pg");
+    await userEvent.click(
+      within(offers()).getByRole("radio", { name: /large/ }),
+    );
+    await userEvent.type(screen.getByLabelText("Storage size"), "30Gi");
+    await pickClass("other");
     expect(
-      screen.queryByRole("group", { name: "Size offers of the class" }),
-    ).toBeNull();
-    await userEvent.type(screen.getByLabelText("CPU request"), "1");
-    await userEvent.type(screen.getByLabelText("Memory limit"), "4Gi");
-    await userEvent.type(screen.getByLabelText("Instances"), "2");
-    await userEvent.type(screen.getByLabelText("Retention in days"), "7");
+      within(offers()).getByRole("radio", {
+        name: /The size of the environment/,
+      }),
+    ).toHaveProperty("checked", true);
     expect(last(onChange)[0].parameters).toEqual({
-      class: "managed",
-      overrides: {
-        size: {
-          resources: { requests: { cpu: "1" }, limits: { memory: "4Gi" } },
-        },
-        instances: 2,
-        retentionDays: 7,
+      class: "other",
+      overrides: { storageSize: "30Gi" },
+    });
+  });
+
+  it("removes a size of the free fields when the class changes to one with offers", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await pickClass("managed");
+    await userEvent.clear(screen.getByLabelText("CPU request"));
+    await userEvent.type(screen.getByLabelText("CPU request"), "3");
+    expect(last(onChange)[0].parameters.overrides).toEqual({
+      size: { resources: { requests: { cpu: "3", memory: "4Gi" } } },
+    });
+    await pickClass("cloudnative-pg");
+    expect(last(onChange)[0].parameters).toEqual({ class: "cloudnative-pg" });
+  });
+
+  it("shows an offer of an instance class only as picked once it is picked", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await pickClass("aws");
+    const db = within(offers()).getByRole("radio", { name: /db/ });
+    await userEvent.click(db);
+    expect(db).toHaveProperty("checked", true);
+    expect(last(onChange)[0].parameters.overrides).toEqual({
+      size: { instanceClass: "db.t4g.medium" },
+    });
+  });
+
+  it("starts the free fields at the size of the environment and writes the complete size with a change", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await pickClass("managed");
+    expect(
+      (screen.getByLabelText("Memory request") as HTMLInputElement).value,
+    ).toBe("4Gi");
+    await userEvent.type(
+      screen.getByLabelText("Instance class"),
+      "db.r6g.large",
+    );
+    expect(last(onChange)[0].parameters.overrides).toEqual({
+      size: {
+        resources: { requests: { cpu: "2", memory: "4Gi" } },
+        instanceClass: "db.r6g.large",
       },
     });
   });
 
-  it("sends no overrides while every size field is empty, and no retention field without retention", async () => {
+  it("writes no size while the free fields hold the size of the environment", async () => {
     const onChange = vi.fn();
-    const noRetention = {
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await pickClass("managed");
+    await userEvent.type(screen.getByLabelText("CPU limit"), "4");
+    await userEvent.clear(screen.getByLabelText("CPU limit"));
+    expect(last(onChange)[0].parameters).toEqual({ class: "managed" });
+  });
+
+  it("shows the value of the environment under each field, and hides the locked rows that the fields cover", async () => {
+    render(<SectionCards section={storage()} />);
+    await pickClass("managed");
+    expect(screen.getAllByLabelText("Storage size")).toHaveLength(1);
+    expect(screen.queryByText("Set by your admin")).toBeNull();
+    const storageSize = screen.getByLabelText("Storage size");
+    expect(
+      document.getElementById(
+        storageSize.getAttribute("aria-describedby")!.split(" ").at(-1)!,
+      )?.textContent,
+    ).toBe("Environment: 20Gi");
+    expect(
+      screen.getByLabelText("Instances").getAttribute("aria-describedby"),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByLabelText("CPU limit").parentElement!).getByText(
+        "Environment: not set",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("names a value that the operator refuses on its own field", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={storage()} onChange={onChange} />);
+    await pickClass("managed");
+    await userEvent.type(screen.getByLabelText("Instances"), "0");
+    await userEvent.type(screen.getByLabelText("CPU limit"), "1");
+    const instances = screen.getByLabelText("Instances");
+    expect(instances.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      screen.getByText(
+        "The number of instances is a whole number of 1 or more.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("CPU limit").getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(
+      screen.getByText("The CPU limit 1 is less than the CPU request 2."),
+    ).toBeTruthy();
+    const errors = onChange.mock.calls.at(-1)?.[1] as { path: string }[];
+    expect(errors.map((e) => e.path)).toEqual([
+      "database-server/overrides.cpuLimit",
+      "database-server/overrides.instances",
+    ]);
+  });
+
+  it("offers the size offers of a class that the environment fixes", () => {
+    const locked: OptionView = {
       ...server,
-      serverSize: { ...server.serverSize!, retention: false },
+      parameters: [
+        {
+          name: "class",
+          label: "Class",
+          claimEditable: false,
+          summary: "cloudnative-pg",
+        },
+        ...server.parameters.slice(1),
+      ],
+      choices: undefined,
+      serverSize: { ...server.serverSize!, lockedClass: "cloudnative-pg" },
     };
+    render(<SectionCards section={storage(locked)} />);
+    expect(within(offers()).getByRole("radio", { name: /large/ })).toBeTruthy();
+  });
+
+  it("has no retention field without retention", async () => {
     render(
       <SectionCards
-        section={{ ...storage(), options: [noRetention] }}
-        onChange={onChange}
+        section={storage({
+          ...server,
+          serverSize: { ...server.serverSize!, retention: false },
+        })}
       />,
     );
-    await userEvent.click(screen.getByRole("radio", { name: /managed/ }));
-    await userEvent.type(screen.getByLabelText("Storage size"), "5Gi");
-    await userEvent.clear(screen.getByLabelText("Storage size"));
-    expect(last(onChange)[0].parameters).toEqual({ class: "managed" });
+    await pickClass("managed");
     expect(screen.queryByLabelText("Retention in days")).toBeNull();
   });
 });

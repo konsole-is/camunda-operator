@@ -692,14 +692,44 @@ describe("backupStorageOf", () => {
     ).toEqual([]);
   });
 
-  it("a server without a status is Waiting and has no restore point", () => {
+  it("a server without a status shows no archive state and has no restore point", () => {
     const storage = backupStorageOf(rdbmsChain({ serverStatus: {} }));
     expect(storage.kind === "rdbms" && storage.database?.archive).toEqual({
       server: "orders-pg",
-      state: { tone: "warn", label: "Waiting" },
       bucket: { name: "wal", location: "gs://acme-wal" },
       window: [],
     });
+  });
+
+  it("shows no archive state for a server whose class reports no ArchiveReady", () => {
+    const storage = backupStorageOf(
+      rdbmsChain({
+        serverStatus: {
+          conditions: [{ type: "Ready", status: "True", reason: "Ready" }],
+          reachableFrom: "2026-10-01T08:00:00Z",
+        },
+      }),
+    );
+    const archive = storage.kind === "rdbms" && storage.database?.archive;
+    expect(archive && archive.state).toBeUndefined();
+    expect(archive && archive.window).toEqual([
+      { from: "2026-10-01T08:00:00Z" },
+    ]);
+  });
+
+  it("shows the reason of an ArchiveReady that is not yet True or False", () => {
+    const storage = backupStorageOf(
+      rdbmsChain({
+        serverStatus: {
+          conditions: [
+            { type: "ArchiveReady", status: "Unknown", reason: "FirstBackup" },
+          ],
+        },
+      }),
+    );
+    expect(
+      storage.kind === "rdbms" && storage.database?.archive?.state,
+    ).toEqual({ tone: "warn", label: "FirstBackup" });
   });
 
   it("a server without spec.pitr shows the archive as Off and no window", () => {

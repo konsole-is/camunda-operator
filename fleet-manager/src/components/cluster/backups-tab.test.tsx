@@ -317,6 +317,22 @@ describe("BackupsTab", () => {
     expect(screen.getByText("No restore point yet")).toBeTruthy();
   });
 
+  it("shows no Archive row for an archive without a state", () => {
+    render(
+      <BackupsTab
+        storage={pgStorage(
+          { enabled: true, recovery: "operator", retentionDays: 30 },
+          { state: undefined, window: [] },
+        )}
+        backups={[]}
+        restores={[]}
+      />,
+    );
+    const storage = screen.getByRole("region", { name: "Backup storage" });
+    expect(within(storage).queryByText("Archive")).toBeNull();
+    expect(within(storage).getByText("gs://acme-wal")).toBeTruthy();
+  });
+
   it("shows point-in-time restore Off and no restore window", () => {
     render(
       <BackupsTab

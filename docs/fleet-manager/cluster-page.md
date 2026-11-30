@@ -63,7 +63,7 @@ The **Settings** tab lists the parameters of the option. **Edit settings** opens
 
 The options **New Elasticsearch cluster** and **New PostgreSQL server** also show the version and the conditions of the storage that they made. An Elasticsearch cluster also shows its volumes. A PostgreSQL server also shows:
 
-- Its class. A class that no controller accepted shows its state, for example `No controller accepted the class`. A server of such a class reports no status.
+- Its class. A class that is not accepted shows its state. With `No controller accepted the class`, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.
 - The **Earliest restore point**, from `status.reachableFrom`.
 - **Not used by the class**: each field of the server that its class does not use, from `status.ignoredFields`.
 

@@ -9,7 +9,7 @@ import type { SearchConfig } from "@/generated/crds/searchconfig";
 import { classState } from "@/lib/databaseservers/classes";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
 import { byCodeUnit, own } from "./json";
-import { resolve } from "./resolve";
+import { parameterPolicies, resolve } from "./resolve";
 import type {
   OptionView,
   ParameterRule,
@@ -192,7 +192,7 @@ export function builtinOption(
       };
     });
 
-  const serverSize = serverSizeOf(entry, parameters, context);
+  const serverSize = serverSizeOf(entry, registration, parameters, context);
   return {
     ...option,
     parameters,
@@ -243,10 +243,20 @@ function classFacts(cls: DatabaseServerClass): Fact[] {
   ]);
 }
 
+// The parameters of a built-in database server whose values the overrides
+// of a claim replace.
+const SIZE_PARAMETERS = [
+  "size",
+  "instances",
+  "storageSize",
+  "retentionDays",
+] as const;
+
 // The overrides parameter of a built-in database server takes the size
 // values of a claim.
 function serverSizeOf(
   entry: BuiltinOption,
+  registration: PluginRegistration,
   parameters: readonly ParameterRule[],
   context: BuiltinContext,
 ): OptionView["serverSize"] {
@@ -256,9 +266,37 @@ function serverSizeOf(
   const overrides = parameters.find((r) => r.name === "overrides");
   if (!classParameter || !overrides?.claimEditable) return undefined;
   const properties = overrides.schema?.properties;
+  const policies = parameterPolicies(registration, context.environment);
+  const policy = "value" in policies ? policies.value : {};
+  const valueOf = (name: string) => {
+    const value = own(policy, name)?.value;
+    return value === null ? undefined : value;
+  };
+  const size = valueOf("size");
+  const classRule = parameters.find((r) => r.name === classParameter);
+  const lockedClass = valueOf(classParameter);
   return {
     parameter: overrides.name,
     classParameter,
+    ...(classRule &&
+      !classRule.claimEditable &&
+      typeof lockedClass === "string" && { lockedClass }),
+    environment: {
+      ...(typeof size === "object" &&
+        size !== null &&
+        !Array.isArray(size) && { size: size as SizeOffer["size"] }),
+      ...Object.fromEntries(
+        (["instances", "storageSize", "retentionDays"] as const).flatMap(
+          (name) => {
+            const value = valueOf(name);
+            return value === undefined ? [] : [[name, value]];
+          },
+        ),
+      ),
+    },
+    covers: SIZE_PARAMETERS.filter((name) =>
+      parameters.some((r) => r.name === name),
+    ),
     retention:
       typeof properties === "object" &&
       properties !== null &&

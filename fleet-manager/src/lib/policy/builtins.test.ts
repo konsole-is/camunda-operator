@@ -368,7 +368,50 @@ describe("builtinOption", () => {
         parameter: "overrides",
         classParameter: "class",
         retention: true,
+        environment: {},
+        covers: [],
         offers: { "cloudnative-pg": [SMALL_SIZE], broken: [], unserved: [] },
+      });
+    });
+
+    it("gives the size values of the policy, the parameters that they cover, and a class that the policy fixes", () => {
+      const sized = builtin("database-server", {
+        parameters: {
+          ...SERVER_SCHEMA,
+          properties: {
+            ...SERVER_SCHEMA.properties,
+            size: { type: "object" },
+            instances: { type: "integer" },
+            storageSize: { type: "string" },
+          },
+        },
+        parameterValues: {
+          size: { resources: { requests: { cpu: "1" } } },
+          storageSize: "10Gi",
+        },
+      });
+      const env = environment({
+        sections: { "secondary-storage": { allowed: ["database-server"] } },
+        databaseServerClasses: ["cloudnative-pg"],
+        parameters: {
+          "database-server": {
+            class: { value: "cloudnative-pg" },
+            overrides: { claimEditable: true },
+            storageSize: { value: "20Gi" },
+          },
+        },
+      });
+      const option = builtinOption(optionOf(sized, env), [sized], {
+        environment: env,
+        objects: { DatabaseServerClass: CLASSES },
+      });
+      expect(option.serverSize).toMatchObject({
+        lockedClass: "cloudnative-pg",
+        environment: {
+          size: { resources: { requests: { cpu: "1" } } },
+          storageSize: "20Gi",
+        },
+        covers: ["size", "instances", "storageSize"],
       });
     });
 
