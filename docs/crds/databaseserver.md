@@ -174,7 +174,14 @@ The contract of a server with `pitr` declares `pitr.enabled: true`, `pitr.recove
 
 `pitr.retentionDays` is how far into the past a restore can reach. The bucket keeps the archive for that number of days, and the contract publishes the same number.
 
-A raised retention does not bring back what the shorter one already removed. The window grows only as the archive writes new data. `status.reachableFrom` is the earliest point that a restore can reach. It is not set while no base backup can serve a restore.
+A raised retention does not bring back what the shorter one already removed. The window grows only as the archive writes new data.
+
+`status.reachableFrom` and `status.reachableUntil` show the latest span in which a restore can reach every point:
+
+- `status.reachableFrom` is the start of the span. A restore cannot reach a point older than `pitr.retentionDays`, also when this field is older.
+- `status.reachableUntil` is the end of the span. A restore can reach only the points before it. It is unset when the span runs up to now.
+
+Both fields are unset while no base backup can serve a restore.
 
 ```yaml
 status:
@@ -182,6 +189,10 @@ status:
   objectStorageRefs:
     - my-backup-bucket
 ```
+
+`status.reachableUntil` is set when the span ends before now. While the uploads of the write-ahead log fail, it is the point where they stopped. See [Readiness of the archive](#readiness-of-the-archive). After `backupStorage` moves back to an earlier location, it is the point where the server left that location. It stays set until the first base backup at that location completes.
+
+The span starts after the last gap in the archives. A [new archive](#a-new-archive) starts after a gap, but a rollback leaves no gap. An older archive at the same location can still hold a point before the gap.
 
 `status.objectStorageRefs` lists the `ObjectStorageConfig` objects whose buckets hold backups of the server. A bucket stays in the list after `backupStorage` moves away from it, because it still holds the archive that the server wrote there.
 
@@ -193,7 +204,19 @@ The server takes a base backup on the schedule `archive.baseBackupSchedule` of t
 
 The first base backup runs as soon as the server is up, whatever the schedule says. `ArchiveReady` is `False` with reason `Blocked` until that backup completes, because no restore can start without a base backup.
 
-If uploads of the write-ahead log fail for more than five minutes, `ArchiveReady` and `Ready` turn `False` with reason `ArchiveFailing`. The message says what CloudNativePG reports. The archive holds every point up to the last segment that arrived. A restore cannot reach a point after it. Repair the bucket or its credentials. The plugin then uploads the held-back segments, and both conditions return to `True`.
+If uploads of the write-ahead log fail for more than five minutes, `ArchiveReady` and `Ready` turn `False` with reason `ArchiveFailing`. The message says what CloudNativePG reports. The archive holds every point up to the last segment that arrived. A restore cannot reach a point after it, and `status.reachableUntil` shows that point:
+
+```yaml
+status:
+  reachableFrom: "2026-07-25T09:58:00Z"
+  reachableUntil: "2026-08-20T11:42:00Z"
+  conditions:
+    - type: ArchiveReady
+      status: "False"
+      reason: ArchiveFailing
+```
+
+Repair the bucket or its credentials. The plugin then uploads the held-back segments, and both conditions return to `True`. `status.reachableUntil` is then unset again.
 
 ### A new archive
 
@@ -239,7 +262,7 @@ Before the rollback, the server waits up to 5 minutes until the bucket holds the
 
 When the new cluster is healthy, the contract points at it, and the operator removes the old cluster and its volumes. The contract then carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
 
-If the bucket does not hold the point, the rollback ends with `result: Failed`, and the server keeps running from the old cluster. Repair the bucket or its credentials, then ask again.
+If the bucket does not hold the point, the rollback ends with `result: Failed`. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after `status.reachableUntil` gets this result.
 
 The new cluster writes an archive of its own in the same bucket. The old archive stays, so a later restore can reach a point before the rollback. The new cluster runs under the same ServiceAccount, `my-db-postgres`, so the bucket keeps its trust in the pods. See [Authentication to the bucket](#authentication-to-the-bucket).
 
@@ -253,7 +276,7 @@ While a rollback runs, an edit of `spec.databaseServerConfig`, `spec.pitr`, `spe
 | `Failed` | Another owner controls the ServiceAccount `my-db-postgres`. Remove that ServiceAccount, then ask again. |
 | `Unavailable` | The server has no `pitr`, or another owner controls its `ObjectStore`. |
 | `Unavailable` | `targetTime` is in the future, or older than `pitr.retentionDays`. |
-| `Unavailable` | `targetTime` is older than `status.reachableFrom`. |
+| `Unavailable` | `targetTime` is older than the point to which a shorter retention pruned the archive. The message names that point. |
 | `Unavailable` | No archive of the server holds `targetTime`, or the archive is in an earlier location. The message names the windows that the server holds. |
 
 `status.recovery` is the rollback that the server works on now, or the last one it answered:
@@ -438,7 +461,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 
 `MonitoringReady` never affects `Ready`. `ArchiveReady` affects `Ready` only on a server with `pitr`.
 
-`status.version` is the PostgreSQL major that the server runs. `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads). `status.reachableFrom` and `status.objectStorageRefs` describe the archives. See [Retention](#retention). `status.recovery` is the last rollback. See [Refused requests](#refused-requests).
+`status.version` is the PostgreSQL major that the server runs. `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads). `status.reachableFrom`, `status.reachableUntil`, and `status.objectStorageRefs` describe the archives. See [Retention](#retention). `status.recovery` is the last rollback. See [Refused requests](#refused-requests).
 
 `status.provider` is the state that the controller of the class keeps for the server. Its keys are not part of the API, and they can change in any release. Do not read them in a script or a tool.
 

@@ -147,7 +147,13 @@ status:
     - orders-backup
 ```
 
-Set `status.reachableFrom` to the earliest point that a restore can reach. Set `status.objectStorageRefs` to the `ObjectStorageConfig` objects whose buckets hold backups of the server. A class that keeps its backups in the cloud and not in a bucket lists `backupStorage` in `status.ignoredFields`.
+Set `status.reachableFrom` and `status.reachableUntil` to the latest span in which a restore can reach every point of the server:
+
+- `status.reachableFrom` is the start of the span. No gap in the backups lies inside the span. A restore can still reach some points before the last gap.
+- `status.reachableUntil` is the end of the span. A restore must reach every point before it. Leave it unset when the span runs up to now. Set it when the span ends earlier, for example while the uploads of the backups fail.
+- Leave both fields unset while no backup can serve a restore.
+
+In the fleet manager, [Restore to a point in time](../fleet-manager/backups.md#restore-to-a-point-in-time) offers only the points in this span. Set `status.objectStorageRefs` to the `ObjectStorageConfig` objects whose buckets hold backups of the server. A class that keeps its backups in the cloud and not in a bucket lists `backupStorage` in `status.ignoredFields`.
 
 The answer must repeat `requestID`, `requestedBy`, and `targetTime` of the request exactly. After `result: Completed`, the restore continues only when the contract is `Ready` for its current generation and has `status.systemIdentifier`. So point `spec.host` at the recovered server, with admin credentials that work there. Until then, the restore waits, as [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back) describes.
 
