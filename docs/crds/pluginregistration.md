@@ -35,16 +35,16 @@ The operator writes seven built-in registrations:
 | Name | Section | Mode | Parameters | Claim-editable | Inputs | Outputs |
 | --- | --- | --- | --- | --- | --- | --- |
 | `elasticsearch` | `secondary-storage` | `Default` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `search` |
-| `database-server` | `secondary-storage` | `Optional` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `instances`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `database` |
+| `database-server` | `secondary-storage` | `Optional` | `class` (required), `releaseRef` (required, the claim sets it), `size`, `instances`, `storageSize`, `retentionDays`, `overrides`: `size`, `instances`, `storageSize`, `retentionDays` | `class`, `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `database` |
 | `existing-search` | `secondary-storage` | `Optional` | `name` (required): a `SearchConfig` in the namespace of the claim | none | none | `storage`, with `search` |
 | `existing-database` | `secondary-storage` | `Optional` | `name` (required): a `DatabaseConfig` in the namespace of the claim | none | none | `storage`, with `database` |
 | `existing-object-storage` | `backup-storage` | `Optional` | `name` (required): an `ObjectStorageConfig` in the namespace of the claim | none | none | `objectStorageConfig` |
-| `management-database-server` | `management-database` | `Default` | `preset` (required), `version` (the PostgreSQL major version, default `17`), `databases` | none | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
+| `management-database-server` | `management-database` | `Default` | `class` (required), `version` (the PostgreSQL major version, default `17`), `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
 | `existing-database-configs` | `management-database` | `Optional` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names | none | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
 
 Without an `Environment`, a new cluster claim selects `elasticsearch` for its secondary storage, and a new management plane claim selects `management-database-server` for its databases. A claim selects the other options only when you pick them.
 
-In a namespace of an `Environment`, the `preset` of `elasticsearch` must be in `spec.presets.elasticsearchCluster`. The `preset` of `database-server` and of `management-database-server` must be in `spec.presets.databaseServer`. Otherwise the claim is refused with `NotAllowed`. See [Environment](environment.md#policy).
+In a namespace of an `Environment`, the `preset` of `elasticsearch` must be in `spec.presets.elasticsearchCluster`. The `class` of `database-server` and of `management-database-server` must be in `spec.databaseServerClasses`. Otherwise the claim is refused with `NotAllowed`. See [Environment](environment.md#policy).
 
 Every input of a built-in registration is optional. Every built-in registration supports the deletion policies `Delete` and `Orphan`. The registrations of existing resources write nothing, so both policies keep everything in place.
 

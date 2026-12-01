@@ -6,7 +6,7 @@ A completed Elasticsearch backup is restored with a [LogicalRestoreElasticsearch
 
 ## The base backups of a DatabaseServer are not backups of a cluster
 
-The archive of a [DatabaseServer](../crds/databaseserver.md#the-archive) rolls the whole PostgreSQL server back to a timestamp, through a [PointInTimeRestore](../crds/pointintimerestore.md). No kind on this page writes or reads that archive, so run both on a cluster with an archived server.
+The archive of a [DatabaseServer](../crds/databaseserver.md#point-in-time-recovery) with `spec.pitr` rolls the whole PostgreSQL server back to a timestamp, through a [PointInTimeRestore](../crds/pointintimerestore.md). No kind on this page writes or reads that archive, so run both on a cluster with an archived server.
 
 ## Set up once
 

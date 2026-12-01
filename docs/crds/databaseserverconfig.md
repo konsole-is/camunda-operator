@@ -86,7 +86,7 @@ A `Database` whose contract has not published this value yet waits with `Ready` 
 
 The `pitr` block declares that the server archives its write-ahead log for the given number of days. [PointInTimeRestore](pointintimerestore.md) reads it to decide if the server can reach a requested point.
 
-`pitr.recovery` says who rolls the server back. The default `external` means that nobody does it for you: roll the database back yourself before you create a `PointInTimeRestore`. `operator` means that the producer of the contract rolls the server back on request. It needs `pitr.enabled: true`. A [DatabaseServer](databaseserver.md) with an archive publishes `operator`.
+`pitr.recovery` says who rolls the server back. The default `external` means that nobody does it for you: roll the database back yourself before you create a `PointInTimeRestore`. `operator` means that the producer of the contract rolls the server back on request. It needs `pitr.enabled: true`. A [DatabaseServer](databaseserver.md) with `spec.pitr` publishes `operator`.
 
 ```yaml
 apiVersion: core.camunda.io/v1

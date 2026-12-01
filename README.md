@@ -22,7 +22,7 @@ The documentation is at **[konsole-is.github.io/camunda-operator](https://konsol
 | Orchestration | Zeebe, the gateway, Operate, Tasklist, Admin, and optionally Connectors, in any [topology configuration](https://konsole-is.github.io/camunda-operator/dev/crds/camundacluster/#topology) | `CamundaCluster` |
 | Management plane | Management Identity, Console, Web Modeler, and optionally Keycloak | `CamundaManagementCluster` |
 | Optimize | One Optimize for each cluster that needs it | `CamundaOptimize` |
-| Storage | Elasticsearch through ECK, PostgreSQL through CloudNativePG, and logical databases on any PostgreSQL server | `ElasticsearchCluster`, `DatabaseServer`, `Database` |
+| Storage | Elasticsearch through ECK, PostgreSQL servers of a class such as CloudNativePG, and logical databases on any PostgreSQL server | `ElasticsearchCluster`, `DatabaseServer`, `DatabaseServerClass`, `Database` |
 | Backup and restore | Backups to a bucket, on demand or on a schedule, restores into a suspended cluster, and point-in-time restore of PostgreSQL | `LogicalBackup*`, `BackupSchedule`, `LogicalRestore*`, `PointInTimeRestore` |
 | Operations | Version upgrades that refuse a downgrade, suspend and resume, storage growth, and password rotation | The [operations guide](https://konsole-is.github.io/camunda-operator/dev/guides/operations/) |
 | Authentication and license | Basic authentication or OIDC, and the license key, shared by many clusters | `CamundaPlatformConfig` |
@@ -54,7 +54,7 @@ The broker count, the volumes, and the resources come from the preset `small`. T
 
 ## Install
 
-Check the [requirements](https://konsole-is.github.io/camunda-operator/dev/installation/#requirements) first. A few optional features need another operator, and only when you use them. An `ElasticsearchCluster` needs ECK, a `DatabaseServer` needs CloudNativePG, and a Keycloak that the operator runs needs the Keycloak Operator. This operator does not install them.
+Check the [requirements](https://konsole-is.github.io/camunda-operator/dev/installation/#requirements) first. A few optional features need another operator, and only when you use them. An `ElasticsearchCluster` needs ECK, a `DatabaseServer` of the class `cloudnative-pg` needs CloudNativePG, and a Keycloak that the operator runs needs the Keycloak Operator. This operator does not install them.
 
 ```bash
 helm install camunda-operator \

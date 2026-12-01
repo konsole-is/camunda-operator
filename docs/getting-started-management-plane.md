@@ -144,7 +144,7 @@ kubectl get pods -n camunda-operator-system
 
 ## 4. Create the presets and the release
 
-A preset holds the sizes of a resource. A release holds the versions. The `DatabaseServer`, the `ElasticsearchCluster`, and the `CamundaCluster` in the next steps each name one preset and the release, and set only their own values. All four are cluster-scoped. The [presets guide](guides/presets.md) explains both kinds.
+A preset holds the sizes of a resource. A release holds the versions. The `ElasticsearchCluster` and the `CamundaCluster` in the next steps each name one preset and the release, and set only their own values. The `DatabaseServer` names the release too. All three are cluster-scoped. The [presets guide](guides/presets.md) explains both kinds.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -182,19 +182,6 @@ spec:
         memory: 1Gi
 ---
 apiVersion: core.camunda.io/v1
-kind: DatabaseServerPreset
-metadata:
-  name: standard
-spec:
-  server:
-    instances: 1
-    storageSize: 8Gi
-    resources:
-      requests:
-        cpu: 250m
-        memory: 512Mi
----
-apiVersion: core.camunda.io/v1
 kind: CamundaRelease
 metadata:
   name: camunda-8-9
@@ -212,7 +199,7 @@ The same manifests are in [`config/example/presets`](https://github.com/konsole-
 
 ## 5. Create the databases
 
-Keycloak, Management Identity, and Web Modeler each need a PostgreSQL database of their own. A `DatabaseServer` runs the PostgreSQL server. The field `databaseServerConfig` names the contract that the server publishes, here `my-db-server`.
+Keycloak, Management Identity, and Web Modeler each need a PostgreSQL database of their own. A `DatabaseServer` runs the PostgreSQL server. It names the class `cloudnative-pg`, which the operator creates when it starts. The field `databaseServerConfig` names the contract that the server publishes, here `my-db-server`.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -221,8 +208,16 @@ metadata:
   name: my-db
   namespace: my-management-ns
 spec:
-  presetRef: standard
+  class: cloudnative-pg
   releaseRef: camunda-8-9
+  size:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+  instances: 1
+  storage:
+    size: 8Gi
   databaseServerConfig: my-db-server
 ```
 
@@ -497,7 +492,6 @@ Deleting the namespace `my-management-ns` also removes the Keycloak Operator. Th
 ```bash
 kubectl delete camundaclusterpreset small
 kubectl delete elasticsearchclusterpreset standard
-kubectl delete databaseserverpreset standard
 kubectl delete camundarelease camunda-8-9
 ```
 

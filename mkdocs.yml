@@ -113,6 +113,7 @@ nav:
       - Operations: guides/operations.md
       - Claims: guides/claims.md
       - Write a plugin: guides/writing-a-plugin.md
+      - Write a class controller: guides/writing-a-class-controller.md
   - CRD reference:
       - Overview: crds/index.md
       - Cluster:
@@ -124,7 +125,8 @@ nav:
           - ElasticsearchCluster: crds/elasticsearchcluster.md
           - ElasticsearchClusterPreset: crds/elasticsearchclusterpreset.md
           - DatabaseServer: crds/databaseserver.md
-          - DatabaseServerPreset: crds/databaseserverpreset.md
+          - DatabaseServerClass: crds/databaseserverclass.md
+          - CloudNativePGSettings: crds/cloudnativepgsettings.md
           - Database: crds/database.md
       - Contracts:
           - SearchConfig: crds/searchconfig.md
