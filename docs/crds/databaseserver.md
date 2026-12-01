@@ -49,7 +49,7 @@ NAME    READY   REASON    CLASS            AGE
 my-db   True    Healthy   cloudnative-pg   12m
 ```
 
-Only the controller that the class names writes the status of the server. A server of a class that does not exist has no status, and its `READY` column stays empty. The same is true for a class whose controller does not run. Create the class, or install the plugin that serves it.
+Only the controller that the class names writes the status of the server. A server of a class that does not exist has no status, and its `READY` column stays empty. The same is true for a class whose controller never ran. When the controller stops later, the server keeps its last status, and nothing updates it. Create the class, or install the plugin that serves it.
 
 If the settings of the class do not resolve, the server reports `Ready` `False` with reason `ClassNotAccepted`. For example, the settings object is missing, or it holds a value that the controller cannot use. The message names the class and the cause. The instances that run do not change. A class with an invalid size offer is not accepted either, but its servers keep running.
 

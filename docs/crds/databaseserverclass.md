@@ -27,7 +27,7 @@ graph LR
 
 `spec.controller` names the controller that serves the servers of the class, as a name with a domain prefix. The operator serves `camunda.io/cloudnative-pg`. A plugin can serve a controller of its own name, for example for a managed database of a cloud. [Write a class controller](../guides/writing-a-class-controller.md) describes what such a controller does. `spec.controller` cannot change after you create the class.
 
-Only the controller that the class names writes the status of the class and of its servers. A class whose controller does not run has no status, and its servers have none either.
+Only the controller that the class names writes the status of the class and of its servers. A class whose controller never ran has no status, and its servers have none either. When the controller stops later, the class and its servers keep their last status, and nothing updates it.
 
 ```
 $ kubectl get databaseserverclass
