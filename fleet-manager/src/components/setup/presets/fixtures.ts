@@ -12,10 +12,7 @@ const PLUGINS = "plugins.camunda.io/v1alpha1";
 const SINCE = "2026-11-10T09:00:00Z";
 
 function preset<
-  K extends
-    | "CamundaClusterPreset"
-    | "ElasticsearchClusterPreset"
-    | "DatabaseServerPreset",
+  K extends "CamundaClusterPreset" | "ElasticsearchClusterPreset",
 >(
   kind: K,
   name: string,
@@ -53,10 +50,8 @@ function section(
  * presetFixtures returns the sources of the preset pages for the stories and
  * the component tests. The cluster preset medium is used by the cluster
  * team-orders/orders and its claim and is allowed in production. Every
- * other preset is allowed nowhere. spare, the Elasticsearch preset
- * standard, and the PostgreSQL preset standard are unused. The PostgreSQL
- * preset small is named only by the selection of the plane claim
- * platform/plane. The cluster uses the release camunda-8-9-0 and the
+ * other preset is allowed nowhere. spare and the Elasticsearch preset
+ * standard are unused. The cluster uses the release camunda-8-9-0 and the
  * platform config shared, which sets no auth method.
  */
 export function presetFixtures(): PresetSources {
@@ -126,25 +121,6 @@ export function presetFixtures(): PresetSources {
         { uid: "uid-es" },
       ),
     ],
-    databasePresets: [
-      preset("DatabaseServerPreset", "small", "13", {
-        server: { instances: 1, storageSize: "10Gi" },
-      }),
-      preset(
-        "DatabaseServerPreset",
-        "standard",
-        "14",
-        {
-          server: {
-            instances: 2,
-            resources: { requests: { cpu: "500m", memory: "1Gi" } },
-            storageSize: "20Gi",
-            walStorageSize: "5Gi",
-          },
-        },
-        { uid: "uid-pg" },
-      ),
-    ],
     environments: [
       {
         apiVersion: FLEET,
@@ -196,7 +172,6 @@ export function presetFixtures(): PresetSources {
       } as Resource<"CamundaCluster">,
     ],
     elasticsearchClusters: [],
-    databaseServers: [],
     clusterClaims: [
       {
         apiVersion: FLEET,
@@ -225,7 +200,7 @@ export function presetFixtures(): PresetSources {
             {
               section: "management-database",
               registration: "management-database-server",
-              parameters: { preset: "small" },
+              parameters: { class: "cloudnative-pg" },
             },
           ],
         },

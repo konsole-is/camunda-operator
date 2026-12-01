@@ -5,7 +5,7 @@ import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
+import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
@@ -111,7 +111,7 @@ export type ClusterCreateData = {
   registrations: Resource<"PluginRegistration">[];
   accessRequests: Resource<"PluginRequest">[];
   elasticsearchPresets: Resource<"ElasticsearchClusterPreset">[];
-  databaseServerPresets: Resource<"DatabaseServerPreset">[];
+  databaseServerClasses: Resource<"DatabaseServerClass">[];
   searchConfigs: Resource<"SearchConfig">[];
   databaseConfigs: Resource<"DatabaseConfig">[];
   objectStorageConfigs: Resource<"ObjectStorageConfig">[];
@@ -231,10 +231,10 @@ export function ClusterCreateFlow({
       initial.elasticsearchPresets,
       readErrors,
     ),
-    DatabaseServerPreset: useLive(
-      "DatabaseServerPreset",
+    DatabaseServerClass: useLive(
+      "DatabaseServerClass",
       EVERYWHERE,
-      initial.databaseServerPresets,
+      initial.databaseServerClasses,
       readErrors,
     ),
     SearchConfig: useLive(
@@ -288,8 +288,8 @@ export function ClusterCreateFlow({
     ElasticsearchClusterPreset: models<ElasticsearchClusterPreset>(
       sources.ElasticsearchClusterPreset.items,
     ),
-    DatabaseServerPreset: models<DatabaseServerPreset>(
-      sources.DatabaseServerPreset.items,
+    DatabaseServerClass: models<DatabaseServerClass>(
+      sources.DatabaseServerClass.items,
     ),
     SearchConfig: models<SearchConfig>(sources.SearchConfig.items),
     DatabaseConfig: models<DatabaseConfig>(sources.DatabaseConfig.items),

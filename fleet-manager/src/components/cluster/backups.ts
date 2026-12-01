@@ -1,13 +1,9 @@
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { StatusTone } from "@/components/fleet/status";
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
-import type { DatabaseServerSpec } from "@/generated/crds/databaseserver";
 import { dateTime, formatBytes } from "@/components/fleet/units";
 import { storageContractOf } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { BACKUP_SCHEDULE_LABEL } from "@/lib/labels";
-import { mergeDatabaseServer } from "@/lib/merge";
 import {
   type BackupKind,
   type ClusterLike,
@@ -188,22 +184,25 @@ export type ScheduleView = {
 
 /**
  * RestoreInterval is a span [from, to) that a point-in-time restore can
- * reach. to is unset when the span runs to now. failing marks a to that is
- * where the uploads of the write-ahead log started to fail.
+ * reach. to is unset when the span runs to now.
  */
-export type RestoreInterval = { from: string; to?: string; failing?: true };
+export type RestoreInterval = { from: string; to?: string };
 
 /**
- * ArchiveView is the WAL archive of a DatabaseServer that the operator runs.
- * bucket is unset when the archive is off or its preset is not found. window
+ * ArchiveView is the WAL archive of a DatabaseServer. state is Off for a
+ * server without spec.pitr. With spec.pitr it follows the condition
+ * ArchiveReady, and is unset while the server reports no such condition,
+ * because only some classes report one. bucket is unset when the server
+ * asks for no point-in-time recovery or names no bucket. window
  * is set only when the DatabaseServerConfig offers a rollback by the
- * operator. It lists the intervals that a rollback can reach, oldest first,
- * and a time between two intervals is a gap that no restore reaches. An
- * empty window has no restore point.
+ * operator. It holds one interval, from the later of status.reachableFrom
+ * and now minus spec.pitr.retentionDays, to status.reachableUntil, or to
+ * now when that is unset. An empty window has no restore point: the server
+ * reports no status.reachableFrom yet, or the interval holds no point.
  */
 export type ArchiveView = {
   server: string;
-  state: { tone: StatusTone; label: string; message?: string };
+  state?: { tone: StatusTone; label: string; message?: string };
   bucket?: BucketView;
   window?: RestoreInterval[];
 };
@@ -277,7 +276,6 @@ export type BackupStorageInput = {
   databaseConfigs: readonly Resource<"DatabaseConfig">[];
   databaseServerConfigs: readonly Resource<"DatabaseServerConfig">[];
   databaseServers: readonly Resource<"DatabaseServer">[];
-  databaseServerPresets: readonly Resource<"DatabaseServerPreset">[];
   databases: readonly Resource<"Database">[] | undefined;
   schedules: readonly Resource<"BackupSchedule">[];
   now: string;
@@ -467,20 +465,10 @@ function archiveOf(
     server: server.metadata?.name ?? "",
     state: { tone: "muted", label: "Off" },
   };
-  const preset = byName(input.databaseServerPresets, server.spec.presetRef);
-  if (server.spec.presetRef && !preset) {
-    view.state = {
-      tone: "bad",
-      label: `DatabaseServerPreset "${server.spec.presetRef}" not found`,
-    };
-    return view;
-  }
-  const archive = heldArchive(
-    server,
-    mergeDatabaseServer(preset?.spec, server.spec).spec,
-  );
-  if (!archive) return view;
+  const { pitr, backupStorage } = server.spec;
+  if (!pitr) return view;
 
+  delete view.state;
   const ready = server.status?.conditions?.find(
     (c) => c.type === "ArchiveReady",
   );
@@ -489,150 +477,37 @@ function archiveOf(
     view.state = { tone: "ok", label: "Archiving" };
   } else if (ready?.status === "False") {
     view.state = { tone: "bad", label: ready.reason, message };
-  } else {
-    view.state = { tone: "warn", label: ready?.reason || "Waiting", message };
+  } else if (ready) {
+    view.state = { tone: "warn", label: ready.reason || "Waiting", message };
   }
-  const bucket = archive.objectStorageRef;
-  const config = byName(input.objectStorage, bucket);
-  const live = config ? archiveLocation(config, server) : "";
-  const held = heldLocation(server, live);
-  view.bucket = held
-    ? { name: bucket, location: held }
-    : bucketOf(input.objectStorage, bucket);
-  if (rollback) {
-    view.window = restoreWindow(
-      server,
-      bucket,
-      held ?? live,
-      archive.retentionPeriodDays,
-      input.now,
-    );
-  }
+  if (backupStorage)
+    view.bucket = bucketOf(input.objectStorage, backupStorage.objectStorageRef);
+  if (rollback)
+    view.window = restoreWindow(server, pitr.retentionDays, input.now);
   return view;
 }
 
-// heldLocation is the location that an unfinished rollback recorded, when the
-// bucket moved under it. The operator keeps the archive there until the
-// rollback finishes (recoveryHoldsLocation in internal/controller/databaseserver).
-function heldLocation(
-  server: Resource<"DatabaseServer">,
-  live: string,
-): string | undefined {
-  const running = server.status?.recovery;
-  const recorded = running?.archive?.location;
-  if (running?.completedAt || !recorded || !live || recorded === live) {
-    return undefined;
-  }
-  return recorded;
-}
-
-// heldArchive is the archive that the operator runs: while a rollback is
-// unfinished, it keeps the archive that status.recovery recorded against an
-// edit of the spec (recoveryHoldsSpec and heldArchive in
-// internal/controller/databaseserver).
-function heldArchive(
-  server: Resource<"DatabaseServer">,
-  spec: DatabaseServerSpec,
-): DatabaseServerSpec["archive"] {
-  const running = server.status?.recovery;
-  const recorded = running?.archive;
-  if (!recorded || running.completedAt) return spec.archive;
-  const contractHeld =
-    !!running.contract && running.contract !== spec.databaseServerConfig;
-  if (!spec.archive && !recorded.retentionPeriodDays && !contractHeld) {
-    return undefined;
-  }
-  return {
-    objectStorageRef: recorded.objectStorageRef,
-    retentionPeriodDays:
-      recorded.retentionPeriodDays || spec.archive?.retentionPeriodDays || 0,
-    baseBackupSchedule:
-      recorded.baseBackupSchedule || spec.archive?.baseBackupSchedule,
-  };
-}
-
-// restoreWindow follows the operator: SelectArchive in
-// pkg/components/databaseserver picks the record and refuses one at another
-// location, and outOfReach in internal/controller/databaseserver refuses a
-// point before the retention period or reachableFrom.
+// restoreWindow is the one interval that a rollback can reach without a
+// break. Before reachableFrom, the archive can hold a stretch that the
+// operator refuses, so the window never starts earlier.
 function restoreWindow(
   server: Resource<"DatabaseServer">,
-  bucket: string,
-  location: string,
   retentionDays: number,
   now: string,
 ): RestoreInterval[] {
-  const archive = server.status?.archive;
+  const { reachableFrom, reachableUntil } = server.status ?? {};
+  const reachable = parse(reachableFrom);
+  if (reachable === undefined) return [];
   const nowMs = parse(now) ?? Date.now();
   const cutoff = nowMs - retentionDays * 86_400_000;
-  const reachable = parse(archive?.reachableFrom);
-  const [floor, floorText] =
-    reachable !== undefined && reachable > cutoff
-      ? [reachable, archive!.reachableFrom!]
-      : [cutoff, new Date(cutoff).toISOString()];
-  const window: RestoreInterval[] = [];
-  for (const record of archive?.history ?? []) {
-    const ref = record.objectStorageRef || bucket;
-    const at = record.location || (ref === bucket ? location : "");
-    const recordFrom = parse(record.from);
-    if (!at || at !== location || recordFrom === undefined) continue;
-    const from = recordFrom >= floor ? record.from : floorText;
-    // The API says a restore cannot reach past unverifiedFrom.
-    const interval: RestoreInterval = record.to
-      ? { from, to: record.to }
-      : record.unverifiedFrom
-        ? { from, to: record.unverifiedFrom, failing: true }
-        : { from };
-    const end = interval.to ? (parse(interval.to) ?? -Infinity) : nowMs;
-    if (Math.max(recordFrom, floor) < end) window.push(interval);
-  }
-  return window;
-}
-
-/**
- * archiveLocation returns where the operator writes the archive of server
- * in config, as ArchiveLocation in pkg/components/databaseserver writes it.
- * status.archive.history records hold locations of this form.
- */
-export function archiveLocation(
-  config: Resource<"ObjectStorageConfig">,
-  server: Resource<"DatabaseServer">,
-): string {
-  const { namespace = "", name = "", uid = "" } = server.metadata ?? {};
-  const segment = `${name}-${bytesToHex(sha256(utf8ToBytes(uid))).slice(0, 8)}`;
-  return locationOf(config, `databaseserver/${namespace}/${segment}`);
-}
-
-// locationOf is LocationOf of ObjectStorageConfig in api/v1.
-function locationOf(
-  config: Resource<"ObjectStorageConfig">,
-  path: string,
-): string {
-  const trim = (text: string) => text.replace(/^\/+|\/+$/g, "");
-  const trimRight = (text: string) => text.replace(/\/+$/, "");
-  const { type, s3, gcs, azureBlob } = config.spec;
-  const basePath =
-    type === "S3"
-      ? s3?.basePath
-      : type === "GCS"
-        ? gcs?.basePath
-        : azureBlob?.basePath;
-  const base = trim(`${trim(basePath ?? "")}/${trim(path)}`);
-  if (type === "S3" && s3) {
-    const endpoint = trimRight(s3.endpoint ?? "");
-    const service = endpoint
-      ? `endpoint ${endpoint}`
-      : `region ${s3.region ?? ""}`;
-    return `s3://${s3.bucketName}/${base} (${service})`;
-  }
-  if (type === "GCS" && gcs) return `gs://${gcs.bucketName}/${base}`;
-  if (type === "AzureBlob" && azureBlob) {
-    const endpoint =
-      trimRight(azureBlob.endpoint ?? "") ||
-      `https://${azureBlob.accountName}.blob.core.windows.net`;
-    return `azblob://${azureBlob.accountName}/${azureBlob.container}/${base} (endpoint ${endpoint})`;
-  }
-  return "";
+  const until = parse(reachableUntil);
+  const end = until === undefined ? nowMs : Math.min(until, nowMs);
+  if (Math.max(reachable, cutoff) >= end) return [];
+  const interval: RestoreInterval = {
+    from: reachable >= cutoff ? reachableFrom! : new Date(cutoff).toISOString(),
+  };
+  if (until !== undefined && until <= nowMs) interval.to = reachableUntil;
+  return [interval];
 }
 
 function bucketOf(

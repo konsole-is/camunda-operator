@@ -12,8 +12,9 @@ import {
   type OptionPick,
   optionPicks,
   own,
-  PRESET_LISTS,
   setOwn,
+  type StorageChoiceKind,
+  storageChoicesOf,
   unsetRequired,
 } from "@/lib/policy";
 import {
@@ -45,8 +46,8 @@ export type ParameterSetting = {
   template: boolean;
   /** hostPattern is set for a host pattern of an access registration. */
   hostPattern: boolean;
-  /** presetKind is set for the parameter that lists presets of that kind. */
-  presetKind?: keyof typeof PRESET_LISTS;
+  /** choiceKind is set for the parameter that names a preset or a class, which the environment lists. */
+  choiceKind?: StorageChoiceKind;
   /** needsValue tells whether the schema requires the parameter and a claim that picks the option gets no value for it (unsetRequired). */
   needsValue: boolean;
   /** needsValueFor are the picks that get no value, set only when other picks of the option get one. */
@@ -151,7 +152,7 @@ function settingsOf(
         : undefined;
       const parameterSchema = propertySchema ?? others;
       const policy: Policy = own(policies, parameter) ?? {};
-      const presetKind = entry && own(entry.lists, parameter);
+      const choiceKind = entry && own(entry.lists, parameter);
       const registrationValue = own(values, parameter);
       const missing = unset.get(parameter);
       return {
@@ -172,8 +173,8 @@ function settingsOf(
         hostPattern:
           access &&
           (HOST_PATTERN_PARAMETERS as readonly string[]).includes(parameter),
-        ...((presetKind === "ElasticsearchClusterPreset" ||
-          presetKind === "DatabaseServerPreset") && { presetKind }),
+        ...((choiceKind === "ElasticsearchClusterPreset" ||
+          choiceKind === "DatabaseServerClass") && { choiceKind }),
         needsValue: missing !== undefined,
         ...(missing &&
           missing.length < pickCount && { needsValueFor: missing }),
@@ -245,7 +246,7 @@ export function allowedErrors(
 
 /**
  * settingErrors returns an error for each value of settings that its schema,
- * its template check, or the preset list of spec refuses, at
+ * its template check, or the preset or class list of spec refuses, at
  * spec.parameters.<registration>.<parameter>.value or .allowed.<row>.value.
  * An allowed value of an array parameter that is not a list is one item.
  */
@@ -257,7 +258,7 @@ export function settingErrors(
   for (const option of settings) {
     for (const p of option.parameters) {
       const path = `spec.parameters.${option.registration}.${p.name}`;
-      const presets = p.presetKind && presetsOf(spec, p.presetKind);
+      const choices = p.choiceKind && storageChoicesOf(spec, p.choiceKind);
       const check = (
         schema: OpenAPISchema | undefined,
         value: unknown,
@@ -267,8 +268,11 @@ export function settingErrors(
         const found = [
           ...(result && !result.ok ? result.errors : []),
           ...(p.template ? templateErrors(value) : []),
-          ...(presets && typeof value === "string" && !presets.includes(value)
-            ? [{ path: "", message: presetMessage(value) }]
+          ...(p.choiceKind &&
+          choices &&
+          typeof value === "string" &&
+          !choices.includes(value)
+            ? [{ path: "", message: choiceMessage(p.choiceKind, value) }]
             : []),
         ];
         if (found.length > 0)
@@ -296,17 +300,11 @@ export function settingErrors(
   return errors;
 }
 
-/** presetsOf returns the presets of kind that spec lists. */
-export function presetsOf(
-  spec: Spec,
-  kind: NonNullable<ParameterSetting["presetKind"]>,
-): string[] {
-  return spec.presets?.[PRESET_LISTS[kind]] ?? [];
-}
-
-/** presetMessage is the error of a preset parameter that names the preset name, which the environment does not list. */
-export function presetMessage(name: string): string {
-  return `The environment does not allow the preset ${name}. Check it under Presets, or pick another.`;
+/** choiceMessage is the error of a parameter that names the object name of kind, which the environment does not list. */
+export function choiceMessage(kind: StorageChoiceKind, name: string): string {
+  return kind === "DatabaseServerClass"
+    ? `The environment does not allow the class ${name}. Check it under Database server classes, or pick another.`
+    : `The environment does not allow the preset ${name}. Check it under Presets, or pick another.`;
 }
 
 /** unknownOptions returns the names of spec.parameters that no registration has, sorted. */

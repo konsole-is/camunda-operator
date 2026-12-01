@@ -3,8 +3,6 @@ import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import type { CamundaClusterClaim } from "@/generated/crds/camundaclusterclaim";
 import type { CamundaManagementCluster } from "@/generated/crds/camundamanagementcluster";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
-import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { Environment } from "@/generated/crds/environment";
 import { parseImagesTable, type ImagesTable } from "@/startup/bundled-data";
 import type { PlatformSources } from "./sources";
@@ -152,20 +150,7 @@ export function platformFixtures(): PlatformSources {
         { platformConfigRef: "oidc-prod", identity: { version: "8.9.14" } },
       ),
     ],
-    databaseServers: [
-      namespaced<DatabaseServer>("DatabaseServer", "team-a", "orders-db", {
-        presetRef: "pg-standard",
-      }),
-    ],
     clusterPresets: [],
-    databasePresets: [
-      {
-        apiVersion: "fleet.camunda.io/v1alpha1",
-        kind: "DatabaseServerPreset",
-        metadata: { name: "pg-standard" },
-        spec: { server: { platformConfigRef: "oidc-prod" } },
-      } as unknown as DatabaseServerPreset,
-    ],
     releases: [],
     clusterClaims: [
       namespaced<CamundaClusterClaim>(
@@ -225,10 +210,7 @@ export const twoMinorTable: ImagesTable = parseImagesTable({
         tagPrefix: "quay-optimized-",
         version: "26.6.4",
       },
-      postgres: {
-        repository: "ghcr.io/cloudnative-pg/postgresql",
-        version: "17",
-      },
+      postgres: { version: "17" },
       elasticsearch: { version: "9.2.8" },
     },
     "8.10": {
@@ -250,10 +232,7 @@ export const twoMinorTable: ImagesTable = parseImagesTable({
         tagPrefix: "quay-optimized-",
         version: "26.6.4",
       },
-      postgres: {
-        repository: "ghcr.io/cloudnative-pg/postgresql",
-        version: "17",
-      },
+      postgres: { version: "17" },
       elasticsearch: { version: "9.2.8" },
     },
   },

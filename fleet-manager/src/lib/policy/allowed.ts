@@ -44,11 +44,43 @@ export type AllowedInput = (
   requests?: readonly PluginRequest[];
 };
 
-/** PRESET_LISTS names the list under spec.presets of an Environment for each preset kind of a built-in storage option. */
-export const PRESET_LISTS = {
-  ElasticsearchClusterPreset: "elasticsearchCluster",
-  DatabaseServerPreset: "databaseServer",
-} as const;
+/** StorageChoiceKind is a kind whose objects a parameter of a built-in storage option names, and that an Environment lists. */
+export type StorageChoiceKind =
+  "ElasticsearchClusterPreset" | "DatabaseServerClass";
+
+/** STORAGE_CHOICE_FIELDS is the field of an Environment that lists the objects of each kind that a claim can use. */
+export const STORAGE_CHOICE_FIELDS: Readonly<
+  Record<StorageChoiceKind, string>
+> = {
+  ElasticsearchClusterPreset: "spec.presets.elasticsearchCluster",
+  DatabaseServerClass: "spec.databaseServerClasses",
+};
+
+/** storageChoicesOf returns the names of the objects of kind that spec lists. */
+export function storageChoicesOf(
+  spec: Environment["spec"],
+  kind: StorageChoiceKind,
+): readonly string[] {
+  return kind === "ElasticsearchClusterPreset"
+    ? (spec.presets?.elasticsearchCluster ?? [])
+    : (spec.databaseServerClasses ?? []);
+}
+
+/**
+ * storageChoiceOf returns the parameter of the built-in registration that
+ * names an object of a StorageChoiceKind, with that kind, and undefined for
+ * any other registration.
+ */
+export function storageChoiceOf(
+  registration: string,
+): { parameter: string; kind: StorageChoiceKind } | undefined {
+  const lists = own(BUILTIN_OPTIONS, registration)?.lists ?? {};
+  for (const [parameter, kind] of Object.entries(lists)) {
+    if (kind === "ElasticsearchClusterPreset" || kind === "DatabaseServerClass")
+      return { parameter, kind };
+  }
+  return undefined;
+}
 
 /**
  * checkAllowed refuses with NotAllowed the first value of a claim that its
@@ -56,14 +88,15 @@ export const PRESET_LISTS = {
  * this order: the preset, the release, each selection in claim order in a
  * section whose appliesTo does not list kind, each registration in claim
  * order, each required section that applies to kind and has no selection in
- * name order, each parameter, and the preset of each built-in storage
+ * name order, each parameter, and the choice of each built-in storage
  * selection in claim order.
- * The preset of a built-in storage selection is the preset parameter of its
- * request, and it must be in spec.presets.elasticsearchCluster or
- * spec.presets.databaseServer, by the kind of the preset. A preset that the
- * request in requests of the same section and registration already carries
- * passes. An empty list allows no preset.
- * Without an Environment, every preset and release passes. The registrations
+ * The choice of a built-in storage selection is the parameter of its request
+ * that storageChoiceOf names: the preset of elasticsearch, which must be in
+ * spec.presets.elasticsearchCluster, and the class of database-server and
+ * management-database-server, which must be in spec.databaseServerClasses. A
+ * choice that the request in requests of the same section and registration
+ * already carries passes. An empty list allows no choice.
+ * Without an Environment, every preset, class, and release passes. The registrations
  * and the parameters are checked against the snapshot. A key that is not
  * claim-editable passes only with the value of the snapshot, and a null
  * value of the snapshot is no value. A claim-editable key with choices takes
@@ -135,7 +168,7 @@ export function checkAllowed(
   }
 
   if (environment) {
-    const refused = checkStoragePresets(
+    const refused = checkStorageChoices(
       environment,
       policy,
       selections,
@@ -169,58 +202,55 @@ function appliesTo(
   return !found || (kind !== undefined && found.spec.appliesTo.includes(kind));
 }
 
-function checkStoragePresets(
+function checkStorageChoices(
   environment: Environment,
   policy: ResolvedPolicy,
   selections: readonly PluginSelection[],
   requests: readonly PluginRequest[],
 ): { refusal: Refusal } | { error: string } | undefined {
   for (const s of selections) {
-    const kind = own(BUILTIN_OPTIONS, s.registration)?.lists.preset;
-    if (
-      kind !== "ElasticsearchClusterPreset" &&
-      kind !== "DatabaseServerPreset"
-    )
-      continue;
+    const choice = storageChoiceOf(s.registration);
+    if (!choice) continue;
     const parameters = requestParameters(
       s,
       own(policy.parameters ?? {}, s.registration) ?? {},
     );
     if (!("value" in parameters)) return parameters;
-    const preset = presetOf(parameters.value);
-    const list = PRESET_LISTS[kind];
+    const name = choiceOf(parameters.value, choice.parameter);
     if (
-      preset === undefined ||
-      (environment.spec.presets?.[list] ?? []).includes(preset) ||
+      name === undefined ||
+      storageChoicesOf(environment.spec, choice.kind).includes(name) ||
       requests.some(
         (r) =>
           r.spec.section === s.section &&
           r.spec.registration === s.registration &&
-          presetOf(r.spec.parameters) === preset,
+          choiceOf(r.spec.parameters, choice.parameter) === name,
       )
     )
       continue;
     const env = environment.metadata.name ?? "";
+    const field = STORAGE_CHOICE_FIELDS[choice.kind];
     const claimed = decodeObject(s.parameters) ?? {};
     if (
-      Object.hasOwn(claimed, "preset") &&
-      own(policy.parameters ?? {}, s.registration)?.preset?.claimEditable
+      Object.hasOwn(claimed, choice.parameter) &&
+      own(policy.parameters ?? {}, s.registration)?.[choice.parameter]
+        ?.claimEditable
     ) {
       return notAllowed(
-        `${kind} "${preset}" is not in spec.presets.${list} of Environment "${env}"`,
+        `${choice.kind} "${name}" is not in ${field} of Environment "${env}"`,
       );
     }
     return notAllowed(
-      `${kind} "${preset}" of spec.parameters.${s.registration}.preset is not in spec.presets.${list} of Environment "${env}"`,
+      `${choice.kind} "${name}" of spec.parameters.${s.registration}.${choice.parameter} is not in ${field} of Environment "${env}"`,
     );
   }
   return undefined;
 }
 
-// A preset that is not a name is left to the parameter schema of the
+// A choice that is not a name is left to the parameter schema of the
 // registration.
-function presetOf(parameters: unknown): string | undefined {
-  return nameOf(decodeObject(parameters)?.preset);
+function choiceOf(parameters: unknown, parameter: string): string | undefined {
+  return nameOf(decodeObject(parameters)?.[parameter]);
 }
 
 function checkParameters(

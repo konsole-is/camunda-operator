@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LATER_POINTS_NOTE } from "./backup-actions";
 import {
   type BackupRow,
   type BackupStorage,
@@ -142,11 +143,13 @@ function DatabaseTerms({ database }: { database: DatabaseView }) {
       </Term>
       {archive && (
         <>
-          <Term label="Archive">
-            <Tone tone={archive.state.tone} title={archive.state.message}>
-              {archive.state.label}
-            </Tone>
-          </Term>
+          {archive.state && (
+            <Term label="Archive">
+              <Tone tone={archive.state.tone} title={archive.state.message}>
+                {archive.state.label}
+              </Tone>
+            </Term>
+          )}
           {archive.bucket && (
             <Term label="Archive bucket">{bucketText(archive.bucket)}</Term>
           )}
@@ -166,28 +169,15 @@ function RestoreWindow({ window }: { window: RestoreInterval[] }) {
   return (
     <ul className="flex flex-col gap-0.5">
       {window.map((interval, i) => (
-        <Fragment key={interval.from}>
-          {i > 0 && !adjoins(window[i - 1], interval) && (
-            <li className="text-xs text-muted">No restore point in this gap</li>
+        <li key={interval.from}>
+          {dateTime(interval.from)} to{" "}
+          {interval.to ? dateTime(interval.to) : "now"}
+          {interval.to && i === window.length - 1 && (
+            <span className="block text-xs text-warn">{LATER_POINTS_NOTE}</span>
           )}
-          <li>
-            {dateTime(interval.from)} to{" "}
-            {interval.to ? dateTime(interval.to) : "now"}
-            {interval.failing && (
-              <span className="block text-xs text-warn">
-                Uploads are failing after this point
-              </span>
-            )}
-          </li>
-        </Fragment>
+        </li>
       ))}
     </ul>
-  );
-}
-
-function adjoins(before: RestoreInterval, after: RestoreInterval): boolean {
-  return (
-    before.to !== undefined && Date.parse(before.to) === Date.parse(after.from)
   );
 }
 

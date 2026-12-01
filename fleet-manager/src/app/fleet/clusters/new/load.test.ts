@@ -39,7 +39,7 @@ describe("loadCreateCluster", () => {
       "PluginSection",
       "PluginRegistration",
       "ElasticsearchClusterPreset",
-      "DatabaseServerPreset",
+      "DatabaseServerClass",
       "SearchConfig",
       "DatabaseConfig",
       "ObjectStorageConfig",
@@ -74,7 +74,7 @@ describe("loadCreateCluster", () => {
       "PluginRegistration",
       "PluginRequest",
       "ElasticsearchClusterPreset",
-      "DatabaseServerPreset",
+      "DatabaseServerClass",
       "SearchConfig",
       "DatabaseConfig",
       "ObjectStorageConfig",
@@ -94,14 +94,14 @@ describe("loadCreateCluster", () => {
     const data = await loadCreateCluster();
     expect([
       data.elasticsearchPresets,
-      data.databaseServerPresets,
+      data.databaseServerClasses,
       data.searchConfigs,
       data.databaseConfigs,
       data.objectStorageConfigs,
     ]).toEqual(
       [
         "ElasticsearchClusterPreset",
-        "DatabaseServerPreset",
+        "DatabaseServerClass",
         "SearchConfig",
         "DatabaseConfig",
         "ObjectStorageConfig",

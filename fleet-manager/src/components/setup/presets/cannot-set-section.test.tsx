@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 describe("CannotSetSection", () => {
   it("lists the fields that a preset cannot set", () => {
-    render(<CannotSetSection kind="DatabaseServerPreset" />);
+    render(<CannotSetSection kind="ElasticsearchClusterPreset" />);
     const list = screen.getByRole("list", {
       name: "Fields a preset cannot set",
     });
@@ -18,7 +18,7 @@ describe("CannotSetSection", () => {
     ).toEqual([
       "presetRef",
       "releaseRef",
-      "databaseServerConfig",
+      "searchConfig",
       "suspend",
       "version",
     ]);

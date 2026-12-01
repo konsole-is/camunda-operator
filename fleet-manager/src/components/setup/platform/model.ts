@@ -49,7 +49,7 @@ export const MINOR_KINDS: readonly KindName[] = [
 
 /** ROLL_NOTICE says which users a change of a platform config changes. */
 export const ROLL_NOTICE =
-  "A change rolls the pods of every cluster and management plane that uses this config, and of the Optimize of each such cluster. A database server changes only when the postgres image changes.";
+  "A change rolls the pods of every cluster and management plane that uses this config, and of the Optimize of each such cluster.";
 
 /** CREATE_EFFECT says what the create of a platform config changes. */
 export const CREATE_EFFECT =

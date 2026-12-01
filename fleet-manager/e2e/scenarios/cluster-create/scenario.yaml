@@ -2,8 +2,9 @@ schemaVersion: 1
 description: >-
   An Environment Apps that lets a claim create its namespace with the
   label team, and that asks for a new Elasticsearch cluster from the
-  preset small-es as secondary storage. One namespace, apps-existing,
-  belongs to it. The cluster create flow writes a new namespace and a
+  preset small-es as secondary storage. It also allows a new PostgreSQL
+  server of the class cloudnative-pg, whose class and size values a claim
+  sets. One namespace, apps-existing, belongs to it. The cluster create flow writes a new namespace and a
   claim in it. No controller runs while the page test runs.
 seed:
   - apiVersion: v1
@@ -53,6 +54,7 @@ seed:
       presets:
         camundaCluster: [small]
         elasticsearchCluster: [small-es]
+      databaseServerClasses: [cloudnative-pg]
       releases:
         allowed: [camunda-8-9-0]
         default: camunda-8-9-0
@@ -62,9 +64,14 @@ seed:
       sections:
         secondary-storage:
           required: true
-          allowed: [elasticsearch]
+          allowed: [elasticsearch, database-server]
           default: elasticsearch
       parameters:
         elasticsearch:
           preset:
             value: small-es
+        database-server:
+          class:
+            claimEditable: true
+          overrides:
+            claimEditable: true

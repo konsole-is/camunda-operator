@@ -48,9 +48,12 @@ const environment = (
       },
       access: { allowed: ["gateway"] },
     },
-    presets: { databaseServer: ["small", "large"] },
+    databaseServerClasses: ["cloudnative-pg"],
     parameters: {
-      "management-database-server": { preset: { claimEditable: true } },
+      "management-database-server": {
+        class: { claimEditable: true, value: "cloudnative-pg" },
+        overrides: { claimEditable: true },
+      },
       "existing-database-configs": {
         keycloak: { claimEditable: true },
         identity: { claimEditable: true },
@@ -117,16 +120,53 @@ const databaseApp = (title: string) => ({
   title,
 });
 
-const databaseServerPreset = (
-  name: string,
-  instances: number,
-  storageSize: string,
-) => ({
+const cpuAndMemory = {
+  type: "object",
+  properties: { cpu: { type: "string" }, memory: { type: "string" } },
+};
+const serverSize = {
+  type: "object",
+  title: "Size",
+  properties: {
+    resources: {
+      type: "object",
+      properties: { requests: cpuAndMemory, limits: cpuAndMemory },
+    },
+    instanceClass: { type: "string" },
+  },
+};
+
+const databaseServerClass = {
   apiVersion: "core.camunda.io/v1",
-  kind: "DatabaseServerPreset",
-  metadata: { name },
-  spec: { server: { instances, storageSize } },
-});
+  kind: "DatabaseServerClass",
+  metadata: { name: "cloudnative-pg" },
+  spec: {
+    controller: "camunda.io/cloudnative-pg",
+    sizes: [
+      {
+        name: "small",
+        description: "For development.",
+        size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+      },
+      {
+        name: "large",
+        description: "For production.",
+        size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+      },
+    ],
+  },
+  status: {
+    conditions: [
+      {
+        type: "Accepted",
+        status: "True",
+        reason: "Accepted",
+        message: "",
+        lastTransitionTime: "2026-11-10T00:00:00Z",
+      },
+    ],
+  },
+};
 
 const databaseConfig = (name: string) => ({
   apiVersion: "core.camunda.io/v1",
@@ -260,10 +300,19 @@ const data = {
         controller: builtin,
         parameters: {
           type: "object",
-          required: ["preset"],
+          required: ["class"],
           properties: {
-            preset: { type: "string", minLength: 1, title: "Preset" },
+            class: { type: "string", minLength: 1, title: "Class" },
             databases: { type: "array", items: { type: "string" } },
+            overrides: {
+              type: "object",
+              title: "Overrides",
+              properties: {
+                size: serverSize,
+                instances: { type: "integer", minimum: 1, title: "Instances" },
+                storageSize: { type: "string", title: "Storage size" },
+              },
+            },
           },
         },
       },
@@ -305,10 +354,7 @@ const data = {
       metadata: { name: "plane-legacy" },
     },
   ],
-  databaseServerPresets: [
-    databaseServerPreset("small", 1, "10Gi"),
-    databaseServerPreset("large", 3, "100Gi"),
-  ],
+  databaseServerClasses: [databaseServerClass],
   databaseConfigs: [
     databaseConfig("keycloak-db"),
     databaseConfig("identity-db"),
@@ -362,7 +408,13 @@ const reviewStorage: PlaneDraft["storage"] = {
     {
       section: "management-database",
       registration: "management-database-server",
-      parameters: { preset: "small" },
+      parameters: {
+        class: "cloudnative-pg",
+        overrides: {
+          size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+          storageSize: "20Gi",
+        },
+      },
     },
   ],
   access: [{ section: "access", registration: "gateway" }],
@@ -434,8 +486,8 @@ function PlaneCreateHarness({
     accessRequests: data.accessRequests as PlaneModels["accessRequests"],
     authConfigs: data.authConfigs.map((c) => c.metadata?.name ?? ""),
     objects: {
-      DatabaseServerPreset:
-        data.databaseServerPresets as PlaneModels["objects"]["DatabaseServerPreset"],
+      DatabaseServerClass:
+        data.databaseServerClasses as PlaneModels["objects"]["DatabaseServerClass"],
       DatabaseConfig:
         data.databaseConfigs as PlaneModels["objects"]["DatabaseConfig"],
     },

@@ -112,8 +112,8 @@ describe("PresetList", () => {
     const hrefs = screen
       .getAllByRole("link")
       .map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/setup/presets/cluster/medium");
     expect(hrefs).toContain("/setup/presets/elasticsearch/standard");
-    expect(hrefs).toContain("/setup/presets/postgresql/standard");
   });
 
   it("selects nothing at first and selects only the unused presets with Select all unused", () => {
@@ -121,7 +121,7 @@ describe("PresetList", () => {
     expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Select all unused" }));
     expect(
-      screen.getByRole("button", { name: "Delete 3 presets" }),
+      screen.getByRole("button", { name: "Delete 2 presets" }),
     ).toHaveProperty("disabled", false);
     expect(within(rowOf(/medium/)).getByRole("checkbox")).toHaveProperty(
       "disabled",
@@ -132,13 +132,13 @@ describe("PresetList", () => {
   it("filters by kind", () => {
     setup();
     fireEvent.change(screen.getByLabelText("Kind"), {
-      target: { value: "postgresql" },
+      target: { value: "cluster" },
     });
     const names = screen
       .getAllByRole("row")
       .slice(1)
       .map((r) => within(r).getAllByRole("cell")[1]?.textContent);
-    expect(names.map((n) => n?.split(" ")[0])).toEqual(["small", "standard"]);
+    expect(names).toEqual([expect.stringMatching(/^medium/), "spare"]);
   });
 
   it("deletes the selected presets in one write and shows the result", async () => {
@@ -328,7 +328,6 @@ describe("PresetList", () => {
         ...presetFixtures(),
         clusterPresets: [],
         elasticsearchPresets: [],
-        databasePresets: [],
       },
     });
     expect(

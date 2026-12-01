@@ -171,7 +171,7 @@ describe("loadClusterPage", () => {
       "Environment",
       "CamundaClusterPreset",
       "CamundaRelease",
-      "DatabaseServerPreset",
+      "DatabaseServerClass",
       "PluginSection",
       "PluginRegistration",
       "CamundaPlatformConfig",

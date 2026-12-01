@@ -20,13 +20,3 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ClusterPreset: Story = { name: "Cluster preset" };
-
-export const PostgreSqlPreset: Story = {
-  name: "PostgreSQL preset",
-  args: {
-    facts: presetFacts(
-      "DatabaseServerPreset",
-      presetBody(sources.databasePresets[1]),
-    ),
-  },
-};

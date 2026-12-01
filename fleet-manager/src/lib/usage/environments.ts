@@ -40,7 +40,7 @@ export function environmentCounts(
 export type EnvironmentListedKind =
   | "CamundaClusterPreset"
   | "ElasticsearchClusterPreset"
-  | "DatabaseServerPreset"
+  | "DatabaseServerClass"
   | "CamundaRelease";
 
 /** EnvironmentDefaultKind is a kind of which an Environment names one default. */
@@ -48,8 +48,8 @@ export type EnvironmentDefaultKind = "CamundaRelease" | "CamundaPlatformConfig";
 
 /**
  * allowedIn returns the names of the environments whose spec lists name for
- * kind: spec.presets.camundaCluster, .elasticsearchCluster, .databaseServer,
- * or spec.releases.allowed. The names are sorted by code unit. An empty name
+ * kind: spec.presets.camundaCluster, spec.presets.elasticsearchCluster,
+ * spec.databaseServerClasses, or spec.releases.allowed. The names are sorted by code unit. An empty name
  * matches nothing.
  */
 export function allowedIn(
@@ -92,8 +92,8 @@ function listedOf(
       return spec.presets?.camundaCluster ?? [];
     case "ElasticsearchClusterPreset":
       return spec.presets?.elasticsearchCluster ?? [];
-    case "DatabaseServerPreset":
-      return spec.presets?.databaseServer ?? [];
+    case "DatabaseServerClass":
+      return spec.databaseServerClasses ?? [];
     case "CamundaRelease":
       return spec.releases?.allowed ?? [];
   }

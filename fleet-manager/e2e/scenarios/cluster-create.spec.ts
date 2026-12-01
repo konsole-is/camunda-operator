@@ -104,3 +104,55 @@ test("creates a cluster with a new namespace and a new Elasticsearch", async ({
     "fleet-manager",
   );
 });
+
+test("creates a cluster on PostgreSQL with a class and size values", async ({
+  page,
+  scenario,
+}) => {
+  const next = page.getByRole("button", { name: "Next" });
+  await page.goto("/fleet/clusters/new");
+
+  await page.getByRole("radio", { name: /Apps/ }).check();
+  await page.getByRole("textbox", { name: "Name" }).first().fill("billing");
+  await page.getByRole("radio", { name: "Create a namespace" }).check();
+  await page.getByRole("textbox", { name: "Name" }).nth(1).fill("team-pg");
+  await page.getByRole("textbox", { name: "team" }).fill("billing");
+  await page.getByRole("radio", { name: /^small/ }).check();
+  await next.click();
+
+  const storage = page.getByRole("group", { name: /Secondary storage/ });
+  await storage.getByRole("radio", { name: /New PostgreSQL server/ }).check();
+  await storage.getByRole("radio", { name: /cloudnative-pg/ }).check();
+  await storage.getByRole("textbox", { name: "CPU request" }).fill("1");
+  await storage.getByRole("textbox", { name: "Memory request" }).fill("2Gi");
+  await storage.getByRole("textbox", { name: "Storage size" }).fill("20Gi");
+  await next.click();
+  await next.click();
+  await next.click();
+
+  const create = page.getByRole("button", { name: "Create" });
+  await expect(create).toBeEnabled();
+  await create.click();
+  await expect(
+    page.getByRole("heading", { name: "Creating the cluster billing" }),
+  ).toBeVisible();
+
+  const claim = await kubeRequest<CamundaClusterClaim>(
+    scenario.admin,
+    "GET",
+    "/apis/fleet.camunda.io/v1alpha1/namespaces/team-pg/camundaclusterclaims/billing",
+  );
+  expect(claim.spec.plugins).toEqual([
+    {
+      section: "secondary-storage",
+      registration: "database-server",
+      parameters: {
+        class: "cloudnative-pg",
+        overrides: {
+          size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+          storageSize: "20Gi",
+        },
+      },
+    },
+  ]);
+});

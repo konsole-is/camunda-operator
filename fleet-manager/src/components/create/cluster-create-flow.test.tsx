@@ -268,7 +268,7 @@ function data(over: Partial<ClusterCreateData> = {}): ClusterCreateData {
     registrations: [gateway, internal],
     accessRequests: [billingAccess],
     elasticsearchPresets: [],
-    databaseServerPresets: [],
+    databaseServerClasses: [],
     searchConfigs: [],
     databaseConfigs: [],
     objectStorageConfigs: [],

@@ -163,12 +163,12 @@ describe("optionSettings", () => {
     expect(settings.parameters.map((p) => p.name)).toEqual(["preset"]);
   });
 
-  it("names the preset kind of the parameter that lists presets", () => {
+  it("names the kind of the parameter that names a class", () => {
     const database = registration("database-server", ["secondary-storage"], {
       controller: { name: BUILTIN_CONTROLLER },
       parameters: {
         type: "object",
-        properties: { preset: { type: "string" } },
+        properties: { class: { type: "string" } },
       },
     } as Partial<PluginRegistration["spec"]>);
     const [settings] = optionSettings(
@@ -176,7 +176,7 @@ describe("optionSettings", () => {
       allowing({ "secondary-storage": ["database-server"] }),
       [],
     );
-    expect(settings.parameters[0].presetKind).toBe("DatabaseServerPreset");
+    expect(settings.parameters[0].choiceKind).toBe("DatabaseServerClass");
   });
 
   it("marks the access patterns and the template parameters", () => {
@@ -534,13 +534,13 @@ describe("optionSettings of the values of a registration", () => {
   });
 });
 
-describe("settingErrors of a preset parameter", () => {
-  it("names a preset value and a choice that the presets of the environment do not list", () => {
+describe("settingErrors of a class parameter", () => {
+  it("names a class value and a choice that the classes of the environment do not list", () => {
     const database = registration("database-server", ["secondary-storage"], {
       controller: { name: BUILTIN_CONTROLLER },
       parameters: {
         type: "object",
-        properties: { preset: { type: "string" } },
+        properties: { class: { type: "string" } },
       },
     } as Partial<PluginRegistration["spec"]>);
     const spec: Environment["spec"] = {
@@ -548,7 +548,7 @@ describe("settingErrors of a preset parameter", () => {
         { "secondary-storage": ["database-server"] },
         {
           "database-server": {
-            preset: {
+            class: {
               value: "pg-gone",
               claimEditable: true,
               allowed: [
@@ -559,23 +559,23 @@ describe("settingErrors of a preset parameter", () => {
           },
         },
       ),
-      presets: { databaseServer: ["pg-small"] },
+      databaseServerClasses: ["pg-small"],
     };
     expect(settingErrors(optionSettings([database], spec, []), spec)).toEqual([
       {
-        path: "spec.parameters.database-server.preset.value",
+        path: "spec.parameters.database-server.class.value",
         message:
-          "The environment does not allow the preset pg-gone. Check it under Presets, or pick another.",
+          "The environment does not allow the class pg-gone. Check it under Database server classes, or pick another.",
       },
       {
-        path: "spec.parameters.database-server.preset.allowed.1.value",
+        path: "spec.parameters.database-server.class.allowed.1.value",
         message:
-          "The environment does not allow the preset pg-gone. Check it under Presets, or pick another.",
+          "The environment does not allow the class pg-gone. Check it under Database server classes, or pick another.",
       },
     ]);
   });
 
-  it("names a preset that the environment does not list also for a parameter without a schema", () => {
+  it("names a class that the environment does not list also for a parameter without a schema", () => {
     const database = registration("database-server", ["secondary-storage"], {
       controller: { name: BUILTIN_CONTROLLER },
       parameters: { type: "object" },
@@ -583,15 +583,15 @@ describe("settingErrors of a preset parameter", () => {
     const spec: Environment["spec"] = {
       ...allowing(
         { "secondary-storage": ["database-server"] },
-        { "database-server": { preset: { value: "pg-gone" } } },
+        { "database-server": { class: { value: "pg-gone" } } },
       ),
-      presets: { databaseServer: ["pg-small"] },
+      databaseServerClasses: ["pg-small"],
     };
     expect(
       settingErrors(optionSettings([database], spec, []), spec).map(
         (e) => e.path,
       ),
-    ).toEqual(["spec.parameters.database-server.preset.value"]);
+    ).toEqual(["spec.parameters.database-server.class.value"]);
   });
 });
 

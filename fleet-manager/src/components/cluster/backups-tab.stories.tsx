@@ -61,7 +61,6 @@ function input(over: Partial<BackupStorageInput>): BackupStorageInput {
     databaseConfigs: [],
     databaseServerConfigs: [],
     databaseServers: [],
-    databaseServerPresets: [],
     databases: [],
     schedules: [],
     now,
@@ -165,24 +164,16 @@ const pgInput = input({
       "DatabaseServer",
       "orders-pg",
       {
+        class: "cloudnative-pg",
         databaseServerConfig: "orders-pg",
-        archive: { objectStorageRef: "wal", retentionPeriodDays: 30 },
+        pitr: { retentionDays: 30 },
+        backupStorage: { objectStorageRef: "wal" },
       },
       {
         conditions: [
           { type: "ArchiveReady", status: "True", reason: "Archiving" },
         ],
-        archive: {
-          history: [
-            {
-              serverName: "orders-pg",
-              from: "2026-09-01T00:00:00Z",
-              to: "2026-09-20T15:20:40Z",
-            },
-            { serverName: "orders-pg-r1", from: "2026-09-22T06:00:00Z" },
-          ],
-          reachableFrom: "2026-09-19T08:00:00Z",
-        },
+        reachableFrom: "2026-09-19T08:00:00Z",
       },
       { uid: "uid-orders-pg" },
     ),

@@ -94,8 +94,9 @@ import { TopologyView } from "./topology-view";
  * whose claim label names claimNameOf of the cluster. podSelector selects
  * the pods of the cluster by its owner label, and pods holds them.
  * backupStorage holds the objects that the Backups tab follows from the
- * cluster to its backup storage and its schedules. Its
- * databaseServerPresets are cluster-scoped.
+ * cluster to its backup storage and its schedules, and the classes that a
+ * DatabaseServer of a section names. Its databaseServerClasses are
+ * cluster-scoped.
  * optimizes holds every CamundaOptimize of the namespace, and sections and
  * registrations every PluginSection and PluginRegistration.
  * platformConfigs and managementAuthConfigs are cluster-scoped. grants and
@@ -130,7 +131,7 @@ export type ClusterPageData = {
     databaseConfigs: Resource<"DatabaseConfig">[];
     databaseServerConfigs: Resource<"DatabaseServerConfig">[];
     databaseServers: Resource<"DatabaseServer">[];
-    databaseServerPresets: Resource<"DatabaseServerPreset">[];
+    databaseServerClasses: Resource<"DatabaseServerClass">[];
     databases: Resource<"Database">[];
     schedules: Resource<"BackupSchedule">[];
   };
@@ -287,10 +288,10 @@ export function ClusterView({
     { namespace: ns },
     initial.backupStorage.databaseServers,
   );
-  const databaseServerPresets = useResources(
-    "DatabaseServerPreset",
+  const databaseServerClasses = useResources(
+    "DatabaseServerClass",
     {},
-    initial.backupStorage.databaseServerPresets,
+    initial.backupStorage.databaseServerClasses,
   );
   const databases = useResources(
     "Database",
@@ -373,7 +374,7 @@ export function ClusterView({
       kind: "Pod",
       opts: { namespace: ns, labelSelector: initial.podSelector },
     },
-    "DatabaseServerPreset",
+    "DatabaseServerClass",
     { kind: "BackupSchedule", opts: { namespace: ns } },
     { kind: "CamundaOptimize", opts: { namespace: ns } },
     "CamundaPlatformConfig",
@@ -434,7 +435,7 @@ export function ClusterView({
       ["DatabaseConfig", databaseConfigs],
       ["DatabaseServerConfig", databaseServerConfigs],
       ["DatabaseServer", databaseServers],
-      ["DatabaseServerPreset", databaseServerPresets],
+      ["DatabaseServerClass", databaseServerClasses],
       ["Database", databases],
       ["BackupSchedule", schedules],
       ["CamundaOptimize", optimizes],
@@ -585,7 +586,6 @@ export function ClusterView({
     databaseConfigs: databaseConfigs.items,
     databaseServerConfigs: databaseServerConfigs.items,
     databaseServers: databaseServers.items,
-    databaseServerPresets: databaseServerPresets.items,
     databases: [...stale, ...errors.map((e) => e.kind)].some((kind) =>
       PLACING_KINDS.includes(kind),
     )
@@ -690,6 +690,7 @@ export function ClusterView({
       openSection.request,
       elasticsearchClusters.items,
       databaseServers.items,
+      databaseServerClasses.items,
     );
   const sectionOverview = (builtin || sectionDetail) && (
     <div className="flex flex-col gap-4">

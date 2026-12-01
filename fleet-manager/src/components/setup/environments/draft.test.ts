@@ -82,7 +82,8 @@ describe("specOf", () => {
     expect(
       specOf(
         draft({
-          presets: { camundaCluster: ["small"], databaseServer: [] },
+          presets: { camundaCluster: ["small"], elasticsearchCluster: [] },
+          databaseServerClasses: [],
           releases: { allowed: ["8.9.1"], default: "" },
           namespaceCreation: { allowed: false, labels: { team: "a" } },
           sections,

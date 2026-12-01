@@ -705,7 +705,7 @@ describe("restore to a point in time", () => {
     },
   });
   const window: RestoreInterval[] = [
-    { from: "2026-11-05T00:00:00Z", to: "2026-11-08T00:00:00Z", failing: true },
+    { from: "2026-11-05T00:00:00Z", to: "2026-11-08T00:00:00Z" },
     { from: "2026-11-09T00:00:30Z" },
   ];
 
@@ -744,7 +744,7 @@ describe("restore to a point in time", () => {
       .getAllByRole("listitem")
       .map((li) => li.textContent);
     expect(items).toEqual([
-      "2026-11-05 00:00:00 UTC to 2026-11-08 00:00:00 UTC. Uploads are failing after this point.",
+      "2026-11-05 00:00:00 UTC to 2026-11-08 00:00:00 UTC",
       "2026-11-09 00:00:30 UTC to now",
     ]);
     pick(dialog, "2026-11-08T12:00:00");
@@ -757,6 +757,28 @@ describe("restore to a point in time", () => {
     pick(dialog, "2026-11-11T12:00:00");
     expect(
       within(dialog).getByText("Choose a point in the past."),
+    ).toBeTruthy();
+  });
+
+  it("point in time notes a window that ends before now and refuses a later point", async () => {
+    header(
+      context({
+        storage: archived([
+          { from: "2026-11-05T00:00:00Z", to: "2026-11-08T00:00:00Z" },
+        ]),
+      }),
+    );
+    const dialog = await openPoint();
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "2026-11-05 00:00:00 UTC to 2026-11-08 00:00:00 UTC. No restore point after this time yet.",
+    ]);
+    pick(dialog, "2026-11-09T00:00:00");
+    expect(
+      within(dialog).getByText("Choose a point inside the restore window."),
     ).toBeTruthy();
   });
 

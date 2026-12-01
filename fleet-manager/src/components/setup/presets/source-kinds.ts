@@ -4,12 +4,10 @@ import type { KindName } from "@/lib/k8s/kinds";
 export const PRESET_SOURCE_KINDS = {
   clusterPresets: "CamundaClusterPreset",
   elasticsearchPresets: "ElasticsearchClusterPreset",
-  databasePresets: "DatabaseServerPreset",
   environments: "Environment",
   namespaces: "Namespace",
   clusters: "CamundaCluster",
   elasticsearchClusters: "ElasticsearchCluster",
-  databaseServers: "DatabaseServer",
   clusterClaims: "CamundaClusterClaim",
   planeClaims: "CamundaManagementClusterClaim",
   requests: "PluginRequest",

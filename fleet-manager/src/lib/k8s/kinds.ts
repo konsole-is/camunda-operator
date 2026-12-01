@@ -21,7 +21,6 @@ import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
@@ -66,7 +65,6 @@ export interface KindTypes {
   DatabaseConfig: DatabaseConfig;
   DatabaseServer: DatabaseServer;
   DatabaseServerConfig: DatabaseServerConfig;
-  DatabaseServerPreset: DatabaseServerPreset;
   DatabaseServerClass: DatabaseServerClass;
   CloudNativePGSettings: CloudNativePGSettings;
   ElasticsearchCluster: ElasticsearchCluster;
@@ -190,12 +188,6 @@ export const KindMap = {
     version: "v1",
     plural: "databaseserverconfigs",
     scope: "Namespaced",
-  },
-  DatabaseServerPreset: {
-    group: core,
-    version: "v1",
-    plural: "databaseserverpresets",
-    scope: "Cluster",
   },
   DatabaseServerClass: {
     group: core,

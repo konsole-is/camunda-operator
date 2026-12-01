@@ -256,7 +256,7 @@ describe("BackupsTab", () => {
     };
   }
 
-  it("shows a failing archive with the intervals of its window and the gaps between them", () => {
+  it("shows a failing archive with the one interval of its window", () => {
     render(
       <BackupsTab
         storage={pgStorage(
@@ -267,15 +267,7 @@ describe("BackupsTab", () => {
               label: "ArchiveFailing",
               message: "The upload of WAL failed",
             },
-            window: [
-              { from: "2026-09-18T12:00:00Z", to: "2026-09-20T15:20:40Z" },
-              { from: "2026-09-22T06:00:00Z", to: "2026-09-30T00:00:00Z" },
-              {
-                from: "2026-09-30T00:00:00Z",
-                to: "2026-10-18T10:00:00Z",
-                failing: true,
-              },
-            ],
+            window: [{ from: "2026-09-18T12:00:00Z" }],
           },
         )}
         backups={[]}
@@ -294,13 +286,7 @@ describe("BackupsTab", () => {
       within(storage)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "2026-09-18 12:00 UTC to 2026-09-20 15:20 UTC",
-      "No restore point in this gap",
-      "2026-09-22 06:00 UTC to 2026-09-30 00:00 UTC",
-      "2026-09-30 00:00 UTC to 2026-10-18 10:00 UTC" +
-        "Uploads are failing after this point",
-    ]);
+    ).toEqual(["2026-09-18 12:00 UTC to now"]);
   });
 
   it("shows an open interval as running to now", () => {
@@ -315,6 +301,35 @@ describe("BackupsTab", () => {
       />,
     );
     expect(screen.getByText("2026-09-22 06:00 UTC to now")).toBeTruthy();
+    expect(
+      screen.queryByText("No restore point after this time yet"),
+    ).toBeNull();
+  });
+
+  it("notes that a window that ends before now has no later restore point", () => {
+    render(
+      <BackupsTab
+        storage={pgStorage(
+          { enabled: true, recovery: "operator", retentionDays: 30 },
+          {
+            window: [
+              { from: "2026-09-22T06:00:00Z", to: "2026-09-25T10:00:00Z" },
+            ],
+          },
+        )}
+        backups={[]}
+        restores={[]}
+      />,
+    );
+    const storage = screen.getByRole("region", { name: "Backup storage" });
+    expect(
+      within(storage)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "2026-09-22 06:00 UTC to 2026-09-25 10:00 UTC" +
+        "No restore point after this time yet",
+    ]);
   });
 
   it("shows no restore point yet for an empty window", () => {
@@ -329,6 +344,22 @@ describe("BackupsTab", () => {
       />,
     );
     expect(screen.getByText("No restore point yet")).toBeTruthy();
+  });
+
+  it("shows no Archive row for an archive without a state", () => {
+    render(
+      <BackupsTab
+        storage={pgStorage(
+          { enabled: true, recovery: "operator", retentionDays: 30 },
+          { state: undefined, window: [] },
+        )}
+        backups={[]}
+        restores={[]}
+      />,
+    );
+    const storage = screen.getByRole("region", { name: "Backup storage" });
+    expect(within(storage).queryByText("Archive")).toBeNull();
+    expect(within(storage).getByText("gs://acme-wal")).toBeTruthy();
   });
 
   it("shows point-in-time restore Off and no restore window", () => {

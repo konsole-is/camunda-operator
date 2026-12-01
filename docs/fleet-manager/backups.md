@@ -101,7 +101,7 @@ spec:
   # ... the rest of your server config
 ```
 
-The confirm shows the restore window in UTC. With `operator`, the operator rolls the server back, and the window comes from the archive of the server. With `external`, the default, you roll the server back to the point before you confirm. The window then reaches back as far as the cluster keeps its Zeebe backups, and not more than `retentionPeriodDays`.
+The confirm shows the restore window in UTC. With `operator`, the operator rolls the server back. The window then starts at `status.reachableFrom` of the `DatabaseServer`, or at now minus its `spec.pitr.retentionDays` when that is later. It ends at `status.reachableUntil`, or at now when that field is unset. It also reaches back no further than the cluster keeps its Zeebe backups, which is 7 days by default. A window that ends before now shows the note "No restore point after this time yet". With `external`, the default, you roll the server back to the point before you confirm. The window then reaches back as far as the cluster keeps its Zeebe backups, and not more than `retentionPeriodDays`.
 
 **Restore to a point in time** is off in these cases, and the reason shows under it:
 

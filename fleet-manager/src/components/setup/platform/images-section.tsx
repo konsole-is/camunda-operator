@@ -21,7 +21,6 @@ export const IMAGE_LABELS: Readonly<Record<ImageField, string>> = {
   webModelerRestapi: "Web Modeler REST API",
   webModelerWebsockets: "Web Modeler websockets",
   keycloak: "Keycloak",
-  postgres: "PostgreSQL",
 };
 
 /**

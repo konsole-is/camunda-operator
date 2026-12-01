@@ -22,9 +22,31 @@ function databaseServer(status?: object): Resource<"DatabaseServer"> {
     apiVersion: "core.camunda.io/v1",
     kind: "DatabaseServer",
     metadata: { namespace: "team-a", name: "orders-db" },
-    spec: {},
+    spec: { class: "cloudnative-pg", databaseServerConfig: "orders-db" },
     ...(status && { status }),
   } as unknown as Resource<"DatabaseServer">;
+}
+
+function serverClass(
+  accepted?: "True" | "False",
+): Resource<"DatabaseServerClass"> {
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "DatabaseServerClass",
+    metadata: { name: "cloudnative-pg" },
+    spec: { controller: "camunda.io/cloudnative-pg" },
+    ...(accepted && {
+      status: {
+        conditions: [
+          fixtureCondition(
+            "Accepted",
+            accepted,
+            accepted === "True" ? "Accepted" : "InvalidParameters",
+          ),
+        ],
+      },
+    }),
+  } as unknown as Resource<"DatabaseServerClass">;
 }
 
 const term = (box: HTMLElement, label: string) =>
@@ -62,7 +84,7 @@ describe("BuiltinStorage", () => {
     ).toContain("Healthy");
   });
 
-  it("shows the version, archive, recovery, volumes, and conditions of a DatabaseServer", () => {
+  it("shows the class, version, earliest restore point, recovery, and conditions of a DatabaseServer", () => {
     render(
       <BuiltinStorage
         storage={{
@@ -70,13 +92,7 @@ describe("BuiltinStorage", () => {
           name: "orders-db",
           object: databaseServer({
             version: "17.5",
-            archive: {
-              reachableFrom: "2026-11-10T09:58:00Z",
-              boundary: {
-                at: "2026-11-15T08:00:00Z",
-                location: "s3://orders/db",
-              },
-            },
+            reachableFrom: "2026-11-10T09:58:00Z",
             recovery: {
               requestID: "3f2b1c4d",
               targetTime: "2026-11-15T07:30:00Z",
@@ -84,28 +100,93 @@ describe("BuiltinStorage", () => {
               contract: "orders-db",
               requestedBy: "orders",
             },
-            volumes: [{ name: "orders-db-1", capacity: "10Gi" }],
             conditions: [fixtureCondition("Ready", "False", "ArchiveFailing")],
           }),
+          serverClass: serverClass("True"),
         }}
         unread={[]}
         now={requestNow}
       />,
     );
     const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(term(box, "Class")).toBe("cloudnative-pg");
     expect(term(box, "Version")).toBe("17.5");
-    expect(term(box, "Archive from")).toBe("2026-11-10T09:58:00Z");
-    expect(term(box, "Archive boundary")).toBe(
-      "2026-11-15T08:00:00Z, s3://orders/db",
-    );
+    expect(term(box, "Earliest restore point")).toBe("2026-11-10T09:58:00Z");
     expect(term(box, "Recovery request")).toBe("3f2b1c4d");
     expect(term(box, "Recovery target")).toBe("2026-11-15T07:30:00Z");
     expect(term(box, "Recovery started")).toBe("2026-11-15T07:31:00Z");
-    expect(
-      within(box).getByRole("row", { name: "orders-db-1 10Gi" }),
-    ).toBeTruthy();
     expect(within(box).getByText("ArchiveFailing")).toBeTruthy();
     expect(within(box).queryByText("Snapshot repository")).toBeNull();
+    expect(within(box).queryByText("Not used by the class")).toBeNull();
+    expect(within(box).queryByText("No volumes reported yet")).toBeNull();
+  });
+
+  it("lists each field that the class does not use", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer({
+            ignoredFields: ["size.instanceClass", "storage.encryption"],
+          }),
+          serverClass: serverClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(
+      within(
+        within(box).getByRole("list", {
+          name: "Fields that the class does not use",
+        }),
+      )
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["spec.size.instanceClass", "spec.storage.encryption"]);
+  });
+
+  it.each([
+    [
+      "has no Accepted condition",
+      serverClass(),
+      "No controller accepted the class",
+    ],
+    ["is not accepted", serverClass("False"), "InvalidParameters"],
+    ["does not exist", undefined, "The class does not exist"],
+  ])("says so beside the class when the class %s", (_, cls, text) => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer(),
+          ...(cls && { serverClass: cls }),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(term(box, "Class")).toBe(`cloudnative-pg${text}`);
+  });
+
+  it("says Not known for the state of the class while the classes are not read", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer(),
+        }}
+        unread={["DatabaseServerClass"]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(term(box, "Class")).toBe("cloudnative-pgNot known");
   });
 
   it("says Not reported yet for a field that the status does not hold", () => {
@@ -115,6 +196,7 @@ describe("BuiltinStorage", () => {
           kind: "DatabaseServer",
           name: "orders-db",
           object: databaseServer(),
+          serverClass: serverClass("True"),
         }}
         unread={[]}
         now={requestNow}
@@ -122,9 +204,26 @@ describe("BuiltinStorage", () => {
     );
     const box = screen.getByRole("region", { name: "DatabaseServer" });
     expect(term(box, "Version")).toBe("Not reported yet");
-    expect(term(box, "Archive from")).toBe("Not reported yet");
+    expect(term(box, "Earliest restore point")).toBe("Not reported yet");
     expect(term(box, "Recovery request")).toBe("Not reported yet");
-    expect(within(box).getByText("No volumes reported yet")).toBeTruthy();
+  });
+
+  it("reads no key of status.provider", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer({
+            provider: { archive: { reachableFrom: "2026-11-10T09:58:00Z" } },
+          }),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(term(box, "Earliest restore point")).toBe("Not reported yet");
   });
 
   it("shows no health, node, disk, or connection number", () => {

@@ -608,12 +608,6 @@ describe("settingsOf of a preset body", () => {
     embedded: false,
     fields: [],
   };
-  const server: SettingsGroup = {
-    label: "PostgreSQL",
-    component: "databaseServer",
-    embedded: false,
-    fields: [],
-  };
 
   it("gives each field of an Elasticsearch preset body its editor and its steps under spec.cluster", () => {
     const settings = settingsOf({
@@ -628,21 +622,6 @@ describe("settingsOf of a preset body", () => {
     expect(replicas.steps).toEqual(steps("spec", "cluster", "replicas"));
     expect(setting(settings, "extraEnv").editor?.kind).toBe("env");
     expect(setting(settings, "resources").editor?.kind).toBe("resources");
-  });
-
-  it("gives each field of a database server preset body its steps under spec.server", () => {
-    const settings = settingsOf({
-      group: server,
-      spec: {},
-      live: { instances: 2 },
-    });
-    const instances = setting(settings, "instances");
-    expect(instances.value).toBeUndefined();
-    expect(instances.current).toBe(2);
-    expect(instances.steps).toEqual(steps("spec", "server", "instances"));
-    expect(setting(settings, "archive.objectStorageRef").steps).toEqual(
-      steps("spec", "server", "archive", "objectStorageRef"),
-    );
   });
 });
 

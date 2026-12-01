@@ -61,7 +61,11 @@ Select the card to open the option. Its tabs are the same as for a component. Th
 
 The **Settings** tab lists the parameters of the option. **Edit settings** opens the same editor as on the **Claim** tab.
 
-The options **New Elasticsearch cluster** and **New PostgreSQL server** also show the version, the volumes, and the conditions of the storage that they made.
+The options **New Elasticsearch cluster** and **New PostgreSQL server** also show the version and the conditions of the storage that they made. An Elasticsearch cluster also shows its volumes. A PostgreSQL server also shows:
+
+- Its class. A class that is not accepted shows its state. With `No controller accepted the class`, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.
+- The **Earliest restore point**, from `status.reachableFrom`.
+- **Not used by the class**: each field of the server that its class does not use, from `status.ignoredFields`.
 
 ![The page of the Secondary storage option with its conditions, its summary, and the Connected box.](images/cluster-option-connected.png)
 

@@ -7,10 +7,6 @@ import { missingSecrets, secretNamespaces, secretsUnread } from "./secrets";
 describe("secretNamespaces", () => {
   it("takes the namespaces of the users", () => {
     const sources = presetFixtures();
-    // The PostgreSQL preset small is named by the plane claim platform/plane.
-    expect(secretNamespaces(sources.databasePresets[0], sources)).toEqual([
-      "platform",
-    ]);
     // The cluster and the claim of medium are both in team-orders.
     expect(secretNamespaces(sources.clusterPresets[0], sources)).toEqual([
       "team-orders",
@@ -57,7 +53,7 @@ describe("secretsUnread", () => {
     const errors = [
       { kind: "Namespace", message: "forbidden" },
       { kind: "CamundaCluster", message: "forbidden" },
-      { kind: "DatabaseServer", message: "forbidden" },
+      { kind: "ElasticsearchCluster", message: "forbidden" },
     ];
     expect(secretsUnread("CamundaClusterPreset", errors)).toEqual([
       "CamundaCluster",

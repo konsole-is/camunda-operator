@@ -69,19 +69,13 @@ const twoMinors = parseImagesTable({
         repository: "camunda/web-modeler-restapi",
         version: "8.9.15",
       },
-      postgres: {
-        repository: "ghcr.io/cloudnative-pg/postgresql",
-        version: "17",
-      },
+      postgres: { version: "17" },
       elasticsearch: { version: "9.2.8" },
     },
     "8.10": {
       camunda: { repository: "camunda/camunda", version: "8.10.2" },
       "web-modeler-restapi": { repository: "camunda/hub", version: "8.10.1" },
-      postgres: {
-        repository: "ghcr.io/cloudnative-pg/postgresql",
-        version: "17",
-      },
+      postgres: { version: "17" },
     },
   },
 });
@@ -200,8 +194,9 @@ describe("defaultRepositories", () => {
     expect(Object.values(d.fields).every((f) => f.length === 0)).toBe(true);
   });
 
-  it("maps every image field of the platform config and never elasticsearch", () => {
+  it("maps every image field of the platform config and never elasticsearch or postgres", () => {
     expect(Object.values(IMAGE_FIELDS)).not.toContain("elasticsearch");
+    expect(Object.values(IMAGE_FIELDS)).not.toContain("postgres");
     expect(Object.keys(IMAGE_FIELDS)).toEqual([
       "camunda",
       "connectors",
@@ -211,7 +206,6 @@ describe("defaultRepositories", () => {
       "webModelerRestapi",
       "webModelerWebsockets",
       "keycloak",
-      "postgres",
     ]);
   });
 

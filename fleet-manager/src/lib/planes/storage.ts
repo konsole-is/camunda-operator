@@ -366,7 +366,7 @@ export function contractNameErrors(
  * that SectionCards last reported, by section name, and views the sections
  * of planeSectionViews. A plugin value that the policy of the environment or
  * the schema of its registration refuses blocks the step too. With objects,
- * the source kinds of builtinOption in every namespace, each preset and
+ * the source kinds of builtinOption in every namespace, each class and
  * config that a request names must exist, a config in the namespace of
  * draft.
  */

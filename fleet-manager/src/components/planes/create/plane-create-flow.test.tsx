@@ -163,7 +163,7 @@ const data = {
   ],
   accessRequests: [],
   authConfigs: [],
-  databaseServerPresets: [],
+  databaseServerClasses: [],
   databaseConfigs: [],
   planes: { clusters: [], claims: [], namespaces: [], environments: [] },
   images: {
@@ -512,6 +512,97 @@ describe("PlaneCreateFlow", () => {
     expect(fakeWriter.applied[0].create).toEqual([
       "CamundaManagementClusterClaim/platform/plane-a",
     ]);
+  });
+
+  it("Create writes the class and the size values that the storage step picks", async () => {
+    const withClass = (name: string, platformConfigRef: string) => {
+      const env = environment(name, platformConfigRef);
+      return {
+        ...env,
+        spec: {
+          ...env.spec,
+          databaseServerClasses: ["cloudnative-pg"],
+          parameters: {
+            "management-database-server": {
+              class: { claimEditable: true },
+              overrides: { claimEditable: true },
+            },
+          },
+        },
+      };
+    };
+    show({
+      ...data,
+      environments: [
+        withClass("production", "default-platform"),
+        withClass("staging", "default-platform"),
+      ],
+      registrations: [
+        registration("management-database-server", "New PostgreSQL server", {
+          sections: ["management-database"],
+          controller: { name: "camunda-operator", version: "0.0.0" },
+          parameters: {
+            type: "object",
+            required: ["class"],
+            properties: {
+              class: { type: "string", title: "Class" },
+              databases: { type: "array", items: { type: "string" } },
+              overrides: {
+                type: "object",
+                properties: {
+                  size: { type: "object" },
+                  instances: { type: "integer" },
+                  storageSize: { type: "string" },
+                },
+              },
+            },
+          },
+        }),
+        ...data.registrations.slice(1),
+      ],
+      databaseServerClasses: [
+        {
+          apiVersion: "core.camunda.io/v1",
+          kind: "DatabaseServerClass",
+          metadata: { name: "cloudnative-pg" },
+          spec: {
+            controller: "camunda.io/cloudnative-pg",
+            sizes: [
+              {
+                name: "small",
+                size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+              },
+            ],
+          },
+        },
+      ],
+    } as unknown as PlaneCreateData);
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: /small/ }));
+    await userEvent.type(screen.getByLabelText("Storage size"), "20Gi");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+    await userEvent.click(create());
+    await screen.findByRole("heading", {
+      name: "Creating the management plane plane-a",
+    });
+    const claim = fakeWriter.applied[0].apply[0] as unknown as {
+      spec: { plugins: { registration: string; parameters?: object }[] };
+    };
+    expect(
+      claim.spec.plugins.find(
+        (p) => p.registration === "management-database-server",
+      )?.parameters,
+    ).toEqual({
+      class: "cloudnative-pg",
+      overrides: {
+        size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
+        storageSize: "20Gi",
+      },
+    });
   });
 
   it("a Stale answer shows the toast, keeps the review, and shows no progress", async () => {

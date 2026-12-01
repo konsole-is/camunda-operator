@@ -6,7 +6,6 @@ import { CLAIM_LABEL } from "@/lib/labels";
 import {
   type FieldSourceMap,
   mergeCluster,
-  mergeDatabaseServer,
   mergeElasticsearch,
 } from "@/lib/merge";
 import { byCodeUnit, environmentNameOf } from "@/lib/policy";
@@ -24,7 +23,7 @@ export type OwnField = { path: string; filledBy?: string };
  * is set for a CamundaCluster only.
  */
 export type InheritingRow = {
-  kind: "CamundaCluster" | "ElasticsearchCluster" | "DatabaseServer";
+  kind: "CamundaCluster" | "ElasticsearchCluster";
   namespace: string;
   name: string;
   environment?: string;
@@ -33,10 +32,7 @@ export type InheritingRow = {
   href?: string;
 };
 
-type Inheriting =
-  | Resource<"CamundaCluster">
-  | Resource<"ElasticsearchCluster">
-  | Resource<"DatabaseServer">;
+type Inheriting = Resource<"CamundaCluster"> | Resource<"ElasticsearchCluster">;
 
 /**
  * inheritingRows returns the resources whose spec.presetRef names preset,
@@ -99,7 +95,6 @@ export function inheritingRows(
 const INHERITING_KIND: Record<PresetKind, InheritingRow["kind"]> = {
   CamundaClusterPreset: "CamundaCluster",
   ElasticsearchClusterPreset: "ElasticsearchCluster",
-  DatabaseServerPreset: "DatabaseServer",
 };
 
 /**
@@ -123,10 +118,8 @@ function listOf(kind: string, sources: PresetSources): readonly Inheriting[] {
   switch (kind) {
     case "CamundaCluster":
       return sources.clusters;
-    case "ElasticsearchCluster":
-      return sources.elasticsearchClusters;
     default:
-      return sources.databaseServers;
+      return sources.elasticsearchClusters;
   }
 }
 
@@ -173,18 +166,11 @@ function ownFields(
         own.set(path, field.state.sectionLabel);
       }
     }
-  } else if (object.kind === "ElasticsearchCluster") {
+  } else {
     add(
       mergeElasticsearch(
         (preset as Resource<"ElasticsearchClusterPreset">).spec,
         (object as Resource<"ElasticsearchCluster">).spec,
-      ).source,
-    );
-  } else {
-    add(
-      mergeDatabaseServer(
-        (preset as Resource<"DatabaseServerPreset">).spec,
-        (object as Resource<"DatabaseServer">).spec,
       ).source,
     );
   }

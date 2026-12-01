@@ -7,7 +7,6 @@ import type { CamundaOptimize } from "@/generated/crds/camundaoptimize";
 import type { Database } from "@/generated/crds/database";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
@@ -312,7 +311,6 @@ function sourcesWith(
     elasticsearchClusters: [],
     elasticsearchPresets: [],
     databaseServers: [],
-    databasePresets: [],
     databases: [],
     databaseConfigs: [],
     searchConfigs: [],
@@ -484,18 +482,11 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("takes the archive reference that a preset sets", () => {
+  it("counts the bucket of spec.backupStorage of a database server", () => {
     const sources = sourcesWith({
-      databasePresets: [
-        {
-          kind: "DatabaseServerPreset",
-          metadata: { name: "pg-small" },
-          spec: { server: { archive: { objectStorageRef: "wal" } } },
-        } as DatabaseServerPreset,
-      ],
       databaseServers: [
         object<DatabaseServer>("DatabaseServer", "team-a", "pg", {
-          presetRef: "pg-small",
+          backupStorage: { objectStorageRef: "wal" },
         }),
       ],
     });
@@ -504,8 +495,7 @@ describe("contractUsage", () => {
         kind: "DatabaseServer",
         namespace: "team-a",
         name: "pg",
-        fields: ["spec.archive.objectStorageRef"],
-        preset: "pg-small",
+        fields: ["spec.backupStorage.objectStorageRef"],
       },
     ]);
   });
@@ -561,7 +551,30 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("counts the archive records of a database server status", () => {
+  it("counts each bucket in status.objectStorageRefs as in use by the server", () => {
+    const sources = sourcesWith({
+      databaseServers: [
+        object<DatabaseServer>(
+          "DatabaseServer",
+          "team-a",
+          "pg",
+          {},
+          { objectStorageRefs: ["moved", "old"] },
+        ),
+      ],
+    });
+    for (const bucket of ["moved", "old"])
+      expect(usersOf(sources, objectStorage("team-a", bucket))).toEqual([
+        {
+          kind: "DatabaseServer",
+          namespace: "team-a",
+          name: "pg",
+          fields: ["status.objectStorageRefs"],
+        },
+      ]);
+  });
+
+  it("reads no key of status.provider", () => {
     const sources = sourcesWith({
       databaseServers: [
         object<DatabaseServer>(
@@ -570,64 +583,14 @@ describe("contractUsage", () => {
           "pg",
           {},
           {
-            archive: {
-              boundary: { at: "t", location: "l", objectStorageRef: "moved" },
-              history: [
-                { from: "t", serverName: "pg", objectStorageRef: "old" },
-                { from: "t", serverName: "pg" },
-              ],
-            },
-            recovery: {
-              archive: { objectStorageRef: "source", serverName: "pg" },
+            provider: {
+              archive: { history: [{ objectStorageRef: "old" }] },
             },
           },
         ),
       ],
     });
-    expect(usersOf(sources, objectStorage("team-a", "old"))).toEqual([
-      {
-        kind: "DatabaseServer",
-        namespace: "team-a",
-        name: "pg",
-        fields: ["status.archive.history.objectStorageRef"],
-      },
-    ]);
-    expect(
-      usersOf(sources, objectStorage("team-a", "moved"))[0].fields,
-    ).toEqual(["status.archive.boundary.objectStorageRef"]);
-    expect(
-      usersOf(sources, objectStorage("team-a", "source"))[0].fields,
-    ).toEqual(["status.recovery.archive.objectStorageRef"]);
-  });
-
-  it("names no preset for a user whose status alone names the contract", () => {
-    const sources = sourcesWith({
-      databasePresets: [
-        {
-          kind: "DatabaseServerPreset",
-          metadata: { name: "pg-small" },
-          spec: { server: { archive: { objectStorageRef: "wal" } } },
-        } as DatabaseServerPreset,
-      ],
-      databaseServers: [
-        object<DatabaseServer>(
-          "DatabaseServer",
-          "team-a",
-          "pg",
-          { presetRef: "pg-small" },
-          {
-            archive: {
-              history: [
-                { from: "t", serverName: "pg", objectStorageRef: "old" },
-              ],
-            },
-          },
-        ),
-      ],
-    });
-    expect(usersOf(sources, objectStorage("team-a", "old"))[0].preset).toBe(
-      undefined,
-    );
+    expect(usersOf(sources, objectStorage("team-a", "old"))).toEqual([]);
   });
 
   it("counts the bucket of each backup", () => {
@@ -1618,9 +1581,9 @@ describe("unreadUserKinds", () => {
           "DatabaseServer",
           "ns",
           "db",
-          { archive: { objectStorageRef: "o" } },
+          { backupStorage: { objectStorageRef: "o" } },
           {
-            archive: { boundary: { objectStorageRef: "o" } },
+            objectStorageRefs: ["o"],
             recovery: { contract: "dsc" },
           },
         ),

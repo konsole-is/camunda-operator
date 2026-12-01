@@ -13,7 +13,7 @@ import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 import { type PresetObject, presetBody } from "./kinds";
 
-/** PresetDraft is the form of one preset: its body (spec.cluster or spec.server) and its description. */
+/** PresetDraft is the form of one preset: its body (spec.cluster) and its description. */
 export type PresetDraft = {
   body: Record<string, unknown>;
   description: string;
@@ -59,7 +59,7 @@ export function presetUpdateChange(
       ...(Object.keys(kept).length > 0 && { annotations: kept }),
     },
     spec: {
-      [bodyField(live.kind)]: draft.body,
+      cluster: draft.body,
     },
   };
   return keepEmpty(
@@ -137,7 +137,7 @@ export function createChange(
             annotations: { [DESCRIPTION_ANNOTATION]: description },
           }),
         },
-        spec: { [bodyField(kind)]: draft.body },
+        spec: { cluster: draft.body },
       },
     ],
     create: [refKey({ kind, name })],
@@ -165,8 +165,4 @@ export function createEffects(
       ? `The environment ${allowed[0]} lists its name and allows it at once.`
       : `The environments ${allowed.join(", ")} list its name and allow it at once.`,
   ];
-}
-
-function bodyField(kind: PresetKind): "cluster" | "server" {
-  return kind === "DatabaseServerPreset" ? "server" : "cluster";
 }
