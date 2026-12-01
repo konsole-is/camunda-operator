@@ -311,7 +311,6 @@ metadata:
   namespace: my-cluster-ns
 spec:
   identity:
-    serviceAccountName: my-db-postgres
     serviceAccountAnnotations:
       eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-db-archive"
   # ... the rest of your server
