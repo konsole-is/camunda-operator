@@ -192,7 +192,7 @@ status:
 
 `status.reachableUntil` is set when the span ends before now. While the uploads of the write-ahead log fail, it is the point where they stopped. See [Readiness of the archive](#readiness-of-the-archive). After `backupStorage` moves back to an earlier location, it is the point where the server left that location. It stays set until the first base backup at that location completes.
 
-The span starts after the last gap in the archives. A [new archive](#a-new-archive) starts after a gap, but a rollback leaves no gap. An older archive at the same location can still hold a point before the gap.
+The span starts after the last gap in the archives. A [new archive](#a-new-archive) starts after a gap. A rollback leaves a gap only when the first base backup of the new archive completes after the old archive closed. An older archive at the same location can still hold a point before the gap.
 
 `status.objectStorageRefs` lists the `ObjectStorageConfig` objects whose buckets hold backups of the server. A bucket stays in the list after `backupStorage` moves away from it, because it still holds the archive that the server wrote there.
 

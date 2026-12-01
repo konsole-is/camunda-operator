@@ -120,7 +120,7 @@ spec:
     name: orders-pg-admin
 ```
 
-Do not write a contract of that name that another owner holds. The class `cloudnative-pg` then reports the reason `ContractTaken`. When `spec.databaseServerConfig` changes, publish the contract under the new name and remove the old one.
+Do not write a contract of that name that another owner holds. The class `cloudnative-pg` then reports the reason `ContractTaken`. When `spec.databaseServerConfig` changes, publish the contract under the new name and remove the old one. Do not remove a contract while a recovery runs. After the recovery, keep the contract that `status.recovery.contract` names, because a `PointInTimeRestore` reads the answer from it.
 
 The operator checks each contract: it connects to the host and port with the admin credentials and reports `Ready` on the contract. So the operator must be able to reach that host over the network. A person sees the result with `kubectl get databaseserverconfig`. A `Database` on the contract waits with reason `ServerIdentityUnknown` until the check passes.
 
