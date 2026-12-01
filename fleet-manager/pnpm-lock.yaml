@@ -194,8 +194,8 @@ importers:
         specifier: 0.5.2
         version: 0.5.2
       isomorphic-git:
-        specifier: 1.44.11
-        version: 1.44.11
+        specifier: 1.44.19
+        version: 1.44.19
       lucide-react:
         specifier: 1.70.0
         version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
@@ -3906,8 +3906,8 @@ packages:
     resolution: {integrity: sha512-6B3tLtFqtQS4ekarvLVMZ+X+VlvQekbe4taUkf/rhVO3d/h0M2rfARm/pXLcPEsjjMsFgrFgSrhQIxcSVrBz8w==}
     engines: {node: '>=18'}
 
-  isomorphic-git@1.44.11:
-    resolution: {integrity: sha512-Y1BohMJU12rnkEMwpiBklgQ+ZQo9PtQencCKQz/zsziilL9+Tn1Bip45cJ51czB8abrf/9oHLDGQE+4IlOVxbA==}
+  isomorphic-git@1.44.19:
+    resolution: {integrity: sha512-s4g8B1KBBYMop1dU/QqratyTjdhNTPMTP9dOBurGto8lBg6fRD4J5osy9fEY+vOj8W4/QpYMs6bzwhtM5K+6Vg==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -8912,7 +8912,7 @@ snapshots:
 
   isexe@3.1.5: {}
 
-  isomorphic-git@1.44.11:
+  isomorphic-git@1.44.19:
     dependencies:
       async-lock: 1.4.1
       clean-git-ref: 2.0.1
