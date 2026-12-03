@@ -25,6 +25,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
 // The problem messages of ValidateMerged. Tests and docs quote them, so each
@@ -535,6 +537,21 @@ func ReleaseImages(merged v1.CamundaClusterSpec, release *v1.CamundaReleaseSpec)
 	}
 
 	return &images
+}
+
+// CheckSupportedVersion refuses a merged spec whose version is on a minor
+// that the operator does not support. The failure has reason
+// UnsupportedVersion and the text of camundaversion.Supported. An empty
+// version passes, because ValidateMerged reports it.
+func CheckSupportedVersion(merged v1.CamundaClusterSpec) *conditions.PreCheckFailure {
+	if merged.Version == "" {
+		return nil
+	}
+	if err := camundaversion.Supported(merged.Version); err != nil {
+		return &conditions.PreCheckFailure{Reason: v1.ReasonUnsupportedVersion, Message: err.Error()}
+	}
+
+	return nil
 }
 
 // ValidateMerged checks the merged spec for the rules that admission cannot

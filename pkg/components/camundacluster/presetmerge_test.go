@@ -648,6 +648,19 @@ func TestMergeSpecNilPresetSharesNoMemoryWithSpec(t *testing.T) {
 	assert.Equal(t, "cluster", spec.PodLabels["own"])
 }
 
+func TestCheckSupportedVersion(t *testing.T) {
+	t.Parallel()
+
+	assert.Nil(t, CheckSupportedVersion(v1.CamundaClusterSpec{Version: "8.9.31"}))
+	assert.Nil(t, CheckSupportedVersion(v1.CamundaClusterSpec{Version: "8.10.13"}))
+	assert.Nil(t, CheckSupportedVersion(v1.CamundaClusterSpec{}), "ValidateMerged reports a missing version")
+
+	failure := CheckSupportedVersion(v1.CamundaClusterSpec{Version: "8.11.0"})
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonUnsupportedVersion, failure.Reason)
+	assert.Equal(t, "Camunda 8.11.0 is not supported: the operator supports 8.9 and 8.10", failure.Message)
+}
+
 func TestValidateMerged(t *testing.T) {
 	t.Parallel()
 

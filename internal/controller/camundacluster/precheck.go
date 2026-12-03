@@ -31,7 +31,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -165,10 +164,8 @@ func (res *resolver) resolveEffective(ctx context.Context, in *components.Input)
 	}
 
 	merged := components.MergeSpec(res.cluster.Spec, preset, release)
-	if merged.Version != "" {
-		if err := camundaversion.Supported(merged.Version); err != nil {
-			return &conditions.PreCheckFailure{Reason: v1.ReasonUnsupportedVersion, Message: err.Error()}
-		}
+	if failure := components.CheckSupportedVersion(merged); failure != nil {
+		return failure
 	}
 	if err := components.ValidateMerged(merged); err != nil {
 		return &conditions.PreCheckFailure{

@@ -393,13 +393,9 @@ func (res *resolver) resolveEffective(
 	// A cluster on a minor that the operator does not support is therefore
 	// accepted by the API server and never reconciled. An attachment to one
 	// deploys Optimize against a cluster that never comes up.
-	if merged.Version != "" {
-		if err := camundaversion.Supported(merged.Version); err != nil {
-			return clustercomponents.Effective{}, &conditions.PreCheckFailure{
-				Reason:  v1.ReasonUnsupportedVersion,
-				Message: fmt.Sprintf("CamundaCluster %q is not reconciled: %s", cluster.Name, err),
-			}
-		}
+	if failure := clustercomponents.CheckSupportedVersion(merged); failure != nil {
+		failure.Message = fmt.Sprintf("CamundaCluster %q is not reconciled: %s", cluster.Name, failure.Message)
+		return clustercomponents.Effective{}, failure
 	}
 	if err := clustercomponents.ValidateMerged(merged); err != nil {
 		return clustercomponents.Effective{}, &conditions.PreCheckFailure{
