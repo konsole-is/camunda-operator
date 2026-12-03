@@ -104,9 +104,9 @@ The built-in options of a claim read the same status. The summary of the request
 - If your provider cannot set parameters, list `parameters` in `status.ignoredFields` while the map is not empty.
 - If it can, give it the parameters. Settings of your class can hold defaults, and a value of the server wins over the default of the same name. Write the map that you give to the provider to `status.parameters`.
 
-PostgreSQL reads a parameter name in any case, but the API server compares exact names. Do not give your provider a name with an upper-case letter. Otherwise `PORT` passes the rule that refuses `port`.
+The API server does not check a name or a value, because that rule costs more than its budget. Check them before you give a parameter to your provider. A name holds only lower-case letters, digits, and `_`, with at most one dot, and starts with a letter or `_`. A value holds no control character. A configuration file can take a line of its own from a name with a line break, and PostgreSQL reads `PORT` and `port ` as `port`. The Go module of the API gives the rule as `PostgresParameterNamePattern`, `ValidPostgresParameterName`, and `ValidPostgresParameterValue`.
 
-Report the parameters on the condition `ParametersReady`, and keep it out of `Ready`. A parameter that your provider refuses must not stop the other changes of the server. Leave it out, apply the rest, and report `ParametersReady` `False` with reason `ParameterRefused`. The message names each parameter with the cause. When you can learn that PostgreSQL did not apply a value, report `ParameterNotApplied`. Otherwise report `Healthy`:
+Report the parameters on the condition `ParametersReady`, and keep it out of `Ready`. A parameter that your provider refuses must not stop the other changes of the server. Leave it out, apply the rest, and report `ParametersReady` `False` with reason `ParameterRefused`. The message names each parameter with the cause. PostgreSQL can refuse a value that your provider took. Run without that parameter while the value stays the same, and report `ParameterNotApplied`. Report `Healthy` only when you know that PostgreSQL runs each parameter. Until then, report the status `Unknown` with reason `ParametersNotChecked`, and say why in the message:
 
 ```yaml
 status:
@@ -116,7 +116,7 @@ status:
     - type: ParametersReady
       status: "False"
       reason: ParameterRefused
-      message: "These parameters are not given to PostgreSQL: shared_preload_libraries: the provider sets this parameter itself."
+      message: "The server does not give these parameters to PostgreSQL: shared_preload_libraries: the provider sets this parameter itself."
 ```
 
 The class `cloudnative-pg` asks CloudNativePG with a dry run of the apply of its cluster, and leaves out each parameter that the answer names. It reads the configuration files of PostgreSQL for a value that PostgreSQL did not apply.

@@ -168,8 +168,9 @@ spec.parameters: Invalid value: "object": parameter port belongs to the operator
 
 Other refusals do not stop the server. The server gives PostgreSQL the other parameters, and `ParametersReady` names each refused parameter with the cause. `Ready` does not change. A parameter is refused in these cases:
 
-- The name has an upper-case letter. Write it in lower case.
-- CloudNativePG refuses the name or the value. For example, CloudNativePG sets `shared_preload_libraries` and `log_destination` itself, and it refuses a `shared_buffers` value without a unit.
+- The name is not a PostgreSQL parameter name. A name holds only lower-case letters, digits, and `_`, with at most one dot, as in `pg_stat_statements.max`. It starts with a letter or `_`. A space, a tab, or an upper-case letter refuses it.
+- The value holds a control character, such as a line break or a tab.
+- CloudNativePG refuses the name or the value. For example, CloudNativePG sets `shared_preload_libraries` and `log_destination` itself, and it refuses a `hot_standby_feedback` value that is not a boolean.
 
 ```yaml
 status:
@@ -177,10 +178,12 @@ status:
     - type: ParametersReady
       status: "False"
       reason: ParameterRefused
-      message: "These parameters are not given to PostgreSQL: log_destination: CloudNativePG refused it: Invalid value: \"stderr\": Can't set fixed configuration parameter."
+      message: "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it: Invalid value: \"stderr\": Can't set fixed configuration parameter."
 ```
 
-A value can pass CloudNativePG, and PostgreSQL can still not apply it, for example `work_mem: lots`. PostgreSQL then keeps the previous value, and `ParametersReady` reports `ParameterNotApplied` with the parameter and its value. The log of the instance gives the cause. The server looks at PostgreSQL only while `ClusterReady` is `True`.
+A value can pass CloudNativePG, and PostgreSQL can still refuse it, for example `work_mem: lots`. The server then takes the parameter off PostgreSQL and runs without it until you change or remove the value. `ParametersReady` reports `ParameterNotApplied` with the parameter and its value. The log of the instance gives the cause. Without this step, PostgreSQL does not start on the value at its next restart, for example after a failover.
+
+The server asks PostgreSQL only while `ClusterReady` is `True`. Until then, `ParametersReady` is `Unknown` with reason `ParametersNotChecked`, and the message says why. A new server whose first start has a value that PostgreSQL refuses never starts, so the server cannot ask. `Ready` then stays `False`, and the log of the instance names the parameter. Correct the value.
 
 Remove the parameter, or correct its value. `ParametersReady` then returns to `Healthy`.
 
@@ -520,7 +523,8 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `MonitoringReady` | `Healthy` | The `PodMonitor` exists. | Nothing. |
 | `ParametersReady` | `Healthy` | PostgreSQL runs each parameter, or the server has none. | Nothing. |
 | `ParametersReady` | `ParameterRefused` | The server did not give PostgreSQL one or more parameters. The message names each one with the cause. | Remove the parameter, or correct its name or value. See [Refused parameters](#refused-parameters). |
-| `ParametersReady` | `ParameterNotApplied` | PostgreSQL did not apply the value of a parameter and keeps the previous one. The message names the parameter and the value. | Correct the value. The log of the instance gives the cause. |
+| `ParametersReady` | `ParameterNotApplied` | PostgreSQL refused the value of a parameter, and the server runs without that parameter. The message names the parameter and the value. | Correct the value. The log of the instance gives the cause. |
+| `ParametersReady` | `ParametersNotChecked` | The status is `Unknown`. The server did not ask PostgreSQL yet, for example because the instances do not run. The message says why. | Read `ClusterReady`. |
 
 `MonitoringReady` and `ParametersReady` never affect `Ready`. `ArchiveReady` affects `Ready` only on a server with `pitr`.
 

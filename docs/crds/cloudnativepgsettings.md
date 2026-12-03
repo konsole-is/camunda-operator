@@ -103,7 +103,7 @@ spec:
 
 A server that sets a parameter of the same name in `spec.parameters` uses its own value. The other defaults still apply to it. `status.parameters` of each server shows the result. See [PostgreSQL parameters](databaseserver.md#postgresql-parameters).
 
-The API server refuses the same names as on a `DatabaseServer`, with the same message. CloudNativePG can refuse more names and values. A refused parameter does not stop the servers: `ParametersReady` on each server names it, and the other parameters still apply.
+The API server refuses the same names as on a `DatabaseServer`, with the same message. The servers also refuse the same names and values as their own, and CloudNativePG can refuse more. See [Refused parameters](databaseserver.md#refused-parameters). A refused parameter does not stop the servers: `ParametersReady` on each server names it, and the other parameters still apply.
 
 PostgreSQL reads some parameters only at its start, such as `max_connections`. A change of such a parameter restarts the instances of every server of the classes that point to the settings. To try a value on one server first, set it in `spec.parameters` of that server. When it works, move it to the settings and remove it from the server.
 

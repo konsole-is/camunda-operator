@@ -453,7 +453,7 @@ spec:
 
 The server `orders-pg` gets `work_mem: 32MB` and `max_connections: "200"` in `spec.parameters`. The settings of its class give the defaults under these values. See [PostgreSQL parameters](databaseserver.md#postgresql-parameters).
 
-Both maps refuse the names that a `DatabaseServer` refuses, with the same message. A request with such a name reports `Ready` `False` with reason `InvalidParameters`, and the operator does not write the server.
+Both maps refuse the names that a `DatabaseServer` refuses, with the same message. They also refuse a name that is not a PostgreSQL parameter name and a value with a control character, as [Refused parameters](databaseserver.md#refused-parameters) describes. The two maps together can hold at most 64 names, because a `DatabaseServer` takes no more. A request that breaks a rule reports `Ready` `False` with reason `InvalidParameters`, and the operator does not write the server.
 
 To try a parameter on one cluster first, set it in `overrides.parameters` of the claim of that cluster. When the value works, move it to `parameters` of the [CloudNativePGSettings](cloudnativepgsettings.md#postgresql-parameters) of the class, and remove it from the claim. Each server of the class then gets the value.
 
