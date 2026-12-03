@@ -18,6 +18,8 @@ package cloudnativepg
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -287,4 +289,66 @@ func TestResolvedSharesNoMemoryWithTheSettings(t *testing.T) {
 
 	assert.Equal(t, "orders", settings.PodLabels["team"])
 	assert.Equal(t, resource.MustParse("8Gi"), *settings.WALStorageSize)
+}
+
+func TestResolveMergesTheParametersOfTheServerOverTheSettingsOneByOne(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Parameters = map[string]string{"work_mem": "16MB", "max_connections": "300"}
+	settings := &providersv1.CloudNativePGSettingsSpec{Parameters: map[string]string{
+		"work_mem":                   "8MB",
+		"log_min_duration_statement": "1s",
+	}}
+
+	values, err := Resolve(server, settings, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{
+		"work_mem":                   "16MB",
+		"max_connections":            "300",
+		"log_min_duration_statement": "1s",
+	}, values.Parameters)
+	assert.Empty(t, values.RefusedParameters)
+}
+
+func TestResolveHasNoParametersWhenNothingSetsOne(t *testing.T) {
+	t.Parallel()
+
+	values, err := Resolve(resolveServer(), nil, nil)
+	require.NoError(t, err)
+	assert.Empty(t, values.Parameters)
+	assert.Empty(t, values.RefusedParameters)
+}
+
+// PostgreSQL reads a parameter name in any case, and the denylist of the API
+// compares exact names. A name with an upper-case letter can pass the
+// denylist as PORT, so it never reaches the provider.
+func TestResolveRefusesAParameterNameWithAnUpperCaseLetter(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Parameters = map[string]string{"PORT": "5433", "work_mem": "16MB"}
+	settings := &providersv1.CloudNativePGSettingsSpec{Parameters: map[string]string{"Shared_Buffers": "1GB"}}
+
+	values, err := Resolve(server, settings, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
+	assert.ElementsMatch(t, []string{"PORT", "Shared_Buffers"}, slices.Collect(maps.Keys(values.RefusedParameters)))
+	assert.Contains(t, values.RefusedParameters["PORT"], "lower case")
+}
+
+func TestResolvedParametersShareNoMemoryWithTheServerOrTheSettings(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Parameters = map[string]string{"work_mem": "16MB"}
+	settings := &providersv1.CloudNativePGSettingsSpec{Parameters: map[string]string{"max_connections": "200"}}
+
+	values, err := Resolve(server, settings, nil)
+	require.NoError(t, err)
+	values.Parameters["work_mem"] = "1MB"
+	values.Parameters["max_connections"] = "1"
+
+	assert.Equal(t, "16MB", server.Spec.Parameters["work_mem"])
+	assert.Equal(t, "200", settings.Parameters["max_connections"])
 }

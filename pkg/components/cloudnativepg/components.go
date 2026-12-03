@@ -161,8 +161,7 @@ func ClusterComponent(
 		return nil, nil, err
 	}
 
-	builder := cnpgcluster.NewBuilder(cluster(server, values, requested)).
-		WithMutation(clusterMutations(server, values, archive, archiveTaken)...).
+	builder := clusterBuilder(server, values, requested, archive, archiveTaken).
 		WithGuard(takenGuard[cnpgv1.Cluster](blocked))
 	cnpgcluster.ExtractInto(builder, systemIdentifier, func(c cnpgv1.Cluster) (string, error) {
 		return c.Status.SystemID, nil
@@ -188,6 +187,47 @@ func ClusterComponent(
 	}
 
 	return comp, systemIdentifier, nil
+}
+
+// clusterBuilder returns the builder of the CloudNativePG cluster that
+// ClusterComponent applies, with its mutations and without its guard.
+func clusterBuilder(
+	server *Server,
+	values Resolved,
+	requested RequestedStorage,
+	archive *ArchiveStorage,
+	archiveTaken string,
+) *cnpgcluster.Builder {
+	return cnpgcluster.NewBuilder(cluster(server, values, requested)).
+		WithMutation(clusterMutations(server, values, archive, archiveTaken)...)
+}
+
+// ClusterPreview returns the CloudNativePG cluster that ClusterComponent
+// applies for the same arguments, without the owner reference and without
+// the changes of a suspension.
+func ClusterPreview(
+	server *Server,
+	values Resolved,
+	requested RequestedStorage,
+	archive *ArchiveStorage,
+	archiveTaken string,
+) (*cnpgv1.Cluster, error) {
+	resource, err := clusterBuilder(server, values, requested, archive, archiveTaken).Build()
+	if err != nil {
+		return nil, err
+	}
+
+	preview, err := resource.Preview()
+	if err != nil {
+		return nil, err
+	}
+
+	cluster, ok := preview.(*cnpgv1.Cluster)
+	if !ok {
+		return nil, fmt.Errorf("the preview of the cluster is a %T", preview)
+	}
+
+	return cluster, nil
 }
 
 // keptServiceAccount is the ServiceAccount resource, applied while the
@@ -401,6 +441,17 @@ func clusterMutations(
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
 					c.Spec.Plugins = []cnpgv1.PluginConfiguration{archivePlugin(server)}
+					return nil
+				})
+				return nil
+			},
+		},
+		{
+			Name:    "PostgresParameters",
+			Feature: feature.NewBooleanGate(len(values.Parameters) > 0),
+			Mutate: func(m *cnpgcluster.Mutator) error {
+				m.Edit(func(c *cnpgv1.Cluster) error {
+					c.Spec.PostgresConfiguration.Parameters = maps.Clone(values.Parameters)
 					return nil
 				})
 				return nil

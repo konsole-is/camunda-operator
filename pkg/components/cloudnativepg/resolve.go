@@ -80,7 +80,18 @@ type Resolved struct {
 	Archive *Archive
 	// Suspend stops the instances and keeps their volumes.
 	Suspend bool
+	// Parameters are the PostgreSQL parameters that the cluster carries: the
+	// ones of the settings with the ones of the server over them, without the
+	// names of RefusedParameters.
+	Parameters map[string]string
+	// RefusedParameters holds each parameter name that the cluster does not
+	// carry, with the cause, for ParametersReady.
+	RefusedParameters map[string]string
 }
+
+// upperCaseParameterCause is the cause of RefusedParameters for a name with
+// an upper-case letter.
+const upperCaseParameterCause = "the name has an upper-case letter, and the server takes parameter names in lower case only"
 
 // Archive is the continuous archive a server asks for.
 type Archive struct {
@@ -159,6 +170,7 @@ func Resolve(
 		PodAnnotations:       settings.PodAnnotations,
 		Suspend:              spec.Suspend,
 	}
+	resolved.Parameters, resolved.RefusedParameters = mergeParameters(settings.Parameters, spec.Parameters)
 	if resolved.ImageRepository == "" {
 		resolved.ImageRepository = DefaultImageRepository
 	}
@@ -186,6 +198,33 @@ func Resolve(
 	}
 
 	return resolved, nil
+}
+
+// mergeParameters returns the parameters of server over the defaults of the
+// class, key by key, and the names that it leaves out with their causes.
+//
+// PostgreSQL reads a name in any case, and the rule of the API compares exact
+// names. A name with an upper-case letter can therefore pass that rule as PORT,
+// so it never reaches the provider.
+func mergeParameters(defaults, server map[string]string) (map[string]string, map[string]string) {
+	var merged, refused map[string]string
+	for _, layer := range []map[string]string{defaults, server} {
+		for name, value := range layer {
+			if strings.ToLower(name) != name {
+				if refused == nil {
+					refused = map[string]string{}
+				}
+				refused[name] = upperCaseParameterCause
+				continue
+			}
+			if merged == nil {
+				merged = map[string]string{}
+			}
+			merged[name] = value
+		}
+	}
+
+	return merged, refused
 }
 
 // resourceRequirements maps size.resources to the resources of a container.
