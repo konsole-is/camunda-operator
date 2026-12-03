@@ -799,6 +799,12 @@ spec:
                 ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
                 ''wal_level''])'
+            - message: a parameter name holds only lower-case letters, digits, and
+                _, with at most one dot, and starts with a letter or _
+              rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+            - message: a parameter value must not hold a control character, such as
+                a line break
+              rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
           retentionDays:
             description: How many days into the past a point-in-time restore can reach.
               It applies only with a bucket from the backup storage section.
@@ -875,6 +881,12 @@ spec:
             ''recovery_target_time'', ''recovery_target_timeline'', ''recovery_target_xid'',
             ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
             ''synchronous_standby_names'', ''wal_level''])'
+        - message: a parameter name holds only lower-case letters, digits, and _,
+            with at most one dot, and starts with a letter or _
+          rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+        - message: a parameter value must not hold a control character, such as a
+            line break
+          rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
       releaseRef:
         description: The name of the CamundaRelease that gives the PostgreSQL major
           version. The claim controller sets it to the release of the claim.
@@ -1999,6 +2011,12 @@ spec:
                 ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
                 ''wal_level''])'
+            - message: a parameter name holds only lower-case letters, digits, and
+                _, with at most one dot, and starts with a letter or _
+              rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+            - message: a parameter value must not hold a control character, such as
+                a line break
+              rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
           size:
             description: The size of each instance, as spec.size of a DatabaseServer.
               A class that runs pods reads resources, and a class that orders a managed
@@ -2067,6 +2085,12 @@ spec:
             ''recovery_target_time'', ''recovery_target_timeline'', ''recovery_target_xid'',
             ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
             ''synchronous_standby_names'', ''wal_level''])'
+        - message: a parameter name holds only lower-case letters, digits, and _,
+            with at most one dot, and starts with a letter or _
+          rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+        - message: a parameter value must not hold a control character, such as a
+            line break
+          rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed
