@@ -127,12 +127,12 @@ The operator serves the requests of seven [built-in registrations](pluginregistr
 | Registration | Parameters | Inputs | Outputs |
 | --- | --- | --- | --- |
 | `elasticsearch` | `preset` (required), `releaseRef` (required), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `search` |
-| `database-server` | `class` (required), `releaseRef` (required), `size`, `instances`, `storageSize`, `retentionDays`, `overrides`: `size`, `instances`, `storageSize`, `retentionDays` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `database` |
+| `database-server` | `class` (required), `releaseRef` (required), `size`, `instances`, `storageSize`, `retentionDays`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `retentionDays`, `parameters` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `database` |
 | `existing-object-storage` | `name` (required): an `ObjectStorageConfig` | none | `objectStorageConfig` |
 | `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
 | `existing-database` | `name` (required): a `DatabaseConfig` | none | `storage`, with `database` |
 | `existing-database-configs` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each name that you set for a listed component |
-| `management-database-server` | `class` (required), `version`, `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
+| `management-database-server` | `class` (required), `version`, `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
 
 The operator serves a request only when its label `plugins.camunda.io/registration` and `spec.registration` name the same built-in registration. A request that already holds the finalizer `plugins.camunda.io/cleanup` stays served after a change of the label, so that its deletion completes.
 
@@ -364,7 +364,7 @@ The operator applies two objects in the namespace of the request:
 | [`DatabaseServer`](databaseserver.md) | `<claim>-pg`, here `orders-pg` | The `DatabaseServerConfig` `<claim>-pg` |
 | [`Database`](database.md) | `<claim>`, here `orders`, with the logical database `camunda` | The `DatabaseConfig` `<claim>` |
 
-The server is of the [DatabaseServerClass](databaseserverclass.md) that `class` names, and takes its PostgreSQL major version from the release. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `size`, `instances`, and `storageSize` set `spec.size`, `spec.instances`, and `spec.storage.size` of the server. Each field in `overrides` replaces the parameter of the same name. The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
+The server is of the [DatabaseServerClass](databaseserverclass.md) that `class` names, and takes its PostgreSQL major version from the release. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `size`, `instances`, and `storageSize` set `spec.size`, `spec.instances`, and `spec.storage.size` of the server. Each field in `overrides` replaces the parameter of the same name. `parameters` and `overrides.parameters` set the [PostgreSQL parameters](databaseserver.md#postgresql-parameters) of the server, as described in [PostgreSQL parameters of a built-in server](#postgresql-parameters-of-a-built-in-server). The output `storage` names the `DatabaseConfig` `<claim>` as `{"database":"<claim>"}`. Both objects have the [labels of a built-in request](#built-in-requests).
 
 The inputs come from other sections of the claim. Each input is optional:
 
@@ -429,6 +429,34 @@ When the claim or you delete the request, the deletion policy applies to both ob
 - `Delete` deletes the `DatabaseServer` and the `Database`. The deletion of the server removes its data volumes and all the data on them. The request goes away when both objects are gone. A `Database` or a `DatabaseServer` of that name that another resource controls stays.
 - `Orphan` keeps the `DatabaseServer`, the `Database`, and all the data, without the owner reference to the request. They keep their labels, so you can find them again.
 
+#### PostgreSQL parameters of a built-in server
+
+`parameters` is a map of PostgreSQL parameters, such as `work_mem`. An [Environment](../fleet-manager/environments.md) can set it for each claim of the environment. `overrides.parameters` is the map of one claim. Unlike `overrides.size`, which replaces `size` as a whole, `overrides.parameters` merges with `parameters` one name at a time. A name in `overrides.parameters` wins, and the other names of `parameters` stay:
+
+```yaml
+apiVersion: plugins.camunda.io/v1alpha1
+kind: PluginRequest
+metadata:
+  name: orders-secondary-storage
+  namespace: my-cluster-ns
+spec:
+  registration: database-server
+  parameters:
+    parameters:
+      work_mem: 8MB
+      max_connections: "200"
+    overrides:
+      parameters:
+        work_mem: 32MB
+  # ... the rest of your request
+```
+
+The server `orders-pg` gets `work_mem: 32MB` and `max_connections: "200"` in `spec.parameters`. The settings of its class give the defaults under these values. See [PostgreSQL parameters](databaseserver.md#postgresql-parameters).
+
+Both maps refuse the names that a `DatabaseServer` refuses, with the same message. A request with such a name reports `Ready` `False` with reason `InvalidParameters`, and the operator does not write the server.
+
+To try a parameter on one cluster first, set it in `overrides.parameters` of the claim of that cluster. When the value works, move it to `parameters` of the [CloudNativePGSettings](cloudnativepgsettings.md#postgresql-parameters) of the class, and remove it from the claim. Each server of the class then gets the value.
+
 ### Management plane databases
 
 A request of `management-database-server` gives a management plane a PostgreSQL server and one database for each component that needs one. The management plane claim writes the request:
@@ -460,7 +488,7 @@ spec:
   # ... the rest of your request
 ```
 
-`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
+`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `parameters` and `overrides.parameters` set the PostgreSQL parameters of the server. See [PostgreSQL parameters of a built-in server](#postgresql-parameters-of-a-built-in-server). `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
 
 A parameter that the registration does not know, or a value of the wrong type, gives `OutputsReady` and `Ready` `False` with reason `InvalidParameters`. The message names the parameter.
 
