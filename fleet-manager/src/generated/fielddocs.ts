@@ -2793,7 +2793,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.version": {
-        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses\na version below 14, also when it comes from the release. Required\nunless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
+        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". The server refuses a version below 14, also when it comes from\nthe release. 14 is the lowest PostgreSQL major of the Camunda minors\nthat the operator supports. A CamundaCluster on a minor with a higher\nfloor refuses a server below that floor: Camunda 8.10 needs PostgreSQL\n15 or later. Required unless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
         "anchor": "#databaseserverspec"
       },
       "status": {
@@ -6121,7 +6121,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason InvalidReference.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       },
       "status": {
@@ -6311,7 +6311,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason InvalidReference.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       }
     }

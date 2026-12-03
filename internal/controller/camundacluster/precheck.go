@@ -222,7 +222,10 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 
 // resolveStorage resolves the storage of the cluster into in.Storage, records
 // each object that it read as a hash input, and checks the Secrets that the
-// pods read.
+// pods read. It needs in.Effective. A PostgreSQL server below the floor of
+// the minor of the cluster maps to UnsupportedVersion. The floor is checked
+// once the DatabaseServerConfig reports the version of the server that its
+// spec names.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
 	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
 	if err != nil {
@@ -248,6 +251,13 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 		}
 
 		return nil
+	}
+
+	if server := storage.Read.DatabaseServerConfig; server.ProbedForCurrentSpec() {
+		failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion)
+		if failure != nil {
+			return failure
+		}
 	}
 
 	creds := storage.Database.Credentials

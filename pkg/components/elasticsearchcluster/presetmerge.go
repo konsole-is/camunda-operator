@@ -23,6 +23,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
 // MergeSpec resolves an ElasticsearchCluster spec against its baselines: the
@@ -148,11 +149,15 @@ func ValidateMerged(spec providersv1.ElasticsearchClusterSpec) error {
 	return nil
 }
 
-// checkVersionFloor rejects an Elasticsearch version below the Camunda 8.9
-// floor. 8.x needs 8.19 or later, 9.x needs 9.2 or later, earlier majors are
-// unsupported, and later majors pass.
+// checkVersionFloor rejects an Elasticsearch version below the lowest floor
+// of the supported Camunda minors. A server can serve clusters of each minor,
+// and a cluster checks the floor of its own minor. A later major passes.
 func checkVersionFloor(version string) error {
-	unsupported := fmt.Errorf("version %q is not supported: Camunda 8.9 requires Elasticsearch 8.19+ or 9.2+", version)
+	floor := camundaversion.LowestElasticsearchFloor()
+	unsupported := fmt.Errorf( //nolint:staticcheck // the text is a condition message, and Elasticsearch is a name
+		"Elasticsearch %s is not supported: Camunda needs Elasticsearch 8.%d or later, or 9.%d or later",
+		version, floor.Major8Minor, floor.Major9Minor,
+	)
 
 	segments := strings.Split(version, ".")
 	if len(segments) != 3 {
@@ -161,16 +166,7 @@ func checkVersionFloor(version string) error {
 
 	major, majorErr := strconv.Atoi(segments[0])
 	minor, minorErr := strconv.Atoi(segments[1])
-	if majorErr != nil || minorErr != nil {
-		return unsupported
-	}
-
-	switch {
-	case major < 8:
-		return unsupported
-	case major == 8 && minor < 19:
-		return unsupported
-	case major == 9 && minor < 2:
+	if majorErr != nil || minorErr != nil || !floor.Allows(major, minor) {
 		return unsupported
 	}
 

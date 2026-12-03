@@ -211,6 +211,17 @@ spec:
   # ... the rest of your cluster
 ```
 
+Each Camunda minor needs a PostgreSQL version of its own: Camunda 8.9 needs PostgreSQL 14 or later, and Camunda 8.10 needs PostgreSQL 15 or later. The operator compares this floor with the version in `status.serverVersion` of the `DatabaseServerConfig`. It checks the floor as soon as that status describes the server that the spec of the `DatabaseServerConfig` names. A cluster on an older server reports `Ready: False` with reason `UnsupportedVersion`, and a running cluster keeps its workloads.
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: 'Camunda 8.10 needs PostgreSQL 15 or later: the server runs 14'
+```
+
 One `CamundaCluster` writes one backend. Camunda fixes the index names and the tables, so two clusters on one backend write each other's data. A restore of one of them deletes the data of the other.
 
 The operator knows a backend by the address that the contract resolves to, not by the contract:
@@ -594,7 +605,7 @@ Deleting the cluster removes every resource that the operator created for it, an
 | `Ready` | `Suspended` / `SuspensionHeld` / `StorageAlreadyAttached` / `WaitingForHandover` | Every workload is at zero. Only `Suspended` has `Ready: True`. | See [Why the cluster is at zero replicas](#why-the-cluster-is-at-zero-replicas). |
 | `Ready` | `InvalidReference` | A referenced resource does not exist, or the merged spec is invalid. Other causes are an absent ServiceAccount with `create: false`, two conflicting buckets, a shared Azure container, or a missing snapshot repository. A connectors ServiceAccount with the name of the cluster ServiceAccount is a cause too. So are connectors without their own ServiceAccount when the cluster ServiceAccount is `default`. A running cluster keeps its workloads. | Read the message. Create the missing resource or correct the named field. |
 | `Ready` | `MissingSecret` | A referenced Secret or one of its keys is missing. A running cluster keeps its workloads. | Create the Secret with the named key. |
-| `Ready` | `UnsupportedVersion` | The operator does not support the minor of the effective version. The message names the version and the supported minors. A running cluster keeps its workloads. | Set a version of a supported minor. |
+| `Ready` | `UnsupportedVersion` | The operator does not support the minor of the effective version, or the PostgreSQL server is below the floor of that minor. The message names the version and the limit. A running cluster keeps its workloads. | Set a version of a supported minor, or move the cluster to a newer server. |
 | `Ready` | `VersionDowngradeRefused` | The effective version is below the version that the brokers run, and no annotation sanctions the move. The operator applies nothing. | Set the version forward again, or [downgrade on purpose](#downgrade-on-purpose). |
 | `Ready` | `VersionSkipRefused` | The effective version is more than one minor above the version that the brokers run. The operator applies nothing. | Move one minor at a time. Set the version to the latest patch of the next minor first, see [A skipped minor is refused](#a-skipped-minor-is-refused). |
 
