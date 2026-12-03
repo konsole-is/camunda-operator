@@ -114,7 +114,7 @@ export const DatabaseServerWithParameters: Story = {
               "ParametersReady",
               "False",
               "ParameterRefused",
-              "These parameters are not given to PostgreSQL: log_destination: CloudNativePG refused it: Can't set fixed configuration parameter.",
+              "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it: Can't set fixed configuration parameter.",
             ),
           ],
         },

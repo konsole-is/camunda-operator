@@ -325,16 +325,8 @@ export function builtinStorageOf(
 /** VolumeRow is one volume of built-in storage, with its capacity as text. */
 export type VolumeRow = { name: string; capacity: string };
 
-/**
- * ParameterRow is one PostgreSQL parameter that a DatabaseServer runs. source
- * is "server" when spec.parameters of the server sets the same value, and
- * "class" when the value is a default of the class.
- */
-export type ParameterRow = {
-  name: string;
-  value: string;
-  source: "server" | "class";
-};
+/** ParameterRow is one PostgreSQL parameter that a DatabaseServer runs. */
+export type ParameterRow = { name: string; value: string };
 
 /**
  * StorageFacts is what the status of built-in storage holds: a field that
@@ -408,16 +400,11 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
     }
     const parameters = read.parameters;
     if (isTextMap(parameters)) {
-      const own: unknown = storage.object?.spec.parameters;
       const names = Object.keys(parameters).sort(byCodeUnit);
       if (names.length > 0)
         facts.parameters = names.map((name) => ({
           name,
           value: parameters[name],
-          source:
-            isTextMap(own) && own[name] === parameters[name]
-              ? "server"
-              : "class",
         }));
     } else if (parameters !== undefined) {
       errors.push("The parameters are not a map of texts.");

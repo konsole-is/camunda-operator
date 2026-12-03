@@ -2721,7 +2721,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.parameters": {
-        "description": "Parameters are PostgreSQL parameters, by name, such as max_connections\nor work_mem. The settings of the class can give defaults. A value here\nwins over the class default of the same name, one parameter at a time.\n\nThe API server refuses a name that the operator or the provider sets\nitself, such as port, wal_level, archive_mode, or the recovery_target\nnames. The server does not give its provider a name with an upper-case\nletter, and the provider can refuse more names or values. ParametersReady\nreports each refused name, and the other parameters still apply.\n\nA change of some parameters restarts the instances. A server with one\ninstance is down during the restart. A class that cannot set parameters\nlists this field in status.ignoredFields.",
+        "description": "Parameters are PostgreSQL parameters, by name, such as max_connections\nor work_mem. The settings of the class can give defaults. A value here\nwins over the class default of the same name, one parameter at a time.\n\nThe API server refuses a name that the operator or the provider sets\nitself, such as port, wal_level, archive_mode, or the recovery_target\nnames. A name must hold only lower-case letters, digits, and _, with at\nmost one dot. A value must not hold a control character, such as a line\nbreak.\n\nThe server runs without a parameter that breaks these rules, and\nwithout one that the provider or PostgreSQL refuses. ParametersReady\nreports each of these parameters, and the other parameters still apply.\n\nA change of some parameters restarts the instances. A server with one\ninstance is down during the restart. A class that cannot set parameters\nlists this field in status.ignoredFields.",
         "anchor": "#databaseserverspec"
       },
       "spec.pitr": {
@@ -2821,7 +2821,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverstatus"
       },
       "status.parameters": {
-        "description": "Parameters are the PostgreSQL parameters that the controller of the\nclass gives to its provider. They are the class defaults with\nspec.parameters over them, without the names that ParametersReady reports\nas refused.",
+        "description": "Parameters are the PostgreSQL parameters that the controller of the\nclass gives to its provider. They are the class defaults with\nspec.parameters over them, without the names that ParametersReady reports\nas refused or not applied.",
         "anchor": "#databaseserverstatus"
       },
       "status.provider": {
@@ -5947,7 +5947,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#podmonitorspec"
       },
       "spec.parameters": {
-        "description": "Parameters are the default PostgreSQL parameters of each server, by\nname. A server that sets a parameter of the same name in spec.parameters\nuses its own value. The API server refuses the same names as on a\nDatabaseServer.\n\nCloudNativePG refuses some more names and values. ParametersReady on each\nserver reports them, and the other parameters still apply. A change of\nsome parameters restarts the instances of each server.",
+        "description": "Parameters are the default PostgreSQL parameters of each server, by\nname. A server that sets a parameter of the same name in spec.parameters\nuses its own value. The API server refuses the same names and values as\non a DatabaseServer.\n\nCloudNativePG refuses some more names and values. ParametersReady on each\nserver reports them, and the other parameters still apply. A change of\nsome parameters restarts the instances of each server.",
         "anchor": "#cloudnativepgsettingsspec"
       },
       "spec.podAnnotations": {

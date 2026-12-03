@@ -148,7 +148,7 @@ describe("BuiltinStorage", () => {
     ).toEqual(["spec.size.instanceClass", "spec.storage.encryption"]);
   });
 
-  it("lists the PostgreSQL parameters that the server runs, with where each one comes from", () => {
+  it("lists the PostgreSQL parameters that the server runs, from its status", () => {
     const object = databaseServer({
       parameters: { work_mem: "16MB", log_min_duration_statement: "1s" },
       conditions: [
@@ -156,11 +156,12 @@ describe("BuiltinStorage", () => {
           "ParametersReady",
           "False",
           "ParameterRefused",
-          "These parameters are not given to PostgreSQL: log_destination: CloudNativePG refused it.",
+          "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it.",
         ),
       ],
     });
-    object.spec.parameters = { work_mem: "16MB", log_destination: "stderr" };
+    // The spec can run ahead of the status, so the table never reads it.
+    object.spec.parameters = { work_mem: "32MB", log_destination: "stderr" };
     render(
       <BuiltinStorage
         storage={{
@@ -182,10 +183,7 @@ describe("BuiltinStorage", () => {
         .getAllByRole("row")
         .slice(1)
         .map((row) => row.textContent),
-    ).toEqual([
-      "log_min_duration_statement1sClass default",
-      "work_mem16MBServer",
-    ]);
+    ).toEqual(["log_min_duration_statement1s", "work_mem16MB"]);
     expect(
       within(box).getByText(/A change of some parameters restarts/),
     ).toBeTruthy();

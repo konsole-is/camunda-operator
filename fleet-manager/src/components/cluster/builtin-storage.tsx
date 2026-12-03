@@ -21,8 +21,8 @@ const NOT_REPORTED = "Not reported yet";
  * volumes. For a DatabaseServer: its class with the state of the class, the
  * version, the earliest restore point, the recovery, the fields that the
  * class does not use, and the PostgreSQL parameters that the server runs,
- * each marked as set by the server or as a default of the class, with a
- * note that a change can restart the instances. Then the conditions, which
+ * from status.parameters, with a note that a change can restart the
+ * instances. Then the conditions, which
  * hold ParametersReady. A field that the status does
  * not hold says "Not reported yet". unread holds the kinds that the page
  * could not read or that are out of date: while it holds the kind of
@@ -119,7 +119,6 @@ export function BuiltinStorage({
                   <TableRow>
                     <TableHead>PostgreSQL parameter</TableHead>
                     <TableHead>Value</TableHead>
-                    <TableHead>Set by</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -130,11 +129,6 @@ export function BuiltinStorage({
                       </TableCell>
                       <TableCell className="whitespace-normal wrap-anywhere">
                         {parameter.value}
-                      </TableCell>
-                      <TableCell>
-                        {parameter.source === "server"
-                          ? "Server"
-                          : "Class default"}
                       </TableCell>
                     </TableRow>
                   ))}
