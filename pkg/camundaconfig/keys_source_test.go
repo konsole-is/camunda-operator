@@ -18,26 +18,40 @@ package camundaconfig
 
 import (
 	"os"
-	"path/filepath"
+	"os/exec"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
-// sourceDirEnv names the local checkout of camunda/camunda that the source
-// scan reads. The scan is skipped without it.
+// sourceDirEnv names the local clone of camunda/camunda that the source scan
+// reads. The scan is skipped without it. It reads each file at a tag with git
+// show, so the working tree of the clone does not matter.
 const sourceDirEnv = "CAMUNDA_SOURCE_DIR"
+
+// sourceTags are the tags of camunda/camunda that the scan reads, one per
+// supported minor: the newest patch of the minor that the scan was run
+// against. CAMUNDA_SOURCE_REF_<major>_<minor>, such as
+// CAMUNDA_SOURCE_REF_8_10, names another ref for one minor.
+var sourceTags = map[camundaversion.Minor]string{
+	camundaversion.Minor89:  "8.9.31",
+	camundaversion.Minor810: "8.10.13",
+}
 
 // defaultsYAML is the generated configuration reference of the unified
 // binary. Every property that the binary binds under camunda.* and zeebe.*
 // with a generated default appears in it with its environment variable name.
 const defaultsYAML = "dist/src/main/config/defaults.yaml"
 
-// notInDefaultsYAML lists the declared keys that defaults.yaml does not carry,
-// each with the reason. The scan asserts that a key is in this table only
-// when defaults.yaml really lacks it, so the table stays minimal.
+// notInDefaultsYAML lists the declared keys that defaults.yaml does not carry
+// in at least one minor, each with the reason. The scan asserts that a key is
+// in this table only when the defaults.yaml of some minor really lacks it, so
+// the table stays minimal.
 var notInDefaultsYAML = map[Key]string{
 	KeyServerPort:           "Spring Boot property, set in dist application.properties",
 	KeyManagementServerPort: "Spring Boot property, set in dist application.properties",
@@ -102,8 +116,8 @@ var notInDefaultsYAML = map[Key]string{
 	KeyClientAuthAudience:     "connectors runtime, separate repository",
 }
 
-// The source files that sourceEvidence points at, relative to
-// CAMUNDA_SOURCE_DIR. A path named once here and read once by the scan, even
+// The source files that sourceEvidence points at, relative to the root of
+// the clone. A path named once here and read once by the scan, even
 // though several keys point at the same file.
 const (
 	oidcConfigFile = "security/security-core/src/main/java/io/camunda/security/" +
@@ -139,7 +153,7 @@ const (
 
 // sourceRef is one piece of evidence that a key excused in notInDefaultsYAML
 // still exists in the camunda/camunda source: the file it lives in, relative
-// to CAMUNDA_SOURCE_DIR, and a pattern that file must match.
+// to the root of the clone, and a pattern that file must match.
 type sourceRef struct {
 	file    string
 	pattern string
@@ -240,12 +254,12 @@ var sourceEvidence = map[Key]sourceRef{
 // next to every property of defaults.yaml.
 var envComment = regexp.MustCompile(`Env: ([A-Z0-9_]+)`)
 
-// Every declared key exists in the Camunda source. A key listed in
-// defaults.yaml is verified by that listing; a key excused in
-// notInDefaultsYAML is verified against its sourceEvidence entry instead, so
-// the excuse table cannot silently outlive the property it excuses. Run with
-// CAMUNDA_SOURCE_DIR pointing at a checkout of camunda/camunda at the
-// supported tag.
+// Every key that is declared for a minor exists in the Camunda source of the
+// newest tag of that minor. A key listed in defaults.yaml is verified by that
+// listing; a key excused in notInDefaultsYAML is verified against its
+// sourceEvidence entry instead, so the excuse table cannot silently outlive
+// the property it excuses. Run with CAMUNDA_SOURCE_DIR pointing at a clone of
+// camunda/camunda that holds the tags of sourceTags.
 func TestDeclaredKeysExistInCamundaSource(t *testing.T) {
 	t.Parallel()
 
@@ -254,22 +268,66 @@ func TestDeclaredKeysExistInCamundaSource(t *testing.T) {
 		t.Skipf("%s is not set", sourceDirEnv)
 	}
 
-	content, err := os.ReadFile(filepath.Join(dir, defaultsYAML))
+	unlisted := map[Key]bool{}
+	for _, m := range camundaversion.Minors() {
+		t.Run(string(m), func(t *testing.T) {
+			ref := sourceTag(t, m)
+			read := func(path string) (string, error) { return showAt(dir, ref, path) }
+			for _, k := range checkKeysAt(t, read, DeclaredFor(m)) {
+				unlisted[k] = true
+			}
+		})
+	}
+
+	for k := range notInDefaultsYAML {
+		assert.True(
+			t, unlisted[k], "%s is listed in %s of every minor; remove it from notInDefaultsYAML", k, defaultsYAML,
+		)
+	}
+}
+
+// sourceTag returns the ref that the scan reads for the minor m.
+func sourceTag(t *testing.T, m camundaversion.Minor) string {
+	t.Helper()
+
+	if ref := os.Getenv("CAMUNDA_SOURCE_REF_" + strings.ReplaceAll(string(m), ".", "_")); ref != "" {
+		return ref
+	}
+	ref, ok := sourceTags[m]
+	require.True(t, ok, "sourceTags has no tag for the minor %s", m)
+
+	return ref
+}
+
+// showAt returns the content of the file path at ref in the clone dir.
+func showAt(dir, ref, path string) (string, error) {
+	out, err := exec.Command("git", "-C", dir, "show", ref+":"+path).Output()
+	return string(out), err
+}
+
+// checkKeysAt checks that every one of keys exists in the source that read
+// returns, and returns the keys that defaults.yaml does not list.
+func checkKeysAt(t *testing.T, read func(path string) (string, error), keys []Key) []Key {
+	t.Helper()
+
+	content, err := read(defaultsYAML)
 	require.NoError(t, err)
 
 	listed := map[string]bool{}
-	for _, match := range envComment.FindAllStringSubmatch(string(content), -1) {
+	for _, match := range envComment.FindAllStringSubmatch(content, -1) {
 		listed[match[1]] = true
 	}
 	require.NotEmpty(t, listed, "%s lists no Env: names", defaultsYAML)
 
+	var unlisted []Key
 	fileContent := map[string]string{}
-	for _, k := range Declared() {
-		reason, excused := notInDefaultsYAML[k]
+	for _, k := range keys {
 		if listed[k.Env()] {
-			assert.False(t, excused, "%s is listed in %s; remove it from notInDefaultsYAML", k, defaultsYAML)
 			continue
 		}
+		unlisted = append(unlisted, k)
+
+		reason, excused := notInDefaultsYAML[k]
 
 		assert.True(t, excused, "%s (%s) is not listed in %s and has no reason", k, k.Env(), defaultsYAML)
 		assert.NotEmpty(t, reason, "%s has an empty reason", k)
@@ -279,16 +337,18 @@ func TestDeclaredKeysExistInCamundaSource(t *testing.T) {
 			continue
 		}
 
-		body, read := fileContent[ref.file]
-		if !read {
-			raw, err := os.ReadFile(filepath.Join(dir, ref.file))
+		body, cached := fileContent[ref.file]
+		if !cached {
+			raw, err := read(ref.file)
 			if !assert.NoError(t, err, "%s: reading %s", k, ref.file) {
 				continue
 			}
-			body = string(raw)
+			body = raw
 			fileContent[ref.file] = body
 		}
 
 		assert.Regexp(t, ref.pattern, body, "%s: %q not found in %s", k, ref.pattern, ref.file)
 	}
+
+	return unlisted
 }
