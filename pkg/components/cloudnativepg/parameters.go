@@ -18,6 +18,7 @@ package cloudnativepg
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -87,40 +88,109 @@ func (r *Resolved) RefuseParameters(refused map[string]string) {
 	}
 }
 
-// ParametersCondition returns the ParametersReady condition of a server. The
-// maps hold the parameters that the cluster does not carry, and the ones whose
-// value PostgreSQL did not apply, each with the cause. A refusal wins the
-// reason, and the message names each parameter of both maps. The caller sets
-// the observed generation.
-func ParametersCondition(refused, notApplied map[string]string) metav1.Condition {
+// HoldRejectedParameters keeps each parameter of rejected off Parameters while
+// its resolved value is still the value that PostgreSQL did not apply, and
+// records its cause in NotAppliedParameters. It returns the records that still
+// hold. A record whose parameter has another value now, or none, is dropped,
+// so the next value reaches the cluster.
+func (r *Resolved) HoldRejectedParameters(rejected map[string]RejectedParameter) map[string]RejectedParameter {
+	var held map[string]RejectedParameter
+	for name, record := range rejected {
+		value, ok := r.Parameters[name]
+		if !ok || value != record.Value {
+			continue
+		}
+
+		delete(r.Parameters, name)
+		if held == nil {
+			held = map[string]RejectedParameter{}
+			r.NotAppliedParameters = map[string]string{}
+		}
+		held[name] = record
+		r.NotAppliedParameters[name] = rejectedCause(record)
+	}
+
+	return held
+}
+
+// RejectParameters records each parameter of found, with its value in
+// Parameters and the cause that found gives, in rejected and in
+// NotAppliedParameters, and returns rejected. The cluster still carries these
+// parameters, and HoldRejectedParameters takes them off on the next pass.
+func (r *Resolved) RejectParameters(
+	rejected map[string]RejectedParameter,
+	found map[string]string,
+) map[string]RejectedParameter {
+	for name, cause := range found {
+		record := RejectedParameter{Value: r.Parameters[name], Cause: cause}
+		if rejected == nil {
+			rejected = map[string]RejectedParameter{}
+		}
+		if r.NotAppliedParameters == nil {
+			r.NotAppliedParameters = map[string]string{}
+		}
+		rejected[name] = record
+		r.NotAppliedParameters[name] = rejectedCause(record)
+	}
+
+	return rejected
+}
+
+// rejectedCause returns the cause of a record for ParametersReady.
+func rejectedCause(record RejectedParameter) string {
+	return fmt.Sprintf("value %q: %s", record.Value, record.Cause)
+}
+
+// ParametersCondition returns the ParametersReady condition of values: the
+// parameters that the server refused, and the ones whose value PostgreSQL did
+// not apply. unchecked is why the server could not ask PostgreSQL, and it is
+// empty when it did, or when there was nothing to ask. A refusal wins the
+// reason, then a value that PostgreSQL did not apply, then an unchecked look.
+// The caller sets the observed generation.
+func ParametersCondition(values Resolved, unchecked string) metav1.Condition {
+	var parts []string
+	if len(values.RefusedParameters) > 0 {
+		parts = append(parts, "The server does not give these parameters to PostgreSQL: "+
+			causes(values.RefusedParameters)+".")
+	}
+	if len(values.NotAppliedParameters) > 0 {
+		parts = append(parts, "PostgreSQL did not apply these values, and the server runs without these "+
+			"parameters until their values change: "+causes(values.NotAppliedParameters)+".")
+	}
+
 	condition := metav1.Condition{
 		Type:    v1.ConditionParametersReady,
-		Status:  metav1.ConditionTrue,
-		Reason:  v1.ReasonHealthy,
-		Message: "No parameter of the server is refused or rejected.",
+		Status:  metav1.ConditionFalse,
+		Message: strings.Join(parts, " "),
 	}
-
-	var parts []string
-	if len(refused) > 0 {
-		parts = append(parts, "These parameters are not given to PostgreSQL: "+causes(refused)+".")
-	}
-	if len(notApplied) > 0 {
-		parts = append(parts, "PostgreSQL did not apply these values and keeps the previous ones: "+
-			causes(notApplied)+".")
-	}
-
 	switch {
-	case len(refused) > 0:
+	case len(values.RefusedParameters) > 0:
 		condition.Reason = v1.ReasonParameterRefused
-	case len(notApplied) > 0:
+	case len(values.NotAppliedParameters) > 0:
 		condition.Reason = v1.ReasonParameterNotApplied
+	case unchecked != "":
+		condition.Status = metav1.ConditionUnknown
+		condition.Reason = v1.ReasonParametersNotChecked
+		condition.Message = unchecked
 	default:
-		return condition
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = v1.ReasonHealthy
+		condition.Message = "PostgreSQL runs each parameter of the server."
 	}
-	condition.Status = metav1.ConditionFalse
-	condition.Message = strings.Join(parts, " ")
 
 	return condition
+}
+
+// ParametersNotCheckedCondition returns the ParametersReady condition of a
+// pass that stopped before it checked the parameters. The caller sets the
+// observed generation.
+func ParametersNotCheckedCondition() metav1.Condition {
+	return metav1.Condition{
+		Type:    v1.ConditionParametersReady,
+		Status:  metav1.ConditionUnknown,
+		Reason:  v1.ReasonParametersNotChecked,
+		Message: "The server stopped before it checked its parameters. Ready gives the cause.",
+	}
 }
 
 // causes returns each name of byName with its cause, sorted by name.

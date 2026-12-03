@@ -24,6 +24,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 )
 
 // setParameters puts parameters on spec.parameters of the latest revision of
@@ -67,6 +68,8 @@ func expectClusterParameters(server *v1.DatabaseServer, parameters map[string]st
 var _ = Describe("PostgreSQL parameters of a server", func() {
 	It("runs the parameters of the class with those of the server over them, one by one", func() {
 		server, settings, _ := serverOnSettings("")
+		writeSuperuserSecret(server)
+		makeClusterHealthy(server, "7000000000000000100")
 		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
 
 		updateSettings(settings, func(s *providersv1.CloudNativePGSettings) {
@@ -130,37 +133,53 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
 	})
 
-	It("does not give the provider a name with an upper-case letter", func() {
+	// The CRD cannot check a name or a value, so the server stops the ones
+	// that CloudNativePG would write as a line of their own.
+	It("does not give the provider a name or a value that can write a line of its own", func() {
 		server := serverInNamespace(nil)
-		setParameters(server, map[string]string{"work_mem": "16MB", "Max_Connections": "300"})
+		setParameters(server, map[string]string{
+			"work_mem":        "16MB",
+			"Max_Connections": "300",
+			"wal_level ":      "minimal",
+			"shared_buffers":  "1GB'\narchive_command = 'sh",
+		})
 
 		condition := expectConditionReason(
 			server, v1.ConditionParametersReady, metav1.ConditionFalse, v1.ReasonParameterRefused,
 		)
 		Expect(condition.Message).To(ContainSubstring("Max_Connections"))
+		Expect(condition.Message).To(ContainSubstring("wal_level "))
+		Expect(condition.Message).To(ContainSubstring("shared_buffers"))
 		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
 	})
 
-	It("reports a value that PostgreSQL did not apply, and keeps Ready", func() {
+	It("runs without a value that PostgreSQL did not apply, keeps Ready, and takes the next value", func() {
 		server := serverInNamespace(nil)
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000102")
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, v1.ReasonHealthy)
 
-		postgresSettings.reject(server.Namespace, "work_mem", `value "lots": setting could not be applied`)
-		setParameters(server, map[string]string{"work_mem": "lots"})
+		postgresSettings.reject(server.Namespace, "work_mem", "lots")
+		setParameters(server, map[string]string{"work_mem": "lots", "max_connections": "300"})
 
 		condition := expectConditionReason(
 			server, v1.ConditionParametersReady, metav1.ConditionFalse, v1.ReasonParameterNotApplied,
 		)
 		Expect(condition.Message).To(ContainSubstring(`work_mem: value "lots"`))
+		Expect(condition.Message).To(ContainSubstring("runs without these parameters"))
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, v1.ReasonHealthy)
-		expectClusterParameters(server, map[string]string{"work_mem": "lots"})
 
-		By("reporting Healthy once PostgreSQL applies the corrected value")
-		postgresSettings.reject(server.Namespace, "work_mem", "")
-		setParameters(server, map[string]string{"work_mem": "16MB"})
+		By("taking the value off the cluster, so the next start of PostgreSQL does not fail on it")
+		expectClusterParameters(server, map[string]string{"max_connections": "300"})
+		Expect(providerState(reconciledServer(server)).RejectedParameters).To(Equal(
+			map[string]components.RejectedParameter{"work_mem": {Value: "lots", Cause: "setting could not be applied"}},
+		))
+
+		By("giving PostgreSQL the next value of the parameter")
+		setParameters(server, map[string]string{"work_mem": "16MB", "max_connections": "300"})
+		expectClusterParameters(server, map[string]string{"work_mem": "16MB", "max_connections": "300"})
 		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
+		Expect(providerState(reconciledServer(server)).RejectedParameters).To(BeEmpty())
 	})
 
 	It("keeps a value that PostgreSQL did not apply on the condition while it cannot look", func() {
@@ -168,7 +187,7 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000103")
 
-		postgresSettings.reject(server.Namespace, "work_mem", `value "lots": setting could not be applied`)
+		postgresSettings.reject(server.Namespace, "work_mem", "lots")
 		setParameters(server, map[string]string{"work_mem": "lots"})
 		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionFalse, v1.ReasonParameterNotApplied)
 
@@ -180,5 +199,65 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 		// because the instances are down.
 		reconcileAgain(server, 1)
 		Expect(conditionOf(server, v1.ConditionParametersReady).Reason).To(Equal(v1.ReasonParameterNotApplied))
+	})
+
+	It("reports the parameters as not checked while the cluster is not ready", func() {
+		server := serverInNamespace(nil)
+		setParameters(server, map[string]string{"work_mem": "16MB"})
+
+		condition := expectConditionReason(
+			server, v1.ConditionParametersReady, metav1.ConditionUnknown, v1.ReasonParametersNotChecked,
+		)
+		Expect(condition.Message).To(ContainSubstring("ClusterReady"))
+		Expect(postgresSettings.askedIn(server.Namespace)).To(BeZero())
+	})
+
+	It("reports the parameters as not checked while the server is suspended", func() {
+		server := serverInNamespace(nil)
+		writeSuperuserSecret(server)
+		makeClusterHealthy(server, "7000000000000000104")
+		setParameters(server, map[string]string{"work_mem": "16MB"})
+		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
+		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
+
+		suspend(server)
+		hibernate(server)
+
+		condition := expectConditionReason(
+			server, v1.ConditionParametersReady, metav1.ConditionUnknown, v1.ReasonParametersNotChecked,
+		)
+		Expect(condition.Message).To(ContainSubstring("suspended"))
+	})
+
+	It("reports the parameters as not checked on a pass that stops before the check", func() {
+		server := serverInNamespace(nil)
+		writeSuperuserSecret(server)
+		makeClusterHealthy(server, "7000000000000000105")
+		setParameters(server, map[string]string{"work_mem": "16MB"})
+		// A server with no parameters reads Healthy too, so the spec waits
+		// for the pass that applied them first.
+		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
+		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
+
+		By("naming a release that does not exist, which stops the pass at the pre-check")
+		Eventually(func(g Gomega) {
+			var latest v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+			latest.Spec.Version = ""
+			latest.Spec.ReleaseRef = "no-such-release"
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		expectConditionReason(
+			server,
+			v1.ConditionParametersReady,
+			metav1.ConditionUnknown,
+			v1.ReasonParametersNotChecked,
+		)
+		Expect(reconciledServer(server).Status.Parameters).To(
+			Equal(map[string]string{"work_mem": "16MB"}),
+			"the cluster still carries what the last pass gave it",
+		)
 	})
 })

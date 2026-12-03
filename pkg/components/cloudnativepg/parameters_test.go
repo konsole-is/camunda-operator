@@ -82,7 +82,7 @@ func TestRefuseParametersMovesTheNamesOffTheCluster(t *testing.T) {
 
 	values := Resolved{
 		Parameters:        map[string]string{"work_mem": "16MB", "log_destination": "stderr"},
-		RefusedParameters: map[string]string{"PORT": upperCaseParameterCause},
+		RefusedParameters: map[string]string{"PORT": invalidParameterNameCause},
 	}
 
 	values.RefuseParameters(map[string]string{"log_destination": "CloudNativePG refused it"})
@@ -90,7 +90,7 @@ func TestRefuseParametersMovesTheNamesOffTheCluster(t *testing.T) {
 	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
 	assert.Equal(
 		t, map[string]string{
-			"PORT":            upperCaseParameterCause,
+			"PORT":            invalidParameterNameCause,
 			"log_destination": "CloudNativePG refused it",
 		}, values.RefusedParameters,
 	)
@@ -107,27 +107,105 @@ func TestRefuseParametersOfNothingChangesNothing(t *testing.T) {
 	assert.Empty(t, values.RefusedParameters)
 }
 
-func TestParametersConditionIsHealthyWithNothingRefusedOrRejected(t *testing.T) {
+// A value that PostgreSQL did not apply stays in the configuration file, and
+// PostgreSQL refuses to start on it, so the cluster must not carry it while
+// the value stays the same.
+func TestHoldRejectedParametersKeepsTheSameValueOffTheCluster(t *testing.T) {
 	t.Parallel()
 
-	condition := ParametersCondition(nil, nil)
+	values := Resolved{Parameters: map[string]string{"work_mem": "lots", "max_connections": "300"}}
+
+	held := values.HoldRejectedParameters(map[string]RejectedParameter{
+		"work_mem": {Value: "lots", Cause: "setting could not be applied"},
+	})
+
+	assert.Equal(t, map[string]string{"max_connections": "300"}, values.Parameters)
+	assert.Equal(
+		t, map[string]RejectedParameter{
+			"work_mem": {Value: "lots", Cause: "setting could not be applied"},
+		}, held,
+	)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem": `value "lots": setting could not be applied`,
+		}, values.NotAppliedParameters,
+	)
+}
+
+func TestHoldRejectedParametersDropsARecordOfAChangedOrRemovedValue(t *testing.T) {
+	t.Parallel()
+
+	values := Resolved{Parameters: map[string]string{"work_mem": "16MB"}}
+
+	held := values.HoldRejectedParameters(map[string]RejectedParameter{
+		"work_mem":        {Value: "lots", Cause: "setting could not be applied"},
+		"max_connections": {Value: "many", Cause: "setting could not be applied"},
+	})
+
+	assert.Empty(t, held)
+	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters, "the new value reaches the cluster")
+	assert.Empty(t, values.NotAppliedParameters)
+}
+
+func TestRejectParametersRecordsTheValueThatPostgreSQLDidNotApply(t *testing.T) {
+	t.Parallel()
+
+	values := Resolved{Parameters: map[string]string{"work_mem": "lots", "max_connections": "300"}}
+	rejected := map[string]RejectedParameter{"shared_buffers": {Value: "x", Cause: "c"}}
+
+	rejected = values.RejectParameters(rejected, map[string]string{"work_mem": "setting could not be applied"})
+
+	assert.Equal(
+		t, map[string]RejectedParameter{
+			"shared_buffers": {Value: "x", Cause: "c"},
+			"work_mem":       {Value: "lots", Cause: "setting could not be applied"},
+		}, rejected,
+	)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem": `value "lots": setting could not be applied`,
+		}, values.NotAppliedParameters,
+	)
+	assert.Equal(t, "lots", values.Parameters["work_mem"], "the cluster carries it until the next pass")
+}
+
+func TestParametersConditionIsHealthyWhenPostgreSQLRunsEachParameter(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersCondition(Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, "")
 
 	assert.Equal(t, v1.ConditionParametersReady, condition.Type)
 	assert.Equal(t, metav1.ConditionTrue, condition.Status)
 	assert.Equal(t, v1.ReasonHealthy, condition.Reason)
 }
 
-func TestParametersConditionNamesEachRefusedParameter(t *testing.T) {
+// Healthy says that PostgreSQL runs each parameter, which is not known
+// before the server asked it.
+func TestParametersConditionIsUnknownWhenTheServerCouldNotAsk(t *testing.T) {
 	t.Parallel()
 
 	condition := ParametersCondition(
-		map[string]string{"log_destination": "CloudNativePG refused it: fixed", "PORT": upperCaseParameterCause},
-		map[string]string{"work_mem": `value "lots": setting could not be applied`},
+		Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, "The instances are suspended.",
 	)
 
-	assert.Equal(t, metav1.ConditionFalse, condition.Status)
+	assert.Equal(t, metav1.ConditionUnknown, condition.Status)
+	assert.Equal(t, v1.ReasonParametersNotChecked, condition.Reason)
+	assert.Equal(t, "The instances are suspended.", condition.Message)
+}
+
+func TestParametersConditionNamesEachRefusedParameter(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersCondition(Resolved{
+		RefusedParameters: map[string]string{
+			"log_destination": "CloudNativePG refused it: fixed", "PORT": invalidParameterNameCause,
+		},
+		NotAppliedParameters: map[string]string{"work_mem": `value "lots": setting could not be applied`},
+	}, "The instances are suspended.")
+
+	assert.Equal(t, metav1.ConditionFalse, condition.Status, "a refusal is known without asking PostgreSQL")
 	assert.Equal(t, v1.ReasonParameterRefused, condition.Reason, "a refusal goes first")
-	assert.Contains(t, condition.Message, "PORT: "+upperCaseParameterCause)
+	assert.Contains(t, condition.Message, "PORT: "+invalidParameterNameCause)
 	assert.Contains(t, condition.Message, "log_destination: CloudNativePG refused it: fixed")
 	assert.Contains(t, condition.Message, "work_mem", "the message keeps what PostgreSQL rejected too")
 	assert.Less(
@@ -139,9 +217,22 @@ func TestParametersConditionNamesEachRefusedParameter(t *testing.T) {
 func TestParametersConditionReportsAValueThatPostgreSQLRejected(t *testing.T) {
 	t.Parallel()
 
-	condition := ParametersCondition(nil, map[string]string{"work_mem": `value "lots": setting could not be applied`})
+	condition := ParametersCondition(Resolved{
+		NotAppliedParameters: map[string]string{"work_mem": `value "lots": setting could not be applied`},
+	}, "The instances are suspended.")
 
 	assert.Equal(t, metav1.ConditionFalse, condition.Status)
 	assert.Equal(t, v1.ReasonParameterNotApplied, condition.Reason)
 	assert.Contains(t, condition.Message, `work_mem: value "lots": setting could not be applied`)
+	assert.Contains(t, condition.Message, "runs without these parameters")
+}
+
+func TestParametersNotCheckedConditionIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersNotCheckedCondition()
+
+	assert.Equal(t, v1.ConditionParametersReady, condition.Type)
+	assert.Equal(t, metav1.ConditionUnknown, condition.Status)
+	assert.Equal(t, v1.ReasonParametersNotChecked, condition.Reason)
 }

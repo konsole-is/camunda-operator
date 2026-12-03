@@ -31,7 +31,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
-	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/pgbootstrap"
 )
@@ -40,10 +39,33 @@ import (
 // configuration files.
 type PostgresSettings interface {
 	// Rejected returns each parameter of names whose value in the
-	// configuration files PostgreSQL did not apply, with the cause. It leaves
-	// out a parameter whose new value waits for a restart. The server must be
-	// reachable as a superuser.
-	Rejected(ctx context.Context, conn pgbootstrap.Connection, names []string) (map[string]string, error)
+	// configuration files PostgreSQL did not apply, with that value and the
+	// cause. It leaves out a parameter whose new value waits for a restart.
+	// The server must be reachable as a superuser.
+	Rejected(
+		ctx context.Context,
+		conn pgbootstrap.Connection,
+		names []string,
+	) (map[string]components.RejectedParameter, error)
+}
+
+// parametersStage tracks whether one reconcile staged ParametersReady and
+// status.parameters, so that every exit of the reconcile stages a true value.
+type parametersStage struct {
+	staged bool
+}
+
+// settleParameters takes off the resolved values each parameter that the
+// cluster must not carry: a value that PostgreSQL did not apply before and
+// that the server still asks for, and a parameter that CloudNativePG refuses.
+// It keeps the records of the provider state that still hold.
+func (r *Reconciler) settleParameters(
+	ctx context.Context,
+	server *components.Server,
+	resolved *resolvedSpec,
+) {
+	server.RejectedParameters = resolved.values.HoldRejectedParameters(server.RejectedParameters)
+	r.refuseProviderParameters(ctx, server, resolved)
 }
 
 // refuseProviderParameters takes the parameters that CloudNativePG refuses
@@ -102,61 +124,94 @@ func clusterFieldManager(server *components.Server) string {
 }
 
 // rejectedParameters returns each parameter of the cluster whose value
-// PostgreSQL did not apply, and whether it could look. It looks once, on the
-// primary instance, only while the cluster that the server holds is up.
+// PostgreSQL did not apply, with that value, and why it could not look. The
+// reason is empty when it looked, and when the cluster carries no parameter.
+// It looks once, on the primary instance, only while the cluster that the
+// server holds is up.
 func (r *Reconciler) rejectedParameters(
 	ctx context.Context,
 	server *components.Server,
 	resolved resolvedSpec,
 	cluster *component.Component,
-) (map[string]string, bool) {
+) (map[string]components.RejectedParameter, string) {
 	values := resolved.values
-	if len(values.Parameters) == 0 {
-		return nil, true
-	}
-	if values.Suspend || resolved.clusterTaken != "" ||
-		cluster.GetCondition(server.DatabaseServer).Status != metav1.ConditionTrue {
-		return nil, false
+	switch {
+	case len(values.Parameters) == 0:
+		return nil, ""
+	case values.Suspend:
+		return nil, "The instances are suspended, so the server cannot ask PostgreSQL about its parameters."
+	case resolved.clusterTaken != "":
+		return nil, "Another owner holds the cluster of the server. ClusterReady names it."
+	case cluster.GetCondition(server.DatabaseServer).Status != metav1.ConditionTrue:
+		return nil, "The server asks PostgreSQL about its parameters once ClusterReady is True."
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, walTimeout)
 	defer cancel()
 
-	log := logf.FromContext(ctx)
-
 	conn, err := r.primaryConnection(ctx, server)
 	if err != nil {
-		log.V(1).Info("Could not read the parameters of the primary instance", "error", err.Error())
-		return nil, false
+		return nil, notAnswered(ctx, err)
 	}
 
 	rejected, err := r.settings().Rejected(ctx, conn, slices.Sorted(maps.Keys(values.Parameters)))
 	if err != nil {
-		log.V(1).Info("Could not read the parameters of the primary instance", "error", err.Error())
-		return nil, false
+		return nil, notAnswered(ctx, err)
 	}
 
-	return rejected, true
+	return rejected, ""
 }
 
-// stageParameters stages ParametersReady and status.parameters. A server
-// whose look at PostgreSQL did not happen keeps a ParameterNotApplied that
-// stands, because nothing showed that PostgreSQL took the value since.
-func stageParameters(
+// notAnswered logs a look at the primary instance that failed, and returns the
+// message of ParametersReady for it.
+func notAnswered(ctx context.Context, err error) string {
+	logf.FromContext(ctx).V(1).Info("Could not read the parameters of the primary instance", "error", err.Error())
+
+	return "The primary instance did not answer the question about the parameters. The server asks again."
+}
+
+// stage stages status.parameters and ParametersReady from the resolved values,
+// what the look at PostgreSQL found, and why it could not look. It records
+// each value that the look found as not applied in the provider state of the
+// server. It reports whether the parameters changed in this pass, so a later
+// look can read what CloudNativePG writes after the apply.
+func (p *parametersStage) stage(
 	server *components.Server,
 	values components.Resolved,
-	notApplied map[string]string,
-	looked bool,
-) {
+	found map[string]components.RejectedParameter,
+	unchecked string,
+) bool {
+	p.staged = true
+
+	// A value in the files that is not the one the cluster carries now is
+	// from before this apply. The next look reads the new one.
+	current := map[string]string{}
+	for name, record := range found {
+		if values.Parameters[name] == record.Value {
+			current[name] = record.Cause
+		}
+	}
+	server.RejectedParameters = values.RejectParameters(server.RejectedParameters, current)
+
+	changed := !maps.Equal(server.Status.Parameters, values.Parameters) || len(current) > 0
 	server.Status.Parameters = maps.Clone(values.Parameters)
 
-	standing := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionParametersReady)
-	if !looked && len(values.RefusedParameters) == 0 &&
-		standing != nil && standing.Reason == v1.ReasonParameterNotApplied {
+	condition := components.ParametersCondition(values, unchecked)
+	condition.ObservedGeneration = server.Generation
+	meta.SetStatusCondition(&server.Status.Conditions, condition)
+
+	return changed
+}
+
+// finish stages ParametersReady as not checked when the reconcile stopped
+// before stage. status.parameters keeps what the last pass gave the provider,
+// because this pass applied nothing.
+func (p *parametersStage) finish(server *components.Server) {
+	if p.staged {
 		return
 	}
 
-	condition := components.ParametersCondition(values.RefusedParameters, notApplied)
+	condition := components.ParametersNotCheckedCondition()
 	condition.ObservedGeneration = server.Generation
 	meta.SetStatusCondition(&server.Status.Conditions, condition)
 }
@@ -190,7 +245,7 @@ func (primarySettings) Rejected(
 	ctx context.Context,
 	conn pgbootstrap.Connection,
 	names []string,
-) (map[string]string, error) {
+) (map[string]components.RejectedParameter, error) {
 	db, err := pgbootstrap.Open(ctx, conn, maintenanceDatabase)
 	if err != nil {
 		return nil, err
@@ -203,7 +258,7 @@ func (primarySettings) Rejected(
 	}
 	defer rows.Close()
 
-	var rejected map[string]string
+	var rejected map[string]components.RejectedParameter
 	for rows.Next() {
 		var name string
 		var setting, cause *string
@@ -215,11 +270,12 @@ func (primarySettings) Rejected(
 			continue
 		}
 		if rejected == nil {
-			rejected = map[string]string{}
+			rejected = map[string]components.RejectedParameter{}
 		}
-		rejected[name] = fmt.Sprintf(
-			"value %q: %s, and the log of the instance gives the cause", ptr.Deref(setting, ""), *cause,
-		)
+		rejected[name] = components.RejectedParameter{
+			Value: ptr.Deref(setting, ""),
+			Cause: *cause + ", and the log of the instance gives the cause",
+		}
 	}
 
 	if err := rows.Err(); err != nil {

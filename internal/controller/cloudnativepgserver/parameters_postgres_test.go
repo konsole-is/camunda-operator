@@ -22,6 +22,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 )
 
 // CloudNativePG writes the parameters of a cluster into the configuration
@@ -42,7 +44,7 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 	names := []string{"work_mem", "maintenance_work_mem", "max_connections", "statement_timeout"}
 
 	t.Run("names a value that PostgreSQL did not apply", func(t *testing.T) {
-		var rejected map[string]string
+		var rejected map[string]components.RejectedParameter
 		require.Eventually(
 			t, func() bool {
 				var err error
@@ -52,8 +54,9 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 			}, 30*time.Second, 200*time.Millisecond,
 		)
 
-		assert.Contains(t, rejected, "work_mem")
-		assert.Contains(t, rejected["work_mem"], `"lots"`)
+		require.Contains(t, rejected, "work_mem")
+		assert.Equal(t, "lots", rejected["work_mem"].Value, "the value is the one in the file")
+		assert.NotEmpty(t, rejected["work_mem"].Cause)
 	})
 
 	t.Run("leaves out a value that waits for a restart, and a value that applied", func(t *testing.T) {

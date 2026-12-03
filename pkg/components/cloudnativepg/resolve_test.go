@@ -336,7 +336,92 @@ func TestResolveRefusesAParameterNameWithAnUpperCaseLetter(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
 	assert.ElementsMatch(t, []string{"PORT", "Shared_Buffers"}, slices.Collect(maps.Keys(values.RefusedParameters)))
-	assert.Contains(t, values.RefusedParameters["PORT"], "lower case")
+	assert.Equal(t, invalidParameterNameCause, values.RefusedParameters["PORT"])
+}
+
+// CloudNativePG writes each name and value into the configuration file of
+// PostgreSQL, where a space, a tab, or a line break can write a line of its
+// own, and PostgreSQL trims "wal_level " to wal_level. None of them reaches
+// the provider, whichever layer sets it.
+func TestResolveRefusesANameOrValueThatCanWriteALineOfItsOwn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		parameters map[string]string
+		refused    string
+		cause      string
+	}{
+		{"a trailing space", map[string]string{"wal_level ": "minimal"}, "wal_level ", invalidParameterNameCause},
+		{"a tab", map[string]string{"work_mem\t": "1MB"}, "work_mem\t", invalidParameterNameCause},
+		{
+			"a line break in the name",
+			map[string]string{"work_mem = '1MB'\narchive_command": "sh"},
+			"work_mem = '1MB'\narchive_command",
+			invalidParameterNameCause,
+		},
+		{"a NUL", map[string]string{"work_mem\x00": "1MB"}, "work_mem\x00", invalidParameterNameCause},
+		{"a leading digit", map[string]string{"1work_mem": "1MB"}, "1work_mem", invalidParameterNameCause},
+		{"two dots", map[string]string{"a.b.c": "1"}, "a.b.c", invalidParameterNameCause},
+		{"a denied name", map[string]string{"archive_command": "sh"}, "archive_command", deniedParameterCause},
+		{
+			"a line break in the value",
+			map[string]string{"work_mem": "1MB'\narchive_command = 'sh"},
+			"work_mem",
+			invalidParameterValueCause,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			for _, layer := range []string{"server", "settings"} {
+				server := resolveServer()
+				settings := &providersv1.CloudNativePGSettingsSpec{}
+				parameters := maps.Clone(tt.parameters)
+				parameters["work_mem_other"] = "2MB"
+				if layer == "server" {
+					server.Spec.Parameters = parameters
+				} else {
+					settings.Parameters = parameters
+				}
+
+				values, err := Resolve(server, settings, nil)
+				require.NoError(t, err)
+				assert.Equal(t, map[string]string{"work_mem_other": "2MB"}, values.Parameters, layer)
+				assert.Equal(t, map[string]string{tt.refused: tt.cause}, values.RefusedParameters, layer)
+			}
+		})
+	}
+}
+
+func TestResolveGivesTheProviderAnExtensionParameter(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Parameters = map[string]string{"pg_stat_statements.max": "10000"}
+
+	values, err := Resolve(server, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"pg_stat_statements.max": "10000"}, values.Parameters)
+	assert.Empty(t, values.RefusedParameters)
+}
+
+// A refused value of the server does not fall back to the class default of
+// the same name: the server runs without that parameter, as ParametersReady
+// says.
+func TestResolveLeavesARefusedNameOffWhateverTheOtherLayerSets(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Parameters = map[string]string{"work_mem": "1MB\nport = 1"}
+	settings := &providersv1.CloudNativePGSettingsSpec{Parameters: map[string]string{"work_mem": "8MB"}}
+
+	values, err := Resolve(server, settings, nil)
+	require.NoError(t, err)
+	assert.Empty(t, values.Parameters)
+	assert.Equal(t, map[string]string{"work_mem": invalidParameterValueCause}, values.RefusedParameters)
 }
 
 func TestResolvedParametersShareNoMemoryWithTheServerOrTheSettings(t *testing.T) {

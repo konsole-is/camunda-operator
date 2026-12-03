@@ -82,17 +82,25 @@ type Resolved struct {
 	Suspend bool
 	// Parameters are the PostgreSQL parameters that the cluster carries: the
 	// ones of the settings with the ones of the server over them, without the
-	// names of RefusedParameters.
+	// names of RefusedParameters and NotAppliedParameters.
 	Parameters map[string]string
 	// RefusedParameters holds each parameter name that the cluster does not
 	// carry, with the cause, for ParametersReady.
 	RefusedParameters map[string]string
+	// NotAppliedParameters holds each parameter name that the cluster does not
+	// carry because PostgreSQL did not apply its value, with the cause, for
+	// ParametersReady. Resolve leaves it empty.
+	NotAppliedParameters map[string]string
 }
 
-// upperCaseParameterCause is the cause of RefusedParameters for a name with
-// an upper-case letter.
-const upperCaseParameterCause = "the name has an upper-case letter, " +
-	"and the server takes parameter names in lower case only"
+// The causes of RefusedParameters for a parameter that the server never gives
+// to its provider.
+const (
+	invalidParameterNameCause = "the name is not a PostgreSQL parameter name: " +
+		"use only lower-case letters, digits, and _, with at most one dot"
+	deniedParameterCause       = "the operator or the provider sets this parameter itself"
+	invalidParameterValueCause = "the value holds a control character, such as a line break"
+)
 
 // Archive is the continuous archive a server asks for.
 type Archive struct {
@@ -202,30 +210,52 @@ func Resolve(
 }
 
 // mergeParameters returns the parameters of server over the defaults of the
-// class, key by key, and the names that it leaves out with their causes.
+// class, key by key, and the names that it leaves out with their causes. A
+// name that it leaves out in either layer is not in the result at all.
 //
-// PostgreSQL reads a name in any case, and the rule of the API compares exact
-// names. A name with an upper-case letter can therefore pass that rule as PORT,
-// so it never reaches the provider.
+// The CRDs cannot check names and values, so this is where a name like
+// "wal_level " or a value with a line break stops. CloudNativePG writes both
+// into the configuration file of PostgreSQL, where they can write a line of
+// their own, and PostgreSQL reads "PORT" as port.
 func mergeParameters(defaults, server map[string]string) (map[string]string, map[string]string) {
-	var merged, refused map[string]string
+	merged := map[string]string{}
+	refused := map[string]string{}
 	for _, layer := range []map[string]string{defaults, server} {
 		for name, value := range layer {
-			if strings.ToLower(name) != name {
-				if refused == nil {
-					refused = map[string]string{}
-				}
-				refused[name] = upperCaseParameterCause
+			if cause := parameterCause(name, value); cause != "" {
+				refused[name] = cause
 				continue
-			}
-			if merged == nil {
-				merged = map[string]string{}
 			}
 			merged[name] = value
 		}
 	}
+	for name := range refused {
+		delete(merged, name)
+	}
+
+	if len(merged) == 0 {
+		merged = nil
+	}
+	if len(refused) == 0 {
+		refused = nil
+	}
 
 	return merged, refused
+}
+
+// parameterCause returns why a parameter cannot reach the provider, or the
+// empty string when it can.
+func parameterCause(name, value string) string {
+	switch {
+	case !v1.ValidPostgresParameterName(name):
+		return invalidParameterNameCause
+	case v1.DeniedPostgresParameter(name):
+		return deniedParameterCause
+	case !v1.ValidPostgresParameterValue(value):
+		return invalidParameterValueCause
+	}
+
+	return ""
 }
 
 // resourceRequirements maps size.resources to the resources of a container.

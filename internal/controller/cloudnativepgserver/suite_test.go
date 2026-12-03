@@ -259,43 +259,55 @@ func (c *objectStoreApplyBlocker) refusedParameters(cluster *cnpgv1.Cluster, opt
 type fakeSettings struct {
 	mu sync.Mutex
 	// rejected holds, by namespace, the parameters whose value the fake
-	// PostgreSQL did not apply, with the cause.
-	rejected map[string]map[string]string
+	// PostgreSQL did not apply, with that value and the cause.
+	rejected map[string]map[string]components.RejectedParameter
+	// asked counts, by namespace, the looks at the fake PostgreSQL.
+	asked map[string]int
 }
 
-// Rejected implements PostgresSettings.
+// Rejected implements PostgresSettings. The fake PostgreSQL reports a
+// rejected parameter only while the cluster asks about it, as PostgreSQL
+// reports only the names in its files.
 func (f *fakeSettings) Rejected(
 	_ context.Context,
 	conn pgbootstrap.Connection,
 	names []string,
-) (map[string]string, error) {
+) (map[string]components.RejectedParameter, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	rejected := map[string]string{}
+	namespace := hostNamespace(conn.Host)
+	f.asked[namespace]++
+
+	rejected := map[string]components.RejectedParameter{}
 	for _, name := range names {
-		if cause, ok := f.rejected[hostNamespace(conn.Host)][name]; ok {
-			rejected[name] = cause
+		if record, ok := f.rejected[namespace][name]; ok {
+			rejected[name] = record
 		}
 	}
 
 	return rejected, nil
 }
 
-// reject makes the fake PostgreSQL of namespace reject the value of the
-// parameter name, or take it again when cause is empty.
-func (f *fakeSettings) reject(namespace, name, cause string) {
+// reject makes the fake PostgreSQL of namespace reject value of the parameter
+// name.
+func (f *fakeSettings) reject(namespace, name, value string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	if f.rejected[namespace] == nil {
-		f.rejected[namespace] = map[string]string{}
+		f.rejected[namespace] = map[string]components.RejectedParameter{}
 	}
-	if cause == "" {
-		delete(f.rejected[namespace], name)
-		return
-	}
-	f.rejected[namespace][name] = cause
+	f.rejected[namespace][name] = components.RejectedParameter{Value: value, Cause: "setting could not be applied"}
+}
+
+// askedIn returns how often the server of namespace looked at the fake
+// PostgreSQL.
+func (f *fakeSettings) askedIn(namespace string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.asked[namespace]
 }
 
 // Patch refuses the ObjectStore of a namespace the spec named, and the
@@ -498,7 +510,10 @@ var _ = BeforeSuite(func() {
 			fixedParameters: map[string][]string{},
 			dryRunManagers:  map[string][]string{},
 		}
-		postgresSettings = &fakeSettings{rejected: map[string]map[string]string{}}
+		postgresSettings = &fakeSettings{
+			rejected: map[string]map[string]components.RejectedParameter{},
+			asked:    map[string]int{},
+		}
 
 		reconciler = &Reconciler{
 			Client:          backupLists,
