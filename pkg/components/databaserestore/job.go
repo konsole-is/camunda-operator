@@ -17,8 +17,9 @@ limitations under the License.
 // Package databaserestore renders the Job of a DatabaseRestore. The Job is the
 // mirror image of the dump Job in pkg/components/databasebackup: an init
 // container downloads the archive from the bucket into a scratch volume, a
-// second one drops the relations of the application role, then the main
-// container runs pg_restore against the database. The package is pure: spec
+// second one lists the archive, a third one drops the relations of the
+// application role, then the main container runs pg_restore against the
+// database. The package is pure: spec
 // in, resources out, no API calls.
 package databaserestore
 
@@ -195,7 +196,11 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 				FSGroup:        new(postgresUID),
 				SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 			},
-			InitContainers: []corev1.Container{downloadContainer(in, pod, string(spec)), dropContainer(in, pod)},
+			InitContainers: []corev1.Container{
+				downloadContainer(in, pod, string(spec)),
+				verifyContainer(in, pod),
+				dropContainer(in, pod),
+			},
 			Containers:     []corev1.Container{restoreContainer(in, pod)},
 			Volumes:        []corev1.Volume{scratchVolume(pod)},
 		},
@@ -324,6 +329,36 @@ func mergeEnv(own, extra []corev1.EnvVar) []corev1.EnvVar {
 	}
 
 	return merged
+}
+
+// verifyContainer lists the table of contents of the downloaded archive. It
+// fails on a file that pg_restore cannot read, before dropContainer empties
+// the database. A cut archive whose table of contents is whole still passes.
+func verifyContainer(in JobInput, pod *v1.DumpPodSpec) corev1.Container {
+	image := in.PostgresImage
+	if image == "" {
+		image = "postgres:" + in.ServerVersion
+	}
+
+	container := corev1.Container{
+		Name:  "verify",
+		Image: image,
+		Command: []string{
+			"pg_restore",
+			"--list",
+			"--file=/dev/null",
+			scratchMountPath + "/" + databasebackup.DumpFileName,
+		},
+		Env:             pod.ExtraEnv,
+		EnvFrom:         pod.ExtraEnvFrom,
+		SecurityContext: containerSecurity(postgresUID),
+		VolumeMounts:    []corev1.VolumeMount{{Name: scratchVolumeName, MountPath: scratchMountPath}},
+	}
+	if pod.Resources != nil {
+		container.Resources = *pod.Resources
+	}
+
+	return container
 }
 
 // dropOwnedRelations drops every table, view, sequence, and foreign table that

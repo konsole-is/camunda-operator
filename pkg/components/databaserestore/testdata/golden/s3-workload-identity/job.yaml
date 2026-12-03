@@ -87,6 +87,25 @@ spec:
         - mountPath: /scratch
           name: scratch
       - command:
+        - pg_restore
+        - --list
+        - --file=/dev/null
+        - /scratch/database.dump
+        image: postgres:17
+        name: verify
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 999
+          runAsNonRoot: true
+          runAsUser: 999
+        volumeMounts:
+        - mountPath: /scratch
+          name: scratch
+      - command:
         - psql
         - --no-psqlrc
         - --set=ON_ERROR_STOP=1

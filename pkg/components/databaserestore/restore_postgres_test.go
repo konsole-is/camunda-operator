@@ -245,6 +245,24 @@ SELECT g, left(md5(random()::text), 20) FROM generate_series(2, 100000) AS g`)
 	assert.Equal(t, "100000", target.queryString(t, "SELECT count(*)::text FROM process_instance"))
 }
 
+// A file that is no archive, such as the error page of a proxy, fails before
+// the drop, so the database keeps every relation.
+func TestAFileThatIsNoArchiveLeavesTheDatabase(t *testing.T) {
+	t.Parallel()
+
+	target := startTarget(t)
+	target.exec(t, olderSchema)
+	target.dump(t)
+	target.exec(t, newerSchema)
+	before := target.objects(t)
+
+	target.shell(t, "echo '<html>bad gateway</html>' > /scratch/database.dump")
+	code, _ := target.restore(t)
+
+	require.NotZero(t, code)
+	assert.Equal(t, before, target.objects(t))
+}
+
 func TestRetryAfterAFailedDropReachesTheDatabaseOfTheDump(t *testing.T) {
 	t.Parallel()
 
@@ -392,13 +410,13 @@ func (r *restoreTarget) connect(t *testing.T, role string) *pgx.Conn {
 	return conn
 }
 
-// restore runs the drop container and the restore container of the restore
-// Job, as one pod of the Job does. It returns the exit code and the output of
-// the first container that fails, or zero.
+// restore runs the verify, drop, and restore containers of the restore Job,
+// as one pod of the Job does. It returns the exit code and the output of the
+// first container that fails, or zero.
 func (r *restoreTarget) restore(t *testing.T) (int, string) {
 	t.Helper()
 
-	for _, name := range []string{"drop", "restore"} {
+	for _, name := range []string{"verify", "drop", "restore"} {
 		if code, output := r.run(t, r.jobContainer(t, name)); code != 0 {
 			return code, output
 		}

@@ -196,7 +196,7 @@ func TestBuildJobConnectsAsTheOwnerOfTheTargetDatabase(t *testing.T) {
 	require.NoError(t, err)
 
 	pod := job.Spec.Template.Spec
-	require.Len(t, pod.InitContainers, 2)
+	require.Len(t, pod.InitContainers, 3)
 	require.Len(t, pod.Containers, 1)
 
 	restoreContainer := pod.Containers[0]
@@ -209,7 +209,7 @@ func TestBuildJobConnectsAsTheOwnerOfTheTargetDatabase(t *testing.T) {
 		restoreContainer.Command,
 	)
 
-	for _, container := range []corev1.Container{pod.InitContainers[1], restoreContainer} {
+	for _, container := range []corev1.Container{pod.InitContainers[2], restoreContainer} {
 		assert.Equal(t, "postgres.databases.svc", envValue(container, "PGHOST"), container.Name)
 		assert.Equal(t, "5432", envValue(container, "PGPORT"), container.Name)
 		assert.Equal(t, "camunda", envValue(container, "PGDATABASE"), container.Name)
@@ -228,6 +228,31 @@ func TestBuildJobConnectsAsTheOwnerOfTheTargetDatabase(t *testing.T) {
 	assert.Equal(t, []string{"download"}, download.Args)
 	assert.Equal(t, "/scratch/database.dump", envValue(download, EnvDownloadFile))
 	assert.Equal(t, testObjectKey, envValue(download, EnvDownloadKey))
+}
+
+// The drop empties the database, so the archive must prove that pg_restore
+// can read it before the drop runs.
+func TestBuildJobListsTheArchiveBeforeTheDrop(t *testing.T) {
+	t.Parallel()
+
+	job, err := BuildJob(input())
+	require.NoError(t, err)
+
+	pod := job.Spec.Template.Spec
+	names := make([]string, 0, len(pod.InitContainers))
+	for _, container := range pod.InitContainers {
+		names = append(names, container.Name)
+	}
+	assert.Equal(t, []string{"download", "verify", "drop"}, names)
+
+	verify := pod.InitContainers[1]
+	assert.Equal(
+		t,
+		[]string{"pg_restore", "--list", "--file=/dev/null", "/scratch/database.dump"},
+		verify.Command,
+	)
+	assert.Equal(t, "postgres:17", verify.Image)
+	assert.Equal(t, []corev1.VolumeMount{{Name: "scratch", MountPath: "/scratch"}}, verify.VolumeMounts)
 }
 
 func TestBuildJobCarriesTheOwnerLabelsAndTheUID(t *testing.T) {
@@ -400,7 +425,7 @@ func TestBuildJobEnvOfTheJobWins(t *testing.T) {
 	assert.Equal(t, 1, countEnv(download, EnvDownloadKey))
 	assert.Equal(t, "require", envValue(download, "PGSSLMODE"))
 
-	drop := job.Spec.Template.Spec.InitContainers[1]
+	drop := job.Spec.Template.Spec.InitContainers[2]
 	restoreContainer := job.Spec.Template.Spec.Containers[0]
 	for _, container := range []corev1.Container{drop, restoreContainer} {
 		assert.Equal(t, "postgres.databases.svc", envValue(container, "PGHOST"), container.Name)
@@ -442,7 +467,7 @@ func TestBuildJobHonorsAnExplicitDeadlineAndImage(t *testing.T) {
 	job, err := BuildJob(in)
 	require.NoError(t, err)
 	assert.Equal(t, int64(7200), *job.Spec.ActiveDeadlineSeconds)
-	assert.Equal(t, "mirror.example/postgres:17.4", job.Spec.Template.Spec.InitContainers[1].Image)
+	assert.Equal(t, "mirror.example/postgres:17.4", job.Spec.Template.Spec.InitContainers[2].Image)
 	assert.Equal(t, "mirror.example/postgres:17.4", job.Spec.Template.Spec.Containers[0].Image)
 }
 

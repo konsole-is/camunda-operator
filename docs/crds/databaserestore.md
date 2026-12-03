@@ -2,7 +2,9 @@
 
 `DatabaseRestore` writes one dump back into one logical database. The dump comes from a [DatabaseBackup](databasebackup.md), or from a key in a bucket. It needs a [DatabaseConfig](databaseconfig.md) and an [ObjectStorageConfig](objectstorageconfig.md) in its namespace, and no `CamundaCluster`.
 
-The restore writes into the database that exists. It drops every table, view, and sequence that the application user of the `DatabaseConfig` owns, then runs `pg_restore` of the dump. It does not drop or create the database itself. Afterwards the database holds the objects of the dump and no other relation of that user.
+The restore writes into the database that exists. First it lists the dump with `pg_restore --list`, and a file that does not list fails the restore before it changes the database. Then it drops every table, view, and sequence that the application user of the `DatabaseConfig` owns, and runs `pg_restore` of the dump. It does not drop or create the database itself. Afterwards the database holds the objects of the dump and no other relation of that user.
+
+A restore empties the database first, so a dump that passes the list but fails later leaves it partly restored.
 
 One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. `kubectl get dbrestore` lists the restores with their phase, their backup, and their `DatabaseConfig`.
 
