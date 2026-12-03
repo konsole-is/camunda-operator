@@ -91,6 +91,19 @@ export interface CloudNativePGSettingsSpec {
     };
   };
   /**
+   * Parameters are the default PostgreSQL parameters of each server, by
+   * name. A server that sets a parameter of the same name in spec.parameters
+   * uses its own value. The API server refuses the same names as on a
+   * DatabaseServer.
+   *
+   * CloudNativePG refuses some more names and values. ParametersReady on each
+   * server reports them, and the other parameters still apply. A change of
+   * some parameters restarts the instances of each server.
+   */
+  parameters?: {
+    [k: string]: string;
+  };
+  /**
    * PodAnnotations are extra annotations applied to the instance pods.
    */
   podAnnotations?: {

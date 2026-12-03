@@ -85,6 +85,44 @@ export const DatabaseServerWithArchive: Story = {
   },
 };
 
+export const DatabaseServerWithParameters: Story = {
+  name: "DatabaseServer with PostgreSQL parameters",
+  args: {
+    storage: {
+      kind: "DatabaseServer",
+      name: "orders-db",
+      serverClass: serverClass(true),
+      object: {
+        apiVersion: "core.camunda.io/v1",
+        kind: "DatabaseServer",
+        metadata: { namespace: "team-a", name: "orders-db" },
+        spec: {
+          class: "cloudnative-pg",
+          databaseServerConfig: "orders-db",
+          parameters: { max_connections: "300", log_destination: "stderr" },
+        },
+        status: {
+          version: "17",
+          parameters: {
+            max_connections: "300",
+            work_mem: "8MB",
+            log_min_duration_statement: "1s",
+          },
+          conditions: [
+            fixtureCondition("Ready", "True", "Healthy"),
+            fixtureCondition(
+              "ParametersReady",
+              "False",
+              "ParameterRefused",
+              "These parameters are not given to PostgreSQL: log_destination: CloudNativePG refused it: Can't set fixed configuration parameter.",
+            ),
+          ],
+        },
+      } as unknown as Resource<"DatabaseServer">,
+    },
+  },
+};
+
 export const DatabaseServerOfAClassThatNoControllerServes: Story = {
   name: "DatabaseServer of a class that no controller serves",
   args: {

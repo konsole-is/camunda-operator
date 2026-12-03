@@ -2720,6 +2720,10 @@ export const fieldDocs: FieldDocs = {
         "description": "Instances is the number of database instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
         "anchor": "#databaseserverspec"
       },
+      "spec.parameters": {
+        "description": "Parameters are PostgreSQL parameters, by name, such as max_connections\nor work_mem. The settings of the class can give defaults. A value here\nwins over the class default of the same name, one parameter at a time.\n\nThe API server refuses a name that the operator or the provider sets\nitself, such as port, wal_level, archive_mode, or the recovery_target\nnames. The server does not give its provider a name with an upper-case\nletter, and the provider can refuse more names or values. ParametersReady\nreports each refused name, and the other parameters still apply.\n\nA change of some parameters restarts the instances. A server with one\ninstance is down during the restart. A class that cannot set parameters\nlists this field in status.ignoredFields.",
+        "anchor": "#databaseserverspec"
+      },
       "spec.pitr": {
         "description": "PITR asks for point-in-time recovery. Without it, no point-in-time\nrestore can reach the server, and its contract publishes\npitr.enabled false.",
         "anchor": "#databaseserverspec"
@@ -2801,7 +2805,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserver"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nBackupStorageMissing, InvalidReference, and more), or the state of the\nserver. A class controller can report more condition types. The class\ncloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and\nMonitoringReady.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nBackupStorageMissing, InvalidReference, and more), or the state of the\nserver. A class controller can report more condition types. The class\ncloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,\nMonitoringReady, and ParametersReady.",
         "anchor": "#databaseserverstatus"
       },
       "status.ignoredFields": {
@@ -2814,6 +2818,10 @@ export const fieldDocs: FieldDocs = {
       },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the controller of the\nclass processed.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.parameters": {
+        "description": "Parameters are the PostgreSQL parameters that the controller of the\nclass gives to its provider. They are the class defaults with\nspec.parameters over them, without the names that ParametersReady reports\nas refused.",
         "anchor": "#databaseserverstatus"
       },
       "status.provider": {
@@ -5937,6 +5945,10 @@ export const fieldDocs: FieldDocs = {
       "spec.monitoring.podMonitor.labels": {
         "description": "Labels are extra labels applied to the PodMonitor.",
         "anchor": "#podmonitorspec"
+      },
+      "spec.parameters": {
+        "description": "Parameters are the default PostgreSQL parameters of each server, by\nname. A server that sets a parameter of the same name in spec.parameters\nuses its own value. The API server refuses the same names as on a\nDatabaseServer.\n\nCloudNativePG refuses some more names and values. ParametersReady on each\nserver reports them, and the other parameters still apply. A change of\nsome parameters restarts the instances of each server.",
+        "anchor": "#cloudnativepgsettingsspec"
       },
       "spec.podAnnotations": {
         "description": "PodAnnotations are extra annotations applied to the instance pods.",
