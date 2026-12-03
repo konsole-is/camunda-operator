@@ -16,7 +16,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package logicalrestorerdbms
+package databaserestore
 
 import (
 	"context"
@@ -36,7 +36,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	backup "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	backup "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/pgbootstrap"
 )
 
@@ -227,15 +227,15 @@ SELECT g, left(md5(random()::text), 20) FROM generate_series(2, 100000) AS g`)
 
 	// A dump cut short fails pg_restore after it created the tables, as an
 	// interrupted download or a killed pod does.
-	target.shell(t, "cp /scratch/camunda.dump /scratch/full.dump && "+
-		"head -c $(($(stat -c %s /scratch/full.dump) * 3 / 4)) /scratch/full.dump > /scratch/camunda.dump")
+	target.shell(t, "cp /scratch/database.dump /scratch/full.dump && "+
+		"head -c $(($(stat -c %s /scratch/full.dump) * 3 / 4)) /scratch/full.dump > /scratch/database.dump")
 	code, _ := target.restore(t)
 	require.NotZero(t, code)
 	half := target.objects(t)
 	require.Contains(t, half, "table process_instance", "the failed run created tables")
 	require.NotEqual(t, dumped, half, "the failed run left a half restore")
 
-	target.shell(t, "cp /scratch/full.dump /scratch/camunda.dump")
+	target.shell(t, "cp /scratch/full.dump /scratch/database.dump")
 	code, output := target.restore(t)
 
 	require.Zero(t, code, output)
@@ -358,10 +358,9 @@ func (r *restoreTarget) dump(t *testing.T) {
 	t.Helper()
 
 	job, err := backup.BuildJob(backup.JobInput{
-		Backup: &v1.LogicalBackupRDBMS{
+		Backup: &v1.DatabaseBackup{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-cluster-backup", Namespace: "my-cluster-ns", UID: "backup-uid"},
 		},
-		ClusterName:   "my-cluster",
 		Bucket:        s3Bucket(s3Credentials()),
 		DBSecretName:  backupSecret,
 		DBUsernameKey: "username",

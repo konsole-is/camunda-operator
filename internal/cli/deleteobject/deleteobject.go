@@ -31,7 +31,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/cli/storageenv"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 

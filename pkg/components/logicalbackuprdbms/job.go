@@ -34,6 +34,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
@@ -89,30 +90,22 @@ const (
 // boundary is crossed there.
 var reservedEnvPrefixes = []string{"PG", "UPLOAD_"}
 
-// The environment contract of the upload subcommand. The Job renders these
-// variables and internal/cli/upload reads them. They are the only interface
-// between the two.
+// The environment contract of the upload subcommand, as
+// pkg/components/databasebackup declares it. The Job renders these variables
+// and internal/cli/upload reads them.
 const (
-	// EnvUploadFile is the path of the file to upload.
-	EnvUploadFile = "UPLOAD_FILE"
-	// EnvUploadKey is the object key the file is uploaded to.
-	EnvUploadKey = "UPLOAD_KEY"
-	// EnvUploadStorageName is the name of the ObjectStorageConfig. The
-	// subcommand uses it in error messages.
-	EnvUploadStorageName = "UPLOAD_STORAGE_NAME"
-	// EnvUploadStorageSpec is the ObjectStorageConfigSpec as JSON. The spec
-	// of the contract is the wire format, so the Job and the subcommand can
-	// never disagree on a field.
-	EnvUploadStorageSpec = "UPLOAD_STORAGE_SPEC"
-	// EnvUploadCredentialKeys names the Secret keys of the contract's static
-	// credentials, comma-separated in the contract's own order. Each listed
-	// key arrives as its own EnvUploadCredentialPrefix<index> variable. The
-	// subcommand rebuilds the Secret data from the pair, so the one mapping
-	// in objectstore.CredentialsFrom serves the upload too. It is unset for
-	// workload identity.
-	EnvUploadCredentialKeys = "UPLOAD_CREDENTIAL_KEYS"
-	// EnvUploadCredentialPrefix prefixes the indexed credential values.
-	EnvUploadCredentialPrefix = "UPLOAD_CREDENTIAL_"
+	// EnvUploadFile is databasebackup.EnvUploadFile.
+	EnvUploadFile = databasebackup.EnvUploadFile
+	// EnvUploadKey is databasebackup.EnvUploadKey.
+	EnvUploadKey = databasebackup.EnvUploadKey
+	// EnvUploadStorageName is databasebackup.EnvUploadStorageName.
+	EnvUploadStorageName = databasebackup.EnvUploadStorageName
+	// EnvUploadStorageSpec is databasebackup.EnvUploadStorageSpec.
+	EnvUploadStorageSpec = databasebackup.EnvUploadStorageSpec
+	// EnvUploadCredentialKeys is databasebackup.EnvUploadCredentialKeys.
+	EnvUploadCredentialKeys = databasebackup.EnvUploadCredentialKeys
+	// EnvUploadCredentialPrefix is databasebackup.EnvUploadCredentialPrefix.
+	EnvUploadCredentialPrefix = databasebackup.EnvUploadCredentialPrefix
 )
 
 // JobInput is everything the Job of one backup renders from. The controller

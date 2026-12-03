@@ -17,7 +17,7 @@ limitations under the License.
 // Package download is the download subcommand of camunda-operator-cli, which
 // the restore Job runs as its init container. It streams one object from the
 // backup bucket into a file and exits. The environment is its whole interface.
-// It is rendered by pkg/components/logicalrestorerdbms and read here. The DOWNLOAD_*
+// It is rendered by pkg/components/databaserestore and read here. The DOWNLOAD_*
 // half names the object and the file. The bucket half is the same UPLOAD_*
 // contract that the upload and delete subcommands read, so the three can never
 // disagree.
@@ -31,7 +31,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/cli/storageenv"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 
