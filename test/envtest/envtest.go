@@ -108,6 +108,16 @@ func StartWith(opts Options, register func(mgr ctrl.Manager) error) *Env {
 	control, err := ControlPlane(opts)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 
+	// A failed assertion below ends the node before Env exists, so AfterSuite
+	// cannot stop the control plane. controller-runtime also returns from a
+	// failed CRD install with etcd and the API server still running.
+	started := false
+	defer func() {
+		if !started {
+			_ = control.Stop()
+		}
+	}()
+
 	ginkgo.By("bootstrapping test environment")
 	cfg, err := control.Start()
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
@@ -135,6 +145,8 @@ func StartWith(opts Options, register func(mgr ctrl.Manager) error) *Env {
 		defer ginkgo.GinkgoRecover()
 		gomega.Expect(mgr.Start(ctx)).To(gomega.Succeed())
 	}()
+
+	started = true
 
 	return &Env{Ctx: ctx, Cfg: cfg, Client: apiClient, cancel: cancel, control: control}
 }
