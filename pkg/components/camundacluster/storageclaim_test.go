@@ -37,12 +37,27 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
 func TestStorageClaimSchemaIsValid(t *testing.T) {
 	require.NoError(t, StorageClaimSchema().Validate())
 	assert.Equal(t, "camunda-storage-", StorageClaimSchema().Prefix)
+}
+
+// A restore of the database layer names the claim Lease without cluster code.
+// Its pod carries that name, and a cluster finds the pod by it.
+func TestStorageClaimSchemaNamesTheLeaseOfClusterStorage(t *testing.T) {
+	assert.Equal(t, clusterstorage.ClaimLeasePrefix, StorageClaimSchema().Prefix)
+
+	for _, key := range []string{
+		"rdbms|pg.ns.svc:5432/camunda",
+		"elasticsearch|https://es.ns.svc:9200",
+		"",
+	} {
+		assert.Equal(t, clusterstorage.ClaimLeaseName(key), StorageClaimSchema().LeaseName(key), key)
+	}
 }
 
 func TestStorageClaimLeaseLabelsSelectOneCluster(t *testing.T) {

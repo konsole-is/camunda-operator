@@ -17,6 +17,7 @@ limitations under the License.
 package clusterstorage_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -240,6 +241,15 @@ func TestDatabaseClaimKeyMatchesClaimKey(t *testing.T) {
 			assert.Equal(t, want, clusterstorage.DatabaseClaimKey("apps", host, 5432, "camunda"))
 		})
 	}
+}
+
+func TestClaimLeaseNameIsThePrefixAndTheHashOfTheKey(t *testing.T) {
+	name := clusterstorage.ClaimLeaseName("rdbms|pg.ns.svc:5432/camunda")
+
+	assert.True(t, strings.HasPrefix(name, "camunda-storage-"), name)
+	assert.Len(t, name, len("camunda-storage-")+40)
+	assert.NotEqual(t, name, clusterstorage.ClaimLeaseName("rdbms|pg.ns.svc:5432/other"))
+	assert.Equal(t, "camunda-storage-", clusterstorage.ClaimLeasePrefix)
 }
 
 func TestCamundaType(t *testing.T) {
