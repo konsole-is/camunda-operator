@@ -144,7 +144,7 @@ spec:
   # ... the rest of your server
 ```
 
-The settings of the class can give defaults in `parameters`. See [PostgreSQL parameters](cloudnativepgsettings.md#postgresql-parameters). The server takes the defaults, and a value of the server wins over the default of the same name. When you remove a parameter from the server, the default of the class applies again. A parameter that neither sets goes back to the default of PostgreSQL. To run the PostgreSQL default of a parameter that the class sets, set that default value on the server.
+The settings of the class can give defaults in `parameters`. See [PostgreSQL parameters](cloudnativepgsettings.md#postgresql-parameters). The server takes the defaults, and a value of the server wins over the default of the same name. When you remove a parameter from the server, the default of the class applies again. A parameter that neither sets goes back to the default of CloudNativePG and PostgreSQL. To run the PostgreSQL default of a parameter that the class sets, set that default value on the server.
 
 `status.parameters` lists the parameters that the server gives to PostgreSQL:
 
