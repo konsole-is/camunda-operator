@@ -78,3 +78,29 @@ func TestDeclaredIsEveryKeyOfAnyMinor(t *testing.T) {
 
 	assert.ElementsMatch(t, union, Declared())
 }
+
+func TestKeysInGivesAMinorThatDoesNotParseOnlyTheKeysOfEveryMinor(t *testing.T) {
+	t.Parallel()
+
+	keys := []declaredKey{
+		{Key: "test.always"},
+		{Key: "test.since-8-10", Since: camundaversion.Minor810},
+		{Key: "test.until-8-10", Until: camundaversion.Minor810},
+	}
+
+	assert.Equal(t, []Key{"test.always"}, keysIn(keys, "8.x"))
+}
+
+func TestDeclaredBoundsAreMinors(t *testing.T) {
+	t.Parallel()
+
+	for _, d := range declared {
+		for _, bound := range []camundaversion.Minor{d.Since, d.Until} {
+			if bound == "" {
+				continue
+			}
+			_, err := bound.Compare(camundaversion.Minor89)
+			assert.NoError(t, err, d.Key)
+		}
+	}
+}

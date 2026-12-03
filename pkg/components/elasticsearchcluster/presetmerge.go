@@ -18,7 +18,6 @@ package elasticsearchcluster
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
@@ -154,21 +153,12 @@ func ValidateMerged(spec providersv1.ElasticsearchClusterSpec) error {
 // and a cluster checks the floor of its own minor. A later major passes.
 func checkVersionFloor(version string) error {
 	floor := camundaversion.LowestElasticsearchFloor()
-	unsupported := fmt.Errorf( //nolint:staticcheck // the text is a condition message, and Elasticsearch is a name
+	if floor.AllowsVersion(version) {
+		return nil
+	}
+
+	return fmt.Errorf( //nolint:staticcheck // the text is a condition message, and Elasticsearch is a name
 		"Elasticsearch %s is not supported: Camunda needs Elasticsearch 8.%d or later, or 9.%d or later",
 		version, floor.Major8Minor, floor.Major9Minor,
 	)
-
-	segments := strings.Split(version, ".")
-	if len(segments) != 3 {
-		return unsupported
-	}
-
-	major, majorErr := strconv.Atoi(segments[0])
-	minor, minorErr := strconv.Atoi(segments[1])
-	if majorErr != nil || minorErr != nil || !floor.Allows(major, minor) {
-		return unsupported
-	}
-
-	return nil
 }

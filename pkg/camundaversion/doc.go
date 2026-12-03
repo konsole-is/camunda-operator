@@ -15,9 +15,9 @@ limitations under the License.
 */
 
 // Package camundaversion holds the facts that differ per Camunda minor: the
-// storage floors, the Keycloak range, and the management components. It is
-// the one place in the operator that names a Camunda minor. A minor that is
-// not in its table is not supported.
+// storage floors, the Keycloak range, and the management components. Its
+// table names the minors that the operator supports. A minor that is not in
+// the table is not supported.
 //
 // A setting that differs per minor is an ocf mutation behind Gate, so the
 // baseline stays the same for every minor.

@@ -24,8 +24,8 @@ import (
 // Gate returns an ocf gate that is on when a Camunda version satisfies a
 // constraint in the syntax of github.com/Masterminds/semver/v3, such as
 // ">= 8.10.0-0". The "-0" lets a prerelease of 8.10 satisfy it. Enabled of
-// the gate returns an error when the version is not semver. Gate panics on a
-// malformed constraint, which is a programming error.
+// the gate returns an error for a version that MinorOf refuses. Gate panics
+// on a malformed constraint, which is a programming error.
 func Gate(version, expr string) *feature.VersionGate {
 	c, err := semver.NewConstraint(expr)
 	if err != nil {
@@ -38,7 +38,7 @@ func Gate(version, expr string) *feature.VersionGate {
 type constraint struct{ c *semver.Constraints }
 
 func (c constraint) Enabled(version string) (bool, error) {
-	v, err := semver.NewVersion(version)
+	v, err := semver.StrictNewVersion(version)
 	if err != nil {
 		return false, err
 	}

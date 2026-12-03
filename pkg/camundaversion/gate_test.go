@@ -41,9 +41,12 @@ func TestGateIsOnForAPrereleaseOfTheMinor(t *testing.T) {
 	assert.True(t, on)
 }
 
-func TestGateFailsOnAVersionThatIsNotSemver(t *testing.T) {
-	_, err := Gate("latest", ">= 8.10.0-0").Enabled()
-	assert.Error(t, err)
+// Gate reads a version as MinorOf does.
+func TestGateFailsOnAVersionThatMinorOfRefuses(t *testing.T) {
+	for _, version := range []string{"latest", "8.10", "v8.10.4", ""} {
+		_, err := Gate(version, ">= 8.10.0-0").Enabled()
+		assert.Error(t, err, version)
+	}
 }
 
 func TestGatePanicsOnAMalformedConstraint(t *testing.T) {

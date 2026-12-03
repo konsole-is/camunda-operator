@@ -17,7 +17,6 @@ limitations under the License.
 package camundaconfig
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 
@@ -517,7 +516,8 @@ func Declared() []Key {
 }
 
 // DeclaredFor returns every key the operator may set on a container of the
-// minor m, sorted.
+// minor m, sorted. A minor that is not of the form major.minor gets only the
+// keys that every minor reads.
 func DeclaredFor(m camundaversion.Minor) []Key {
 	return keysIn(declared, m)
 }
@@ -526,7 +526,7 @@ func DeclaredFor(m camundaversion.Minor) []Key {
 func keysIn(list []declaredKey, m camundaversion.Minor) []Key {
 	var keys []Key
 	for _, d := range list {
-		if (d.Since == "" || !minorBefore(m, d.Since)) && (d.Until == "" || minorBefore(m, d.Until)) {
+		if (d.Since == "" || compares(m, d.Since, 0, 1)) && (d.Until == "" || compares(m, d.Until, -1)) {
 			keys = append(keys, d.Key)
 		}
 	}
@@ -535,14 +535,12 @@ func keysIn(list []declaredKey, m camundaversion.Minor) []Key {
 	return keys
 }
 
-// minorBefore reports whether the minor a comes before the minor b. A minor
-// is major.minor, so "8.9" comes before "8.10".
-func minorBefore(a, b camundaversion.Minor) bool {
-	var aMajor, aMinor, bMajor, bMinor int
-	_, _ = fmt.Sscanf(string(a), "%d.%d", &aMajor, &aMinor)
-	_, _ = fmt.Sscanf(string(b), "%d.%d", &bMajor, &bMinor)
-
-	return aMajor < bMajor || (aMajor == bMajor && aMinor < bMinor)
+// compares reports whether the order of the minor a against the minor b is
+// one of the values called orders, as Compare returns them. It reports false
+// when one of the two does not parse.
+func compares(a, b camundaversion.Minor, orders ...int) bool {
+	order, err := a.Compare(b)
+	return err == nil && slices.Contains(orders, order)
 }
 
 // listIndex matches a rendered list index in an environment variable name:

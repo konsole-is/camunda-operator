@@ -60,7 +60,7 @@ func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreChe
 		}
 		floor = fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)
 	case storageKindElasticsearch:
-		if esAllows(facts.Elasticsearch, serverVersion) {
+		if facts.Elasticsearch.AllowsVersion(serverVersion) {
 			return nil
 		}
 		floor = fmt.Sprintf(
@@ -76,15 +76,4 @@ func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreChe
 		Reason:  v1.ReasonUnsupportedVersion,
 		Message: fmt.Sprintf("Camunda %s needs %s: the server runs %s", minor, floor, serverVersion),
 	}
-}
-
-func esAllows(floor camundaversion.ESFloor, version string) bool {
-	segments := strings.Split(version, ".")
-	if len(segments) < 2 {
-		return false
-	}
-	major, majorErr := strconv.Atoi(segments[0])
-	minor, minorErr := strconv.Atoi(segments[1])
-
-	return majorErr == nil && minorErr == nil && floor.Allows(major, minor)
 }

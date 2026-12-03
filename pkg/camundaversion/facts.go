@@ -26,6 +26,31 @@ import (
 // Minor is a Camunda minor in the form "8.10".
 type Minor string
 
+// Compare returns -1 when m comes before other, 0 when they are the same
+// minor, and 1 when m comes after other: "8.9" comes before "8.10". It
+// returns an error when one of the two is not of the form major.minor.
+func (m Minor) Compare(other Minor) (int, error) {
+	a, err := m.parse()
+	if err != nil {
+		return 0, err
+	}
+	b, err := other.parse()
+	if err != nil {
+		return 0, err
+	}
+
+	return a.Compare(b), nil
+}
+
+func (m Minor) parse() (*semver.Version, error) {
+	v, err := semver.StrictNewVersion(string(m) + ".0")
+	if err != nil || v.Prerelease() != "" {
+		return nil, fmt.Errorf("parsing Camunda minor %q: it is not of the form major.minor", string(m))
+	}
+
+	return v, nil
+}
+
 // The minors that the operator supports.
 const (
 	Minor89  Minor = "8.9"
@@ -171,17 +196,23 @@ func LowestPostgresMajor() int {
 	return lowest
 }
 
-// Allows reports whether an Elasticsearch version major.minor meets the
-// floor. Each major before 8 is below the floor, and each major after 9 meets
-// it.
-func (f ESFloor) Allows(major, minor int) bool {
-	switch {
-	case major < 8:
+// AllowsVersion reports whether an Elasticsearch version in the form
+// major.minor.patch, such as "9.4.10", meets the floor. Each major before 8
+// is below the floor, and each major after 9 meets it. A version that is not
+// strict semantic versioning, such as "9.4", does not meet it.
+func (f ESFloor) AllowsVersion(version string) bool {
+	v, err := semver.StrictNewVersion(version)
+	if err != nil {
 		return false
-	case major == 8:
-		return minor >= f.Major8Minor
-	case major == 9:
-		return minor >= f.Major9Minor
+	}
+
+	switch {
+	case v.Major() < 8:
+		return false
+	case v.Major() == 8:
+		return v.Minor() >= uint64(f.Major8Minor)
+	case v.Major() == 9:
+		return v.Minor() >= uint64(f.Major9Minor)
 	default:
 		return true
 	}
