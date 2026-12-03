@@ -138,6 +138,43 @@ spec:
                 format: int32
                 minimum: 1
                 type: integer
+              parameters:
+                additionalProperties:
+                  type: string
+                description: |-
+                  Parameters are PostgreSQL parameters, by name, such as max_connections
+                  or work_mem. The settings of the class can give defaults. A value here
+                  wins over the class default of the same name, one parameter at a time.
+
+                  The API server refuses a name that the operator or the provider sets
+                  itself, such as port, wal_level, archive_mode, or the recovery_target
+                  names. The server does not give its provider a name with an upper-case
+                  letter, and the provider can refuse more names or values. ParametersReady
+                  reports each refused name, and the other parameters still apply.
+
+                  A change of some parameters restarts the instances. A server with one
+                  instance is down during the restart. A class that cannot set parameters
+                  lists this field in status.ignoredFields.
+                maxProperties: 64
+                type: object
+                x-kubernetes-validations:
+                - messageExpression: '''parameter '' + self.filter(k, k in [''archive_command'',
+                    ''archive_library'', ''archive_mode'', ''hot_standby'', ''listen_addresses'',
+                    ''port'', ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+                    ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+                    ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+                    ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+                    ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
+                    ''wal_level''])[0] + '' belongs to the operator or the provider
+                    and cannot be set'''
+                  rule: '!self.exists(k, k in [''archive_command'', ''archive_library'',
+                    ''archive_mode'', ''hot_standby'', ''listen_addresses'', ''port'',
+                    ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+                    ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+                    ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+                    ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+                    ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
+                    ''wal_level''])'
               pitr:
                 description: |-
                   PITR asks for point-in-time recovery. Without it, no point-in-time
@@ -341,8 +378,8 @@ spec:
                   failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
                   BackupStorageMissing, InvalidReference, and more), or the state of the
                   server. A class controller can report more condition types. The class
-                  cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
-                  MonitoringReady.
+                  cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,
+                  MonitoringReady, and ParametersReady.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -426,6 +463,15 @@ spec:
                   class processed.
                 format: int64
                 type: integer
+              parameters:
+                additionalProperties:
+                  type: string
+                description: |-
+                  Parameters are the PostgreSQL parameters that the controller of the
+                  class gives to its provider. They are the class defaults with
+                  spec.parameters over them, without the names that ParametersReady reports
+                  as refused.
+                type: object
               provider:
                 description: |-
                   Provider is the state that the controller of the class keeps for the

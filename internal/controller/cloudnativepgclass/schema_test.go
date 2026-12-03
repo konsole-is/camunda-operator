@@ -56,6 +56,16 @@ func offers(n int) []v1.DatabaseServerSizeOffer {
 	return out
 }
 
+// numberedParameters returns n PostgreSQL parameters that no rule denies.
+func numberedParameters(n int) map[string]string {
+	set := make(map[string]string, n)
+	for i := range n {
+		set[fmt.Sprintf("custom.setting_%d", i)] = "on"
+	}
+
+	return set
+}
+
 var _ = Describe("DatabaseServerClass schema", func() {
 	DescribeTable(
 		"admission",
@@ -187,6 +197,30 @@ var _ = Describe("CloudNativePGSettings schema", func() {
 		Entry("refuses a step of twenty digits", "0 0 2 * * */99999999999999999999", false),
 		Entry("accepts a fractional @every interval", "@every 1.5h", true),
 		Entry("accepts a step in the weekday field", "0 0 2 * * */2", true),
+	)
+
+	DescribeTable(
+		"admission of the PostgreSQL parameters",
+		func(parameters map[string]string, wantErr string) {
+			settings := newSettings()
+			settings.Spec.Parameters = parameters
+
+			err := k8sClient.Create(ctx, settings)
+			if wantErr == "" {
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() { _ = k8sClient.Delete(ctx, settings) })
+			} else {
+				Expect(err).To(MatchError(ContainSubstring(wantErr)))
+			}
+		},
+		Entry("accepts a parameter", map[string]string{"work_mem": "8MB"}, ""),
+		Entry(
+			"refuses a parameter that the archive depends on, and names it",
+			map[string]string{"work_mem": "8MB", "archive_mode": "off"},
+			"parameter archive_mode belongs to the operator or the provider and cannot be set",
+		),
+		Entry("accepts 64 parameters", numberedParameters(64), ""),
+		Entry("refuses 65 parameters", numberedParameters(65), "spec.parameters"),
 	)
 
 	It("refuses a scrape interval that is not a Prometheus duration", func() {

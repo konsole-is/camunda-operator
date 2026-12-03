@@ -17,6 +17,7 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"strconv"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -85,6 +86,16 @@ func realisticDatabaseServer() *v1.DatabaseServer {
 			DatabaseServerConfig: "my-database-server",
 		},
 	}
+}
+
+// parameters returns n PostgreSQL parameters that no rule denies.
+func parameters(n int) map[string]string {
+	set := make(map[string]string, n)
+	for i := range n {
+		set["custom.setting_"+strconv.Itoa(i)] = "on"
+	}
+
+	return set
 }
 
 // createdDatabaseServer creates the realistic example in the schema test
@@ -196,6 +207,30 @@ var _ = Describe("DatabaseServer schema", func() {
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
 				o.Spec.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
 			}, "",
+		),
+		Entry(
+			"accepts a PostgreSQL parameter",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Parameters = map[string]string{"work_mem": "16MB"}
+			}, "",
+		),
+		Entry(
+			"refuses a parameter that the contract depends on, and names it",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Parameters = map[string]string{"work_mem": "16MB", "port": "5433"}
+			}, "parameter port belongs to the operator or the provider and cannot be set",
+		),
+		Entry(
+			"accepts 64 parameters",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Parameters = parameters(64)
+			}, "",
+		),
+		Entry(
+			"refuses 65 parameters",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Parameters = parameters(65)
+			}, "spec.parameters",
 		),
 		Entry(
 			"rejects a CPU limit that is less than its request",
