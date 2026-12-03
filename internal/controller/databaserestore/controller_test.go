@@ -1,0 +1,279 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package databaserestore
+
+import (
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
+)
+
+var _ = Describe("DatabaseRestore source", func() {
+	It("waits with InvalidReference while the DatabaseBackup is not Completed", func() {
+		w := createWorld()
+		backup := createBackup(w, v1.DatabaseBackupRunning)
+		restore := createRestore(w, backup)
+
+		expectState(restore, v1.DatabaseRestorePending, v1.ReasonInvalidReference)
+
+		setBackupPhase(w, backup, v1.DatabaseBackupCompleted)
+		expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonProgressing)
+	})
+
+	It("pins the UID, the key, and the bucket of the backup, and fails over the grace when the name holds another UID",
+		func() {
+			w := createWorld()
+			backup := createBackup(w, v1.DatabaseBackupCompleted)
+			restore := createRestore(w, backup)
+
+			restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonProgressing)
+			Expect(restore.Status.BackupUID).To(Equal(backup.UID))
+			Expect(restore.Status.ObjectKey).To(Equal(backup.Status.ObjectKey))
+			Expect(restore.Status.BucketRef).To(Equal(w.bucket.Name))
+			Expect(restore.Status.BucketLocation).To(Equal(w.bucket.Location()))
+			Expect(restore.Status.Database).To(Equal(&v1.RecordedDatabase{
+				Server: w.server.Name, Host: worldHost, Port: worldPort, Name: worldDatabase, ServerVersion: "17",
+			}))
+			jobOf(restore)
+
+			Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+			replacement := &v1.DatabaseBackup{
+				ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace},
+				Spec:       backup.Spec,
+			}
+			Eventually(func() error { return k8sClient.Create(ctx, replacement) }, timeout, interval).Should(Succeed())
+			setBackupPhase(w, replacement, v1.DatabaseBackupCompleted)
+
+			restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonInvalidReference)
+			Expect(restore.Status.Conditions[0].Message).To(ContainSubstring(string(backup.UID)))
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(restore), restore)).To(Succeed())
+				g.Expect(restore.Status.Phase).To(Equal(v1.DatabaseRestoreFailed))
+			}, midRunGrace+timeout, interval).Should(Succeed())
+		})
+
+	It("reads a raw object key with source.object", func() {
+		w := createWorld()
+		restore := createRestore(w, nil, func(r *v1.DatabaseRestore) {
+			r.Spec.Source.Object = &v1.DatabaseDumpObject{StorageRef: w.bucket.Name, Key: "plane/old/database.dump"}
+		})
+
+		restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonProgressing)
+		Expect(restore.Status.BackupUID).To(BeEmpty())
+		Expect(restore.Status.ObjectKey).To(Equal("plane/old/database.dump"))
+		Expect(restore.Status.BucketLocation).To(Equal(w.bucket.Location()))
+
+		download := jobOf(restore).Spec.Template.Spec.InitContainers[0]
+		Expect(envValue(download, components.EnvDownloadKey)).To(Equal("plane/old/database.dump"))
+	})
+
+	It("connects as credentialsSecretRef, not the backup role", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted), func(r *v1.DatabaseRestore) {
+			r.Spec.ServiceAccountName = "restorer"
+		})
+
+		pod := jobOf(restore).Spec.Template.Spec
+		Expect(pod.ServiceAccountName).To(Equal("restorer"))
+		for _, container := range []corev1.Container{pod.InitContainers[1], pod.Containers[0]} {
+			Expect(secretNameOfEnv(container, "PGUSER")).To(Equal("app-user"), container.Name)
+		}
+	})
+})
+
+var _ = Describe("DatabaseRestore writers", func() {
+	It("registers a writer Lease before the Job exists", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+
+		job := jobOf(restore)
+		Eventually(func(g Gomega) {
+			leases := writerLeases(g, restore)
+			g.Expect(leases).To(HaveLen(1))
+			g.Expect(leases[0].Annotations[storagewriter.KeyAnnotation]).To(Equal(w.claimKey()))
+			g.Expect(leases[0].Annotations[storagewriter.ContractAnnotation]).To(Equal(w.contract()))
+			g.Expect(leases[0].CreationTimestamp.Time).To(BeTemporally("<=", job.CreationTimestamp.Time))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("waits with DatabaseBusy while another writer holds the database", func() {
+		w := createWorld()
+		writer := w.registerWriter("DatabaseRestore", "other", "")
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+
+		restore = expectState(restore, v1.DatabaseRestorePending, v1.ReasonDatabaseBusy)
+		Expect(restore.Status.Conditions[0].Message).To(ContainSubstring(writer.String()))
+		Consistently(func(g Gomega) {
+			g.Expect(jobExists(g, restore)).To(BeFalse())
+			g.Expect(writerLeases(g, restore)).To(BeEmpty())
+		}, 2*time.Second, interval).Should(Succeed())
+
+		Expect(storagewriter.Release(ctx, k8sClient, claimNamespace, w.claimKey(), writer)).To(Succeed())
+		jobOf(restore)
+	})
+
+	It("of two standalone restores of one database, one runs and the other waits, then runs", func() {
+		w := createWorld()
+		backup := createBackup(w, v1.DatabaseBackupCompleted)
+		first := createRestore(w, backup)
+		second := createRestore(w, backup)
+
+		running := func(g Gomega) []*v1.DatabaseRestore {
+			var out []*v1.DatabaseRestore
+			for _, restore := range []*v1.DatabaseRestore{first, second} {
+				if jobExists(g, restore) {
+					out = append(out, restore)
+				}
+			}
+
+			return out
+		}
+
+		var winner *v1.DatabaseRestore
+		Eventually(func(g Gomega) {
+			jobs := running(g)
+			g.Expect(jobs).To(HaveLen(1))
+			winner = jobs[0]
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(len(running(g))).To(BeNumerically("<=", 1))
+		}, 3*time.Second, interval).Should(Succeed())
+
+		loser := first
+		if winner == first {
+			loser = second
+		}
+		expectState(loser, v1.DatabaseRestorePending, v1.ReasonDatabaseBusy)
+
+		markJob(jobOf(winner), batchv1.JobComplete)
+		expectState(winner, v1.DatabaseRestoreCompleted, v1.ReasonCompleted)
+
+		markJob(jobOf(loser), batchv1.JobComplete)
+		expectState(loser, v1.DatabaseRestoreCompleted, v1.ReasonCompleted)
+	})
+
+	It("the pod carries camunda.io/storage-claim of the database", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+
+		template := jobOf(restore).Spec.Template
+		Expect(template.Labels[labels.StorageClaimKey]).
+			To(Equal(labels.OwnerName(clusterstorage.ClaimLeaseName(w.claimKey()))))
+		Expect(template.Labels).NotTo(HaveKey(labels.ClusterUIDKey))
+	})
+
+	It("registers no writer Lease and ignores other writers when a controller owner exists", func() {
+		w := createWorld()
+		w.registerWriter("DatabaseRestore", "other", "")
+		owner := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: "owner-" + utilrand.String(6), Namespace: w.namespace},
+		}
+		Expect(k8sClient.Create(ctx, owner)).To(Succeed())
+
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted), func(r *v1.DatabaseRestore) {
+			Expect(controllerutil.SetControllerReference(owner, r, k8sClient.Scheme())).To(Succeed())
+		})
+
+		job := jobOf(restore)
+		Expect(job.Spec.Template.Labels[labels.StorageClaimKey]).
+			To(Equal(labels.OwnerName(clusterstorage.ClaimLeaseName(w.claimKey()))))
+		Consistently(func(g Gomega) {
+			g.Expect(writerLeases(g, restore)).To(BeEmpty())
+		}, 2*time.Second, interval).Should(Succeed())
+	})
+
+	It("a standalone restore waits with DatabaseBusy beside an owned restore of the same database", func() {
+		w := createWorld()
+		parent := w.registerWriter("LogicalRestoreRDBMS", "cluster-restore", "uid-of-the-cluster")
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+
+		restore = expectState(restore, v1.DatabaseRestorePending, v1.ReasonDatabaseBusy)
+		Expect(restore.Status.Conditions[0].Message).To(ContainSubstring(parent.String()))
+	})
+})
+
+var _ = Describe("DatabaseRestore outcome", func() {
+	It("fails when the Job fails, keeps the Job", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+		job := jobOf(restore)
+
+		markJob(job, batchv1.JobFailed)
+
+		restore = expectState(restore, v1.DatabaseRestoreFailed, v1.ReasonFailed)
+		Expect(restore.Status.FailureMessage).To(ContainSubstring(job.Name))
+		Consistently(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).To(Succeed())
+		}, 2*time.Second, interval).Should(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(writerLeases(g, restore)).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("completes and releases its writer Lease", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+
+		markJob(jobOf(restore), batchv1.JobComplete)
+
+		restore = expectState(restore, v1.DatabaseRestoreCompleted, v1.ReasonCompleted)
+		Expect(restore.Status.CompletionTime).NotTo(BeNil())
+		Eventually(func(g Gomega) {
+			g.Expect(writerLeases(g, restore)).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("removes the Job, waits for its pods, then removes the writer Lease", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+		job := jobOf(restore)
+		pod := createPodOf(job, "restoring")
+
+		Expect(k8sClient.Delete(ctx, restore)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(job), &batchv1.Job{})
+			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(restore), &v1.DatabaseRestore{})).To(Succeed())
+			g.Expect(writerLeases(g, restore)).To(HaveLen(1))
+		}, 2*time.Second, interval).Should(Succeed())
+
+		Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+		Eventually(func(g Gomega) {
+			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(restore), &v1.DatabaseRestore{})
+			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
+			g.Expect(writerLeases(g, restore)).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+})
