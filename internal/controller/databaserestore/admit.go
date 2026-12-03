@@ -63,9 +63,10 @@ func (res *resolution) key(namespace string) string {
 
 // admit resolves the source and the database of the restore and starts it.
 // A standalone restore first registers itself as a writer of the database,
-// and starts only when a later look finds no other writer. If that look finds
-// one, the restore gives its own registration up and waits. So two restores
-// never hold the database together, and a restore that waits holds nothing.
+// and starts only when a later look finds no other writer and no reader, such
+// as a running backup. If that look finds one, the restore gives its own
+// registration up and waits. So two restores never hold the database
+// together, and a restore that waits holds nothing.
 func (r *Reconciler) admit(ctx context.Context, restore *v1.DatabaseRestore) (hold, error) {
 	res, failure, err := r.resolve(ctx, restore)
 	if err != nil {
@@ -85,11 +86,20 @@ func (r *Reconciler) admit(ctx context.Context, restore *v1.DatabaseRestore) (ho
 		if err != nil {
 			return settle, err
 		}
+		// A backup that dumps the database registers as a reader. A restore
+		// that starts under it leaves a dump of half of each.
+		readers, err := storagewriter.Readers(
+			ctx, r.APIReader, r.opts.ClaimNamespace, key, clusterstorage.ClaimLeaseName(key), writer.Contract,
+		)
+		if err != nil {
+			return settle, err
+		}
+		others = append(others, readers...)
 		if len(others) > 0 {
 			return r.waiting(ctx, restore, &conditions.PreCheckFailure{
 				Reason: v1.ReasonDatabaseBusy,
 				Message: fmt.Sprintf(
-					"the database %s has other writers: %s. The restore starts when they are done",
+					"the database %s has other writers or a running backup: %s. The restore starts when they are done",
 					key, strings.Join(others, ", "),
 				),
 			})

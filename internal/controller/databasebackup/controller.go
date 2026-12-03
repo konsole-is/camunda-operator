@@ -21,7 +21,8 @@ limitations under the License.
 //
 // Admission and runtime are split. Admission holds the backup in Pending
 // until its references resolve and no writer holds the database, with no
-// bound. A running backup resolves its references again before it creates the
+// bound. A started backup holds a reader Lease of pkg/storagewriter until no
+// pod of its dump runs, so a restore of the database waits for it. A running backup resolves its references again before it creates the
 // Job. A reference that breaks after the start holds it for the mid-run
 // grace, then fails it.
 //
@@ -55,6 +56,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 	"github.com/konsole-is/camunda-operator/pkg/podstate"
+	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
 // controllerName is the name the controller registers with controller-runtime.
@@ -176,7 +178,7 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=pods,verbs=list;watch
-// +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile drives one backup to a terminal phase. It is the only function
@@ -226,12 +228,26 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}()
 
 	if backup.Terminal() {
+		// A backup that ends in this look keeps its reader registration until
+		// the flush makes the terminal phase durable. A later look releases
+		// it here, once no pod of the dump reads the database any more.
 		r.stageTerminal(&backup)
 		if backup.Status.Phase == v1.DatabaseBackupCompleted {
-			return ctrl.Result{}, r.releaseJob(ctx, &backup)
+			if err := r.releaseJob(ctx, &backup); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		stopped, err := r.stopJob(ctx, &backup)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !stopped {
+			return ctrl.Result{RequeueAfter: shortly.after}, nil
 		}
 
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, storagewriter.ReleaseAllReaders(
+			ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, backup.UID,
+		)
 	}
 
 	var wait hold

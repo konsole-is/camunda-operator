@@ -79,6 +79,8 @@ A restore holds the database from before its Job starts until the restore ends. 
 - A second `DatabaseRestore` of the database waits in `Pending` with reason `DatabaseBusy`. It starts when the first one ends.
 - A `DatabaseBackup` of the database waits with reason `DatabaseBusy`.
 
+A restore also waits with reason `DatabaseBusy` while a `DatabaseBackup` of the database runs. Thus no dump holds half of the old data and half of the new.
+
 A restore that finds another writer, such as a running `LogicalRestoreRDBMS`, waits with reason `DatabaseBusy` too. The message names the writers.
 
 A restore does not stop a `CamundaCluster` or another program that already runs on the database. Suspend that program before you create the restore, and resume it after the restore is `Completed`.
@@ -105,7 +107,7 @@ When you delete the restore, the operator deletes its Job and waits until the po
 | `Ready` | `InvalidReference` | The `DatabaseConfig`, its `DatabaseServerConfig`, the `DatabaseBackup`, or the `ObjectStorageConfig` does not exist. Or the backup is not `Completed`, the server has no current `status.serverVersion`, the bucket points at another location, or the pod cannot pull its image. | Read the message. Create the resource, or wait for it to become ready. |
 | `Ready` | `MissingSecret` | The Secret of `credentialsSecretRef` or one of its keys does not exist, or the pod cannot start for a missing Secret. | Create the Secret with both keys. |
 | `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
-| `Ready` | `DatabaseBusy` | Another writer, such as a restore, holds the database. The message names it. | Wait for it to end. |
+| `Ready` | `DatabaseBusy` | Another writer, such as a restore, holds the database, or a backup dumps it. The message names it. | Wait for it to end. |
 
 `status.phase` is `Pending`, `Restoring`, `Completed`, or `Failed`. `Completed` and `Failed` are terminal. A completed restore reads like this:
 

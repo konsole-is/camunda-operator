@@ -108,7 +108,7 @@ func TestARegistrationHoldsTheBackendWhateverItsAge(t *testing.T) {
 	c := newClient(t)
 	w := restore("restore", "target")
 	old := metav1.NewMicroTime(metav1.Now().AddDate(-1, 0, 0))
-	lease := newLease(claimNamespace, backend, claim, w)
+	lease := newLease(claimNamespace, backend, claim, w, writerRole)
 	lease.Spec.AcquireTime = &old
 	lease.Spec.RenewTime = &old
 	lease.Spec.LeaseDurationSeconds = new(int32(1))
@@ -166,7 +166,7 @@ func TestReleaseAllEndsEveryRegistrationOfTheWriterAndNoOther(t *testing.T) {
 }
 
 func TestIsWriterLease(t *testing.T) {
-	writer := newLease(claimNamespace, backend, claim, restore("r", "t"))
+	writer := newLease(claimNamespace, backend, claim, restore("r", "t"), writerRole)
 	other := &coordinationv1.Lease{}
 	other.SetLabels(map[string]string{"app.kubernetes.io/managed-by": "someone-else"})
 
@@ -272,7 +272,7 @@ func TestAWriterOnTwoKeysOfItsContractCountsOnce(t *testing.T) {
 func TestTheContractAnnotationDecidesAMatch(t *testing.T) {
 	ctx := context.Background()
 	c := newClient(t)
-	lease := newLease(claimNamespace, backend, claim, onContract(restore("restore", "t")))
+	lease := newLease(claimNamespace, backend, claim, onContract(restore("restore", "t")), writerRole)
 	lease.Annotations[ContractAnnotation] = "rdbms|apps/pg/other"
 	require.NoError(t, c.Create(ctx, lease))
 
@@ -286,7 +286,7 @@ func TestRegisterRestoresAStrippedContract(t *testing.T) {
 	ctx := context.Background()
 	c := newClient(t)
 	w := onContract(restore("restore", "t"))
-	lease := newLease(claimNamespace, backend, claim, w)
+	lease := newLease(claimNamespace, backend, claim, w, writerRole)
 	delete(lease.Annotations, ContractAnnotation)
 	require.NoError(t, c.Create(ctx, lease))
 

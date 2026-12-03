@@ -73,7 +73,9 @@ spec:
 
 ## Other writers
 
-A backup does not dump a database that a restore writes. While a `DatabaseRestore` or a `LogicalRestoreRDBMS` writes the database, the backup waits in `Pending` with reason `DatabaseBusy`. The message names the writers. The backup starts on its own when they are done.
+A backup does not dump a database that a restore writes. While a `DatabaseRestore` or a `LogicalRestoreRDBMS` writes the database, a new backup waits in `Pending` with reason `DatabaseBusy`. The message names the writers. The backup starts on its own when they are done. A backup that started checks again just before its Job starts. If a restore started in between, the backup waits in `Running` with reason `DatabaseBusy`, and fails after 10 minutes.
+
+A running backup holds the database against restores until no pod of its dump runs. A `DatabaseRestore` that no `core.camunda.io` resource owns waits for it with reason `DatabaseBusy`. A `CamundaCluster` and another backup start beside it.
 
 ## Time limits
 
@@ -99,7 +101,7 @@ The dump stays in the bucket in two cases: the `ObjectStorageConfig` or its cred
 | `Ready` | `InvalidReference` | The `DatabaseConfig`, its `DatabaseServerConfig`, or the `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, a `spec.dumpEnv.extraEnvFrom` source has no safe prefix, or the pod cannot pull its image. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For an unsafe prefix, create a new backup with a safe one. |
 | `Ready` | `MissingSecret` | The `DatabaseConfig` has no `backupCredentialsSecretRef`, that Secret or one of its keys does not exist, or the pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret. |
 | `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
-| `Ready` | `DatabaseBusy` | A restore writes the database. The message names it. | Wait for the restore to end. |
+| `Ready` | `DatabaseBusy` | A restore writes the database. The message names it. In `Running`, the backup fails after 10 minutes. | Wait for the restore to end. |
 
 `status.phase` is `Pending`, `Running`, `Completed`, or `Failed`. `Completed` and `Failed` are terminal. A completed backup reads like this:
 

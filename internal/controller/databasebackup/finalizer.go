@@ -35,6 +35,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
 // errRepairable marks a cleanup failure that the user can repair, such as a
@@ -81,6 +82,10 @@ func (r *Reconciler) finalize(ctx context.Context, backup *v1.DatabaseBackup) (h
 		}
 	}
 
+	if err := storagewriter.ReleaseAllReaders(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, backup.UID); err != nil {
+		return settle, err
+	}
+
 	return r.releaseFinalizer(ctx, backup)
 }
 
@@ -114,14 +119,72 @@ func (r *Reconciler) deleteJob(ctx context.Context, backup *v1.DatabaseBackup) (
 		return false, nil
 	}
 
+	pods, err := r.podsOf(ctx, backup)
+	if err != nil {
+		return false, err
+	}
+
+	return len(pods) == 0, nil
+}
+
+// stopJob deletes the dump Job of an ended backup while the Job still runs,
+// and reports whether no pod of the dump runs any more. A Job that finished
+// on its own stays, so that its logs stay. The pods of a Job that ended remain
+// in a final phase, and they read nothing.
+func (r *Reconciler) stopJob(ctx context.Context, backup *v1.DatabaseBackup) (bool, error) {
+	key := types.NamespacedName{Namespace: backup.Namespace, Name: components.JobName(backup)}
+
+	var job batchv1.Job
+	err := r.APIReader.Get(ctx, key, &job)
+	switch {
+	case err != nil && !apierrors.IsNotFound(err):
+		return false, fmt.Errorf("reading the dump Job: %w", err)
+	case err == nil && components.JobBelongsTo(&job, backup) && job.DeletionTimestamp.IsZero() && !finished(&job):
+		// The UID precondition makes the read and the delete one step.
+		if err := r.Delete(
+			ctx, &job,
+			client.PropagationPolicy(metav1.DeletePropagationBackground),
+			client.Preconditions{UID: &job.UID},
+		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+			return false, fmt.Errorf("deleting the dump Job: %w", err)
+		}
+	}
+
+	pods, err := r.podsOf(ctx, backup)
+	if err != nil {
+		return false, err
+	}
+	for i := range pods {
+		if phase := pods[i].Status.Phase; phase != corev1.PodSucceeded && phase != corev1.PodFailed {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
+// finished reports whether job reached its Complete or Failed condition.
+func finished(job *batchv1.Job) bool {
+	for _, condition := range job.Status.Conditions {
+		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
+		if done && condition.Status == corev1.ConditionTrue {
+			return true
+		}
+	}
+
+	return false
+}
+
+// podsOf lists the pods of the dump Job of backup in the live API.
+func (r *Reconciler) podsOf(ctx context.Context, backup *v1.DatabaseBackup) ([]corev1.Pod, error) {
 	var pods corev1.PodList
 	if err := r.APIReader.List(
 		ctx, &pods, client.InNamespace(backup.Namespace), client.MatchingLabels(dumpPods(backup)),
 	); err != nil {
-		return false, fmt.Errorf("listing the pods of the dump Job: %w", err)
+		return nil, fmt.Errorf("listing the pods of the dump Job: %w", err)
 	}
 
-	return len(pods.Items) == 0, nil
+	return pods.Items, nil
 }
 
 // deleteObject removes the dump from the pinned bucket while that bucket

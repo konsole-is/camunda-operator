@@ -274,6 +274,28 @@ var _ = Describe("DatabaseRestore writers", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("waits with DatabaseBusy while a backup of the database runs, and starts when it ends", func() {
+		w := createWorld()
+		dump := storagewriter.Writer{
+			Kind: "DatabaseBackup", Namespace: w.namespace, Name: "running", UID: "uid-running",
+			Contract: w.contract(),
+		}
+		key := w.claimKey()
+		Expect(storagewriter.RegisterReader(
+			ctx, k8sClient, k8sClient, claimNamespace, key, clusterstorage.ClaimLeaseName(key), dump,
+		)).To(Succeed())
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+
+		restore = expectState(restore, v1.DatabaseRestorePending, v1.ReasonDatabaseBusy)
+		Expect(restore.Status.Conditions[0].Message).To(ContainSubstring(dump.String()))
+		Consistently(func(g Gomega) {
+			g.Expect(jobExists(g, restore)).To(BeFalse())
+		}, 2*time.Second, interval).Should(Succeed())
+
+		Expect(storagewriter.ReleaseAllReaders(ctx, k8sClient, k8sClient, claimNamespace, dump.UID)).To(Succeed())
+		jobOf(restore)
+	})
+
 	It("a standalone restore waits with DatabaseBusy beside an owned restore of the same database", func() {
 		w := createWorld()
 		parent := w.registerWriter("LogicalRestoreRDBMS", "cluster-restore", "uid-of-the-cluster")

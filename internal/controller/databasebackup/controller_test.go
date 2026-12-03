@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
@@ -320,6 +321,32 @@ var _ = Describe("DatabaseBackup deletion", func() {
 		expectGone(backup)
 	})
 
+	It("holds a reader Lease of its database while it runs, and releases it when it completes", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		expectState(backup, v1.DatabaseBackupRunning, v1.ReasonProgressing)
+
+		readers, err := storagewriter.Readers(
+			ctx, k8sClient, claimNamespace, w.claimKey(), clusterstorage.ClaimLeaseName(w.claimKey()), "",
+		)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(readers).To(Equal([]string{"DatabaseBackup " + w.namespace + "/" + backup.Name}))
+		writers, err := storagewriter.Live(
+			ctx, k8sClient, claimNamespace, w.claimKey(), clusterstorage.ClaimLeaseName(w.claimKey()), "", "a-cluster",
+		)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(writers).To(BeEmpty(), "a CamundaCluster starts beside a backup")
+
+		completeBackup(backup)
+		Eventually(func(g Gomega) {
+			readers, err := storagewriter.Readers(
+				ctx, k8sClient, claimNamespace, w.claimKey(), clusterstorage.ClaimLeaseName(w.claimKey()), "",
+			)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(readers).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("registers no writer Lease", func() {
 		w := createWorld()
 		backup := createBackup(w)
@@ -328,6 +355,7 @@ var _ = Describe("DatabaseBackup deletion", func() {
 		var leases coordinationv1.LeaseList
 		Expect(k8sClient.List(ctx, &leases, client.InNamespace(claimNamespace), client.MatchingLabels{
 			labels.WriterUIDKey: string(backup.UID),
+			labels.ComponentKey: storagewriter.Component,
 		})).To(Succeed())
 		Expect(leases.Items).To(BeEmpty())
 	})

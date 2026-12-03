@@ -48,11 +48,12 @@ type resolution struct {
 }
 
 // admit resolves the references of the backup and starts it when they
-// resolve and no writer holds the database. A backup that waits holds no
-// resource, so the wait has no bound.
+// resolve and no writer holds the database. A started backup registers as a
+// reader of the database, so a restore of it waits until the backup ends. A
+// backup that waits holds nothing, so the wait has no bound.
 func (r *Reconciler) admit(ctx context.Context, backup *v1.DatabaseBackup) (hold, error) {
 	if failure := checkDumpEnv(backup.Spec.DumpEnv); failure != nil {
-		return r.waiting(backup, failure), nil
+		return r.waiting(ctx, backup, failure)
 	}
 
 	res, failure, err := r.resolve(ctx, backup)
@@ -60,7 +61,7 @@ func (r *Reconciler) admit(ctx context.Context, backup *v1.DatabaseBackup) (hold
 		return settle, err
 	}
 	if failure != nil {
-		return r.waiting(backup, failure), nil
+		return r.waiting(ctx, backup, failure)
 	}
 
 	failure, err = r.databaseBusy(ctx, backup, res.storage)
@@ -68,9 +69,13 @@ func (r *Reconciler) admit(ctx context.Context, backup *v1.DatabaseBackup) (hold
 		return settle, err
 	}
 	if failure != nil {
-		return r.waiting(backup, failure), nil
+		return r.waiting(ctx, backup, failure)
 	}
 
+	db := res.storage.Database
+	if err := r.registerReader(ctx, backup, db.Server, db.Host, db.Port, db.DatabaseName); err != nil {
+		return settle, err
+	}
 	r.start(backup, res)
 
 	// The key and the database must be in status before the Job exists, so
@@ -78,12 +83,21 @@ func (r *Reconciler) admit(ctx context.Context, backup *v1.DatabaseBackup) (hold
 	return shortly, nil
 }
 
-// waiting stages a check that holds the backup in Pending.
-func (r *Reconciler) waiting(backup *v1.DatabaseBackup, failure *conditions.PreCheckFailure) hold {
+// waiting stages a check that holds the backup in Pending. It gives up a
+// reader registration that a look which crashed before its status write left.
+func (r *Reconciler) waiting(
+	ctx context.Context,
+	backup *v1.DatabaseBackup,
+	failure *conditions.PreCheckFailure,
+) (hold, error) {
+	if err := storagewriter.ReleaseAllReaders(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, backup.UID); err != nil {
+		return settle, err
+	}
+
 	backup.Status.Phase = v1.DatabaseBackupPending
 	conditions.Stage(backup, conditions.Failed(backup, failure))
 
-	return hold{after: r.opts.RetryInterval}
+	return hold{after: r.opts.RetryInterval}, nil
 }
 
 // checkDumpEnv refuses a dump environment that can redirect the dump. The
@@ -276,10 +290,39 @@ func (r *Reconciler) databaseBusy(
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonDatabaseBusy,
 		Message: fmt.Sprintf(
-			"the database %s has other writers: %s. The backup starts when they are done",
+			"the database %s has other writers: %s. The dump waits until they are done",
 			key, strings.Join(writers, ", "),
 		),
 	}, nil
+}
+
+// registerReader registers backup as a reader of the database on the server
+// at host and port.
+func (r *Reconciler) registerReader(
+	ctx context.Context,
+	backup *v1.DatabaseBackup,
+	server types.NamespacedName,
+	host string,
+	port int32,
+	databaseName string,
+) error {
+	key := clusterstorage.DatabaseClaimKey(backup.Namespace, host, port, databaseName)
+
+	return storagewriter.RegisterReader(
+		ctx,
+		r.Client,
+		r.APIReader,
+		r.opts.ClaimNamespace,
+		key,
+		clusterstorage.ClaimLeaseName(key),
+		storagewriter.Writer{
+			Kind:      backup.GetKind(),
+			Namespace: backup.Namespace,
+			Name:      backup.Name,
+			UID:       backup.UID,
+			Contract:  clusterstorage.DatabaseContract(server, databaseName),
+		},
+	)
 }
 
 // start records the key, the bucket, and the database of the backup and moves

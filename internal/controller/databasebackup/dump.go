@@ -44,6 +44,15 @@ const whatDump = "the dump Job"
 // dump creates the Job once and tracks it to completion. A dependency that
 // stopped resolving holds the backup for the mid-run grace, then fails it.
 func (r *Reconciler) dump(ctx context.Context, backup *v1.DatabaseBackup) (hold, error) {
+	// Register restores a reader registration that someone deleted while the
+	// backup runs.
+	if db := backup.Status.Database; db != nil {
+		server := types.NamespacedName{Namespace: backup.Namespace, Name: db.Server}
+		if err := r.registerReader(ctx, backup, server, db.Host, db.Port, db.Name); err != nil {
+			return settle, err
+		}
+	}
+
 	key := types.NamespacedName{Namespace: backup.Namespace, Name: components.JobName(backup)}
 
 	if backup.Status.JobName != "" {
@@ -209,6 +218,14 @@ func (r *Reconciler) createJob(ctx context.Context, backup *v1.DatabaseBackup) (
 	}
 	if failure == nil {
 		failure = unmoved(backup, res)
+	}
+	// A restore can register in the moment between the check of admission
+	// and the reader registration of the backup. Its Lease is visible now.
+	if failure == nil {
+		failure, err = r.databaseBusy(ctx, backup, res.storage)
+		if err != nil {
+			return settle, err
+		}
 	}
 	if failure != nil {
 		return r.holdRunning(backup, failure), nil
