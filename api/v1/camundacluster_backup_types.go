@@ -90,7 +90,8 @@ type PrimaryStorageRetentionSpec struct {
 // of a relational cluster and uploads it to the backup bucket. It holds all
 // the settings that a backup can set for one run. The pod runs the dump and
 // then the upload, so one resource block sizes both. It never names the
-// image. BackupDumpSpec gives the reason.
+// image. BackupDumpSpec gives the reason. The spec.pod of a DatabaseBackup and
+// of a DatabaseRestore has the same shape.
 type DumpPodSpec struct {
 	// Resources are the CPU and memory of the dump pod.
 	// +optional
@@ -108,7 +109,8 @@ type DumpPodSpec struct {
 	//
 	// In the spec.backup.dump of the cluster, no name is reserved, and the
 	// variables reach every container. The cluster owner sets the connection
-	// policy, PGSSLMODE included.
+	// policy, PGSSLMODE included. The same holds for the spec.pod of a
+	// DatabaseBackup and of a DatabaseRestore.
 	//
 	// Unlike the extraEnv of a workload, this list is atomic. One field
 	// manager owns the whole list, because no extension adds entries to a
@@ -119,8 +121,9 @@ type DumpPodSpec struct {
 	// spec.dump of a LogicalBackupRDBMS, every source needs a prefix that
 	// cannot make a PG* or UPLOAD_* name. The writer of the referenced object
 	// chooses its keys. As with ExtraEnv, the sources of a
-	// backup reach only the dump container. The block of the cluster needs no
-	// prefix, and its sources reach every container.
+	// backup reach only the dump container. The block of the cluster and the
+	// spec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and
+	// their sources reach every container.
 	// +optional
 	ExtraEnvFrom []corev1.EnvFromSource `json:"extraEnvFrom,omitempty"`
 	// PodLabels are extra labels of the dump pod.
@@ -146,7 +149,9 @@ type DumpPodSpec struct {
 	// applies does not set it, the Job gets 86400 (24 hours). In the block of
 	// the cluster, an unset value takes the value of the preset. The
 	// spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so
-	// an unset value there gives 86400, not the value of the cluster.
+	// an unset value there gives 86400, not the value of the cluster. An unset
+	// value in the spec.pod of a DatabaseBackup or a DatabaseRestore also
+	// gives 86400.
 	//
 	// The default is large, so that a very large dump can complete. The Job
 	// always has a deadline. A pod that cannot start uses no retry, so
@@ -163,7 +168,7 @@ type DumpPodSpec struct {
 // the dump. Only the cluster sets the image. The Job runs under the
 // ServiceAccount of the cluster, with the cloud identity and the database
 // credentials of the cluster. Thus the cluster owner chooses the program
-// that the Job runs, never the person who creates a backup. A
+// that the Job runs, never the person who creates a LogicalBackupRDBMS. A
 // LogicalBackupRDBMS replaces all the pod settings and always uses the image
 // of the cluster.
 type BackupDumpSpec struct {
