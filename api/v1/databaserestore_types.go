@@ -175,9 +175,10 @@ type DatabaseRestoreStatus struct {
 // application user owns, then runs pg_restore. It needs a DatabaseConfig and
 // an ObjectStorageConfig, and no CamundaCluster.
 //
-// A restore without a controller owner holds the database while it runs: no
-// CamundaCluster starts on it, and another restore of it waits. It does not
-// stop a program that already uses the database. Stop those first.
+// A restore without a controller owner of the group core.camunda.io holds
+// the database while it runs. No CamundaCluster starts on it, and another
+// restore of it waits. It does not stop a program that already uses the
+// database. Stop those first.
 type DatabaseRestore struct {
 	metav1.TypeMeta `json:",inline"`
 

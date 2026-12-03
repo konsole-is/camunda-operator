@@ -19,11 +19,11 @@ limitations under the License.
 // DatabaseConfig, its DatabaseServerConfig, the ObjectStorageConfig, and the
 // DatabaseBackup of the source. It imports no code of a cluster.
 //
-// A restore without a controller owner holds the database through a writer
-// Lease of pkg/storagewriter from before its Job starts until it ends, so no
-// CamundaCluster starts on the database and no second restore writes it. A
-// restore with a controller owner registers no Lease, because its owner
-// holds the database.
+// A restore without a controller owner of the group core.camunda.io holds
+// the database through a writer Lease of pkg/storagewriter from before its
+// Job starts until it ends, so no CamundaCluster starts on the database and no
+// second restore writes it. A restore with such an owner registers no Lease,
+// because its owner holds the database.
 //
 // The files follow the phases. admit.go resolves the source and the database,
 // registers the writer, and starts the restore. restore.go creates and tracks
@@ -44,6 +44,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -241,11 +242,19 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	return ctrl.Result{RequeueAfter: wait.after}, nil
 }
 
-// standalone reports whether restore has no controller owner. Only a
-// standalone restore holds the database itself. The rule reads the owner
-// reference, never the kind of the owner.
+// standalone reports whether restore has no controller owner of the group
+// core.camunda.io. Only a standalone restore holds the database itself. An
+// owner of that group holds the database for it. The rule reads the group of
+// the owner reference, never its kind, and an owner of any other group does
+// not hold a database.
 func standalone(restore *v1.DatabaseRestore) bool {
-	return metav1.GetControllerOf(restore) == nil
+	owner := metav1.GetControllerOf(restore)
+	if owner == nil {
+		return true
+	}
+	gv, err := schema.ParseGroupVersion(owner.APIVersion)
+
+	return err != nil || gv.Group != v1.GroupVersion.Group
 }
 
 func (r *Reconciler) complete(restore *v1.DatabaseRestore) {

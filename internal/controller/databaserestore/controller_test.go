@@ -191,11 +191,15 @@ var _ = Describe("DatabaseRestore writers", func() {
 		Expect(template.Labels).NotTo(HaveKey(labels.ClusterUIDKey))
 	})
 
-	It("registers no writer Lease and ignores other writers when a controller owner exists", func() {
+	It("registers no writer Lease and ignores other writers when a controller owner of core.camunda.io exists", func() {
 		w := createWorld()
 		w.registerWriter("DatabaseRestore", "other", "")
-		owner := &corev1.ConfigMap{
+		owner := &v1.LogicalRestoreRDBMS{
 			ObjectMeta: metav1.ObjectMeta{Name: "owner-" + utilrand.String(6), Namespace: w.namespace},
+			Spec: v1.LogicalRestoreRDBMSSpec{
+				BackupRef:        v1.LogicalBackupRef{Name: "backup"},
+				TargetClusterRef: v1.ClusterRef{Name: "cluster"},
+			},
 		}
 		Expect(k8sClient.Create(ctx, owner)).To(Succeed())
 
@@ -209,6 +213,28 @@ var _ = Describe("DatabaseRestore writers", func() {
 		Consistently(func(g Gomega) {
 			g.Expect(writerLeases(g, restore)).To(BeEmpty())
 		}, 2*time.Second, interval).Should(Succeed())
+	})
+
+	It("holds the database like a standalone restore when its controller owner is of another group", func() {
+		w := createWorld()
+		writer := w.registerWriter("DatabaseRestore", "other", "")
+		owner := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: "owner-" + utilrand.String(6), Namespace: w.namespace},
+		}
+		Expect(k8sClient.Create(ctx, owner)).To(Succeed())
+
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted), func(r *v1.DatabaseRestore) {
+			Expect(controllerutil.SetControllerReference(owner, r, k8sClient.Scheme())).To(Succeed())
+		})
+
+		restore = expectState(restore, v1.DatabaseRestorePending, v1.ReasonDatabaseBusy)
+		Expect(restore.Status.Conditions[0].Message).To(ContainSubstring(writer.String()))
+
+		Expect(storagewriter.Release(ctx, k8sClient, claimNamespace, w.claimKey(), writer)).To(Succeed())
+		jobOf(restore)
+		Eventually(func(g Gomega) {
+			g.Expect(writerLeases(g, restore)).To(HaveLen(1))
+		}, timeout, interval).Should(Succeed())
 	})
 
 	It("a standalone restore waits with DatabaseBusy beside an owned restore of the same database", func() {

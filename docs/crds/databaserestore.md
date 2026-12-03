@@ -81,7 +81,7 @@ A restore that finds another writer, such as a running `LogicalRestoreRDBMS`, wa
 
 A restore does not stop a `CamundaCluster` or another program that already runs on the database. Suspend that program before you create the restore, and resume it after the restore is `Completed`.
 
-A restore that another resource owns through a controller owner reference does not hold the database. Its owner holds it.
+A restore whose controller owner is a resource of the group `core.camunda.io`, such as a `LogicalRestoreRDBMS`, does not hold the database. Its owner holds it. A controller owner of any other group does not change the rules above.
 
 ## Time limits
 
