@@ -29,7 +29,7 @@ spec:
       databaseConfigRef: my-keycloak-db
   identity:
     # renovate: datasource=docker depName=camunda/identity
-    version: "8.9.14"
+    version: "8.9.16"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: my-identity-db
     admin:
@@ -41,7 +41,7 @@ spec:
     externalUrl: "https://console.camunda.example.com"
   webModeler:
     # renovate: datasource=docker depName=camunda/web-modeler-restapi
-    version: "8.9.15"
+    version: "8.9.16"
     externalUrl: "https://modeler.camunda.example.com"
     websocketsExternalUrl: "https://modeler.camunda.example.com/ws"
     databaseConfigRef: my-web-modeler-db
