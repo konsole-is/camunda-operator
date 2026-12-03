@@ -671,14 +671,8 @@ func TestValidateMerged(t *testing.T) {
 			v1.CamundaClusterSpec{},
 			"missing required fields: version",
 		},
-		{
-			"version below floor",
-			v1.CamundaClusterSpec{Version: "8.8.0"},
-			"version 8.8.0 is below the supported floor 8.9.0",
-		},
-		{"malformed version", v1.CamundaClusterSpec{Version: "8.x.0"}, "version 8.x.0 is not of the form x.y.z"},
-		{"later minor passes", v1.CamundaClusterSpec{Version: "8.10.0"}, ""},
-		{"later major passes", v1.CamundaClusterSpec{Version: "9.0.0"}, ""},
+		// camundaversion.Supported decides which versions the operator runs.
+		{"an unsupported minor passes", v1.CamundaClusterSpec{Version: "8.8.0"}, ""},
 		{
 			"replicationFactor above default replicas",
 			v1.CamundaClusterSpec{Version: "8.9.0", Zeebe: &v1.ZeebeSpec{ReplicationFactor: new(int32(3))}},

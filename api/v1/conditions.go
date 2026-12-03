@@ -71,6 +71,12 @@ const (
 	// and writes nothing to the backend. The
 	// message names the holder and the backend.
 	ReasonStorageAlreadyAttached = "StorageAlreadyAttached"
+	// ReasonUnsupportedVersion means that a version that the resource names
+	// or uses is outside the range that the operator supports. Examples are a
+	// Camunda minor that the operator does not support, and a Keycloak
+	// version outside the range of the Camunda minor. The message names the
+	// version and the supported range.
+	ReasonUnsupportedVersion = "UnsupportedVersion"
 	// ReasonSuspensionHeld means that a CamundaCluster has at least one
 	// suspension hold annotation, so it stays suspended whatever spec.suspend
 	// says. The message names each hold and its reason.

@@ -84,12 +84,6 @@ const (
 	// healthy, because the operator did not complete its work. Every other condition keeps its
 	// last value. The operator tries again.
 	ReasonStepFailed = "StepFailed"
-	// ReasonUnsupportedVersion means that a version in the spec is outside
-	// the range that the operator supports. The version is below the lowest
-	// supported version of its component. Or, for the Keycloak that the
-	// operator runs, it is at or above the upper limit, which is not
-	// supported. The message names the field and the limit.
-	ReasonUnsupportedVersion = "UnsupportedVersion"
 	// ReasonClaimedElsewhere means that another management cluster already
 	// claims a selected CamundaCluster. A cluster has one management plane,
 	// so the operator does not change the cluster. The message names the
@@ -351,7 +345,7 @@ type ManagementOIDCSpec struct{}
 // +kubebuilder:validation:XValidation:rule="!has(self.extraEnv) || self.extraEnv.all(e, e.name != 'KEYCLOAK_URL' && e.name != 'KEYCLOAK_REALM')",message="extraEnv must not set KEYCLOAK_URL or KEYCLOAK_REALM. Both follow from spec.identityProvider, and in a Keycloak mode this management plane claims the realm they name"
 type IdentitySpec struct {
 	// Version is the Management Identity version, as a full semantic version.
-	// The operator supports 8.9.0 and later.
+	// The operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	Version string `json:"version"`
 	// ExternalURL is the URL where browsers reach Management Identity.
@@ -432,7 +426,7 @@ type IdentityAdminSpec struct {
 // ConsoleSpec configures Console.
 type ConsoleSpec struct {
 	// Version is the Console version, as a full semantic version. The
-	// operator supports 8.9.0 and later.
+	// operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	Version string `json:"version"`
 	// ExternalURL is the URL where browsers reach Console. Console serves
@@ -459,7 +453,7 @@ type ConsoleSpec struct {
 // the restapi process and the websockets process.
 type WebModelerSpec struct {
 	// Version is the Web Modeler version, as a full semantic version. The
-	// operator supports 8.9.0 and later.
+	// operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	Version string `json:"version"`
 	// ExternalURL is the URL where browsers reach Web Modeler.

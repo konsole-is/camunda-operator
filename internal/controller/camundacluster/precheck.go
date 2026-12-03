@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -84,7 +85,8 @@ type resolver struct {
 // them rolls the pods. The inputs of the buckets go to BucketHashInputs
 // instead. A failed check returns a
 // *conditions.PreCheckFailure: InvalidReference for a dangling reference or
-// an invalid effective spec, MissingSecret for a missing Secret or key. Any
+// an invalid effective spec, UnsupportedVersion for a version that the
+// operator does not support, MissingSecret for a missing Secret or key. Any
 // other error is a transient API failure.
 func (r *CamundaClusterReconciler) preCheck(
 	ctx context.Context,
@@ -127,7 +129,8 @@ func (r *CamundaClusterReconciler) preCheck(
 
 // resolveEffective reads the preset that spec.presetRef names and the
 // release that spec.releaseRef names, merges them under the cluster spec,
-// validates the result, and sets in.Effective and in.Images. An invalid
+// validates the result, and sets in.Effective and in.Images. A version that
+// the operator does not support maps to UnsupportedVersion. An invalid
 // merged spec maps to InvalidReference with the fields named.
 func (res *resolver) resolveEffective(ctx context.Context, in *components.Input) error {
 	var preset *v1.CamundaClusterPresetSpec
@@ -162,6 +165,11 @@ func (res *resolver) resolveEffective(ctx context.Context, in *components.Input)
 	}
 
 	merged := components.MergeSpec(res.cluster.Spec, preset, release)
+	if merged.Version != "" {
+		if err := camundaversion.Supported(merged.Version); err != nil {
+			return &conditions.PreCheckFailure{Reason: v1.ReasonUnsupportedVersion, Message: err.Error()}
+		}
+	}
 	if err := components.ValidateMerged(merged); err != nil {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,

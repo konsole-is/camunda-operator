@@ -68,7 +68,9 @@ type Facts struct {
 	Management   ManagementComponents
 }
 
-// table holds one row per supported minor, in ascending order.
+// table holds one row per supported minor, in ascending order. Camunda 8.9
+// supports Keycloak 26 only
+// (https://docs.camunda.io/docs/reference/announcements-release-notes/890/890-announcements/#supported-environments).
 var table = []Facts{
 	{
 		Minor:         Minor89,

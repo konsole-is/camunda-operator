@@ -6993,8 +6993,9 @@ spec:
                     description: |-
                       Version is the Camunda version to deploy, as a full semantic version.
                       Required unless the resolved release provides it. Forbidden in a
-                      preset. The operator refuses a version below 8.9.0, also when it comes
-                      from the release. The operator also refuses a version below the
+                      preset. The operator refuses a version whose minor it does not support,
+                      with Ready reason UnsupportedVersion, also when the version comes from
+                      the release. The operator also refuses a version below the
                       version that the brokers run, with Ready reason VersionDowngradeRefused.
                       The annotation camunda.io/allow-version-downgrade on the CamundaCluster,
                       set to that version, permits it.

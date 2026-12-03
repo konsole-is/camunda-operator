@@ -106,7 +106,7 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 	// No webapp Service exists before the first render, so there is nothing to
 	// route to.
 	It("publishes no route while its first check fails", func() {
-		s := newScenario("8.8.1")
+		s := newScenario("8.10.13")
 
 		expectNotReady(s.optimize, v1.ReasonVersionMismatch)
 		expectOptimize(s.optimize, func(g Gomega, latest *v1.CamundaOptimize) {

@@ -32,6 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
@@ -108,8 +109,9 @@ type resolver struct {
 // A failed check returns a *conditions.PreCheckFailure: ClusterAlreadyAttached
 // when another CamundaOptimize holds the cluster, InvalidReference for a
 // dangling reference, StorageTypeMismatch for a cluster that is not on
-// Elasticsearch, VersionMismatch for a minor that differs from the cluster's,
-// MissingSecret for a missing Secret or key, and ExporterConflict when an
+// Elasticsearch, UnsupportedVersion for a Camunda minor that the operator
+// does not support, VersionMismatch for a minor that differs from the
+// cluster's, MissingSecret for a missing Secret or key, and ExporterConflict when an
 // exporter setting collides with an entry the user owns. Any other error is a
 // transient API failure.
 func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize) (resolved, error) {
@@ -357,10 +359,10 @@ func (r *Reconciler) gateOnStorageClaim(
 }
 
 // resolveEffective merges the preset and the release of the cluster under
-// its spec and checks the version gate. Camunda supports Optimize only on a
-// matching minor, so the major and the minor of spec.version must equal
-// those of the effective version of the cluster. The gate checks no patch,
-// so a patch upgrade of the cluster does not stop Optimize before
+// its spec and checks the version gate. The operator must support the minor
+// of the cluster and the minor of spec.version. Camunda supports Optimize
+// only on a matching minor, so the two minors must be equal. The gate checks
+// no patch, so a patch upgrade of the cluster does not stop Optimize before
 // spec.version follows it.
 func (res *resolver) resolveEffective(
 	ctx context.Context,
@@ -388,9 +390,17 @@ func (res *resolver) resolveEffective(
 	// The rules that admission cannot enforce, because a release can supply
 	// the values, are checked by the cluster controller and not by the API
 	// server.
-	// A cluster below the version floor is therefore accepted by the API server
-	// and never reconciled. An attachment to one deploys Optimize against a
-	// cluster that never comes up.
+	// A cluster on a minor that the operator does not support is therefore
+	// accepted by the API server and never reconciled. An attachment to one
+	// deploys Optimize against a cluster that never comes up.
+	if merged.Version != "" {
+		if err := camundaversion.Supported(merged.Version); err != nil {
+			return clustercomponents.Effective{}, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonUnsupportedVersion,
+				Message: fmt.Sprintf("CamundaCluster %q is not reconciled: %s", cluster.Name, err),
+			}
+		}
+	}
 	if err := clustercomponents.ValidateMerged(merged); err != nil {
 		return clustercomponents.Effective{}, &conditions.PreCheckFailure{
 			Reason: v1.ReasonInvalidReference,
@@ -402,8 +412,16 @@ func (res *resolver) resolveEffective(
 	}
 
 	effective := clustercomponents.NewEffective(merged)
-	want := majorMinor(effective.Version)
-	got := majorMinor(res.optimize.Spec.Version)
+	if err := camundaversion.Supported(res.optimize.Spec.Version); err != nil {
+		return effective, &conditions.PreCheckFailure{
+			Reason:  v1.ReasonUnsupportedVersion,
+			Message: "spec.version: " + err.Error(),
+		}
+	}
+
+	// Supported accepted both versions, so both parse.
+	want, _ := camundaversion.MinorOf(effective.Version)
+	got, _ := camundaversion.MinorOf(res.optimize.Spec.Version)
 	if want != got {
 		return effective, &conditions.PreCheckFailure{
 			Reason: v1.ReasonVersionMismatch,
@@ -415,18 +433,6 @@ func (res *resolver) resolveEffective(
 	}
 
 	return effective, nil
-}
-
-// majorMinor returns the "major.minor" prefix of a semantic version, or the
-// version itself when it carries no patch level.
-func majorMinor(version string) string {
-	major, rest, found := strings.Cut(version, ".")
-	if !found {
-		return version
-	}
-	minor, _, _ := strings.Cut(rest, ".")
-
-	return major + "." + minor
 }
 
 // resolveAuth reads the cluster-scoped ManagementAuthConfig that

@@ -22,26 +22,14 @@ import (
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
-// The versions the operator supports. Camunda 8.9 is the first release with
-// the management plane in this shape. It supports Keycloak 26 only, so
-// Keycloak carries a ceiling as well as a floor
-// (https://docs.camunda.io/docs/reference/announcements-release-notes/890/890-announcements/#supported-environments).
-const (
-	camundaVersionFloor    = "8.9.0"
-	keycloakVersionFloor   = "26.0.0"
-	keycloakVersionCeiling = "27.0.0"
-)
-
-// versionedField is one version field of the spec and the range the operator
-// supports in it. An empty ceiling means no upper bound.
-type versionedField struct {
+// camundaField is one Camunda version field of the spec.
+type camundaField struct {
 	field   string
 	version string
-	floor   string
-	ceiling string
 }
 
 // referencedDatabase is one databaseConfigRef of the spec.
@@ -57,41 +45,27 @@ type referencedDatabase struct {
 // *conditions.PreCheckFailure, with the reason UnsupportedVersion or
 // InvalidReference, naming the field. A valid spec returns nil.
 func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
-	bounds := []versionedField{
-		{field: "spec.identity.version", version: mc.Spec.Identity.Version, floor: camundaVersionFloor},
-	}
-	if keycloak := mc.Spec.IdentityProvider.Keycloak; keycloak != nil {
-		bounds = append(bounds, versionedField{
-			field:   "spec.identityProvider.keycloak.version",
-			version: keycloak.Version,
-			floor:   keycloakVersionFloor,
-			ceiling: keycloakVersionCeiling,
-		})
-	}
+	fields := []camundaField{{field: "spec.identity.version", version: mc.Spec.Identity.Version}}
 	if console := mc.Spec.Console; console != nil {
-		bounds = append(bounds, versionedField{
-			field: "spec.console.version", version: console.Version, floor: camundaVersionFloor,
-		})
+		fields = append(fields, camundaField{field: "spec.console.version", version: console.Version})
 	}
 	if webModeler := mc.Spec.WebModeler; webModeler != nil {
-		bounds = append(bounds, versionedField{
-			field: "spec.webModeler.version", version: webModeler.Version, floor: camundaVersionFloor,
-		})
+		fields = append(fields, camundaField{field: "spec.webModeler.version", version: webModeler.Version})
 	}
 
 	var problems []string
-	for _, f := range bounds {
-		switch {
-		case !atLeast(f.version, f.floor):
-			problems = append(problems, fmt.Sprintf(
-				"%s is %s; the operator supports %s and later", f.field, f.version, f.floor,
-			))
-		case f.ceiling != "" && atLeast(f.version, f.ceiling):
-			problems = append(problems, fmt.Sprintf(
-				"%s is %s; the operator supports versions below %s", f.field, f.version, f.ceiling,
-			))
+	for _, f := range fields {
+		if err := camundaversion.Supported(f.version); err != nil {
+			problems = append(problems, f.field+": "+err.Error())
 		}
 	}
+
+	if keycloak := mc.Spec.IdentityProvider.Keycloak; keycloak != nil {
+		if problem := checkKeycloakVersion(mc.Spec.Identity.Version, keycloak.Version); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+
 	if len(problems) > 0 {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonUnsupportedVersion,
@@ -104,6 +78,31 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	}
 
 	return checkDistinctServiceAccounts(mc)
+}
+
+// checkKeycloakVersion returns the problem of a Keycloak version outside the
+// range of the minor of Management Identity, or the empty string. A minor
+// that the operator does not support has no range, and its own problem
+// names it.
+func checkKeycloakVersion(identityVersion, version string) string {
+	minor, err := camundaversion.MinorOf(identityVersion)
+	if err != nil {
+		return ""
+	}
+	facts, ok := camundaversion.FactsFor(minor)
+	if !ok {
+		return ""
+	}
+
+	const field = "spec.identityProvider.keycloak.version"
+	switch {
+	case !atLeast(version, facts.KeycloakFloor):
+		return fmt.Sprintf("%s is %s; the operator supports %s and later", field, version, facts.KeycloakFloor)
+	case atLeast(version, facts.KeycloakCeil):
+		return fmt.Sprintf("%s is %s; the operator supports versions below %s", field, version, facts.KeycloakCeil)
+	}
+
+	return ""
 }
 
 // atLeast reports whether version is floor or later. Both carry three numeric

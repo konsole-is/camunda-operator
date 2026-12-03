@@ -1,6 +1,6 @@
 # CamundaCluster
 
-A `CamundaCluster` is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or later, and keeps them healthy.
+A `CamundaCluster` is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or 8.10, and keeps them healthy.
 
 The cluster owns only its workloads. Secondary storage comes from a [SearchConfig](searchconfig.md) or a [DatabaseConfig](databaseconfig.md), and bucket storage from an [ObjectStorageConfig](objectstorageconfig.md). These are [contracts](index.md#contracts): resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a [CamundaPlatformConfig](camundaplatformconfig.md), sizing defaults from a [CamundaClusterPreset](camundaclusterpreset.md), and the versions from a [CamundaRelease](camundarelease.md). Backups attach from the outside through [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md).
 
@@ -91,6 +91,17 @@ The [authentication guide](../guides/authentication.md) explains both methods, t
 
 The effective version is `spec.version`, or the version of the [CamundaRelease](camundarelease.md) of `releaseRef` when the field is absent. A release can also pin the image to pull, but the rules below read the version, not the image. `spec.connectors.version` uses the same minor as the Camunda version, but its own patch. Set it on its own.
 
+The operator supports Camunda 8.9 and 8.10. It refuses an effective version on any other minor, with reason `UnsupportedVersion`. A running cluster keeps its workloads running on the version that they have.
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: 'Camunda 8.11.0 is not supported: the operator supports 8.9 and 8.10'
+```
+
 ### Upgrade
 
 To upgrade, raise `spec.version`, or raise the version of the release that `releaseRef` names. The operator rolls every workload to the new version, except Connectors, which follows `spec.connectors.version`. When you move to a new minor, raise `spec.connectors.version` to that minor too. `kubectl get camundacluster` shows the new version at once, and `Ready` reads `Updating` until every process is healthy again.
@@ -101,7 +112,7 @@ Wait between two minor upgrades in a row. Each broker must take a snapshot on th
 
 ### A skipped minor is refused
 
-The operator refuses a version more than one minor above the version that the brokers run. The cluster reports `Ready: False` with reason `VersionSkipRefused` and records a Warning event with the same name. It applies no change of the spec, and the brokers keep the version they have.
+The operator refuses a version more than one minor above the version that the brokers run. The operator supports 8.9 and 8.10 only. So a version two minors above the brokers is on an unsupported minor, and the cluster reports `UnsupportedVersion` instead. The cluster reports `Ready: False` with reason `VersionSkipRefused` and records a Warning event with the same name. It applies no change of the spec, and the brokers keep the version they have.
 
 ```yaml
 status:
@@ -583,6 +594,7 @@ Deleting the cluster removes every resource that the operator created for it, an
 | `Ready` | `Suspended` / `SuspensionHeld` / `StorageAlreadyAttached` / `WaitingForHandover` | Every workload is at zero. Only `Suspended` has `Ready: True`. | See [Why the cluster is at zero replicas](#why-the-cluster-is-at-zero-replicas). |
 | `Ready` | `InvalidReference` | A referenced resource does not exist, or the merged spec is invalid. Other causes are an absent ServiceAccount with `create: false`, two conflicting buckets, a shared Azure container, or a missing snapshot repository. A connectors ServiceAccount with the name of the cluster ServiceAccount is a cause too. So are connectors without their own ServiceAccount when the cluster ServiceAccount is `default`. A running cluster keeps its workloads. | Read the message. Create the missing resource or correct the named field. |
 | `Ready` | `MissingSecret` | A referenced Secret or one of its keys is missing. A running cluster keeps its workloads. | Create the Secret with the named key. |
+| `Ready` | `UnsupportedVersion` | The operator does not support the minor of the effective version. The message names the version and the supported minors. A running cluster keeps its workloads. | Set a version of a supported minor. |
 | `Ready` | `VersionDowngradeRefused` | The effective version is below the version that the brokers run, and no annotation sanctions the move. The operator applies nothing. | Set the version forward again, or [downgrade on purpose](#downgrade-on-purpose). |
 | `Ready` | `VersionSkipRefused` | The effective version is more than one minor above the version that the brokers run. The operator applies nothing. | Move one minor at a time. Set the version to the latest patch of the next minor first, see [A skipped minor is refused](#a-skipped-minor-is-refused). |
 
@@ -711,11 +723,13 @@ The API server enforces these rules at admission:
 
 The operator checks these rules on the merged spec after the preset and the release are applied. When one fails, it reports `Ready: InvalidReference` with a message that starts with `invalid effective spec:`.
 
-- The effective version is present and 8.9.0 or later.
+- The effective version is present.
 - The effective `replicationFactor` does not exceed the effective `replicas`, and the effective `partitions` is at least 1.
 - `connectors.version` is present when connectors are enabled.
 - `backup.primaryStorage.continuous` is not true with a `schedule` of `none`.
 - An `extraEnv` entry under `CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_` reads as `<role>_<type>_<n>` or `<role>_<type>`, with `USERS`, `CLIENTS`, `GROUPS`, `ROLES`, or `MAPPINGRULES` as the type. `MAPPING_RULES` and `MAPPING-RULES` also work. Camunda stops the identity initialization on any other form. The brokers alone run the identity initialization. So the rule covers the top level, `zeebe`, and each block that runs embedded on the brokers. [Authentication](../guides/authentication.md) shows the form that works.
+
+The operator also refuses an effective version whose minor it does not support, with reason `UnsupportedVersion`, see [Version](#version).
 
 Two separate rules compare the effective version with the version that the brokers run. A lower version is refused with reason `VersionDowngradeRefused`, see [A lower version is refused](#a-lower-version-is-refused). A version that skips a minor is refused with reason `VersionSkipRefused`, see [A skipped minor is refused](#a-skipped-minor-is-refused).
 

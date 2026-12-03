@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -34,10 +33,6 @@ const (
 	// msgMissingFields names the fields that no layer (cluster, preset, or
 	// release) provides.
 	msgMissingFields = "missing required fields: %s"
-	// msgVersionBelowFloor rejects a Camunda version below 8.9.0.
-	msgVersionBelowFloor = "version %s is below the supported floor %s"
-	// msgVersionNotThreeSegments rejects a version that is not x.y.z.
-	msgVersionNotThreeSegments = "version %s is not of the form x.y.z"
 	// msgReplicationFactorExceedsReplicas rejects more copies of a partition
 	// than there are brokers.
 	msgReplicationFactorExceedsReplicas = "zeebe.replicationFactor %d exceeds zeebe.replicas %d"
@@ -63,9 +58,6 @@ const (
 // defaultRoleEnvPrefix starts the usual form of the environment variables
 // that bind to camunda.security.initialization.default-roles.
 const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"
-
-// versionFloor is the lowest Camunda version the operator supports.
-const versionFloor = "8.9.0"
 
 // MergeSpec resolves a CamundaCluster spec against its baselines: the
 // preset, then the release over it, then spec over both, under the rules of
@@ -547,7 +539,8 @@ func ReleaseImages(merged v1.CamundaClusterSpec, release *v1.CamundaReleaseSpec)
 
 // ValidateMerged checks the merged spec for the rules that admission cannot
 // enforce, because a preset or a release can provide the values. The version must
-// be present, three segments, and 8.9.0 or later. The effective
+// be present. ValidateMerged does not check that the operator supports the
+// version: camundaversion.Supported does. The effective
 // replicationFactor must not exceed the effective replicas, the effective
 // partitions must be at least 1, and connectors.version must be present when
 // connectors are enabled. An extraEnv entry that reaches the brokers and that
@@ -560,8 +553,6 @@ func ValidateMerged(spec v1.CamundaClusterSpec) error {
 
 	if spec.Version == "" {
 		problems = append(problems, fmt.Sprintf(msgMissingFields, "version"))
-	} else if err := checkVersionFloor(spec.Version); err != nil {
-		problems = append(problems, err.Error())
 	}
 
 	if effective.ReplicationFactor() > effective.ZeebeReplicas() {
@@ -591,46 +582,6 @@ func ValidateMerged(spec v1.CamundaClusterSpec) error {
 	}
 
 	return nil
-}
-
-// checkVersionFloor rejects a Camunda version below versionFloor. A later
-// minor or major passes.
-func checkVersionFloor(version string) error {
-	segments, err := parseVersion(version)
-	if err != nil {
-		return err
-	}
-	floor, _ := parseVersion(versionFloor)
-
-	for i := range 3 {
-		switch {
-		case segments[i] < floor[i]:
-			return fmt.Errorf(msgVersionBelowFloor, version, versionFloor)
-		case segments[i] > floor[i]:
-			return nil
-		}
-	}
-
-	return nil
-}
-
-func parseVersion(version string) ([3]int, error) {
-	var parsed [3]int
-
-	segments := strings.Split(version, ".")
-	if len(segments) != 3 {
-		return parsed, fmt.Errorf(msgVersionNotThreeSegments, version)
-	}
-
-	for i, segment := range segments {
-		n, err := strconv.Atoi(segment)
-		if err != nil {
-			return parsed, fmt.Errorf(msgVersionNotThreeSegments, version)
-		}
-		parsed[i] = n
-	}
-
-	return parsed, nil
 }
 
 // checkDefaultRoleEnv returns one problem for each extraEnv entry that

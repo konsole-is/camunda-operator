@@ -130,7 +130,7 @@ The [API reference](api-reference.md#camundarelease) lists every field of `Camun
 
 ## Validation rules
 
-- `spec.version` is required and must be of the form `x.y.z`. The referencing cluster requires 8.9.0 or later on the merged spec.
+- `spec.version` is required and must be of the form `x.y.z`. A referencing cluster refuses a merged version whose minor the operator does not support, with reason `UnsupportedVersion`.
 - `spec.connectors.version` and `spec.elasticsearch.version` must be of the form `x.y.z`.
 - `spec.databaseServer.version` must be a bare number.
 - An `extraEnv` entry sets `value` or `valueFrom`, never both.

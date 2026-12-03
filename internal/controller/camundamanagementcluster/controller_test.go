@@ -216,7 +216,7 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 			expectReadyReason(s.mc, v1.ReasonMissingSecret)
 		})
 
-		It("refuses a version below the floor", func() {
+		It("refuses a Camunda minor that the operator does not support", func() {
 			s := newScenario(func(f *fixture) { f.mc.Spec.Identity.Version = "8.8.0" })
 
 			expectReadyReason(s.mc, v1.ReasonUnsupportedVersion)

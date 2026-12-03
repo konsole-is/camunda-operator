@@ -25,19 +25,25 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// Camunda 8.9 is the first release with the management plane in this shape.
-func TestValidateSpecChecksTheCamundaVersionFloor(t *testing.T) {
+// The operator refuses a Camunda minor that it does not support, below and
+// above the supported minors.
+func TestValidateSpecRefusesAnUnsupportedCamundaMinor(t *testing.T) {
 	t.Parallel()
 
 	assert.Nil(t, ValidateSpec(newCluster(nil)))
+	assert.Nil(t, ValidateSpec(newCluster(func(mc *v1.CamundaManagementCluster) {
+		mc.Spec.Identity.Version = "8.10.7"
+	})))
 
-	below := ValidateSpec(newCluster(func(mc *v1.CamundaManagementCluster) {
-		mc.Spec.Identity.Version = "8.8.0"
-	}))
-	require.NotNil(t, below)
-	assert.Equal(t, v1.ReasonUnsupportedVersion, below.Reason)
-	assert.Contains(t, below.Message, "spec.identity.version is 8.8.0")
-	assert.Contains(t, below.Message, "the operator supports 8.9.0 and later")
+	for _, version := range []string{"8.8.0", "8.11.0"} {
+		refused := ValidateSpec(newCluster(func(mc *v1.CamundaManagementCluster) {
+			mc.Spec.Identity.Version = version
+		}))
+		require.NotNil(t, refused, version)
+		assert.Equal(t, v1.ReasonUnsupportedVersion, refused.Reason, version)
+		assert.Contains(t, refused.Message, "spec.identity.version: Camunda "+version+" is not supported")
+		assert.Contains(t, refused.Message, "the operator supports 8.9 and 8.10")
+	}
 }
 
 // Camunda 8.9 supports Keycloak 26 only, so the Keycloak version has a range
@@ -68,6 +74,16 @@ func TestValidateSpecChecksTheKeycloakVersionRange(t *testing.T) {
 			Keycloak: &v1.ManagedKeycloakSpec{Version: "26.1.0"},
 		}
 	})))
+
+	above810 := ValidateSpec(newCluster(func(mc *v1.CamundaManagementCluster) {
+		mc.Spec.Identity.Version = "8.10.7"
+		mc.Spec.IdentityProvider = v1.IdentityProviderSpec{
+			Keycloak: &v1.ManagedKeycloakSpec{Version: "27.0.0"},
+		}
+	}))
+	require.NotNil(t, above810)
+	assert.Equal(t, v1.ReasonUnsupportedVersion, above810.Reason)
+	assert.Contains(t, above810.Message, "the operator supports versions below 27.0.0")
 }
 
 // The version of a component that the spec does not deploy is not checked, and
@@ -80,8 +96,8 @@ func TestValidateSpecChecksEveryDeployedComponent(t *testing.T) {
 		mc.Spec.WebModeler = &v1.WebModelerSpec{Version: "8.7.0", ExternalURL: fixtureExternal}
 	}))
 	require.NotNil(t, both)
-	assert.Contains(t, both.Message, "spec.console.version is 8.8.9")
-	assert.Contains(t, both.Message, "spec.webModeler.version is 8.7.0")
+	assert.Contains(t, both.Message, "spec.console.version: Camunda 8.8.9 is not supported")
+	assert.Contains(t, both.Message, "spec.webModeler.version: Camunda 8.7.0 is not supported")
 }
 
 // Management Identity, Keycloak, and Web Modeler each own every table of the
