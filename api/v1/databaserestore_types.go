@@ -169,10 +169,11 @@ type DatabaseRestoreStatus struct {
 // +kubebuilder:printcolumn:name="Database",type=string,JSONPath=`.spec.databaseConfigRef`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
-// DatabaseRestore writes one dump of a DatabaseBackup back into a logical
-// database. It drops every table, view, and sequence that the application
-// user owns, then runs pg_restore. It needs a DatabaseConfig and an
-// ObjectStorageConfig, and no CamundaCluster.
+// DatabaseRestore writes one dump back into a logical database. The dump is
+// the one of a DatabaseBackup in source.backupRef, or a key in a bucket in
+// source.object. It drops every table, view, and sequence that the
+// application user owns, then runs pg_restore. It needs a DatabaseConfig and
+// an ObjectStorageConfig, and no CamundaCluster.
 //
 // A restore without a controller owner holds the database while it runs: no
 // CamundaCluster starts on it, and another restore of it waits. It does not

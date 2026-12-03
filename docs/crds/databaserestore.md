@@ -103,7 +103,7 @@ When you delete the restore, the operator deletes its Job and waits until the po
 | `Ready` | `InvalidReference` | The `DatabaseConfig`, its `DatabaseServerConfig`, the `DatabaseBackup`, or the `ObjectStorageConfig` does not exist. Or the backup is not `Completed`, the server has no current `status.serverVersion`, the bucket points at another location, or the pod cannot pull its image. | Read the message. Create the resource, or wait for it to become ready. |
 | `Ready` | `MissingSecret` | The Secret of `credentialsSecretRef` or one of its keys does not exist, or the pod cannot start for a missing Secret. | Create the Secret with both keys. |
 | `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
-| `Ready` | `DatabaseBusy` | Another restore holds the database. The message names it. | Wait for it to end. |
+| `Ready` | `DatabaseBusy` | Another writer, such as a restore, holds the database. The message names it. | Wait for it to end. |
 
 `status.phase` is `Pending`, `Restoring`, `Completed`, or `Failed`. `Completed` and `Failed` are terminal. A completed restore reads like this:
 
