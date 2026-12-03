@@ -110,9 +110,11 @@ func (r *Reconciler) deleteJob(ctx context.Context, restore *v1.DatabaseRestore)
 }
 
 // stopJob deletes the Job of an ended restore while the Job still runs, and
-// reports whether no pod of the restore runs any more. A Job that finished on
-// its own stays, so that its logs stay. The pods of a Job that ended remain in
-// a final phase, and they write nothing.
+// reports whether the Job can start no pod and no pod of the restore runs any
+// more. An unfinished Job of the restore counts until it is gone, because it
+// can still start a pod. A Job that finished on its own stays, so that its
+// logs stay. The pods of a Job that ended remain in a final phase, and they
+// write nothing.
 func (r *Reconciler) stopJob(ctx context.Context, restore *v1.DatabaseRestore) (bool, error) {
 	key := types.NamespacedName{Namespace: restore.Namespace, Name: components.JobName(restore)}
 
@@ -121,15 +123,19 @@ func (r *Reconciler) stopJob(ctx context.Context, restore *v1.DatabaseRestore) (
 	switch {
 	case err != nil && !apierrors.IsNotFound(err):
 		return false, fmt.Errorf("reading the pg_restore Job: %w", err)
-	case err == nil && components.JobBelongsTo(&job, restore) && job.DeletionTimestamp.IsZero() && !finished(&job):
-		// The UID precondition makes the read and the delete one step.
-		if err := r.Delete(
-			ctx, &job,
-			client.PropagationPolicy(metav1.DeletePropagationBackground),
-			client.Preconditions{UID: &job.UID},
-		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-			return false, fmt.Errorf("deleting the pg_restore Job: %w", err)
+	case err == nil && components.JobBelongsTo(&job, restore) && !finished(&job):
+		if job.DeletionTimestamp.IsZero() {
+			// The UID precondition makes the read and the delete one step.
+			if err := r.Delete(
+				ctx, &job,
+				client.PropagationPolicy(metav1.DeletePropagationBackground),
+				client.Preconditions{UID: &job.UID},
+			); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+				return false, fmt.Errorf("deleting the pg_restore Job: %w", err)
+			}
 		}
+
+		return false, nil
 	}
 
 	pods, err := r.podsOf(ctx, restore)

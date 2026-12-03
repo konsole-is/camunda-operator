@@ -39,6 +39,50 @@ import (
 )
 
 var _ = Describe("DatabaseRestore source", func() {
+	// A Job that is still terminating can start one more pod before it is
+	// gone, so the database stays held until the Job is gone.
+	It("holds the database after a failure until its unfinished Job is gone", func() {
+		w := createWorld()
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+		job := jobOf(restore)
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).To(Succeed())
+			job.Finalizers = append(job.Finalizers, "test.camunda.io/hold")
+			g.Expect(k8sClient.Update(ctx, job)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		pod := createPodOf(job, "stuck")
+		pod.Status.Phase = corev1.PodPending
+		pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
+			Name: "download",
+			State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
+				Reason: "ImagePullBackOff", Message: "the image does not pull",
+			}},
+		}}
+		Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			g.Expect(expectStateNow(g, restore).Status.Phase).To(Equal(v1.DatabaseRestoreFailed))
+		}, midRunGrace+timeout, interval).Should(Succeed())
+		Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).To(Succeed())
+			g.Expect(job.DeletionTimestamp).NotTo(BeNil())
+		}, timeout, interval).Should(Succeed())
+
+		Consistently(func(g Gomega) {
+			g.Expect(writerLeases(g, restore)).To(HaveLen(1))
+		}, 3*time.Second, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).To(Succeed())
+			job.Finalizers = nil
+			g.Expect(k8sClient.Update(ctx, job)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(writerLeases(g, restore)).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("waits with InvalidReference while the DatabaseBackup is not Completed", func() {
 		w := createWorld()
 		backup := createBackup(w, v1.DatabaseBackupRunning)

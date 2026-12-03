@@ -134,9 +134,11 @@ func (r *Reconciler) deleteJob(ctx context.Context, backup *v1.DatabaseBackup) (
 }
 
 // stopJob deletes the dump Job of an ended backup while the Job still runs,
-// and reports whether no pod of the dump runs any more. A Job that finished
-// on its own stays, so that its logs stay. The pods of a Job that ended remain
-// in a final phase, and they read nothing.
+// and reports whether the Job can start no pod and no pod of the dump runs any
+// more. An unfinished Job of the backup counts until it is gone, because it
+// can still start a pod. A Job that finished on its own stays, so that its
+// logs stay. The pods of a Job that ended remain in a final phase, and they
+// read nothing.
 func (r *Reconciler) stopJob(ctx context.Context, backup *v1.DatabaseBackup) (bool, error) {
 	key := types.NamespacedName{Namespace: backup.Namespace, Name: components.JobName(backup)}
 
@@ -145,15 +147,19 @@ func (r *Reconciler) stopJob(ctx context.Context, backup *v1.DatabaseBackup) (bo
 	switch {
 	case err != nil && !apierrors.IsNotFound(err):
 		return false, fmt.Errorf("reading the dump Job: %w", err)
-	case err == nil && components.JobBelongsTo(&job, backup) && job.DeletionTimestamp.IsZero() && !finished(&job):
-		// The UID precondition makes the read and the delete one step.
-		if err := r.Delete(
-			ctx, &job,
-			client.PropagationPolicy(metav1.DeletePropagationBackground),
-			client.Preconditions{UID: &job.UID},
-		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-			return false, fmt.Errorf("deleting the dump Job: %w", err)
+	case err == nil && components.JobBelongsTo(&job, backup) && !finished(&job):
+		if job.DeletionTimestamp.IsZero() {
+			// The UID precondition makes the read and the delete one step.
+			if err := r.Delete(
+				ctx, &job,
+				client.PropagationPolicy(metav1.DeletePropagationBackground),
+				client.Preconditions{UID: &job.UID},
+			); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+				return false, fmt.Errorf("deleting the dump Job: %w", err)
+			}
 		}
+
+		return false, nil
 	}
 
 	pods, err := r.podsOf(ctx, backup)
