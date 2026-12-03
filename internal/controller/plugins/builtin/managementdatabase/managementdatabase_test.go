@@ -465,6 +465,29 @@ func TestManagementDatabasesSetTheClassAndTheSize(t *testing.T) {
 	assert.Equal(t, "30Gi", server.Spec.Storage.Size.String(), "an override wins over the value of the registration")
 }
 
+// A claim tunes one server: overrides.parameters merges over the parameters
+// of the registration one name at a time, unlike overrides.size.
+func TestManagementDatabasesMergeTheOverrideParametersOverTheRegistrationOnes(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+		`"parameters":{"work_mem":"8MB","max_connections":"200"},` +
+		`"overrides":{"parameters":{"work_mem":"32MB","log_min_duration_statement":"1s"}}}`)
+
+	server := previewServer(t, buildFor(t, request))
+
+	assert.Equal(t, map[string]string{
+		"work_mem":                   "32MB",
+		"max_connections":            "200",
+		"log_min_duration_statement": "1s",
+	}, server.Spec.Parameters)
+}
+
+func TestManagementDatabasesSetNoParametersWithoutOne(t *testing.T) {
+	server := previewServer(t, buildFor(t, planeRequest(`["identity"]`)))
+
+	assert.Nil(t, server.Spec.Parameters)
+}
+
 // A managed database can run without a storage size, so the request passes
 // none on.
 func TestManagementDatabasesSetNoStorageSizeWithoutOne(t *testing.T) {

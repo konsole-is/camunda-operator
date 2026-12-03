@@ -150,6 +150,7 @@ func managementValuesWithParameters(request *pluginsv1alpha1.PluginRequest) (mdb
 	v := managementValues(request)
 	v.Class, v.Version, v.Databases = p.Class, p.Version, p.Databases
 	v.Size, v.Instances, v.StorageSize = values.Size, values.Instances, values.StorageSize
+	v.Parameters = values.Parameters
 	return v, nil
 }
 
@@ -218,10 +219,13 @@ type sizeValues struct {
 	Size        *v1.DatabaseServerSize
 	Instances   *int32
 	StorageSize *resource.Quantity
+	Parameters  map[string]string
 }
 
-// merged returns v with each value of overrides that is set over it.
+// merged returns v with each value of overrides that is set over it. The
+// parameters of overrides go over those of v one by one.
 func (v sizeValues) merged(overrides sizeValues) sizeValues {
+	v.Parameters = adapter.MergePostgresParameters(v.Parameters, overrides.Parameters)
 	if overrides.Size != nil {
 		v.Size = overrides.Size
 	}
@@ -257,6 +261,7 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 		"size":        &p.Size,
 		"instances":   &p.Instances,
 		"storageSize": &p.StorageSize,
+		"parameters":  &p.Parameters,
 		"overrides":   &overrides,
 	}); err != nil {
 		return managementParameters{}, err
@@ -266,6 +271,7 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 		"size":        &p.Overrides.Size,
 		"instances":   &p.Overrides.Instances,
 		"storageSize": &p.Overrides.StorageSize,
+		"parameters":  &p.Overrides.Parameters,
 	}); err != nil {
 		return managementParameters{}, err
 	}

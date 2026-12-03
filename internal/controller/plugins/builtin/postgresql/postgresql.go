@@ -65,10 +65,13 @@ type postgresValues struct {
 	Instances     *int32
 	StorageSize   *resource.Quantity
 	RetentionDays *int32
+	Parameters    map[string]string
 }
 
-// merged returns v with each value of overrides that is set over it.
+// merged returns v with each value of overrides that is set over it. The
+// parameters of overrides go over those of v one by one.
 func (v postgresValues) merged(overrides postgresValues) postgresValues {
+	v.Parameters = adapter.MergePostgresParameters(v.Parameters, overrides.Parameters)
 	if overrides.Size != nil {
 		v.Size = overrides.Size
 	}
@@ -154,6 +157,7 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 		"instances":     &p.Instances,
 		"storageSize":   &p.StorageSize,
 		"retentionDays": &p.RetentionDays,
+		"parameters":    &p.Parameters,
 		"overrides":     &overrides,
 	}); err != nil {
 		return postgresParameters{}, err
@@ -164,6 +168,7 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 		"instances":     &p.Overrides.Instances,
 		"storageSize":   &p.Overrides.StorageSize,
 		"retentionDays": &p.Overrides.RetentionDays,
+		"parameters":    &p.Overrides.Parameters,
 	}); err != nil {
 		return postgresParameters{}, err
 	}
@@ -195,6 +200,7 @@ func postgresServer(
 			ReleaseRef: p.ReleaseRef,
 			Size:       values.Size,
 			Instances:  values.Instances,
+			Parameters: values.Parameters,
 			Identity: &v1.DatabaseServerIdentity{
 				ServiceAccountName: name + pluginstartup.SuffixDatabaseServerAccount,
 			},

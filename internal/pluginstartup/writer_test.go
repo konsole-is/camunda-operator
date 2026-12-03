@@ -173,7 +173,7 @@ var _ = Describe("Writer", Ordered, func() {
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
 			required: []string{"class", "releaseRef"},
 			properties: []string{
-				"class", "releaseRef", "size", "instances", "storageSize", "retentionDays", "overrides",
+				"class", "releaseRef", "size", "instances", "storageSize", "retentionDays", "parameters", "overrides",
 			},
 			claimEditable: []string{"class", "overrides"}, inputs: storageIn,
 			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
@@ -197,7 +197,7 @@ var _ = Describe("Writer", Ordered, func() {
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeDefault,
 			required: []string{"class"},
 			properties: []string{
-				"class", "version", "databases", "size", "instances", "storageSize", "overrides",
+				"class", "version", "databases", "size", "instances", "storageSize", "parameters", "overrides",
 			},
 			claimEditable: []string{"class", "overrides"},
 			inputs:        map[string]string{"storageClassName": "volume-encryption/storageClassName"},

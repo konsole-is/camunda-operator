@@ -146,6 +146,31 @@ func TestPostgresServerTakesOverridesOverTheTopLevelValues(t *testing.T) {
 	assert.Equal(t, &v1.DatabaseServerPITR{RetentionDays: 14}, server.Spec.PITR)
 }
 
+// A claim tunes one server: overrides.parameters merges over the parameters
+// of the registration one name at a time, unlike overrides.size.
+func TestPostgresServerMergesTheOverrideParametersOverTheRegistrationOnes(t *testing.T) {
+	params := parametersWith(`"parameters":{"work_mem":"8MB","max_connections":"200"},` +
+		`"overrides":{"parameters":{"work_mem":"32MB","log_min_duration_statement":"1s"}}`)
+
+	s, err := Handler{}.Build(postgresRequest(params, nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(t, map[string]string{
+		"work_mem":                   "32MB",
+		"max_connections":            "200",
+		"log_min_duration_statement": "1s",
+	}, server.Spec.Parameters)
+}
+
+func TestPostgresServerSetsNoParametersWithoutOne(t *testing.T) {
+	s, err := Handler{}.Build(postgresRequest(parametersWith(`"overrides":{}`), nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Nil(t, server.Spec.Parameters)
+}
+
 func TestPostgresServerSetsPITROnlyWithABucket(t *testing.T) {
 	tests := []struct {
 		name, params, bucket string

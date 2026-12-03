@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
@@ -103,6 +104,27 @@ var databaseServerSizeProperty = `{
       }
     }`
 
+// databaseServerPostgresParameters returns the parameters property of the
+// database server registrations, with the description given. It refuses the
+// names that the DatabaseServer schema refuses, with the same rule.
+func databaseServerPostgresParameters(description string) string {
+	return `{"type": "object", "maxProperties": 64, "additionalProperties": {"type": "string"}, ` +
+		`"title": "PostgreSQL parameters", "description": ` + strconv.Quote(description) + `, ` +
+		`"x-kubernetes-validations": [{"rule": ` + strconv.Quote(v1.DeniedPostgresParametersRule) +
+		`, "messageExpression": ` + strconv.Quote(v1.DeniedPostgresParametersMessage) + `}]}`
+}
+
+// The descriptions of the parameters properties of the database server
+// registrations.
+const (
+	postgresParametersDescription = "PostgreSQL parameters of the server, by name, for example work_mem. " +
+		"A parameter here wins over the default of the class with the same name. " +
+		"A change of some parameters restarts the instances."
+	overridePostgresParametersDescription = "PostgreSQL parameters of the claim, by name. " +
+		"Each one wins over the parameter of the same name above, and the other parameters stay. " +
+		"This map does not replace the parameters above as a whole."
+)
+
 // The parameter schemas of the management database registrations. They
 // list the components of planedatabases.All.
 var (
@@ -116,15 +138,17 @@ var (
     "instances": ` + databaseServerInstancesProperty + `,
     "storageSize": ` + databaseServerStorageSizeProperty + `,
     "retentionDays": ` + databaseServerRetentionProperty + `,
+    "parameters": ` + databaseServerPostgresParameters(postgresParametersDescription) + `,
     "overrides": {
       "type": "object",
       "title": "Overrides",
-      "description": "The values of the claim that replace the values of the registration.",
+      "description": "The values of the claim that replace the values of the registration. The parameters merge by name.",
       "properties": {
         "size": ` + databaseServerSizeProperty + `,
         "instances": ` + databaseServerInstancesProperty + `,
         "storageSize": ` + databaseServerStorageSizeProperty + `,
-        "retentionDays": ` + databaseServerRetentionProperty + `
+        "retentionDays": ` + databaseServerRetentionProperty + `,
+        "parameters": ` + databaseServerPostgresParameters(overridePostgresParametersDescription) + `
       }
     }
   }
@@ -145,14 +169,16 @@ var (
     "size": ` + databaseServerSizeProperty + `,
     "instances": ` + databaseServerInstancesProperty + `,
     "storageSize": ` + databaseServerStorageSizeProperty + `,
+    "parameters": ` + databaseServerPostgresParameters(postgresParametersDescription) + `,
     "overrides": {
       "type": "object",
       "title": "Overrides",
-      "description": "The values of the claim that replace the values of the registration.",
+      "description": "The values of the claim that replace the values of the registration. The parameters merge by name.",
       "properties": {
         "size": ` + databaseServerSizeProperty + `,
         "instances": ` + databaseServerInstancesProperty + `,
-        "storageSize": ` + databaseServerStorageSizeProperty + `
+        "storageSize": ` + databaseServerStorageSizeProperty + `,
+        "parameters": ` + databaseServerPostgresParameters(overridePostgresParametersDescription) + `
       }
     }
   }

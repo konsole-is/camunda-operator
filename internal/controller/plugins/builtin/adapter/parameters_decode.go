@@ -95,3 +95,21 @@ func InvalidParameter(field string, err error) *conditions.PreCheckFailure {
 		Message: field + " does not decode: " + err.Error(),
 	}
 }
+
+// MergePostgresParameters returns the PostgreSQL parameters that a server
+// gets: base, the parameters of the registration, with each parameter of
+// overrides over it, name by name. It returns nil when neither sets one, and
+// it changes neither map.
+func MergePostgresParameters(base, overrides map[string]string) map[string]string {
+	if len(base) == 0 && len(overrides) == 0 {
+		return nil
+	}
+
+	merged := maps.Clone(base)
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	maps.Copy(merged, overrides)
+
+	return merged
+}
