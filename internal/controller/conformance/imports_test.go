@@ -149,7 +149,8 @@ var clusterImports = []string{
 
 // A DatabaseBackup and a DatabaseRestore read contracts only, and the
 // logical backup and restore kinds build on them. Code of a cluster in the
-// database layer makes the layers depend on each other both ways.
+// database layer makes the layers depend on each other both ways. The test
+// reads the direct imports only, not the imports of the imported packages.
 func TestTheDatabaseLayerImportsNoClusterCode(t *testing.T) {
 	t.Parallel()
 
