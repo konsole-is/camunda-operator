@@ -52,40 +52,46 @@ type PostgresSettings interface {
 // comes from the CloudNativePG that runs. The dry run changes nothing.
 //
 // Only a refusal of a parameter changes the values. Any other answer leaves
-// them as they are, and the apply of the cluster component reports it.
+// them as they are, and the apply of the cluster component reports it. A
+// cluster that does not render fails that apply the same way.
 func (r *Reconciler) refuseProviderParameters(
 	ctx context.Context,
 	server *components.Server,
 	resolved *resolvedSpec,
-) error {
+) {
 	if len(resolved.values.Parameters) == 0 {
-		return nil
+		return
 	}
 
-	cluster, err := components.ClusterPreview(
-		server, resolved.values, resolved.requested, resolved.archive, resolved.archiveTaken,
-	)
-	if err != nil {
-		return fmt.Errorf("rendering the cluster for the check of its parameters: %w", err)
-	}
-	if err := ctrl.SetControllerReference(server.DatabaseServer, cluster, r.Scheme); err != nil {
-		return fmt.Errorf("setting the owner of the cluster for the check of its parameters: %w", err)
-	}
-	cluster.SetGroupVersionKind(cnpgv1.SchemeGroupVersion.WithKind("Cluster"))
-
-	//nolint:staticcheck // the repository applies through the deprecated client.Apply patch
-	err = r.componentClient.Patch(
-		ctx, cluster, client.Apply, client.ForceOwnership, client.DryRunAll,
-		client.FieldOwner(clusterFieldManager(server)),
-	)
+	err := r.dryRunCluster(ctx, server, *resolved)
 	refused := components.RefusedParameters(err)
 	if err != nil && len(refused) == 0 {
 		logf.FromContext(ctx).V(1).Info("Could not check the parameters of the cluster", "error", err.Error())
 	}
 
 	resolved.values.RefuseParameters(refused)
+}
 
-	return nil
+// dryRunCluster applies the cluster of the resolved values as a dry run, with
+// the owner and the field manager of the cluster component, and returns the
+// answer.
+func (r *Reconciler) dryRunCluster(ctx context.Context, server *components.Server, resolved resolvedSpec) error {
+	cluster, err := components.ClusterPreview(
+		server, resolved.values, resolved.requested, resolved.archive, resolved.archiveTaken,
+	)
+	if err != nil {
+		return fmt.Errorf("rendering the cluster: %w", err)
+	}
+	if err := ctrl.SetControllerReference(server.DatabaseServer, cluster, r.Scheme); err != nil {
+		return fmt.Errorf("setting the owner of the cluster: %w", err)
+	}
+	cluster.SetGroupVersionKind(cnpgv1.SchemeGroupVersion.WithKind("Cluster"))
+
+	//nolint:staticcheck // the repository applies through the deprecated client.Apply patch
+	return r.componentClient.Patch(
+		ctx, cluster, client.Apply, client.ForceOwnership, client.DryRunAll,
+		client.FieldOwner(clusterFieldManager(server)),
+	)
 }
 
 // clusterFieldManager returns the field manager of the apply of the cluster

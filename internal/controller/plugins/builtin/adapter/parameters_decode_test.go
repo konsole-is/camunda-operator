@@ -33,18 +33,24 @@ func TestMergePostgresParametersTakesEachOverrideOverTheBase(t *testing.T) {
 
 	merged := MergePostgresParameters(base, overrides)
 
-	assert.Equal(t, map[string]string{
-		"work_mem":                   "32MB",
-		"max_connections":            "200",
-		"log_min_duration_statement": "1s",
-	}, merged)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem":                   "32MB",
+			"max_connections":            "200",
+			"log_min_duration_statement": "1s",
+		}, merged,
+	)
 	assert.Equal(t, "8MB", base["work_mem"], "the base is not changed")
 }
 
 func TestMergePostgresParametersOfNothingIsNil(t *testing.T) {
 	assert.Nil(t, MergePostgresParameters(nil, nil))
 	assert.Nil(t, MergePostgresParameters(map[string]string{}, nil))
-	assert.Equal(t, map[string]string{"work_mem": "8MB"}, MergePostgresParameters(nil, map[string]string{"work_mem": "8MB"}))
+	assert.Equal(
+		t,
+		map[string]string{"work_mem": "8MB"},
+		MergePostgresParameters(nil, map[string]string{"work_mem": "8MB"}),
+	)
 }
 
 func TestDecodeFieldsDecodesEachFieldByItsExactName(t *testing.T) {

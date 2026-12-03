@@ -91,7 +91,8 @@ type Resolved struct {
 
 // upperCaseParameterCause is the cause of RefusedParameters for a name with
 // an upper-case letter.
-const upperCaseParameterCause = "the name has an upper-case letter, and the server takes parameter names in lower case only"
+const upperCaseParameterCause = "the name has an upper-case letter, " +
+	"and the server takes parameter names in lower case only"
 
 // Archive is the continuous archive a server asks for.
 type Archive struct {

@@ -43,12 +43,14 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 
 	t.Run("names a value that PostgreSQL did not apply", func(t *testing.T) {
 		var rejected map[string]string
-		require.Eventually(t, func() bool {
-			var err error
-			rejected, err = settings.Rejected(ctx, conn, names)
+		require.Eventually(
+			t, func() bool {
+				var err error
+				rejected, err = settings.Rejected(ctx, conn, names)
 
-			return err == nil && len(rejected) > 0
-		}, 30*time.Second, 200*time.Millisecond)
+				return err == nil && len(rejected) > 0
+			}, 30*time.Second, 200*time.Millisecond,
+		)
 
 		assert.Contains(t, rejected, "work_mem")
 		assert.Contains(t, rejected["work_mem"], `"lots"`)

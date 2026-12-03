@@ -215,12 +215,12 @@ func ClusterPreview(
 	archive *ArchiveStorage,
 	archiveTaken string,
 ) (*cnpgv1.Cluster, error) {
-	resource, err := clusterBuilder(server, values, requested, archive, archiveTaken).Build()
+	built, err := clusterBuilder(server, values, requested, archive, archiveTaken).Build()
 	if err != nil {
 		return nil, err
 	}
 
-	preview, err := resource.Preview()
+	preview, err := built.Preview()
 	if err != nil {
 		return nil, err
 	}

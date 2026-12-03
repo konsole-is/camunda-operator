@@ -475,11 +475,13 @@ func TestManagementDatabasesMergeTheOverrideParametersOverTheRegistrationOnes(t 
 
 	server := previewServer(t, buildFor(t, request))
 
-	assert.Equal(t, map[string]string{
-		"work_mem":                   "32MB",
-		"max_connections":            "200",
-		"log_min_duration_statement": "1s",
-	}, server.Spec.Parameters)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem":                   "32MB",
+			"max_connections":            "200",
+			"log_min_duration_statement": "1s",
+		}, server.Spec.Parameters,
+	)
 }
 
 func TestManagementDatabasesSetNoParametersWithoutOne(t *testing.T) {

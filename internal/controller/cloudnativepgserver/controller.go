@@ -330,9 +330,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// sends. Before the recovery below: the cluster that a rollback builds
 	// carries the same parameters, and CloudNativePG refuses the whole cluster
 	// for one refused parameter.
-	if err := r.refuseProviderParameters(ctx, server, &resolved); err != nil {
-		return ctrl.Result{}, err
-	}
+	r.refuseProviderParameters(ctx, server, &resolved)
 
 	// Before the hold below: a suspended server refuses a recovery request,
 	// and a request nobody answers holds whoever asked for good.

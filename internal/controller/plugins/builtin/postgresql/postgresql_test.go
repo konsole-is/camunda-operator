@@ -156,11 +156,13 @@ func TestPostgresServerMergesTheOverrideParametersOverTheRegistrationOnes(t *tes
 	require.NoError(t, err)
 
 	server, _ := renderedPostgres(t, s)
-	assert.Equal(t, map[string]string{
-		"work_mem":                   "32MB",
-		"max_connections":            "200",
-		"log_min_duration_statement": "1s",
-	}, server.Spec.Parameters)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem":                   "32MB",
+			"max_connections":            "200",
+			"log_min_duration_statement": "1s",
+		}, server.Spec.Parameters,
+	)
 }
 
 func TestPostgresServerSetsNoParametersWithoutOne(t *testing.T) {

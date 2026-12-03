@@ -303,11 +303,13 @@ func TestResolveMergesTheParametersOfTheServerOverTheSettingsOneByOne(t *testing
 
 	values, err := Resolve(server, settings, nil)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{
-		"work_mem":                   "16MB",
-		"max_connections":            "300",
-		"log_min_duration_statement": "1s",
-	}, values.Parameters)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem":                   "16MB",
+			"max_connections":            "300",
+			"log_min_duration_statement": "1s",
+		}, values.Parameters,
+	)
 	assert.Empty(t, values.RefusedParameters)
 }
 

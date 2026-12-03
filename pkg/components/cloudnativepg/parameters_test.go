@@ -88,10 +88,12 @@ func TestRefuseParametersMovesTheNamesOffTheCluster(t *testing.T) {
 	values.RefuseParameters(map[string]string{"log_destination": "CloudNativePG refused it"})
 
 	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
-	assert.Equal(t, map[string]string{
-		"PORT":            upperCaseParameterCause,
-		"log_destination": "CloudNativePG refused it",
-	}, values.RefusedParameters)
+	assert.Equal(
+		t, map[string]string{
+			"PORT":            upperCaseParameterCause,
+			"log_destination": "CloudNativePG refused it",
+		}, values.RefusedParameters,
+	)
 }
 
 func TestRefuseParametersOfNothingChangesNothing(t *testing.T) {
@@ -128,8 +130,10 @@ func TestParametersConditionNamesEachRefusedParameter(t *testing.T) {
 	assert.Contains(t, condition.Message, "PORT: "+upperCaseParameterCause)
 	assert.Contains(t, condition.Message, "log_destination: CloudNativePG refused it: fixed")
 	assert.Contains(t, condition.Message, "work_mem", "the message keeps what PostgreSQL rejected too")
-	assert.Less(t, strings.Index(condition.Message, "PORT"), strings.Index(condition.Message, "log_destination"),
-		"the names are sorted, so the message is the same on each pass")
+	assert.Less(
+		t, strings.Index(condition.Message, "PORT"), strings.Index(condition.Message, "log_destination"),
+		"the names are sorted, so the message is the same on each pass",
+	)
 }
 
 func TestParametersConditionReportsAValueThatPostgreSQLRejected(t *testing.T) {
