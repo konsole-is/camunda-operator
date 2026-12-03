@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +30,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -67,6 +69,10 @@ var (
 
 	// primaries is the write-ahead log of every server of the suite.
 	primaries *fakeWAL
+
+	// postgresSettings is what the PostgreSQL of every server of the suite
+	// made of its parameters.
+	postgresSettings *fakeSettings
 )
 
 // suiteArchiveWait is how long a recovery of the suite waits for its archive.
@@ -182,6 +188,10 @@ var suiteGracePeriods = grace.Periods{Workload: time.Hour, Datastore: 2 * time.H
 // spec shows what the server records while the archive is still in the place
 // it was: a rejected apply leaves the ObjectStore describing the bucket the
 // server came from.
+//
+// It also stands in for the webhook of CloudNativePG, which envtest does not
+// run: it refuses each apply of a cluster, the dry run too, that carries a
+// parameter that a spec named in its namespace.
 type objectStoreApplyBlocker struct {
 	client.Client
 
@@ -190,15 +200,117 @@ type objectStoreApplyBlocker struct {
 	// beforeApply runs before each ObjectStore apply that passes, when a spec
 	// set it.
 	beforeApply func(store *barmanobjectstore.ObjectStore)
+	// fixedParameters holds, by namespace, the parameters that the stand-in
+	// webhook refuses.
+	fixedParameters map[string][]string
+	// dryRunManagers records, by namespace, the field manager of each dry run
+	// of a cluster.
+	dryRunManagers map[string][]string
 }
 
-// Patch refuses the ObjectStore of a namespace the spec named.
+// refuseParameter makes the stand-in webhook refuse a cluster in namespace
+// that carries the parameter name.
+func (c *objectStoreApplyBlocker) refuseParameter(namespace, name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.fixedParameters[namespace] = append(c.fixedParameters[namespace], name)
+}
+
+// dryRunsIn returns the field managers of the dry runs of a cluster in
+// namespace.
+func (c *objectStoreApplyBlocker) dryRunsIn(namespace string) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return slices.Clone(c.dryRunManagers[namespace])
+}
+
+// refusedParameters returns the answer of the CloudNativePG webhook to an
+// apply of cluster with opts, or nil when it lets the apply through. Like
+// that webhook, it names each refused parameter in a cause.
+func (c *objectStoreApplyBlocker) refusedParameters(cluster *cnpgv1.Cluster, opts []client.PatchOption) error {
+	options := &client.PatchOptions{}
+	options.ApplyOptions(opts)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if len(options.DryRun) > 0 {
+		c.dryRunManagers[cluster.Namespace] = append(c.dryRunManagers[cluster.Namespace], options.FieldManager)
+	}
+
+	var errs field.ErrorList
+	parameters := field.NewPath("spec", "postgresql", "parameters")
+	for _, name := range c.fixedParameters[cluster.Namespace] {
+		if value, ok := cluster.Spec.PostgresConfiguration.Parameters[name]; ok {
+			errs = append(errs, field.Invalid(parameters.Child(name), value, "Can't set fixed configuration parameter"))
+		}
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+
+	return apierrors.NewInvalid(cnpgv1.SchemeGroupVersion.WithKind("Cluster").GroupKind(), cluster.Name, errs)
+}
+
+// fakeSettings stands in for PostgreSQL on what it made of the parameters of
+// its configuration files. It answers by the namespace of the host.
+type fakeSettings struct {
+	mu sync.Mutex
+	// rejected holds, by namespace, the parameters whose value the fake
+	// PostgreSQL did not apply, with the cause.
+	rejected map[string]map[string]string
+}
+
+// Rejected implements PostgresSettings.
+func (f *fakeSettings) Rejected(
+	_ context.Context,
+	conn pgbootstrap.Connection,
+	names []string,
+) (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	rejected := map[string]string{}
+	for _, name := range names {
+		if cause, ok := f.rejected[hostNamespace(conn.Host)][name]; ok {
+			rejected[name] = cause
+		}
+	}
+
+	return rejected, nil
+}
+
+// reject makes the fake PostgreSQL of namespace reject the value of the
+// parameter name, or take it again when cause is empty.
+func (f *fakeSettings) reject(namespace, name, cause string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.rejected[namespace] == nil {
+		f.rejected[namespace] = map[string]string{}
+	}
+	if cause == "" {
+		delete(f.rejected[namespace], name)
+		return
+	}
+	f.rejected[namespace][name] = cause
+}
+
+// Patch refuses the ObjectStore of a namespace the spec named, and the
+// cluster that carries a parameter that the spec named.
 func (c *objectStoreApplyBlocker) Patch(
 	ctx context.Context,
 	obj client.Object,
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
+	if cluster, ok := obj.(*cnpgv1.Cluster); ok {
+		if err := c.refusedParameters(cluster, opts); err != nil {
+			return err
+		}
+	}
 	if store, ok := obj.(*barmanobjectstore.ObjectStore); ok {
 		if c.refuses(obj.GetNamespace()) {
 			return apierrors.NewInternalError(errors.New("the spec refuses this ObjectStore apply"))
@@ -380,7 +492,13 @@ var _ = BeforeSuite(func() {
 		if err != nil {
 			return err
 		}
-		objectStoreApplies = &objectStoreApplyBlocker{Client: applies, refusing: map[string]bool{}}
+		objectStoreApplies = &objectStoreApplyBlocker{
+			Client:          applies,
+			refusing:        map[string]bool{},
+			fixedParameters: map[string][]string{},
+			dryRunManagers:  map[string][]string{},
+		}
+		postgresSettings = &fakeSettings{rejected: map[string]map[string]string{}}
 
 		reconciler = &Reconciler{
 			Client:          backupLists,
@@ -392,6 +510,7 @@ var _ = BeforeSuite(func() {
 			RetryInterval: 500 * time.Millisecond,
 			ArchiveWait:   suiteArchiveWait,
 			WAL:           primaries,
+			Settings:      postgresSettings,
 			GracePeriods:  suiteGracePeriods,
 		}
 		return reconciler.SetupWithManager(mgr)

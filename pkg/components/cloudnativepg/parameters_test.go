@@ -1,0 +1,143 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package cloudnativepg
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/validation/field"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+)
+
+// invalidCluster returns the error that the webhook of CloudNativePG gives
+// for a cluster with the given field errors.
+func invalidCluster(errs ...*field.Error) error {
+	return apierrors.NewInvalid(
+		schema.GroupKind{Group: "postgresql.cnpg.io", Kind: "Cluster"}, "orders-db", field.ErrorList(errs),
+	)
+}
+
+func TestRefusedParametersNamesEachParameterThatTheProviderRefused(t *testing.T) {
+	t.Parallel()
+
+	parameters := field.NewPath("spec", "postgresql", "parameters")
+	err := invalidCluster(
+		field.Invalid(parameters.Child("log_destination"), "stderr", "Can't set fixed configuration parameter"),
+		field.Invalid(parameters.Child("pg_stat_statements.max"), "x", "invalid value"),
+		field.Invalid(field.NewPath("spec", "instances"), 0, "must be at least 1"),
+	)
+
+	refused := RefusedParameters(err)
+
+	require.Len(t, refused, 2, "a cause outside the parameters is not a refused parameter")
+	assert.Contains(t, refused["log_destination"], "CloudNativePG refused it")
+	assert.Contains(t, refused["log_destination"], "Can't set fixed configuration parameter")
+	assert.Contains(t, refused["pg_stat_statements.max"], "invalid value")
+}
+
+func TestRefusedParametersReadsAKeyPath(t *testing.T) {
+	t.Parallel()
+
+	path := field.NewPath("spec", "postgresql", "parameters").Key("shared_buffers")
+	refused := RefusedParameters(invalidCluster(field.Invalid(path, "1", "needs a unit")))
+
+	assert.Contains(t, refused, "shared_buffers")
+}
+
+func TestRefusedParametersIsEmptyForAnyOtherError(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, RefusedParameters(nil))
+	assert.Empty(t, RefusedParameters(errors.New("connection refused")))
+	assert.Empty(t, RefusedParameters(apierrors.NewInternalError(errors.New("webhook down"))))
+	assert.Empty(t, RefusedParameters(
+		invalidCluster(field.Invalid(field.NewPath("spec", "instances"), 0, "must be at least 1")),
+	))
+}
+
+func TestRefuseParametersMovesTheNamesOffTheCluster(t *testing.T) {
+	t.Parallel()
+
+	values := Resolved{
+		Parameters:        map[string]string{"work_mem": "16MB", "log_destination": "stderr"},
+		RefusedParameters: map[string]string{"PORT": upperCaseParameterCause},
+	}
+
+	values.RefuseParameters(map[string]string{"log_destination": "CloudNativePG refused it"})
+
+	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
+	assert.Equal(t, map[string]string{
+		"PORT":            upperCaseParameterCause,
+		"log_destination": "CloudNativePG refused it",
+	}, values.RefusedParameters)
+}
+
+func TestRefuseParametersOfNothingChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	values := Resolved{Parameters: map[string]string{"work_mem": "16MB"}}
+
+	values.RefuseParameters(nil)
+
+	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
+	assert.Empty(t, values.RefusedParameters)
+}
+
+func TestParametersConditionIsHealthyWithNothingRefusedOrRejected(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersCondition(nil, nil)
+
+	assert.Equal(t, v1.ConditionParametersReady, condition.Type)
+	assert.Equal(t, metav1.ConditionTrue, condition.Status)
+	assert.Equal(t, v1.ReasonHealthy, condition.Reason)
+}
+
+func TestParametersConditionNamesEachRefusedParameter(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersCondition(
+		map[string]string{"log_destination": "CloudNativePG refused it: fixed", "PORT": upperCaseParameterCause},
+		map[string]string{"work_mem": `value "lots": setting could not be applied`},
+	)
+
+	assert.Equal(t, metav1.ConditionFalse, condition.Status)
+	assert.Equal(t, v1.ReasonParameterRefused, condition.Reason, "a refusal goes first")
+	assert.Contains(t, condition.Message, "PORT: "+upperCaseParameterCause)
+	assert.Contains(t, condition.Message, "log_destination: CloudNativePG refused it: fixed")
+	assert.Contains(t, condition.Message, "work_mem", "the message keeps what PostgreSQL rejected too")
+	assert.Less(t, strings.Index(condition.Message, "PORT"), strings.Index(condition.Message, "log_destination"),
+		"the names are sorted, so the message is the same on each pass")
+}
+
+func TestParametersConditionReportsAValueThatPostgreSQLRejected(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersCondition(nil, map[string]string{"work_mem": `value "lots": setting could not be applied`})
+
+	assert.Equal(t, metav1.ConditionFalse, condition.Status)
+	assert.Equal(t, v1.ReasonParameterNotApplied, condition.Reason)
+	assert.Contains(t, condition.Message, `work_mem: value "lots": setting could not be applied`)
+}

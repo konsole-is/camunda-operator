@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -185,6 +186,10 @@ type Reconciler struct {
 	// means the production implementation over pgx. The tests point it at a
 	// fake, because envtest runs no PostgreSQL.
 	WAL WriteAheadLog
+	// Settings reads what PostgreSQL made of the parameters of the cluster.
+	// Nil means the production implementation over pgx. The tests point it
+	// at a fake, because envtest runs no PostgreSQL.
+	Settings PostgresSettings
 	// GracePeriods are the grace periods of the cluster component, which uses
 	// the datastore period. The zero value keeps ClusterReady on its progress
 	// reason.
@@ -321,6 +326,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// than the server it replaces.
 	r.keepAppliedStorageSize(server, &resolved, volumes)
 
+	// After the clamp above, so the check sees the cluster that the apply
+	// sends. Before the recovery below: the cluster that a rollback builds
+	// carries the same parameters, and CloudNativePG refuses the whole cluster
+	// for one refused parameter.
+	if err := r.refuseProviderParameters(ctx, server, &resolved); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	// Before the hold below: a suspended server refuses a recovery request,
 	// and a request nobody answers holds whoever asked for good.
 	recovering, err := r.reconcileRecovery(ctx, server, resolved)
@@ -434,6 +447,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	stageArchiveOutage(server, resolved.archiveOutage)
 	stageTakenNames(server, resolved)
 
+	// After the cluster component reconciled: PostgreSQL is read only on a
+	// cluster that is up. ParametersReady takes no part in Ready.
+	notApplied, looked := r.rejectedParameters(ctx, server, resolved, built.cluster)
+	stageParameters(server, resolved.values, notApplied, looked)
+
 	conditions.Stage(server, conditions.Aggregate(server, built.ready...))
 
 	// A refusal and a hold are the reasons the reader acts on, so each wins
@@ -452,7 +470,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, reconcileErr
 	}
 
-	return ctrl.Result{RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, built.cluster)}, nil
+	parametersChanged := !maps.Equal(read.Status.Parameters, server.Status.Parameters)
+
+	return ctrl.Result{
+		RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, parametersChanged, built.cluster),
+	}, nil
 }
 
 // all returns the components in reconcile order.
@@ -560,6 +582,7 @@ func (r *Reconciler) requeueAfter(
 	resolved resolvedSpec,
 	derived derivedCluster,
 	recovering bool,
+	parametersChanged bool,
 	cluster *component.Component,
 ) time.Duration {
 	var waits []time.Duration
@@ -590,6 +613,13 @@ func (r *Reconciler) requeueAfter(
 	// it, so nothing carries that moment either. Uploads that run again before
 	// it comes rewrite the condition on the cluster, which this controller
 	// owns, so that arrives on a watch and needs no look of its own.
+	// Parameters that this pass changed ask for one look after a while.
+	// CloudNativePG writes them to the configuration files of PostgreSQL after
+	// the apply, and nothing that this controller watches reports that write.
+	if parametersChanged {
+		waits = append(waits, r.retryInterval())
+	}
+
 	if wait := pendingArchiveOutageWait(derived.outage, resolved.values, time.Now()); wait > 0 {
 		waits = append(waits, wait)
 	}

@@ -69,6 +69,9 @@ const (
 	// visible. The empty value asks for no write-ahead log volume.
 	RequestedStorageSizeAnnotation    = "camunda.io/requested-storage-size"
 	RequestedWALStorageSizeAnnotation = "camunda.io/requested-wal-storage-size"
+	// ClusterComponentName is the name of the component that ClusterComponent
+	// builds. ocf names the field manager of its apply after it.
+	ClusterComponentName = "cluster"
 )
 
 const (
@@ -173,7 +176,7 @@ func ClusterComponent(
 	}
 
 	comp, err := component.NewComponentBuilder().
-		WithName("cluster").
+		WithName(ClusterComponentName).
 		WithConditionType(v1.ConditionClusterReady).
 		// CloudNativePG does not start a cluster whose ServiceAccount is
 		// missing, so the account goes first.
