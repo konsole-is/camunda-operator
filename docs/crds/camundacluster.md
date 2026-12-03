@@ -112,7 +112,9 @@ Wait between two minor upgrades in a row. Each broker must take a snapshot on th
 
 ### A skipped minor is refused
 
-The operator refuses a version more than one minor above the version that the brokers run. The operator supports 8.9 and 8.10 only. So a version two minors above the brokers is on an unsupported minor, and the cluster reports `UnsupportedVersion` instead. The cluster reports `Ready: False` with reason `VersionSkipRefused` and records a Warning event with the same name. It applies no change of the spec, and the brokers keep the version they have.
+The operator refuses a version more than one minor above the version that the brokers run. The cluster reports `Ready: False` with reason `VersionSkipRefused` and records a Warning event with the same name. It applies no change of the spec, and the brokers keep the version they have.
+
+The operator checks the supported minors first. A version on another minor or major reports `UnsupportedVersion`, see [Version](#version). So this refusal occurs only when the brokers run a minor below the supported minors, for example on the retained volumes of an older cluster.
 
 ```yaml
 status:
@@ -121,17 +123,17 @@ status:
     - type: Ready
       status: "False"
       reason: VersionSkipRefused
-      message: 'the effective version 8.11.0 skips a minor: the brokers run 8.9.9.
+      message: 'the effective version 8.10.13 skips a minor: the brokers run 8.8.9.
         Camunda upgrades one minor at a time, and a broker that starts after a skipped
         minor marks itself unhealthy and applies no migration. Set the version to
-        the latest patch of 8.10 first, and move to 8.11.0 once every broker runs it'
+        the latest patch of 8.9 first, and move to 8.10.13 once every broker runs it'
       observedGeneration: 5
       lastTransitionTime: "2026-10-11T09:14:00Z"
 ```
 
 To recover, set the version to the latest patch of the next minor. When `Ready` is `True` again, every broker runs it. Then wait for a snapshot, as [Upgrade](#upgrade) says, and set the version that you want. No annotation lets a skipped minor through. `camunda.io/allow-version-downgrade` applies to a lower version only.
 
-The rule reads the effective version and the running version, as the downgrade rule below does. A raised `spec.version`, a removed `spec.version` over a newer release, and a raised release all meet it. A cluster that you create again on retained volumes obeys the rule too. A change of major is not a skipped minor, and the operator does not refuse it. Camunda does not support a change of major, see [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/).
+The rule reads the effective version and the running version, as the downgrade rule below does. A raised `spec.version`, a removed `spec.version` over a newer release, and a raised release all meet it. A cluster that you create again on retained volumes obeys the rule too. A change of major is not a skipped minor, but the new major is not a supported minor, so the cluster reports `UnsupportedVersion`. Camunda does not support a change of major, see [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/).
 
 A suspended cluster reports the refusal when it resumes. It then stays at zero until you set a version that the brokers can move to.
 
