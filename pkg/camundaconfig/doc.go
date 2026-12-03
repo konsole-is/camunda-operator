@@ -21,7 +21,9 @@ limitations under the License.
 // configuration class or file of the camunda/camunda repository that declares
 // it. keys_source_test.go proves the keys of each minor against the newest
 // tag of that minor in a local clone of that repository (set
-// CAMUNDA_SOURCE_DIR to run it). The renderer in pkg/components/camundacluster
+// CAMUNDA_SOURCE_DIR to run it). From 8.10, it reads the evidence of the
+// camunda.security keys in the Camunda security library that the tag pins,
+// and skips that evidence when CAMUNDA_SECURITY_LIBRARY_DIR is not set. The renderer in pkg/components/camundacluster
 // emits only keys from this package. Spring ignores an environment variable
 // that it does not recognize, so a wrong key fails silently at runtime. This
 // package is the place where a key is checked once, against its source.

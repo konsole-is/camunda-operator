@@ -43,6 +43,18 @@ var sourceTags = map[camundaversion.Minor]string{
 	camundaversion.Minor810: "8.10.13",
 }
 
+// securityLibraryDirEnv names a local clone of camunda/camunda-security-library.
+// From 8.10, camunda/camunda binds the camunda.security keys through the
+// classes of that library, so the scan reads their evidence there. Without
+// it, the scan skips that evidence and says so.
+const securityLibraryDirEnv = "CAMUNDA_SECURITY_LIBRARY_DIR"
+
+// securityLibraryTags are the tags of the security library that the tags of
+// sourceTags pin in parent/pom.xml, for each minor that reads the library.
+var securityLibraryTags = map[camundaversion.Minor]string{
+	camundaversion.Minor810: "1.3.0",
+}
+
 // defaultsYAML is the generated configuration reference of the unified
 // binary. Every property that the binary binds under camunda.* and zeebe.*
 // with a generated default appears in it with its environment variable name.
@@ -151,12 +163,13 @@ const (
 		"client/spring/properties/CamundaClientAuthProperties.java"
 )
 
-// sourceRef is one piece of evidence that a key excused in notInDefaultsYAML
-// still exists in the camunda/camunda source: the file it lives in, relative
-// to the root of the clone, and a pattern that file must match.
+// sourceRef is a file, relative to the root of its clone, and a pattern that
+// file must match. The file is in camunda/camunda, or in the security library
+// when library is true.
 type sourceRef struct {
 	file    string
 	pattern string
+	library bool
 }
 
 // fieldRef is a sourceRef for a Java field: it requires name inside one
@@ -164,7 +177,26 @@ type sourceRef struct {
 // semicolon), so a getter or setter of the same name does not satisfy it,
 // and a rename or removal of the field breaks the match.
 func fieldRef(file, name string) sourceRef {
-	return sourceRef{file, `private[^;]*\b` + regexp.QuoteMeta(name) + `\b[^;]*;`}
+	return sourceRef{file: file, pattern: `private[^;]*\b` + regexp.QuoteMeta(name) + `\b[^;]*;`}
+}
+
+// libraryFieldRef is fieldRef for a file of the security library.
+func libraryFieldRef(file, name string) sourceRef {
+	ref := fieldRef(file, name)
+	ref.library = true
+
+	return ref
+}
+
+// libraryRecordRef is a sourceRef for a component called name of the Java
+// record called record in a file of the security library. A rename or
+// removal of the component breaks the match.
+func libraryRecordRef(file, record, name string) sourceRef {
+	return sourceRef{
+		file:    file,
+		pattern: `record ` + regexp.QuoteMeta(record) + `\([^)]*\b` + regexp.QuoteMeta(name) + `\b[^)]*\)`,
+		library: true,
+	}
 }
 
 // sourceEvidence gives one sourceRef per key in notInDefaultsYAML. The test
@@ -176,17 +208,17 @@ func fieldRef(file, name string) sourceRef {
 // not Java identifiers, and the list-item keys (the "[N]" forms) describe
 // the same property as their non-indexed counterpart.
 var sourceEvidence = map[Key]sourceRef{
-	KeyServerPort:           {applicationPropsFile, `server\.port=8080`},
-	KeyManagementServerPort: {applicationPropsFile, `management\.server\.port=9600`},
-	KeyBrokerGatewayEnable:  {modesProcessorFile, `zeebe\.broker\.gateway\.enable`},
+	KeyServerPort:           {file: applicationPropsFile, pattern: `server\.port=8080`},
+	KeyManagementServerPort: {file: applicationPropsFile, pattern: `management\.server\.port=9600`},
+	KeyBrokerGatewayEnable:  {file: modesProcessorFile, pattern: `zeebe\.broker\.gateway\.enable`},
 
 	// The exporter id "elasticsearch" is a map key, so the evidence is the
 	// Exporter class that every map entry binds to, and the exporter's own
 	// configuration class for the args. The two args fields that are public
 	// take a literal pattern; fieldRef only matches a private declaration.
 	KeyExporterElasticsearchClassName:     fieldRef(exporterFile, "className"),
-	KeyExporterElasticsearchURL:           {esExporterConfigFile, `public String url`},
-	KeyExporterElasticsearchIndexPrefix:   {esExporterConfigFile, `public String prefix`},
+	KeyExporterElasticsearchURL:           {file: esExporterConfigFile, pattern: `public String url`},
+	KeyExporterElasticsearchIndexPrefix:   {file: esExporterConfigFile, pattern: `public String prefix`},
 	KeyExporterElasticsearchUsername:      fieldRef(esExporterConfigFile, "username"),
 	KeyExporterElasticsearchPassword:      fieldRef(esExporterConfigFile, "password"),
 	KeyExporterElasticsearchIndexReplicas: fieldRef(esExporterConfigFile, "numberOfReplicas"),
@@ -196,7 +228,7 @@ var sourceEvidence = map[Key]sourceRef{
 	KeyElasticsearchSecurityVerifyHostname:  fieldRef(esSecurityFile, "verifyHostname"),
 	KeyElasticsearchSecuritySelfSigned:      fieldRef(esSecurityFile, "selfSigned"),
 
-	KeyRDBMSDatabaseVendorID: {myBatisConfigFile, `database-vendor-id`},
+	KeyRDBMSDatabaseVendorID: {file: myBatisConfigFile, pattern: `database-vendor-id`},
 
 	KeyBackupRepositoryName:                  fieldRef(secondaryBackupFile, "repositoryName"),
 	KeyPrimaryBackupRetentionCleanupSchedule: fieldRef(retentionConfigFile, "cleanupSchedule"),
@@ -220,22 +252,22 @@ var sourceEvidence = map[Key]sourceRef{
 	KeyInitializationUserName:     fieldRef(configuredUserFile, "name"),
 	KeyInitializationUserEmail:    fieldRef(configuredUserFile, "email"),
 
-	KeyDefaultRolesAdminUsers:    {platformEntitiesFile, `case "users"`},
-	KeyDefaultRolesAdminUserItem: {platformEntitiesFile, `case "users"`},
+	KeyDefaultRolesAdminUsers:    {file: platformEntitiesFile, pattern: `case "users"`},
+	KeyDefaultRolesAdminUserItem: {file: platformEntitiesFile, pattern: `case "users"`},
 
-	KeyLicenseKey: {managementServicesFile, `@ConfigurationProperties\("camunda\.license"\)`},
+	KeyLicenseKey: {file: managementServicesFile, pattern: `@ConfigurationProperties\("camunda\.license"\)`},
 
 	KeyInitializationMappingRules:          fieldRef(initConfigFile, "mappingRules"),
 	KeyInitializationMappingRuleID:         fieldRef(mappingRuleFile, "mappingRuleId"),
 	KeyInitializationMappingRuleClaimName:  fieldRef(mappingRuleFile, "claimName"),
 	KeyInitializationMappingRuleClaimValue: fieldRef(mappingRuleFile, "claimValue"),
 
-	KeyDefaultRolesAdminClients:         {platformEntitiesFile, `case "clients"`},
-	KeyDefaultRolesAdminClientItem:      {platformEntitiesFile, `case "clients"`},
-	KeyDefaultRolesAdminMappingRules:    {platformEntitiesFile, `"mappingrules"`},
-	KeyDefaultRolesAdminMappingRuleItem: {platformEntitiesFile, `"mappingrules"`},
-	KeyDefaultRolesConnectorsClients:    {platformEntitiesFile, `case "clients"`},
-	KeyDefaultRolesConnectorsClientItem: {platformEntitiesFile, `case "clients"`},
+	KeyDefaultRolesAdminClients:         {file: platformEntitiesFile, pattern: `case "clients"`},
+	KeyDefaultRolesAdminClientItem:      {file: platformEntitiesFile, pattern: `case "clients"`},
+	KeyDefaultRolesAdminMappingRules:    {file: platformEntitiesFile, pattern: `"mappingrules"`},
+	KeyDefaultRolesAdminMappingRuleItem: {file: platformEntitiesFile, pattern: `"mappingrules"`},
+	KeyDefaultRolesConnectorsClients:    {file: platformEntitiesFile, pattern: `case "clients"`},
+	KeyDefaultRolesConnectorsClientItem: {file: platformEntitiesFile, pattern: `case "clients"`},
 
 	KeyClientMode:        fieldRef(clientPropsFile, "mode"),
 	KeyClientGRPCAddress: fieldRef(clientPropsFile, "grpcAddress"),
@@ -250,16 +282,84 @@ var sourceEvidence = map[Key]sourceRef{
 	KeyClientAuthAudience:     fieldRef(clientAuthPropsFile, "audience"),
 }
 
+// The files of the security library that sourceEvidenceByMinor points at,
+// relative to the root of its clone.
+const (
+	libraryPropertiesFile = "spring-boot-starter/src/main/java/io/camunda/security/spring/" +
+		"CamundaSecurityLibraryProperties.java"
+	libraryAuthConfigFile = "api/src/main/java/io/camunda/security/api/model/config/AuthenticationConfiguration.java"
+	libraryOidcConfigFile = "api/src/main/java/io/camunda/security/api/model/config/oidc/OidcConfiguration.java"
+	libraryInitConfigFile = "api/src/main/java/io/camunda/security/api/model/config/initialization/" +
+		"InitializationConfiguration.java"
+	libraryUserFile = "api/src/main/java/io/camunda/security/api/model/config/initialization/" +
+		"ConfiguredUser.java"
+	libraryMappingRuleFile = "api/src/main/java/io/camunda/security/api/model/config/initialization/" +
+		"ConfiguredMappingRule.java"
+)
+
+// sourceEvidenceByMinor replaces entries of sourceEvidence for one minor,
+// where the evidence of a key moved. From 8.10, the classes that bind the
+// camunda.security keys are in the security library.
+var sourceEvidenceByMinor = map[camundaversion.Minor]map[Key]sourceRef{
+	camundaversion.Minor810: {
+		KeyAuthenticationMethod: libraryFieldRef(libraryAuthConfigFile, "method"),
+
+		KeyOIDCIssuerURI:        libraryFieldRef(libraryOidcConfigFile, "issuerUri"),
+		KeyOIDCClientID:         libraryFieldRef(libraryOidcConfigFile, "clientId"),
+		KeyOIDCClientSecret:     libraryFieldRef(libraryOidcConfigFile, "clientSecret"),
+		KeyOIDCRedirectURI:      libraryFieldRef(libraryOidcConfigFile, "redirectUri"),
+		KeyOIDCJWKSetURI:        libraryFieldRef(libraryOidcConfigFile, "jwkSetUri"),
+		KeyOIDCAuthorizationURI: libraryFieldRef(libraryOidcConfigFile, "authorizationUri"),
+		KeyOIDCTokenURI:         libraryFieldRef(libraryOidcConfigFile, "tokenUri"),
+		KeyOIDCAudiences:        libraryFieldRef(libraryOidcConfigFile, "audiences"),
+		KeyOIDCUsernameClaim:    libraryFieldRef(libraryOidcConfigFile, "usernameClaim"),
+		KeyOIDCClientIDClaim:    libraryFieldRef(libraryOidcConfigFile, "clientIdClaim"),
+
+		KeyInitializationUsers:        libraryFieldRef(libraryInitConfigFile, "users"),
+		KeyInitializationUserUsername: libraryRecordRef(libraryUserFile, "ConfiguredUser", "username"),
+		KeyInitializationUserPassword: libraryRecordRef(libraryUserFile, "ConfiguredUser", "password"),
+		KeyInitializationUserName:     libraryRecordRef(libraryUserFile, "ConfiguredUser", "name"),
+		KeyInitializationUserEmail:    libraryRecordRef(libraryUserFile, "ConfiguredUser", "email"),
+
+		KeyInitializationMappingRules: libraryFieldRef(libraryInitConfigFile, "mappingRules"),
+		KeyInitializationMappingRuleID: libraryRecordRef(
+			libraryMappingRuleFile, "ConfiguredMappingRule", "mappingRuleId",
+		),
+		KeyInitializationMappingRuleClaimName: libraryRecordRef(
+			libraryMappingRuleFile, "ConfiguredMappingRule", "claimName",
+		),
+		KeyInitializationMappingRuleClaimValue: libraryRecordRef(
+			libraryMappingRuleFile, "ConfiguredMappingRule", "claimValue",
+		),
+	},
+}
+
+// libraryBinding is the evidence that camunda/camunda binds the camunda.security
+// keys through the security library at the version that the scan reads: the
+// tag pins that version, the unified configuration extends the properties of
+// the library, and the library binds them under camunda.security.
+var libraryBinding = []sourceRef{
+	{
+		file:    "configuration/src/main/java/io/camunda/configuration/Security.java",
+		pattern: `class Security extends CamundaSecurityLibraryProperties`,
+	},
+	{file: libraryPropertiesFile, pattern: `@ConfigurationProperties\(prefix = "camunda\.security"\)`, library: true},
+}
+
 // envComment matches the environment variable name that the generator writes
 // next to every property of defaults.yaml.
 var envComment = regexp.MustCompile(`Env: ([A-Z0-9_]+)`)
 
 // Every key that is declared for a minor exists in the Camunda source of the
 // newest tag of that minor. A key listed in defaults.yaml is verified by that
-// listing; a key excused in notInDefaultsYAML is verified against its
-// sourceEvidence entry instead, so the excuse table cannot silently outlive
-// the property it excuses. Run with CAMUNDA_SOURCE_DIR pointing at a clone of
-// camunda/camunda that holds the tags of sourceTags.
+// listing; a key excused in notInDefaultsYAML is verified against its entry
+// of sourceEvidenceByMinor or sourceEvidence instead, so the excuse table
+// cannot silently outlive the property it excuses. The scan skips the
+// evidence in the security library without CAMUNDA_SECURITY_LIBRARY_DIR.
+// Run with CAMUNDA_SOURCE_DIR pointing at a clone of camunda/camunda that
+// holds the tags of sourceTags, and with CAMUNDA_SECURITY_LIBRARY_DIR
+// pointing at a clone of camunda/camunda-security-library that holds the
+// tags of securityLibraryTags.
 func TestDeclaredKeysExistInCamundaSource(t *testing.T) {
 	t.Parallel()
 
@@ -269,14 +369,25 @@ func TestDeclaredKeysExistInCamundaSource(t *testing.T) {
 	}
 
 	unlisted := map[Key]bool{}
+	passed := true
 	for _, m := range camundaversion.Minors() {
-		t.Run(string(m), func(t *testing.T) {
+		passed = t.Run(string(m), func(t *testing.T) {
 			ref := sourceTag(t, m)
-			read := func(path string) (string, error) { return showAt(dir, ref, path) }
-			for _, k := range checkKeysAt(t, read, DeclaredFor(m)) {
+			src := sources{repo: func(path string) (string, error) { return showAt(dir, ref, path) }}
+			if tag, ok := securityLibraryTags[m]; ok {
+				src.library = libraryAt(t, src.repo, tag)
+			}
+
+			for _, k := range checkKeysAt(t, src, m) {
 				unlisted[k] = true
 			}
-		})
+		}) && passed
+	}
+
+	// A minor that failed can stop before it lists its keys, and its keys
+	// would then all look listed.
+	if !passed {
+		return
 	}
 
 	for k := range notInDefaultsYAML {
@@ -305,12 +416,54 @@ func showAt(dir, ref, path string) (string, error) {
 	return string(out), err
 }
 
-// checkKeysAt checks that every one of keys exists in the source that read
-// returns, and returns the keys that defaults.yaml does not list.
-func checkKeysAt(t *testing.T, read func(path string) (string, error), keys []Key) []Key {
+// sources reads a file of camunda/camunda, and a file of the security
+// library. library is nil when the scan reads no library for the minor.
+type sources struct {
+	repo    func(path string) (string, error)
+	library func(path string) (string, error)
+}
+
+// libraryAt returns the reader of the security library at the tag called tag,
+// after it checks that the camunda/camunda tag that the reader called repo
+// reads pins that version and binds through the library. It returns nil, and logs that it skips the
+// evidence of the library, when securityLibraryDirEnv is not set.
+func libraryAt(t *testing.T, repo func(path string) (string, error), tag string) func(path string) (string, error) {
 	t.Helper()
 
-	content, err := read(defaultsYAML)
+	pom, err := repo("parent/pom.xml")
+	require.NoError(t, err)
+	assert.Contains(
+		t, pom, "<version.camunda-security-library>"+tag+"</version.camunda-security-library>",
+		"the tag pins another version of the security library; update securityLibraryTags",
+	)
+
+	dir := os.Getenv(securityLibraryDirEnv)
+	if dir == "" {
+		t.Logf("%s is not set, so the scan skips the evidence in the security library %s", securityLibraryDirEnv, tag)
+		return nil
+	}
+
+	library := func(path string) (string, error) { return showAt(dir, tag, path) }
+	for _, ref := range libraryBinding {
+		read := repo
+		if ref.library {
+			read = library
+		}
+		body, err := read(ref.file)
+		if assert.NoError(t, err, "reading %s", ref.file) {
+			assert.Regexp(t, ref.pattern, body, "%q not found in %s", ref.pattern, ref.file)
+		}
+	}
+
+	return library
+}
+
+// checkKeysAt checks that every key that is declared for the minor m exists
+// in src, and returns the keys that defaults.yaml does not list.
+func checkKeysAt(t *testing.T, src sources, m camundaversion.Minor) []Key {
+	t.Helper()
+
+	content, err := src.repo(defaultsYAML)
 	require.NoError(t, err)
 
 	listed := map[string]bool{}
@@ -320,8 +473,8 @@ func checkKeysAt(t *testing.T, read func(path string) (string, error), keys []Ke
 	require.NotEmpty(t, listed, "%s lists no Env: names", defaultsYAML)
 
 	var unlisted []Key
-	fileContent := map[string]string{}
-	for _, k := range keys {
+	fileContent := map[sourceRef]string{}
+	for _, k := range DeclaredFor(m) {
 		if listed[k.Env()] {
 			continue
 		}
@@ -332,19 +485,31 @@ func checkKeysAt(t *testing.T, read func(path string) (string, error), keys []Ke
 		assert.True(t, excused, "%s (%s) is not listed in %s and has no reason", k, k.Env(), defaultsYAML)
 		assert.NotEmpty(t, reason, "%s has an empty reason", k)
 
-		ref, hasEvidence := sourceEvidence[k]
+		ref, hasEvidence := sourceEvidenceByMinor[m][k]
+		if !hasEvidence {
+			ref, hasEvidence = sourceEvidence[k]
+		}
 		if !assert.True(t, hasEvidence, "%s has no sourceEvidence entry", k) {
 			continue
 		}
 
-		body, cached := fileContent[ref.file]
+		read := src.repo
+		if ref.library {
+			if src.library == nil {
+				continue
+			}
+			read = src.library
+		}
+
+		file := sourceRef{file: ref.file, library: ref.library}
+		body, cached := fileContent[file]
 		if !cached {
 			raw, err := read(ref.file)
 			if !assert.NoError(t, err, "%s: reading %s", k, ref.file) {
 				continue
 			}
 			body = raw
-			fileContent[ref.file] = body
+			fileContent[file] = body
 		}
 
 		assert.Regexp(t, ref.pattern, body, "%s: %q not found in %s", k, ref.pattern, ref.file)
