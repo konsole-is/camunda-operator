@@ -187,6 +187,25 @@ func (r *Reconciler) foreignJob(restore *v1.DatabaseRestore, job *batchv1.Job) h
 	return settle
 }
 
+// holdRunning stages a failure of a started restore. Within the grace, it
+// holds the restore. Past the grace, the restore fails. The grace counts from
+// when the dependency first stopped resolving, which status records.
+func (r *Reconciler) holdRunning(restore *v1.DatabaseRestore, failure *conditions.PreCheckFailure) hold {
+	now := metav1.Now()
+	if restore.Status.FirstFailedAt == nil {
+		restore.Status.FirstFailedAt = &now
+	}
+	if now.Sub(restore.Status.FirstFailedAt.Time) > r.opts.MidRunGrace {
+		r.fail(restore, fmt.Sprintf("a dependency stopped resolving and did not recover: %s", failure.Message))
+
+		return settle
+	}
+
+	conditions.Stage(restore, conditions.Failed(restore, failure))
+
+	return hold{after: r.opts.PollInterval}
+}
+
 // createJob creates the pg_restore Job as an identity claim: create-only,
 // never a server-side apply. A forced apply after a NotFound is not atomic.
 // It overwrites the UID label and the owner reference of a same-named Job
@@ -280,23 +299,4 @@ func (r *Reconciler) trackJob(ctx context.Context, restore *v1.DatabaseRestore) 
 	// The poll also checks the pods again, because a Job does not report
 	// their waiting states.
 	return hold{after: r.opts.PollInterval}, nil
-}
-
-// holdRunning stages a failure of a started restore. Within the grace, it
-// holds the restore. Past the grace, the restore fails. The grace counts from
-// when the dependency first stopped resolving, which status records.
-func (r *Reconciler) holdRunning(restore *v1.DatabaseRestore, failure *conditions.PreCheckFailure) hold {
-	now := metav1.Now()
-	if restore.Status.FirstFailedAt == nil {
-		restore.Status.FirstFailedAt = &now
-	}
-	if now.Sub(restore.Status.FirstFailedAt.Time) > r.opts.MidRunGrace {
-		r.fail(restore, fmt.Sprintf("a dependency stopped resolving and did not recover: %s", failure.Message))
-
-		return settle
-	}
-
-	conditions.Stage(restore, conditions.Failed(restore, failure))
-
-	return hold{after: r.opts.PollInterval}
 }

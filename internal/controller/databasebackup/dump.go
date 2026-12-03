@@ -102,6 +102,99 @@ func (r *Reconciler) recordedJob(ctx context.Context, key types.NamespacedName) 
 	}
 }
 
+// adopt tracks a Job found under the Job name of the backup, after it proves
+// that the Job belongs to this backup. A Job that carries another UID is a
+// leftover of a same-named backup, or a foreign Job. Its completion would let
+// this backup complete without a dump of its own, so the backup fails at once.
+func (r *Reconciler) adopt(ctx context.Context, backup *v1.DatabaseBackup, job *batchv1.Job) (hold, error) {
+	if !components.JobBelongsTo(job, backup) {
+		r.fail(backup, fmt.Sprintf(
+			"Job %s/%s exists but belongs to another backup (label %s=%q). This backup does not "+
+				"track it and does not create a second Job under the same name",
+			job.Namespace, job.Name, components.BackupUIDLabel, job.Labels[components.BackupUIDLabel],
+		))
+
+		return settle, nil
+	}
+	backup.Status.JobName = job.Name
+
+	return r.trackJob(ctx, backup, job)
+}
+
+// trackJob maps the observed Job onto the backup through the status handler
+// of the ocf job primitive. For a Job that is neither done nor failing, it
+// checks for a pod that cannot start. Such a pod uses no retry and never
+// fails the Job, so the mid-run grace bounds it.
+func (r *Reconciler) trackJob(ctx context.Context, backup *v1.DatabaseBackup, job *batchv1.Job) (hold, error) {
+	status, err := ocfjob.DefaultConvergingStatusHandler(concepts.ConvergingOperationNone, job)
+	if err != nil {
+		return settle, err
+	}
+
+	switch status.Status {
+	case concepts.CompletionStatusCompleted:
+		r.recovered(backup)
+		r.complete(backup)
+
+		return shortly, nil
+	case concepts.CompletionStatusFailing:
+		r.fail(backup, fmt.Sprintf("the dump Job failed: %s", status.Reason))
+
+		return settle, nil
+	}
+
+	// The pods are selected by the backup UID that the pod template carries,
+	// so a leftover pod of another backup of the same name never holds this
+	// one. The read goes through the cache, which the pod watch keeps
+	// current. See podstate.Stuck.
+	stuck, err := podstate.Stuck(ctx, r.Client, backup.Namespace, dumpPods(backup), whatDump)
+	if err != nil {
+		return settle, err
+	}
+	if stuck != nil {
+		return r.holdRunning(backup, stuck), nil
+	}
+	r.recovered(backup)
+	conditions.Stage(backup, progressing(backup, status.Reason))
+
+	// The poll also checks the pods again, because the Job does not report
+	// their waiting states.
+	return hold{after: r.opts.RetryInterval}, nil
+}
+
+// dumpPods selects the pods of the dump Job of backup.
+func dumpPods(backup *v1.DatabaseBackup) map[string]string {
+	return map[string]string{
+		components.BackupUIDLabel: string(backup.UID),
+		labels.ComponentKey:       components.ComponentName,
+	}
+}
+
+// holdRunning stages a failure of a running backup. Within the grace, it
+// holds the backup. Past the grace, the backup fails. The grace counts from
+// when the dependency first stopped resolving, which status records.
+func (r *Reconciler) holdRunning(backup *v1.DatabaseBackup, failure *conditions.PreCheckFailure) hold {
+	now := metav1.Now()
+	if backup.Status.FirstFailedAt == nil {
+		backup.Status.FirstFailedAt = &now
+	}
+	if now.Sub(backup.Status.FirstFailedAt.Time) > r.opts.MidRunGrace {
+		r.fail(backup, fmt.Sprintf("a dependency stopped resolving and did not recover: %s", failure.Message))
+
+		return settle
+	}
+
+	conditions.Stage(backup, conditions.Failed(backup, failure))
+
+	return hold{after: r.opts.RetryInterval}
+}
+
+// recovered clears the clock of the mid-run grace, so the next failure gets
+// the full grace again.
+func (r *Reconciler) recovered(backup *v1.DatabaseBackup) {
+	backup.Status.FirstFailedAt = nil
+}
+
 // createJob resolves the references again and creates the Job. The Job dumps
 // the database that status recorded into the key that status recorded, so a
 // database or a bucket that moved since the start holds the backup.
@@ -205,99 +298,6 @@ func (r *Reconciler) claimJob(ctx context.Context, backup *v1.DatabaseBackup, jo
 	conditions.Stage(backup, progressing(backup, "the dump Job runs"))
 
 	return hold{after: r.opts.RetryInterval}, nil
-}
-
-// adopt tracks a Job found under the Job name of the backup, after it proves
-// that the Job belongs to this backup. A Job that carries another UID is a
-// leftover of a same-named backup, or a foreign Job. Its completion would let
-// this backup complete without a dump of its own, so the backup fails at once.
-func (r *Reconciler) adopt(ctx context.Context, backup *v1.DatabaseBackup, job *batchv1.Job) (hold, error) {
-	if !components.JobBelongsTo(job, backup) {
-		r.fail(backup, fmt.Sprintf(
-			"Job %s/%s exists but belongs to another backup (label %s=%q). This backup does not "+
-				"track it and does not create a second Job under the same name",
-			job.Namespace, job.Name, components.BackupUIDLabel, job.Labels[components.BackupUIDLabel],
-		))
-
-		return settle, nil
-	}
-	backup.Status.JobName = job.Name
-
-	return r.trackJob(ctx, backup, job)
-}
-
-// trackJob maps the observed Job onto the backup through the status handler
-// of the ocf job primitive. For a Job that is neither done nor failing, it
-// checks for a pod that cannot start. Such a pod uses no retry and never
-// fails the Job, so the mid-run grace bounds it.
-func (r *Reconciler) trackJob(ctx context.Context, backup *v1.DatabaseBackup, job *batchv1.Job) (hold, error) {
-	status, err := ocfjob.DefaultConvergingStatusHandler(concepts.ConvergingOperationNone, job)
-	if err != nil {
-		return settle, err
-	}
-
-	switch status.Status {
-	case concepts.CompletionStatusCompleted:
-		r.recovered(backup)
-		r.complete(backup)
-
-		return shortly, nil
-	case concepts.CompletionStatusFailing:
-		r.fail(backup, fmt.Sprintf("the dump Job failed: %s", status.Reason))
-
-		return settle, nil
-	}
-
-	// The pods are selected by the backup UID that the pod template carries,
-	// so a leftover pod of another backup of the same name never holds this
-	// one. The read goes through the cache, which the pod watch keeps
-	// current. See podstate.Stuck.
-	stuck, err := podstate.Stuck(ctx, r.Client, backup.Namespace, dumpPods(backup), whatDump)
-	if err != nil {
-		return settle, err
-	}
-	if stuck != nil {
-		return r.holdRunning(backup, stuck), nil
-	}
-	r.recovered(backup)
-	conditions.Stage(backup, progressing(backup, status.Reason))
-
-	// The poll also checks the pods again, because the Job does not report
-	// their waiting states.
-	return hold{after: r.opts.RetryInterval}, nil
-}
-
-// dumpPods selects the pods of the dump Job of backup.
-func dumpPods(backup *v1.DatabaseBackup) map[string]string {
-	return map[string]string{
-		components.BackupUIDLabel: string(backup.UID),
-		labels.ComponentKey:       components.ComponentName,
-	}
-}
-
-// holdRunning stages a failure of a running backup. Within the grace, it
-// holds the backup. Past the grace, the backup fails. The grace counts from
-// when the dependency first stopped resolving, which status records.
-func (r *Reconciler) holdRunning(backup *v1.DatabaseBackup, failure *conditions.PreCheckFailure) hold {
-	now := metav1.Now()
-	if backup.Status.FirstFailedAt == nil {
-		backup.Status.FirstFailedAt = &now
-	}
-	if now.Sub(backup.Status.FirstFailedAt.Time) > r.opts.MidRunGrace {
-		r.fail(backup, fmt.Sprintf("a dependency stopped resolving and did not recover: %s", failure.Message))
-
-		return settle
-	}
-
-	conditions.Stage(backup, conditions.Failed(backup, failure))
-
-	return hold{after: r.opts.RetryInterval}
-}
-
-// recovered clears the clock of the mid-run grace, so the next failure gets
-// the full grace again.
-func (r *Reconciler) recovered(backup *v1.DatabaseBackup) {
-	backup.Status.FirstFailedAt = nil
 }
 
 // releaseJob deletes the Job of a completed backup and clears status.jobName,
