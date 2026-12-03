@@ -139,9 +139,10 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 }
 
 // decodePostgresParameters decodes parameters with no unknown field. A value
-// that does not decode, and a size that adapter.CheckServerSize refuses,
-// return a *conditions.PreCheckFailure with reason InvalidParameters, whose
-// message names the field.
+// that does not decode, a size that adapter.CheckServerSize refuses, and
+// PostgreSQL parameters that adapter.CheckPostgresParameters refuses return a
+// *conditions.PreCheckFailure with reason InvalidParameters, whose message
+// names the field.
 func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParameters, error) {
 	var top map[string]json.RawMessage
 	if err := adapter.DecodeStrict(parameters, &top); err != nil {
@@ -174,6 +175,10 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 	}
 
 	if err := adapter.CheckServerSize(p.Size, p.Overrides.Size); err != nil {
+		return postgresParameters{}, err
+	}
+
+	if err := adapter.CheckPostgresParameters(p.Parameters, p.Overrides.Parameters); err != nil {
 		return postgresParameters{}, err
 	}
 

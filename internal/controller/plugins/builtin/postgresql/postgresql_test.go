@@ -18,6 +18,8 @@ package postgresql
 
 import (
 	"flag"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/testing/golden"
@@ -163,6 +165,26 @@ func TestPostgresServerMergesTheOverrideParametersOverTheRegistrationOnes(t *tes
 			"log_min_duration_statement": "1s",
 		}, server.Spec.Parameters,
 	)
+}
+
+// The schema takes 64 names in each map, and the DatabaseServer takes 64 in
+// all. A merge over that limit fails at the claim, not at each apply.
+func TestPostgreSQLRefusesParametersThatMergeOverTheLimitOfTheServer(t *testing.T) {
+	members := func(from, to int) string {
+		out := make([]string, 0, to-from)
+		for i := from; i < to; i++ {
+			out = append(out, fmt.Sprintf(`"custom.p%d":"on"`, i))
+		}
+		return "{" + strings.Join(out, ",") + "}"
+	}
+	params := parametersWith(`"parameters":` + members(0, 40) + `,"overrides":{"parameters":` + members(40, 65) + `}`)
+
+	_, err := Handler{}.Build(postgresRequest(params, nil), nil)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+	assert.Contains(t, failure.Message, "hold 65 PostgreSQL parameters")
 }
 
 func TestPostgresServerSetsNoParametersWithoutOne(t *testing.T) {

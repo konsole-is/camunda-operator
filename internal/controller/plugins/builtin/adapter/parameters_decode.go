@@ -96,6 +96,28 @@ func InvalidParameter(field string, err error) *conditions.PreCheckFailure {
 	}
 }
 
+// CheckPostgresParameters checks the PostgreSQL parameters that a server gets
+// from base, the parameters of the registration, and overrides, the
+// parameters of the claim. Each map passes the schema of the registration,
+// and still the merge can hold more names than a DatabaseServer takes. Such a
+// merge returns a *conditions.PreCheckFailure with reason InvalidParameters,
+// whose message gives both counts.
+func CheckPostgresParameters(base, overrides map[string]string) error {
+	merged := len(MergePostgresParameters(base, overrides))
+	if merged <= v1.MaxPostgresParameters {
+		return nil
+	}
+
+	return &conditions.PreCheckFailure{
+		Reason: pluginsv1alpha1.ReasonInvalidParameters,
+		Message: fmt.Sprintf(
+			"spec.parameters.parameters and spec.parameters.overrides.parameters hold %d PostgreSQL parameters "+
+				"together, and a DatabaseServer takes at most %d",
+			merged, v1.MaxPostgresParameters,
+		),
+	}
+}
+
 // MergePostgresParameters returns the PostgreSQL parameters that a server
 // gets: base, the parameters of the registration, with each parameter of
 // overrides over it, name by name. It returns nil when neither sets one, and

@@ -18,6 +18,7 @@ package adapter
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,6 +42,29 @@ func TestMergePostgresParametersTakesEachOverrideOverTheBase(t *testing.T) {
 		}, merged,
 	)
 	assert.Equal(t, "8MB", base["work_mem"], "the base is not changed")
+}
+
+// Each map fits the schema of the registration, and the merge does not fit
+// the DatabaseServer. The API server would refuse the server on every pass.
+func TestCheckPostgresParametersRefusesAMergeOverTheLimitOfTheServer(t *testing.T) {
+	numbered := func(from, to int) map[string]string {
+		m := map[string]string{}
+		for i := from; i < to; i++ {
+			m[fmt.Sprintf("custom.p%d", i)] = "on"
+		}
+		return m
+	}
+
+	require.NoError(t, CheckPostgresParameters(numbered(0, 64), nil))
+	require.NoError(t, CheckPostgresParameters(numbered(0, 64), numbered(0, 64)), "the same names merge into one")
+	require.NoError(t, CheckPostgresParameters(numbered(0, 40), numbered(30, 64)))
+
+	err := CheckPostgresParameters(numbered(0, 40), numbered(40, 65))
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+	assert.Contains(t, failure.Message, "hold 65 PostgreSQL parameters")
+	assert.Contains(t, failure.Message, "at most 64")
 }
 
 func TestMergePostgresParametersOfNothingIsNil(t *testing.T) {
