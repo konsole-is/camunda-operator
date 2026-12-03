@@ -113,7 +113,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// The LogicalBackupRDBMS and LogicalRestoreRDBMS controllers render Jobs
+	// The controllers of the logical backup and restore kinds render Jobs
 	// that run the CLI image. Without one they can only guess, so the manager
 	// refuses to start.
 	if s.cliImage == "" {
