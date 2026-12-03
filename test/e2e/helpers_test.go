@@ -40,7 +40,7 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	dscomponents "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -653,8 +653,8 @@ func dumpRestartedPodLogs(namespace string) {
 
 // serverState returns server with the state that the CloudNativePG
 // controller keeps in its status decoded.
-func serverState(g Gomega, server *v1.DatabaseServer) *dscomponents.Server {
-	decoded, err := dscomponents.ReadServer(server)
+func serverState(g Gomega, server *v1.DatabaseServer) *cloudnativepg.Server {
+	decoded, err := cloudnativepg.ReadServer(server)
 	g.Expect(err).NotTo(HaveOccurred())
 
 	return decoded

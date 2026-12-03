@@ -377,7 +377,7 @@ function databaseOf(
     serverUse: serverUseOf(input, databaseConfig, serverConfig),
   };
   // The operator rejects a second server that asks for the same config
-  // (contractTaken in internal/controller/databaseserver), so only the
+  // (contractTaken in internal/controller/cloudnativepgserver), so only the
   // controller of the config publishes it.
   const publisher = serverConfig.metadata?.ownerReferences?.find(
     (r) => r.controller && r.kind === "DatabaseServer",
