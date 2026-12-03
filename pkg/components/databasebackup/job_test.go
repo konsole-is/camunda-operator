@@ -43,7 +43,7 @@ import (
 var updateGolden = flag.Bool("update-golden", false, "update golden files")
 
 // testObjectKey is the dump key of the fixture backup.
-const testObjectKey = "clusters/my-cluster-ns/databases/my-database/" +
+const testObjectKey = "clusters/my-cluster-ns/_databases/my-database/" +
 	"3f2a9c1e-7b4d-4e0a-9c6f-2d1b8a5e4c73/database.dump"
 
 // jobPreview adapts the built Job to the golden previewer.
@@ -645,16 +645,16 @@ func TestObjectKeyNamesTheDatabaseAndTheUID(t *testing.T) {
 
 	assert.Equal(
 		t,
-		"camunda/ns/databases/keycloak/u-1/database.dump",
+		"camunda/ns/_databases/keycloak/u-1/database.dump",
 		ObjectKey("camunda", "ns", "keycloak", "u-1"),
 	)
 	assert.Equal(
 		t,
-		"camunda/ns/databases/keycloak/u-1/database.dump",
+		"camunda/ns/_databases/keycloak/u-1/database.dump",
 		ObjectKey("/camunda/", "ns", "keycloak", "u-1"),
 		"the slashes around the base path drop",
 	)
-	assert.Equal(t, "ns/databases/keycloak/u-1/database.dump", ObjectKey("", "ns", "keycloak", "u-1"))
+	assert.Equal(t, "ns/_databases/keycloak/u-1/database.dump", ObjectKey("", "ns", "keycloak", "u-1"))
 	assert.NotEqual(t, ObjectKey("", "ns", "keycloak", "u-1"), ObjectKey("", "ns", "keycloak", "u-2"))
 }
 

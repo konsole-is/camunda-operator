@@ -73,7 +73,7 @@ spec:
         - name: DOWNLOAD_FILE
           value: /scratch/database.dump
         - name: DOWNLOAD_KEY
-          value: clusters/my-cluster-ns/databases/my-database/2c8b0e6e-5f0a-4c25-9d5b-4d1d0f4b1a10/database.dump
+          value: clusters/my-cluster-ns/_databases/my-database/2c8b0e6e-5f0a-4c25-9d5b-4d1d0f4b1a10/database.dump
         - name: UPLOAD_STORAGE_NAME
           value: my-backup-config
         - name: UPLOAD_STORAGE_SPEC

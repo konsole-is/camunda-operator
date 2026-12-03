@@ -45,7 +45,7 @@ graph LR
 
 `spec.source` names exactly one dump. `source.backupRef` names a `DatabaseBackup` in `Completed`, in the namespace of the restore. The restore reads the key and the bucket that the backup recorded. A backup that is not `Completed` holds the restore in `Pending` with reason `InvalidReference`.
 
-`source.object` names a key in a bucket directly. It is the way back when only the bucket remains, for example after the loss of a Kubernetes cluster. Copy the key from `status.objectKey` of the old backup, or list the bucket under `<basePath>/<namespace>/databases/<databaseConfigRef>/`.
+`source.object` names a key in a bucket directly. It is the way back when only the bucket remains, for example after the loss of a Kubernetes cluster. Copy the key from `status.objectKey` of the old backup, or list the bucket under `<basePath>/<namespace>/_databases/<databaseConfigRef>/`.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -58,7 +58,7 @@ spec:
   source:
     object:
       storageRef: plane-backups
-      key: camunda/camunda-management/databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
+      key: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
 ```
 
 When the restore starts, it records the backup, the key, and the bucket in its status. During the restore, the backup can go, or a new backup of the same name can replace it. The bucket can also move to another location. Then the restore waits 10 minutes, and fails.
@@ -112,7 +112,7 @@ status:
   phase: Completed
   jobName: keycloak-restore-pg-restore
   backupUID: 0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e
-  objectKey: camunda/camunda-management/databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
+  objectKey: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
   bucketRef: plane-backups
   bucketLocation: s3://plane-backups/camunda (region eu-west-1)
   database:

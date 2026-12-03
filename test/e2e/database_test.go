@@ -185,7 +185,7 @@ var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 		}, backupTimeout).Should(Succeed())
 		Expect(utils.Get(dbBackupResource, dbBackupName, dbNamespace, backup)).To(Succeed())
 		Expect(backup.Status.ObjectKey).To(HavePrefix(
-			backupBasePath + "/" + dbNamespace + "/databases/" + dbName + "/" + string(backup.UID) + "/",
+			backupBasePath + "/" + dbNamespace + "/_databases/" + dbName + "/" + string(backup.UID) + "/",
 		))
 
 		By("finding the dump in the bucket")

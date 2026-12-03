@@ -44,7 +44,7 @@ import (
 var updateGolden = flag.Bool("update-golden", false, "update golden files")
 
 // testObjectKey is the dump key that the fixture backup recorded.
-const testObjectKey = "clusters/my-cluster-ns/databases/my-database/" +
+const testObjectKey = "clusters/my-cluster-ns/_databases/my-database/" +
 	"2c8b0e6e-5f0a-4c25-9d5b-4d1d0f4b1a10/database.dump"
 
 // jobPreview adapts the built Job to the golden previewer.

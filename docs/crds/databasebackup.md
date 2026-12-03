@@ -13,7 +13,7 @@ Before you create a backup, make sure that:
 A `DatabaseBackup` named `<name>` runs the Job `<name>-dump` in its namespace. The Job connects as the backup user of the `DatabaseConfig` and uploads the dump to this key:
 
 ```text
-<basePath>/<namespace>/databases/<databaseConfigRef>/<uid>/database.dump
+<basePath>/<namespace>/_databases/<databaseConfigRef>/<uid>/database.dump
 ```
 
 `<basePath>` is the base path of the `ObjectStorageConfig`, and an empty one drops out of the key. `<uid>` is the UID of the `DatabaseBackup`, so two backups never write the same key. `status.objectKey` records the key.
@@ -106,7 +106,7 @@ The dump stays in the bucket in two cases: the `ObjectStorageConfig` or its cred
 ```yaml
 status:
   phase: Completed
-  objectKey: camunda/camunda-management/databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
+  objectKey: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
   bucketRef: plane-backups
   bucketLocation: s3://plane-backups/camunda (region eu-west-1)
   database:

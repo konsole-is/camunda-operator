@@ -1134,7 +1134,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `phase` _[DatabaseBackupPhase](#databasebackupphase)_ | Phase is the phase of the backup. Completed and Failed are final. |  | Enum: [Pending Running Completed Failed] <br />Optional: \{\} <br /> |
 | `jobName` _string_ | JobName is the Job that dumps and uploads the database, while the Job<br />exists. The operator removes the Job of a completed backup and clears<br />the name. A failed Job stays until the backup is deleted. |  | Optional: \{\} <br /> |
-| `objectKey` _string_ | ObjectKey is the key of the dump in the bucket:<br />&lt;basePath&gt;/&lt;namespace&gt;/databases/&lt;databaseConfigRef&gt;/&lt;uid&gt;/database.dump.<br />The uid is the UID of this backup. |  | Optional: \{\} <br /> |
+| `objectKey` _string_ | ObjectKey is the key of the dump in the bucket:<br />&lt;basePath&gt;/&lt;namespace&gt;/_databases/&lt;databaseConfigRef&gt;/&lt;uid&gt;/database.dump.<br />The uid is the UID of this backup. |  | Optional: \{\} <br /> |
 | `bucketRef` _string_ | BucketRef is the ObjectStorageConfig that the dump went to. On deletion,<br />the operator removes the dump through this contract. |  | Optional: \{\} <br /> |
 | `bucketLocation` _string_ | BucketLocation is the storage type, the bucket, the base path, and the<br />endpoint of the ObjectStorageConfig at the start. On deletion, the<br />operator removes the dump only while the contract still points there. |  | Optional: \{\} <br /> |
 | `database` _[RecordedDatabase](#recordeddatabase)_ | Database is the logical database that the backup dumps, as it was at the<br />start. |  | Optional: \{\} <br /> |

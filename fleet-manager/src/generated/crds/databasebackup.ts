@@ -1129,7 +1129,7 @@ export interface DatabaseBackupStatus {
   jobName?: string;
   /**
    * ObjectKey is the key of the dump in the bucket:
-   * <basePath>/<namespace>/databases/<databaseConfigRef>/<uid>/database.dump.
+   * <basePath>/<namespace>/_databases/<databaseConfigRef>/<uid>/database.dump.
    * The uid is the UID of this backup.
    */
   objectKey?: string;

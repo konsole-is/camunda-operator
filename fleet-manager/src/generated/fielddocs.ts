@@ -2771,7 +2771,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databasebackupstatus"
       },
       "status.objectKey": {
-        "description": "ObjectKey is the key of the dump in the bucket:\n<basePath>/<namespace>/databases/<databaseConfigRef>/<uid>/database.dump.\nThe uid is the UID of this backup.",
+        "description": "ObjectKey is the key of the dump in the bucket:\n<basePath>/<namespace>/_databases/<databaseConfigRef>/<uid>/database.dump.\nThe uid is the UID of this backup.",
         "anchor": "#databasebackupstatus"
       },
       "status.observedGeneration": {

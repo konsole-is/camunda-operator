@@ -51,8 +51,10 @@ const (
 	// It is also the last segment of the object key in the bucket.
 	DumpFileName = "database.dump"
 	// databasesSegment is the key segment under the namespace that holds the
-	// dumps of every DatabaseConfig of that namespace.
-	databasesSegment = "databases"
+	// dumps of every DatabaseConfig of that namespace. No Kubernetes name
+	// starts with an underscore, so the prefix <basePath>/<namespace>/<cluster>
+	// of a cluster never equals it.
+	databasesSegment = "_databases"
 	// defaultBackoffLimit bounds the pod retries of the Job. A dump that
 	// fails three times needs a human, not a fourth pod.
 	defaultBackoffLimit = int32(3)
@@ -429,7 +431,7 @@ func activeDeadline(pod *v1.DumpPodSpec) *int64 {
 }
 
 // ObjectKey returns the key of the dump of one backup in the bucket:
-// <basePath>/<namespace>/databases/<databaseConfig>/<uid>/database.dump.
+// <basePath>/<namespace>/_databases/<databaseConfig>/<uid>/database.dump.
 // An empty basePath means the bucket root, and the slashes around basePath
 // drop, so a key never carries an empty segment. The UID of the backup makes
 // the key unique to the backup, so a backup writes and deletes only its own

@@ -136,7 +136,7 @@ type DatabaseBackupStatus struct {
 	// +optional
 	JobName string `json:"jobName,omitempty"`
 	// ObjectKey is the key of the dump in the bucket:
-	// <basePath>/<namespace>/databases/<databaseConfigRef>/<uid>/database.dump.
+	// <basePath>/<namespace>/_databases/<databaseConfigRef>/<uid>/database.dump.
 	// The uid is the UID of this backup.
 	// +optional
 	ObjectKey string `json:"objectKey,omitempty"`
