@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1063,6 +1063,8 @@
       
         
       
+        
+      
     
     
     
@@ -1314,6 +1316,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1612,6 +1642,8 @@
       
         
       
+        
+      
     
     
     
@@ -1743,14 +1775,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3007,7 +3067,7 @@
 
 <p>A preset holds the shared settings of the clusters that use it, such as the number of brokers, the CPU, and the memory. A release says what a cluster runs: the versions, the pinned images, and the environment variables. The pages <strong>Setup &gt; Presets</strong> and <strong>Setup &gt; Releases</strong> show and edit them.</p>
 <h2 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
-<p>The page <strong>Setup &gt; Presets</strong> lists the presets of three kinds:</p>
+<p>The page <strong>Setup &gt; Presets</strong> lists the presets of two kinds:</p>
 <table>
 <thead>
 <tr>
@@ -3027,13 +3087,9 @@
 <td><a href="../../crds/elasticsearchclusterpreset/">ElasticsearchClusterPreset</a></td>
 <td>The option <strong>New Elasticsearch cluster</strong></td>
 </tr>
-<tr>
-<td>PostgreSQL</td>
-<td><a href="../../crds/databaseserverpreset/">DatabaseServerPreset</a></td>
-<td>The option <strong>New PostgreSQL server</strong></td>
-</tr>
 </tbody>
 </table>
+<p>The option <strong>New PostgreSQL server</strong> uses no preset. Its server gets a database server class and size values from the environment and the claim. See <a href="../environments/">Environments</a>.</p>
 <p>Each row shows the key facts of the preset, the environments that allow it in <strong>Allowed in</strong>, and its users in <strong>Used by</strong>. You can also apply a preset with <code>kubectl</code> or through your Git repository.</p>
 <p>The description of a preset comes from its annotation <code>kubernetes.io/description</code>. The create form shows it on the card of the preset:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3046,7 +3102,7 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="c1"># ... the rest of your preset</span>
 </span></code></pre></div>
 <h3 id="create-a-preset">Create a preset<a class="headerlink" href="#create-a-preset" title="Permanent link">&para;</a></h3>
-<p>Select <strong>New preset</strong> on the page <strong>Setup &gt; Presets</strong>. Pick the <strong>Kind</strong>: <strong>Cluster</strong>, <strong>Elasticsearch</strong>, or <strong>PostgreSQL</strong>. <strong>Copy from</strong> lists the presets of that kind. Pick one to start from its fields, or keep <strong>Nothing, start empty</strong>. Type the <strong>Name</strong>. Resources name the preset by it, and it cannot change later.</p>
+<p>Select <strong>New preset</strong> on the page <strong>Setup &gt; Presets</strong>. Pick the <strong>Kind</strong>: <strong>Cluster</strong> or <strong>Elasticsearch</strong>. <strong>Copy from</strong> lists the presets of that kind. Pick one to start from its fields, or keep <strong>Nothing, start empty</strong>. Type the <strong>Name</strong>. Resources name the preset by it, and it cannot change later.</p>
 <p>Set the fields as on the page of a preset. Select <strong>Review</strong>, then <strong>Create</strong>, or <strong>Push to Git</strong> in Git mode. The page of the new preset opens.</p>
 <p><img alt="The New preset page for an Elasticsearch preset, with the kind, Copy from, and the name." src="../images/preset-create-elasticsearch.png" /></p>
 <p>An environment allows a new preset only when it lists the name of the preset already. To offer the preset to new clusters, allow it on the <a href="../environments/">Environments</a> page.</p>
@@ -3058,7 +3114,7 @@
 <li>Read the diff and the clusters that the change reaches.</li>
 <li>Select <strong>Save</strong>, or <strong>Push to Git</strong> in Git mode.</li>
 </ol>
-<p>A field that the preset sets shows <strong>From preset</strong>. <strong>Remove from the preset</strong> takes the field out of the preset. An Elasticsearch preset and a PostgreSQL preset have one group, <strong>Elasticsearch</strong> or <strong>PostgreSQL</strong>, with each field that the preset can set.</p>
+<p>A field that the preset sets shows <strong>From preset</strong>. <strong>Remove from the preset</strong> takes the field out of the preset. An Elasticsearch preset has one group, <strong>Elasticsearch</strong>, with each field that the preset can set.</p>
 <p>The review lists each cluster that uses the preset, with one mark:</p>
 <table>
 <thead>
@@ -3086,12 +3142,12 @@
 </tr>
 <tr>
 <td><code>Pods may roll</code></td>
-<td>The change reaches an Elasticsearch cluster or a database server, and its pods can restart.</td>
+<td>The change reaches an Elasticsearch cluster, and its pods can restart.</td>
 </tr>
 </tbody>
 </table>
 <p>A change with the mark <code>Pods roll</code> rolls every cluster that uses the preset, also a cluster that sets the changed field itself. A smaller storage size does not shrink a volume.</p>
-<p>A cluster that sets a field itself keeps its own value. Each field of the preset shows how the cluster value and the preset value join, for example <strong>Merged by key</strong> for labels. The merge rules of <a href="../../crds/camundaclusterpreset/#merge-rules">CamundaClusterPreset</a>, <a href="../../crds/elasticsearchclusterpreset/#merge-rules">ElasticsearchClusterPreset</a>, and <a href="../../crds/databaseserverpreset/#merge-rules">DatabaseServerPreset</a> list the rules.</p>
+<p>A cluster that sets a field itself keeps its own value. Each field of the preset shows how the cluster value and the preset value join, for example <strong>Merged by key</strong> for labels. The merge rules of <a href="../../crds/camundaclusterpreset/#merge-rules">CamundaClusterPreset</a> and <a href="../../crds/elasticsearchclusterpreset/#merge-rules">ElasticsearchClusterPreset</a> list the rules.</p>
 <h3 id="rotate-the-admin-password">Rotate the admin password<a class="headerlink" href="#rotate-the-admin-password" title="Permanent link">&para;</a></h3>
 <p>The page of a cluster preset has the part <strong>Admin password</strong>. Its button rotates the admin password of each cluster that uses the preset with basic authentication, for example <strong>Rotate the admin password of 3 clusters</strong>. A cluster that sets its own <code>auth.basic</code> does not count. The review names each cluster whose password changes. Select <strong>Rotate</strong>, or <strong>Push to Git</strong> in Git mode. A cluster that runs Connectors restarts its Connectors pods. See <a href="../../guides/authentication/#rotate-the-password">Authentication: Rotate the password</a>.</p>
 <h3 id="delete-a-preset">Delete a preset<a class="headerlink" href="#delete-a-preset" title="Permanent link">&para;</a></h3>

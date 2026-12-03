@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1443,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1574,14 +1606,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3111,7 +3171,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 <h2 id="environment-and-policy">Environment and policy<a class="headerlink" href="#environment-and-policy" title="Permanent link">&para;</a></h2>
 <p>A plane claim follows the <code>Environment</code> of its own namespace, as a <a href="../camundaclusterclaim/#environment-and-policy">CamundaClusterClaim</a> does. The label <code>fleet.camunda.io/environment</code> of the namespace names it. The claim records the policy of that <code>Environment</code> in <code>status.resolvedPolicy</code> on its first check. A later change of the <code>Environment</code> does not change the policy of the claim.</p>
-<p>The preset of the built-in PostgreSQL, the parameter <code>preset</code> of <code>management-database-server</code>, must be in <code>spec.presets.databaseServer</code> of the current <code>Environment</code>. The preset comes from the claim or from the policy. Otherwise the claim is refused with <code>NotAllowed</code>. When the policy sets the preset, the message names <code>spec.parameters.management-database-server.preset</code> of the <code>Environment</code>. You cannot change that preset in the claim, so ask the admin of the <code>Environment</code> to correct the value or the list. A preset that the database server already uses stays allowed when the <code>Environment</code> drops it.</p>
+<p>The class of the built-in PostgreSQL, the parameter <code>class</code> of <code>management-database-server</code>, must be in <code>spec.databaseServerClasses</code> of the current <code>Environment</code>. The class comes from the claim or from the policy. Otherwise the claim is refused with <code>NotAllowed</code>. When the policy sets the class, the message names <code>spec.parameters.management-database-server.class</code> of the <code>Environment</code>. You cannot change that class in the claim, so ask the admin of the <code>Environment</code> to correct the value or the list. A class that the database server already uses stays allowed when the <code>Environment</code> drops it.</p>
 <p>A section of the policy that does not apply to a plane claim, such as <code>secondary-storage</code>, is never required for a plane. A claim that selects an option in such a section is refused with <code>NotAllowed</code>. The <a href="../pluginsection/#claim-kinds">PluginSection</a> page says what <code>appliesTo</code> does, and its <a href="../pluginsection/#core-sections">core sections</a> list the claim kinds of each core section.</p>
 <p><code>spec.platformConfigRef</code> is optional. Without it, the plane gets <code>spec.platformConfigRef</code> of the <code>Environment</code>. When neither names a platform config, the claim is refused with <code>MissingInput</code>.</p>
 <h2 id="served-environments">Served environments<a class="headerlink" href="#served-environments" title="Permanent link">&para;</a></h2>
@@ -3298,7 +3358,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>NotAllowed</code></td>
-<td>The <code>Environment</code> does not allow the preset of the built-in PostgreSQL or a registration, or a required section has no option. A parameter is not claim-editable, or it is not a JSON object. A selected section does not apply to a plane claim. A selected registration does not serve its section. The deletion policy is <code>Orphan</code>, and a selected registration does not list <code>Orphan</code>. After the claim recorded its policy, the same holds for a selected registration that does not exist. The message names the value.</td>
+<td>The <code>Environment</code> does not allow the class of the built-in PostgreSQL or a registration, or a required section has no option. A parameter is not claim-editable, or it is not a JSON object. A selected section does not apply to a plane claim. A selected registration does not serve its section. The deletion policy is <code>Orphan</code>, and a selected registration does not list <code>Orphan</code>. After the claim recorded its policy, the same holds for a selected registration that does not exist. The message names the value.</td>
 <td>Pick an allowed value, or change the <code>Environment</code>. For <code>Orphan</code>, set <code>spec.deletionPolicy: Delete</code>, or pick a registration that supports <code>Orphan</code>.</td>
 </tr>
 <tr>
@@ -3463,9 +3523,16 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-7-31"><a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">section</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">management-database</span>
 </span><span id="__span-7-32"><a id="__codelineno-7-32" name="__codelineno-7-32" href="#__codelineno-7-32"></a><span class="w">      </span><span class="nt">registration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">management-database-server</span>
 </span><span id="__span-7-33"><a id="__codelineno-7-33" name="__codelineno-7-33" href="#__codelineno-7-33"></a><span class="w">      </span><span class="nt">parameters</span><span class="p">:</span>
-</span><span id="__span-7-34"><a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a><span class="w">        </span><span class="nt">preset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
-</span><span id="__span-7-35"><a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">section</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">access</span>
-</span><span id="__span-7-36"><a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a><span class="w">      </span><span class="nt">registration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-access-plugin</span>
+</span><span id="__span-7-34"><a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a><span class="w">        </span><span class="nt">class</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
+</span><span id="__span-7-35"><a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a><span class="w">        </span><span class="nt">overrides</span><span class="p">:</span>
+</span><span id="__span-7-36"><a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a><span class="w">          </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-7-37"><a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a><span class="w">            </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-7-38"><a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a><span class="w">              </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-7-39"><a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a><span class="w">                </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500m</span>
+</span><span id="__span-7-40"><a id="__codelineno-7-40" name="__codelineno-7-40" href="#__codelineno-7-40"></a><span class="w">                </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-7-41"><a id="__codelineno-7-41" name="__codelineno-7-41" href="#__codelineno-7-41"></a><span class="w">          </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20Gi</span>
+</span><span id="__span-7-42"><a id="__codelineno-7-42" name="__codelineno-7-42" href="#__codelineno-7-42"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">section</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">access</span>
+</span><span id="__span-7-43"><a id="__codelineno-7-43" name="__codelineno-7-43" href="#__codelineno-7-43"></a><span class="w">      </span><span class="nt">registration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-access-plugin</span>
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>

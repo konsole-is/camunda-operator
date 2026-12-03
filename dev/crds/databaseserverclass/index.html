@@ -10,13 +10,13 @@
       
       
       
-        <link rel="canonical" href="https://konsole-is.github.io/camunda-operator/dev/crds/databaseserverpreset/">
+        <link rel="canonical" href="https://konsole-is.github.io/camunda-operator/dev/crds/databaseserverclass/">
       
       
         <link rel="prev" href="../databaseserver/">
       
       
-        <link rel="next" href="../database/">
+        <link rel="next" href="../cloudnativepgsettings/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>DatabaseServerPreset - Camunda Operator</title>
+        <title>DatabaseServerClass - Camunda Operator</title>
       
     
     
@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -81,7 +81,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#databaseserverpreset" class="md-skip">
+        <a href="#databaseserverclass" class="md-skip">
           Skip to content
         </a>
       
@@ -121,7 +121,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              DatabaseServerPreset
+              DatabaseServerClass
             
           </span>
         </div>
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1445,6 +1475,8 @@
       
         
       
+        
+      
     
     
     
@@ -1592,7 +1624,7 @@
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
   
 
     
@@ -1610,7 +1642,7 @@
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
   
 
     
@@ -1636,10 +1668,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#merge-rules" class="md-nav__link">
+  <a href="#controller" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Merge rules
+        Controller
       
     </span>
   </a>
@@ -1647,10 +1679,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fleet-settings" class="md-nav__link">
+  <a href="#settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fleet settings
+        Settings
       
     </span>
   </a>
@@ -1658,10 +1690,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#changes" class="md-nav__link">
+  <a href="#sizes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Changes
+        Sizes
       
     </span>
   </a>
@@ -1738,6 +1770,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2840,10 +2900,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#merge-rules" class="md-nav__link">
+  <a href="#controller" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Merge rules
+        Controller
       
     </span>
   </a>
@@ -2851,10 +2911,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fleet-settings" class="md-nav__link">
+  <a href="#settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fleet settings
+        Settings
       
     </span>
   </a>
@@ -2862,10 +2922,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#changes" class="md-nav__link">
+  <a href="#sizes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Changes
+        Sizes
       
     </span>
   </a>
@@ -2958,19 +3018,19 @@
   
 
 
-<h1 id="databaseserverpreset">DatabaseServerPreset<a class="headerlink" href="#databaseserverpreset" title="Permanent link">&para;</a></h1>
-<p><code>DatabaseServerPreset</code> is a cluster-scoped baseline configuration for <a href="../databaseserver/">DatabaseServer</a> resources. You create it, or another tool creates it for you.</p>
-<p>A preset holds one PostgreSQL shape: instance count, resources, storage, scheduling, monitoring, and the archive bucket. A platform team can publish a set of presets, for example <code>small</code>, <code>standard</code>, and <code>large</code>, and each team picks one. The PostgreSQL major version is not part of the shape. It comes from a <a href="../camundarelease/">CamundaRelease</a>, so a version change never edits a preset.</p>
-<p>A preset creates nothing and reports no status. A <code>DatabaseServer</code> uses it through <code>spec.presetRef</code>.</p>
-<p>The smallest preset sets an instance count and a volume size:</p>
+<h1 id="databaseserverclass">DatabaseServerClass<a class="headerlink" href="#databaseserverclass" title="Permanent link">&para;</a></h1>
+<p><code>DatabaseServerClass</code> is a cluster-scoped kind that names who provides a kind of database server. It names a controller, the settings of that controller, and the sizes that it offers. A <a href="../databaseserver/">DatabaseServer</a> names a class in <code>spec.class</code>, and the controller of that class provides the server.</p>
+<p>The operator creates the class <code>cloudnative-pg</code> when it starts and no class of that name exists. It never changes an existing class, so your edits stay. The class runs each server as a CloudNativePG cluster, with the <a href="../cloudnativepgsettings/">CloudNativePGSettings</a> <code>default</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerPreset</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerClass</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">standard</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">server</span><span class="p">:</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="s">"64Gi"</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">controller</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda.io/cloudnative-pg</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">parametersRef</span><span class="p">:</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CloudNativePGSettings</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">default</span>
 </span></code></pre></div>
 <div class="panzoom-box" data-key="alt" id="panzoom0" oncontextmenu="return false;">
     
@@ -2990,107 +3050,155 @@
 </button>
     </nav>
     <pre class="mermaid"><code>graph LR
-    DBS[DatabaseServer] -.-&gt;|presetRef| DBSP[DatabaseServerPreset]
-    DBS -.-&gt;|releaseRef| CR[CamundaRelease]</code></pre> 
+    DBS[DatabaseServer] -.-&gt;|class| CLS[DatabaseServerClass]
+    CLS -.-&gt;|parametersRef| SET[CloudNativePGSettings]</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
-<h2 id="merge-rules">Merge rules<a class="headerlink" href="#merge-rules" title="Permanent link">&para;</a></h2>
-<p><code>spec.server</code> of the preset is the baseline. The <a href="../camundarelease/">CamundaRelease</a> of <code>releaseRef</code> merges over it, and the server spec merges over both. The release supplies the version only. A field set on the <code>DatabaseServer</code> replaces the value of the layer below for that field. A field left unset on the server comes from the layer below. Each field merges as the table says.</p>
+<h2 id="controller">Controller<a class="headerlink" href="#controller" title="Permanent link">&para;</a></h2>
+<p><code>spec.controller</code> names the controller that serves the servers of the class, as a name with a domain prefix. The operator serves <code>camunda.io/cloudnative-pg</code>. A plugin can serve a controller of its own name, for example for a managed database of a cloud. <a href="../../guides/writing-a-class-controller/">Write a class controller</a> describes what such a controller does. <code>spec.controller</code> cannot change after you create the class.</p>
+<p>Only the controller that the class names writes the status of the class and of its servers. A class whose controller never ran has no status, and its servers have none either. When the controller stops later, the class and its servers keep their last status, and nothing updates it.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ kubectl get databaseserverclass
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>NAME             ACCEPTED   REASON     CONTROLLER                  AGE
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>cloudnative-pg   True       Accepted   camunda.io/cloudnative-pg   5d
+</span></code></pre></div>
+<h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h2>
+<p><code>spec.parametersRef</code> names a cluster-scoped object that holds the settings of the controller for this class. Its kind depends on the controller. The controller <code>camunda.io/cloudnative-pg</code> reads a <a href="../cloudnativepgsettings/">CloudNativePGSettings</a> of the group <code>providers.camunda.io</code>. A class of this controller without <code>parametersRef</code> uses the default of each setting.</p>
+<p>Each class points to one settings object, and many classes can point to the same one. For servers with other settings, create a second class with settings of its own. A class for servers on fast volumes:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerClass</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg-ssd</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">controller</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda.io/cloudnative-pg</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">parametersRef</span><span class="p">:</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CloudNativePGSettings</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ssd</span>
+</span></code></pre></div>
+<p>If the settings object does not exist, or is of a kind that the controller does not read, <code>Accepted</code> is <code>False</code> with reason <code>InvalidParameters</code>. Each server of the class then reports <code>Ready</code> <code>False</code> with reason <code>ClassNotAccepted</code>. The instances that run do not change.</p>
+<h2 id="sizes">Sizes<a class="headerlink" href="#sizes" title="Permanent link">&para;</a></h2>
+<p><code>spec.sizes</code> lists the sizes that the class offers, at most 32. Each offer has a name, a description, and a size in the form of <code>spec.size</code> of a server. An offer is a suggestion for a person or a tool that creates a server. The values of the chosen offer are copied into <code>spec.size</code> of the server. A class without sizes offers free input.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerClass</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="nt">sizes</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">      </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">For development.</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">      </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">        </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">          </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">            </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500m</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">          </span><span class="nt">limits</span><span class="p">:</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">large</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">      </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">For production.</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">      </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">        </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">          </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">            </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"2"</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8Gi</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">          </span><span class="nt">limits</span><span class="p">:</span>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8Gi</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w">  </span><span class="c1"># ... the rest of your class</span>
+</span></code></pre></div>
+<p>A server does not keep the name of the offer. A change to an offer therefore changes no server. To resize a server, edit <code>spec.size</code> of the server.</p>
+<p>An amount of an offer must not be negative, and a limit must not be less than its request. When an offer breaks one of these rules, <code>Accepted</code> is <code>False</code> with reason <code>InvalidSizes</code>. The message names the offer, the resource, and the amount. The servers of the class do not read the offers, so they keep running.</p>
+<h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
+<p>A class of the controller <code>camunda.io/cloudnative-pg</code> stays while a <code>DatabaseServer</code> names it. Its deletion completes when the last server of the class is gone. The settings that the class points to stay.</p>
+<p>If no class <code>cloudnative-pg</code> exists when the operator starts, the operator creates it again.</p>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<p>A class reports one condition, <code>Accepted</code>. It has no <code>Ready</code> condition.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">observedGeneration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Accepted</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Accepted</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The controller camunda.io/cloudnative-pg serves the class</span>
+</span></code></pre></div>
 <table>
 <thead>
 <tr>
-<th>Field</th>
-<th>Merge behavior</th>
+<th>Type</th>
+<th>Reason</th>
+<th>Meaning</th>
+<th>What to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>platformConfigRef</code>, <code>instances</code>, <code>storageSize</code>, <code>storageClassName</code>, <code>walStorageSize</code></td>
-<td>The server value replaces the preset value. An unset server field inherits the preset value.</td>
+<td><code>Accepted</code></td>
+<td><code>Accepted</code></td>
+<td>The controller serves the class.</td>
+<td>Nothing.</td>
 </tr>
 <tr>
-<td><code>resources</code>, <code>serviceAccount</code>, <code>scheduling</code>, <code>monitoring</code>, <code>archive</code></td>
-<td>Replaced as a whole block, never merged field by field. A server that sets its own <code>archive</code> block drops the bucket and the retention of the preset with it.</td>
+<td><code>Accepted</code></td>
+<td><code>InvalidParameters</code></td>
+<td>The settings object of <code>parametersRef</code> does not exist, or the controller does not read its kind. Or it holds a value that the controller cannot use. The message names it, for example <code>CloudNativePGSettings "default" not found</code>.</td>
+<td>Create the settings object, or fix <code>parametersRef</code> or the value.</td>
 </tr>
 <tr>
-<td><code>podLabels</code>, <code>podAnnotations</code></td>
-<td>Replaced as a whole map, never merged key by key. A server that sets one pod label drops every pod label of the preset. An empty map (<code>podLabels: {}</code>, <code>podAnnotations: {}</code>) counts as unset and keeps the preset value.</td>
-</tr>
-<tr>
-<td><code>presetRef</code>, <code>releaseRef</code>, <code>databaseServerConfig</code>, <code>suspend</code></td>
-<td>Instance-bound. They always come from the server and are rejected in a preset.</td>
-</tr>
-<tr>
-<td><code>version</code></td>
-<td>Not part of a preset. It comes from <code>spec.databaseServer.version</code> of the release, and a server value replaces it. A preset that sets it is rejected.</td>
+<td><code>Accepted</code></td>
+<td><code>InvalidSizes</code></td>
+<td>An offer of <code>spec.sizes</code> has a negative amount, or a limit below its request. The message names it, for example <code>Size offer "small": the memory limit 1Gi is less than the memory request 2Gi.</code></td>
+<td>Fix the offer.</td>
 </tr>
 </tbody>
 </table>
-<p>To remove a map that the preset sets, set the map that you want on the server. Or reference a preset without that map.</p>
-<h2 id="fleet-settings">Fleet settings<a class="headerlink" href="#fleet-settings" title="Permanent link">&para;</a></h2>
-<p>A preset can set <code>archive</code> and <code>platformConfigRef</code>. One bucket then serves every server that references the preset, because each server writes its archive under a prefix of its own. One image repository serves them all as well.</p>
-<h2 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h2>
-<p>An edit of a preset reaches every <code>DatabaseServer</code> that references it, with these exceptions:</p>
-<ul>
-<li>A lower <code>storageSize</code> or <code>walStorageSize</code> does not shrink a running server. The server keeps its size and records a Warning event with reason <code>StorageShrinkIgnored</code>.</li>
-<li>A cleared <code>walStorageSize</code> does not remove the write-ahead log volume of a running server. The server keeps the volume and records a Warning event with reason <code>WALStorageKept</code>.</li>
-<li>An edit of <code>archive</code> waits while a server that uses the preset runs a rollback. That server reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code> until the rollback is answered.</li>
-</ul>
-<p>A new server uses the new baseline.</p>
-<h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
-<p>Deleting a preset removes no server. Each <code>DatabaseServer</code> that references it reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>.</p>
-<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<p>A preset has no status. It reports no conditions and no <code>status.observedGeneration</code>. A problem with a preset shows on the <code>Ready</code> condition of the <code>DatabaseServer</code> that references it. Examples are a <code>presetRef</code> that names no preset, or a merge that lacks <code>version</code> or <code>storageSize</code>.</p>
+<p><code>status.observedGeneration</code> is the last generation that the controller of the class processed.</p>
 <h2 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h2>
-<p>The <a href="../api-reference/#databaseserverpreset">API reference</a> lists every field of <code>DatabaseServerPreset</code>, with its type, whether it is required, its default, and its validation.</p>
-<p><code>spec.server</code> has the same type as the spec of <code>DatabaseServer</code>. The fields <code>presetRef</code>, <code>releaseRef</code>, <code>databaseServerConfig</code>, and <code>suspend</code> belong to one server and must stay unset in a preset. <a href="#validation-rules">Validation rules</a> has the rule for <code>version</code>. Every other field is inheritable.</p>
+<p>The <a href="../api-reference/#databaseserverclass">API reference</a> lists every field of <code>DatabaseServerClass</code>, with its type, whether it is required, its default, and its validation.</p>
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>spec.server</code> must not set <code>presetRef</code>, <code>releaseRef</code>, <code>databaseServerConfig</code>, or <code>suspend</code>. An empty <code>presetRef</code>, an empty <code>releaseRef</code>, and <code>suspend: false</code> count as unset, so templated YAML that renders zero values still applies. An empty <code>databaseServerConfig</code> is rejected by the name pattern. Omit the field instead.</li>
-<li><code>version</code> is rejected in <code>spec.server</code> with <code>version belongs to a CamundaRelease and must not be set in a preset</code>. Move the version to a <a href="../camundarelease/">CamundaRelease</a>, and point every server at it with <code>releaseRef</code>. An empty <code>version</code> is rejected by the bare-major pattern. Omit the field instead.</li>
-<li>The no-shrink rule of <code>DatabaseServer</code> for <code>storageSize</code> and <code>walStorageSize</code> does not bind a preset. You can lower or clear them at any time. See <a href="#changes">Changes</a> for the effect on a running server.</li>
-<li>The <code>DatabaseServer</code> checks that the merged configuration is complete, not the preset.</li>
-<li>Every other rule of the <code>DatabaseServer</code> schema applies to <code>spec.server</code>. <code>instances</code> must be at least 1, and <code>archive.retentionPeriodDays</code> must be from 1 to 36500. <code>archive.baseBackupSchedule</code> must be a six-field cron or a descriptor, as on the <a href="../databaseserver/#schedule">DatabaseServer</a>.</li>
+<li><code>controller</code> is a name with a domain prefix, such as <code>camunda.io/cloudnative-pg</code>.</li>
+<li><code>controller</code> cannot change: <code>controller is immutable</code>.</li>
+<li><code>parametersRef</code> needs <code>group</code>, <code>kind</code>, and <code>name</code>.</li>
+<li><code>sizes</code> holds at most 32 offers, each with a different <code>name</code>. A <code>name</code> is a lowercase DNS label of at most 63 characters. A <code>description</code> has at most 256 characters.</li>
+<li>The <code>size</code> of an offer needs <code>resources</code>, <code>instanceClass</code>, or both: <code>size needs resources, instanceClass, or both</code>.</li>
 </ul>
 <h2 id="a-production-shaped-example">A production-shaped example<a class="headerlink" href="#a-production-shaped-example" title="Permanent link">&para;</a></h2>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerPreset</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">large</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">server</span><span class="p">:</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">platformConfigRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-platform-config</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="nt">requests</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"4"</span><span class="p p-Indicator">,</span><span class="nt"> memory</span><span class="p">:</span><span class="w"> </span><span class="s">"8Gi"</span><span class="w"> </span><span class="p p-Indicator">}</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="nt">limits</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> memory</span><span class="p">:</span><span class="w"> </span><span class="s">"8Gi"</span><span class="w"> </span><span class="p p-Indicator">}</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="s">"512Gi"</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="s">"ssd"</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">walStorageSize</span><span class="p">:</span><span class="w"> </span><span class="s">"64Gi"</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">scheduling</span><span class="p">:</span>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">      </span><span class="nt">tolerations</span><span class="p">:</span>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dedicated</span>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">          </span><span class="nt">operator</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Equal</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">          </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgres</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">          </span><span class="nt">effect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NoSchedule</span>
-</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">    </span><span class="nt">monitoring</span><span class="p">:</span>
-</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">      </span><span class="nt">podMonitor</span><span class="p">:</span>
-</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">        </span><span class="nt">labels</span><span class="p">:</span>
-</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">          </span><span class="nt">release</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prometheus</span>
-</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">    </span><span class="nt">archive</span><span class="p">:</span>
-</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">      </span><span class="nt">objectStorageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
-</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">      </span><span class="nt">retentionPeriodDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerClass</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg-ssd</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">controller</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda.io/cloudnative-pg</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nt">parametersRef</span><span class="p">:</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CloudNativePGSettings</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ssd</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">  </span><span class="nt">sizes</span><span class="p">:</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">      </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">For development.</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">      </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">        </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">          </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">            </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500m</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">          </span><span class="nt">limits</span><span class="p">:</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">large</span>
+</span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">      </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">For production.</span>
+</span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="w">      </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-5-24"><a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="w">        </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-5-25"><a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="w">          </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-5-26"><a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="w">            </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"2"</span>
+</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8Gi</span>
+</span><span id="__span-5-28"><a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w">          </span><span class="nt">limits</span><span class="p">:</span>
+</span><span id="__span-5-29"><a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8Gi</span>
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../databaseserver/">DatabaseServer</a>: references a preset through <code>spec.presetRef</code> and inherits <code>spec.server</code>.</li>
-<li><a href="../camundarelease/">CamundaRelease</a>: the PostgreSQL version that runs on this shape. It merges between the preset and the server.</li>
-<li><a href="../objectstorageconfig/">ObjectStorageConfig</a>: the archive bucket that <code>spec.server.archive.objectStorageRef</code> names.</li>
-<li><a href="../camundaplatformconfig/">CamundaPlatformConfig</a>: the image settings that <code>spec.server.platformConfigRef</code> names.</li>
-<li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to choose and connect secondary storage.</li>
+<li><a href="../databaseserver/">DatabaseServer</a>: names the class in <code>spec.class</code>.</li>
+<li><a href="../cloudnativepgsettings/">CloudNativePGSettings</a>: the settings of the controller <code>camunda.io/cloudnative-pg</code>.</li>
+<li><a href="../environment/">Environment</a>: lists the classes that a claim can use in <code>spec.databaseServerClasses</code>.</li>
+<li><a href="../../guides/writing-a-class-controller/">Write a class controller</a>: serve a class with a controller of your own.</li>
 </ul>
 
 
@@ -3146,13 +3254,13 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
         
         
           
-          <a href="../database/" class="md-footer__link md-footer__link--next" aria-label="Next: Database">
+          <a href="../cloudnativepgsettings/" class="md-footer__link md-footer__link--next" aria-label="Next: CloudNativePGSettings">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Database
+                CloudNativePGSettings
               </div>
             </div>
             <div class="md-footer__button md-icon">

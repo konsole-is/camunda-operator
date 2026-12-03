@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1085,6 +1085,8 @@
       
         
       
+        
+      
     
     
     
@@ -1336,6 +1338,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1634,6 +1664,8 @@
       
         
       
+        
+      
     
     
     
@@ -1765,14 +1797,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3075,7 +3135,7 @@
 <h3 id="storage-and-access">Storage and access<a class="headerlink" href="#storage-and-access" title="Permanent link">&para;</a></h3>
 <p><strong>Databases</strong> offers the database options that the environment allows:</p>
 <ul>
-<li><strong>New PostgreSQL server</strong> creates one database server for the plane, with a database for each component.</li>
+<li><strong>New PostgreSQL server</strong> creates one database server for the plane, with a database for each component. Pick the class and the size of the server, as for a <a href="../create-a-cluster/#storage-and-access">new cluster</a>.</li>
 <li><strong>Existing databases</strong> uses a <code>DatabaseConfig</code> of the namespace for each component. Two components cannot use the same one.</li>
 </ul>
 <p><strong>Access</strong> offers the access options that the environment allows, and <strong>No access from outside</strong>. An access option gives the plane one host, for example <code>my-plane.my-plane-ns.example.com</code>. Each component serves under its own path on that host:</p>

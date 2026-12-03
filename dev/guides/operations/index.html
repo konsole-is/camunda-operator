@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -894,6 +894,8 @@
       
         
       
+        
+      
     
     
     
@@ -1431,6 +1433,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1716,6 +1746,8 @@
       
         
       
+        
+      
     
     
     
@@ -1847,14 +1879,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3616,12 +3676,10 @@
 </ul>
 <h3 id="a-point-in-time-restore-restarts-the-cluster-on-a-new-server">A point-in-time restore restarts the cluster on a new server<a class="headerlink" href="#a-point-in-time-restore-restarts-the-cluster-on-a-new-server" title="Permanent link">&para;</a></h3>
 <p>A point-in-time restore on a <a href="../../crds/databaseserver/">DatabaseServer</a> rolls the server back to the point you asked for. The rollback replaces the PostgreSQL server with a new one built from the archive, under a new name. The published <code>DatabaseServerConfig</code> moves to it, so the address of the database changes, and every <code>CamundaCluster</code> that reads that contract rolls its pods. Plan the restore as a restart of the whole cluster, not of the database alone.</p>
-<p>Read the name of the new server and the address of the contract when the restore is done. The system identifier does not change, because the new server recovers the identity of the old one.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>databaseserver<span class="w"> </span>my-db<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'CLUSTER:.status.cluster'</span>
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>kubectl<span class="w"> </span>get<span class="w"> </span>databaseserverconfig<span class="w"> </span>my-db-server<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.host}'</span>
+<p>Read the address of the contract when the restore is done. It names the new server, for example <code>my-db-r1-rw.my-cluster-ns.svc</code>. The system identifier does not change, because the new server recovers the identity of the old one.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>databaseserverconfig<span class="w"> </span>my-db-server<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.host}'</span>
 </span></code></pre></div>
-<p>The archive the rollback read stays in the bucket, next to the archive the new server writes. Nothing removes it, and <code>retentionPeriodDays</code> applies only to the archive the server writes now. <code>status.archive.history</code> on the <code>DatabaseServer</code> keeps its record with an end time. A later restore reaches a point from before the rollback while that point lies within <code>retentionPeriodDays</code> of now. A restore of an older point holds with reason <code>PitrUnavailable</code>, whatever the bucket still holds. No restore can reach the time between the two archives, because the archive of the new server starts at its first base backup.</p>
+<p>The archive the rollback read stays in the bucket, next to the archive the new server writes. Nothing removes it, and <code>pitr.retentionDays</code> applies only to the archive the server writes now. The <code>DatabaseServer</code> keeps a record of the old archive with an end time. A later restore reaches a point from before the rollback while that point lies within <code>pitr.retentionDays</code> of now. A restore of an older point holds with reason <code>PitrUnavailable</code>, whatever the bucket still holds. No restore can reach the time between the two archives, because the archive of the new server starts at its first base backup.</p>
 <h2 id="grow-storage">Grow storage<a class="headerlink" href="#grow-storage" title="Permanent link">&para;</a></h2>
 <p>Increase <code>zeebe.storageSize</code> to give the brokers more disk:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3645,7 +3703,8 @@
 </span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">      </span><span class="nt">capacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32Gi</span><span class="w">   </span><span class="c1"># not expanded yet</span>
 </span></code></pre></div>
 <p>The API server rejects a smaller inline value that replaces an inline value. A preset can still lower the size, and a first inline value can be smaller than the current size. The operator then keeps the current size and records the Warning event <code>StorageShrinkIgnored</code>. To get a smaller volume, delete and recreate the cluster. With <code>whenDeleted: Retain</code>, also delete the kept volumes before you recreate it, because a cluster with the same name reattaches them.</p>
-<p><code>storageSize</code> of an <code>ElasticsearchCluster</code>, and <code>storageSize</code> and <code>walStorageSize</code> of a <code>DatabaseServer</code>, obey the same rules. They grow in place, and a smaller value is rejected or ignored in the same way, with the same event. An <code>ElasticsearchCluster</code> records the event again after a resume.</p>
+<p><code>storageSize</code> of an <code>ElasticsearchCluster</code> obeys the same rules. It grows in place, and a smaller value is rejected or ignored in the same way, with the same event. An <code>ElasticsearchCluster</code> records the event again after a resume.</p>
+<p><code>storage.size</code> of a <code>DatabaseServer</code> grows in place too. The API server refuses a smaller value and refuses to remove it. A server of the class <code>cloudnative-pg</code> takes the size of its write-ahead log volume from <code>walStorageSize</code> of the settings of its class. That volume grows in place, and a lower value records <code>StorageShrinkIgnored</code>. See <a href="../../crds/databaseserver/#size-and-storage">Size and storage</a>.</p>
 <h2 id="rotate-passwords">Rotate passwords<a class="headerlink" href="#rotate-passwords" title="Permanent link">&para;</a></h2>
 <p>The operator generates each password once and keeps it stable. To rotate one, delete its Secret. The operator then generates a new password and publishes it in a new Secret. The old password is never published again. The admin user of a basic-authentication cluster is the exception: it rotates through the spec, and a deletion does not change it on the cluster.</p>
 <table>

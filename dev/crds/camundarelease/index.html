@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1602,6 +1632,8 @@
       
         
       
+        
+      
     
     
     
@@ -1733,14 +1765,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -2982,7 +3042,7 @@
 
 <h1 id="camundarelease">CamundaRelease<a class="headerlink" href="#camundarelease" title="Permanent link">&para;</a></h1>
 <p><code>CamundaRelease</code> is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the Elasticsearch version, and the PostgreSQL version. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.</p>
-<p>A release separates what runs from the shape of a resource. The shape lives in a preset: <a href="../camundaclusterpreset/">CamundaClusterPreset</a>, <a href="../elasticsearchclusterpreset/">ElasticsearchClusterPreset</a>, or <a href="../databaseserverpreset/">DatabaseServerPreset</a>. A platform team keeps a handful of presets, such as <code>small</code> and <code>medium</code>, and one release per rollout, such as <code>camunda-8-9-4</code>. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one <code>releaseRef</code>.</p>
+<p>A release separates what runs from the shape of a resource. The shape lives in a preset: <a href="../camundaclusterpreset/">CamundaClusterPreset</a> or <a href="../elasticsearchclusterpreset/">ElasticsearchClusterPreset</a>. A <a href="../databaseserver/">DatabaseServer</a> sets its own shape and names a class. A platform team keeps a handful of presets, such as <code>small</code> and <code>medium</code>, and one release per rollout, such as <code>camunda-8-9-4</code>. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one <code>releaseRef</code>.</p>
 <p>A release creates nothing, and it reports no status. A resource that fits no release leaves <code>releaseRef</code> unset and sets <code>version</code> inline.</p>
 <p>The smallest release names one version:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3020,7 +3080,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
 <h2 id="merge-position">Merge position<a class="headerlink" href="#merge-position" title="Permanent link">&para;</a></h2>
-<p>A <code>CamundaCluster</code>, an <code>ElasticsearchCluster</code>, and a <code>DatabaseServer</code> each merge their configuration in this order: the preset, then the release, then their own spec. A later layer wins. For a cluster, a release <code>extraEnv</code> entry replaces a preset entry with the same name, and a cluster entry replaces both. <code>extraEnvFrom</code> concatenates in the same order. The <a href="../camundaclusterpreset/#merge-rules">merge rules</a> of the preset apply unchanged.</p>
+<p>A <code>CamundaCluster</code> and an <code>ElasticsearchCluster</code> each merge their configuration in this order: the preset, then the release, then their own spec. A later layer wins. A <code>DatabaseServer</code> takes only the PostgreSQL version from the release, and a version on the server wins. For a cluster, a release <code>extraEnv</code> entry replaces a preset entry with the same name, and a cluster entry replaces both. <code>extraEnvFrom</code> concatenates in the same order. The <a href="../camundaclusterpreset/#merge-rules">merge rules</a> of the preset apply unchanged.</p>
 <p>A resource that sets <code>spec.version</code> next to a <code>releaseRef</code> runs its own version. Leave <code>spec.version</code> unset to follow the release.</p>
 <h2 id="versions">Versions<a class="headerlink" href="#versions" title="Permanent link">&para;</a></h2>
 <p>Each version in the table below moves on its own. The connectors, Elasticsearch, and PostgreSQL versions do not change when <code>spec.version</code> changes. <code>spec.databaseServer.version</code> is a bare PostgreSQL major, not three segments.</p>
@@ -3092,7 +3152,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>A pin belongs to the version of the release. A cluster that runs another version does not pull it. When <code>spec.version</code> on the cluster wins over the release, or a restore sets the version, the cluster pulls the normal repository at that version. The <code>connectors</code> pin follows <code>connectors.version</code> the same way.</p>
 <p>A release pins no Elasticsearch or PostgreSQL image. Those take their tag from <code>elasticsearch.version</code> and <code>databaseServer.version</code>.</p>
 <p>To pin an image for a few clusters only, create a second release with the pin. Then point the <code>releaseRef</code> of those clusters at it.</p>
-<p>To rename every image of an environment to a mirror, PostgreSQL included, use <code>spec.images</code> on the <a href="../camundaplatformconfig/#images">CamundaPlatformConfig</a> instead. A release pins one exact reference for the clusters that use this release. A platform config renames the repository for every cluster and lets the version supply the tag.</p>
+<p>To rename every image of an environment to a mirror, use <code>spec.images</code> on the <a href="../camundaplatformconfig/#images">CamundaPlatformConfig</a> instead. The PostgreSQL image of a server of the class <code>cloudnative-pg</code> comes from <code>imageRepository</code> of the <a href="../cloudnativepgsettings/#image">CloudNativePGSettings</a>. A release pins one exact reference for the clusters that use this release. A platform config renames the repository for every cluster and lets the version supply the tag.</p>
 <h2 id="environment">Environment<a class="headerlink" href="#environment" title="Permanent link">&para;</a></h2>
 <p>A version bump often needs a configuration change with it. A release carries <code>extraEnv</code> and <code>extraEnvFrom</code> at the top level, per component (<code>zeebe</code>, <code>gateway</code>, <code>operate</code>, <code>tasklist</code>, <code>admin</code>), and under <code>connectors</code>, so the two ship together:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>

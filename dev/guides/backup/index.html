@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -894,6 +894,8 @@
       
         
       
+        
+      
     
     
     
@@ -1393,6 +1395,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1678,6 +1708,8 @@
       
         
       
+        
+      
     
     
     
@@ -1809,14 +1841,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3138,7 +3198,7 @@
 <p>A backup of an orchestration cluster is one consistent set: the secondary storage data and the Zeebe partitions, taken together. The operator writes the set to a bucket that you provide. There is one backup kind per storage backend: <code>LogicalBackupElasticsearch</code> for Elasticsearch and <code>LogicalBackupRDBMS</code> for PostgreSQL. They are called logical backups because they back up the data through the Camunda and storage APIs, not the volumes. One resource is one backup. You create it, it runs once, and its status records what was written.</p>
 <p>A completed Elasticsearch backup is restored with a <a href="../../crds/logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a>. A completed relational backup is restored with a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>.</p>
 <h2 id="the-base-backups-of-a-databaseserver-are-not-backups-of-a-cluster">The base backups of a DatabaseServer are not backups of a cluster<a class="headerlink" href="#the-base-backups-of-a-databaseserver-are-not-backups-of-a-cluster" title="Permanent link">&para;</a></h2>
-<p>The archive of a <a href="../../crds/databaseserver/#the-archive">DatabaseServer</a> rolls the whole PostgreSQL server back to a timestamp, through a <a href="../../crds/pointintimerestore/">PointInTimeRestore</a>. No kind on this page writes or reads that archive, so run both on a cluster with an archived server.</p>
+<p>The archive of a <a href="../../crds/databaseserver/#point-in-time-recovery">DatabaseServer</a> with <code>spec.pitr</code> rolls the whole PostgreSQL server back to a timestamp, through a <a href="../../crds/pointintimerestore/">PointInTimeRestore</a>. No kind on this page writes or reads that archive, so run both on a cluster with an archived server.</p>
 <h2 id="set-up-once">Set up once<a class="headerlink" href="#set-up-once" title="Permanent link">&para;</a></h2>
 <h3 id="the-bucket">The bucket<a class="headerlink" href="#the-bucket" title="Permanent link">&para;</a></h3>
 <p>Create an <code>ObjectStorageConfig</code> in the namespace of the cluster. This <a href="../../crds/#contracts">contract</a> describes the bucket and how the cluster authenticates to it. The operator never creates the bucket. You create it, or another tool creates it for you.</p>

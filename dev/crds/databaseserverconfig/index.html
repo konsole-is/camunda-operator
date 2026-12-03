@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1443,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1574,14 +1606,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3057,7 +3117,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>A <code>Database</code> whose contract has not published this value yet waits with <code>Ready</code> <code>False</code> and reason <code>ServerIdentityUnknown</code>.</p>
 <h2 id="point-in-time-recovery">Point-in-time recovery<a class="headerlink" href="#point-in-time-recovery" title="Permanent link">&para;</a></h2>
 <p>The <code>pitr</code> block declares that the server archives its write-ahead log for the given number of days. <a href="../pointintimerestore/">PointInTimeRestore</a> reads it to decide if the server can reach a requested point.</p>
-<p><code>pitr.recovery</code> says who rolls the server back. The default <code>external</code> means that nobody does it for you: roll the database back yourself before you create a <code>PointInTimeRestore</code>. <code>operator</code> means that the producer of the contract rolls the server back on request. It needs <code>pitr.enabled: true</code>. A <a href="../databaseserver/">DatabaseServer</a> with an archive publishes <code>operator</code>.</p>
+<p><code>pitr.recovery</code> says who rolls the server back. The default <code>external</code> means that nobody does it for you: roll the database back yourself before you create a <code>PointInTimeRestore</code>. <code>operator</code> means that the producer of the contract rolls the server back on request. It needs <code>pitr.enabled: true</code>. A <a href="../databaseserver/">DatabaseServer</a> with <code>spec.pitr</code> publishes <code>operator</code>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerConfig</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">metadata</span><span class="p">:</span>

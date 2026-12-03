@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1007,6 +1007,8 @@
       
         
       
+        
+      
     
     
     
@@ -1258,6 +1260,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1556,6 +1586,8 @@
       
         
       
+        
+      
     
     
     
@@ -1687,14 +1719,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3009,7 +3069,7 @@
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">recovery</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">external</span>
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="c1"># ... the rest of your server config</span>
 </span></code></pre></div>
-<p>The confirm shows the restore window in UTC. With <code>operator</code>, the operator rolls the server back, and the window comes from the archive of the server. With <code>external</code>, the default, you roll the server back to the point before you confirm. The window then reaches back as far as the cluster keeps its Zeebe backups, and not more than <code>retentionPeriodDays</code>.</p>
+<p>The confirm shows the restore window in UTC. With <code>operator</code>, the operator rolls the server back. The window then starts at <code>status.reachableFrom</code> of the <code>DatabaseServer</code>, or at now minus its <code>spec.pitr.retentionDays</code> when that is later. It ends at <code>status.reachableUntil</code>, or at now when that field is unset. It also reaches back no further than the cluster keeps its Zeebe backups, which is 7 days by default. A window that ends before now shows the note "No restore point after this time yet". With <code>external</code>, the default, you roll the server back to the point before you confirm. The window then reaches back as far as the cluster keeps its Zeebe backups, and not more than <code>retentionPeriodDays</code>.</p>
 <p><strong>Restore to a point in time</strong> is off in these cases, and the reason shows under it:</p>
 <ul>
 <li>With <code>external</code>, <code>pitr.enabled</code> is false.</li>

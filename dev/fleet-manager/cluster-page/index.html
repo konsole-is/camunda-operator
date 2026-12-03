@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1085,6 +1085,8 @@
       
         
       
+        
+      
     
     
     
@@ -1336,6 +1338,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1634,6 +1664,8 @@
       
         
       
+        
+      
     
     
     
@@ -1765,14 +1797,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3157,7 +3217,12 @@
 </tbody>
 </table>
 <p>The <strong>Settings</strong> tab lists the parameters of the option. <strong>Edit settings</strong> opens the same editor as on the <strong>Claim</strong> tab.</p>
-<p>The options <strong>New Elasticsearch cluster</strong> and <strong>New PostgreSQL server</strong> also show the version, the volumes, and the conditions of the storage that they made.</p>
+<p>The options <strong>New Elasticsearch cluster</strong> and <strong>New PostgreSQL server</strong> also show the version and the conditions of the storage that they made. An Elasticsearch cluster also shows its volumes. A PostgreSQL server also shows:</p>
+<ul>
+<li>Its class. A class that is not accepted shows its state. With <code>No controller accepted the class</code>, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.</li>
+<li>The <strong>Earliest restore point</strong>, from <code>status.reachableFrom</code>.</li>
+<li><strong>Not used by the class</strong>: each field of the server that its class does not use, from <code>status.ignoredFields</code>.</li>
+</ul>
 <p><img alt="The page of the Secondary storage option with its conditions, its summary, and the Connected box." src="../images/cluster-option-connected.png" /></p>
 <h3 id="grants">Grants<a class="headerlink" href="#grants" title="Permanent link">&para;</a></h3>
 <p>A Grant asks the cloud identity of the cluster for one permission, for example access to a bucket. The <strong>Grants</strong> box shows each Grant with its state. While a Grant is refused, the card of the option shows <strong>Not ready (GrantRejected)</strong>. Read the message of the Grant. For <code>OverCeiling</code> or <code>OverSizeLimit</code>, pick an option that asks for less, or ask the admin of the identity for a larger ceiling. A Grant that shows <strong>Not applied yet</strong> needs no action.</p>

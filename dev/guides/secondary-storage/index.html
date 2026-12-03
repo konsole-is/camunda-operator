@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -894,6 +894,8 @@
       
         
       
+        
+      
     
     
     
@@ -1321,6 +1323,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1606,6 +1636,8 @@
       
         
       
+        
+      
     
     
     
@@ -1737,14 +1769,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3006,7 +3066,7 @@
 <tr>
 <td>Who runs the backend</td>
 <td>The ECK operator, in your Kubernetes cluster. You install ECK first.</td>
-<td>The CloudNativePG operator, or you. See <a href="#postgresql">PostgreSQL</a>.</td>
+<td>The controller of a database server class, such as CloudNativePG, or you. See <a href="#postgresql">PostgreSQL</a>.</td>
 </tr>
 <tr>
 <td>What you create</td>
@@ -3136,7 +3196,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tbody>
 <tr>
 <td>Who runs PostgreSQL</td>
-<td>The CloudNativePG operator, in your Kubernetes cluster.</td>
+<td>The controller of its class. The class <code>cloudnative-pg</code> runs it with the CloudNativePG operator, in your Kubernetes cluster.</td>
 <td>You. The server can run in the cluster or outside it, for example as a managed service.</td>
 </tr>
 <tr>
@@ -3146,17 +3206,17 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td>Admin credentials</td>
-<td>CloudNativePG writes them into a Secret.</td>
+<td>The controller of the class writes them into a Secret.</td>
 <td>You write them.</td>
 </tr>
 <tr>
 <td>Point-in-time restore</td>
-<td><code>spec.archive</code> gives the server a continuous archive, and a <a href="../../crds/pointintimerestore/">PointInTimeRestore</a> rolls the server back for you.</td>
+<td><code>spec.pitr</code> gives the server a continuous archive, and a <a href="../../crds/pointintimerestore/">PointInTimeRestore</a> rolls the server back for you.</td>
 <td>Only if you archive the server yourself and roll it back before you create the restore.</td>
 </tr>
 <tr>
 <td>Prerequisite</td>
-<td>The CloudNativePG operator. An archive also needs the Barman Cloud plugin and cert-manager.</td>
+<td>For the class <code>cloudnative-pg</code>, the CloudNativePG operator. <code>spec.pitr</code> also needs the Barman Cloud plugin and cert-manager.</td>
 <td>Nothing on the Kubernetes cluster.</td>
 </tr>
 </tbody>
@@ -3164,28 +3224,32 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h3 id="one-server-per-orchestration-cluster">One server per orchestration cluster<a class="headerlink" href="#one-server-per-orchestration-cluster" title="Permanent link">&para;</a></h3>
 <p>Give every orchestration cluster a PostgreSQL server of its own. Two clusters can share one server with a database each, and the operator allows it. A shared server gives up two things.</p>
 <p>A point-in-time restore rolls back the whole server, not one database. Every database on it goes back to the same point. A restore for one cluster therefore erases the recent data of every other cluster on that server. A <code>PointInTimeRestore</code> holds in <code>Pending</code> while more than one <code>Database</code> uses the server. Its <code>Ready</code> condition reads <code>False</code> with reason <code>SharedServer</code>. The hold lifts when one <code>Database</code> is left.</p>
-<p>Sizing and the version are shared too. One <code>DatabaseServer</code> has one instance count, one set of volumes, and one PostgreSQL major. A change to any of them reaches every cluster on the server. When a change restarts the instances, every cluster on the server sees that restart. The major cannot change once the server runs, see <a href="../../crds/databaseserver/#the-postgresql-version">The PostgreSQL version</a>.</p>
+<p>Sizing and the version are shared too. One <code>DatabaseServer</code> has one size, one instance count, one set of volumes, and one PostgreSQL major. A change to any of them reaches every cluster on the server. When a change restarts the instances, every cluster on the server sees that restart. The major cannot change once the server runs, see <a href="../../crds/databaseserver/#the-postgresql-version">The PostgreSQL version</a>.</p>
 <p>A shared server is cheaper, and it fits a fleet of small clusters that never needs a point-in-time restore. Choose it only when you accept both losses above.</p>
 <h3 id="run-the-server-with-a-databaseserver">Run the server with a DatabaseServer<a class="headerlink" href="#run-the-server-with-a-databaseserver" title="Permanent link">&para;</a></h3>
-<p>Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster, and the camunda-operator started after its CRDs were installed. An archive also needs the Barman Cloud plugin and cert-manager. See <a href="../../installation/#install-cloudnativepg-and-the-barman-cloud-plugin">Installation</a>.</p>
+<p>Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster, and the camunda-operator started after its CRDs were installed. Point-in-time recovery also needs the Barman Cloud plugin and cert-manager. See <a href="../../installation/#install-cloudnativepg-and-the-barman-cloud-plugin">Installation</a>.</p>
 <ol>
 <li>
-<p>Create a <code>DatabaseServer</code>. The sizes below are for production. Leave out <code>archive</code> when you do not need a point-in-time restore.</p>
+<p>Create a <code>DatabaseServer</code> of the class <code>cloudnative-pg</code>. The operator creates that class when it starts. The sizes below are for production. Leave out <code>pitr</code> and <code>backupStorage</code> when you do not need a point-in-time restore.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServer</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nt">metadata</span><span class="p">:</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-db</span>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="s">"64Gi"</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="nt">requests</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span><span class="p p-Indicator">,</span><span class="nt"> memory</span><span class="p">:</span><span class="w"> </span><span class="s">"2Gi"</span><span class="w"> </span><span class="p p-Indicator">}</span>
-</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="nt">databaseServerConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-db-server</span>
-</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">  </span><span class="nt">archive</span><span class="p">:</span>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="nt">objectStorageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
-</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">    </span><span class="nt">retentionPeriodDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">class</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">      </span><span class="nt">requests</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span><span class="p p-Indicator">,</span><span class="nt"> memory</span><span class="p">:</span><span class="w"> </span><span class="s">"2Gi"</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">  </span><span class="nt">storage</span><span class="p">:</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64Gi</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">  </span><span class="nt">pitr</span><span class="p">:</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">    </span><span class="nt">retentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">  </span><span class="nt">backupStorage</span><span class="p">:</span>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">    </span><span class="nt">objectStorageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">  </span><span class="nt">databaseServerConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-db-server</span>
 </span></code></pre></div>
 <p><code>objectStorageRef</code> names an <a href="../../crds/objectstorageconfig/">ObjectStorageConfig</a>. The <a href="../backup/#the-bucket">backup guide</a> creates one.</p>
 </li>
@@ -3195,15 +3259,14 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <p>The first start pulls the PostgreSQL image, bootstraps the instances, and takes the first base backup of the archive. When it is done, the status reads:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">cluster</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-db</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">systemIdentifier</span><span class="p">:</span><span class="w"> </span><span class="s">"7412345678901234567"</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
 </span></code></pre></div>
-<p>The server publishes the <code>DatabaseServerConfig</code> <code>my-db-server</code> in the same namespace, with the host <code>my-db-rw.my-cluster-ns.svc</code>, port 5432, and the Secret <code>my-db-superuser</code> as its admin credentials. With an archive it also carries <code>pitr.enabled: true</code> and <code>pitr.recovery: operator</code>.</p>
-<p><a href="../../crds/databaseserver/">DatabaseServer</a> covers sizing, the archive, monitoring, presets, and the rollback in full.</p>
+<p>The server publishes the <code>DatabaseServerConfig</code> <code>my-db-server</code> in the same namespace, with the host <code>my-db-rw.my-cluster-ns.svc</code>, port 5432, and the Secret <code>my-db-superuser</code> as its admin credentials. With <code>pitr</code> it also carries <code>pitr.enabled: true</code> and <code>pitr.recovery: operator</code>.</p>
+<p><a href="../../crds/databaseserver/">DatabaseServer</a> covers the class, sizing, point-in-time recovery, and the rollback in full. <a href="../../crds/cloudnativepgsettings/">CloudNativePGSettings</a> covers the image, scheduling, and monitoring of the class <code>cloudnative-pg</code>.</p>
 </li>
 <li>
 <p>Continue with <a href="#the-logical-database">The logical database</a>. Use <code>serverRef: my-db-server</code>.</p>
@@ -3388,7 +3451,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../backup/">Backup</a>: how backups work on each backend, and which bucket both sides must share.</li>
 <li><a href="../../crds/searchconfig/">SearchConfig</a>: the contract that a <code>CamundaCluster</code> on Elasticsearch names in <code>spec.storage.search</code>.</li>
 <li><a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a>: the kind that runs Elasticsearch through ECK and creates the contract.</li>
-<li><a href="../../crds/databaseserver/">DatabaseServer</a>: the kind that runs PostgreSQL through CloudNativePG, archives it, and creates the contract.</li>
+<li><a href="../../crds/databaseserver/">DatabaseServer</a>: the kind that asks for a PostgreSQL server of a class and creates the contract.</li>
+<li><a href="../../crds/databaseserverclass/">DatabaseServerClass</a>: the class that names who provides the server.</li>
 <li><a href="../../crds/databaseserverconfig/">DatabaseServerConfig</a>: the contract that describes a PostgreSQL server and its admin credentials.</li>
 <li><a href="../../crds/database/">Database</a>: the kind that prepares a logical database and creates its <code>DatabaseConfig</code>.</li>
 <li><a href="../../crds/databaseconfig/">DatabaseConfig</a>: the contract that describes one logical database and its credentials. A <code>CamundaCluster</code> on PostgreSQL names it in <code>spec.storage.database</code>.</li>

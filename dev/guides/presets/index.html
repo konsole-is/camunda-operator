@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -894,6 +894,8 @@
       
         
       
+        
+      
     
     
     
@@ -1271,6 +1273,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1556,6 +1586,8 @@
       
         
       
+        
+      
     
     
     
@@ -1687,14 +1719,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -2892,7 +2952,7 @@
 
 <h1 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h1>
 <p>A preset is a baseline that many resources inherit. You write the sizing, the topology, the backup policy, and the authentication defaults once. Each resource then names the preset and sets only what is its own. What runs on that shape, the versions and the pinned images, lives in a <code>CamundaRelease</code>. The result is a small manifest per resource, one place to change the shape of a fleet, and one place to roll its versions.</p>
-<p>The operator has three preset kinds and one release kind:</p>
+<p>The operator has two preset kinds and one release kind:</p>
 <table>
 <thead>
 <tr>
@@ -2916,12 +2976,6 @@
 <td><code>spec.presetRef</code></td>
 </tr>
 <tr>
-<td><code>DatabaseServerPreset</code></td>
-<td>The shape of a PostgreSQL server</td>
-<td><code>DatabaseServer</code></td>
-<td><code>spec.presetRef</code></td>
-</tr>
-<tr>
 <td><code>CamundaRelease</code></td>
 <td>Every version and the pinned images</td>
 <td><code>CamundaCluster</code>, <code>ElasticsearchCluster</code>, <code>DatabaseServer</code></td>
@@ -2929,8 +2983,9 @@
 </tr>
 </tbody>
 </table>
-<p>All four are cluster-scoped. They create nothing, and they report no status. The resource that references them merges the preset first, then the release, then its own spec. A later layer wins. The preset baseline is <code>spec.cluster</code> on the two cluster presets, and <code>spec.server</code> on <code>DatabaseServerPreset</code>.</p>
-<p>No preset holds a version. All three reject one, so a version roll never edits a preset.</p>
+<p>All three are cluster-scoped. They create nothing, and they report no status. The resource that references them merges the preset first, then the release, then its own spec. A later layer wins. The preset baseline is <code>spec.cluster</code> on both presets.</p>
+<p>No preset holds a version. Both reject one, so a version roll never edits a preset.</p>
+<p>A <code>DatabaseServer</code> sets its size in its own spec. It names a <a href="../../crds/databaseserverclass/">DatabaseServerClass</a>, which can offer sizes. The settings that all servers of a class share, such as the scheduling and the base backup schedule, live in the settings of the class. See <a href="../../crds/cloudnativepgsettings/">CloudNativePGSettings</a>.</p>
 <h2 id="the-four-layers-of-a-camunda-cluster">The four layers of a Camunda cluster<a class="headerlink" href="#the-four-layers-of-a-camunda-cluster" title="Permanent link">&para;</a></h2>
 <p>A <code>CamundaCluster</code> gets its configuration from four layers:</p>
 <div class="panzoom-box" data-key="alt" id="panzoom0" oncontextmenu="return false;">
@@ -3024,7 +3079,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="nt">releaseRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9-4</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">searchConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders-storage</span>
 </span></code></pre></div>
-<p>A <code>DatabaseServer</code> reads the same release through <code>spec.releaseRef</code>. It takes its PostgreSQL major from the <code>spec.databaseServer.version</code> of that release.</p>
+<p>A <code>DatabaseServer</code> reads the same release through <code>spec.releaseRef</code>. It takes its PostgreSQL major from the <code>spec.databaseServer.version</code> of that release, unless it sets <code>spec.version</code>.</p>
 <h2 id="write-a-preset">Write a preset<a class="headerlink" href="#write-a-preset" title="Permanent link">&para;</a></h2>
 <p>Name a preset for the shape it describes, not for a team. A team picks a shape. A preset that carries a team name invites a copy per team, and then a fleet change becomes many changes.</p>
 <p>A <code>CamundaClusterPreset</code> that defines a medium production cluster, with connectors and administrators:</p>
@@ -3091,9 +3146,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">      </span><span class="nt">limits</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> memory</span><span class="p">:</span><span class="w"> </span><span class="s">"2Gi"</span><span class="w"> </span><span class="p p-Indicator">}</span>
 </span></code></pre></div>
 <p>The backup policy of the preset takes effect on a cluster that sets <code>spec.backupStorageRef</code>. A cluster without a bucket takes no backups and ignores the policy. See the <a href="../backup/">backup guide</a>.</p>
-<p>A <code>DatabaseServerPreset</code> carries the shape of a PostgreSQL server under <code>spec.server</code>, and its instance-bound fields are <code>presetRef</code>, <code>releaseRef</code>, <code>databaseServerConfig</code>, and <code>suspend</code>. Its <code>archive</code> block is inheritable, because one bucket serves a fleet and every server writes under a prefix of its own.</p>
-<p>The <a href="../../crds/camundaclusterpreset/">CamundaClusterPreset</a>, <a href="../../crds/elasticsearchclusterpreset/">ElasticsearchClusterPreset</a>, and <a href="../../crds/databaseserverpreset/">DatabaseServerPreset</a> pages give the merge rules and the fields that a preset must not set.</p>
-<p>Three ready-to-apply presets are in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets"><code>config/example/presets</code></a>, and the release that the example clusters and their storage name is in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases"><code>config/example/releases</code></a>. The <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example">example inventories</a> next to them name both. A <code>CamundaCluster</code> there keeps its references and the fields that belong to that one cluster. The example release is <code>camunda-8-9</code>, a release that you edit in place, see <a href="#change-a-fleet">Change a fleet</a>.</p>
+<p>The <a href="../../crds/camundaclusterpreset/">CamundaClusterPreset</a> and <a href="../../crds/elasticsearchclusterpreset/">ElasticsearchClusterPreset</a> pages give the merge rules and the fields that a preset must not set.</p>
+<p>Two ready-to-apply presets are in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets"><code>config/example/presets</code></a>, and the release that the example clusters and their storage name is in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases"><code>config/example/releases</code></a>. The <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example">example inventories</a> next to them name both. A <code>CamundaCluster</code> there keeps its references and the fields that belong to that one cluster. The example release is <code>camunda-8-9</code>, a release that you edit in place, see <a href="#change-a-fleet">Change a fleet</a>.</p>
 <h2 id="override-one-field">Override one field<a class="headerlink" href="#override-one-field" title="Permanent link">&para;</a></h2>
 <p>A cluster overrides a field of the preset by setting it. The other fields of the preset stay, except where the <a href="../../crds/camundaclusterpreset/#merge-rules">merge rules</a> say otherwise, for example for <code>auth.clientId</code>. A cluster that needs more brokers than <code>medium</code> gives, and nothing else:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3131,7 +3185,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../../crds/camundaclusterpreset/">CamundaClusterPreset</a>: the merge rules and the validation rules.</li>
 <li><a href="../../crds/camundarelease/">CamundaRelease</a>: the versions, the pinned images, and the environment of a rollout.</li>
 <li><a href="../../crds/elasticsearchclusterpreset/">ElasticsearchClusterPreset</a>: the merge rules and the validation rules.</li>
-<li><a href="../../crds/databaseserverpreset/">DatabaseServerPreset</a>: the merge rules and the validation rules.</li>
+<li><a href="../../crds/databaseserverclass/">DatabaseServerClass</a>: the class and the sizes of a PostgreSQL server.</li>
 </ul>
 
 

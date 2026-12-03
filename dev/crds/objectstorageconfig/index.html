@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1443,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1574,14 +1606,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -2997,7 +3057,7 @@
 </tr>
 <tr>
 <td>Consumers</td>
-<td><a href="../camundacluster/">CamundaCluster</a> (through <code>backupStorageRef</code> and <code>documentStorageRef</code>), <a href="../elasticsearchcluster/">ElasticsearchCluster</a> (through <code>snapshotStorageRef</code>), <a href="../databaseserver/">DatabaseServer</a> (through <code>archive.objectStorageRef</code>), <a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> (through the <code>backupStorageRef</code> of the cluster they back up)</td>
+<td><a href="../camundacluster/">CamundaCluster</a> (through <code>backupStorageRef</code> and <code>documentStorageRef</code>), <a href="../elasticsearchcluster/">ElasticsearchCluster</a> (through <code>snapshotStorageRef</code>), <a href="../databaseserver/">DatabaseServer</a> (through <code>backupStorage.objectStorageRef</code>), <a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> (through the <code>backupStorageRef</code> of the cluster they back up)</td>
 </tr>
 </tbody>
 </table>
@@ -3041,7 +3101,7 @@
     OSC -.-&gt;|auth.credentials.secretRef| SEC[Secret]
     CC[CamundaCluster] -.-&gt;|backupStorageRef, documentStorageRef| OSC
     EC[ElasticsearchCluster] -.-&gt;|snapshotStorageRef| OSC
-    DBS[DatabaseServer] -.-&gt;|archive.objectStorageRef| OSC
+    DBS[DatabaseServer] -.-&gt;|backupStorage.objectStorageRef| OSC
     LBE[LogicalBackupElasticsearch] -.-&gt;|through the cluster backupStorageRef| OSC
     LBR[LogicalBackupRDBMS] -.-&gt;|through the cluster backupStorageRef| OSC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
@@ -3078,7 +3138,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </table>
 <p>The operator writes the annotation only on a ServiceAccount that it creates. With <code>serviceAccount.create: false</code>, add the annotation to your ServiceAccount yourself.</p>
 <p>On <code>AzureBlob</code> with <code>workloadIdentity</code>, the consumer also puts the label <code>azure.workload.identity/use: "true"</code> on its pods. The Azure webhook injects nothing into a pod without that label.</p>
-<p>An empty or absent <code>workloadIdentity</code> block means that the consumer adds no annotation. The cloud then trusts the ServiceAccount of the pods as it is. Use it for mechanisms that need no annotation, for example EKS Pod Identity and GKE Workload Identity Federation. There the binding lives on the cloud side and names the ServiceAccount. The principal to bind is <code>system:serviceaccount:&lt;namespace&gt;:&lt;serviceAccount name&gt;</code> of the consuming resource. By default, that ServiceAccount is <code>&lt;name&gt;-camunda</code> for a <code>CamundaCluster</code> and <code>&lt;name&gt;-es</code> for an <code>ElasticsearchCluster</code>. For a <code>DatabaseServer</code>, it is <code>&lt;name&gt;-postgres</code>, and a rollback does not change it. See <a href="../databaseserver/#authentication-to-the-bucket">DatabaseServer</a>. An <code>ElasticsearchCluster</code> cannot use EKS Pod Identity yet. See <a href="../elasticsearchcluster/#snapshot-repository">ElasticsearchCluster</a>.</p>
+<p>An empty or absent <code>workloadIdentity</code> block means that the consumer adds no annotation. The cloud then trusts the ServiceAccount of the pods as it is. Use it for mechanisms that need no annotation, for example EKS Pod Identity and GKE Workload Identity Federation. There the binding lives on the cloud side and names the ServiceAccount. The principal to bind is <code>system:serviceaccount:&lt;namespace&gt;:&lt;serviceAccount name&gt;</code> of the consuming resource. By default, that ServiceAccount is <code>&lt;name&gt;-camunda</code> for a <code>CamundaCluster</code> and <code>&lt;name&gt;-es</code> for an <code>ElasticsearchCluster</code>. For a <code>DatabaseServer</code> of the class <code>cloudnative-pg</code>, it is <code>spec.identity.serviceAccountName</code>, else <code>&lt;name&gt;-postgres</code>, and a rollback does not change it. See <a href="../databaseserver/#authentication-to-the-bucket">DatabaseServer</a>. An <code>ElasticsearchCluster</code> cannot use EKS Pod Identity yet. See <a href="../elasticsearchcluster/#snapshot-repository">ElasticsearchCluster</a>.</p>
 <p><code>credentials</code> names a Secret of the namespace of the contract that holds a static key. Use it for S3-compatible storage such as MinIO or Ceph, and for a cloud bucket that you access with keys. The shape of the Secret differs per storage type. <code>S3</code> takes an access key pair, <code>GCS</code> a service-account JSON key, and <code>AzureBlob</code> an account key.</p>
 <h2 id="validation-checks">Validation checks<a class="headerlink" href="#validation-checks" title="Permanent link">&para;</a></h2>
 <p>With <code>auth.type: credentials</code>, the operator makes sure that the Secret exists in the namespace of the contract and holds the configured keys. The operator checks again when you edit the contract or the Secret. With <code>type: workloadIdentity</code>, there is nothing to check, and <code>Ready</code> is <code>True</code>. The operator does not reach the bucket to test it.</p>

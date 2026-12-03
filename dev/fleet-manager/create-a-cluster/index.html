@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1068,6 +1068,8 @@
       
         
       
+        
+      
     
     
     
@@ -1319,6 +1321,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1617,6 +1647,8 @@
       
         
       
+        
+      
     
     
     
@@ -1748,14 +1780,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3031,6 +3091,14 @@
 <h2 id="storage-and-access">Storage and access<a class="headerlink" href="#storage-and-access" title="Permanent link">&para;</a></h2>
 <p>The step has one group for each storage and access choice that the environment allows, for example <strong>Secondary storage</strong>, <strong>Backup storage</strong>, and <strong>Access</strong>. Each option is a card. The form picks the card with the <strong>Default</strong> label for you. Under the picked card, the step shows the parameters that you can set.</p>
 <p>If another cluster already uses a host of the access option, the step says so. Go back and pick another name.</p>
+<p>The option <strong>New PostgreSQL server</strong> asks for a class. The cards show the classes that the environment allows, each with its controller and its state. Below the classes, <strong>Server size</strong> sets the size of the server:</p>
+<ul>
+<li>If the class offers sizes, pick one, or keep <strong>The size of the environment</strong>. The claim gets the size of the offer. An offer that the operator refuses shows as not available, with the reason.</li>
+<li>If the class offers no sizes, fields show the size of the environment: the CPU and memory requests and limits, and the instance class. Change the fields that you need. The claim then gets the whole size with your changes.</li>
+<li>Type the <strong>Storage size</strong>, for example <code>20Gi</code>, and the number of <strong>Instances</strong>. The class <code>cloudnative-pg</code> needs a storage size, from the environment or from this field.</li>
+<li><strong>Retention in days</strong> sets how far back a restore to a point in time can reach. It applies only with a bucket from <strong>Backup storage</strong>.</li>
+</ul>
+<p>Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. A change of the class removes the size that you picked or typed.</p>
 <p><strong>When the cluster is deleted</strong> says what happens to the resources of these options, for example a bucket. Pick <strong>Keep the resources</strong> or <strong>Delete the resources</strong>. The default comes from the environment.</p>
 <p><img alt="The Storage and access step with a group for each choice, and New Elasticsearch cluster picked as the default." src="../images/create-cluster-storage-and-access.png" /></p>
 <h2 id="cluster-settings">Cluster settings<a class="headerlink" href="#cluster-settings" title="Permanent link">&para;</a></h2>

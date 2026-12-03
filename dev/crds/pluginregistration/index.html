@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1443,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1574,14 +1606,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3072,8 +3132,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>database-server</code></td>
 <td><code>secondary-storage</code></td>
 <td><code>Optional</code></td>
-<td><code>preset</code> (required), <code>releaseRef</code> (required, the claim sets it), <code>overrides</code>: <code>instances</code>, <code>resources</code>, <code>storageSize</code>, <code>scheduling</code>, <code>podLabels</code></td>
-<td><code>overrides</code></td>
+<td><code>class</code> (required), <code>releaseRef</code> (required, the claim sets it), <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>retentionDays</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>retentionDays</code></td>
+<td><code>class</code>, <code>overrides</code></td>
 <td><code>volume-encryption/storageClassName</code>, <code>backup-storage/objectStorageConfig</code>, <code>cloud-identity/serviceAccountAnnotations</code></td>
 <td><code>storage</code>, with <code>database</code></td>
 </tr>
@@ -3108,8 +3168,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>management-database-server</code></td>
 <td><code>management-database</code></td>
 <td><code>Default</code></td>
-<td><code>preset</code> (required), <code>version</code> (the PostgreSQL major version, default <code>17</code>), <code>databases</code></td>
-<td>none</td>
+<td><code>class</code> (required), <code>version</code> (the PostgreSQL major version, default <code>17</code>), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code></td>
+<td><code>class</code>, <code>overrides</code></td>
 <td><code>volume-encryption/storageClassName</code></td>
 <td><code>keycloakDatabaseConfig</code>, <code>identityDatabaseConfig</code>, <code>webModelerDatabaseConfig</code></td>
 </tr>
@@ -3125,7 +3185,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tbody>
 </table>
 <p>Without an <code>Environment</code>, a new cluster claim selects <code>elasticsearch</code> for its secondary storage, and a new management plane claim selects <code>management-database-server</code> for its databases. A claim selects the other options only when you pick them.</p>
-<p>In a namespace of an <code>Environment</code>, the <code>preset</code> of <code>elasticsearch</code> must be in <code>spec.presets.elasticsearchCluster</code>. The <code>preset</code> of <code>database-server</code> and of <code>management-database-server</code> must be in <code>spec.presets.databaseServer</code>. Otherwise the claim is refused with <code>NotAllowed</code>. See <a href="../environment/#policy">Environment</a>.</p>
+<p>In a namespace of an <code>Environment</code>, the <code>preset</code> of <code>elasticsearch</code> must be in <code>spec.presets.elasticsearchCluster</code>. The <code>class</code> of <code>database-server</code> and of <code>management-database-server</code> must be in <code>spec.databaseServerClasses</code>. Otherwise the claim is refused with <code>NotAllowed</code>. See <a href="../environment/#policy">Environment</a>.</p>
 <p>Every input of a built-in registration is optional. Every built-in registration supports the deletion policies <code>Delete</code> and <code>Orphan</code>. The registrations of existing resources write nothing, so both policies keep everything in place.</p>
 <p>On <code>elasticsearch</code>, the input <code>backup-storage/objectStorageConfig</code> or <code>cloud-identity/serviceAccountAnnotations</code> fixes the ServiceAccount of the Elasticsearch pods to <code>&lt;claim&gt;-es-es</code>, which the cloud identity trusts. It then replaces the ServiceAccount settings of the preset. Without both inputs, the preset decides the ServiceAccount.</p>
 <p>The operator serves the requests of all seven built-in registrations. See <a href="../pluginrequest/#built-in-requests">Built-in requests</a>.</p>

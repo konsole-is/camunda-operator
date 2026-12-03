@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1443,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1574,14 +1606,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3257,7 +3317,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>database-server</code></td>
-<td><code>preset</code> (required), <code>releaseRef</code> (required), <code>overrides</code>: <code>instances</code>, <code>resources</code>, <code>storageSize</code>, <code>scheduling</code>, <code>podLabels</code></td>
+<td><code>class</code> (required), <code>releaseRef</code> (required), <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>retentionDays</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>retentionDays</code></td>
 <td><code>storageClassName</code>, <code>objectStorageConfig</code>, <code>serviceAccountAnnotations</code></td>
 <td><code>storage</code>, with <code>database</code></td>
 </tr>
@@ -3287,7 +3347,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>management-database-server</code></td>
-<td><code>preset</code> (required), <code>version</code>, <code>databases</code></td>
+<td><code>class</code> (required), <code>version</code>, <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code></td>
 <td><code>storageClassName</code></td>
 <td><code>keycloakDatabaseConfig</code>, <code>identityDatabaseConfig</code>, <code>webModelerDatabaseConfig</code>, one for each listed component</td>
 </tr>
@@ -3479,15 +3539,22 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaClusterClaim</span>
 </span><span id="__span-11-15"><a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders</span>
 </span><span id="__span-11-16"><a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a><span class="w">  </span><span class="nt">parameters</span><span class="p">:</span>
-</span><span id="__span-11-17"><a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="w">    </span><span class="nt">preset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
+</span><span id="__span-11-17"><a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="w">    </span><span class="nt">class</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
 </span><span id="__span-11-18"><a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a><span class="w">    </span><span class="nt">releaseRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9</span>
-</span><span id="__span-11-19"><a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a><span class="w">    </span><span class="nt">overrides</span><span class="p">:</span>
-</span><span id="__span-11-20"><a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a><span class="w">      </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-11-21"><a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a><span class="w">      </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30Gi</span>
-</span><span id="__span-11-22"><a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a><span class="w">  </span><span class="nt">inputs</span><span class="p">:</span>
-</span><span id="__span-11-23"><a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a><span class="w">    </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encrypted</span>
-</span><span id="__span-11-24"><a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a><span class="w">    </span><span class="nt">objectStorageConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders-backup</span>
-</span><span id="__span-11-25"><a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a><span class="w">  </span><span class="c1"># ... the rest of your request</span>
+</span><span id="__span-11-19"><a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a><span class="w">    </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-11-20"><a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a><span class="w">      </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-11-21"><a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a><span class="w">        </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-11-22"><a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a><span class="w">          </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span>
+</span><span id="__span-11-23"><a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a><span class="w">          </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2Gi</span>
+</span><span id="__span-11-24"><a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a><span class="w">    </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20Gi</span>
+</span><span id="__span-11-25"><a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a><span class="w">    </span><span class="nt">retentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7</span>
+</span><span id="__span-11-26"><a id="__codelineno-11-26" name="__codelineno-11-26" href="#__codelineno-11-26"></a><span class="w">    </span><span class="nt">overrides</span><span class="p">:</span>
+</span><span id="__span-11-27"><a id="__codelineno-11-27" name="__codelineno-11-27" href="#__codelineno-11-27"></a><span class="w">      </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-11-28"><a id="__codelineno-11-28" name="__codelineno-11-28" href="#__codelineno-11-28"></a><span class="w">      </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30Gi</span>
+</span><span id="__span-11-29"><a id="__codelineno-11-29" name="__codelineno-11-29" href="#__codelineno-11-29"></a><span class="w">  </span><span class="nt">inputs</span><span class="p">:</span>
+</span><span id="__span-11-30"><a id="__codelineno-11-30" name="__codelineno-11-30" href="#__codelineno-11-30"></a><span class="w">    </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encrypted</span>
+</span><span id="__span-11-31"><a id="__codelineno-11-31" name="__codelineno-11-31" href="#__codelineno-11-31"></a><span class="w">    </span><span class="nt">objectStorageConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders-backup</span>
+</span><span id="__span-11-32"><a id="__codelineno-11-32" name="__codelineno-11-32" href="#__codelineno-11-32"></a><span class="w">  </span><span class="c1"># ... the rest of your request</span>
 </span></code></pre></div>
 <p>The operator applies two objects in the namespace of the request:</p>
 <table>
@@ -3511,14 +3578,14 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 </tbody>
 </table>
-<p>The server starts from the <code>DatabaseServerPreset</code> that <code>preset</code> names, and takes its PostgreSQL major version from the release. Each field in <code>overrides</code> replaces the value of the preset for that field. The output <code>storage</code> names the <code>DatabaseConfig</code> <code>&lt;claim&gt;</code> as <code>{"database":"&lt;claim&gt;"}</code>. Both objects have the <a href="#built-in-requests">labels of a built-in request</a>.</p>
+<p>The server is of the <a href="../databaseserverclass/">DatabaseServerClass</a> that <code>class</code> names, and takes its PostgreSQL major version from the release. The class <code>cloudnative-pg</code> needs <code>size</code>, with <code>resources</code>, and <code>storageSize</code>. <code>size</code>, <code>instances</code>, and <code>storageSize</code> set <code>spec.size</code>, <code>spec.instances</code>, and <code>spec.storage.size</code> of the server. Each field in <code>overrides</code> replaces the parameter of the same name. The output <code>storage</code> names the <code>DatabaseConfig</code> <code>&lt;claim&gt;</code> as <code>{"database":"&lt;claim&gt;"}</code>. Both objects have the <a href="#built-in-requests">labels of a built-in request</a>.</p>
 <p>The inputs come from other sections of the claim. Each input is optional:</p>
 <ul>
-<li><code>storageClassName</code> sets the StorageClass of the server volumes. Without it, the preset decides.</li>
-<li><code>objectStorageConfig</code> names the bucket of the server archive. The retention and the base backup schedule come from the <code>archive</code> of the preset. If the preset has no <code>archive</code>, or does not exist, the operator does not use the bucket. The summary then has a <code>Warning</code> item with the label <code>Backup storage</code>, for example <code>orders-backup is not used: the DatabaseServerPreset small sets no archive retention</code>. Without the input, the preset decides.</li>
-<li><code>serviceAccountAnnotations</code> is a JSON object of strings. The ServiceAccount <code>&lt;claim&gt;-pg-postgres</code> of the PostgreSQL pods gets these annotations, for workload identity to the bucket.</li>
+<li><code>storageClassName</code> sets <code>spec.storage.className</code> of the server. Without it, the class of the server decides.</li>
+<li><code>objectStorageConfig</code> names the bucket of the point-in-time recovery of the server. With <code>retentionDays</code>, the server gets <code>spec.pitr</code> and <code>spec.backupStorage</code>. Without <code>retentionDays</code>, the operator does not use the bucket. The summary then has a <code>Warning</code> item with the label <code>Backup storage</code>, for example <code>orders-backup is not used: the registration sets no retentionDays</code>.</li>
+<li><code>serviceAccountAnnotations</code> is a JSON object of strings. The ServiceAccount <code>&lt;claim&gt;-pg-postgres</code> of the server gets these annotations, for workload identity to the bucket.</li>
 </ul>
-<p>If <code>serviceAccountAnnotations</code> is not a JSON object of strings, <code>Ready</code> is <code>False</code> with reason <code>InvalidParameters</code>. An override that does not fit the field of the <code>DatabaseServer</code>, or a field that the override does not know, gives the same reason.</p>
+<p>If <code>serviceAccountAnnotations</code> is not a JSON object of strings, <code>Ready</code> is <code>False</code> with reason <code>InvalidParameters</code>. A parameter that does not fit the field of the <code>DatabaseServer</code>, or a field that the schema does not know, gives the same reason.</p>
 <p><code>OutputsReady</code> turns <code>True</code> when the <code>DatabaseConfig</code> exists. <code>Ready</code> follows the <code>Ready</code> conditions of the <code>DatabaseServer</code> and the <code>Database</code>. <code>status.resources</code> lists both objects, and <code>status.podSelector</code> selects the pods of the server:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">status</span><span class="p">:</span>
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
@@ -3553,14 +3620,14 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-12-31"><a id="__codelineno-12-31" name="__codelineno-12-31" href="#__codelineno-12-31"></a><span class="w">      </span><span class="nt">camunda.io/database-server</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders-pg</span>
 </span></code></pre></div>
 <p>While the server has not reported on its current spec, the first item is <code>orders-pg, updating</code> with the <code>Warning</code> severity.</p>
-<p>The storage size only grows. If <code>overrides.storageSize</code> is smaller than the size of the server, the server keeps its size, and the summary has a <code>Warning</code> item:</p>
+<p>The class and the StorageClass of a server cannot change, and its storage size only grows. When the request asks for another value, the server keeps its value, and the summary has a <code>Warning</code> item:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nt">status</span><span class="p">:</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">summary</span><span class="p">:</span>
 </span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Storage size</span>
 </span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Storage size 10Gi is smaller than 20Gi, kept 20Gi</span>
 </span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">      </span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Warning</span>
 </span></code></pre></div>
-<p>Without <code>overrides.storageSize</code>, the size of the preset applies. If that size is smaller than the size of the server, the volumes keep their size, and the <code>DatabaseServer</code> records a <code>StorageShrinkIgnored</code> event.</p>
+<p>The item of a class reads <code>class aws-rds is not used: the server keeps the class cloudnative-pg, which cannot change</code>. A request without <code>storageSize</code> keeps the size that the server has, with an item that says so.</p>
 <p>When the claim or you delete the request, the deletion policy applies to both objects:</p>
 <ul>
 <li><code>Delete</code> deletes the <code>DatabaseServer</code> and the <code>Database</code>. The deletion of the server removes its data volumes and all the data on them. The request goes away when both objects are gone. A <code>Database</code> or a <code>DatabaseServer</code> of that name that another resource controls stays.</li>
@@ -3583,11 +3650,17 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="w">  </span><span class="nt">inputs</span><span class="p">:</span>
 </span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="w">    </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encrypted-ssd</span>
 </span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="w">  </span><span class="nt">parameters</span><span class="p">:</span>
-</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">    </span><span class="nt">preset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
-</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">    </span><span class="nt">databases</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">keycloak</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">identity</span><span class="p p-Indicator">]</span>
-</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">  </span><span class="c1"># ... the rest of your request</span>
+</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">    </span><span class="nt">class</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
+</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">    </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">      </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="w">        </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="w">          </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">250m</span>
+</span><span id="__span-14-21"><a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="w">          </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">512Mi</span>
+</span><span id="__span-14-22"><a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a><span class="w">    </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8Gi</span>
+</span><span id="__span-14-23"><a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a><span class="w">    </span><span class="nt">databases</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">keycloak</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">identity</span><span class="p p-Indicator">]</span>
+</span><span id="__span-14-24"><a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="w">  </span><span class="c1"># ... the rest of your request</span>
 </span></code></pre></div>
-<p><code>preset</code> names the <code>DatabaseServerPreset</code> that the server starts from. <code>version</code> is the PostgreSQL major version of the server. Without <code>version</code>, the server runs PostgreSQL 17. <code>databases</code> lists the components that get a database: <code>keycloak</code>, <code>identity</code>, and <code>webModeler</code>. The input <code>storageClassName</code> sets the StorageClass of the server volumes. The claim fills it from the <code>volume-encryption</code> section. Without it, the volumes use the StorageClass of the preset, or the default StorageClass when the preset sets none.</p>
+<p><code>class</code> names the <a href="../databaseserverclass/">DatabaseServerClass</a> of the server. The class <code>cloudnative-pg</code> needs <code>size</code>, with <code>resources</code>, and <code>storageSize</code>. <code>version</code> is the PostgreSQL major version of the server. Without <code>version</code>, the server runs PostgreSQL 17. <code>size</code>, <code>instances</code>, and <code>storageSize</code> set the size of the server, and <code>overrides</code> replaces each of them. <code>databases</code> lists the components that get a database: <code>keycloak</code>, <code>identity</code>, and <code>webModeler</code>. The input <code>storageClassName</code> sets <code>spec.storage.className</code> of the server. The claim fills it from the <code>volume-encryption</code> section. Without it, the class of the server decides.</p>
 <p>A parameter that the registration does not know, or a value of the wrong type, gives <code>OutputsReady</code> and <code>Ready</code> <code>False</code> with reason <code>InvalidParameters</code>. The message names the parameter.</p>
 <p>The operator applies a <a href="../databaseserver/"><code>DatabaseServer</code></a> and a <a href="../database/"><code>Database</code></a> for each listed component, in the namespace of the request. <code>&lt;plane&gt;</code> is the name of the management plane claim:</p>
 <table>

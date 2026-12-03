@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1122,6 +1122,8 @@
       
         
       
+        
+      
     
     
     
@@ -1373,6 +1375,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1671,6 +1701,8 @@
       
         
       
+        
+      
     
     
     
@@ -1802,14 +1834,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../crds/databaseserverpreset/" class="md-nav__link">
+      <a href="../crds/databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crds/cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3130,8 +3190,8 @@
 <li>Kubernetes 1.34 or later. The Helm chart refuses to install on an earlier version.</li>
 <li>Helm 3.8 or later, for the OCI registry.</li>
 <li>The <a href="https://www.elastic.co/guide/en/cloud-on-k8s/current/k8s-deploy-eck.html">ECK operator</a>, version 3.5 or later, if you use <code>ElasticsearchCluster</code>. The manager looks for the ECK CRDs when it starts. If it does not find them, every <code>ElasticsearchCluster</code> reports <code>Ready=False</code> with reason <code>ECKNotInstalled</code>. If you install ECK after the manager, restart the manager.</li>
-<li>The <a href="https://cloudnative-pg.io/documentation/current/installation_upgrade/">CloudNativePG operator</a>, version 1.29 or later, if you use <code>DatabaseServer</code>. With an earlier version, the API server rejects the CloudNativePG cluster of a <code>DatabaseServer</code>, and <code>ClusterReady</code> reports <code>False</code>. The manager looks for the CloudNativePG CRDs when it starts. If it does not find them, every <code>DatabaseServer</code> reports <code>Ready=False</code> with reason <code>CNPGNotInstalled</code>. If you install CloudNativePG after the manager, restart the manager.</li>
-<li>The <a href="https://cloudnative-pg.io/plugin-barman-cloud/docs/installation/">Barman Cloud plugin</a>, version 0.16 or later, and <a href="https://cert-manager.io/docs/installation/">cert-manager</a>, if you use <code>DatabaseServer</code> with <code>spec.archive</code>. Both install into the namespace of the CloudNativePG operator. With an earlier version of the plugin, the instance pods cannot read the archive settings, and the uploads of the write-ahead log fail. Without the plugin, a <code>DatabaseServer</code> with an archive reports <code>Ready=False</code> with reason <code>BarmanPluginNotInstalled</code>. If you install the plugin after the manager, restart the manager.</li>
+<li>The <a href="https://cloudnative-pg.io/documentation/current/installation_upgrade/">CloudNativePG operator</a>, version 1.29 or later, if you use a <code>DatabaseServer</code> of the class <code>cloudnative-pg</code>. With an earlier version, the API server rejects the CloudNativePG cluster of a <code>DatabaseServer</code>, and <code>ClusterReady</code> reports <code>False</code>. The manager looks for the CloudNativePG CRDs when it starts. If it does not find them, every <code>DatabaseServer</code> of that class reports <code>Ready=False</code> with reason <code>CNPGNotInstalled</code>. If you install CloudNativePG after the manager, restart the manager.</li>
+<li>The <a href="https://cloudnative-pg.io/plugin-barman-cloud/docs/installation/">Barman Cloud plugin</a>, version 0.16 or later, and <a href="https://cert-manager.io/docs/installation/">cert-manager</a>, if you use a <code>DatabaseServer</code> of the class <code>cloudnative-pg</code> with <code>spec.pitr</code>. Both install into the namespace of the CloudNativePG operator. With an earlier version of the plugin, the instance pods cannot read the archive settings, and the uploads of the write-ahead log fail. Without the plugin, a <code>DatabaseServer</code> with <code>spec.pitr</code> reports <code>Ready=False</code> with reason <code>BarmanPluginNotInstalled</code>. If you install the plugin after the manager, restart the manager.</li>
 <li>A PostgreSQL server that a <code>DatabaseServerConfig</code> describes, if you use <code>Database</code> without a <code>DatabaseServer</code>. The operator runs PostgreSQL only through <code>DatabaseServer</code>.</li>
 <li>The <a href="https://www.keycloak.org/operator/installation">Keycloak Operator</a>, if you use <code>CamundaManagementCluster</code> with <code>spec.identityProvider.keycloak</code>. The other two identity provider modes do not need it. The manager looks for the Keycloak CRDs when it starts. If it does not find them, every <code>CamundaManagementCluster</code> in that mode reports <code>Ready=False</code> with reason <code>KeycloakOperatorNotInstalled</code>. If you install the Keycloak Operator after the manager, restart the manager. Install the Keycloak Operator release that matches <code>spec.identityProvider.keycloak.version</code>. With Camunda 8.9, keep that version below 26.7.0. <a href="../crds/camundamanagementcluster/#the-operator-runs-keycloak">The operator runs Keycloak</a> gives the reason. Camunda documents the same prerequisite in <a href="https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment">Keycloak deployment</a>.</li>
 </ul>
@@ -3144,7 +3204,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment/barman-cloud<span class="w"> </span>-n<span class="w"> </span>cnpg-system
 </span></code></pre></div>
 <p>Both manifests install into the namespace <code>cnpg-system</code>. Use <code>--server-side</code>: each manifest carries a CRD larger than the annotation that client-side apply writes.</p>
-<p>Skip the plugin when no <code>DatabaseServer</code> uses <code>spec.archive</code>. A server without an archive runs on CloudNativePG alone, and no point-in-time restore can reach it.</p>
+<p>Skip the plugin when no <code>DatabaseServer</code> uses <code>spec.pitr</code>. A server without <code>spec.pitr</code> runs on CloudNativePG alone, and no point-in-time restore can reach it.</p>
 <h2 id="install-with-helm">Install with Helm<a class="headerlink" href="#install-with-helm" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>helm<span class="w"> </span>install<span class="w"> </span>camunda-operator<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>oci://ghcr.io/konsole-is/charts/camunda-operator<span class="w"> </span><span class="se">\</span>
@@ -3288,7 +3348,7 @@
 </span></code></pre></div>
 <p>A successful verification prints the certificate subject and the matched claims.</p>
 <h2 id="upgrade">Upgrade<a class="headerlink" href="#upgrade" title="Permanent link">&para;</a></h2>
-<p>If you use <code>DatabaseServer</code> with <code>spec.archive</code>, <a href="#upgrade-the-barman-cloud-plugin-first">upgrade the Barman Cloud plugin first</a>.</p>
+<p>If you use a <code>DatabaseServer</code> with <code>spec.pitr</code>, <a href="#upgrade-the-barman-cloud-plugin-first">upgrade the Barman Cloud plugin first</a>.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>camunda-operator<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span>oci://ghcr.io/konsole-is/charts/camunda-operator<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span>--version<span class="w"> </span>&lt;new-version&gt;<span class="w"> </span><span class="se">\</span>

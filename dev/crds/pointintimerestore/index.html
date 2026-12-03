@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -892,6 +892,8 @@
       
         
       
+        
+      
     
     
     
@@ -1143,6 +1145,34 @@
     
   
     Write a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a class controller
   
 
     
@@ -1443,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1574,14 +1606,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../databaseserverpreset/" class="md-nav__link">
+      <a href="../databaseserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    DatabaseServerPreset
+    DatabaseServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloudnativepgsettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CloudNativePGSettings
   
 
     
@@ -3240,7 +3300,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>curl<span class="w"> </span>-s<span class="w"> </span>localhost:9600/actuator/backupRuntime/state
 </span></code></pre></div>
 <p>In that answer, the <code>checkpointTimestamp</code> of a backup is the time that the backup finished. The <a href="https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/zeebe-backup-and-restore/#request-runtime-state">Camunda API reference</a> says that it is the time that the checkpoint was created. A backup covers the point when its <code>checkpointPosition</code> is at or past the exporter position that the database holds at the point. So a backup that finished after the point can fail to cover it.</p>
-<p>The point must also lie within the retention period that the <code>DatabaseServerConfig</code> declares, and not in the future. Before the rollback, a <code>DatabaseServer</code> waits up to 5 minutes until its bucket holds the point. Meanwhile, the restore waits in <code>RestoringDatabase</code>. See <a href="../databaseserver/#what-a-rollback-does">What a rollback does</a>.</p>
+<p>The point must also lie within the retention period that the <code>DatabaseServerConfig</code> declares, and not in the future. On a <code>DatabaseServer</code>, a point between <code>status.reachableFrom</code> and <code>status.reachableUntil</code> is in the archive. See <a href="../databaseserver/#retention">Retention</a>. Before the rollback, a <code>DatabaseServer</code> waits up to 5 minutes until its bucket holds the point. Meanwhile, the restore waits in <code>RestoringDatabase</code>. See <a href="../databaseserver/#what-a-rollback-does">What a rollback does</a>.</p>
 <h3 id="what-goes-in-spectimestamp">What goes in spec.timestamp<a class="headerlink" href="#what-goes-in-spectimestamp" title="Permanent link">&para;</a></h3>
 <p><code>spec.timestamp</code> is the point that the database holds after the rollback. The cluster comes back at a Zeebe checkpoint near that point, not at the point itself. <code>spec.backup.primaryStorage.checkpointInterval</code> sets how far apart the checkpoints are, and it defaults to <code>PT15M</code>. A shorter value brings the cluster back closer to the point. Camunda documents the rule in <a href="https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/rdbms/rdbms-restore/#point-in-time-restore">Point-in-time restore</a>.</p>
 <h3 id="if-the-point-is-outside-the-window">If the point is outside the window<a class="headerlink" href="#if-the-point-is-outside-the-window" title="Permanent link">&para;</a></h3>
