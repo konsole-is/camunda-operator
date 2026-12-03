@@ -18,6 +18,7 @@ package builtin
 
 import (
 	"encoding/json"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -58,45 +59,70 @@ func numberedParameters(n int) string {
 	return "{" + strings.Join(members, ",") + "}"
 }
 
-// parameterEntries returns one table entry for each name that the API denies,
-// so a name added to the list is checked in each place at once.
+// deniedNames returns the names that the denylist rule of the API refuses, as
+// the rule names them, so a name added to the list is checked in each place
+// at once.
+func deniedNames() []string {
+	quoted := regexp.MustCompile(`'([a-z_]+)'`).FindAllStringSubmatch(v1.DeniedPostgresParametersRule, -1)
+	names := make([]string, 0, len(quoted))
+	for _, match := range quoted {
+		names = append(names, match[1])
+	}
+
+	return names
+}
+
+// parameterEntries returns the rows of the table: the parameters, whether the
+// API server admits them, and whether the options accept them.
 func parameterEntries() []TableEntry {
 	entries := []TableEntry{
-		Entry("a parameter", `{"work_mem":"16MB"}`, true),
-		Entry("an extension parameter", `{"pg_stat_statements.max":"10000"}`, true),
-		Entry("no parameter", `{}`, true),
-		Entry("64 parameters", numberedParameters(64), true),
-		Entry("65 parameters", numberedParameters(65), false),
-		Entry("a value that is not a string", `{"max_connections":300}`, false),
+		Entry("a parameter", `{"work_mem":"16MB"}`, true, true),
+		Entry("an extension parameter", `{"pg_stat_statements.max":"10000"}`, true, true),
+		Entry("no parameter", `{}`, true, true),
+		Entry("64 parameters", numberedParameters(64), true, true),
+		Entry("65 parameters", numberedParameters(65), false, false),
+		Entry("a value that is not a string", `{"max_connections":300}`, false, false),
+		// The CRDs cannot check a name or a value: their rule costs more
+		// than the budget of the API server. The server leaves such a
+		// parameter off its cluster, and the options refuse it at the claim.
+		Entry("a name with a trailing space", `{"wal_level ":"minimal"}`, true, false),
+		Entry("a name with a tab", `{"work_mem\t":"1MB"}`, true, false),
+		Entry("a name with a line break", `{"work_mem\narchive_command":"sh"}`, true, false),
+		Entry("a name with a NUL", `{"work_mem\u0000":"1MB"}`, true, false),
+		Entry("a name with a leading digit", `{"1work_mem":"1MB"}`, true, false),
+		Entry("a name with an upper-case letter", `{"PORT":"5433"}`, true, false),
+		Entry("a value with a line break", `{"work_mem":"1MB'\narchive_command = 'sh"}`, true, false),
 	}
-	for _, name := range v1.DeniedPostgresParameters() {
-		entries = append(entries, Entry("the denied "+name, `{"work_mem":"16MB","`+name+`":"x"}`, false))
+	for _, name := range deniedNames() {
+		entries = append(entries, Entry("the denied "+name, `{"work_mem":"16MB","`+name+`":"x"}`, false, false))
 	}
 
 	return entries
 }
 
-// The built-in options check the parameters of a claim against a copy of the
-// rule of the DatabaseServer schema, so a refused name fails at the claim and
-// not at each apply of the server. Every row must get the same verdict from
-// each place.
+// The built-in options check the parameters of a claim against the rules of
+// the DatabaseServer schema and the rules the server applies itself, so a
+// refused parameter fails at the claim and not at each pass of the server.
 var _ = Describe("The PostgreSQL parameter rules of the database server options", func() {
+	It("checks each name of the denylist", func() {
+		Expect(deniedNames()).To(HaveLen(23))
+	})
+
 	DescribeTable(
 		"agree with the DatabaseServer and the CloudNativePG settings schemas",
-		func(parameters string, valid bool) {
+		func(parameters string, admittedByAPI, acceptedByOptions bool) {
 			var parsed map[string]any
 			Expect(json.Unmarshal([]byte(parameters), &parsed)).To(Succeed())
 
 			// A value that is not a string never reaches a typed map, so
 			// the API server gets the raw object.
-			admitted := rawServerAdmitted(parsed)
-			Expect(admitted).To(Equal(valid), "the DatabaseServer schema")
+			Expect(rawServerAdmitted(parsed)).To(Equal(admittedByAPI), "the DatabaseServer schema")
 
 			if typed, ok := stringMap(parsed); ok {
-				Expect(settingsAdmitted(typed)).To(Equal(admitted), "the CloudNativePG settings schema")
+				Expect(settingsAdmitted(typed)).To(Equal(admittedByAPI), "the CloudNativePG settings schema")
 			}
 			for place, accepted := range builtinAccepts(`"parameters":` + parameters) {
-				Expect(accepted).To(Equal(admitted), place)
+				Expect(accepted).To(Equal(acceptedByOptions), place)
 			}
 		},
 		parameterEntries(),

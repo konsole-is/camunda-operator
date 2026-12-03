@@ -148,9 +148,13 @@ spec:
 
                   The API server refuses a name that the operator or the provider sets
                   itself, such as port, wal_level, archive_mode, or the recovery_target
-                  names. The server does not give its provider a name with an upper-case
-                  letter, and the provider can refuse more names or values. ParametersReady
-                  reports each refused name, and the other parameters still apply.
+                  names. A name must hold only lower-case letters, digits, and _, with at
+                  most one dot. A value must not hold a control character, such as a line
+                  break.
+
+                  The server runs without a parameter that breaks these rules, and
+                  without one that the provider or PostgreSQL refuses. ParametersReady
+                  reports each of these parameters, and the other parameters still apply.
 
                   A change of some parameters restarts the instances. A server with one
                   instance is down during the restart. A class that cannot set parameters
@@ -470,7 +474,7 @@ spec:
                   Parameters are the PostgreSQL parameters that the controller of the
                   class gives to its provider. They are the class defaults with
                   spec.parameters over them, without the names that ParametersReady reports
-                  as refused.
+                  as refused or not applied.
                 type: object
               provider:
                 description: |-

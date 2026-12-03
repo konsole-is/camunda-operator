@@ -14,26 +14,23 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package v1_test
+package v1
 
 import (
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
 // The contract, the archive, the replication, and the rollback depend on
 // these names, so a new list must still hold each of them.
 func TestDeniedPostgresParametersHoldWhatTheOperatorAndTheProviderSet(t *testing.T) {
 	t.Parallel()
-
-	denied := v1.DeniedPostgresParameters()
 
 	for _, name := range []string{
 		"port", "listen_addresses",
@@ -44,53 +41,92 @@ func TestDeniedPostgresParametersHoldWhatTheOperatorAndTheProviderSet(t *testing
 		"recovery_target", "recovery_target_action", "recovery_target_inclusive", "recovery_target_lsn",
 		"recovery_target_name", "recovery_target_time", "recovery_target_timeline", "recovery_target_xid",
 	} {
-		assert.Contains(t, denied, name)
+		assert.Contains(t, deniedPostgresParameters, name)
 	}
-	assert.True(t, slices.IsSorted(denied), "the list is sorted")
-	for _, name := range denied {
-		assert.Equal(t, strings.ToLower(name), name, "PostgreSQL names are compared in lower case")
+	assert.True(t, slices.IsSorted(deniedPostgresParameters), "the list is sorted")
+	assert.False(t, DeniedPostgresParameter("work_mem"))
+	for _, name := range deniedPostgresParameters {
+		assert.True(t, DeniedPostgresParameter(name), name)
+		assert.True(t, ValidPostgresParameterName(name), name)
+		assert.Contains(t, DeniedPostgresParametersRule, "'"+name+"'")
+		assert.Contains(t, DeniedPostgresParametersMessage, "'"+name+"'")
 	}
 }
 
-func TestDeniedPostgresParametersIsACopy(t *testing.T) {
+// controller-gen reads the rules from markers, which cannot name a Go
+// constant. Each field that carries the rules must state the literals that
+// this file gives, so the CRDs and the registration schemas refuse the same
+// names. The name and value rules are not on the CRDs: a map key and a map
+// value have no length limit, so their cost exceeds the budget of the API
+// server.
+func TestTheParameterFieldsStateTheRulesOfThisFile(t *testing.T) {
 	t.Parallel()
 
-	denied := v1.DeniedPostgresParameters()
-	denied[0] = "changed"
-
-	assert.NotEqual(t, "changed", v1.DeniedPostgresParameters()[0])
-}
-
-// controller-gen reads the rule from a marker, which cannot name a Go
-// constant. Each field that carries the rule must state the literal that the
-// list gives, so the CRDs and the registration schemas refuse the same names.
-func TestTheParameterFieldsStateTheRuleOfTheList(t *testing.T) {
-	t.Parallel()
-
-	marker := "// +kubebuilder:validation:XValidation:rule=\"" + v1.DeniedPostgresParametersRule +
-		"\",messageExpression=\"" + v1.DeniedPostgresParametersMessage + "\""
+	markers := []string{
+		"// +kubebuilder:validation:MaxProperties=" + strconv.Itoa(MaxPostgresParameters),
+		"// +kubebuilder:validation:XValidation:rule=\"" + DeniedPostgresParametersRule +
+			"\",messageExpression=\"" + DeniedPostgresParametersMessage + "\"",
+	}
 
 	for _, file := range []string{"databaseserver_types.go", "../providers/v1/cloudnativepgsettings_types.go"} {
 		source, err := os.ReadFile(file)
 		require.NoError(t, err)
 
-		assert.Equal(t, 1, strings.Count(string(source), marker), file)
+		for _, marker := range markers {
+			assert.Equal(t, 1, strings.Count(string(source), marker), "%s: %s", file, marker)
+		}
 	}
 }
 
-func TestTheRuleNamesEachDeniedParameter(t *testing.T) {
+func TestValidPostgresParameterName(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range v1.DeniedPostgresParameters() {
-		assert.Contains(t, v1.DeniedPostgresParametersRule, "'"+name+"'")
-		assert.Contains(t, v1.DeniedPostgresParametersMessage, "'"+name+"'")
+	for name, valid := range map[string]bool{
+		"work_mem":                      true,
+		"_private":                      true,
+		"pg_stat_statements.max":        true,
+		"auto_explain.log_min_duration": true,
+		"port ":                         false,
+		" port":                         false,
+		"wal\tlevel":                    false,
+		"work_mem\narchive_command":     false,
+		"work_mem\x00":                  false,
+		"1work_mem":                     false,
+		"Work_Mem":                      false,
+		"a.b.c":                         false,
+		"a.":                            false,
+		".a":                            false,
+		"a.1b":                          false,
+		"work-mem":                      false,
+		"":                              false,
+	} {
+		assert.Equal(t, valid, ValidPostgresParameterName(name), "%q", name)
+	}
+}
+
+func TestValidPostgresParameterValue(t *testing.T) {
+	t.Parallel()
+
+	for value, valid := range map[string]bool{
+		"16MB":               true,
+		"":                   true,
+		"'%m [%p] '":         true,
+		`C:\path`:            true,
+		"x\narchive_command": false,
+		"x\r":                false,
+		"x\t":                false,
+		"x\x00":              false,
+		"x\x7f":              false,
+	} {
+		assert.Equal(t, valid, ValidPostgresParameterValue(value), "%q", value)
 	}
 }
 
 func TestParametersReadyVocabularyIsStable(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "ParametersReady", v1.ConditionParametersReady)
-	assert.Equal(t, "ParameterRefused", v1.ReasonParameterRefused)
-	assert.Equal(t, "ParameterNotApplied", v1.ReasonParameterNotApplied)
+	assert.Equal(t, "ParametersReady", ConditionParametersReady)
+	assert.Equal(t, "ParameterRefused", ReasonParameterRefused)
+	assert.Equal(t, "ParameterNotApplied", ReasonParameterNotApplied)
+	assert.Equal(t, "ParametersNotChecked", ReasonParametersNotChecked)
 }

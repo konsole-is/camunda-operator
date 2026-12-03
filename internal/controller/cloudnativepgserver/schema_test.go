@@ -221,6 +221,12 @@ var _ = Describe("DatabaseServer schema", func() {
 			}, "parameter port belongs to the operator or the provider and cannot be set",
 		),
 		Entry(
+			"accepts an extension parameter",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Parameters = map[string]string{"pg_stat_statements.max": "10000"}
+			}, "",
+		),
+		Entry(
 			"accepts 64 parameters",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
 				o.Spec.Parameters = parameters(64)

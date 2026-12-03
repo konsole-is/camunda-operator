@@ -219,6 +219,7 @@ var _ = Describe("CloudNativePGSettings schema", func() {
 			map[string]string{"work_mem": "8MB", "archive_mode": "off"},
 			"parameter archive_mode belongs to the operator or the provider and cannot be set",
 		),
+		Entry("accepts an extension parameter", map[string]string{"pg_stat_statements.max": "10000"}, ""),
 		Entry("accepts 64 parameters", numberedParameters(64), ""),
 		Entry("refuses 65 parameters", numberedParameters(65), "spec.parameters"),
 	)

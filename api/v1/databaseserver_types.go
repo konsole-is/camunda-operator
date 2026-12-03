@@ -93,9 +93,13 @@ type DatabaseServerSpec struct {
 	//
 	// The API server refuses a name that the operator or the provider sets
 	// itself, such as port, wal_level, archive_mode, or the recovery_target
-	// names. The server does not give its provider a name with an upper-case
-	// letter, and the provider can refuse more names or values. ParametersReady
-	// reports each refused name, and the other parameters still apply.
+	// names. A name must hold only lower-case letters, digits, and _, with at
+	// most one dot. A value must not hold a control character, such as a line
+	// break.
+	//
+	// The server runs without a parameter that breaks these rules, and
+	// without one that the provider or PostgreSQL refuses. ParametersReady
+	// reports each of these parameters, and the other parameters still apply.
 	//
 	// A change of some parameters restarts the instances. A server with one
 	// instance is down during the restart. A class that cannot set parameters
@@ -241,7 +245,8 @@ const (
 	ConditionMonitoringReady = "MonitoringReady"
 	// ConditionParametersReady reports whether the provider and PostgreSQL
 	// took each PostgreSQL parameter of the server. It never affects Ready. It
-	// reads Healthy also when the server has no parameters.
+	// reads Healthy also when the server has no parameters, and Unknown while
+	// the check has not run.
 	ConditionParametersReady = "ParametersReady"
 )
 
@@ -253,10 +258,16 @@ const (
 const ReasonParameterRefused = "ParameterRefused"
 
 // ReasonParameterNotApplied is the ParametersReady reason of a DatabaseServer
-// whose PostgreSQL did not accept the value of a parameter. PostgreSQL keeps
-// its previous value. The message names each parameter with the error of
-// PostgreSQL. Correct the value.
+// whose PostgreSQL did not accept the value of a parameter. The server then
+// runs without that parameter until the value changes. The message names each
+// parameter with its value. Correct the value.
 const ReasonParameterNotApplied = "ParameterNotApplied"
+
+// ReasonParametersNotChecked is the ParametersReady reason, with the status
+// Unknown, of a DatabaseServer whose parameters the provider and PostgreSQL
+// have not confirmed yet. The message says why, for example because the
+// instances do not run.
+const ReasonParametersNotChecked = "ParametersNotChecked"
 
 // ReasonCNPGNotInstalled is the Ready reason of a DatabaseServer of the class
 // cloudnative-pg on a cluster that did not serve the CloudNativePG Cluster
@@ -378,7 +389,7 @@ type DatabaseServerStatus struct {
 	// Parameters are the PostgreSQL parameters that the controller of the
 	// class gives to its provider. They are the class defaults with
 	// spec.parameters over them, without the names that ParametersReady reports
-	// as refused.
+	// as refused or not applied.
 	// +optional
 	Parameters map[string]string `json:"parameters,omitempty"`
 	// ReachableFrom is the start of the latest span in which a point-in-time

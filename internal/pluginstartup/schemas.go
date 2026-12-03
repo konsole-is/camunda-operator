@@ -106,12 +106,20 @@ var databaseServerSizeProperty = `{
 
 // databaseServerPostgresParameters returns the parameters property of the
 // database server registrations, with the description given. It refuses the
-// names that the DatabaseServer schema refuses, with the same rule.
+// names that the DatabaseServer schema refuses, with the same rule. It also
+// refuses a name or a value that the server would leave off its cluster, so
+// that a claim fails at once and not on each pass of the server.
 func databaseServerPostgresParameters(description string) string {
-	return `{"type": "object", "maxProperties": 64, "additionalProperties": {"type": "string"}, ` +
+	return `{"type": "object", "maxProperties": ` + strconv.Itoa(v1.MaxPostgresParameters) +
+		`, "additionalProperties": {"type": "string"}, ` +
 		`"title": "PostgreSQL parameters", "description": ` + strconv.Quote(description) + `, ` +
-		`"x-kubernetes-validations": [{"rule": ` + strconv.Quote(v1.DeniedPostgresParametersRule) +
-		`, "messageExpression": ` + strconv.Quote(v1.DeniedPostgresParametersMessage) + `}]}`
+		`"x-kubernetes-validations": [` +
+		`{"rule": ` + strconv.Quote(v1.DeniedPostgresParametersRule) +
+		`, "messageExpression": ` + strconv.Quote(v1.DeniedPostgresParametersMessage) + `}, ` +
+		`{"rule": ` + strconv.Quote(v1.PostgresParameterNameRule) +
+		`, "message": ` + strconv.Quote(v1.PostgresParameterNameMessage) + `}, ` +
+		`{"rule": ` + strconv.Quote(v1.PostgresParameterValueRule) +
+		`, "message": ` + strconv.Quote(v1.PostgresParameterValueMessage) + `}]}`
 }
 
 // The descriptions of the parameters properties of the database server
