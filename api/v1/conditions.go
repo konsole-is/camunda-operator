@@ -78,6 +78,11 @@ const (
 	// of the Camunda minor. The message names the version and the supported
 	// range.
 	ReasonUnsupportedVersion = "UnsupportedVersion"
+	// ReasonServerVersionUnknown means that the contract of a storage server
+	// that the resource uses does not report the version of the server that
+	// its spec names yet. The resource waits until the contract reports Ready.
+	// The message names the contract.
+	ReasonServerVersionUnknown = "ServerVersionUnknown"
 	// ReasonSuspensionHeld means that a CamundaCluster has at least one
 	// suspension hold annotation, so it stays suspended whatever spec.suspend
 	// says. The message names each hold and its reason.

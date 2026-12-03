@@ -33,15 +33,11 @@ const (
 )
 
 // storageFloor refuses a storage server that the cluster's minor does not support.
-// An empty serverVersion passes: the caller decides what an unknown version means.
 // kind is storageKindPostgres, with a major such as "14" as serverVersion, or
 // storageKindElasticsearch, with a version such as "9.2.8". A cluster version
 // whose minor the operator does not support passes, because no floor exists
 // for it. A server version that does not parse is refused.
 func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreCheckFailure {
-	if serverVersion == "" {
-		return nil
-	}
 	minor, err := camundaversion.MinorOf(clusterVersion)
 	if err != nil {
 		return nil

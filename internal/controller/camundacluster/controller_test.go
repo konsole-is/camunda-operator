@@ -1436,6 +1436,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		server := newDatabaseServerConfig(ns)
 		Expect(k8sClient.Create(ctx, server)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, server) })
+		recordProbe(server, "17")
 		dbConfig := newDatabaseConfig()
 		dbConfig.Namespace = ns
 		dbConfig.Spec.ServerRef = server.Name
@@ -1457,6 +1458,12 @@ var _ = Describe("CamundaCluster controller", func() {
 			latest.Spec.Host = "other-postgres." + ns + ".svc"
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonServerVersionUnknown),
+			ContainSubstring("has not reached the server that its spec names now"),
+		)
+		recordProbe(server, "17")
 		hash = configHash(cluster, hash)
 		Expect(envValue(zeebeContainer(cluster), "CAMUNDA_DATA_SECONDARYSTORAGE_RDBMS_URL")).
 			To(Equal("jdbc:postgresql://other-postgres." + ns + ".svc:5432/camunda"))

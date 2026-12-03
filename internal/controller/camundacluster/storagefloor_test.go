@@ -53,6 +53,32 @@ var _ = Describe("CamundaCluster PostgreSQL floor", func() {
 		}, "2s", interval).Should(Succeed(), "a refused cluster applies nothing")
 	})
 
+	It("waits for the version of the server, and runs once the server reports it", func() {
+		ns := newNamespace()
+		server := newDatabaseServerConfig(ns)
+		Expect(k8sClient.Create(ctx, server)).To(Succeed())
+		dbConfig := newDatabaseConfig()
+		dbConfig.Namespace = ns
+		dbConfig.Spec.ServerRef = server.Name
+		Expect(k8sClient.Create(ctx, dbConfig)).To(Succeed())
+		createSecret(ns, dbConfig.Spec.CredentialsSecretRef.Name, map[string]string{
+			"username": "camunda", "password": "db-password",
+		})
+		cluster := newCluster(ns, createPlatformConfig(), dbConfig)
+		cluster.Spec.Version = "8.10.13"
+		createCluster(cluster)
+
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonServerVersionUnknown),
+			Equal("DatabaseServerConfig "+ns+"/"+server.Name+
+				" has not reported the version of its server yet. Wait until it reports Ready"),
+		)
+
+		recordProbe(server, "15")
+		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":8.10.13"))
+	})
+
 	It("runs an 8.9 cluster on a server that runs PostgreSQL 14", func() {
 		ns := newNamespace()
 		dbConfig, server := createDatabaseContract(ns)
@@ -118,8 +144,6 @@ func TestStorageFloor(t *testing.T) {
 			name: "8.9 on Elasticsearch 8.18", cluster: "8.9.31", kind: storageKindElasticsearch, server: "8.18.3",
 			wantMessage: "Camunda 8.9 needs Elasticsearch 8.19 or later, or 9.2 or later: the server runs 8.18.3",
 		},
-		{name: "an unknown PostgreSQL version", cluster: "8.10.13", kind: storageKindPostgres, server: ""},
-		{name: "an unknown Elasticsearch version", cluster: "8.10.13", kind: storageKindElasticsearch, server: ""},
 	}
 
 	for _, tt := range tests {

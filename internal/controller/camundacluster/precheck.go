@@ -219,10 +219,10 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 
 // resolveStorage resolves the storage of the cluster into in.Storage, records
 // each object that it read as a hash input, and checks the Secrets that the
-// pods read. It needs in.Effective. A PostgreSQL server below the floor of
-// the minor of the cluster maps to UnsupportedVersion. The floor is checked
-// once the DatabaseServerConfig reports the version of the server that its
-// spec names.
+// pods read. It needs in.Effective. A DatabaseServerConfig that does not
+// report the version of the server that its spec names yet maps to
+// ServerVersionUnknown, and a PostgreSQL server below the floor of the minor
+// of the cluster maps to UnsupportedVersion.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
 	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
 	if err != nil {
@@ -250,11 +250,12 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 		return nil
 	}
 
-	if server := storage.Read.DatabaseServerConfig; server.ProbedForCurrentSpec() {
-		failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion)
-		if failure != nil {
-			return failure
-		}
+	server := storage.Read.DatabaseServerConfig
+	if failure := serverVersionUnknown(server); failure != nil {
+		return failure
+	}
+	if failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion); failure != nil {
+		return failure
 	}
 
 	creds := storage.Database.Credentials
@@ -263,6 +264,28 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	}
 
 	return res.checkDumpCredentials(ctx, storage.Read.DatabaseConfig.Spec.BackupCredentialsSecretRef)
+}
+
+// serverVersionUnknown returns the failure for a DatabaseServerConfig whose
+// status does not describe the server that its spec names, or nil.
+func serverVersionUnknown(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
+	if server.ProbedForCurrentSpec() {
+		return nil
+	}
+
+	message := fmt.Sprintf(
+		"DatabaseServerConfig %s has not reported the version of its server yet. Wait until it reports Ready",
+		client.ObjectKeyFromObject(server),
+	)
+	if server.Status.ProbedAt != nil {
+		message = fmt.Sprintf(
+			"DatabaseServerConfig %s has not reached the server that its spec names now, so the version "+
+				"that it reports belongs to the server before that change. Wait until it reports Ready",
+			client.ObjectKeyFromObject(server),
+		)
+	}
+
+	return &conditions.PreCheckFailure{Reason: v1.ReasonServerVersionUnknown, Message: message}
 }
 
 // checkDumpCredentials reports the backup user of the database as a Warning
