@@ -25,6 +25,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -49,36 +50,72 @@ var _ = Describe("DatabaseRestore source", func() {
 		expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonProgressing)
 	})
 
-	It("pins the UID, the key, and the bucket of the backup, and fails over the grace when the name holds another UID",
+	// The Job carries the key in its environment, so a source that changes
+	// after the Job exists does not reach the restore.
+	It("pins the UID, the key, and the bucket of the backup, and then follows only its Job", func() {
+		w := createWorld()
+		backup := createBackup(w, v1.DatabaseBackupCompleted)
+		restore := createRestore(w, backup)
+
+		restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonProgressing)
+		Expect(restore.Status.BackupUID).To(Equal(backup.UID))
+		Expect(restore.Status.ObjectKey).To(Equal(backup.Status.ObjectKey))
+		Expect(restore.Status.BucketRef).To(Equal(w.bucket.Name))
+		Expect(restore.Status.BucketLocation).To(Equal(w.bucket.Location()))
+		Expect(restore.Status.Database).To(Equal(&v1.RecordedDatabase{
+			Server: w.server.Name, Host: worldHost, Port: worldPort, Name: worldDatabase, ServerVersion: "17",
+		}))
+		job := jobOf(restore)
+
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+		replacement := &v1.DatabaseBackup{
+			ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace},
+			Spec:       backup.Spec,
+		}
+		Eventually(func() error { return k8sClient.Create(ctx, replacement) }, timeout, interval).Should(Succeed())
+		setBackupPhase(w, replacement, v1.DatabaseBackupCompleted)
+
+		Consistently(func(g Gomega) {
+			current := expectStateNow(g, restore)
+			g.Expect(current.Status.Phase).To(Equal(v1.DatabaseRestoreRestoring))
+			g.Expect(meta.FindStatusCondition(current.Status.Conditions, v1.ConditionReady).Reason).
+				To(Equal(v1.ReasonProgressing))
+		}, 3*time.Second, interval).Should(Succeed())
+
+		markJob(job, batchv1.JobComplete)
+		expectState(restore, v1.DatabaseRestoreCompleted, v1.ReasonCompleted)
+	})
+
+	It("fails after the grace when its pod cannot start, deletes its Job, and holds the database until the pod is gone",
 		func() {
 			w := createWorld()
-			backup := createBackup(w, v1.DatabaseBackupCompleted)
-			restore := createRestore(w, backup)
+			restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
+			job := jobOf(restore)
+			pod := createPodOf(job, "stuck")
+			pod.Status.Phase = corev1.PodPending
+			pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
+				Name: "download",
+				State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
+					Reason: "ImagePullBackOff", Message: "the image does not pull",
+				}},
+			}}
+			Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
 
-			restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonProgressing)
-			Expect(restore.Status.BackupUID).To(Equal(backup.UID))
-			Expect(restore.Status.ObjectKey).To(Equal(backup.Status.ObjectKey))
-			Expect(restore.Status.BucketRef).To(Equal(w.bucket.Name))
-			Expect(restore.Status.BucketLocation).To(Equal(w.bucket.Location()))
-			Expect(restore.Status.Database).To(Equal(&v1.RecordedDatabase{
-				Server: w.server.Name, Host: worldHost, Port: worldPort, Name: worldDatabase, ServerVersion: "17",
-			}))
-			jobOf(restore)
-
-			Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-			replacement := &v1.DatabaseBackup{
-				ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace},
-				Spec:       backup.Spec,
-			}
-			Eventually(func() error { return k8sClient.Create(ctx, replacement) }, timeout, interval).Should(Succeed())
-			setBackupPhase(w, replacement, v1.DatabaseBackupCompleted)
-
-			restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonInvalidReference)
-			Expect(restore.Status.Conditions[0].Message).To(ContainSubstring(string(backup.UID)))
 			Eventually(func(g Gomega) {
-				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(restore), restore)).To(Succeed())
-				g.Expect(restore.Status.Phase).To(Equal(v1.DatabaseRestoreFailed))
+				g.Expect(expectStateNow(g, restore).Status.Phase).To(Equal(v1.DatabaseRestoreFailed))
 			}, midRunGrace+timeout, interval).Should(Succeed())
+			Eventually(func(g Gomega) {
+				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(job), &batchv1.Job{})
+				g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
+			}, timeout, interval).Should(Succeed())
+			Consistently(func(g Gomega) {
+				g.Expect(writerLeases(g, restore)).To(HaveLen(1))
+			}, 2*time.Second, interval).Should(Succeed())
+
+			Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(writerLeases(g, restore)).To(BeEmpty())
+			}, timeout, interval).Should(Succeed())
 		})
 
 	It("reads a raw object key with source.object", func() {
@@ -104,7 +141,7 @@ var _ = Describe("DatabaseRestore source", func() {
 
 		pod := jobOf(restore).Spec.Template.Spec
 		Expect(pod.ServiceAccountName).To(Equal("restorer"))
-		for _, container := range []corev1.Container{pod.InitContainers[1], pod.Containers[0]} {
+		for _, container := range []corev1.Container{pod.InitContainers[2], pod.Containers[0]} {
 			Expect(secretNameOfEnv(container, "PGUSER")).To(Equal("app-user"), container.Name)
 		}
 	})

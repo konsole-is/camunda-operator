@@ -15,7 +15,7 @@ Before you create a restore, make sure that:
 - The `ObjectStorageConfig` that holds the dump lives in the namespace of the restore.
 - No program uses the database. The restore does not stop the programs that already run on it. Stop them first.
 
-A `DatabaseRestore` named `<name>` runs the Job `<name>-pg-restore` in its namespace. The Job and its pod carry the labels `camunda.io/database-restore: <name>` and `camunda.io/component: pg-restore`. The Job stays until you delete the restore, so that you can read its logs.
+A `DatabaseRestore` named `<name>` runs the Job `<name>-pg-restore` in its namespace. The Job and its pod carry the labels `camunda.io/database-restore: <name>` and `camunda.io/component: pg-restore`. A Job that ends on its own stays until you delete the restore, so that you can read its logs.
 
 The smallest restore names the database and a completed backup:
 
@@ -63,7 +63,7 @@ spec:
       key: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
 ```
 
-When the restore starts, it records the backup, the key, and the bucket in its status. During the restore, the backup can go, or a new backup of the same name can replace it. The bucket can also move to another location. Then the restore waits 10 minutes, and fails.
+When the restore starts, it records the backup, the key, and the bucket in its status. Before the Job starts, the backup can go, or a new backup of the same name can replace it. The bucket can also move to another location. Then the restore waits 10 minutes, and fails. After the Job starts, the restore follows only the Job, and a change of the backup or the bucket does not reach it.
 
 ## Pod and permissions
 
@@ -89,7 +89,7 @@ A restore whose controller owner is a resource of the group `core.camunda.io`, s
 
 The Job fails after `spec.pod.activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving after the restore starts, such as a deleted Secret or an image that does not pull. The restore then waits 10 minutes for it to recover. After that, the restore fails. A restore in `Pending` waits with no limit.
 
-A failed restore can leave a partly restored database. Correct the cause and create a new restore. A new restore starts from the same state, because it drops the relations of the user first.
+A restore that fails while its Job runs deletes the Job. It holds the database until the pods of the Job have stopped. A failed restore can leave a partly restored database. Correct the cause and create a new restore. A new restore starts from the same state, because it drops the relations of the user first.
 
 ## Deletion
 

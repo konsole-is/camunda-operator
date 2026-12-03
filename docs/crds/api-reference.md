@@ -1340,7 +1340,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `phase` _[DatabaseRestorePhase](#databaserestorephase)_ | Phase is the phase of the restore. Completed and Failed are final. |  | Enum: [Pending Restoring Completed Failed] <br />Optional: \{\} <br /> |
-| `jobName` _string_ | JobName is the Job that downloads the dump and runs pg_restore. The Job<br />stays until the restore is deleted, so its logs stay available. |  | Optional: \{\} <br /> |
+| `jobName` _string_ | JobName is the Job that downloads the dump and runs pg_restore. A Job<br />that ends on its own stays until the restore is deleted, so its logs stay<br />available. A restore that fails while its Job runs deletes the Job. |  | Optional: \{\} <br /> |
 | `backupUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | BackupUID is the UID of the DatabaseBackup of source.backupRef at the<br />start. A backup that is deleted and created again under the same name<br />is another backup, and the restore does not read it. |  | Optional: \{\} <br /> |
 | `objectKey` _string_ | ObjectKey is the key of the dump that the restore reads. |  | Optional: \{\} <br /> |
 | `bucketRef` _string_ | BucketRef is the ObjectStorageConfig that holds the dump. |  | Optional: \{\} <br /> |

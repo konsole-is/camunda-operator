@@ -43,10 +43,11 @@ import (
 const whatRestore = "the pg_restore Job"
 
 // restoreDatabase creates the pg_restore Job once and tracks it to its end.
-// Every look before the end resolves the source and the database again: a
-// backup that was replaced, a bucket that moved, or a DatabaseConfig that
+// Until the Job exists, each look resolves the source and the database again:
+// a backup that was replaced, a bucket that moved, or a DatabaseConfig that
 // points at another database holds the restore for the mid-run grace, then
-// fails it.
+// fails it. The Job carries the key and the database in its environment, so
+// once it exists the restore follows only the Job and its pods.
 func (r *Reconciler) restoreDatabase(ctx context.Context, restore *v1.DatabaseRestore) (hold, error) {
 	key := pinnedKey(restore)
 	if standalone(restore) {
@@ -65,36 +66,21 @@ func (r *Reconciler) restoreDatabase(ctx context.Context, restore *v1.DatabaseRe
 		}
 	}
 
-	var job *batchv1.Job
 	if restore.Status.JobName != "" {
-		recorded, gone, err := r.recordedJob(ctx, restore)
+		job, gone, err := r.recordedJob(ctx, restore)
 		if err != nil {
 			return settle, err
 		}
 		if gone {
 			r.fail(restore, fmt.Sprintf("the pg_restore Job %s disappeared before it completed", restore.Status.JobName))
 
-			return settle, nil
-		}
-		if !components.JobBelongsTo(recorded, restore) {
-			return r.foreignJob(restore, recorded), nil
-		}
-		job = recorded
-
-		status, err := ocfjob.DefaultConvergingStatusHandler(concepts.ConvergingOperationNone, job)
-		if err != nil {
-			return settle, err
-		}
-		switch status.Status {
-		case concepts.CompletionStatusCompleted:
-			r.complete(restore)
-
 			return shortly, nil
-		case concepts.CompletionStatusFailing:
-			r.fail(restore, fmt.Sprintf("the pg_restore Job %s failed: %s", job.Name, status.Reason))
-
-			return settle, nil
 		}
+		if !components.JobBelongsTo(job, restore) {
+			return r.foreignJob(restore, job), nil
+		}
+
+		return r.trackJob(ctx, restore, job)
 	}
 
 	res, failure, err := r.resolve(ctx, restore)
@@ -111,11 +97,7 @@ func (r *Reconciler) restoreDatabase(ctx context.Context, restore *v1.DatabaseRe
 		return r.holdRunning(restore, failure), nil
 	}
 
-	if job == nil {
-		return r.createJob(ctx, restore, res, key)
-	}
-
-	return r.trackJob(ctx, restore)
+	return r.createJob(ctx, restore, res, key)
 }
 
 // pinnedKey is the claim key of the database that the restore started on.
@@ -187,6 +169,51 @@ func (r *Reconciler) foreignJob(restore *v1.DatabaseRestore, job *batchv1.Job) h
 	return settle
 }
 
+// trackJob maps the Job onto the restore through the status handler of the
+// ocf job primitive. A pod that cannot start uses no retry and never fails
+// the Job, so the mid-run grace bounds it.
+func (r *Reconciler) trackJob(ctx context.Context, restore *v1.DatabaseRestore, job *batchv1.Job) (hold, error) {
+	status, err := ocfjob.DefaultConvergingStatusHandler(concepts.ConvergingOperationNone, job)
+	if err != nil {
+		return settle, err
+	}
+	switch status.Status {
+	case concepts.CompletionStatusCompleted:
+		r.complete(restore)
+
+		return shortly, nil
+	case concepts.CompletionStatusFailing:
+		r.fail(restore, fmt.Sprintf("the pg_restore Job %s failed: %s", job.Name, status.Reason))
+
+		return shortly, nil
+	}
+
+	// The pods are selected by the restore UID that the pod template carries,
+	// so a leftover pod of another restore of the same name never holds this
+	// one. The read goes through the cache, which the pod watch keeps
+	// current. See podstate.Stuck.
+	stuck, err := podstate.Stuck(
+		ctx,
+		r.Client,
+		restore.Namespace,
+		map[string]string{components.RestoreUIDLabel: string(restore.UID)},
+		whatRestore,
+	)
+	if err != nil {
+		return settle, err
+	}
+	if stuck != nil {
+		return r.holdRunning(restore, stuck), nil
+	}
+
+	restore.Status.FirstFailedAt = nil
+	conditions.Stage(restore, progressing(restore, "the pg_restore Job runs"))
+
+	// The poll also checks the pods again, because a Job does not report
+	// their waiting states.
+	return hold{after: r.opts.PollInterval}, nil
+}
+
 // holdRunning stages a failure of a started restore. Within the grace, it
 // holds the restore. Past the grace, the restore fails. The grace counts from
 // when the dependency first stopped resolving, which status records.
@@ -198,7 +225,7 @@ func (r *Reconciler) holdRunning(restore *v1.DatabaseRestore, failure *condition
 	if now.Sub(restore.Status.FirstFailedAt.Time) > r.opts.MidRunGrace {
 		r.fail(restore, fmt.Sprintf("a dependency stopped resolving and did not recover: %s", failure.Message))
 
-		return settle
+		return shortly
 	}
 
 	conditions.Stage(restore, conditions.Failed(restore, failure))
@@ -269,34 +296,5 @@ func (r *Reconciler) createJob(
 	restore.Status.FirstFailedAt = nil
 	conditions.Stage(restore, progressing(restore, "the pg_restore Job runs"))
 
-	return hold{after: r.opts.PollInterval}, nil
-}
-
-// trackJob reports a running pg_restore Job. A pod that cannot start uses no
-// retry and never fails the Job, so the mid-run grace bounds it.
-func (r *Reconciler) trackJob(ctx context.Context, restore *v1.DatabaseRestore) (hold, error) {
-	// The pods are selected by the restore UID that the pod template carries,
-	// so a leftover pod of another restore of the same name never holds this
-	// one. The read goes through the cache, which the pod watch keeps
-	// current. See podstate.Stuck.
-	stuck, err := podstate.Stuck(
-		ctx,
-		r.Client,
-		restore.Namespace,
-		map[string]string{components.RestoreUIDLabel: string(restore.UID)},
-		whatRestore,
-	)
-	if err != nil {
-		return settle, err
-	}
-	if stuck != nil {
-		return r.holdRunning(restore, stuck), nil
-	}
-
-	restore.Status.FirstFailedAt = nil
-	conditions.Stage(restore, progressing(restore, "the pg_restore Job runs"))
-
-	// The poll also checks the pods again, because a Job does not report
-	// their waiting states.
 	return hold{after: r.opts.PollInterval}, nil
 }

@@ -266,6 +266,14 @@ func expectState(restore *v1.DatabaseRestore, phase v1.DatabaseRestorePhase, rea
 	return restore
 }
 
+// expectStateNow reads restore once, for Eventually and Consistently.
+func expectStateNow(g Gomega, restore *v1.DatabaseRestore) *v1.DatabaseRestore {
+	var current v1.DatabaseRestore
+	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(restore), &current)).To(Succeed())
+
+	return &current
+}
+
 // jobOf waits for the pg_restore Job of restore and returns it.
 func jobOf(restore *v1.DatabaseRestore) *batchv1.Job {
 	GinkgoHelper()

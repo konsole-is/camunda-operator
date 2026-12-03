@@ -101,6 +101,65 @@ func (r *Reconciler) deleteJob(ctx context.Context, restore *v1.DatabaseRestore)
 		return false, nil
 	}
 
+	pods, err := r.podsOf(ctx, restore)
+	if err != nil {
+		return false, err
+	}
+
+	return len(pods) == 0, nil
+}
+
+// stopJob deletes the Job of an ended restore while the Job still runs, and
+// reports whether no pod of the restore runs any more. A Job that finished on
+// its own stays, so that its logs stay. The pods of a Job that ended remain in
+// a final phase, and they write nothing.
+func (r *Reconciler) stopJob(ctx context.Context, restore *v1.DatabaseRestore) (bool, error) {
+	key := types.NamespacedName{Namespace: restore.Namespace, Name: components.JobName(restore)}
+
+	var job batchv1.Job
+	err := r.APIReader.Get(ctx, key, &job)
+	switch {
+	case err != nil && !apierrors.IsNotFound(err):
+		return false, fmt.Errorf("reading the pg_restore Job: %w", err)
+	case err == nil && components.JobBelongsTo(&job, restore) && job.DeletionTimestamp.IsZero() && !finished(&job):
+		// The UID precondition makes the read and the delete one step.
+		if err := r.Delete(
+			ctx, &job,
+			client.PropagationPolicy(metav1.DeletePropagationBackground),
+			client.Preconditions{UID: &job.UID},
+		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+			return false, fmt.Errorf("deleting the pg_restore Job: %w", err)
+		}
+	}
+
+	pods, err := r.podsOf(ctx, restore)
+	if err != nil {
+		return false, err
+	}
+	for i := range pods {
+		if phase := pods[i].Status.Phase; phase != corev1.PodSucceeded && phase != corev1.PodFailed {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
+// finished reports whether job reached its Complete or Failed condition.
+func finished(job *batchv1.Job) bool {
+	for _, condition := range job.Status.Conditions {
+		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
+		if done && condition.Status == corev1.ConditionTrue {
+			return true
+		}
+	}
+
+	return false
+}
+
+// podsOf lists every pod of the restore in the live API, by the restore UID
+// that the pod template carries.
+func (r *Reconciler) podsOf(ctx context.Context, restore *v1.DatabaseRestore) ([]corev1.Pod, error) {
 	var pods corev1.PodList
 	if err := r.APIReader.List(
 		ctx,
@@ -108,8 +167,8 @@ func (r *Reconciler) deleteJob(ctx context.Context, restore *v1.DatabaseRestore)
 		client.InNamespace(restore.Namespace),
 		client.MatchingLabels{components.RestoreUIDLabel: string(restore.UID)},
 	); err != nil {
-		return false, fmt.Errorf("listing the pods of the pg_restore Job: %w", err)
+		return nil, fmt.Errorf("listing the pods of the pg_restore Job: %w", err)
 	}
 
-	return len(pods.Items) == 0, nil
+	return pods.Items, nil
 }

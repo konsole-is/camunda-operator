@@ -113,8 +113,9 @@ type DatabaseRestoreStatus struct {
 	// Phase is the phase of the restore. Completed and Failed are final.
 	// +optional
 	Phase DatabaseRestorePhase `json:"phase,omitempty"`
-	// JobName is the Job that downloads the dump and runs pg_restore. The Job
-	// stays until the restore is deleted, so its logs stay available.
+	// JobName is the Job that downloads the dump and runs pg_restore. A Job
+	// that ends on its own stays until the restore is deleted, so its logs stay
+	// available. A restore that fails while its Job runs deletes the Job.
 	// +optional
 	JobName string `json:"jobName,omitempty"`
 	// BackupUID is the UID of the DatabaseBackup of source.backupRef at the

@@ -2995,7 +2995,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaserestorestatus"
       },
       "status.jobName": {
-        "description": "JobName is the Job that downloads the dump and runs pg_restore. The Job\nstays until the restore is deleted, so its logs stay available.",
+        "description": "JobName is the Job that downloads the dump and runs pg_restore. A Job\nthat ends on its own stays until the restore is deleted, so its logs stay\navailable. A restore that fails while its Job runs deletes the Job.",
         "anchor": "#databaserestorestatus"
       },
       "status.objectKey": {

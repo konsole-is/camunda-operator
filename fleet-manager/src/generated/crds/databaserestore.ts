@@ -970,8 +970,9 @@ export interface DatabaseRestoreStatus {
    */
   firstFailedAt?: string;
   /**
-   * JobName is the Job that downloads the dump and runs pg_restore. The Job
-   * stays until the restore is deleted, so its logs stay available.
+   * JobName is the Job that downloads the dump and runs pg_restore. A Job
+   * that ends on its own stays until the restore is deleted, so its logs stay
+   * available. A restore that fails while its Job runs deletes the Job.
    */
   jobName?: string;
   /**

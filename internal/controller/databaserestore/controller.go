@@ -27,7 +27,8 @@ limitations under the License.
 //
 // The files follow the phases. admit.go resolves the source and the database,
 // registers the writer, and starts the restore. restore.go creates and tracks
-// the pg_restore Job. finalizer.go removes the Job and the writer Lease. This
+// the pg_restore Job. finalizer.go stops the Job of an ended restore and
+// removes the Job and the writer Lease of a deleted one. This
 // file holds what every phase shares: Reconcile, the terminal phases, and the
 // wiring.
 package databaserestore
@@ -220,8 +221,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	if restore.Terminal() {
 		// A restore that ends in this look keeps its Lease until the flush
-		// makes the terminal phase durable. The next look releases it here.
+		// makes the terminal phase durable. A later look releases it here,
+		// once no pod of the restore writes the database any more.
 		r.stageTerminal(&restore)
+		stopped, err := r.stopJob(ctx, &restore)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !stopped {
+			return ctrl.Result{RequeueAfter: shortly.after}, nil
+		}
 
 		return ctrl.Result{}, storagewriter.ReleaseAll(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, restore.UID)
 	}
