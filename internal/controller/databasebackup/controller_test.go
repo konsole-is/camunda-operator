@@ -313,6 +313,7 @@ var _ = Describe("DatabaseBackup deletion", func() {
 		Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
 		expectGone(backup)
 		Expect(bucket.Deleted()).To(ContainElement(backup.Status.ObjectKey))
+		Expect(w.readers(Default)).To(BeEmpty(), "the deleted backup still reads the database")
 	})
 
 	It("removes the finalizer of a backup that never started", func() {
@@ -330,11 +331,7 @@ var _ = Describe("DatabaseBackup deletion", func() {
 		backup := createBackup(w)
 		expectState(backup, v1.DatabaseBackupRunning, v1.ReasonProgressing)
 
-		readers, err := storagewriter.Readers(
-			ctx, k8sClient, claimNamespace, w.claimKey(), clusterstorage.ClaimLeaseName(w.claimKey()), "",
-		)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(readers).To(Equal([]string{"DatabaseBackup " + w.namespace + "/" + backup.Name}))
+		Expect(w.readers(Default)).To(Equal([]string{"DatabaseBackup " + w.namespace + "/" + backup.Name}))
 		writers, err := storagewriter.Live(
 			ctx, k8sClient, claimNamespace, w.claimKey(), clusterstorage.ClaimLeaseName(w.claimKey()), "", "a-cluster",
 		)
@@ -343,11 +340,7 @@ var _ = Describe("DatabaseBackup deletion", func() {
 
 		completeBackup(backup)
 		Eventually(func(g Gomega) {
-			readers, err := storagewriter.Readers(
-				ctx, k8sClient, claimNamespace, w.claimKey(), clusterstorage.ClaimLeaseName(w.claimKey()), "",
-			)
-			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(readers).To(BeEmpty())
+			g.Expect(w.readers(g)).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 	})
 

@@ -39,9 +39,10 @@ import (
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
 
-// The address of the database of every world.
+// The address of the database of every world. The host is a Service of the
+// namespace of the world, so no two worlds share a database or its Leases.
 const (
-	worldHost     = "postgres.databases.svc"
+	worldHost     = "postgres"
 	worldPort     = int32(5432)
 	worldDatabase = "keycloak"
 )

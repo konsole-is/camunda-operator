@@ -29,19 +29,18 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
-	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
 
-// The address of the database of every world.
+// The address of the database of every world. The host is a Service of the
+// namespace of the world, so no two worlds share a database or its Leases.
 const (
-	worldHost     = "postgres.databases.svc"
+	worldHost     = "postgres"
 	worldPort     = int32(5432)
 	worldDatabase = "keycloak"
 )
@@ -148,6 +147,15 @@ func (w *world) claimKey() string {
 	return clusterstorage.DatabaseClaimKey(w.namespace, worldHost, worldPort, worldDatabase)
 }
 
+// readers lists the reader Leases of the database of the world.
+func (w *world) readers(g Gomega) []string {
+	key := w.claimKey()
+	readers, err := storagewriter.Readers(ctx, k8sClient, claimNamespace, key, clusterstorage.ClaimLeaseName(key), "")
+	g.Expect(err).NotTo(HaveOccurred())
+
+	return readers
+}
+
 // registerWriter stands in for a restore of the database of the world. It
 // registers a writer Lease with no cluster, as a restore without a cluster
 // does, and returns the writer.
@@ -204,20 +212,10 @@ func createBackup(w *world, mutate ...func(*v1.DatabaseBackup)) *v1.DatabaseBack
 	}
 
 	Expect(k8sClient.Create(ctx, backup)).To(Succeed())
-	// A backup left behind reconciles every second, and the one worker makes
-	// later specs wait.
+	// The controller removes the backup, so its reader Lease goes with it.
 	DeferCleanup(func() {
 		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, backup))).To(Succeed())
-		key := client.ObjectKeyFromObject(backup)
-		Eventually(func(g Gomega) {
-			var current v1.DatabaseBackup
-			err := k8sClient.Get(ctx, key, &current)
-			if controllerutil.RemoveFinalizer(&current, logicalbackup.Finalizer) {
-				g.Expect(client.IgnoreNotFound(k8sClient.Update(ctx, &current))).To(Succeed())
-				err = k8sClient.Get(ctx, key, &current)
-			}
-			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		}, timeout, interval).Should(Succeed())
+		expectGone(backup)
 	})
 
 	return backup
