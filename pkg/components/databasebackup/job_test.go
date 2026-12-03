@@ -432,6 +432,23 @@ func TestBuildJobKeepsDumpEnvOutOfTheUploadContainer(t *testing.T) {
 	assert.Equal(t, "UTC", envValue(upload, "TZ"))
 }
 
+// A ResourceQuota that requires requests or limits refuses a pod without
+// them, and the deletion of the backup then waits on the cleanup Job.
+func TestBuildCleanupJobTakesThePodResources(t *testing.T) {
+	t.Parallel()
+
+	in := cleanupInput()
+	resources := corev1.ResourceRequirements{
+		Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("64Mi")},
+		Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("128Mi")},
+	}
+	in.Pod = &v1.DumpPodSpec{Resources: &resources}
+	job, err := BuildCleanupJob(in)
+	require.NoError(t, err)
+
+	assert.Equal(t, resources, job.Spec.Template.Spec.Containers[0].Resources)
+}
+
 func TestBuildCleanupJobTakesThePodEnv(t *testing.T) {
 	t.Parallel()
 

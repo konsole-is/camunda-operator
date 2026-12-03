@@ -43,7 +43,7 @@ type CleanupJobInput struct {
 	Backup *v1.DatabaseBackup
 	// Pod shapes the pod the way it shaped the pod of the dump Job, so the
 	// cleanup runs on the same pod identity surface. Nil means defaults. Its
-	// environment reaches the delete container.
+	// environment and its resources reach the delete container.
 	Pod *v1.DumpPodSpec
 	// Bucket is the bucket contract. It uses workload identity. The manager
 	// cleans a bucket with static credentials directly.
@@ -87,15 +87,19 @@ func BuildCleanupJob(in CleanupJobInput) (*batchv1.Job, error) {
 		{Name: EnvUploadStorageName, Value: in.Bucket.Name},
 		{Name: EnvUploadStorageSpec, Value: string(spec)},
 	}
-	template := podTemplate(pod, in.Bucket, managed, in.ServiceAccountName)
-	template.Spec.Containers = []corev1.Container{{
+	container := corev1.Container{
 		Name:            "delete",
 		Image:           in.CLIImage,
 		Args:            []string{"delete"},
 		Env:             mergeEnv(env, pod.ExtraEnv),
 		EnvFrom:         pod.ExtraEnvFrom,
 		SecurityContext: security,
-	}}
+	}
+	if pod.Resources != nil {
+		container.Resources = *pod.Resources
+	}
+	template := podTemplate(pod, in.Bucket, managed, in.ServiceAccountName)
+	template.Spec.Containers = []corev1.Container{container}
 
 	return &batchv1.Job{
 		TypeMeta: metav1.TypeMeta{APIVersion: "batch/v1", Kind: "Job"},
