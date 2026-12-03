@@ -31,7 +31,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	dscomponents "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -86,7 +86,7 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: dsServer, Namespace: dsNamespace},
 			Spec: v1.DatabaseServerSpec{
-				Class:      dscomponents.ShippedClass,
+				Class:      cloudnativepg.ShippedClass,
 				ReleaseRef: dsRelease,
 				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
 					Requests: &v1.CPUAndMemory{
@@ -184,9 +184,9 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
 		Expect(contract.OwnerReferences).To(ContainElement(HaveField("Name", dsServer)))
 		Expect(contract.Spec.Engine).To(Equal(v1.DatabaseEnginePostgres))
-		Expect(contract.Spec.Host).To(Equal(dscomponents.ReadWriteHost(current)))
-		Expect(contract.Spec.Port).To(BeEquivalentTo(dscomponents.PostgresPort))
-		Expect(contract.Spec.AdminCredentialsSecretRef.Name).To(Equal(dscomponents.SuperuserSecretName(current)))
+		Expect(contract.Spec.Host).To(Equal(cloudnativepg.ReadWriteHost(current)))
+		Expect(contract.Spec.Port).To(BeEquivalentTo(cloudnativepg.PostgresPort))
+		Expect(contract.Spec.AdminCredentialsSecretRef.Name).To(Equal(cloudnativepg.SuperuserSecretName(current)))
 		Expect(contract.Spec.PITR).NotTo(BeNil())
 		Expect(contract.Spec.PITR.Enabled).To(BeTrue())
 		Expect(contract.Spec.PITR.Recovery).To(Equal(v1.RecoveryModeOperator))
@@ -210,7 +210,7 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(lines).To(HaveLen(2), out)
 		Expect(strings.Fields(lines[0])).To(Equal([]string{"NAME", "READY", "REASON", "CLASS", "AGE"}), out)
 		Expect(strings.Fields(lines[1])).To(
-			HaveExactElements(dsServer, "True", v1.ReasonHealthy, dscomponents.ShippedClass, Not(BeEmpty())), out,
+			HaveExactElements(dsServer, "True", v1.ReasonHealthy, cloudnativepg.ShippedClass, Not(BeEmpty())), out,
 		)
 
 		out, err = utils.Kubectl("get", dsResource, dsServer, "-n", dsNamespace, "-o", "wide")
@@ -225,7 +225,7 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 
 	It("runs on the shipped class, which the operator accepts", func() {
 		var class v1.DatabaseServerClass
-		Expect(utils.Get("databaseserverclass", dscomponents.ShippedClass, "", &class)).To(Succeed())
+		Expect(utils.Get("databaseserverclass", cloudnativepg.ShippedClass, "", &class)).To(Succeed())
 		accepted := meta.FindStatusCondition(class.Status.Conditions, v1.ConditionAccepted)
 		Expect(accepted).NotTo(BeNil())
 		Expect(accepted.Status).To(Equal(metav1.ConditionTrue))
@@ -239,7 +239,7 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 
 		prefix := strings.Join([]string{
 			backupBasePath, dsArchivePathSegment, dsNamespace,
-			dscomponents.ArchiveSegment(current), dscomponents.ClusterName(current), "base",
+			cloudnativepg.ArchiveSegment(current), cloudnativepg.ClusterName(current), "base",
 		}, "/") + "/"
 
 		objects, err := utils.RustFSObjectsWithPrefix(rustfsNamespace, prefix, storeTimeout)

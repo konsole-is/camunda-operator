@@ -24,7 +24,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
 
@@ -97,7 +97,7 @@ func TestServerIsOneThatTheCloudNativePGClassServes(t *testing.T) {
 		Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 	}}
 
-	_, err := databaseserver.Resolve(Server(v), nil, nil)
+	_, err := cloudnativepg.Resolve(Server(v), nil, nil)
 	assert.NoError(t, err)
 }
 

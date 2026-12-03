@@ -34,7 +34,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
-	dscomponents "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
@@ -120,10 +120,10 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		By("running the database server on CloudNativePG")
 		var current v1.DatabaseServer
 		Expect(utils.Get(dsResource, server, planeClaimNamespace, &current)).To(Succeed())
-		Expect(current.Spec.Class).To(Equal(dscomponents.ShippedClass))
+		Expect(current.Spec.Class).To(Equal(cloudnativepg.ShippedClass))
 		exists, err := utils.Exists(
 			"clusters.postgresql.cnpg.io",
-			dscomponents.ClusterName(serverState(Default, &current)),
+			cloudnativepg.ClusterName(serverState(Default, &current)),
 			planeClaimNamespace,
 		)
 		Expect(err).NotTo(HaveOccurred())
@@ -158,7 +158,7 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 		ObjectMeta: metav1.ObjectMeta{Name: planeClaimEnvironment},
 		Spec: fleetv1alpha1.EnvironmentSpec{
 			PlatformConfigRef:     planeClaimPlatform,
-			DatabaseServerClasses: []string{dscomponents.ShippedClass},
+			DatabaseServerClasses: []string{cloudnativepg.ShippedClass},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionManagementDatabase: {
 					Required: true,
@@ -170,7 +170,7 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 			// registration.
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
 				pluginstartup.RegistrationManagementDatabaseServer: {
-					"class": {Value: &apiextensionsv1.JSON{Raw: []byte(strconv.Quote(dscomponents.ShippedClass))}},
+					"class": {Value: &apiextensionsv1.JSON{Raw: []byte(strconv.Quote(cloudnativepg.ShippedClass))}},
 					"size": {Value: &apiextensionsv1.JSON{
 						Raw: []byte(`{"resources":{"requests":{"cpu":"250m","memory":"512Mi"}}}`),
 					}},

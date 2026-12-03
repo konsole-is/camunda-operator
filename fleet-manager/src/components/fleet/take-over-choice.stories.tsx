@@ -39,7 +39,7 @@ const controller: ForeignManager = {
 };
 const server: ForeignManager = {
   ...controller,
-  name: "camunda-operator/databaseserver-recovery",
+  name: "camunda-operator/cloudnativepgserver-recovery",
 };
 const restore: ForeignManager = {
   ...controller,

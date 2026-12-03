@@ -106,6 +106,8 @@ The operator validates every contract and reports the result on `Ready`. It chec
 
 A `DatabaseServer` does not say how it runs. It names a [DatabaseServerClass](crds/databaseserverclass.md), and the class names a controller in `spec.controller`. That controller provides the server. The operator brings the controller `camunda.io/cloudnative-pg` and creates its class `cloudnative-pg`. A plugin can bring a controller for another provider, for example a managed database of a cloud.
 
+No core controller of the operator serves a `DatabaseServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`.
+
 The class follows three rules:
 
 - The controller that a class names is the one writer of the status of that class and of each server of the class. A server of a class that no controller serves has no status.

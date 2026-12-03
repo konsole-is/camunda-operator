@@ -31,13 +31,13 @@ import (
 )
 
 // cloudNativePGPackages are the packages of the root module that may import
-// a type of CloudNativePG: the CloudNativePG controller and the class
-// controller, their pure package, the CloudNativePG wrappers, the scheme of
+// a type of CloudNativePG: the server and class controllers of CloudNativePG,
+// their pure package, the CloudNativePG wrappers, the scheme of
 // the manager, and the e2e suites with their helpers.
 var cloudNativePGPackages = []string{
-	"internal/controller/databaseserver",
-	"internal/controller/databaseserverclass",
-	"pkg/components/databaseserver",
+	"internal/controller/cloudnativepgserver",
+	"internal/controller/cloudnativepgclass",
+	"pkg/components/cloudnativepg",
 	"pkg/wrappers/cnpgcluster",
 	"pkg/wrappers/barmanobjectstore",
 	"pkg/wrappers/cnpgscheduledbackup",
@@ -53,7 +53,7 @@ var cloudNativePGImports = []string{
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster",
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore",
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgscheduledbackup",
-	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver",
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg",
 }
 
 // The core of the operator serves a DatabaseServer of any class, so no package

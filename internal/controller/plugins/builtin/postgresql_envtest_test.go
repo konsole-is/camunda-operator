@@ -33,7 +33,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
-	servercomponents "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
@@ -82,7 +82,7 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 			To(HaveKeyWithValue("eks.amazonaws.com/role-arn", "arn:aws:iam::1:role/pg"))
 		// The API server accepted the server, and the class cloudnative-pg
 		// serves it.
-		Expect(servercomponents.Resolve(&server, nil, &release.Spec)).Error().NotTo(HaveOccurred())
+		Expect(cloudnativepg.Resolve(&server, nil, &release.Spec)).Error().NotTo(HaveOccurred())
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionFalse, "Blocked")
 
 		createContract(newDatabaseConfig(claim))

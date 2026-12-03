@@ -33,10 +33,10 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
+	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgserver"
 	"github.com/konsole-is/camunda-operator/internal/controller/database"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
-	"github.com/konsole-is/camunda-operator/internal/controller/databaseserver"
-	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverclass"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
@@ -82,7 +82,7 @@ type Options struct {
 // first reconciler that cannot register, and its error names the kind of
 // that reconciler. It also adds the Writer of internal/pluginstartup, which
 // writes the core PluginSections and the built-in PluginRegistrations at
-// each start, and the start task of internal/controller/databaseserverclass,
+// each start, and the start task of internal/controller/cloudnativepgclass,
 // which creates the shipped DatabaseServerClass and its settings when they
 // are absent. Setup refuses an opts.ServiceAccount with an empty namespace
 // or name.
@@ -144,7 +144,7 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 			}).SetupWithManager(mgr)
 		}},
 		{"DatabaseServer", func() error {
-			return (&databaseserver.DatabaseServerReconciler{
+			return (&cloudnativepgserver.Reconciler{
 				Client:       c,
 				APIReader:    reader,
 				Scheme:       scheme,
@@ -152,7 +152,7 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 			}).SetupWithManager(mgr)
 		}},
 		{"DatabaseServerClass", func() error {
-			return (&databaseserverclass.Reconciler{
+			return (&cloudnativepgclass.Reconciler{
 				Client:    c,
 				APIReader: reader,
 				Scheme:    scheme,
@@ -281,7 +281,7 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 		return fmt.Errorf("setting up the plugin startup writer: %w", err)
 	}
 
-	if err := mgr.Add(databaseserverclass.NewShipped(c)); err != nil {
+	if err := mgr.Add(cloudnativepgclass.NewShipped(c)); err != nil {
 		return fmt.Errorf("setting up the shipped database server class: %w", err)
 	}
 
