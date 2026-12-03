@@ -38,9 +38,9 @@ func goldenServer() *apiv1.DatabaseServer {
 	return &apiv1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders-pg", Namespace: "team-a"},
 		Spec: apiv1.DatabaseServerSpec{
-			PresetRef:            "small",
+			Class:                "cloudnative-pg",
 			Instances:            new(int32(2)),
-			StorageSize:          new(resource.MustParse("20Gi")),
+			Storage:              &apiv1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
 			DatabaseServerConfig: "orders-pg",
 		},
 	}

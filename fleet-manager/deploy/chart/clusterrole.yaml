@@ -13,7 +13,6 @@ rules:
   - apiGroups: [core.camunda.io]
     resources:
       - camundaclusterpresets
-      - databaseserverpresets
       - camundareleases
       - camundaplatformconfigs
       - objectstorageconfigs
@@ -46,10 +45,11 @@ rules:
       - camundamanagementclusters
       - camundaoptimizes
       - databaseservers
+      - databaseserverclasses
       - databases
     verbs: [get, list, watch]
   - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusters]
+    resources: [elasticsearchclusters, cloudnativepgsettings]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]

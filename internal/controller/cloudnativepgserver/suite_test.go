@@ -1,0 +1,410 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package cloudnativepgserver
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+
+	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
+	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/grace"
+	"github.com/konsole-is/camunda-operator/pkg/pgbootstrap"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
+	"github.com/konsole-is/camunda-operator/test/envtest"
+)
+
+// timeout and interval bound the Eventually polling of every envtest assertion.
+const (
+	timeout  = envtest.Timeout
+	interval = envtest.Interval
+)
+
+var (
+	env       *envtest.Env
+	ctx       context.Context
+	k8sClient client.Client
+
+	// backupLists counts the base backup reads of the reconciler, so a spec
+	// can show that a server without an archive pays for none.
+	backupLists *backupListCounter
+
+	// objectStoreApplies is the client the components apply through, with a
+	// switch that refuses the ObjectStore of one namespace.
+	objectStoreApplies *objectStoreApplyBlocker
+
+	// reconciler is the reconciler that the manager runs. A spec calls it
+	// directly to read the result of one reconcile.
+	reconciler *Reconciler
+
+	// primaries is the write-ahead log of every server of the suite.
+	primaries *fakeWAL
+)
+
+// suiteArchiveWait is how long a recovery of the suite waits for its archive.
+// A spec that holds the archive back for a moment stays well inside it, and a
+// spec that waits it out still ends inside its timeout.
+const suiteArchiveWait = 6 * time.Second
+
+// fakeWAL is the write-ahead log of the primary instance of every server in
+// the suite. The servers are told apart by the namespace in the host of the
+// connection, and every spec runs in a namespace of its own. By default the
+// archive of a namespace holds each segment as soon as it is closed.
+type fakeWAL struct {
+	mu sync.Mutex
+	// closed counts the segments that a namespace closed.
+	closed map[string]int
+	// holding are the namespaces whose archive lacks the last closed segment.
+	holding map[string]bool
+	// silent are the namespaces whose primary does not answer.
+	silent map[string]bool
+}
+
+// CloseSegment ends the next segment of the namespace of conn.
+func (f *fakeWAL) CloseSegment(_ context.Context, conn pgbootstrap.Connection) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	namespace := hostNamespace(conn.Host)
+	if f.silent[namespace] {
+		return "", errors.New("the spec silences this primary")
+	}
+	f.closed[namespace]++
+
+	return walSegment(f.closed[namespace]), nil
+}
+
+// LastArchived returns the last segment that the archive of the namespace of
+// conn holds.
+func (f *fakeWAL) LastArchived(_ context.Context, conn pgbootstrap.Connection) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	namespace := hostNamespace(conn.Host)
+	if f.silent[namespace] {
+		return "", errors.New("the spec silences this primary")
+	}
+
+	archived := f.closed[namespace]
+	if f.holding[namespace] {
+		archived--
+	}
+	if archived <= 0 {
+		return "", nil
+	}
+
+	return walSegment(archived), nil
+}
+
+// holdArchive keeps the last segment that namespace closed out of its
+// archive, until releaseArchive.
+func (f *fakeWAL) holdArchive(namespace string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.holding[namespace] = true
+}
+
+// releaseArchive lets the archive of namespace receive every closed segment.
+func (f *fakeWAL) releaseArchive(namespace string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	delete(f.holding, namespace)
+}
+
+// silence makes the primary of namespace answer no query.
+func (f *fakeWAL) silence(namespace string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.silent[namespace] = true
+}
+
+// closedIn returns how many segments the primary of namespace closed.
+func (f *fakeWAL) closedIn(namespace string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.closed[namespace]
+}
+
+// hostNamespace returns the namespace of a read-write host of the form
+// <cluster>-rw.<namespace>.svc.
+func hostNamespace(host string) string {
+	parts := strings.Split(host, ".")
+	if len(parts) < 2 {
+		return ""
+	}
+
+	return parts[1]
+}
+
+// walSegment names the nth segment of timeline 1.
+func walSegment(n int) string {
+	return fmt.Sprintf("00000001%08X%08X", 0, n)
+}
+
+// suiteGracePeriods are longer than any spec, so no condition of the suite
+// reaches Degraded or Down.
+var suiteGracePeriods = grace.Periods{Workload: time.Hour, Datastore: 2 * time.Hour}
+
+// objectStoreApplyBlocker refuses the apply of a Barman Cloud ObjectStore in
+// the namespaces a spec named, and passes every other write on. It is how a
+// spec shows what the server records while the archive is still in the place
+// it was: a rejected apply leaves the ObjectStore describing the bucket the
+// server came from.
+type objectStoreApplyBlocker struct {
+	client.Client
+
+	mu       sync.Mutex
+	refusing map[string]bool
+	// beforeApply runs before each ObjectStore apply that passes, when a spec
+	// set it.
+	beforeApply func(store *barmanobjectstore.ObjectStore)
+}
+
+// Patch refuses the ObjectStore of a namespace the spec named.
+func (c *objectStoreApplyBlocker) Patch(
+	ctx context.Context,
+	obj client.Object,
+	patch client.Patch,
+	opts ...client.PatchOption,
+) error {
+	if store, ok := obj.(*barmanobjectstore.ObjectStore); ok {
+		if c.refuses(obj.GetNamespace()) {
+			return apierrors.NewInternalError(errors.New("the spec refuses this ObjectStore apply"))
+		}
+		if hook := c.applyHook(); hook != nil {
+			hook(store)
+		}
+	}
+
+	return c.Client.Patch(ctx, obj, patch, opts...)
+}
+
+// onApply makes hook run before each ObjectStore apply that passes. A nil
+// hook removes it.
+func (c *objectStoreApplyBlocker) onApply(hook func(store *barmanobjectstore.ObjectStore)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.beforeApply = hook
+}
+
+func (c *objectStoreApplyBlocker) applyHook() func(store *barmanobjectstore.ObjectStore) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.beforeApply
+}
+
+// refuse makes every later ObjectStore apply in namespace fail.
+func (c *objectStoreApplyBlocker) refuse(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.refusing[namespace] = true
+}
+
+// allow lets the ObjectStore applies of namespace through again.
+func (c *objectStoreApplyBlocker) allow(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	delete(c.refusing, namespace)
+}
+
+// refuses reports whether the ObjectStore applies of namespace fail.
+func (c *objectStoreApplyBlocker) refuses(namespace string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.refusing[namespace]
+}
+
+// backupListCounter is the client of the manager with a counter over the
+// CloudNativePG backup reads, keyed by the namespace each read is scoped to.
+// Every spec runs in a namespace of its own, so the counts never cross.
+type backupListCounter struct {
+	client.Client
+
+	mu     sync.Mutex
+	counts map[string]int
+	// beforeOutcome runs once, before the next recovery outcome that the
+	// reconciler publishes, when a spec set it.
+	beforeOutcome func()
+	// failStatusPatch makes the next status patch fail, when a spec set it.
+	failStatusPatch bool
+}
+
+// Status refuses the next status patch when a spec asked for it, and passes
+// every other status write on.
+func (c *backupListCounter) Status() client.SubResourceWriter {
+	return &refusingStatusWriter{SubResourceWriter: c.Client.Status(), c: c}
+}
+
+// refusingStatusWriter is the status writer of backupListCounter.
+type refusingStatusWriter struct {
+	client.SubResourceWriter
+	c *backupListCounter
+}
+
+// Patch fails once after failNextStatusPatch.
+func (w *refusingStatusWriter) Patch(
+	ctx context.Context,
+	obj client.Object,
+	patch client.Patch,
+	opts ...client.SubResourcePatchOption,
+) error {
+	w.c.mu.Lock()
+	refuse := w.c.failStatusPatch
+	w.c.failStatusPatch = false
+	w.c.mu.Unlock()
+	if refuse {
+		return apierrors.NewInternalError(errors.New("the spec refuses this status patch"))
+	}
+
+	return w.SubResourceWriter.Patch(ctx, obj, patch, opts...)
+}
+
+// failNextStatusPatch makes the next status patch of the reconciler fail.
+func (c *backupListCounter) failNextStatusPatch() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.failStatusPatch = true
+}
+
+// Patch runs the hook of a spec before a published recovery outcome, and
+// passes every write on.
+func (c *backupListCounter) Patch(
+	ctx context.Context,
+	obj client.Object,
+	patch client.Patch,
+	opts ...client.PatchOption,
+) error {
+	patchOptions := &client.PatchOptions{}
+	patchOptions.ApplyOptions(opts)
+	if patchOptions.FieldManager == string(components.RecoveryFieldManager) {
+		c.mu.Lock()
+		hook := c.beforeOutcome
+		c.beforeOutcome = nil
+		c.mu.Unlock()
+		if hook != nil {
+			hook()
+		}
+	}
+
+	return c.Client.Patch(ctx, obj, patch, opts...)
+}
+
+// onNextOutcome makes hook run once, before the next recovery outcome.
+func (c *backupListCounter) onNextOutcome(hook func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.beforeOutcome = hook
+}
+
+// List counts a read of the CloudNativePG backups and passes every read on.
+func (c *backupListCounter) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if _, ok := list.(*cnpgv1.BackupList); ok {
+		options := &client.ListOptions{}
+		for _, opt := range opts {
+			opt.ApplyToList(options)
+		}
+		c.mu.Lock()
+		c.counts[options.Namespace]++
+		c.mu.Unlock()
+	}
+
+	return c.Client.List(ctx, list, opts...)
+}
+
+// countIn returns how often the reconciler has read the backups of namespace.
+func (c *backupListCounter) countIn(namespace string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.counts[namespace]
+}
+
+func TestDatabaseServerController(t *testing.T) {
+	RegisterFailHandler(Fail)
+
+	RunSpecs(t, "CloudNativePG Server Controller Suite")
+}
+
+var _ = BeforeSuite(func() {
+	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
+
+	env = envtest.Start(func(mgr ctrl.Manager) error {
+		backupLists = &backupListCounter{Client: mgr.GetClient(), counts: map[string]int{}}
+		primaries = &fakeWAL{closed: map[string]int{}, holding: map[string]bool{}, silent: map[string]bool{}}
+
+		// Uncached, as SetupWithManager builds it: see the componentClient
+		// field. The spec keeps a handle on it to refuse one apply.
+		applies, err := client.New(mgr.GetConfig(), client.Options{
+			Scheme: mgr.GetScheme(),
+			Mapper: mgr.GetRESTMapper(),
+		})
+		if err != nil {
+			return err
+		}
+		objectStoreApplies = &objectStoreApplyBlocker{Client: applies, refusing: map[string]bool{}}
+
+		reconciler = &Reconciler{
+			Client:          backupLists,
+			APIReader:       mgr.GetAPIReader(),
+			Scheme:          mgr.GetScheme(),
+			componentClient: objectStoreApplies,
+			// Short, so the specs exercise the requeue that waits on the
+			// superuser Secret inside their timeout.
+			RetryInterval: 500 * time.Millisecond,
+			ArchiveWait:   suiteArchiveWait,
+			WAL:           primaries,
+			GracePeriods:  suiteGracePeriods,
+		}
+		return reconciler.SetupWithManager(mgr)
+	})
+
+	ctx, k8sClient = env.Ctx, env.Client
+
+	// Each server of the specs names the shipped class, unless a spec names a
+	// class of its own.
+	Expect(cloudnativepgclass.NewShipped(k8sClient).Apply(ctx)).To(Succeed())
+})
+
+var _ = AfterSuite(func() {
+	By("tearing down the test environment")
+	Eventually(env.Stop, time.Minute, time.Second).Should(Succeed())
+})

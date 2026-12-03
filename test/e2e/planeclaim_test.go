@@ -28,14 +28,13 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
-	dscomponents "github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
@@ -46,11 +45,10 @@ const (
 	planeClaimNamespace = "plane-claim-e2e"
 	planeClaimName      = "plane"
 	// The cluster-scoped objects of the flow. The Environment gives the
-	// platform config and the database server preset, so the claim selects
-	// the option and sets no parameter.
+	// platform config and the values of the database server, on the shipped
+	// class, so the claim selects the option and sets no parameter.
 	planeClaimEnvironment = "plane-claim-e2e"
 	planeClaimPlatform    = "plane-claim-e2e"
-	planeClaimDBPreset    = "plane-claim-e2e"
 
 	planeClaimResource = "camundamanagementclusterclaims.fleet.camunda.io"
 
@@ -78,20 +76,9 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		)
 		Expect(err).NotTo(HaveOccurred())
 
-		By("creating the client secret, the platform config, and the database server preset")
+		By("creating the client secret and the platform config")
 		Expect(apply(oidcManagementClientSecret())).To(Succeed())
 		Expect(apply(oidcManagementPlatformConfig(planeClaimPlatform, planeClaimNamespace))).To(Succeed())
-		Expect(apply(&v1.DatabaseServerPreset{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerPreset"},
-			ObjectMeta: metav1.ObjectMeta{Name: planeClaimDBPreset},
-			Spec: v1.DatabaseServerPresetSpec{
-				Server: v1.DatabaseServerSpec{
-					Instances:   new(int32(1)),
-					Resources:   requests("250m", "512Mi"),
-					StorageSize: new(resource.MustParse("2Gi")),
-				},
-			},
-		})).To(Succeed())
 
 		By("creating the Environment and waiting until it finds every object it names")
 		Expect(apply(planeClaimEnvironmentObject())).To(Succeed())
@@ -108,9 +95,6 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		)
 		_, _ = utils.Kubectl("delete", environmentResource, planeClaimEnvironment, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccPlatformResource, planeClaimPlatform, "--ignore-not-found")
-		_, _ = utils.Kubectl(
-			"delete", "databaseserverpresets.core.camunda.io", planeClaimDBPreset, "--ignore-not-found",
-		)
 		_, _ = utils.Kubectl(
 			"delete", "secret", mcOIDCClientSecretName, "-n", namespace, "--ignore-not-found",
 		)
@@ -136,9 +120,10 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		By("running the database server on CloudNativePG")
 		var current v1.DatabaseServer
 		Expect(utils.Get(dsResource, server, planeClaimNamespace, &current)).To(Succeed())
+		Expect(current.Spec.Class).To(Equal(cloudnativepg.ShippedClass))
 		exists, err := utils.Exists(
 			"clusters.postgresql.cnpg.io",
-			dscomponents.ClusterName(&current),
+			cloudnativepg.ClusterName(serverState(Default, &current)),
 			planeClaimNamespace,
 		)
 		Expect(err).NotTo(HaveOccurred())
@@ -172,8 +157,8 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 		TypeMeta:   metav1.TypeMeta{APIVersion: fleetv1alpha1.GroupVersion.String(), Kind: "Environment"},
 		ObjectMeta: metav1.ObjectMeta{Name: planeClaimEnvironment},
 		Spec: fleetv1alpha1.EnvironmentSpec{
-			PlatformConfigRef: planeClaimPlatform,
-			Presets:           fleetv1alpha1.EnvironmentPresets{DatabaseServer: []string{planeClaimDBPreset}},
+			PlatformConfigRef:     planeClaimPlatform,
+			DatabaseServerClasses: []string{cloudnativepg.ShippedClass},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionManagementDatabase: {
 					Required: true,
@@ -185,7 +170,12 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 			// registration.
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
 				pluginstartup.RegistrationManagementDatabaseServer: {
-					"preset": {Value: &apiextensionsv1.JSON{Raw: []byte(strconv.Quote(planeClaimDBPreset))}},
+					"class": {Value: &apiextensionsv1.JSON{Raw: []byte(strconv.Quote(cloudnativepg.ShippedClass))}},
+					"size": {Value: &apiextensionsv1.JSON{
+						Raw: []byte(`{"resources":{"requests":{"cpu":"250m","memory":"512Mi"}}}`),
+					}},
+					"instances":   {Value: &apiextensionsv1.JSON{Raw: []byte(`1`)}},
+					"storageSize": {Value: &apiextensionsv1.JSON{Raw: []byte(`"2Gi"`)}},
 				},
 			},
 		},

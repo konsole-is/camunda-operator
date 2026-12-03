@@ -72,13 +72,13 @@ describe("PresetPage", () => {
   });
 
   it("is not found for a preset that does not exist", async () => {
-    await expect(PresetPage(params("postgresql", "standard"))).rejects.toThrow(
+    await expect(PresetPage(params("elasticsearch", "gone"))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
     expect(vi.mocked(get)).toHaveBeenCalledWith(
-      "DatabaseServerPreset",
+      "ElasticsearchClusterPreset",
       undefined,
-      "standard",
+      "gone",
     );
   });
 

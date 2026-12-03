@@ -8,9 +8,10 @@ The manifests use the names of
 [Secondary storage](https://konsole-is.github.io/camunda-operator/dev/guides/secondary-storage/#postgresql).
 The sizes suit one small test cluster, such as kind.
 
-The sizing lives in [`config/example/presets`](../../presets). The
-`DatabaseServer` names the preset `standard`, the `CamundaCluster` names
-`small`, and each one keeps only what belongs to it.
+The sizing of the cluster lives in [`config/example/presets`](../../presets).
+The `CamundaCluster` names the preset `small` and keeps only what belongs to
+it. The `DatabaseServer` sets its own size and names the class
+`cloudnative-pg`, which the operator creates when it starts.
 
 The versions live in [`config/example/releases`](../../releases). The
 `CamundaCluster` and the `DatabaseServer` both name the release `camunda-8-9`
@@ -24,7 +25,7 @@ resource that names the release follows.
 - Give the cluster a default StorageClass that can bind 24Gi in total.
   The broker needs a 16Gi volume, and PostgreSQL needs an 8Gi volume.
 
-The `DatabaseServer` here has no `spec.archive`, so it needs neither the
+The `DatabaseServer` here has no `spec.pitr`, so it needs neither the
 Barman Cloud plugin nor cert-manager. Point-in-time recovery needs both, and
 an `ObjectStorageConfig` for the bucket.
 
@@ -47,10 +48,10 @@ files in their number order:
     ```
 
 2. `01-namespace.yaml` creates the namespace `my-cluster-ns`.
-3. `02-database-server.yaml` creates the `DatabaseServer` `my-db`. It inherits
-   the instance count, the volume size, and the resources from the preset
-   `standard`, and its PostgreSQL version from the release `camunda-8-9`. Wait
-   for it:
+3. `02-database-server.yaml` creates the `DatabaseServer` `my-db` of the
+   class `cloudnative-pg`. It sets the resources, the instance count, and the
+   volume size, and takes its PostgreSQL version from the release
+   `camunda-8-9`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-cluster-ns \
@@ -119,5 +120,6 @@ them any more.
 - [CamundaRelease](https://konsole-is.github.io/camunda-operator/dev/crds/camundarelease/)
 - [Secondary storage](https://konsole-is.github.io/camunda-operator/dev/guides/secondary-storage/#postgresql)
 - [DatabaseServer](https://konsole-is.github.io/camunda-operator/dev/crds/databaseserver/)
+- [DatabaseServerClass](https://konsole-is.github.io/camunda-operator/dev/crds/databaseserverclass/)
 - [Database](https://konsole-is.github.io/camunda-operator/dev/crds/database/)
 - [CamundaCluster](https://konsole-is.github.io/camunda-operator/dev/crds/camundacluster/)

@@ -39,10 +39,14 @@ describe("presetDeleteChange", () => {
   });
 
   it("keeps two presets of one name and two kinds apart", () => {
-    const change = presetDeleteChange([esStandard, sources.databasePresets[1]]);
+    const esMedium = {
+      ...esStandard,
+      metadata: { ...esStandard.metadata, name: "medium" },
+    };
+    const change = presetDeleteChange([sources.clusterPresets[0], esMedium]);
     expect(Object.keys(change.preconditions ?? {})).toEqual([
-      "ElasticsearchClusterPreset//standard",
-      "DatabaseServerPreset//standard",
+      "CamundaClusterPreset//medium",
+      "ElasticsearchClusterPreset//medium",
     ]);
   });
 });

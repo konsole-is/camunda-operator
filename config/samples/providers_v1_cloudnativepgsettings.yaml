@@ -1,0 +1,12 @@
+apiVersion: providers.camunda.io/v1
+kind: CloudNativePGSettings
+metadata:
+  labels:
+    app.kubernetes.io/name: camunda-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: cloudnativepgsettings-sample
+spec:
+  storageClassName: standard
+  walStorageSize: "8Gi"
+  archive:
+    baseBackupSchedule: "0 0 2 * * *"

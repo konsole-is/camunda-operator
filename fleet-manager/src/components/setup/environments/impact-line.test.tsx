@@ -76,7 +76,7 @@ describe("impactLines", () => {
     );
   });
 
-  it("says that a management plane keeps running when its PostgreSQL preset goes", () => {
+  it("says that a management plane keeps running when its database server class goes", () => {
     const [, line] = impactLines({
       clusters: 0,
       planes: 0,
@@ -87,14 +87,14 @@ describe("impactLines", () => {
             namespace: "platform",
             name: "plane-a",
           },
-          kind: "DatabaseServerPreset",
+          kind: "DatabaseServerClass",
           name: "pg-small",
           removed: true,
         },
       ],
     });
     expect(line).toBe(
-      "plane-a in platform uses PostgreSQL preset pg-small, which this change no longer allows. The management plane keeps running. A later change of its preset must pick an allowed one.",
+      "plane-a in platform uses database server class pg-small, which this change no longer allows. The management plane keeps running. A later change of its class must pick an allowed one.",
     );
   });
 

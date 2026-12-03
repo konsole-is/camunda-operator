@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "name": "A PostgreSQL class that the claim sets and the Environment does not list is refused",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "databaseServerClasses": [
+          "cloudnative-pg"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "elasticsearch",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "database-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "database-server",
+        "parameters": {
+          "class": "aws-rds"
+        }
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "DatabaseServerClass \"aws-rds\" is not in spec.databaseServerClasses of Environment \"dev\""
+    }
+  }
+}

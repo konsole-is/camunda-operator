@@ -7,7 +7,7 @@ import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamana
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
+import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { Environment } from "@/generated/crds/environment";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
@@ -77,7 +77,7 @@ export type PlaneCreateData = {
   registrations: Resource<"PluginRegistration">[];
   accessRequests: Resource<"PluginRequest">[];
   authConfigs: Resource<"ManagementAuthConfig">[];
-  databaseServerPresets: Resource<"DatabaseServerPreset">[];
+  databaseServerClasses: Resource<"DatabaseServerClass">[];
   databaseConfigs: Resource<"DatabaseConfig">[];
   planes: PlaneSources;
   images: ImagesTable;
@@ -103,7 +103,7 @@ const STORAGE_KINDS: readonly string[] = [
   "PluginRegistration",
   "PluginRequest",
   "ManagementAuthConfig",
-  "DatabaseServerPreset",
+  "DatabaseServerClass",
   "DatabaseConfig",
 ];
 
@@ -365,10 +365,10 @@ export function PlaneCreateFlow({
     {},
     initial.authConfigs,
   );
-  const presets = useResources(
-    "DatabaseServerPreset",
+  const classes = useResources(
+    "DatabaseServerClass",
     {},
-    initial.databaseServerPresets,
+    initial.databaseServerClasses,
   );
   const databaseConfigs = useResources(
     "DatabaseConfig",
@@ -396,7 +396,7 @@ export function PlaneCreateFlow({
         ["PluginRegistration", registrations],
         ["PluginRequest", accessRequests],
         ["ManagementAuthConfig", authConfigs],
-        ["DatabaseServerPreset", presets],
+        ["DatabaseServerClass", classes],
         ["DatabaseConfig", databaseConfigs],
       ] as const
     ).flatMap(([kind, result]) =>
@@ -424,7 +424,7 @@ export function PlaneCreateFlow({
     accessRequests: modelsOf<PluginRequest>(accessRequests.items),
     authConfigs: authConfigs.items.map((c) => c.metadata?.name ?? ""),
     objects: {
-      DatabaseServerPreset: modelsOf<DatabaseServerPreset>(presets.items),
+      DatabaseServerClass: modelsOf<DatabaseServerClass>(classes.items),
       DatabaseConfig: modelsOf<DatabaseConfig>(databaseConfigs.items),
     },
     planes: planes.planes,

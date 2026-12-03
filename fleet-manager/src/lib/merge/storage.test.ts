@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DatabaseServerSpec } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPresetSpec } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchClusterSpec } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPresetSpec } from "@/generated/crds/elasticsearchclusterpreset";
-import { mergeDatabaseServer, mergeElasticsearch } from "./storage";
+import { mergeElasticsearch } from "./storage";
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === "object" && value !== null) {
@@ -101,61 +99,6 @@ describe("mergeElasticsearch", () => {
     expect(() => {
       spec.extraEnv![0].value = "changed";
       spec.podLabels!.team = "changed";
-    }).not.toThrow();
-  });
-});
-
-describe("mergeDatabaseServer", () => {
-  const preset: DatabaseServerPresetSpec = {
-    server: {
-      platformConfigRef: "preset-platform",
-      instances: 2,
-      archive: { objectStorageRef: "preset-bucket", retentionPeriodDays: 30 },
-      podAnnotations: { note: "preset" },
-    },
-  };
-
-  it("replaces the archive block as a whole", () => {
-    const { spec, source } = mergeDatabaseServer(preset, {
-      archive: { objectStorageRef: "mine", retentionPeriodDays: 7 },
-    });
-
-    expect(spec.archive).toEqual({
-      objectStorageRef: "mine",
-      retentionPeriodDays: 7,
-    });
-    expect(source["spec.archive"]).toBe("overrides");
-  });
-
-  it("merges platformConfigRef like any value field", () => {
-    const kept = mergeDatabaseServer(preset, {});
-    const replaced = mergeDatabaseServer(preset, { platformConfigRef: "mine" });
-
-    expect(kept.spec.platformConfigRef).toBe("preset-platform");
-    expect(kept.source["spec.platformConfigRef"]).toBe("preset");
-    expect(replaced.spec.platformConfigRef).toBe("mine");
-    expect(replaced.source["spec.platformConfigRef"]).toBe("overrides");
-  });
-
-  it("takes databaseServerConfig from the overrides only", () => {
-    const overrides: DatabaseServerSpec = { databaseServerConfig: "my-config" };
-
-    const { spec, source } = mergeDatabaseServer(
-      { server: { databaseServerConfig: "preset-config" } },
-      overrides,
-    );
-
-    expect(spec).toEqual({ databaseServerConfig: "my-config" });
-    expect(source).toEqual({ "spec.databaseServerConfig": "overrides" });
-  });
-
-  it("does not change its inputs or share memory with them", () => {
-    const frozen = deepFreeze(structuredClone(preset));
-
-    const { spec } = mergeDatabaseServer(frozen, deepFreeze({}));
-
-    expect(() => {
-      spec.archive!.objectStorageRef = "changed";
     }).not.toThrow();
   });
 });

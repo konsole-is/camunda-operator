@@ -45,14 +45,7 @@ const STORAGE: Record<
       archive: {
         server: "orders-db",
         state: { tone: "ok", label: "Archiving" },
-        window: [
-          {
-            from: "2026-11-04T02:00:00Z",
-            to: "2026-11-07T18:20:00Z",
-            failing: true,
-          },
-          { from: "2026-11-08T02:00:00Z" },
-        ],
+        window: [{ from: "2026-11-04T02:00:00Z" }],
       },
     },
     schedules: [],

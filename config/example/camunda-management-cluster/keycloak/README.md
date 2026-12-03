@@ -9,9 +9,10 @@ The manifests use the names of
 [Management plane](https://konsole-is.github.io/camunda-operator/dev/guides/management-plane/).
 
 The sizing lives in [`config/example/presets`](../../presets). The
-`DatabaseServer` and the `ElasticsearchCluster` name the preset `standard`,
-and the `CamundaCluster` names `small`. `CamundaManagementCluster` and
-`CamundaOptimize` have no preset kind, so every value on them is their own.
+`ElasticsearchCluster` names the preset `standard`, and the `CamundaCluster`
+names `small`. The `DatabaseServer` sets its own size and names the class
+`cloudnative-pg`, which the operator creates when it starts. `CamundaManagementCluster` and `CamundaOptimize` have no preset kind, so
+every value on them is their own.
 
 The versions live in [`config/example/releases`](../../releases). The
 `CamundaCluster`, the `ElasticsearchCluster`, and the `DatabaseServer` all name
@@ -59,8 +60,9 @@ files in their number order:
 
 2. `01-namespaces.yaml` creates both namespaces.
 3. `02-secrets.yaml` creates the license Secret and the SMTP Secret.
-4. `03-database-server.yaml` creates the `DatabaseServer` `my-db`, which
-   inherits the preset `standard` and the release `camunda-8-9`. Wait for it:
+4. `03-database-server.yaml` creates the `DatabaseServer` `my-db` of the
+   class `cloudnative-pg`, which takes its version from the release
+   `camunda-8-9`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-management-ns \

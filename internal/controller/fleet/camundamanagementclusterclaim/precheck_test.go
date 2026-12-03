@@ -93,12 +93,12 @@ var _ = Describe("CamundaManagementClusterClaim precheck", func() {
 			}, fleetv1alpha1.ReasonNotAllowed, `registration "test-access" is not allowed`,
 		),
 		Entry(
-			"a database server preset that the Environment does not list",
+			"a database server class that the Environment does not list",
 			func() *fleetv1alpha1.CamundaManagementClusterClaim {
 				environment := planeEnvironment()
-				fixDatabasePreset(environment, "large", "small")
+				fixDatabaseClass(environment, "large", "small")
 				return newClaim(newEnvironmentNamespace(environment), environment.Name)
-			}, fleetv1alpha1.ReasonNotAllowed, `"large" of spec.parameters.management-database-server.preset`,
+			}, fleetv1alpha1.ReasonNotAllowed, `"large" of spec.parameters.management-database-server.class`,
 		),
 		Entry(
 			"Orphan with a registration that does not list Orphan",

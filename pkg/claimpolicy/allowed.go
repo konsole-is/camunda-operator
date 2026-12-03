@@ -50,43 +50,48 @@ type AllowedInput struct {
 	Requests []pluginsv1alpha1.PluginRequest `json:"requests,omitempty"`
 }
 
-// The built-in registrations whose parameter preset names a preset, as
-// pluginstartup names them.
+// The built-in registrations with a parameter that names a cluster-scoped
+// object that an Environment lists, as pluginstartup names them.
 const (
 	registrationElasticsearch            = "elasticsearch"
 	registrationDatabaseServer           = "database-server"
 	registrationManagementDatabaseServer = "management-database-server"
-
-	presetParameter = "preset"
 )
 
-// presetList is the list of an Environment that names the presets of one
-// preset kind.
-type presetList struct {
-	kind  string
+// choiceList is the list of an Environment that names the objects that one
+// parameter of a built-in registration can name.
+type choiceList struct {
+	// parameter is the name of the parameter.
+	parameter string
+	// kind is the kind of the objects.
+	kind string
+	// field is the path of the list in the Environment.
 	field string
-	names func(fleetv1alpha1.EnvironmentPresets) []string
+	// names reads the list.
+	names func(fleetv1alpha1.EnvironmentSpec) []string
 }
 
 var (
-	elasticsearchPresets = presetList{
-		kind:  "ElasticsearchClusterPreset",
-		field: "spec.presets.elasticsearchCluster",
-		names: func(p fleetv1alpha1.EnvironmentPresets) []string { return p.ElasticsearchCluster },
+	elasticsearchPresets = choiceList{
+		parameter: "preset",
+		kind:      "ElasticsearchClusterPreset",
+		field:     "spec.presets.elasticsearchCluster",
+		names:     func(s fleetv1alpha1.EnvironmentSpec) []string { return s.Presets.ElasticsearchCluster },
 	}
-	databaseServerPresets = presetList{
-		kind:  "DatabaseServerPreset",
-		field: "spec.presets.databaseServer",
-		names: func(p fleetv1alpha1.EnvironmentPresets) []string { return p.DatabaseServer },
+	databaseServerClasses = choiceList{
+		parameter: "class",
+		kind:      "DatabaseServerClass",
+		field:     "spec.databaseServerClasses",
+		names:     func(s fleetv1alpha1.EnvironmentSpec) []string { return s.DatabaseServerClasses },
 	}
 )
 
-// storagePresetLists holds the preset list of each built-in registration
-// whose parameter preset names a preset.
-var storagePresetLists = map[string]presetList{
+// storageChoiceLists holds the list of each built-in registration with a
+// parameter that an Environment lists.
+var storageChoiceLists = map[string]choiceList{
 	registrationElasticsearch:            elasticsearchPresets,
-	registrationDatabaseServer:           databaseServerPresets,
-	registrationManagementDatabaseServer: databaseServerPresets,
+	registrationDatabaseServer:           databaseServerClasses,
+	registrationManagementDatabaseServer: databaseServerClasses,
 }
 
 // CheckAllowed refuses with NotAllowed the first value of a claim that its
@@ -106,16 +111,17 @@ var storagePresetLists = map[string]presetList{
 //     claim-editable passes only with a value equal as JSON to the value of
 //     the snapshot. A claim-editable key with choices takes only the name of
 //     a choice or a list of such names.
-//  7. A preset of a selection of the built-in elasticsearch,
-//     database-server, or management-database-server, in claim order, that
-//     the current Environment does not list in
-//     spec.presets.elasticsearchCluster or spec.presets.databaseServer. The
-//     preset is the parameter preset that Resolve gives the request of the
-//     selection, from the claim or from the snapshot. A preset that the
-//     request in Requests of the same section and registration already
-//     carries passes. An empty list allows no preset.
+//  7. A preset of a selection of the built-in elasticsearch, in claim order,
+//     that the current Environment does not list in
+//     spec.presets.elasticsearchCluster, and a class of a selection of the
+//     built-in database-server or management-database-server that it does
+//     not list in spec.databaseServerClasses. The value is the parameter
+//     preset or class that Resolve gives the request of the selection, from
+//     the claim or from the snapshot. A value that the request in Requests of
+//     the same section and registration already carries passes. An empty
+//     list allows no value.
 //
-// Without an Environment, every preset and release passes. The registrations
+// Without an Environment, every preset, class, and release passes. The registrations
 // and the parameters are always checked against the snapshot, so a later
 // change of the Environment does not refuse an existing claim. parameters of
 // a selection that is not a JSON object is an error.
@@ -159,7 +165,7 @@ func CheckAllowed(in AllowedInput) error {
 		}
 	}
 
-	return checkStoragePresets(in)
+	return checkStorageChoices(in)
 }
 
 func checkRefs(in AllowedInput) error {
@@ -189,13 +195,13 @@ func checkRefs(in AllowedInput) error {
 	return nil
 }
 
-func checkStoragePresets(in AllowedInput) error {
+func checkStorageChoices(in AllowedInput) error {
 	if in.Environment == nil {
 		return nil
 	}
 
 	for _, s := range in.Selections {
-		list, ok := storagePresetLists[s.Registration]
+		list, ok := storageChoiceLists[s.Registration]
 		if !ok {
 			continue
 		}
@@ -205,8 +211,9 @@ func checkStoragePresets(in AllowedInput) error {
 			return err
 		}
 
-		preset, ok := presetOf(parameters)
-		if !ok || slices.Contains(list.names(in.Environment.Spec.Presets), preset) || inUse(s, preset, in.Requests) {
+		value, ok := choiceOf(parameters, list.parameter)
+		if !ok || slices.Contains(list.names(in.Environment.Spec), value) ||
+			inUse(s, list.parameter, value, in.Requests) {
 			continue
 		}
 
@@ -214,13 +221,13 @@ func checkStoragePresets(in AllowedInput) error {
 		if err != nil {
 			return fmt.Errorf("parameters of the selection of section %q: %w", s.Section, err)
 		}
-		_, set := claimed[presetParameter]
-		if set && in.Policy.Parameters[s.Registration][presetParameter].ClaimEditable {
+		_, set := claimed[list.parameter]
+		if set && in.Policy.Parameters[s.Registration][list.parameter].ClaimEditable {
 			return refuse(
 				fleetv1alpha1.ReasonNotAllowed,
 				"%s %q is not in %s of Environment %q",
 				list.kind,
-				preset,
+				value,
 				list.field,
 				in.Environment.Name,
 			)
@@ -230,9 +237,9 @@ func checkStoragePresets(in AllowedInput) error {
 			fleetv1alpha1.ReasonNotAllowed,
 			"%s %q of spec.parameters.%s.%s is not in %s of Environment %q",
 			list.kind,
-			preset,
+			value,
 			s.Registration,
-			presetParameter,
+			list.parameter,
 			list.field,
 			in.Environment.Name,
 		)
@@ -241,24 +248,29 @@ func checkStoragePresets(in AllowedInput) error {
 	return nil
 }
 
-// presetOf returns the parameter preset of parameters. A value that is not a
-// name is no preset: the parameter schema of the registration refuses it.
-func presetOf(parameters *apiextensionsv1.JSON) (string, bool) {
+// choiceOf returns the value of the parameter of parameters. A value that is
+// not a name is no value: the parameter schema of the registration refuses
+// it.
+func choiceOf(parameters *apiextensionsv1.JSON, parameter string) (string, bool) {
 	object, err := decodeObject(parameters)
 	if err != nil {
 		return "", false
 	}
 
-	return nameOf(object[presetParameter])
+	return nameOf(object[parameter])
 }
 
-func inUse(selection fleetv1alpha1.PluginSelection, preset string, requests []pluginsv1alpha1.PluginRequest) bool {
+func inUse(
+	selection fleetv1alpha1.PluginSelection,
+	parameter, value string,
+	requests []pluginsv1alpha1.PluginRequest,
+) bool {
 	return slices.ContainsFunc(requests, func(r pluginsv1alpha1.PluginRequest) bool {
 		if r.Spec.Section != selection.Section || r.Spec.Registration != selection.Registration {
 			return false
 		}
-		live, ok := presetOf(r.Spec.Parameters)
-		return ok && live == preset
+		live, ok := choiceOf(r.Spec.Parameters, parameter)
+		return ok && live == value
 	})
 }
 

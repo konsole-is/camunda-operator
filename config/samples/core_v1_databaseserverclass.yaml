@@ -1,0 +1,23 @@
+apiVersion: core.camunda.io/v1
+kind: DatabaseServerClass
+metadata:
+  labels:
+    app.kubernetes.io/name: camunda-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: databaseserverclass-sample
+spec:
+  controller: camunda.io/cloudnative-pg
+  parametersRef:
+    group: providers.camunda.io
+    kind: CloudNativePGSettings
+    name: cloudnativepgsettings-sample
+  sizes:
+    - name: small
+      description: For development.
+      size:
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            memory: "1Gi"

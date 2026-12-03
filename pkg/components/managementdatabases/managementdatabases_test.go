@@ -23,7 +23,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	"github.com/konsole-is/camunda-operator/pkg/components/databaseserver"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
 
@@ -45,40 +46,59 @@ func TestDatabaseNameAndLogicalName(t *testing.T) {
 	}
 }
 
-func TestServerSetsThePresetTheVersionTheContractAndTheStorageClass(t *testing.T) {
+func TestServerSetsTheClassTheVersionTheSizeTheContractAndTheStorageClass(t *testing.T) {
 	t.Parallel()
 
 	v := goldenValues(planedatabases.Identity)
-	v.StorageClassName = "encrypted"
+	v.StorageClassName = new("encrypted")
+	v.Instances = new(int32(2))
+	v.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
 
 	server := Server(v)
 
 	assert.Equal(t, "ops-db", server.Name)
 	assert.Equal(t, "ops-ns", server.Namespace)
 	assert.Equal(t, v.Labels, server.Labels)
-	assert.Equal(t, "small", server.Spec.PresetRef)
+	assert.Equal(t, "cloudnative-pg", server.Spec.Class)
 	assert.Equal(t, "17", server.Spec.Version)
+	assert.Equal(t, v.Size, server.Spec.Size)
+	assert.Equal(t, new(int32(2)), server.Spec.Instances)
+	assert.Equal(t, "20Gi", server.Spec.Storage.Size.String())
 	assert.Equal(t, "ops-db", server.Spec.DatabaseServerConfig)
-	require.NotNil(t, server.Spec.StorageClassName)
-	assert.Equal(t, "encrypted", *server.Spec.StorageClassName)
+	require.NotNil(t, server.Spec.Storage.ClassName)
+	assert.Equal(t, "encrypted", *server.Spec.Storage.ClassName)
 }
 
 func TestServerWithoutStorageClassKeepsTheDefault(t *testing.T) {
 	t.Parallel()
 
-	assert.Nil(t, Server(goldenValues(planedatabases.Identity)).Spec.StorageClassName)
+	assert.Nil(t, Server(goldenValues(planedatabases.Identity)).Spec.Storage.ClassName)
 }
 
-// The DatabaseServer controller refuses a merged spec that ValidateMerged
-// refuses. A preset gives the storage size, never the version or the
-// contract, so the server must carry those itself.
-func TestServerPassesTheMergedValidationOverAPresetWithAStorageSize(t *testing.T) {
+func TestServerWithoutStorageSizeOrClassSetsNoStorage(t *testing.T) {
 	t.Parallel()
 
-	server := Server(goldenValues(planedatabases.Identity))
-	server.Spec.StorageSize = new(resource.MustParse("10Gi"))
+	v := goldenValues(planedatabases.Identity)
+	v.StorageSize = nil
+	assert.Nil(t, Server(v).Spec.Storage)
 
-	assert.NoError(t, databaseserver.ValidateMerged(server.Spec))
+	v.StorageClassName = new("encrypted")
+	assert.Equal(t, &v1.DatabaseServerStorage{ClassName: new("encrypted")}, Server(v).Spec.Storage)
+}
+
+// The class cloudnative-pg refuses a server that Resolve refuses. The server
+// carries the version and the contract itself, so a size is all that it
+// needs from the registration.
+func TestServerIsOneThatTheCloudNativePGClassServes(t *testing.T) {
+	t.Parallel()
+
+	v := goldenValues(planedatabases.Identity)
+	v.Size = &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+		Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
+	}}
+
+	_, err := cloudnativepg.Resolve(Server(v), nil, nil)
+	assert.NoError(t, err)
 }
 
 func TestDatabasePublishesTheDatabaseConfigOfItsName(t *testing.T) {
@@ -97,12 +117,13 @@ func TestDatabasePublishesTheDatabaseConfigOfItsName(t *testing.T) {
 // components.
 func goldenValues(databases ...planedatabases.Component) Values {
 	return Values{
-		Namespace: "ops-ns",
-		Plane:     "ops",
-		Server:    "ops-db",
-		Preset:    "small",
-		Version:   "17",
-		Databases: databases,
+		Namespace:   "ops-ns",
+		Plane:       "ops",
+		Server:      "ops-db",
+		Class:       "cloudnative-pg",
+		Version:     "17",
+		StorageSize: new(resource.MustParse("20Gi")),
+		Databases:   databases,
 		Labels: map[string]string{
 			"plugins.camunda.io/registration": "management-database-server",
 			"plugins.camunda.io/request":      "ops-management-database",

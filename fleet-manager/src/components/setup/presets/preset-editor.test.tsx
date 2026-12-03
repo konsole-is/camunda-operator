@@ -191,7 +191,7 @@ describe("PresetEditor of a cluster preset", () => {
   });
 });
 
-describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
+describe("PresetEditor of an Elasticsearch preset", () => {
   it("edits a field of an Elasticsearch preset with its field editor and writes it into the body", async () => {
     const { last } = setup(fixtures.elasticsearchPresets[0]);
     const settings = screen.getByRole("region", {
@@ -205,22 +205,7 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
     expect(last()?.body.storageSize).toBe("64Gi");
   });
 
-  it("edits a field of a PostgreSQL preset with its field editor and writes it into the body", async () => {
-    const { last } = setup(fixtures.databasePresets[1]);
-    const settings = screen.getByRole("region", {
-      name: "PostgreSQL settings",
-    });
-    const instances = within(settings).getByRole("group", {
-      name: "instances",
-    });
-    fireEvent.change(within(instances).getByRole("spinbutton"), {
-      target: { value: "12" },
-    });
-    await waitFor(() => expect(last()?.body.instances).toBe(12));
-    expect(last()?.body.walStorageSize).toBe("5Gi");
-  });
-
-  it("shows the merge rule of each field that an Elasticsearch or a PostgreSQL preset sets", () => {
+  it("shows the merge rule of each field that an Elasticsearch preset sets", () => {
     setup(fixtures.elasticsearchPresets[0]);
     const elasticsearch = screen.getByRole("list", {
       name: "Merge rules of Elasticsearch",
@@ -231,17 +216,9 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
     expect(
       within(elasticsearch).getByText("resources").closest("li")?.textContent,
     ).toContain("Replaces whole");
-    cleanup();
-    setup(fixtures.databasePresets[1]);
-    const server = screen.getByRole("list", {
-      name: "Merge rules of PostgreSQL",
-    });
-    expect(
-      within(server).getByText("walStorageSize").closest("li")?.textContent,
-    ).toContain("A resource value replaces it");
   });
 
-  it("offers no editor for a field that an Elasticsearch or a PostgreSQL preset cannot set", () => {
+  it("offers no editor for a field that an Elasticsearch preset cannot set", () => {
     setup(fixtures.elasticsearchPresets[0]);
     const elasticsearch = screen.getByRole("region", {
       name: "Elasticsearch settings",
@@ -256,20 +233,6 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
       expect(
         within(elasticsearch).queryByRole("group", { name: label }),
       ).toBeNull();
-    cleanup();
-    setup(fixtures.databasePresets[1]);
-    const server = screen.getByRole("region", { name: "PostgreSQL settings" });
-    for (const label of [
-      "presetRef",
-      "releaseRef",
-      "databaseServerConfig",
-      "suspend",
-      "version",
-    ])
-      expect(within(server).queryByRole("group", { name: label })).toBeNull();
-    expect(
-      within(server).getByRole("group", { name: "platformConfigRef" }),
-    ).toBeTruthy();
   });
 
   it("edits extraEnv of an Elasticsearch preset as a setting that replaces the list of a resource", () => {
@@ -377,31 +340,6 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
     });
   });
 
-  it("keeps an empty storage class and an empty block of a PostgreSQL preset when another field changes", async () => {
-    const preset = fixtures.databasePresets[1];
-    const kept = { storageClassName: "", serviceAccount: {} };
-    const { last } = setup(
-      preset,
-      {},
-      {
-        description: "",
-        body: { ...preset.spec.server, ...kept },
-      },
-    );
-    const instances = within(
-      screen.getByRole("region", { name: "PostgreSQL settings" }),
-    ).getByRole("group", { name: "instances" });
-    fireEvent.change(within(instances).getByRole("spinbutton"), {
-      target: { value: "12" },
-    });
-    await waitFor(() => expect(last()?.body.instances).toBe(12));
-    expect(last()?.body).toEqual({
-      ...preset.spec.server,
-      ...kept,
-      instances: 12,
-    });
-  });
-
   it("says where to change a variable from the pod that the editor cannot change", () => {
     const preset = fixtures.elasticsearchPresets[0];
     setup(
@@ -431,17 +369,15 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
     expect(within(settings).queryByText(/YAML of the claim/)).toBeNull();
   });
 
-  it("removes a field from a PostgreSQL preset with its reset link", async () => {
-    const { last } = setup(fixtures.databasePresets[1]);
-    const wal = within(
-      screen.getByRole("region", { name: "PostgreSQL settings" }),
-    ).getByRole("group", { name: "walStorageSize" });
+  it("removes a field from an Elasticsearch preset with its reset link", async () => {
+    const { last } = setup(fixtures.elasticsearchPresets[0]);
+    const storage = within(
+      screen.getByRole("region", { name: "Elasticsearch settings" }),
+    ).getAllByRole("group", { name: "storageSize" })[0];
     fireEvent.click(
-      within(wal).getByRole("button", { name: "Remove from the preset" }),
+      within(storage).getByRole("button", { name: "Remove from the preset" }),
     );
-    await waitFor(() =>
-      expect(last()?.body).not.toHaveProperty("walStorageSize"),
-    );
+    await waitFor(() => expect(last()?.body).not.toHaveProperty("storageSize"));
   });
 
   it("shows a Secret key that is missing in a user namespace", () => {
@@ -474,7 +410,7 @@ describe("PresetEditor of an Elasticsearch or PostgreSQL preset", () => {
 
 describe("PresetEditor description", () => {
   it("edits the description", async () => {
-    const { last } = setup(fixtures.databasePresets[1]);
+    const { last } = setup(fixtures.elasticsearchPresets[0]);
     fireEvent.change(screen.getByLabelText("Description"), {
       target: { value: "For the plane" },
     });

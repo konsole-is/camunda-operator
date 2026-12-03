@@ -96,6 +96,76 @@ metadata:
 spec:
   version: 8.9.0
 ---
+apiVersion: core.camunda.io/v1
+kind: DatabaseServerClass
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  finalizers:
+  - camunda.io/cloudnative-pg
+  generation: 1
+  managedFields:
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        .: {}
+        f:controller: {}
+        f:parametersRef:
+          .: {}
+          f:group: {}
+          f:kind: {}
+          f:name: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:finalizers:
+          .: {}
+          v:"camunda.io/cloudnative-pg": {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: cloudnative-pg
+  uid: d0b9845f-2ff4-55cc-b502-9a2590a6aae7
+spec:
+  controller: camunda.io/cloudnative-pg
+  parametersRef:
+    group: providers.camunda.io
+    kind: CloudNativePGSettings
+    name: default
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The controller camunda.io/cloudnative-pg serves the class
+    observedGeneration: 1
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 1
+---
 apiVersion: fleet.camunda.io/v1alpha1
 kind: Environment
 metadata:
@@ -106,12 +176,22 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:spec:
+        f:databaseServerClasses:
+          v:"cloudnative-pg": {}
         f:displayName: {}
         f:namespaceCreation:
           f:allowed: {}
           f:requiredLabelKeys:
             v:"team": {}
         f:parameters:
+          f:database-server:
+            .: {}
+            f:class:
+              .: {}
+              f:claimEditable: {}
+            f:overrides:
+              .: {}
+              f:claimEditable: {}
           f:elasticsearch:
             .: {}
             f:preset:
@@ -131,6 +211,7 @@ metadata:
           f:secondary-storage:
             .: {}
             f:allowed:
+              v:"database-server": {}
               v:"elasticsearch": {}
             f:default: {}
             f:required: {}
@@ -161,6 +242,8 @@ metadata:
   name: apps
   uid: 8c8d205a-c47c-52b8-8b87-3a596cc5028c
 spec:
+  databaseServerClasses:
+  - cloudnative-pg
   deletionPolicy: Delete
   displayName: Apps
   namespaceCreation:
@@ -168,6 +251,11 @@ spec:
     requiredLabelKeys:
     - team
   parameters:
+    database-server:
+      class:
+        claimEditable: true
+      overrides:
+        claimEditable: true
     elasticsearch:
       preset:
         value: small-es
@@ -185,6 +273,7 @@ spec:
     secondary-storage:
       allowed:
       - elasticsearch
+      - database-server
       default: elasticsearch
       required: true
 status:
@@ -239,6 +328,19 @@ metadata:
         f:parameters:
           f:properties:
             .: {}
+            f:class:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
+            f:instances:
+              .: {}
+              f:description: {}
+              f:format: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
             f:overrides:
               .: {}
               f:description: {}
@@ -249,40 +351,130 @@ metadata:
                   f:description: {}
                   f:format: {}
                   f:minimum: {}
+                  f:title: {}
                   f:type: {}
-                f:podLabels:
+                f:retentionDays:
                   .: {}
-                  f:additionalProperties:
+                  f:description: {}
+                  f:format: {}
+                  f:maximum: {}
+                  f:minimum: {}
+                  f:title: {}
+                  f:type: {}
+                f:size:
+                  .: {}
+                  f:description: {}
+                  f:properties:
                     .: {}
-                    f:type: {}
-                  f:description: {}
+                    f:instanceClass:
+                      .: {}
+                      f:description: {}
+                      f:maxLength: {}
+                      f:pattern: {}
+                      f:type: {}
+                    f:resources:
+                      .: {}
+                      f:description: {}
+                      f:properties:
+                        .: {}
+                        f:limits:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                        f:requests:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                      f:type: {}
+                  f:title: {}
                   f:type: {}
-                f:resources:
-                  .: {}
-                  f:description: {}
-                  f:type: {}
-                  f:x-kubernetes-preserve-unknown-fields: {}
-                f:scheduling:
-                  .: {}
-                  f:description: {}
-                  f:type: {}
-                  f:x-kubernetes-preserve-unknown-fields: {}
                 f:storageSize:
                   .: {}
                   f:description: {}
+                  f:title: {}
                   f:type: {}
-              f:title: {}
-              f:type: {}
-            f:preset:
-              .: {}
-              f:description: {}
-              f:minLength: {}
               f:title: {}
               f:type: {}
             f:releaseRef:
               .: {}
               f:description: {}
               f:minLength: {}
+              f:title: {}
+              f:type: {}
+            f:retentionDays:
+              .: {}
+              f:description: {}
+              f:format: {}
+              f:maximum: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
+            f:size:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instanceClass:
+                  .: {}
+                  f:description: {}
+                  f:maxLength: {}
+                  f:pattern: {}
+                  f:type: {}
+                f:resources:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:limits:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                    f:requests:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:storageSize:
+              .: {}
+              f:description: {}
               f:title: {}
               f:type: {}
           f:required: {}
@@ -326,6 +518,7 @@ metadata:
   uid: 924259aa-55ca-503f-b742-f82649fbf8eb
 spec:
   claimEditable:
+  - class
   - overrides
   controller:
     name: camunda-operator
@@ -333,8 +526,8 @@ spec:
   deletionPolicies:
   - Delete
   - Orphan
-  description: Runs a PostgreSQL server and a database for the cluster, from a database
-    server preset.
+  description: Runs a PostgreSQL server of a database server class and a database
+    for the cluster.
   inputs:
   - from: volume-encryption/storageClassName
     name: storageClassName
@@ -350,48 +543,134 @@ spec:
     key: storage
   parameters:
     properties:
+      class:
+        description: The name of the DatabaseServerClass of the PostgreSQL server.
+          The class cannot change once the server exists.
+        minLength: 1
+        title: Class
+        type: string
+      instances:
+        description: The number of PostgreSQL instances.
+        format: int32
+        minimum: 1
+        title: Instances
+        type: integer
       overrides:
-        description: The values that replace the values of the preset.
+        description: The values of the claim that replace the values of the registration.
         properties:
           instances:
             description: The number of PostgreSQL instances.
             format: int32
             minimum: 1
+            title: Instances
             type: integer
-          podLabels:
-            additionalProperties:
-              type: string
-            description: The labels to add to the PostgreSQL pods.
+          retentionDays:
+            description: How many days into the past a point-in-time restore can reach.
+              It applies only with a bucket from the backup storage section.
+            format: int32
+            maximum: 36500
+            minimum: 1
+            title: Retention
+            type: integer
+          size:
+            description: The size of each instance, as spec.size of a DatabaseServer.
+              A class that runs pods reads resources, and a class that orders a managed
+              database reads instanceClass.
+            properties:
+              instanceClass:
+                description: The instance type of a managed database, for example
+                  db.t4g.medium.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                type: string
+              resources:
+                description: The CPU and memory of each instance.
+                properties:
+                  limits:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                  requests:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                type: object
+            title: Size
             type: object
-          resources:
-            description: The CPU and memory of each instance, as spec.resources of
-              a DatabaseServer.
-            type: object
-            x-kubernetes-preserve-unknown-fields: true
-          scheduling:
-            description: Where the instances run, as spec.scheduling of a DatabaseServer.
-            type: object
-            x-kubernetes-preserve-unknown-fields: true
           storageSize:
-            description: The volume size of each instance, for example 20Gi. The size
-              only grows.
+            description: The volume size of each instance, for example 20Gi. A class
+              that runs pods needs it, and a managed database can run without it.
+              The size only grows, and it is not removed once the server has one.
+            title: Storage size
             type: string
         title: Overrides
         type: object
-      preset:
-        description: The name of the DatabaseServerPreset that the PostgreSQL server
-          starts from.
-        minLength: 1
-        title: Preset
-        type: string
       releaseRef:
         description: The name of the CamundaRelease that gives the PostgreSQL major
           version. The claim controller sets it to the release of the claim.
         minLength: 1
         title: Release
         type: string
+      retentionDays:
+        description: How many days into the past a point-in-time restore can reach.
+          It applies only with a bucket from the backup storage section.
+        format: int32
+        maximum: 36500
+        minimum: 1
+        title: Retention
+        type: integer
+      size:
+        description: The size of each instance, as spec.size of a DatabaseServer.
+          A class that runs pods reads resources, and a class that orders a managed
+          database reads instanceClass.
+        properties:
+          instanceClass:
+            description: The instance type of a managed database, for example db.t4g.medium.
+            maxLength: 63
+            pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+            type: string
+          resources:
+            description: The CPU and memory of each instance.
+            properties:
+              limits:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+              requests:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+            type: object
+        title: Size
+        type: object
+      storageSize:
+        description: The volume size of each instance, for example 20Gi. A class that
+          runs pods needs it, and a managed database can run without it. The size
+          only grows, and it is not removed once the server has one.
+        title: Storage size
+        type: string
     required:
-    - preset
+    - class
     - releaseRef
     type: object
   sections:
@@ -1141,6 +1420,7 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:spec:
+        f:claimEditable: {}
         f:controller:
           f:name: {}
           f:version: {}
@@ -1171,6 +1451,12 @@ metadata:
         f:parameters:
           f:properties:
             .: {}
+            f:class:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
             f:databases:
               .: {}
               f:description: {}
@@ -1180,10 +1466,125 @@ metadata:
                 f:type: {}
               f:title: {}
               f:type: {}
-            f:preset:
+            f:instances:
               .: {}
               f:description: {}
-              f:minLength: {}
+              f:format: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
+            f:overrides:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instances:
+                  .: {}
+                  f:description: {}
+                  f:format: {}
+                  f:minimum: {}
+                  f:title: {}
+                  f:type: {}
+                f:size:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:instanceClass:
+                      .: {}
+                      f:description: {}
+                      f:maxLength: {}
+                      f:pattern: {}
+                      f:type: {}
+                    f:resources:
+                      .: {}
+                      f:description: {}
+                      f:properties:
+                        .: {}
+                        f:limits:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                        f:requests:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                      f:type: {}
+                  f:title: {}
+                  f:type: {}
+                f:storageSize:
+                  .: {}
+                  f:description: {}
+                  f:title: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:size:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instanceClass:
+                  .: {}
+                  f:description: {}
+                  f:maxLength: {}
+                  f:pattern: {}
+                  f:type: {}
+                f:resources:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:limits:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                    f:requests:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:storageSize:
+              .: {}
+              f:description: {}
               f:title: {}
               f:type: {}
             f:version:
@@ -1233,14 +1634,17 @@ metadata:
   name: management-database-server
   uid: 7eed5b65-4c02-56a9-8557-7a8c540b63ce
 spec:
+  claimEditable:
+  - class
+  - overrides
   controller:
     name: camunda-operator
     version: 0.0.0-dev
   deletionPolicies:
   - Delete
   - Orphan
-  description: Runs a PostgreSQL server with one database for each component of the
-    management plane.
+  description: Runs a PostgreSQL server of a database server class with one database
+    for each component of the management plane.
   inputs:
   - from: volume-encryption/storageClassName
     name: storageClassName
@@ -1255,6 +1659,12 @@ spec:
     key: webModelerDatabaseConfig
   parameters:
     properties:
+      class:
+        description: The name of the DatabaseServerClass of the PostgreSQL server.
+          The class cannot change once the server exists.
+        minLength: 1
+        title: Class
+        type: string
       databases:
         description: The components that get a database. The management plane claim
           sets it.
@@ -1266,11 +1676,103 @@ spec:
           type: string
         title: Databases
         type: array
-      preset:
-        description: The name of the DatabaseServerPreset that the PostgreSQL server
-          starts from.
-        minLength: 1
-        title: Preset
+      instances:
+        description: The number of PostgreSQL instances.
+        format: int32
+        minimum: 1
+        title: Instances
+        type: integer
+      overrides:
+        description: The values of the claim that replace the values of the registration.
+        properties:
+          instances:
+            description: The number of PostgreSQL instances.
+            format: int32
+            minimum: 1
+            title: Instances
+            type: integer
+          size:
+            description: The size of each instance, as spec.size of a DatabaseServer.
+              A class that runs pods reads resources, and a class that orders a managed
+              database reads instanceClass.
+            properties:
+              instanceClass:
+                description: The instance type of a managed database, for example
+                  db.t4g.medium.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                type: string
+              resources:
+                description: The CPU and memory of each instance.
+                properties:
+                  limits:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                  requests:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                type: object
+            title: Size
+            type: object
+          storageSize:
+            description: The volume size of each instance, for example 20Gi. A class
+              that runs pods needs it, and a managed database can run without it.
+              The size only grows, and it is not removed once the server has one.
+            title: Storage size
+            type: string
+        title: Overrides
+        type: object
+      size:
+        description: The size of each instance, as spec.size of a DatabaseServer.
+          A class that runs pods reads resources, and a class that orders a managed
+          database reads instanceClass.
+        properties:
+          instanceClass:
+            description: The instance type of a managed database, for example db.t4g.medium.
+            maxLength: 63
+            pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+            type: string
+          resources:
+            description: The CPU and memory of each instance.
+            properties:
+              limits:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+              requests:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+            type: object
+        title: Size
+        type: object
+      storageSize:
+        description: The volume size of each instance, for example 20Gi. A class that
+          runs pods needs it, and a managed database can run without it. The size
+          only grows, and it is not removed once the server has one.
+        title: Storage size
         type: string
       version:
         default: "17"
@@ -1279,7 +1781,7 @@ spec:
         title: PostgreSQL version
         type: string
     required:
-    - preset
+    - class
     type: object
   sections:
   - management-database
@@ -1670,6 +2172,31 @@ spec:
     key: storageClassName
   selection: One
   slot: volumeEncryption
+---
+apiVersion: providers.camunda.io/v1
+kind: CloudNativePGSettings
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: providers.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        .: {}
+        f:archive:
+          .: {}
+          f:baseBackupSchedule: {}
+        f:imageRepository: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: default
+  uid: 8accb7be-f71d-5adf-99e5-8cf98b8f82f4
+spec:
+  archive:
+    baseBackupSchedule: 0 0 2 * * *
+  imageRepository: ghcr.io/cloudnative-pg/postgresql
 ---
 apiVersion: providers.camunda.io/v1
 kind: ElasticsearchClusterPreset

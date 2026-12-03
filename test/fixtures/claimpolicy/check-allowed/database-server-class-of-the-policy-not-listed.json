@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "name": "A PostgreSQL class that the policy fixes and the Environment does not list is refused",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "databaseServerClasses": [
+          "cloudnative-pg"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "elasticsearch",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "database-server": {
+          "class": {
+            "value": "aws-rds"
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "database-server"
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "DatabaseServerClass \"aws-rds\" of spec.parameters.database-server.class is not in spec.databaseServerClasses of Environment \"dev\""
+    }
+  }
+}

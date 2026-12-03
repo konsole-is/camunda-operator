@@ -50,14 +50,6 @@ const GROUPS: Readonly<Record<PresetKind, readonly SettingsGroup[]>> = {
       fields: [],
     },
   ],
-  DatabaseServerPreset: [
-    {
-      label: presetLabel("DatabaseServerPreset"),
-      component: "databaseServer",
-      embedded: false,
-      fields: [],
-    },
-  ],
 };
 
 /**

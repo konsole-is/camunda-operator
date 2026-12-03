@@ -6,7 +6,16 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
   name: databaseserver-sample
 spec:
+  class: cloudnative-pg
   releaseRef: camunda-8-9-0
+  size:
+    resources:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        memory: 2Gi
   instances: 1
-  storageSize: "20Gi"
+  storage:
+    size: 20Gi
   databaseServerConfig: databaseserver-sample

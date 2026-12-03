@@ -15,7 +15,7 @@ kc.loadFromFile(inject("kubeconfig"));
 const api = KubernetesObjectApi.makeApiClient(kc);
 const writer = directWriter(kc);
 
-// The editor of an Elasticsearch or PostgreSQL preset has no schema of its
+// The editor of an Elasticsearch preset has no schema of its
 // own: the dry run of the review is the check against the CRD.
 describe.each([
   {
@@ -24,13 +24,6 @@ describe.each([
     body: "cluster",
     spec: { cluster: { replicas: 3, storageSize: "64Gi" } },
     typo: { replicas: 3, storageSize: "64Gi", storgeClassName: "fast" },
-  },
-  {
-    apiVersion: "core.camunda.io/v1",
-    kind: "DatabaseServerPreset",
-    body: "server",
-    spec: { server: { instances: 1, storageSize: "10Gi" } },
-    typo: { instances: 1, storageSize: "10Gi", walStorageSzie: "5Gi" },
   },
 ])("an update of a $kind", ({ apiVersion, kind, body, spec, typo }) => {
   const name = `typo-${randomUUID().slice(0, 8)}`;

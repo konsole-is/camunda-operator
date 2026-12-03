@@ -33,7 +33,7 @@ var _ = Describe("Environment Ready", func() {
 		platform := create(newPlatformConfig(uniqueName("cpc")))
 		clusterPreset := create(newClusterPreset(uniqueName("ccp")))
 		esPreset := create(newElasticsearchPreset(uniqueName("escp")))
-		dbPreset := create(newDatabaseServerPreset(uniqueName("dbsp")))
+		dbClass := create(newDatabaseServerClass(uniqueName("dbsc")))
 		release := create(newRelease(uniqueName("cr")))
 		section := create(newSection(uniqueName("section")))
 		registration := create(newRegistration(uniqueName("registration")))
@@ -43,8 +43,8 @@ var _ = Describe("Environment Ready", func() {
 			Presets: fleetv1alpha1.EnvironmentPresets{
 				CamundaCluster:       []string{clusterPreset.GetName()},
 				ElasticsearchCluster: []string{esPreset.GetName()},
-				DatabaseServer:       []string{dbPreset.GetName()},
 			},
+			DatabaseServerClasses: []string{dbClass.GetName()},
 			Releases: &fleetv1alpha1.EnvironmentReleases{
 				Allowed: []string{release.GetName()},
 				Default: release.GetName(),
@@ -104,8 +104,8 @@ var _ = Describe("Environment Ready", func() {
 			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.Presets.ElasticsearchCluster = []string{n} },
 		),
 		Entry(
-			"a database server preset", "DatabaseServerPreset", newDatabaseServerPreset,
-			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.Presets.DatabaseServer = []string{n} },
+			"a database server class", "DatabaseServerClass", newDatabaseServerClass,
+			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.DatabaseServerClasses = []string{n} },
 		),
 		Entry(
 			"a platform config", "CamundaPlatformConfig", newPlatformConfig,

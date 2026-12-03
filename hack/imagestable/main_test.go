@@ -53,7 +53,7 @@ func TestBuild(t *testing.T) {
 		"web-modeler-restapi":    {Repository: "camunda/web-modeler-restapi", Version: "8.9.10"},
 		"web-modeler-websockets": {Repository: "camunda/web-modeler-websockets", Version: "8.9.10"},
 		"keycloak":               {Repository: "camunda/keycloak", TagPrefix: "quay-optimized-", Version: "26.6.4"},
-		"postgres":               {Repository: "ghcr.io/cloudnative-pg/postgresql", Version: "17"},
+		"postgres":               {Version: "17"},
 		"elasticsearch":          {Version: "9.2.8"},
 	}
 	entry810 := strings.ReplaceAll(entry89, "=8.9.", "=8.10.")

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "A preset that the request of another registration carries is checked",
+  "name": "A preset that the request of another registration carries as its class is checked",
   "input": {
     "environment": {
       "metadata": {
@@ -10,11 +10,11 @@
         "presets": {
           "elasticsearchCluster": [
             "small"
-          ],
-          "databaseServer": [
-            "large"
           ]
-        }
+        },
+        "databaseServerClasses": [
+          "large"
+        ]
       }
     },
     "policy": {
@@ -52,7 +52,7 @@
           "section": "secondary-storage",
           "registration": "database-server",
           "parameters": {
-            "preset": "large"
+            "class": "large"
           }
         }
       }

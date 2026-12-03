@@ -30,9 +30,9 @@ func TestReferencesListsEveryNameOfTheSpecInKindOrder(t *testing.T) {
 		Presets: fleetv1alpha1.EnvironmentPresets{
 			CamundaCluster:       []string{"small", "large"},
 			ElasticsearchCluster: []string{"es-small"},
-			DatabaseServer:       []string{"pg-small"},
 		},
-		Releases: &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"camunda-8-9"}},
+		DatabaseServerClasses: []string{"pg-small"},
+		Releases:              &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"camunda-8-9"}},
 		Sections: map[string]fleetv1alpha1.SectionPolicy{
 			"backup-storage": {Allowed: []string{"s3-backups"}},
 			"access":         {},
@@ -48,7 +48,7 @@ func TestReferencesListsEveryNameOfTheSpecInKindOrder(t *testing.T) {
 			{kindClusterPreset, "large"},
 			{kindClusterPreset, "small"},
 			{kindElasticsearchPreset, "es-small"},
-			{kindDatabaseServerPreset, "pg-small"},
+			{kindDatabaseServerClass, "pg-small"},
 			{kindRelease, "camunda-8-9"},
 			{kindSection, "access"},
 			{kindSection, "backup-storage"},

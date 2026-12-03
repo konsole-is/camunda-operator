@@ -5,13 +5,14 @@ A preset holds the shared settings of the clusters that use it, such as the numb
 
 ## Presets
 
-The page **Setup > Presets** lists the presets of three kinds:
+The page **Setup > Presets** lists the presets of two kinds:
 
 | Kind on the page | Preset | Used by |
 | --- | --- | --- |
 | Cluster | [CamundaClusterPreset](../crds/camundaclusterpreset.md) | Camunda clusters |
 | Elasticsearch | [ElasticsearchClusterPreset](../crds/elasticsearchclusterpreset.md) | The option **New Elasticsearch cluster** |
-| PostgreSQL | [DatabaseServerPreset](../crds/databaseserverpreset.md) | The option **New PostgreSQL server** |
+
+The option **New PostgreSQL server** uses no preset. Its server gets a database server class and size values from the environment and the claim. See [Environments](environments.md).
 
 Each row shows the key facts of the preset, the environments that allow it in **Allowed in**, and its users in **Used by**. You can also apply a preset with `kubectl` or through your Git repository.
 
@@ -30,7 +31,7 @@ spec:
 
 ### Create a preset
 
-Select **New preset** on the page **Setup > Presets**. Pick the **Kind**: **Cluster**, **Elasticsearch**, or **PostgreSQL**. **Copy from** lists the presets of that kind. Pick one to start from its fields, or keep **Nothing, start empty**. Type the **Name**. Resources name the preset by it, and it cannot change later.
+Select **New preset** on the page **Setup > Presets**. Pick the **Kind**: **Cluster** or **Elasticsearch**. **Copy from** lists the presets of that kind. Pick one to start from its fields, or keep **Nothing, start empty**. Type the **Name**. Resources name the preset by it, and it cannot change later.
 
 Set the fields as on the page of a preset. Select **Review**, then **Create**, or **Push to Git** in Git mode. The page of the new preset opens.
 
@@ -46,7 +47,7 @@ An environment allows a new preset only when it lists the name of the preset alr
 4. Read the diff and the clusters that the change reaches.
 5. Select **Save**, or **Push to Git** in Git mode.
 
-A field that the preset sets shows **From preset**. **Remove from the preset** takes the field out of the preset. An Elasticsearch preset and a PostgreSQL preset have one group, **Elasticsearch** or **PostgreSQL**, with each field that the preset can set.
+A field that the preset sets shows **From preset**. **Remove from the preset** takes the field out of the preset. An Elasticsearch preset has one group, **Elasticsearch**, with each field that the preset can set.
 
 The review lists each cluster that uses the preset, with one mark:
 
@@ -56,11 +57,11 @@ The review lists each cluster that uses the preset, with one mark:
 | `Connectors restart` | Only the Connectors pods restart. |
 | `No roll` | The cluster takes the change, but no pod restarts. |
 | `Unchanged` | The change does not reach the cluster. |
-| `Pods may roll` | The change reaches an Elasticsearch cluster or a database server, and its pods can restart. |
+| `Pods may roll` | The change reaches an Elasticsearch cluster, and its pods can restart. |
 
 A change with the mark `Pods roll` rolls every cluster that uses the preset, also a cluster that sets the changed field itself. A smaller storage size does not shrink a volume.
 
-A cluster that sets a field itself keeps its own value. Each field of the preset shows how the cluster value and the preset value join, for example **Merged by key** for labels. The merge rules of [CamundaClusterPreset](../crds/camundaclusterpreset.md#merge-rules), [ElasticsearchClusterPreset](../crds/elasticsearchclusterpreset.md#merge-rules), and [DatabaseServerPreset](../crds/databaseserverpreset.md#merge-rules) list the rules.
+A cluster that sets a field itself keeps its own value. Each field of the preset shows how the cluster value and the preset value join, for example **Merged by key** for labels. The merge rules of [CamundaClusterPreset](../crds/camundaclusterpreset.md#merge-rules) and [ElasticsearchClusterPreset](../crds/elasticsearchclusterpreset.md#merge-rules) list the rules.
 
 ### Rotate the admin password
 

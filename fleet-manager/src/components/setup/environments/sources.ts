@@ -8,7 +8,7 @@ import type { CamundaManagementCluster } from "@/generated/crds/camundamanagemen
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
+import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
@@ -33,7 +33,7 @@ export type EnvironmentSources = {
   requests: PluginRequest[];
   clusterPresets: CamundaClusterPreset[];
   elasticsearchPresets: ElasticsearchClusterPreset[];
-  databasePresets: DatabaseServerPreset[];
+  databaseServerClasses: DatabaseServerClass[];
   releases: CamundaRelease[];
   platformConfigs: CamundaPlatformConfig[];
 };
@@ -76,9 +76,9 @@ export function useEnvironmentSources(
     "ElasticsearchClusterPreset",
     initial.elasticsearchPresets,
   );
-  const databasePresets = useLive(
-    "DatabaseServerPreset",
-    initial.databasePresets,
+  const databaseServerClasses = useLive(
+    "DatabaseServerClass",
+    initial.databaseServerClasses,
   );
   const releases = useLive("CamundaRelease", initial.releases);
   const platformConfigs = useLive(
@@ -97,7 +97,7 @@ export function useEnvironmentSources(
     requests,
     clusterPresets,
     elasticsearchPresets,
-    databasePresets,
+    databaseServerClasses,
     releases,
     platformConfigs,
   };
@@ -123,7 +123,7 @@ export function useEnvironmentSources(
     requests: requests.items,
     clusterPresets: clusterPresets.items,
     elasticsearchPresets: elasticsearchPresets.items,
-    databasePresets: databasePresets.items,
+    databaseServerClasses: databaseServerClasses.items,
     releases: releases.items,
     platformConfigs: platformConfigs.items,
     errors,

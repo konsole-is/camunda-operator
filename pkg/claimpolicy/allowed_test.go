@@ -35,19 +35,23 @@ func TestCheckAllowedFixtures(t *testing.T) {
 	runFixtures(t, "check-allowed", func(in AllowedInput) (any, error) { return struct{}{}, CheckAllowed(in) })
 }
 
-func TestEveryBuiltinPresetParameterHasAPresetList(t *testing.T) {
+// Each built-in parameter that names a preset or a database server class is
+// one that an Environment lists, so no such parameter escapes the check.
+func TestEveryBuiltinChoiceParameterHasAList(t *testing.T) {
 	t.Parallel()
 
-	var withPreset []string
+	var withChoice []string
 	for _, r := range pluginstartup.Registrations("0.0.0", pluginsv1alpha1.ServiceAccountRef{}) {
 		var schema struct {
 			Properties map[string]json.RawMessage `json:"properties"`
 		}
 		require.NoError(t, json.Unmarshal(r.Spec.Parameters.Raw, &schema), r.Name)
-		if _, ok := schema.Properties[presetParameter]; ok {
-			withPreset = append(withPreset, r.Name)
+		_, preset := schema.Properties[elasticsearchPresets.parameter]
+		_, class := schema.Properties[databaseServerClasses.parameter]
+		if preset || class {
+			withChoice = append(withChoice, r.Name)
 		}
 	}
 
-	assert.ElementsMatch(t, withPreset, slices.Collect(maps.Keys(storagePresetLists)))
+	assert.ElementsMatch(t, withChoice, slices.Collect(maps.Keys(storageChoiceLists)))
 }

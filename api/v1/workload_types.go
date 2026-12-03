@@ -99,6 +99,28 @@ type ServiceMonitorSpec struct {
 	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
+// PodMonitorSpec configures the Prometheus PodMonitor of a resource whose
+// pods serve their own metrics endpoint. A DatabaseServer scrapes the
+// metrics port of every CloudNativePG instance. The PodMonitor is created
+// only when the Kubernetes cluster serves the kind.
+type PodMonitorSpec struct {
+	// Enabled creates the PodMonitor when true. Defaults to false.
+	// +optional
+	Enabled bool `json:"enabled,omitempty"`
+	// Labels are extra labels applied to the PodMonitor.
+	// +optional
+	Labels map[string]string `json:"labels,omitempty"`
+	// Annotations are extra annotations applied to the PodMonitor.
+	// +optional
+	Annotations map[string]string `json:"annotations,omitempty"`
+	// Interval is how often Prometheus scrapes the pods, as a Prometheus
+	// duration such as 30s. Empty leaves the interval to the Prometheus
+	// configuration.
+	// +kubebuilder:validation:Pattern=`^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$`
+	// +optional
+	Interval string `json:"interval,omitempty"`
+}
+
 // PersistentVolumeClaimRetentionPolicyType is what happens to the data
 // volumes of a resource (an ElasticsearchCluster, the brokers of a
 // CamundaCluster) when the resource is deleted.

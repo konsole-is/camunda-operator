@@ -74,7 +74,7 @@ function sources(s: Partial<EnvironmentSources>): EnvironmentSources {
     requests: [],
     clusterPresets: [],
     elasticsearchPresets: [],
-    databasePresets: [],
+    databaseServerClasses: [],
     releases: [],
     platformConfigs: [],
     ...s,
@@ -688,10 +688,10 @@ describe("environmentImpact for the presets of the built-in storage", () => {
     ]);
   });
 
-  it("lists a plane claim whose PostgreSQL preset the edit removes", () => {
+  it("lists a plane claim whose database server class the edit removes", () => {
     expect(
       environmentImpact(
-        environment({ presets: { databaseServer: ["pg-small"] } }),
+        environment({ databaseServerClasses: ["pg-small"] }),
         edit({}),
         sources({
           registrations,
@@ -699,9 +699,16 @@ describe("environmentImpact for the presets of the built-in storage", () => {
             planeClaim(
               "plane-a",
               {
-                plugins: [{ ...DATABASE, parameters: { preset: "pg-small" } }],
+                plugins: [{ ...DATABASE, parameters: { class: "pg-small" } }],
               },
-              editable("management-database-server"),
+              {
+                deletionPolicy: "Delete",
+                parameters: {
+                  "management-database-server": {
+                    class: { claimEditable: true },
+                  },
+                },
+              },
             ),
           ],
         }),
@@ -713,7 +720,7 @@ describe("environmentImpact for the presets of the built-in storage", () => {
           namespace: "team-a",
           name: "plane-a",
         },
-        kind: "DatabaseServerPreset",
+        kind: "DatabaseServerClass",
         name: "pg-small",
         removed: true,
       },

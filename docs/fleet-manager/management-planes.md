@@ -40,7 +40,7 @@ The step fills one version for each component, for the Camunda minor of the defa
 
 **Databases** offers the database options that the environment allows:
 
-- **New PostgreSQL server** creates one database server for the plane, with a database for each component.
+- **New PostgreSQL server** creates one database server for the plane, with a database for each component. Pick the class and the size of the server, as for a [new cluster](create-a-cluster.md#storage-and-access).
 - **Existing databases** uses a `DatabaseConfig` of the namespace for each component. Two components cannot use the same one.
 
 **Access** offers the access options that the environment allows, and **No access from outside**. An access option gives the plane one host, for example `my-plane.my-plane-ns.example.com`. Each component serves under its own path on that host:

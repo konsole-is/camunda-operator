@@ -16,12 +16,10 @@ const listText = (name: string) =>
     .map((li) => li.textContent);
 
 describe("UsersSection", () => {
-  it("lists database servers and environments as users, with the preset of a server", () => {
+  it("lists environments, management planes, and claims as users, and no database server", () => {
     renderUsers("oidc-prod");
 
-    expect(listText("Database servers")).toEqual([
-      "team-a/orders-db from the preset pg-standard",
-    ]);
+    expect(screen.queryByRole("list", { name: "Database servers" })).toBeNull();
     expect(listText("Environments that default to it")).toEqual(["production"]);
     expect(listText("Management planes")).toEqual(["platform/main"]);
     expect(

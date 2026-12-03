@@ -497,6 +497,12 @@ export function retentionMs(window: string): number | undefined {
   );
 }
 
+/**
+ * LATER_POINTS_NOTE goes under a restore interval that ends before now. The
+ * page does not know why the window ends there.
+ */
+export const LATER_POINTS_NOTE = "No restore point after this time yet";
+
 /** ZEEBE_WINDOW is the default of spec.backup.primaryStorage.retention.window. */
 const ZEEBE_WINDOW = "P7D";
 
@@ -511,8 +517,7 @@ export type PointInTimeWindow =
 /**
  * pointInTimeWindow cuts archive, the window of the WAL archive, to the
  * retention window in which Zeebe keeps its backups (P7D when unset) and
- * to now. An interval keeps its failing mark while its end stays. It
- * gives unavailable for a retention window that is not days and time, for
+ * to now. It gives unavailable for a retention window that is not days and time, for
  * an empty archive, and when no interval is left.
  */
 export function pointInTimeWindow(
@@ -541,7 +546,6 @@ export function pointInTimeWindow(
     };
     if (interval.to !== undefined && to <= nowMs) {
       cut.to = interval.to;
-      if (interval.failing) cut.failing = true;
     }
     return [cut];
   });

@@ -1,0 +1,285 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: databaseserverclasses.core.camunda.io
+spec:
+  group: core.camunda.io
+  names:
+    kind: DatabaseServerClass
+    listKind: DatabaseServerClassList
+    plural: databaseserverclasses
+    singular: databaseserverclass
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Accepted")].status
+      name: Accepted
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Accepted")].reason
+      name: Reason
+      type: string
+    - jsonPath: .spec.controller
+      name: Controller
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          DatabaseServerClass is a cluster-scoped kind that names the controller that
+          serves a kind of database server, and the settings of that controller. The
+          operator creates the class cloudnative-pg with the settings default of
+          CloudNativePGSettings at its start, when they do not exist.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of DatabaseServerClass
+            properties:
+              controller:
+                description: |-
+                  Controller names the controller that serves the database servers of
+                  this class, as a name with a domain prefix, for example
+                  camunda.io/cloudnative-pg. The operator serves the class
+                  camunda.io/cloudnative-pg. A class that no controller serves gets no
+                  status. Controller cannot change after the class is created.
+                maxLength: 253
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/[a-z0-9]([-a-z0-9._]*[a-z0-9])?$
+                type: string
+                x-kubernetes-validations:
+                - message: controller is immutable
+                  rule: self == oldSelf
+              parametersRef:
+                description: |-
+                  ParametersRef names a cluster-scoped object that holds the settings of
+                  the controller for this class. Its kind depends on the controller. The
+                  class camunda.io/cloudnative-pg reads a CloudNativePGSettings of
+                  providers.camunda.io. When the object is missing, or is of a kind that
+                  the controller does not read, Accepted is False with the reason
+                  InvalidParameters.
+                properties:
+                  group:
+                    description: |-
+                      Group is the API group of the settings object, for example
+                      providers.camunda.io.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                  kind:
+                    description: |-
+                      Kind is the kind of the settings object, for example
+                      CloudNativePGSettings.
+                    maxLength: 63
+                    minLength: 1
+                    type: string
+                  name:
+                    description: Name is the name of the settings object.
+                    maxLength: 253
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                    type: string
+                required:
+                - group
+                - kind
+                - name
+                type: object
+              sizes:
+                description: |-
+                  Sizes are the sizes that the class offers. Each entry has a name, a
+                  description, and a size. A tool such as the fleet manager copies the
+                  values of an offer into a new server. A server does not keep the name
+                  of the offer, so a change to an offer changes no server. A class
+                  without sizes offers free input. A class offers at most 32 sizes.
+
+                  An amount of an offer must not be negative, and a limit must not be
+                  less than its request. When an offer breaks one of these rules,
+                  Accepted is False with the reason InvalidSizes. The message names the
+                  offer, the resource, and the amount. The servers of the class do not
+                  read the offers, so they keep running.
+                items:
+                  description: DatabaseServerSizeOffer is one size that a class offers.
+                  properties:
+                    description:
+                      description: |-
+                        Description tells a person what the offer is for, for example "For
+                        development".
+                      maxLength: 256
+                      type: string
+                    name:
+                      description: Name identifies the offer in the class, for example
+                        small.
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    size:
+                      description: Size is the size that the offer gives a server.
+                      properties:
+                        instanceClass:
+                          description: |-
+                            InstanceClass is the instance type of a managed database, as the cloud
+                            provider names it, for example db.t4g.medium.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                          type: string
+                        resources:
+                          description: Resources are the CPU and memory of each database
+                            instance.
+                          properties:
+                            limits:
+                              description: Limits are the most CPU and memory that
+                                each instance can use.
+                              properties:
+                                cpu:
+                                  anyOf:
+                                  - type: integer
+                                  - type: string
+                                  description: CPU is an amount of CPU, for example
+                                    500m or 2.
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                memory:
+                                  anyOf:
+                                  - type: integer
+                                  - type: string
+                                  description: Memory is an amount of memory, for
+                                    example 2Gi.
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                              type: object
+                            requests:
+                              description: |-
+                                Requests are the CPU and memory that the scheduler keeps free for each
+                                instance.
+                              properties:
+                                cpu:
+                                  anyOf:
+                                  - type: integer
+                                  - type: string
+                                  description: CPU is an amount of CPU, for example
+                                    500m or 2.
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                memory:
+                                  anyOf:
+                                  - type: integer
+                                  - type: string
+                                  description: Memory is an amount of memory, for
+                                    example 2Gi.
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                              type: object
+                          type: object
+                      type: object
+                      x-kubernetes-validations:
+                      - message: size needs resources, instanceClass, or both
+                        rule: has(self.resources) || has(self.instanceClass)
+                  required:
+                  - name
+                  - size
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+            required:
+            - controller
+            type: object
+          status:
+            description: status defines the observed state of DatabaseServerClass
+            properties:
+              conditions:
+                description: |-
+                  Conditions represent the current state of the class. The Accepted
+                  condition has the reasons Accepted, InvalidParameters, and InvalidSizes.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                description: |-
+                  ObservedGeneration is the last generation that the controller of the
+                  class processed.
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

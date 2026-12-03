@@ -551,26 +551,39 @@ function databaseServer(name: string) {
     apiVersion: "core.camunda.io/v1",
     kind: "DatabaseServer",
     metadata: { namespace: "team-a", name },
-    spec: {},
+    spec: { class: "cloudnative-pg", databaseServerConfig: name },
   } as unknown as Resource<"DatabaseServer">;
 }
+
+const cloudnativePG = {
+  apiVersion: "core.camunda.io/v1",
+  kind: "DatabaseServerClass",
+  metadata: { name: "cloudnative-pg" },
+  spec: { controller: "camunda.io/cloudnative-pg" },
+} as Resource<"DatabaseServerClass">;
 
 describe("builtinStorageOf", () => {
   it("finds the ElasticsearchCluster by the resource row of the request", () => {
     const es = elasticsearch("orders-es");
     expect(
-      builtinStorageOf(esRequest, [elasticsearch("other-es"), es], []),
+      builtinStorageOf(esRequest, [elasticsearch("other-es"), es], [], []),
     ).toEqual({ kind: "ElasticsearchCluster", name: "orders-es", object: es });
   });
 
-  it("finds the DatabaseServer by the resource row of the request", () => {
+  it("finds the DatabaseServer by the resource row of the request, with its class", () => {
     const db = databaseServer("orders-db");
     const request = fixtureRequest("secondary-storage", {
       resources: [
         { kind: "DatabaseServer", name: "orders-db", onOrphan: "Deleted" },
       ],
     });
-    expect(builtinStorageOf(request, [], [db])).toEqual({
+    expect(builtinStorageOf(request, [], [db], [cloudnativePG])).toEqual({
+      kind: "DatabaseServer",
+      name: "orders-db",
+      object: db,
+      serverClass: cloudnativePG,
+    });
+    expect(builtinStorageOf(request, [], [db], [])).toEqual({
       kind: "DatabaseServer",
       name: "orders-db",
       object: db,
@@ -579,13 +592,18 @@ describe("builtinStorageOf", () => {
 
   it("names the object that the row names when it is not in the namespace", () => {
     expect(
-      builtinStorageOf(esRequest, [elasticsearch("orders-es", "team-b")], []),
+      builtinStorageOf(
+        esRequest,
+        [elasticsearch("orders-es", "team-b")],
+        [],
+        [],
+      ),
     ).toEqual({ kind: "ElasticsearchCluster", name: "orders-es" });
   });
 
   it("gives nothing for a request without a storage row", () => {
     expect(
-      builtinStorageOf(fixtureRequest("backup-storage", {}), [], []),
+      builtinStorageOf(fixtureRequest("backup-storage", {}), [], [], []),
     ).toBeUndefined();
   });
 });
@@ -610,14 +628,12 @@ describe("storageFacts", () => {
     });
   });
 
-  it("gives the version, archive, recovery, and volumes of a DatabaseServer", () => {
+  it("gives the class, version, earliest restore point, ignored fields, and recovery of a DatabaseServer", () => {
     const object = databaseServer("orders-db");
     object.status = {
       version: "17.5",
-      archive: {
-        reachableFrom: "2026-11-10T09:58:00Z",
-        boundary: { at: "2026-11-15T08:00:00Z", location: "s3://orders/db" },
-      },
+      reachableFrom: "2026-11-10T09:58:00Z",
+      ignoredFields: ["size.instanceClass"],
       recovery: {
         requestID: "3f2b1c4d",
         targetTime: "2026-11-15T07:30:00Z",
@@ -625,22 +641,23 @@ describe("storageFacts", () => {
         contract: "orders-db",
         requestedBy: "orders",
       },
-      volumes: [{ name: "orders-db-1", capacity: 10737418240 }],
     };
     expect(
       storageFacts({ kind: "DatabaseServer", name: "orders-db", object }),
     ).toEqual({
       version: "17.5",
-      archive: {
-        reachableFrom: "2026-11-10T09:58:00Z",
-        boundary: "2026-11-15T08:00:00Z, s3://orders/db",
+      serverClass: {
+        name: "cloudnative-pg",
+        state: { accepted: false, text: "The class does not exist" },
       },
+      reachableFrom: "2026-11-10T09:58:00Z",
+      ignoredFields: ["size.instanceClass"],
       recovery: {
         requestID: "3f2b1c4d",
         targetTime: "2026-11-15T07:30:00Z",
         startedAt: "2026-11-15T07:31:00Z",
       },
-      volumes: [{ name: "orders-db-1", capacity: "10737418240" }],
+      volumes: [],
       conditions: [],
       errors: [],
     });
@@ -652,27 +669,29 @@ describe("storageFacts", () => {
         kind: "DatabaseServer",
         name: "orders-db",
         object: databaseServer("orders-db"),
+        serverClass: cloudnativePG,
       }),
-    ).toEqual({ volumes: [], conditions: [], errors: [] });
+    ).toEqual({
+      serverClass: {
+        name: "cloudnative-pg",
+        state: { accepted: false, text: "No controller accepted the class" },
+      },
+      volumes: [],
+      conditions: [],
+      errors: [],
+    });
   });
 
-  it("names an archive, an archive boundary, or a recovery of the wrong type", () => {
+  it("names ignored fields or a recovery of the wrong type", () => {
     const object = databaseServer("orders-db");
-    object.status = { archive: "s3://orders", recovery: 3 } as never;
+    object.status = { ignoredFields: "size", recovery: 3 } as never;
     expect(
       storageFacts({ kind: "DatabaseServer", name: "orders-db", object })
         .errors,
     ).toEqual([
-      "The archive is not an object.",
+      "The ignored fields are not a list of texts.",
       "The recovery is not an object.",
     ]);
-    object.status = { archive: { boundary: { at: 5 } } } as never;
-    expect(
-      storageFacts({ kind: "DatabaseServer", name: "orders-db", object }),
-    ).toMatchObject({
-      archive: {},
-      errors: ["The archive boundary is not valid."],
-    });
   });
 
   it("names each value of the wrong type", () => {

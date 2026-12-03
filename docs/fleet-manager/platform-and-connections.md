@@ -3,7 +3,7 @@
 
 ## Platform config
 
-A platform config holds the authentication, the license, and the image repositories of the clusters, management planes, and database servers that use it. The page **Setup > Platform** lists each `CamundaPlatformConfig` with its authentication method, its users, and its status. The [CamundaPlatformConfig](../crds/camundaplatformconfig.md) reference lists the fields.
+A platform config holds the authentication, the license, and the image repositories of the clusters and management planes that use it. The page **Setup > Platform** lists each `CamundaPlatformConfig` with its authentication method, its users, and its status. The [CamundaPlatformConfig](../crds/camundaplatformconfig.md) reference lists the fields.
 
 You can also apply a platform config with `kubectl apply` or your GitOps tool:
 
@@ -32,11 +32,11 @@ spec:
     optimize: "registry.example.com/camunda/optimize"
 ```
 
-**Used by** on the page of a platform config lists each cluster, management plane, database server, and environment that uses it.
+**Used by** on the page of a platform config lists each cluster, management plane, and environment that uses it.
 
 ### Create a platform config
 
-Select **New platform config** on the page **Setup > Platform**. Type the **Name**. Clusters, management planes, database servers, claims, and environments use this name to refer to the config. You cannot change it later. To start from a config that exists, select it in **Copy from**. The new config then gets the authentication, the license Secret, and the image repositories of that config.
+Select **New platform config** on the page **Setup > Platform**. Type the **Name**. Clusters, management planes, claims, and environments use this name to refer to the config. You cannot change it later. To start from a config that exists, select it in **Copy from**. The new config then gets the authentication, the license Secret, and the image repositories of that config.
 
 Select the authentication method. Then complete the fields, the license Secret, and the image repositories, as on the page of a config. Select **Review**, then **Create**, or **Push to Git** in Git mode. The page of the new config opens.
 
@@ -48,7 +48,7 @@ A Secret that does not exist shows as `(not found)`. You can create the config a
 
 The page edits the authentication method, the OIDC fields, the clients of the management plane, the license Secret, and the image repositories. A note above the form says what a change does:
 
-`A change rolls the pods of every cluster and management plane that uses this config, and of the Optimize of each such cluster. A database server changes only when the postgres image changes.`
+`A change rolls the pods of every cluster and management plane that uses this config, and of the Optimize of each such cluster.`
 
 Each Secret reference names a namespace, a Secret, and a key. The page shows the names only, never a value.
 
@@ -69,7 +69,7 @@ Create the Secret with the key, or pick another one.
 
 ### Image repositories
 
-The part **Image repositories** shows the default repository under each field. A field that you leave empty uses the default. The page shows repositories only. The tag always comes from the version that the cluster, plane, or database server runs.
+The part **Image repositories** shows the default repository under each field. A field that you leave empty uses the default. The page shows repositories only. The tag always comes from the version that the cluster or plane runs.
 
 ### Delete a platform config
 

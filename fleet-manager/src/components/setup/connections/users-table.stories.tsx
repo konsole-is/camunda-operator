@@ -61,8 +61,8 @@ export const AReferenceFromAPreset: Story = {
         namespace: "team-a",
         name: "orders-pg",
         fields: [
-          "spec.archive.objectStorageRef",
-          "status.archive.history.objectStorageRef",
+          "spec.backupStorage.objectStorageRef",
+          "status.objectStorageRefs",
         ],
       },
     ],
@@ -73,5 +73,5 @@ export const NoUser: Story = { name: "No user", args: { users: [] } };
 
 export const AKindThatCannotBeRead: Story = {
   name: "A kind that cannot be read",
-  args: { users: [], unread: ["CamundaCluster", "DatabaseServerPreset"] },
+  args: { users: [], unread: ["CamundaCluster", "DatabaseServer"] },
 };

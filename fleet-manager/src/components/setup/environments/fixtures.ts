@@ -329,7 +329,31 @@ export function environmentFixtures(): EnvironmentSources {
         }) as CamundaClusterPreset,
     ),
     elasticsearchPresets: [],
-    databasePresets: [],
+    databaseServerClasses: [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "DatabaseServerClass",
+        metadata: { name: "cloudnative-pg" },
+        spec: { controller: "camunda.io/cloudnative-pg" },
+        status: {
+          conditions: [
+            {
+              type: "Accepted",
+              status: "True",
+              reason: "Accepted",
+              message: "",
+              lastTransitionTime: SINCE,
+            },
+          ],
+        },
+      },
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "DatabaseServerClass",
+        metadata: { name: "managed" },
+        spec: { controller: "example.com/managed-postgres" },
+      },
+    ],
     releases: ["8.9.22", "8.9.23"].map(
       (name): CamundaRelease =>
         ({

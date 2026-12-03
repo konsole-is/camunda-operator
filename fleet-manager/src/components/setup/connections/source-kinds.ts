@@ -10,7 +10,6 @@ export const CONNECTION_SOURCE_KINDS = {
   elasticsearchClusters: "ElasticsearchCluster",
   elasticsearchPresets: "ElasticsearchClusterPreset",
   databaseServers: "DatabaseServer",
-  databasePresets: "DatabaseServerPreset",
   databases: "Database",
   databaseConfigs: "DatabaseConfig",
   searchConfigs: "SearchConfig",

@@ -81,7 +81,7 @@ function remove(...names: string[]): Change {
 }
 
 const IN_USE =
-  "Delete is possible when no cluster, management plane, database server, claim, or environment uses this config.";
+  "Delete is possible when no cluster, management plane, claim, or environment uses this config.";
 
 describe("the delete guard of applyPlatformConfigChange", () => {
   it("deletes an unused config, with the precondition and the UID of the page", async () => {
@@ -100,7 +100,7 @@ describe("the delete guard of applyPlatformConfigChange", () => {
         code: "Forbidden",
         message: expect.stringMatching(
           new RegExp(
-            `^${IN_USE} Used by CamundaCluster \\S+, CamundaManagementCluster \\S+, DatabaseServer team-a/orders-db, CamundaClusterClaim team-b/billing, Environment production\\.$`,
+            `^${IN_USE} Used by CamundaCluster \\S+, CamundaManagementCluster \\S+, CamundaClusterClaim team-b/billing, Environment production\\.$`,
           ),
         ),
         ref: { kind: "CamundaPlatformConfig", name: "oidc-prod" },
@@ -128,10 +128,10 @@ describe("the delete guard of applyPlatformConfigChange", () => {
   });
 
   it("refuses a delete of an unused config while a kind that can use it cannot be read, and names the kind", async () => {
-    cache.failing = ["DatabaseServerPreset"];
+    cache.failing = ["CamundaManagementClusterClaim"];
     const result = await applyPlatformConfigChange(remove("basic-lab"));
     expect(!result.ok && result.errors.map((e) => e.message)).toEqual([
-      "Delete is possible when the fleet manager can read DatabaseServerPreset.",
+      "Delete is possible when the fleet manager can read CamundaManagementClusterClaim.",
     ]);
     expect(fakeWriter.applied).toEqual([]);
   });

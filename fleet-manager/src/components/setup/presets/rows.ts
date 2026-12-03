@@ -20,7 +20,7 @@ export type Fact = { label: string; value: string };
 
 /**
  * PresetRow is one preset of the list. id is <slug>/<name>, unique over the
- * three kinds. lastChanged is an ISO time. blockedBy says why delete is not
+ * two kinds. lastChanged is an ISO time. blockedBy says why delete is not
  * offered, and is set exactly when deletable is false.
  */
 export type PresetRow = {
@@ -55,17 +55,11 @@ const FACTS: Record<PresetKind, [string, string[]][]> = {
     ["Memory", ["resources", "requests", "memory"]],
     ["Storage", ["storageSize"]],
   ],
-  DatabaseServerPreset: [
-    ["Instances", ["instances"]],
-    ["CPU", ["resources", "requests", "cpu"]],
-    ["Memory", ["resources", "requests", "memory"]],
-    ["Storage", ["storageSize"]],
-  ],
 };
 
 /**
  * presetFacts returns the key facts that body sets, in a fixed order for
- * each kind: the brokers, nodes, or instances, the partitions of a cluster,
+ * each kind: the brokers or nodes, the partitions of a cluster,
  * the CPU and memory requests, and the storage size.
  */
 export function presetFacts(
@@ -100,7 +94,6 @@ export function presetRows(
   const lists: Record<PresetKind, readonly PresetObject[]> = {
     CamundaClusterPreset: sources.clusterPresets,
     ElasticsearchClusterPreset: sources.elasticsearchPresets,
-    DatabaseServerPreset: sources.databasePresets,
   };
   // A Resource is plain JSON, so it differs from its model type only in its
   // timestamps, which presetDeleteChecks does not read.
@@ -134,7 +127,7 @@ export function presetRows(
           users,
           allowedUnknown: unread.includes("Environment"),
           // The environments give the policy of a claim of an Elasticsearch
-          // or PostgreSQL preset, so they find its users too.
+          // preset, so they find its users too.
           usersUnknown: unread.some(
             (k) => k !== "Environment" || kind !== "CamundaClusterPreset",
           ),
@@ -149,7 +142,6 @@ export function presetRows(
 const USER_WORDS: [readonly PresetUserKind[], string][] = [
   [["CamundaCluster"], "cluster"],
   [["ElasticsearchCluster"], "Elasticsearch cluster"],
-  [["DatabaseServer"], "database server"],
   [["CamundaClusterClaim", "CamundaManagementClusterClaim"], "claim"],
   [["PluginRequest"], "request"],
 ];

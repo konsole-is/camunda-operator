@@ -137,11 +137,12 @@ describe("ImagesSection", () => {
     expect(defaultsOf("Console")).toEqual(["No default in the images table."]);
   });
 
-  it("never lists elasticsearch", () => {
+  it("never lists elasticsearch or PostgreSQL", () => {
     setup(["8.9"]);
 
     expect(screen.queryByText(/elasticsearch/i)).toBeNull();
-    expect(screen.getAllByRole("textbox")).toHaveLength(9);
+    expect(screen.queryByText(/postgres/i)).toBeNull();
+    expect(screen.getAllByRole("textbox")).toHaveLength(8);
   });
 
   it("edits one repository and keeps the others", () => {

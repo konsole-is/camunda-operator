@@ -29,6 +29,18 @@ export interface EnvironmentSpec {
    */
   color?: string;
   /**
+   * DatabaseServerClasses are the names of the DatabaseServerClasses that
+   * the built-in PostgreSQL of a claim can use: the parameter class of the
+   * registrations database-server and management-database-server. The
+   * claim controller checks a new claim, and a class change of an existing
+   * claim, against the current list. A list that is empty or not set
+   * allows no class. A class that an existing claim already uses stays
+   * allowed when the list drops it.
+   *
+   * @maxItems 64
+   */
+  databaseServerClasses?: string[];
+  /**
    * DeletionPolicy is the deletion policy of a claim of the environment
    * that sets none itself. Delete deletes the resources of its plugin
    * requests with the claim. Orphan keeps them. Unset means Delete. A
@@ -147,12 +159,6 @@ export interface EnvironmentSpec {
      * cluster claim can use.
      */
     camundaCluster?: string[];
-    /**
-     * DatabaseServer are the names of the DatabaseServerPresets that the
-     * built-in PostgreSQL of a claim can use: the parameter preset of the
-     * registrations database-server and management-database-server.
-     */
-    databaseServer?: string[];
     /**
      * ElasticsearchCluster are the names of the ElasticsearchClusterPresets
      * that the built-in Elasticsearch of a claim can use: the parameter

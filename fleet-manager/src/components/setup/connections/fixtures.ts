@@ -273,7 +273,6 @@ export function connectionFixtures(): ConnectionSources {
     elasticsearchClusters: [],
     elasticsearchPresets: [],
     databaseServers: [],
-    databasePresets: [],
     databases: [],
     databaseConfigs: [
       databaseConfig("orders-db", "orders"),

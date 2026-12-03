@@ -5,8 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { child, indexItem, keyedItem } from "@/lib/merge";
 
-export type MergeKind =
-  "camundacluster" | "elasticsearchcluster" | "databaseserver";
+export type MergeKind = "camundacluster" | "elasticsearchcluster";
 
 type JsonObject = Record<string, unknown>;
 

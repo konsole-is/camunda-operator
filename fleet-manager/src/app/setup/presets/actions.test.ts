@@ -118,14 +118,31 @@ describe("the delete guard of applyPresetChange", () => {
   });
 
   it("refuses a delete of a preset that only a claim selection names", async () => {
+    cache.lists.CamundaClusterClaim = [
+      ...cache.lists.CamundaClusterClaim,
+      {
+        apiVersion: "fleet.camunda.io/v1alpha1",
+        kind: "CamundaClusterClaim",
+        metadata: { namespace: "team-orders", name: "search" },
+        spec: {
+          plugins: [
+            {
+              section: "secondary-storage",
+              registration: "elasticsearch",
+              parameters: { preset: "standard" },
+            },
+          ],
+        },
+      },
+    ];
     const result = await applyPresetChange(
-      remove(["DatabaseServerPreset", "small"]),
+      remove(["ElasticsearchClusterPreset", "standard"]),
     );
     expect(refusals(result)).toEqual([
       {
         code: "Forbidden",
         message:
-          "Delete is possible when no resource, claim, or request uses the preset. Used by CamundaManagementClusterClaim platform/plane.",
+          "Delete is possible when no resource, claim, or request uses the preset. Used by CamundaClusterClaim team-orders/search.",
       },
     ]);
     expect(fakeWriter.applied).toEqual([]);
@@ -173,13 +190,13 @@ describe("the delete guard of applyPresetChange", () => {
       { metadata: { namespace: "team-a", name: "broken" } },
     ];
     const result = await applyPresetChange(
-      remove(["DatabaseServerPreset", "standard"]),
+      remove(["ElasticsearchClusterPreset", "standard"]),
     );
     expect(refusals(result)).toEqual([
       {
         code: "Forbidden",
         message: expect.stringMatching(
-          /^Could not check the users of DatabaseServerPreset standard: /,
+          /^Could not check the users of ElasticsearchClusterPreset standard: /,
         ),
       },
     ]);
@@ -187,11 +204,11 @@ describe("the delete guard of applyPresetChange", () => {
   });
 
   it("passes the precondition and the UID of the page to the writer", async () => {
-    const change = remove(["DatabaseServerPreset", "standard"]);
+    const change = remove(["ElasticsearchClusterPreset", "standard"]);
     await applyPresetChange(change);
     expect(fakeWriter.applied[0]).toMatchObject({
-      preconditions: { "DatabaseServerPreset//standard": "10" },
-      uids: { "DatabaseServerPreset//standard": "uid-standard" },
+      preconditions: { "ElasticsearchClusterPreset//standard": "10" },
+      uids: { "ElasticsearchClusterPreset//standard": "uid-standard" },
     });
   });
 

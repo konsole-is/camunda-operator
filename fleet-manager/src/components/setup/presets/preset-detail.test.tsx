@@ -161,12 +161,12 @@ describe("PresetDetail", () => {
     expect(review.textContent).toContain("GitOps must prune the presets");
   });
 
-  it("keeps two presets of one name and two kinds apart", async () => {
+  it("deletes the preset of the kind of the page", async () => {
     const { actions } = setup({
-      kind: "DatabaseServerPreset",
+      kind: "ElasticsearchClusterPreset",
       name: "standard",
     });
-    expect(screen.getByRole("banner").textContent).toContain("PostgreSQL");
+    expect(screen.getByRole("banner").textContent).toContain("Elasticsearch");
     openDelete("standard");
     const confirm = within(
       screen.getByRole("region", { name: "Review the delete" }),
@@ -175,7 +175,7 @@ describe("PresetDetail", () => {
     fireEvent.click(confirm);
     await waitFor(() =>
       expect(actions.applyChange).toHaveBeenCalledWith(
-        presetDeleteChange([presetFixtures().databasePresets[1]]),
+        presetDeleteChange([presetFixtures().elasticsearchPresets[0]]),
       ),
     );
   });
@@ -590,26 +590,26 @@ describe("PresetDetail", () => {
 
   it("refuses a change that the dry run refuses in the review and never writes it", async () => {
     const { actions } = setup({
-      kind: "DatabaseServerPreset",
+      kind: "ElasticsearchClusterPreset",
       name: "standard",
       preview: () => ({
         objects: [],
         errors: [
           {
             code: "Invalid",
-            message: ".spec.server.archive.objectStorageRef: Required value",
+            message: ".spec.cluster.snapshotStorageRef: Required value",
           },
         ],
       }),
     });
     const settings = screen.getByRole("region", {
-      name: "PostgreSQL settings",
+      name: "Elasticsearch settings",
     });
-    const schedule = within(settings).getByRole("group", {
-      name: "archive.baseBackupSchedule",
+    const replicas = within(settings).getByRole("group", {
+      name: "replicas",
     });
-    fireEvent.change(within(schedule).getByRole("textbox"), {
-      target: { value: "0 0 3 * * *" },
+    fireEvent.change(within(replicas).getByRole("spinbutton"), {
+      target: { value: "5" },
     });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Review" })).toBeTruthy(),

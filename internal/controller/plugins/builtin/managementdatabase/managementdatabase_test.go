@@ -23,6 +23,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
@@ -92,8 +93,8 @@ func TestManagementDatabasesWaitForAMissingDatabaseConfig(t *testing.T) {
 
 func TestManagementDatabasesWithoutDatabasesWritesTheServerOnly(t *testing.T) {
 	for name, parameters := range map[string]string{
-		"empty list":   `{"preset":"small","databases":[]}`,
-		"no databases": `{"preset":"small"}`,
+		"empty list":   `{"class":"cloudnative-pg","storageSize":"20Gi","databases":[]}`,
+		"no databases": `{"class":"cloudnative-pg","storageSize":"20Gi"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			request := planeRequest(`[]`)
@@ -250,8 +251,8 @@ func TestManagementDatabasesTakeTheStorageClassInput(t *testing.T) {
 
 	server := previewServer(t, buildFor(t, request))
 
-	require.NotNil(t, server.Spec.StorageClassName)
-	assert.Equal(t, "encrypted", *server.Spec.StorageClassName)
+	require.NotNil(t, server.Spec.Storage.ClassName)
+	assert.Equal(t, "encrypted", *server.Spec.Storage.ClassName)
 }
 
 func TestManagementDatabasesSetThePostgreSQLVersion(t *testing.T) {
@@ -261,7 +262,7 @@ func TestManagementDatabasesSetThePostgreSQLVersion(t *testing.T) {
 		"an absent version takes the default of the schema",
 	)
 
-	request.Spec.Parameters.Raw = []byte(`{"preset":"small","version":"16"}`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","storageSize":"20Gi","version":"16"}`)
 	assert.Equal(t, "16", previewServer(t, buildFor(t, request)).Spec.Version)
 }
 
@@ -291,7 +292,9 @@ func TestManagementDatabasesCleanupWaitsForEveryObjectThatTheRequestCanOwn(t *te
 
 func TestManagementDatabasesRefuseAnUnknownParameter(t *testing.T) {
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"preset":"small","databases":["identity"],"Databases":[]}`)
+	request.Spec.Parameters.Raw = []byte(
+		`{"class":"cloudnative-pg","storageSize":"20Gi","databases":["identity"],"Databases":[]}`,
+	)
 
 	_, err := Handler{}.Build(request, nil)
 
@@ -300,6 +303,51 @@ func TestManagementDatabasesRefuseAnUnknownParameter(t *testing.T) {
 	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
 	assert.Contains(t, failure.Message, "spec.parameters.Databases")
 	assert.Nil(t, Handler{}.Contracts(request))
+}
+
+// The API server refuses such a size at every apply, so the request is
+// refused first, with a message that names the parameter.
+func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
+	tests := []struct{ name, size, field, message string }{
+		{"no form", `"size":{}`, "spec.parameters.size", "resources, instanceClass, or both"},
+		{
+			"a limit below its request",
+			`"size":{"resources":{"requests":{"memory":"2Gi"},"limits":{"memory":"1Gi"}}}`,
+			"spec.parameters.size", "the memory limit 1Gi is less than the memory request 2Gi",
+		},
+		{
+			"a valid size with an override that has a negative amount",
+			`"size":{"instanceClass":"db.t4g.small"},"overrides":{"size":{"resources":{"requests":{"cpu":"-1"}}}}`,
+			"spec.parameters.overrides.size", "the CPU request -1 is negative",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := planeRequest(`["identity"]`)
+			request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` + tt.size + `}`)
+
+			_, err := Handler{}.Build(request, nil)
+
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+			assert.Contains(t, failure.Message, tt.field+" ")
+			assert.Contains(t, failure.Message, tt.message)
+		})
+	}
+}
+
+// An override replaces the size of the registration as a whole, so the
+// server never gets that size.
+func TestManagementDatabasesCheckOnlyTheSizeThatTheServerGets(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+		`"size":{"resources":{"requests":{"memory":"2Gi"},"limits":{"memory":"1Gi"}}},` +
+		`"overrides":{"size":{"instanceClass":"db.t4g.large"}}}`)
+
+	server := previewServer(t, buildFor(t, request))
+	assert.Equal(t, &v1.DatabaseServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
 }
 
 func TestManagementDatabasesLabelEveryBackingObject(t *testing.T) {
@@ -347,7 +395,7 @@ var removedItem = pluginsv1alpha1.SummaryItem{
 func planeRequest(databases string) *pluginsv1alpha1.PluginRequest {
 	request := requestFor(
 		pluginstartup.RegistrationManagementDatabaseServer,
-		`{"preset":"small","databases":`+databases+`}`,
+		`{"class":"cloudnative-pg","storageSize":"20Gi","databases":`+databases+`}`,
 	)
 	request.Spec.ClaimRef = pluginsv1alpha1.ClaimRef{
 		Kind: pluginsv1alpha1.ClaimKindCamundaManagementClusterClaim,
@@ -400,4 +448,80 @@ func previewServer(t *testing.T, s adapter.Served) *v1.DatabaseServer {
 
 func databaseConfig(name string) *v1.DatabaseConfig {
 	return &v1.DatabaseConfig{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "my-cluster-ns"}}
+}
+
+func TestManagementDatabasesSetTheClassAndTheSize(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+		`"size":{"resources":{"requests":{"cpu":"1"}}},"instances":2,"storageSize":"20Gi",` +
+		`"overrides":{"storageSize":"30Gi"}}`)
+
+	server := previewServer(t, buildFor(t, request))
+
+	assert.Equal(t, "cloudnative-pg", server.Spec.Class)
+	require.NotNil(t, server.Spec.Size)
+	assert.Equal(t, "1", server.Spec.Size.Resources.Requests.CPU.String())
+	assert.Equal(t, new(int32(2)), server.Spec.Instances)
+	assert.Equal(t, "30Gi", server.Spec.Storage.Size.String(), "an override wins over the value of the registration")
+}
+
+// A managed database can run without a storage size, so the request passes
+// none on.
+func TestManagementDatabasesSetNoStorageSizeWithoutOne(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg"}`)
+
+	server := previewServer(t, buildFor(t, request))
+	assert.Nil(t, server.Spec.Storage)
+}
+
+// The API server refuses a server that loses its storage size, so a request
+// without one keeps the live size.
+func TestManagementDatabasesKeepTheLiveStorageSizeOfARequestWithoutOne(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"]}`)
+
+	s, err := Handler{}.Build(request, liveServer("cloudnative-pg", "encrypted", "50Gi"))
+	require.NoError(t, err)
+	server := previewServer(t, s)
+
+	require.NotNil(t, server.Spec.Storage)
+	require.NotNil(t, server.Spec.Storage.Size)
+	assert.Equal(t, "50Gi", server.Spec.Storage.Size.String())
+}
+
+// liveServer returns the live DatabaseServer ops-db with class, a storage
+// class, and a storage size.
+func liveServer(class, storageClass, size string) adapter.LiveObjects {
+	return adapter.LiveObjects{{Kind: adapter.KindDatabaseServer, Name: "ops-db"}: &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "ops-db", Namespace: "my-cluster-ns"},
+		Spec: v1.DatabaseServerSpec{
+			Class:   class,
+			Storage: &v1.DatabaseServerStorage{Size: new(resource.MustParse(size)), ClassName: &storageClass},
+		},
+	}}
+}
+
+// The API server refuses a change of these values, so the server keeps the
+// live one and the summary says that the asked one is not used.
+func TestManagementDatabasesKeepTheValuesThatCannotChange(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	request.Spec.Inputs = map[string]string{pluginstartup.OutputStorageClassName: "standard"}
+
+	s, err := Handler{}.Build(request, liveServer("other", "encrypted", "50Gi"))
+	require.NoError(t, err)
+	server := previewServer(t, s)
+
+	assert.Equal(t, "other", server.Spec.Class, "the live class")
+	assert.Equal(t, "encrypted", *server.Spec.Storage.ClassName, "the live storage class")
+	assert.Equal(t, "50Gi", server.Spec.Storage.Size.String(), "the live storage size")
+
+	labels := make([]string, 0, 3)
+	for _, item := range s.Report().Summary {
+		if item.Severity == pluginsv1alpha1.SeverityWarning && item.Label != adapter.KindDatabaseServer &&
+			item.Label != adapter.KindDatabase {
+			labels = append(labels, item.Label)
+		}
+	}
+	assert.Equal(t, []string{"Class", "Storage class", "Storage size"}, labels)
 }

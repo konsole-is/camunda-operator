@@ -1,0 +1,90 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package adapter
+
+import (
+	"k8s.io/apimachinery/pkg/api/resource"
+
+	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+)
+
+// LiveStorage returns the storage of the live server current, or empty
+// storage when it has none. The result shares memory with current.
+func LiveStorage(current *v1.DatabaseServer) v1.DatabaseServerStorage {
+	if current.Spec.Storage == nil {
+		return v1.DatabaseServerStorage{}
+	}
+
+	return *current.Spec.Storage
+}
+
+// KeepLiveClass returns the class to apply for a DatabaseServer whose live
+// class is live, which cannot change. An empty live, or an asked class equal
+// to it, returns asked and no item. Otherwise it returns live and the summary
+// item that says why asked is not used.
+func KeepLiveClass(asked, live string) (string, *pluginsv1alpha1.SummaryItem) {
+	if live == "" || asked == live {
+		return asked, nil
+	}
+
+	return live, &pluginsv1alpha1.SummaryItem{
+		Label:    "Class",
+		Value:    "class " + asked + " is not used: the server keeps the class " + live + ", which cannot change",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
+}
+
+// KeepLiveStorageClass returns the storage class to apply for a server whose
+// live storage class is live, which cannot change once set. A nil live, or an
+// asked class equal to it, returns asked and no item. Otherwise it returns
+// live and the summary item that says why asked is not used.
+func KeepLiveStorageClass(asked, live *string) (*string, *pluginsv1alpha1.SummaryItem) {
+	if live == nil || (asked != nil && *asked == *live) {
+		return asked, nil
+	}
+
+	value := "the storage class is not removed"
+	if asked != nil {
+		value = "storage class " + *asked + " is not used"
+	}
+
+	return new(*live), &pluginsv1alpha1.SummaryItem{
+		Label:    "Storage class",
+		Value:    value + ": the server keeps the storage class " + *live + ", which cannot change once set",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
+}
+
+// KeepLiveServerStorageSize returns the storage size to apply for a server
+// whose live storage size is live, which cannot decrease and cannot be
+// removed once set. A nil asked under a set live returns live and the summary
+// item that says the size is not removed. Otherwise it returns what
+// KeepLiveStorageSize returns for asked and live: a nil live returns asked.
+func KeepLiveServerStorageSize(asked, live *resource.Quantity) (*resource.Quantity, *pluginsv1alpha1.SummaryItem) {
+	if asked != nil || live == nil {
+		return KeepLiveStorageSize(asked, live, nil)
+	}
+
+	kept := live.DeepCopy()
+	return &kept, &pluginsv1alpha1.SummaryItem{
+		Label: "Storage size",
+		Value: "the storage size is not removed: the server keeps the storage size " + kept.String() +
+			", which cannot be removed once set",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
+}

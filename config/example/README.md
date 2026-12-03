@@ -7,7 +7,7 @@ resources already made.
 
 | Inventory | What it stands up | Shape |
 | --- | --- | --- |
-| [`presets`](presets) | The three preset kinds, shared by the inventories below. | Applied once |
+| [`presets`](presets) | The two preset kinds, shared by the inventories below. | Applied once |
 | [`releases`](releases) | One `CamundaRelease`, named by the clusters and the storage of the three inventories below it. | Applied once |
 | [`camunda-cluster/elasticsearch`](camunda-cluster/elasticsearch) | One orchestration cluster with Elasticsearch as its secondary storage. | Every field inline |
 | [`camunda-cluster/rdbms`](camunda-cluster/rdbms) | One orchestration cluster with PostgreSQL as its secondary storage, run by CloudNativePG. | Presets and release |

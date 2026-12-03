@@ -274,7 +274,7 @@ describe("presetImpact of a cluster preset", () => {
   });
 });
 
-describe("presetImpact of an Elasticsearch or PostgreSQL preset", () => {
+describe("presetImpact of an Elasticsearch preset", () => {
   const es = fixtures.elasticsearchPresets[0];
   const esUser = (
     name: string,
@@ -330,32 +330,6 @@ describe("presetImpact of an Elasticsearch or PostgreSQL preset", () => {
       STORAGE_NOTES.ElasticsearchClusterPreset.storageClass,
     ]);
   });
-
-  it("names the PostgreSQL shrink rule for a smaller WAL size", () => {
-    const pg = fixtures.databasePresets[1];
-    const impact = presetImpact({
-      kind: "DatabaseServerPreset",
-      name: "standard",
-      before: pg.spec,
-      after: { server: { ...pg.spec.server, walStorageSize: "1Gi" } },
-      sources: fixtures,
-    });
-    expect(impact.notes).toEqual([STORAGE_NOTES.DatabaseServerPreset.shrink]);
-  });
-
-  it("names the kept WAL volume for a cleared WAL size", () => {
-    const pg = fixtures.databasePresets[1];
-    const server = { ...pg.spec.server };
-    delete server.walStorageSize;
-    const impact = presetImpact({
-      kind: "DatabaseServerPreset",
-      name: "standard",
-      before: pg.spec,
-      after: { server },
-      sources: fixtures,
-    });
-    expect(impact.notes).toEqual([STORAGE_NOTES.DatabaseServerPreset.cleared]);
-  });
 });
 
 describe("presetImpact while a list cannot be read", () => {
@@ -389,12 +363,12 @@ describe("impactUnread", () => {
           { kind: "CamundaRelease", message: "forbidden" },
           { kind: "PluginRequest", message: "forbidden" },
         ],
-        ["CamundaCluster", "DatabaseServer", "CamundaPlatformConfig"],
+        ["CamundaCluster", "ElasticsearchCluster", "CamundaPlatformConfig"],
       ),
     ).toEqual(["CamundaCluster", "CamundaRelease", "CamundaPlatformConfig"]);
   });
 
-  it("names only the users of an Elasticsearch or PostgreSQL preset", () => {
+  it("names only the users of an Elasticsearch preset", () => {
     expect(
       impactUnread(
         "ElasticsearchClusterPreset",
@@ -404,7 +378,7 @@ describe("impactUnread", () => {
     ).toEqual(["ElasticsearchCluster"]);
     expect(
       impactUnread(
-        "DatabaseServerPreset",
+        "ElasticsearchClusterPreset",
         [{ kind: "CamundaCluster", message: "gone" }],
         [],
       ),

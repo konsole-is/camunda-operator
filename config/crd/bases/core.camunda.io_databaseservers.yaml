@@ -21,8 +21,12 @@ spec:
     - jsonPath: .status.conditions[?(@.type=="Ready")].reason
       name: Reason
       type: string
+    - jsonPath: .spec.class
+      name: Class
+      type: string
     - jsonPath: .status.version
       name: Version
+      priority: 1
       type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
@@ -31,23 +35,18 @@ spec:
     schema:
       openAPIV3Schema:
         description: |-
-          DatabaseServer runs one PostgreSQL instance through the external
-          CloudNativePG operator. It archives the instance continuously to an object
-          storage bucket. It publishes the connection details as a
-          DatabaseServerConfig, which a Database and a PointInTimeRestore use. One or
-          more orchestration clusters use the instance, each through its own
-          Database.
+          DatabaseServer is one PostgreSQL server. The controller that its
+          DatabaseServerClass names provides it, and only that controller writes its
+          status. A server of a class that no controller serves has no status. The
+          server publishes its connection details as a DatabaseServerConfig, which a
+          Database and a PointInTimeRestore use. One or more orchestration clusters
+          use the server, each through its own Database.
 
-          A PointInTimeRestore rolls the whole instance back. It needs a server that
+          A PointInTimeRestore rolls the whole server back. It needs a server that
           holds the database of its cluster and nothing else.
 
-          The name of the CR is also the name of the CloudNativePG cluster. On
-          create, the name must be a DNS-1035 label of at most 46 characters.
-          CloudNativePG accepts 50 characters, and a rollback appends up to four
-          ("-r99"). While the recovery index is below 100, the cluster of a rollback
-          gets the full name. Above that, the operator shortens the name to a head
-          and a hash. Each archive record adds one to the index: a rollback, an
-          archive that is enabled again, and a change of bucket.
+          On create, the name must be a DNS-1035 label of at most 46 characters, so
+          that each class can name its resources after the server.
         properties:
           apiVersion:
             description: |-
@@ -69,52 +68,86 @@ spec:
           spec:
             description: spec defines the desired state of DatabaseServer
             properties:
-              archive:
+              backupStorage:
                 description: |-
-                  Archive points the server at the bucket that holds its continuous
-                  archive. Without it the server takes no part in point-in-time restore.
+                  BackupStorage names the bucket that a class uses for the backups of the
+                  server. A class that keeps its own backups lists this field in
+                  status.ignoredFields. The class cloudnative-pg needs it for pitr: a
+                  server with pitr and no backupStorage is not Ready, with the reason
+                  BackupStorageMissing.
                 properties:
-                  baseBackupSchedule:
-                    default: 0 0 2 * * *
-                    description: |-
-                      BaseBackupSchedule is when the server takes a base backup. It is the
-                      six-field cron of CloudNativePG (seconds first, in UTC), or one of the
-                      descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,
-                      @hourly and @every. The first base backup runs as soon as the server is
-                      up, whatever the schedule says. A recovery from the archive is possible
-                      only after that backup completes.
-
-                      The API server refuses the five-field cron of a Kubernetes CronJob.
-                      CloudNativePG reads the first field as seconds, so a five-field value
-                      runs at a different time than intended.
-
-                      Each field has the bounds that CloudNativePG accepts. Seconds and
-                      minutes take 0-59, and hours take 0-23. The day of the month takes
-                      1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes
-                      0-6 or SUN-SAT. The schema cannot find a range whose first value is
-                      above its second, such as FRI-MON. The operator refuses such a range
-                      with Ready reason InvalidReference, before it applies anything.
-
-                      A step has at most three digits. An @every number has at most six
-                      digits on each side of the point. These limits are stricter than the
-                      parser of CloudNativePG. That parser accepts a longer number, then
-                      overflows and stops taking base backups.
-                    pattern: ^(\s*([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?(,([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?)*\s+([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?(,([*?]|[0-5]?\d(-[0-5]?\d)?)(/[1-9]\d{0,2})?)*\s+([*?]|([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?)(/[1-9]\d{0,2})?(,([*?]|([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?)(/[1-9]\d{0,2})?)*\s+([*?]|([1-9]|[12]\d|3[01])(-([1-9]|[12]\d|3[01]))?)(/[1-9]\d{0,2})?(,([*?]|([1-9]|[12]\d|3[01])(-([1-9]|[12]\d|3[01]))?)(/[1-9]\d{0,2})?)*\s+([*?]|([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc])(-([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc]))?)(/[1-9]\d{0,2})?(,([*?]|([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc])(-([1-9]|1[0-2]|[Jj]([Aa][Nn]|[Uu][LlNn])|[Ff][Ee][Bb]|[Mm][Aa][RrYy]|[Aa]([Pp][Rr]|[Uu][Gg])|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc]))?)(/[1-9]\d{0,2})?)*\s+([*?]|([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii])(-([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii]))?)(/[1-9]\d{0,2})?(,([*?]|([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii])(-([0-6]|[Ss]([Uu][Nn]|[Aa][Tt])|[Mm][Oo][Nn]|[Tt]([Uu][Ee]|[Hh][Uu])|[Ww][Ee][Dd]|[Ff][Rr][Ii]))?)(/[1-9]\d{0,2})?)*\s*|@((year|annual|month|week|dai|hour)ly|midnight|every
-                      (\d{1,6}(\.\d{1,6})?[hms])+))$
-                    type: string
                   objectStorageRef:
                     description: |-
-                      ObjectStorageRef names an ObjectStorageConfig in the namespace of this
-                      server. The operator writes the archive under a prefix of that bucket
-                      that only this server uses.
+                      ObjectStorageRef names an ObjectStorageConfig in the namespace of the
+                      server. The server writes under a prefix of that bucket that only this
+                      server uses.
                     maxLength: 253
                     pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                     type: string
-                  retentionPeriodDays:
+                required:
+                - objectStorageRef
+                type: object
+              class:
+                description: |-
+                  Class names the cluster-scoped DatabaseServerClass of the server. The
+                  controller that the class names provides the server. Class cannot
+                  change after the server is created.
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+                x-kubernetes-validations:
+                - message: class is immutable
+                  rule: self == oldSelf
+              databaseServerConfig:
+                description: |-
+                  DatabaseServerConfig names the DatabaseServerConfig that the server
+                  publishes in its namespace. It holds the endpoint, the admin
+                  credentials, and the point-in-time recovery capability of the server.
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              identity:
+                description: Identity is the identity of the workloads of the server.
+                properties:
+                  serviceAccountAnnotations:
+                    additionalProperties:
+                      type: string
                     description: |-
-                      RetentionPeriodDays is how far into the past a restore can reach. The
-                      operator enforces this value on the bucket, and the contract of this
-                      server publishes the same value.
+                      ServiceAccountAnnotations are set on that ServiceAccount. Usually these
+                      are workload-identity annotations (IRSA, GCP Workload Identity, and
+                      more) that give the workloads access to cloud resources. An annotation
+                      set here wins over an annotation that the server adds with the same key.
+                    type: object
+                  serviceAccountName:
+                    description: |-
+                      ServiceAccountName is the ServiceAccount of the workloads of the server.
+                      A class that runs pods creates it and runs each pod under it. When
+                      unset, the class cloudnative-pg uses <server name>-postgres. It cannot
+                      be added, changed, or removed after the server is created.
+                    maxLength: 253
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                    type: string
+                type: object
+              instances:
+                description: |-
+                  Instances is the number of database instances. Defaults to 1. One
+                  instance has no failover. If its node goes away, the server is down
+                  until the volume is attached again.
+                format: int32
+                minimum: 1
+                type: integer
+              pitr:
+                description: |-
+                  PITR asks for point-in-time recovery. Without it, no point-in-time
+                  restore can reach the server, and its contract publishes
+                  pitr.enabled false.
+                properties:
+                  retentionDays:
+                    description: |-
+                      RetentionDays is how far into the past a restore can reach. The
+                      contract of the server publishes the same value.
 
                       The maximum is 36500 days, which is a hundred years. The operator counts
                       the reachable window in nanoseconds, and that count overflows at about
@@ -124,953 +157,192 @@ spec:
                     minimum: 1
                     type: integer
                 required:
-                - objectStorageRef
-                - retentionPeriodDays
+                - retentionDays
                 type: object
-              databaseServerConfig:
-                description: |-
-                  DatabaseServerConfig names the DatabaseServerConfig that the operator
-                  publishes in the namespace of this server. It holds the endpoint, the
-                  admin credentials, and the point-in-time recovery capability of the
-                  server. Required on a DatabaseServer, forbidden in a preset.
-                maxLength: 253
-                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
-                type: string
-              instances:
-                description: |-
-                  Instances is the number of PostgreSQL instances. Defaults to 1. One
-                  instance has no failover. If its node goes away, the server is down
-                  until the volume is attached again.
-                format: int32
-                minimum: 1
-                type: integer
-              monitoring:
-                description: Monitoring configures the Prometheus scraping integration.
-                properties:
-                  podMonitor:
-                    description: PodMonitor configures the Prometheus PodMonitor over
-                      the instance pods.
-                    properties:
-                      annotations:
-                        additionalProperties:
-                          type: string
-                        description: Annotations are extra annotations applied to
-                          the PodMonitor.
-                        type: object
-                      enabled:
-                        description: Enabled creates the PodMonitor when true. Defaults
-                          to false.
-                        type: boolean
-                      interval:
-                        description: |-
-                          Interval is how often Prometheus scrapes the pods, as a Prometheus
-                          duration such as 30s. Empty leaves the interval to the Prometheus
-                          configuration.
-                        pattern: ^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$
-                        type: string
-                      labels:
-                        additionalProperties:
-                          type: string
-                        description: Labels are extra labels applied to the PodMonitor.
-                        type: object
-                    type: object
-                type: object
-              platformConfigRef:
-                description: |-
-                  PlatformConfigRef names a cluster-scoped CamundaPlatformConfig. The
-                  server reads only its image settings. spec.images.postgres sets where
-                  the server pulls the PostgreSQL image from, for example in an air-gapped
-                  cluster. When empty, the server uses the default image repository.
-                maxLength: 253
-                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
-                type: string
-              podAnnotations:
-                additionalProperties:
-                  type: string
-                description: PodAnnotations are extra annotations applied to the instance
-                  pods.
-                type: object
-              podLabels:
-                additionalProperties:
-                  type: string
-                description: PodLabels are extra labels applied to the instance pods.
-                type: object
-              presetRef:
-                description: |-
-                  PresetRef names a cluster-scoped DatabaseServerPreset to use as the
-                  configuration baseline. A field set on the server replaces the value of
-                  the preset for that field completely.
-                type: string
               releaseRef:
                 description: |-
                   ReleaseRef names a cluster-scoped CamundaRelease that provides the
-                  PostgreSQL major version. It merges over the preset and under this spec.
-                  Forbidden in a preset.
+                  PostgreSQL major version. A version on the server wins over the
+                  release.
                 type: string
-              resources:
-                description: Resources are the CPU and memory of each instance.
-                properties:
-                  claims:
-                    description: |-
-                      Claims lists the names of resources, defined in spec.resourceClaims,
-                      that are used by this container.
-
-                      This field depends on the
-                      DynamicResourceAllocation feature gate.
-
-                      This field is immutable. It can only be set for containers.
-                    items:
-                      description: ResourceClaim references one entry in PodSpec.ResourceClaims.
-                      properties:
-                        name:
-                          description: |-
-                            Name must match the name of one entry in pod.spec.resourceClaims of
-                            the Pod where this field is used. It makes that resource available
-                            inside a container.
-                          type: string
-                        request:
-                          description: |-
-                            Request is the name chosen for a request in the referenced claim.
-                            If empty, everything from the claim is made available, otherwise
-                            only the result of this request.
-                          type: string
-                      required:
-                      - name
-                      type: object
-                    type: array
-                    x-kubernetes-list-map-keys:
-                    - name
-                    x-kubernetes-list-type: map
-                  limits:
-                    additionalProperties:
-                      anyOf:
-                      - type: integer
-                      - type: string
-                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                      x-kubernetes-int-or-string: true
-                    description: |-
-                      Limits describes the maximum amount of compute resources allowed.
-                      More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-                    type: object
-                  requests:
-                    additionalProperties:
-                      anyOf:
-                      - type: integer
-                      - type: string
-                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                      x-kubernetes-int-or-string: true
-                    description: |-
-                      Requests describes the minimum amount of compute resources required.
-                      If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
-                      otherwise to an implementation-defined value. Requests cannot exceed Limits.
-                      More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-                    type: object
-                type: object
-              scheduling:
+              size:
                 description: |-
-                  Scheduling holds the scheduling constraints of the instance pods. When
-                  set, it replaces the scheduling block of the preset, with no merge.
+                  Size is the size of each database instance. A class reads one form of
+                  it. A class that runs the database in pods reads size.resources. A class
+                  that orders a managed database reads size.instanceClass. A server that
+                  lacks the form of its class is not Ready, with the reason
+                  SizeFormMissing. An amount must not be negative, and a limit must not be
+                  less than its request.
                 properties:
-                  nodeAffinity:
-                    description: NodeAffinity rules for the pods.
+                  instanceClass:
+                    description: |-
+                      InstanceClass is the instance type of a managed database, as the cloud
+                      provider names it, for example db.t4g.medium.
+                    maxLength: 63
+                    pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                    type: string
+                  resources:
+                    description: Resources are the CPU and memory of each database
+                      instance.
                     properties:
-                      preferredDuringSchedulingIgnoredDuringExecution:
-                        description: |-
-                          The scheduler will prefer to schedule pods to nodes that satisfy
-                          the affinity expressions specified by this field, but it may choose
-                          a node that violates one or more of the expressions. The node that is
-                          most preferred is the one with the greatest sum of weights, i.e.
-                          for each node that meets all of the scheduling requirements (resource
-                          request, requiredDuringScheduling affinity expressions, etc.),
-                          compute a sum by iterating through the elements of this field and adding
-                          "weight" to the sum if the node matches the corresponding matchExpressions; the
-                          node(s) with the highest sum are the most preferred.
-                        items:
-                          description: |-
-                            An empty preferred scheduling term matches all objects with implicit weight 0
-                            (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).
-                          properties:
-                            preference:
-                              description: A node selector term, associated with the
-                                corresponding weight.
-                              properties:
-                                matchExpressions:
-                                  description: A list of node selector requirements
-                                    by node's labels.
-                                  items:
-                                    description: |-
-                                      A node selector requirement is a selector that contains values, a key, and an operator
-                                      that relates the key and values.
-                                    properties:
-                                      key:
-                                        description: The label key that the selector
-                                          applies to.
-                                        type: string
-                                      operator:
-                                        description: |-
-                                          Represents a key's relationship to a set of values.
-                                          Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-                                        type: string
-                                      values:
-                                        description: |-
-                                          An array of string values. If the operator is In or NotIn,
-                                          the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                          the values array must be empty. If the operator is Gt or Lt, the values
-                                          array must have a single element, which will be interpreted as an integer.
-                                          This array is replaced during a strategic merge patch.
-                                        items:
-                                          type: string
-                                        type: array
-                                        x-kubernetes-list-type: atomic
-                                    required:
-                                    - key
-                                    - operator
-                                    type: object
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                matchFields:
-                                  description: A list of node selector requirements
-                                    by node's fields.
-                                  items:
-                                    description: |-
-                                      A node selector requirement is a selector that contains values, a key, and an operator
-                                      that relates the key and values.
-                                    properties:
-                                      key:
-                                        description: The label key that the selector
-                                          applies to.
-                                        type: string
-                                      operator:
-                                        description: |-
-                                          Represents a key's relationship to a set of values.
-                                          Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-                                        type: string
-                                      values:
-                                        description: |-
-                                          An array of string values. If the operator is In or NotIn,
-                                          the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                          the values array must be empty. If the operator is Gt or Lt, the values
-                                          array must have a single element, which will be interpreted as an integer.
-                                          This array is replaced during a strategic merge patch.
-                                        items:
-                                          type: string
-                                        type: array
-                                        x-kubernetes-list-type: atomic
-                                    required:
-                                    - key
-                                    - operator
-                                    type: object
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            weight:
-                              description: Weight associated with matching the corresponding
-                                nodeSelectorTerm, in the range 1-100.
-                              format: int32
-                              type: integer
-                          required:
-                          - preference
-                          - weight
-                          type: object
-                        type: array
-                        x-kubernetes-list-type: atomic
-                      requiredDuringSchedulingIgnoredDuringExecution:
-                        description: |-
-                          If the affinity requirements specified by this field are not met at
-                          scheduling time, the pod will not be scheduled onto the node.
-                          If the affinity requirements specified by this field cease to be met
-                          at some point during pod execution (e.g. due to an update), the system
-                          may or may not try to eventually evict the pod from its node.
+                      limits:
+                        description: Limits are the most CPU and memory that each
+                          instance can use.
                         properties:
-                          nodeSelectorTerms:
-                            description: Required. A list of node selector terms.
-                              The terms are ORed.
-                            items:
-                              description: |-
-                                A null or empty node selector term matches no objects. The requirements of
-                                them are ANDed.
-                                The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.
-                              properties:
-                                matchExpressions:
-                                  description: A list of node selector requirements
-                                    by node's labels.
-                                  items:
-                                    description: |-
-                                      A node selector requirement is a selector that contains values, a key, and an operator
-                                      that relates the key and values.
-                                    properties:
-                                      key:
-                                        description: The label key that the selector
-                                          applies to.
-                                        type: string
-                                      operator:
-                                        description: |-
-                                          Represents a key's relationship to a set of values.
-                                          Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-                                        type: string
-                                      values:
-                                        description: |-
-                                          An array of string values. If the operator is In or NotIn,
-                                          the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                          the values array must be empty. If the operator is Gt or Lt, the values
-                                          array must have a single element, which will be interpreted as an integer.
-                                          This array is replaced during a strategic merge patch.
-                                        items:
-                                          type: string
-                                        type: array
-                                        x-kubernetes-list-type: atomic
-                                    required:
-                                    - key
-                                    - operator
-                                    type: object
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                matchFields:
-                                  description: A list of node selector requirements
-                                    by node's fields.
-                                  items:
-                                    description: |-
-                                      A node selector requirement is a selector that contains values, a key, and an operator
-                                      that relates the key and values.
-                                    properties:
-                                      key:
-                                        description: The label key that the selector
-                                          applies to.
-                                        type: string
-                                      operator:
-                                        description: |-
-                                          Represents a key's relationship to a set of values.
-                                          Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-                                        type: string
-                                      values:
-                                        description: |-
-                                          An array of string values. If the operator is In or NotIn,
-                                          the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                          the values array must be empty. If the operator is Gt or Lt, the values
-                                          array must have a single element, which will be interpreted as an integer.
-                                          This array is replaced during a strategic merge patch.
-                                        items:
-                                          type: string
-                                        type: array
-                                        x-kubernetes-list-type: atomic
-                                    required:
-                                    - key
-                                    - operator
-                                    type: object
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            type: array
-                            x-kubernetes-list-type: atomic
-                        required:
-                        - nodeSelectorTerms
+                          cpu:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            description: CPU is an amount of CPU, for example 500m
+                              or 2.
+                            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                            x-kubernetes-int-or-string: true
+                          memory:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            description: Memory is an amount of memory, for example
+                              2Gi.
+                            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                            x-kubernetes-int-or-string: true
                         type: object
-                        x-kubernetes-map-type: atomic
-                    type: object
-                  podAffinity:
-                    description: PodAffinity rules for the pods.
-                    properties:
-                      preferredDuringSchedulingIgnoredDuringExecution:
+                      requests:
                         description: |-
-                          The scheduler will prefer to schedule pods to nodes that satisfy
-                          the affinity expressions specified by this field, but it may choose
-                          a node that violates one or more of the expressions. The node that is
-                          most preferred is the one with the greatest sum of weights, i.e.
-                          for each node that meets all of the scheduling requirements (resource
-                          request, requiredDuringScheduling affinity expressions, etc.),
-                          compute a sum by iterating through the elements of this field and adding
-                          "weight" to the sum if the node has pods which matches the corresponding podAffinityTerm; the
-                          node(s) with the highest sum are the most preferred.
-                        items:
-                          description: The weights of all of the matched WeightedPodAffinityTerm
-                            fields are added per-node to find the most preferred node(s)
-                          properties:
-                            podAffinityTerm:
-                              description: Required. A pod affinity term, associated
-                                with the corresponding weight.
-                              properties:
-                                labelSelector:
-                                  description: |-
-                                    A label query over a set of resources, in this case pods.
-                                    If it's null, this PodAffinityTerm matches with no Pods.
-                                  properties:
-                                    matchExpressions:
-                                      description: matchExpressions is a list of label
-                                        selector requirements. The requirements are
-                                        ANDed.
-                                      items:
-                                        description: |-
-                                          A label selector requirement is a selector that contains values, a key, and an operator that
-                                          relates the key and values.
-                                        properties:
-                                          key:
-                                            description: key is the label key that
-                                              the selector applies to.
-                                            type: string
-                                          operator:
-                                            description: |-
-                                              operator represents a key's relationship to a set of values.
-                                              Valid operators are In, NotIn, Exists and DoesNotExist.
-                                            type: string
-                                          values:
-                                            description: |-
-                                              values is an array of string values. If the operator is In or NotIn,
-                                              the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                              the values array must be empty. This array is replaced during a strategic
-                                              merge patch.
-                                            items:
-                                              type: string
-                                            type: array
-                                            x-kubernetes-list-type: atomic
-                                        required:
-                                        - key
-                                        - operator
-                                        type: object
-                                      type: array
-                                      x-kubernetes-list-type: atomic
-                                    matchLabels:
-                                      additionalProperties:
-                                        type: string
-                                      description: |-
-                                        matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-                                        map is equivalent to an element of matchExpressions, whose key field is "key", the
-                                        operator is "In", and the values array contains only "value". The requirements are ANDed.
-                                      type: object
-                                  type: object
-                                  x-kubernetes-map-type: atomic
-                                matchLabelKeys:
-                                  description: |-
-                                    MatchLabelKeys is a set of pod label keys to select which pods will
-                                    be taken into consideration. The keys are used to lookup values from the
-                                    incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
-                                    to select the group of existing pods which pods will be taken into consideration
-                                    for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-                                    pod labels will be ignored. The default value is empty.
-                                    The same key is forbidden to exist in both matchLabelKeys and labelSelector.
-                                    Also, matchLabelKeys cannot be set when labelSelector isn't set.
-                                  items:
-                                    type: string
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                mismatchLabelKeys:
-                                  description: |-
-                                    MismatchLabelKeys is a set of pod label keys to select which pods will
-                                    be taken into consideration. The keys are used to lookup values from the
-                                    incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
-                                    to select the group of existing pods which pods will be taken into consideration
-                                    for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-                                    pod labels will be ignored. The default value is empty.
-                                    The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
-                                    Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
-                                  items:
-                                    type: string
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                namespaceSelector:
-                                  description: |-
-                                    A label query over the set of namespaces that the term applies to.
-                                    The term is applied to the union of the namespaces selected by this field
-                                    and the ones listed in the namespaces field.
-                                    null selector and null or empty namespaces list means "this pod's namespace".
-                                    An empty selector ({}) matches all namespaces.
-                                  properties:
-                                    matchExpressions:
-                                      description: matchExpressions is a list of label
-                                        selector requirements. The requirements are
-                                        ANDed.
-                                      items:
-                                        description: |-
-                                          A label selector requirement is a selector that contains values, a key, and an operator that
-                                          relates the key and values.
-                                        properties:
-                                          key:
-                                            description: key is the label key that
-                                              the selector applies to.
-                                            type: string
-                                          operator:
-                                            description: |-
-                                              operator represents a key's relationship to a set of values.
-                                              Valid operators are In, NotIn, Exists and DoesNotExist.
-                                            type: string
-                                          values:
-                                            description: |-
-                                              values is an array of string values. If the operator is In or NotIn,
-                                              the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                              the values array must be empty. This array is replaced during a strategic
-                                              merge patch.
-                                            items:
-                                              type: string
-                                            type: array
-                                            x-kubernetes-list-type: atomic
-                                        required:
-                                        - key
-                                        - operator
-                                        type: object
-                                      type: array
-                                      x-kubernetes-list-type: atomic
-                                    matchLabels:
-                                      additionalProperties:
-                                        type: string
-                                      description: |-
-                                        matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-                                        map is equivalent to an element of matchExpressions, whose key field is "key", the
-                                        operator is "In", and the values array contains only "value". The requirements are ANDed.
-                                      type: object
-                                  type: object
-                                  x-kubernetes-map-type: atomic
-                                namespaces:
-                                  description: |-
-                                    namespaces specifies a static list of namespace names that the term applies to.
-                                    The term is applied to the union of the namespaces listed in this field
-                                    and the ones selected by namespaceSelector.
-                                    null or empty namespaces list and null namespaceSelector means "this pod's namespace".
-                                  items:
-                                    type: string
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                topologyKey:
-                                  description: |-
-                                    This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
-                                    the labelSelector in the specified namespaces, where co-located is defined as running on a node
-                                    whose value of the label with key topologyKey matches that of any node on which any of the
-                                    selected pods is running.
-                                    Empty topologyKey is not allowed.
-                                  type: string
-                              required:
-                              - topologyKey
-                              type: object
-                            weight:
-                              description: |-
-                                weight associated with matching the corresponding podAffinityTerm,
-                                in the range 1-100.
-                              format: int32
-                              type: integer
-                          required:
-                          - podAffinityTerm
-                          - weight
-                          type: object
-                        type: array
-                        x-kubernetes-list-type: atomic
-                      requiredDuringSchedulingIgnoredDuringExecution:
-                        description: |-
-                          If the affinity requirements specified by this field are not met at
-                          scheduling time, the pod will not be scheduled onto the node.
-                          If the affinity requirements specified by this field cease to be met
-                          at some point during pod execution (e.g. due to a pod label update), the
-                          system may or may not try to eventually evict the pod from its node.
-                          When there are multiple elements, the lists of nodes corresponding to each
-                          podAffinityTerm are intersected, i.e. all terms must be satisfied.
-                        items:
-                          description: |-
-                            Defines a set of pods (namely those matching the labelSelector
-                            relative to the given namespace(s)) that this pod should be
-                            co-located (affinity) or not co-located (anti-affinity) with,
-                            where co-located is defined as running on a node whose value of
-                            the label with key <topologyKey> matches that of any node on which
-                            a pod of the set of pods is running
-                          properties:
-                            labelSelector:
-                              description: |-
-                                A label query over a set of resources, in this case pods.
-                                If it's null, this PodAffinityTerm matches with no Pods.
-                              properties:
-                                matchExpressions:
-                                  description: matchExpressions is a list of label
-                                    selector requirements. The requirements are ANDed.
-                                  items:
-                                    description: |-
-                                      A label selector requirement is a selector that contains values, a key, and an operator that
-                                      relates the key and values.
-                                    properties:
-                                      key:
-                                        description: key is the label key that the
-                                          selector applies to.
-                                        type: string
-                                      operator:
-                                        description: |-
-                                          operator represents a key's relationship to a set of values.
-                                          Valid operators are In, NotIn, Exists and DoesNotExist.
-                                        type: string
-                                      values:
-                                        description: |-
-                                          values is an array of string values. If the operator is In or NotIn,
-                                          the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                          the values array must be empty. This array is replaced during a strategic
-                                          merge patch.
-                                        items:
-                                          type: string
-                                        type: array
-                                        x-kubernetes-list-type: atomic
-                                    required:
-                                    - key
-                                    - operator
-                                    type: object
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                matchLabels:
-                                  additionalProperties:
-                                    type: string
-                                  description: |-
-                                    matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-                                    map is equivalent to an element of matchExpressions, whose key field is "key", the
-                                    operator is "In", and the values array contains only "value". The requirements are ANDed.
-                                  type: object
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            matchLabelKeys:
-                              description: |-
-                                MatchLabelKeys is a set of pod label keys to select which pods will
-                                be taken into consideration. The keys are used to lookup values from the
-                                incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
-                                to select the group of existing pods which pods will be taken into consideration
-                                for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-                                pod labels will be ignored. The default value is empty.
-                                The same key is forbidden to exist in both matchLabelKeys and labelSelector.
-                                Also, matchLabelKeys cannot be set when labelSelector isn't set.
-                              items:
-                                type: string
-                              type: array
-                              x-kubernetes-list-type: atomic
-                            mismatchLabelKeys:
-                              description: |-
-                                MismatchLabelKeys is a set of pod label keys to select which pods will
-                                be taken into consideration. The keys are used to lookup values from the
-                                incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
-                                to select the group of existing pods which pods will be taken into consideration
-                                for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-                                pod labels will be ignored. The default value is empty.
-                                The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
-                                Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
-                              items:
-                                type: string
-                              type: array
-                              x-kubernetes-list-type: atomic
-                            namespaceSelector:
-                              description: |-
-                                A label query over the set of namespaces that the term applies to.
-                                The term is applied to the union of the namespaces selected by this field
-                                and the ones listed in the namespaces field.
-                                null selector and null or empty namespaces list means "this pod's namespace".
-                                An empty selector ({}) matches all namespaces.
-                              properties:
-                                matchExpressions:
-                                  description: matchExpressions is a list of label
-                                    selector requirements. The requirements are ANDed.
-                                  items:
-                                    description: |-
-                                      A label selector requirement is a selector that contains values, a key, and an operator that
-                                      relates the key and values.
-                                    properties:
-                                      key:
-                                        description: key is the label key that the
-                                          selector applies to.
-                                        type: string
-                                      operator:
-                                        description: |-
-                                          operator represents a key's relationship to a set of values.
-                                          Valid operators are In, NotIn, Exists and DoesNotExist.
-                                        type: string
-                                      values:
-                                        description: |-
-                                          values is an array of string values. If the operator is In or NotIn,
-                                          the values array must be non-empty. If the operator is Exists or DoesNotExist,
-                                          the values array must be empty. This array is replaced during a strategic
-                                          merge patch.
-                                        items:
-                                          type: string
-                                        type: array
-                                        x-kubernetes-list-type: atomic
-                                    required:
-                                    - key
-                                    - operator
-                                    type: object
-                                  type: array
-                                  x-kubernetes-list-type: atomic
-                                matchLabels:
-                                  additionalProperties:
-                                    type: string
-                                  description: |-
-                                    matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-                                    map is equivalent to an element of matchExpressions, whose key field is "key", the
-                                    operator is "In", and the values array contains only "value". The requirements are ANDed.
-                                  type: object
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            namespaces:
-                              description: |-
-                                namespaces specifies a static list of namespace names that the term applies to.
-                                The term is applied to the union of the namespaces listed in this field
-                                and the ones selected by namespaceSelector.
-                                null or empty namespaces list and null namespaceSelector means "this pod's namespace".
-                              items:
-                                type: string
-                              type: array
-                              x-kubernetes-list-type: atomic
-                            topologyKey:
-                              description: |-
-                                This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
-                                the labelSelector in the specified namespaces, where co-located is defined as running on a node
-                                whose value of the label with key topologyKey matches that of any node on which any of the
-                                selected pods is running.
-                                Empty topologyKey is not allowed.
-                              type: string
-                          required:
-                          - topologyKey
-                          type: object
-                        type: array
-                        x-kubernetes-list-type: atomic
+                          Requests are the CPU and memory that the scheduler keeps free for each
+                          instance.
+                        properties:
+                          cpu:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            description: CPU is an amount of CPU, for example 500m
+                              or 2.
+                            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                            x-kubernetes-int-or-string: true
+                          memory:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            description: Memory is an amount of memory, for example
+                              2Gi.
+                            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                            x-kubernetes-int-or-string: true
+                        type: object
                     type: object
-                  tolerations:
-                    description: Tolerations for the pods.
-                    items:
-                      description: |-
-                        The pod this Toleration is attached to tolerates any taint that matches
-                        the triple <key,value,effect> using the matching operator <operator>.
-                      properties:
-                        effect:
-                          description: |-
-                            Effect indicates the taint effect to match. Empty means match all taint effects.
-                            When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
-                          type: string
-                        key:
-                          description: |-
-                            Key is the taint key that the toleration applies to. Empty means match all taint keys.
-                            If the key is empty, operator must be Exists; this combination means to match all values and all keys.
-                          type: string
-                        operator:
-                          description: |-
-                            Operator represents a key's relationship to the value.
-                            Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
-                            Exists is equivalent to wildcard for value, so that a pod can
-                            tolerate all taints of a particular category.
-                            Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
-                          type: string
-                        tolerationSeconds:
-                          description: |-
-                            TolerationSeconds represents the period of time the toleration (which must be
-                            of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
-                            it is not set, which means tolerate the taint forever (do not evict). Zero and
-                            negative values will be treated as 0 (evict immediately) by the system.
-                          format: int64
-                          type: integer
-                        value:
-                          description: |-
-                            Value is the taint value the toleration matches to.
-                            If the operator is Exists, the value should be empty, otherwise just a regular string.
-                          type: string
-                      type: object
-                    type: array
                 type: object
-              serviceAccount:
-                description: ServiceAccount configures the ServiceAccount of the instance
-                  pods.
+                x-kubernetes-validations:
+                - message: size.resources amounts must not be negative
+                  rule: '!has(self.resources) || ((!has(self.resources.requests) ||
+                    ((!has(self.resources.requests.cpu) || !quantity(string(self.resources.requests.cpu)).isLessThan(quantity(''0'')))
+                    && (!has(self.resources.requests.memory) || !quantity(string(self.resources.requests.memory)).isLessThan(quantity(''0'')))))
+                    && (!has(self.resources.limits) || ((!has(self.resources.limits.cpu)
+                    || !quantity(string(self.resources.limits.cpu)).isLessThan(quantity(''0'')))
+                    && (!has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity(''0''))))))'
+                - message: size.resources.limits.cpu must not be less than size.resources.requests.cpu
+                  rule: '!has(self.resources) || !has(self.resources.requests) ||
+                    !has(self.resources.limits) || !has(self.resources.requests.cpu)
+                    || !has(self.resources.limits.cpu) || !quantity(string(self.resources.limits.cpu)).isLessThan(quantity(string(self.resources.requests.cpu)))'
+                - message: size.resources.limits.memory must not be less than size.resources.requests.memory
+                  rule: '!has(self.resources) || !has(self.resources.requests) ||
+                    !has(self.resources.limits) || !has(self.resources.requests.memory)
+                    || !has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity(string(self.resources.requests.memory)))'
+                - message: size needs resources, instanceClass, or both
+                  rule: has(self.resources) || has(self.instanceClass)
+              storage:
+                description: |-
+                  Storage is the storage of each database instance. A managed database
+                  can run without it. Storage cannot be removed once set.
                 properties:
-                  annotations:
-                    additionalProperties:
-                      type: string
+                  className:
                     description: |-
-                      Annotations to set on the ServiceAccount. Usually these are
-                      workload-identity annotations (IRSA, GCP Workload Identity, and more)
-                      that give the instance pods access to cloud resources.
+                      ClassName is the StorageClass of the data volumes. When unset, the class
+                      of the server chooses the StorageClass. ClassName cannot change once
+                      set.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                  encryption:
+                    description: |-
+                      Encryption is the key that encrypts the data at rest, for a class that
+                      can use a key of its own. Encryption cannot change once set.
+                    properties:
+                      keyRef:
+                        description: |-
+                          KeyRef names the key, as the class of the server reads it, for example
+                          the ARN of a key in AWS KMS.
+                        maxLength: 2048
+                        minLength: 1
+                        type: string
+                    required:
+                    - keyRef
                     type: object
+                  size:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: |-
+                      Size is the size of the data volume of each instance. A class that runs
+                      the database in pods needs it. A server of the class cloudnative-pg
+                      without it is not Ready, with the reason StorageSizeMissing.
+
+                      Size can be added later. Once set, it cannot decrease and cannot be
+                      removed, because a data volume of PostgreSQL cannot become smaller in
+                      place.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
                 type: object
-              storageClassName:
-                description: |-
-                  StorageClassName is the StorageClass of the data volumes. Defaults to
-                  the default StorageClass of the Kubernetes cluster.
-                type: string
-              storageSize:
-                anyOf:
-                - type: integer
-                - type: string
-                description: |-
-                  StorageSize is the size of the data volume of each instance. Required
-                  unless the resolved preset provides it. It cannot shrink, because a
-                  PostgreSQL data volume cannot become smaller in place. The API server
-                  refuses a change of this field in a DatabaseServer to a smaller value.
-                  A smaller value is accepted when the field was not set before, or when
-                  a preset lowers the size. A server whose volumes are already larger
-                  then keeps that size and records a StorageShrinkIgnored event.
-                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                x-kubernetes-int-or-string: true
+                x-kubernetes-validations:
+                - message: storage.size cannot decrease or be removed
+                  rule: '!has(oldSelf.size) || (has(self.size) && !quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size))))'
+                - message: storage.className cannot change once set
+                  rule: '!has(oldSelf.className) || (has(self.className) && self.className
+                    == oldSelf.className)'
+                - message: storage.encryption cannot change once set
+                  rule: '!has(oldSelf.encryption) || (has(self.encryption) && self.encryption
+                    == oldSelf.encryption)'
               suspend:
                 description: |-
-                  Suspend stops the PostgreSQL instances and keeps their data volumes.
-                  Defaults to false. The operator hibernates the CloudNativePG cluster:
-                  it removes the instance pods and keeps the volumes. When you set the
-                  field back to false, the instances start again on the same volumes.
+                  Suspend stops the database instances and keeps their data. Defaults to
+                  false. When you set the field back to false, the instances start again
+                  on the same data.
                 type: boolean
               version:
                 description: |-
                   Version is the PostgreSQL major version to run, as a number such as
-                  "17". It selects the image tag. Camunda 8.9 supports PostgreSQL 14 and
-                  later. The operator refuses a version below 14, also when it comes
-                  from the release. Required unless the resolved release provides it.
-                  Forbidden in a preset.
+                  "17". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses
+                  a version below 14, also when it comes from the release. Required
+                  unless the release provides it.
 
-                  The major version of a running server cannot change. The operator
+                  The major version of a running server cannot change. The server
                   refuses another major version, higher or lower, with Ready reason
                   VersionChangeRefused. The server then keeps the major version it has.
                   The same applies to a new major version from a release. To run another
                   major version, create a new server and move the data to it.
                 pattern: ^\d+$
                 type: string
-              walStorageSize:
-                anyOf:
-                - type: integer
-                - type: string
-                description: |-
-                  WALStorageSize puts the write-ahead log on a separate volume of this
-                  size. When unset, the log stays on the data volume. It cannot shrink,
-                  as storageSize cannot. The server ignores a smaller value from a preset
-                  in the same way.
-
-                  You can add it to a running server, but you cannot remove it again.
-                  CloudNativePG refuses a cluster that removes the volume. If the field
-                  is cleared, on the server or in a preset, the volume keeps its size and
-                  the server records a WALStorageKept event.
-                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                x-kubernetes-int-or-string: true
+            required:
+            - class
+            - databaseServerConfig
             type: object
             x-kubernetes-validations:
-            - message: databaseServerConfig is required
-              rule: has(self.databaseServerConfig)
-            - message: storageSize may not be shrunk
-              rule: '!has(oldSelf.storageSize) || !has(self.storageSize) || !quantity(string(self.storageSize)).isLessThan(quantity(string(oldSelf.storageSize)))'
-            - message: walStorageSize may not be shrunk
-              rule: '!has(oldSelf.walStorageSize) || !has(self.walStorageSize) ||
-                !quantity(string(self.walStorageSize)).isLessThan(quantity(string(oldSelf.walStorageSize)))'
+            - message: storage cannot be removed once set
+              rule: '!has(oldSelf.storage) || has(self.storage)'
+            - message: identity.serviceAccountName is immutable
+              rule: '(has(self.identity) && has(self.identity.serviceAccountName)
+                ? self.identity.serviceAccountName : '''') == (has(oldSelf.identity)
+                && has(oldSelf.identity.serviceAccountName) ? oldSelf.identity.serviceAccountName
+                : '''')'
           status:
             description: status defines the observed state of DatabaseServer
             properties:
-              archive:
-                description: |-
-                  Archive is the observed state of the continuous archive of the server.
-                  It is unset until the server writes an archive. A removal of
-                  spec.archive does not clear it. The bucket still holds what the server
-                  wrote, and a server that archives again can recover from it.
-                properties:
-                  boundary:
-                    description: |-
-                      Boundary is the last move of the archive that no record holds yet. The
-                      move happens when spec.archive is enabled again on another location,
-                      or when the location moves again before a base backup opens a record.
-                      It prevents a base backup of the old location from opening the
-                      interval of the new location. It is cleared when that interval opens.
-                    properties:
-                      at:
-                        description: At is when the server moved.
-                        format: date-time
-                        type: string
-                      location:
-                        description: |-
-                          Location is the new location, in the form of ArchiveRecord.Location.
-                          The boundary ends when the archive of that location opens a record. It
-                          moves when the location moves again.
-                        type: string
-                      objectStorageRef:
-                        description: |-
-                          ObjectStorageRef is the ObjectStorageConfig of that location. It is
-                          information for the reader only.
-                        type: string
-                    required:
-                    - at
-                    - location
-                    type: object
-                  history:
-                    description: |-
-                      History lists every archive that the server wrote, oldest first. A
-                      recovery uses the record whose interval holds the requested point. The
-                      operator never removes a record. Thus a restore can reach back across
-                      an earlier recovery for as long as the bucket keeps the objects. When
-                      you remove spec.archive, the open record closes and the list stays.
-                      When you add an archive again, a new record opens. A move of
-                      spec.archive to another bucket does the same. No restore can reach a
-                      point in a time without an archive.
-                    items:
-                      description: |-
-                        ArchiveRecord is one continuous archive that a server wrote. A recovery
-                        replays it from a base backup up to the requested point. A restore can
-                        reach only a point inside the interval of a record.
-                      properties:
-                        from:
-                          description: |-
-                            From is the earliest point that a recovery from this archive can reach:
-                            the time when its first base backup completed.
-                          format: date-time
-                          type: string
-                        location:
-                          description: |-
-                            Location is where in object storage the server wrote this archive: the
-                            provider, the bucket, and the path, as one URL. Two intervals hold the
-                            same archive only when their locations are equal. The name of an
-                            ObjectStorageConfig is not sufficient, because you can edit the object
-                            or create it again with the same name. A record without a location gets
-                            the current location of the server.
-                          type: string
-                        objectStorageRef:
-                          description: |-
-                            ObjectStorageRef is the ObjectStorageConfig, in the namespace of this
-                            server, that holds this archive. When the server moves to another
-                            bucket, it closes this record and opens a new one. Thus every interval
-                            names the bucket that a restore of that interval reads.
-                          type: string
-                        serverName:
-                          description: |-
-                            ServerName is the archive directory in the bucket, equal to the name of
-                            the CloudNativePG cluster that wrote it.
-                          type: string
-                        to:
-                          description: |-
-                            To is the latest point that a recovery from this archive can reach. It
-                            is unset while the server still writes to this archive.
-                          format: date-time
-                          type: string
-                        unverifiedFrom:
-                          description: |-
-                            UnverifiedFrom is the point after which this archive can miss parts of
-                            the write-ahead log. It is set while CloudNativePG reports that the
-                            uploads of the server fail. A restore cannot reach a point after it.
-                            When the uploads work again, the plugin uploads the segments that it
-                            held back. The field is then cleared, and a restore can reach the whole
-                            interval again. Only the record that the server writes to now has it.
-                          format: date-time
-                          type: string
-                      required:
-                      - from
-                      - serverName
-                      type: object
-                    type: array
-                  reachableFrom:
-                    description: |-
-                      ReachableFrom is the oldest point that the objects in the bucket still
-                      cover, rounded down to the minute. The bucket can miss up to one minute
-                      after it. The retention period removes old objects from the bucket. A
-                      longer retention period does not bring back what a shorter one already
-                      removed. The window grows to the new retention period only as the
-                      archive writes past this point. The server refuses a rollback to a
-                      point before it. When it is unset, only the retention period limits
-                      the window.
-                    format: date-time
-                    type: string
-                type: object
-              cluster:
-                description: |-
-                  Cluster is the CloudNativePG cluster that the published contract points
-                  at. It is the name of the server until a recovery replaces it.
-                type: string
               conditions:
                 description: |-
                   Conditions represent the current state. Ready holds the reason of a
-                  failed pre-check (InvalidReference, MissingSecret, CNPGNotInstalled,
-                  BarmanPluginNotInstalled). Otherwise it follows the cluster, the
-                  contract, and, when the server has an archive, the archive. The
-                  per-component conditions (ClusterReady, ArchiveReady, ContractReady,
-                  MonitoringReady) also appear here. MonitoringReady never affects Ready,
-                  so a broken PodMonitor does not make the server not ready. ArchiveReady
-                  without spec.archive does not affect Ready either.
+                  failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
+                  BackupStorageMissing, InvalidReference, and more), or the state of the
+                  server. A class controller can report more condition types. The class
+                  cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
+                  MonitoringReady.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -1129,90 +401,64 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              ignoredFields:
+                description: |-
+                  IgnoredFields lists each field of the spec that is set and that the
+                  class of the server does not use. Each entry is a path from spec, for
+                  example size.instanceClass.
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: set
+              objectStorageRefs:
+                description: |-
+                  ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of
+                  the server, whose buckets hold backups of the server. A bucket stays
+                  listed after spec.backupStorage moves away from it, because it still
+                  holds the backups that the server wrote there.
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: set
               observedGeneration:
-                description: ObservedGeneration is the last generation that the operator
-                  processed.
+                description: |-
+                  ObservedGeneration is the last generation that the controller of the
+                  class processed.
                 format: int64
                 type: integer
+              provider:
+                description: |-
+                  Provider is the state that the controller of the class keeps for the
+                  server. Only that controller writes and reads it. Its keys are not part
+                  of the API, and no other reader can depend on them.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              reachableFrom:
+                description: |-
+                  ReachableFrom is the start of the latest span in which a point-in-time
+                  restore of the server can reach points without a break. reachableUntil
+                  is the end of this span. A restore can reach some older points too, but
+                  a gap lies between those and this span. A restore also cannot reach a
+                  point older than spec.pitr.retentionDays. It is unset while no backup
+                  can serve a restore.
+                format: date-time
+                type: string
+              reachableUntil:
+                description: |-
+                  ReachableUntil is the end of the span that starts at reachableFrom. A
+                  point-in-time restore of the server can reach only points before it.
+                  It is unset when a restore can reach every point up to now. It is set,
+                  for example, while the uploads of the backups fail, or after the backups
+                  move back to an earlier location. It is also unset while reachableFrom
+                  is unset.
+                format: date-time
+                type: string
               recovery:
                 description: |-
                   Recovery is the recovery request that the server works on now, or the
                   last one it answered. The answer itself is published on the contract,
                   in spec.pitr.lastRecovery.
                 properties:
-                  archive:
-                    description: |-
-                      Archive is the archive that the recovery reads. The server records it
-                      before the recovery builds anything. A spec change to another bucket
-                      does not move a recovery that is already running.
-                    properties:
-                      baseBackupSchedule:
-                        description: |-
-                          BaseBackupSchedule is spec.archive.baseBackupSchedule as it stood when
-                          the rollback started.
-                        type: string
-                      identity:
-                        description: |-
-                          Identity is the workload identity of that bucket when the rollback
-                          started. The pods keep this identity while they read the bucket. It is
-                          unset for a bucket with static credentials, and for a bucket that
-                          names no identity.
-                        properties:
-                          annotations:
-                            additionalProperties:
-                              type: string
-                            description: Annotations are the annotations of the ServiceAccount
-                              of the pods.
-                            type: object
-                          podLabels:
-                            additionalProperties:
-                              type: string
-                            description: PodLabels are the labels that the pods need.
-                              Only Azure needs one.
-                            type: object
-                        type: object
-                      location:
-                        description: |-
-                          Location is where in object storage the archive is, in the form of
-                          ArchiveRecord.Location. A running recovery reads the location that it
-                          recorded, so an edit of the ObjectStorageConfig does not move it.
-                        type: string
-                      objectStorageRef:
-                        description: |-
-                          ObjectStorageRef is the ObjectStorageConfig, in the namespace of this
-                          server, that the archive lives in.
-                        type: string
-                      retentionPeriodDays:
-                        description: |-
-                          RetentionPeriodDays is spec.archive.retentionPeriodDays as it stood
-                          when the rollback started.
-                        format: int32
-                        type: integer
-                      serverName:
-                        description: |-
-                          ServerName is the archive directory, equal to the name of the
-                          CloudNativePG cluster that wrote it.
-                        type: string
-                    required:
-                    - objectStorageRef
-                    - serverName
-                    type: object
-                  closedSegment:
-                    description: |-
-                      ClosedSegment is the write-ahead log file that the server closed after
-                      it took the request. This file and the files before it hold the
-                      requested point. The server starts the recovery when the archive holds
-                      this file, or after five minutes. The server closes no file for a
-                      recovery from an earlier archive. It closes none while ArchiveReady
-                      reports ArchiveFailing, while the primary instance does not answer, or
-                      while another owner controls the cluster it runs from.
-                    type: string
-                  cluster:
-                    description: |-
-                      Cluster is the CloudNativePG cluster that the recovery builds. It is
-                      empty for a request that the server refused, also when the server had
-                      built a cluster before.
-                    type: string
                   completedAt:
                     description: |-
                       CompletedAt is when the server answered the request. It is unset while
@@ -1228,12 +474,6 @@ spec:
                   message:
                     description: Message is the message that the server published
                       with Result.
-                    type: string
-                  previousCluster:
-                    description: |-
-                      PreviousCluster is the cluster that the contract pointed at before the
-                      recovery moved it. If a recovery fails after the move, the contract
-                      points at this cluster again, because it still holds the data.
                     type: string
                   requestID:
                     description: RequestID is the requestID of the request, as the
@@ -1270,63 +510,20 @@ spec:
                 - requestedBy
                 - targetTime
                 type: object
-              systemIdentifier:
-                description: |-
-                  SystemIdentifier is the identity of the PostgreSQL instance behind the
-                  contract, as CloudNativePG reports it. A recovery restores the
-                  pg_control of its base backup, so the recovered instance keeps the
-                  identity and this value does not change. A recovery replaces the
-                  endpoint of the contract.
-                type: string
               version:
                 description: |-
                   Version is the PostgreSQL major version that the server runs, as a
-                  number such as "17". It comes from the merged spec, so it is correct
-                  when the release or the server gives the version. While
-                  the operator refuses a version change, it shows the major version of the
-                  data directory. It is empty until the operator resolves the references
-                  of the server for the first time.
+                  number such as "17". It comes from the server or from its release.
+                  While the server refuses a version change, it shows the major version
+                  of the data directory. It is empty until the controller of the class
+                  resolves the references of the server for the first time.
                 type: string
-              volumes:
-                description: |-
-                  Volumes lists the bound PersistentVolumeClaims of the current cluster
-                  and the capacity that each one reports, sorted by name. A server with a
-                  write-ahead log volume also shows that claim. A server that does not own
-                  the cluster of its derived name shows no claims, because they belong
-                  to the other cluster.
-                items:
-                  description: |-
-                    VolumeStatus is the observed size of one data PersistentVolumeClaim of a
-                    cluster. A status lists one entry for each bound claim, sorted by name.
-                    Thus it also shows a resize of one claim outside the spec, for example by
-                    an auto-resize controller.
-                  properties:
-                    capacity:
-                      anyOf:
-                      - type: integer
-                      - type: string
-                      description: Capacity is the storage capacity that the bound
-                        claim reports.
-                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                      x-kubernetes-int-or-string: true
-                    name:
-                      description: Name is the name of the PersistentVolumeClaim.
-                      type: string
-                  required:
-                  - capacity
-                  - name
-                  type: object
-                type: array
-                x-kubernetes-list-map-keys:
-                - name
-                x-kubernetes-list-type: map
             type: object
         required:
         - spec
         type: object
         x-kubernetes-validations:
-        - message: metadata.name must be a DNS-1035 label of at most 46 characters,
-            because it names the CloudNativePG cluster of the server
+        - message: metadata.name must be a DNS-1035 label of at most 46 characters
           optionalOldSelf: true
           rule: oldSelf.hasValue() || (self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$')
             && self.metadata.name.size() <= 46)

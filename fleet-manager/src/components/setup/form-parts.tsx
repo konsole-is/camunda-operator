@@ -155,7 +155,8 @@ export function SelectField({
  * NameChecklist is a list of checkboxes, one for each name of available and
  * of selected. A selected name that no object has shows "Not found", so the
  * admin can clear it. onChange gets the selected names in code-unit order.
- * noneText, when given, shows while no name is selected.
+ * noneText, when given, shows while no name is selected. notes holds a short
+ * text that shows after a name, by name.
  */
 export function NameChecklist({
   legend,
@@ -163,6 +164,7 @@ export function NameChecklist({
   selected,
   empty,
   noneText,
+  notes,
   error,
   onChange,
 }: {
@@ -171,6 +173,7 @@ export function NameChecklist({
   selected: readonly string[];
   empty: string;
   noneText?: string;
+  notes?: Readonly<Record<string, string>>;
   error?: string;
   onChange: (selected: string[]) => void;
 }) {
@@ -196,6 +199,9 @@ export function NameChecklist({
                   onCheckedChange={(checked) => toggle(name, checked === true)}
                 />
                 <span className="font-mono">{name}</span>
+                {!missing && notes?.[name] && (
+                  <span className="text-xs text-warn">{notes[name]}</span>
+                )}
                 {missing && (
                   <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs text-bad">
                     Not found

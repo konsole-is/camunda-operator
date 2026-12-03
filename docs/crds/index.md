@@ -5,7 +5,7 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 
 The [API reference](api-reference.md) lists every type and field of these API groups on one page, with its default and its validation. Each kind page links its entry there. The page is generated from the API types, so it matches the CRDs of the same release.
 
-Some kinds need an operator that this operator does not install. `ElasticsearchCluster` needs the ECK operator. `DatabaseServer` needs the CloudNativePG operator, and `spec.archive` also needs the Barman Cloud plugin and cert-manager. `CamundaManagementCluster` with `spec.identityProvider.keycloak` needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See [Installation](../installation.md#requirements).
+Some kinds need an operator that this operator does not install. `ElasticsearchCluster` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and `spec.pitr` also needs the Barman Cloud plugin and cert-manager. `CamundaManagementCluster` with `spec.identityProvider.keycloak` needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See [Installation](../installation.md#requirements).
 
 ## Cluster
 
@@ -22,11 +22,12 @@ Some kinds need an operator that this operator does not install. `ElasticsearchC
 | --- | --- | --- |
 | [ElasticsearchCluster](elasticsearchcluster.md) | Namespaced | An Elasticsearch cluster run by ECK, published as a `SearchConfig`. |
 | [ElasticsearchClusterPreset](elasticsearchclusterpreset.md) | Cluster | A baseline spec that Elasticsearch clusters inherit. It has no status. Other kinds read it. |
-| [DatabaseServer](databaseserver.md) | Namespaced | A PostgreSQL server run by CloudNativePG, published as a `DatabaseServerConfig`. It can archive to a bucket. |
-| [DatabaseServerPreset](databaseserverpreset.md) | Cluster | A baseline spec that database servers inherit. It has no status. Other kinds read it. |
+| [DatabaseServer](databaseserver.md) | Namespaced | A PostgreSQL server of a class, published as a `DatabaseServerConfig`. It can keep an archive for point-in-time recovery. |
+| [DatabaseServerClass](databaseserverclass.md) | Cluster | Names the controller that provides a database server, its settings, and the sizes it offers. The operator creates the class `cloudnative-pg`. |
+| [CloudNativePGSettings](cloudnativepgsettings.md) | Cluster | The settings of the servers that run on CloudNativePG. It has no status. A class reads it. |
 | [Database](database.md) | Namespaced | A logical database and its users on an existing PostgreSQL server, published as a `DatabaseConfig`. |
 
-`ElasticsearchCluster` and `ElasticsearchClusterPreset` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. An `ElasticsearchCluster` runs Elasticsearch through ECK and publishes a `SearchConfig`.
+`ElasticsearchCluster`, `ElasticsearchClusterPreset`, and `CloudNativePGSettings` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. An `ElasticsearchCluster` runs Elasticsearch through ECK and publishes a `SearchConfig`.
 
 ## Contracts
 
@@ -140,21 +141,21 @@ graph LR
 
 ### PostgreSQL server
 
-A `DatabaseServer` creates the `DatabaseServerConfig` that each `Database` on the server reads.
+A `DatabaseServer` creates the `DatabaseServerConfig` that each `Database` on the server reads. The controller that its class names provides the server.
 
 ```mermaid
 graph LR
     DBS[DatabaseServer]
-    DBSP[DatabaseServerPreset]
+    CLS[DatabaseServerClass]
+    SET[CloudNativePGSettings]
     CR[CamundaRelease]
-    PFC[CamundaPlatformConfig]
     OSC[ObjectStorageConfig]
     DBSC[DatabaseServerConfig]
 
-    DBS -.->|presetRef| DBSP
+    DBS -.->|class| CLS
+    CLS -.->|parametersRef| SET
     DBS -.->|releaseRef| CR
-    DBS -.->|platformConfigRef| PFC
-    DBS -.->|archive.objectStorageRef| OSC
+    DBS -.->|backupStorage.objectStorageRef| OSC
     DBS -->|creates| DBSC
 ```
 

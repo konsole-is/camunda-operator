@@ -83,7 +83,7 @@ const REMOVED_WORDS = {
   CamundaRelease: ["release", "release"],
   CamundaClusterPreset: ["cluster preset", "preset"],
   ElasticsearchClusterPreset: ["Elasticsearch preset", "preset"],
-  DatabaseServerPreset: ["PostgreSQL preset", "preset"],
+  DatabaseServerClass: ["database server class", "class"],
 } as const;
 
 function plural(n: number, one: string, many: string): string {

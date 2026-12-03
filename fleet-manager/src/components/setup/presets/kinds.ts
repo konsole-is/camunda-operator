@@ -2,11 +2,9 @@ import type { Resource } from "@/lib/k8s/kinds";
 import type { PresetKind } from "@/lib/usage";
 import type { PresetSources } from "./sources";
 
-/** PresetObject is a preset of any of the three kinds. */
+/** PresetObject is a preset of either kind. */
 export type PresetObject =
-  | Resource<"CamundaClusterPreset">
-  | Resource<"ElasticsearchClusterPreset">
-  | Resource<"DatabaseServerPreset">;
+  Resource<"CamundaClusterPreset"> | Resource<"ElasticsearchClusterPreset">;
 
 /** PRESET_KINDS holds each preset kind with its URL slug and its label, in the order of the pages. */
 export const PRESET_KINDS: readonly {
@@ -20,7 +18,6 @@ export const PRESET_KINDS: readonly {
     slug: "elasticsearch",
     label: "Elasticsearch",
   },
-  { kind: "DatabaseServerPreset", slug: "postgresql", label: "PostgreSQL" },
 ];
 
 /** PRESETS_HREF is the path of the Presets page. */
@@ -42,15 +39,11 @@ export function presetHref(kind: PresetKind, name: string): string {
   return `${PRESETS_HREF}/${slug}/${encodeURIComponent(name)}`;
 }
 
-/** presetBody returns spec.cluster of a cluster or Elasticsearch preset and spec.server of a PostgreSQL preset. */
+/** presetBody returns spec.cluster of preset. */
 export function presetBody(
   preset: PresetObject,
 ): Record<string, unknown> | undefined {
-  const spec = preset.spec as {
-    cluster?: Record<string, unknown>;
-    server?: Record<string, unknown>;
-  };
-  return preset.kind === "DatabaseServerPreset" ? spec.server : spec.cluster;
+  return preset.spec.cluster as Record<string, unknown> | undefined;
 }
 
 /** presetsOf returns the list of sources that holds the presets of kind. */
@@ -63,7 +56,5 @@ export function presetsOf(
       return sources.clusterPresets;
     case "ElasticsearchClusterPreset":
       return sources.elasticsearchPresets;
-    case "DatabaseServerPreset":
-      return sources.databasePresets;
   }
 }

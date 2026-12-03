@@ -17,7 +17,6 @@ export type FieldGroup =
   | "cluster"
   | "optimize"
   | "elasticsearch"
-  | "databaseServer"
   | "backupSchedule"
   | "parameters";
 

@@ -46,12 +46,27 @@ describe("presetRows", () => {
   });
 
   it("counts a claim selection as a user in the delete guard", () => {
-    expect(rowOf("postgresql/small")).toMatchObject({
+    const sources = presetFixtures();
+    sources.clusterClaims.push({
+      apiVersion: "fleet.camunda.io/v1alpha1",
+      kind: "CamundaClusterClaim",
+      metadata: { namespace: "team-orders", name: "search" },
+      spec: {
+        plugins: [
+          {
+            section: "secondary-storage",
+            registration: "elasticsearch",
+            parameters: { preset: "standard" },
+          },
+        ],
+      },
+    } as Resource<"CamundaClusterClaim">);
+    expect(rowOf("elasticsearch/standard", sources)).toMatchObject({
       users: [
         {
-          kind: "CamundaManagementClusterClaim",
-          namespace: "platform",
-          name: "plane",
+          kind: "CamundaClusterClaim",
+          namespace: "team-orders",
+          name: "search",
         },
       ],
       deletable: false,
@@ -61,13 +76,13 @@ describe("presetRows", () => {
   it("refuses delete for a preset that the environment of a claim gives its selection", () => {
     const sources = presetFixtures();
     sources.environments[0].spec.parameters = {
-      "database-server": { preset: { value: "standard" } },
+      elasticsearch: { preset: { value: "standard" } },
     };
     sources.registrations = [
       {
         apiVersion: "plugins.camunda.io/v1alpha1",
         kind: "PluginRegistration",
-        metadata: { name: "database-server" },
+        metadata: { name: "elasticsearch" },
         spec: {
           sections: ["secondary-storage"],
           mode: "Default",
@@ -81,7 +96,7 @@ describe("presetRows", () => {
       metadata: { namespace: "team-orders", name: "billing" },
       spec: {
         plugins: [
-          { section: "secondary-storage", registration: "database-server" },
+          { section: "secondary-storage", registration: "elasticsearch" },
         ],
       },
     } as Resource<"CamundaClusterClaim">);
@@ -90,13 +105,10 @@ describe("presetRows", () => {
       namespace: "team-orders",
       name: "billing",
     };
-    expect(rowOf("postgresql/standard", sources)).toMatchObject({
+    expect(rowOf("elasticsearch/standard", sources)).toMatchObject({
       users: [billing],
       deletable: false,
     });
-    expect(rowOf("postgresql/small", sources)?.users).not.toContainEqual(
-      billing,
-    );
   });
 
   it("refuses delete for an allowed preset without users", () => {
@@ -113,14 +125,21 @@ describe("presetRows", () => {
   });
 
   it("keeps two presets of one name and two kinds apart", () => {
-    const rows = presetRows(presetFixtures(), []);
+    const sources = presetFixtures();
+    sources.elasticsearchPresets.push({
+      apiVersion: "providers.camunda.io/v1",
+      kind: "ElasticsearchClusterPreset",
+      metadata: { name: "medium", uid: "uid-es-medium" },
+      spec: { cluster: { replicas: 1 } },
+    } as Resource<"ElasticsearchClusterPreset">);
+    const rows = presetRows(sources, []);
     expect(
       rows
-        .filter((r) => r.name === "standard")
+        .filter((r) => r.name === "medium")
         .map((r) => [r.id, r.kind, r.preset.metadata.uid]),
     ).toEqual([
-      ["elasticsearch/standard", "ElasticsearchClusterPreset", "uid-es"],
-      ["postgresql/standard", "DatabaseServerPreset", "uid-pg"],
+      ["cluster/medium", "CamundaClusterPreset", "uid-medium"],
+      ["elasticsearch/medium", "ElasticsearchClusterPreset", "uid-es-medium"],
     ]);
   });
 
@@ -141,30 +160,23 @@ describe("presetRows", () => {
       { kind: "Environment", message: "forbidden" },
       { kind: "PluginRequest", message: "forbidden" },
     ]);
-    expect(rows.find((r) => r.id === "postgresql/standard")?.blockedBy).toBe(
+    expect(rows.find((r) => r.id === "elasticsearch/standard")?.blockedBy).toBe(
       "Delete is possible when the fleet manager can read Environment, PluginRequest.",
     );
   });
 
-  const ALL = [
-    "cluster/medium",
-    "cluster/spare",
-    "elasticsearch/standard",
-    "postgresql/small",
-    "postgresql/standard",
-  ];
-  const ES_AND_PG = ALL.slice(2);
+  const ALL = ["cluster/medium", "cluster/spare", "elasticsearch/standard"];
+  const ES = ["elasticsearch/standard"];
   it.each([
     ["Environment", ALL],
     ["CamundaCluster", ["cluster/medium", "cluster/spare"]],
-    ["ElasticsearchCluster", ["elasticsearch/standard"]],
-    ["DatabaseServer", ["postgresql/small", "postgresql/standard"]],
+    ["ElasticsearchCluster", ES],
     ["CamundaClusterClaim", ALL],
-    ["CamundaManagementClusterClaim", ES_AND_PG],
-    ["PluginRequest", ES_AND_PG],
-    ["Namespace", ES_AND_PG],
+    ["CamundaManagementClusterClaim", ES],
+    ["PluginRequest", ES],
+    ["Namespace", ES],
     ["PluginSection", []],
-    ["PluginRegistration", ES_AND_PG],
+    ["PluginRegistration", ES],
   ])(
     "blocks the delete of the presets whose users %s holds while it cannot be read",
     (kind, blocked) => {
@@ -175,11 +187,9 @@ describe("presetRows", () => {
         rows.filter((r) => r.blockedBy?.includes(kind)).map((r) => r.id),
       ).toEqual(blocked);
       expect(rows.filter((r) => r.deletable).map((r) => r.id)).toEqual(
-        [
-          "cluster/spare",
-          "elasticsearch/standard",
-          "postgresql/standard",
-        ].filter((id) => !blocked.includes(id)),
+        ["cluster/spare", "elasticsearch/standard"].filter(
+          (id) => !blocked.includes(id),
+        ),
       );
     },
   );
@@ -188,7 +198,7 @@ describe("presetRows", () => {
     const users = presetRows(presetFixtures(), [
       { kind: "PluginRequest", message: "forbidden" },
     ]);
-    expect(users.find((r) => r.id === "postgresql/standard")).toMatchObject({
+    expect(users.find((r) => r.id === "elasticsearch/standard")).toMatchObject({
       usersUnknown: true,
       allowedUnknown: false,
     });
@@ -224,8 +234,6 @@ describe("presetRows", () => {
       "cluster/medium",
       "cluster/spare",
       "elasticsearch/standard",
-      "postgresql/small",
-      "postgresql/standard",
     ]);
   });
 
@@ -244,16 +252,6 @@ describe("presetFacts", () => {
     ).toEqual([
       { label: "Nodes", value: "3" },
       { label: "Storage", value: "64Gi" },
-    ]);
-    expect(
-      presetFacts("DatabaseServerPreset", {
-        instances: 2,
-        resources: { requests: { cpu: "500m", memory: "1Gi" } },
-      }),
-    ).toEqual([
-      { label: "Instances", value: "2" },
-      { label: "CPU", value: "500m" },
-      { label: "Memory", value: "1Gi" },
     ]);
     expect(presetFacts("CamundaClusterPreset", undefined)).toEqual([]);
   });
@@ -275,13 +273,11 @@ describe("usedByLabel", () => {
     expect(
       usedByLabel([
         { kind: "ElasticsearchCluster", namespace: "a", name: "x" },
-        { kind: "DatabaseServer", namespace: "a", name: "x" },
-        { kind: "DatabaseServer", namespace: "a", name: "y" },
         { kind: "CamundaClusterClaim", namespace: "a", name: "x" },
         { kind: "CamundaManagementClusterClaim", namespace: "a", name: "x" },
         { kind: "PluginRequest", namespace: "a", name: "x" },
       ]),
-    ).toBe("1 Elasticsearch cluster, 2 database servers, 2 claims, 1 request");
+    ).toBe("1 Elasticsearch cluster, 2 claims, 1 request");
   });
 });
 

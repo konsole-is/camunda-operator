@@ -92,7 +92,7 @@ func TestE2E(t *testing.T) {
 
 // The suite deploys the manager once, after CloudNativePG, ECK, and the
 // Keycloak CRDs. Each controller attaches its watch on the kind it finds at
-// startup: the DatabaseServer controller on the CloudNativePG Cluster and the
+// startup: the CloudNativePG server controller on the CloudNativePG Cluster and the
 // ObjectStore kinds, the ElasticsearchCluster controller on the ECK
 // Elasticsearch kind, and the CamundaManagementCluster controller on the
 // Keycloak kind. A run that skips one of these installs runs no flow of that

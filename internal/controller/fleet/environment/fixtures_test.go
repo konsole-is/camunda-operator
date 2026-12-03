@@ -21,7 +21,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -75,12 +74,10 @@ func newElasticsearchPreset(name string) client.Object {
 	}
 }
 
-func newDatabaseServerPreset(name string) client.Object {
-	return &v1.DatabaseServerPreset{
+func newDatabaseServerClass(name string) client.Object {
+	return &v1.DatabaseServerClass{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: v1.DatabaseServerPresetSpec{
-			Server: v1.DatabaseServerSpec{Instances: new(int32(2)), StorageSize: new(resource.MustParse("20Gi"))},
-		},
+		Spec:       v1.DatabaseServerClassSpec{Controller: "example.com/postgres"},
 	}
 }
 

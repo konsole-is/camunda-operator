@@ -75,13 +75,28 @@ describe("presetDeleteChecks", () => {
   });
 
   it("blocks a preset that only a claim selection names", () => {
-    const check = presetDeleteChecks(presetSources(), [])(
-      "DatabaseServerPreset",
-      "small",
+    const sources = presetSources();
+    sources.clusterClaims = [
+      {
+        metadata: { namespace: "team-b", name: "search" },
+        spec: {
+          plugins: [
+            {
+              section: "secondary-storage",
+              registration: "elasticsearch",
+              parameters: { preset: "standard" },
+            },
+          ],
+        },
+      },
+    ];
+    const check = presetDeleteChecks(sources, [])(
+      "ElasticsearchClusterPreset",
+      "standard",
     );
     expect(check.block).toEqual({
       reason: PRESET_IN_USE,
-      users: ["CamundaManagementClusterClaim platform/plane"],
+      users: ["CamundaClusterClaim team-b/search"],
     });
   });
 
@@ -267,7 +282,6 @@ describe("platformDeleteBlock", () => {
     expect(block?.users.map((u) => u.split(" ")[0])).toEqual([
       "CamundaCluster",
       "CamundaManagementCluster",
-      "DatabaseServer",
       "CamundaClusterClaim",
       "Environment",
     ]);
@@ -299,11 +313,11 @@ describe("platformDeleteBlock", () => {
     expect(
       platformDeleteBlock("basic-lab", platformFixtures(), [
         "CamundaRelease",
-        "DatabaseServerPreset",
+        "CamundaManagementClusterClaim",
       ]),
     ).toEqual({
       reason:
-        "Delete is possible when the fleet manager can read DatabaseServerPreset.",
+        "Delete is possible when the fleet manager can read CamundaManagementClusterClaim.",
       users: [],
     });
   });

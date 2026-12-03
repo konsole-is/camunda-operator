@@ -315,7 +315,7 @@ export function resolvedErrors(
 // in the namespace of the claim.
 const CLUSTER_KINDS: readonly string[] = [
   "ElasticsearchClusterPreset",
-  "DatabaseServerPreset",
+  "DatabaseServerClass",
 ];
 
 // The built-in controller waits for, or fails on, each object that a

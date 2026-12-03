@@ -80,7 +80,7 @@ function data(managed = true): ClusterPageData {
       databaseConfigs: [],
       databaseServerConfigs: [],
       databaseServers: [],
-      databaseServerPresets: [],
+      databaseServerClasses: [],
       databases: [],
       schedules: [],
     },

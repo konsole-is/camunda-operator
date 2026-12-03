@@ -3,8 +3,6 @@ import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import type { CamundaClusterClaim } from "@/generated/crds/camundaclusterclaim";
 import type { CamundaManagementCluster } from "@/generated/crds/camundamanagementcluster";
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
-import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { DatabaseServerPreset } from "@/generated/crds/databaseserverpreset";
 import type { Environment } from "@/generated/crds/environment";
 import {
   type PlatformUsageSources,
@@ -25,16 +23,6 @@ const plane = (namespace: string, name: string, ref: string) =>
   object("CamundaManagementCluster", namespace, name, {
     platformConfigRef: ref,
   }) as CamundaManagementCluster;
-
-const server = (namespace: string, name: string, spec: object) =>
-  object("DatabaseServer", namespace, name, spec) as DatabaseServer;
-
-const preset = (name: string, ref: string) =>
-  ({
-    kind: "DatabaseServerPreset",
-    metadata: { name },
-    spec: { server: { platformConfigRef: ref } },
-  }) as unknown as DatabaseServerPreset;
 
 const clusterClaim = (namespace: string, name: string, ref?: string) =>
   object("CamundaClusterClaim", namespace, name, {
@@ -59,8 +47,6 @@ function sources(
   return {
     clusters: [],
     planes: [],
-    databaseServers: [],
-    databasePresets: [],
     clusterClaims: [],
     planeClaims: [],
     environments: [],
@@ -92,45 +78,13 @@ describe("platformUsers", () => {
     expect(names(users.planes)).toEqual(["platform/main"]);
   });
 
-  it("counts a database server whose own spec names the config", () => {
-    const own = server("team-a", "orders-db", { platformConfigRef: "prod" });
-
-    const users = platformUsers("prod", sources({ databaseServers: [own] }));
-
-    expect(users.databaseServers).toEqual([{ server: own }]);
-  });
-
-  it("counts a database server whose preset names the config and names that preset", () => {
-    const fromPreset = server("team-a", "orders-db", {
-      presetRef: "pg-standard",
-    });
-
-    const users = platformUsers(
-      "prod",
-      sources({
-        databaseServers: [fromPreset],
-        databasePresets: [preset("pg-standard", "prod")],
-      }),
-    );
-
-    expect(users.databaseServers).toEqual([
-      { server: fromPreset, preset: "pg-standard" },
-    ]);
-  });
-
-  it("does not count a database server whose own reference replaces the preset's", () => {
-    const own = server("team-a", "orders-db", {
-      presetRef: "pg-standard",
-      platformConfigRef: "lab",
-    });
-    const all = sources({
-      databaseServers: [own],
-      databasePresets: [preset("pg-standard", "prod")],
-    });
-
-    expect(platformUsers("prod", all).databaseServers).toEqual([]);
-    expect(platformUsers("lab", all).databaseServers).toEqual([
-      { server: own },
+  it("has no database server among the kinds of its users", () => {
+    expect(Object.keys(platformUsers("prod", sources())).sort()).toEqual([
+      "clusterClaims",
+      "clusters",
+      "environments",
+      "planeClaims",
+      "planes",
     ]);
   });
 
@@ -221,7 +175,6 @@ describe("platformUsers", () => {
         clusters: [cluster("team-a", "orders")],
         clusterClaims: [clusterClaim("team-a", "billing")],
         planeClaims: [planeClaim("platform", "main")],
-        databaseServers: [server("team-a", "db", {})],
         environments: [environment("none")],
       }),
     );
@@ -238,10 +191,6 @@ describe("platformUsers", () => {
           cluster("team-a", "z", "prod"),
           cluster("team-a", "b", "prod"),
         ],
-        databaseServers: [
-          server("team-b", "db", { platformConfigRef: "prod" }),
-          server("team-a", "db", { platformConfigRef: "prod" }),
-        ],
         clusterClaims: [
           clusterClaim("team-d", "x", "prod"),
           clusterClaim("team-c", "x", "prod"),
@@ -250,10 +199,6 @@ describe("platformUsers", () => {
     );
 
     expect(names(users.clusters)).toEqual(["team-a/b", "team-a/z", "team-b/a"]);
-    expect(names(users.databaseServers.map((s) => s.server))).toEqual([
-      "team-a/db",
-      "team-b/db",
-    ]);
     expect(names(users.clusterClaims)).toEqual(["team-c/x", "team-d/x"]);
   });
 });
@@ -265,15 +210,12 @@ describe("platformUserCount", () => {
       sources({
         clusters: [cluster("team-a", "orders", "prod")],
         planes: [plane("platform", "main", "prod")],
-        databaseServers: [
-          server("team-a", "db", { platformConfigRef: "prod" }),
-        ],
         clusterClaims: [clusterClaim("team-b", "billing", "prod")],
         planeClaims: [planeClaim("platform", "next", "prod")],
         environments: [environment("production", "prod")],
       }),
     );
 
-    expect(platformUserCount(users)).toBe(6);
+    expect(platformUserCount(users)).toBe(5);
   });
 });

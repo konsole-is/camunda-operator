@@ -105,9 +105,9 @@ pages state each rule.
   A release that carries them ties one version to one shape.
 - **A pinned storage image.** `images` pins the Camunda image and the
   connectors image. Elasticsearch takes its image from its version through the
-  ECK operator, and PostgreSQL takes its repository from the
-  `CamundaPlatformConfig`, so neither has a pull reference for a release to
-  replace.
+  ECK operator, and PostgreSQL takes its repository from the settings of the
+  class of the `DatabaseServer`, so neither has a pull reference for a release
+  to replace.
 - **The versions of the management plane.** Management Identity, Console, and
   Web Modeler each carry a patch line of their own on the
   `CamundaManagementCluster`.

@@ -1,5 +1,5 @@
 // The merges of this module follow MergeSpec of the operator in
-// pkg/components/{camundacluster,elasticsearchcluster,databaseserver}. Each
+// pkg/components/{camundacluster,elasticsearchcluster}. Each
 // field has one rule, so each path gets its source at one fixed level.
 import { child, indexItem, keyedItem, type FieldPath } from "./path";
 

@@ -247,11 +247,7 @@ func TestBuildSchemasDescribesTheFieldsOfEachRoot(t *testing.T) {
 	assert.Contains(t, elasticsearch, "resources")
 	assert.NotContains(t, elasticsearch, "resources.requests")
 
-	server := set.Fields["databaseServer"]
-	assert.Equal(t, fieldSchema{Type: "integer", Format: "int32", Minimum: new(1.0)}, server["instances"])
-	assert.Equal(t, fieldSchema{IntOrString: true}, server["walStorageSize"])
-	assert.Equal(t, fieldSchema{Type: "string"}, server["archive.objectStorageRef"])
-	assert.Equal(t, fieldSchema{Type: "object"}, server["archive"])
+	assert.NotContains(t, set.Fields, "databaseServer")
 
 	assert.ElementsMatch(t, fullSchemaNames, slices.Collect(maps.Keys(set.Full)))
 	var nodeAffinity map[string]any
@@ -278,9 +274,9 @@ spec:
 `
 }
 
-// writeCRDs writes the claim CRD and the two preset CRDs with the given
-// schemas of spec into dir, without the file named skip.
-func writeCRDs(t *testing.T, dir, claim, elasticsearch, server, skip string) {
+// writeCRDs writes the claim CRD and the preset CRD with the given schemas
+// of spec into dir, without the file named skip.
+func writeCRDs(t *testing.T, dir, claim, elasticsearch, skip string) {
 	t.Helper()
 	files := map[string]string{
 		claimCRDFile: crd("fleet.camunda.io", "CamundaClusterClaim", "camundaclusterclaims", "v1alpha1", claim),
@@ -290,13 +286,6 @@ func writeCRDs(t *testing.T, dir, claim, elasticsearch, server, skip string) {
 			"elasticsearchclusterpresets",
 			"v1",
 			elasticsearch,
-		),
-		"core.camunda.io_databaseserverpresets.yaml": crd(
-			"core.camunda.io",
-			"DatabaseServerPreset",
-			"databaseserverpresets",
-			"v1",
-			server,
 		),
 	}
 	for name, content := range files {
@@ -311,13 +300,11 @@ func TestBuildSchemasRefuses(t *testing.T) {
 		validClaim = `{type: object, properties: {cluster: {type: object}, ` +
 			`attachments: {type: object, properties: {optimize: {type: object}}}}}`
 		validElasticsearch = `{type: object, properties: {cluster: {type: object}}}`
-		validServer        = `{type: object, properties: {server: {type: object}}}`
 	)
 	tests := []struct {
 		name          string
 		claim         string
 		elasticsearch string
-		server        string
 		skip          string
 		wantErr       string
 	}{
@@ -325,44 +312,32 @@ func TestBuildSchemasRefuses(t *testing.T) {
 			name:          "a claim without spec.cluster",
 			claim:         `{type: object, properties: {attachments: {type: object, properties: {optimize: {type: object}}}}}`,
 			elasticsearch: validElasticsearch,
-			server:        validServer,
 			wantErr:       "spec.cluster",
 		},
 		{
 			name:          "a claim without spec.attachments.optimize",
 			claim:         `{type: object, properties: {cluster: {type: object}, attachments: {type: object}}}`,
 			elasticsearch: validElasticsearch,
-			server:        validServer,
 			wantErr:       "spec.attachments.optimize",
 		},
 		{
 			name:          "a full schema name that no field has",
 			claim:         validClaim,
 			elasticsearch: validElasticsearch,
-			server:        validServer,
 			wantErr:       "extraEnvFrom",
 		},
 		{
 			name:          "an Elasticsearch preset without spec.cluster",
 			claim:         validClaim,
 			elasticsearch: `{type: object}`,
-			server:        validServer,
 			wantErr:       "providers.camunda.io_elasticsearchclusterpresets.yaml: the CRD has no field spec.cluster",
-		},
-		{
-			name:          "a database server preset without spec.server",
-			claim:         validClaim,
-			elasticsearch: validElasticsearch,
-			server:        `{type: object}`,
-			wantErr:       "core.camunda.io_databaseserverpresets.yaml: the CRD has no field spec.server",
 		},
 		{
 			name:          "a missing preset CRD",
 			claim:         validClaim,
 			elasticsearch: validElasticsearch,
-			server:        validServer,
-			skip:          "core.camunda.io_databaseserverpresets.yaml",
-			wantErr:       "core.camunda.io_databaseserverpresets.yaml",
+			skip:          "providers.camunda.io_elasticsearchclusterpresets.yaml",
+			wantErr:       "providers.camunda.io_elasticsearchclusterpresets.yaml",
 		},
 	}
 
@@ -371,7 +346,7 @@ func TestBuildSchemasRefuses(t *testing.T) {
 			scheme := runtime.NewScheme()
 			require.NoError(t, manager.AddToScheme(scheme))
 			dir := t.TempDir()
-			writeCRDs(t, dir, tt.claim, tt.elasticsearch, tt.server, tt.skip)
+			writeCRDs(t, dir, tt.claim, tt.elasticsearch, tt.skip)
 
 			_, err := buildSchemas(dir, scheme)
 			require.Error(t, err)
@@ -409,10 +384,10 @@ export interface FieldSchema {
 
 /**
  * SchemaRoot is the part of an object that holds a field: spec.cluster or
- * spec.attachments.optimize of a CamundaClusterClaim, spec.cluster of an
- * ElasticsearchClusterPreset, or spec.server of a DatabaseServerPreset.
+ * spec.attachments.optimize of a CamundaClusterClaim, or spec.cluster of an
+ * ElasticsearchClusterPreset.
  */
-export type SchemaRoot = "cluster" | "optimize" | "elasticsearch" | "databaseServer";
+export type SchemaRoot = "cluster" | "optimize" | "elasticsearch";
 
 /**
  * FieldSchemas holds the FieldSchema of each field path under each root. A

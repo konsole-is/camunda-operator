@@ -151,19 +151,21 @@ describe("PlatformDetail", () => {
     expect(input("Orchestration cluster").value).toBe(
       "registry.example.com/camunda/camunda",
     );
-    expect(
-      within(screen.getByRole("list", { name: "Database servers" })).getByText(
-        "team-a/orders-db from the preset pg-standard",
-      ),
-    ).toBeDefined();
   });
 
-  it("says that a change rolls clusters, their Optimize, and management planes and changes a database server only on the postgres image", () => {
+  it("has no image row for PostgreSQL", () => {
+    setup();
+
+    expect(screen.queryByLabelText("PostgreSQL")).toBeNull();
+    expect(screen.queryByText("PostgreSQL")).toBeNull();
+  });
+
+  it("says that a change rolls clusters, their Optimize, and management planes", () => {
     setup();
 
     expect(screen.getByRole("note").textContent).toBe(ROLL_NOTICE);
     expect(ROLL_NOTICE).toBe(
-      "A change rolls the pods of every cluster and management plane that uses this config, and of the Optimize of each such cluster. A database server changes only when the postgres image changes.",
+      "A change rolls the pods of every cluster and management plane that uses this config, and of the Optimize of each such cluster.",
     );
   });
 
@@ -342,7 +344,7 @@ describe("PlatformDetail", () => {
 
     expect(
       screen.getByText(
-        "Delete is possible when no cluster, management plane, database server, claim, or environment uses this config.",
+        "Delete is possible when no cluster, management plane, claim, or environment uses this config.",
       ),
     ).toBeDefined();
     expect(
@@ -376,12 +378,12 @@ describe("PlatformDetail", () => {
   it("offers no delete while a kind that can use the config cannot be read", () => {
     setup({
       name: "basic-lab",
-      errors: [{ kind: "DatabaseServer", message: "forbidden" }],
+      errors: [{ kind: "CamundaManagementClusterClaim", message: "forbidden" }],
     });
 
     expect(
       screen.getByText(
-        "Delete is possible when the fleet manager can read DatabaseServer.",
+        "Delete is possible when the fleet manager can read CamundaManagementClusterClaim.",
       ),
     ).toBeDefined();
     expect(
@@ -392,12 +394,12 @@ describe("PlatformDetail", () => {
   it("says that the users are not known while a kind that can use the config cannot be read", () => {
     setup({
       name: "basic-lab",
-      errors: [{ kind: "DatabaseServer", message: "forbidden" }],
+      errors: [{ kind: "CamundaManagementClusterClaim", message: "forbidden" }],
     });
 
     expect(
       screen.getByText(
-        "The users are not known while the fleet manager cannot read DatabaseServer.",
+        "The users are not known while the fleet manager cannot read CamundaManagementClusterClaim.",
       ),
     ).toBeDefined();
     expect(screen.queryByText("Nothing uses this config.")).toBeNull();
@@ -475,7 +477,7 @@ describe("PlatformDetail", () => {
     const { rerender } = setup({ name: "basic-lab" });
     await openDelete("basic-lab");
 
-    rerender(platformFixtures(), [], ["DatabaseServerPreset"]);
+    rerender(platformFixtures(), [], ["CamundaManagementClusterClaim"]);
 
     expect(
       screen.queryByRole("region", { name: "Review the delete" }),
@@ -654,7 +656,7 @@ describe("PlatformDetail", () => {
   });
 
   it("does not say that the minors can be incomplete while every kind that feeds them is read", () => {
-    setup({ stale: ["Namespace", "DatabaseServer"] });
+    setup({ stale: ["Namespace", "CamundaClusterClaim"] });
 
     expect(screen.queryByText(/can be incomplete/)).toBeNull();
   });

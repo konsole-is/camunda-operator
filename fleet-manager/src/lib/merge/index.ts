@@ -1,11 +1,6 @@
 export type { FieldSourceMap, Layer, Merged, Rule, Rules } from "./engine";
 export { child, indexItem, keyedItem, valueItem, type FieldPath } from "./path";
-export {
-  databaseServerRules,
-  elasticsearchRules,
-  mergeDatabaseServer,
-  mergeElasticsearch,
-} from "./storage";
+export { elasticsearchRules, mergeElasticsearch } from "./storage";
 export { authRules, clusterRules, mergeCluster } from "./cluster";
 export {
   appliedClientSide,

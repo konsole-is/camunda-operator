@@ -1,14 +1,9 @@
 import { RESTART_ALL } from "@/components/cluster/impacts";
 import type { CamundaClusterPresetSpec } from "@/generated/crds/camundaclusterpreset";
-import type { DatabaseServerPresetSpec } from "@/generated/crds/databaseserverpreset";
 import type { ElasticsearchClusterPresetSpec } from "@/generated/crds/elasticsearchclusterpreset";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
 import type { ReadError } from "@/lib/k8s/unread";
-import {
-  mergeCluster,
-  mergeDatabaseServer,
-  mergeElasticsearch,
-} from "@/lib/merge";
+import { mergeCluster, mergeElasticsearch } from "@/lib/merge";
 import { parseQuantity } from "@/lib/observe/quantity";
 import { equalJSON } from "@/lib/policy";
 import { fingerprintMoved } from "@/lib/presets/fingerprint";
@@ -19,9 +14,8 @@ import type { PresetSources } from "./sources";
 
 /**
  * RollMark says what a preset change does to the pods of one resource.
- * "Pods may roll" is the mark of an Elasticsearch cluster or a database
- * server whose merged spec changes: the app cannot tell which of those
- * changes roll pods.
+ * "Pods may roll" is the mark of an Elasticsearch cluster whose merged spec
+ * changes: the app cannot tell which of those changes roll pods.
  */
 export type RollMark =
   | "Pods roll"
@@ -32,7 +26,7 @@ export type RollMark =
 
 /** ResourceImpact is the mark of one resource that inherits the preset. connectorsRestart says that its Connectors pods restart. */
 export type ResourceImpact = {
-  kind: "CamundaCluster" | "ElasticsearchCluster" | "DatabaseServer";
+  kind: "CamundaCluster" | "ElasticsearchCluster";
   namespace: string;
   name: string;
   mark: RollMark;
@@ -54,10 +48,10 @@ export type PresetImpact = {
 /** CONNECTORS_RESTART is the note of a change that restarts the Connectors pods of a cluster. */
 export const CONNECTORS_RESTART = "Connectors pods restart.";
 
-/** STORAGE_NOTES holds, for each preset kind, the rule of a smaller storage size, of a new storage class, and of a cleared size whose volume stays, in the words of the docs of the kind. */
+/** STORAGE_NOTES holds, for each preset kind, the rule of a smaller storage size and of a new storage class, in the words of the docs of the kind. */
 export const STORAGE_NOTES: Record<
   PresetKind,
-  { shrink: string; storageClass?: string; cleared?: string }
+  { shrink: string; storageClass: string }
 > = {
   CamundaClusterPreset: {
     shrink:
@@ -71,12 +65,6 @@ export const STORAGE_NOTES: Record<
     storageClass:
       "A new storage class reaches only Elasticsearch clusters without an ECK resource. The others keep their class and record StorageClassChangeIgnored.",
   },
-  DatabaseServerPreset: {
-    shrink:
-      "A smaller storage size is ignored for database servers that grew. They record StorageShrinkIgnored.",
-    cleared:
-      "A cleared walStorageSize does not remove the write-ahead log volume of a running server. The server keeps the volume and records WALStorageKept.",
-  },
 };
 
 // IMPACT_KINDS are the lists that the marks of each preset kind read.
@@ -87,19 +75,16 @@ const IMPACT_KINDS: Record<PresetKind, readonly KindName[]> = {
     "CamundaPlatformConfig",
   ],
   ElasticsearchClusterPreset: ["ElasticsearchCluster"],
-  DatabaseServerPreset: ["DatabaseServer"],
 };
 
 // STORAGE_FIELDS are the paths in the body of each preset kind of the
-// storage sizes, of the storage class, and of the size whose volume stays
-// when it is cleared.
+// storage sizes and of the storage class.
 const STORAGE_FIELDS: Record<
   PresetKind,
   {
     sizes: string[][];
     sizeDefault?: string;
-    storageClass?: string[];
-    kept?: string[];
+    storageClass: string[];
   }
 > = {
   CamundaClusterPreset: {
@@ -111,10 +96,6 @@ const STORAGE_FIELDS: Record<
   ElasticsearchClusterPreset: {
     sizes: [["storageSize"]],
     storageClass: ["storageClassName"],
-  },
-  DatabaseServerPreset: {
-    sizes: [["storageSize"], ["walStorageSize"]],
-    kept: ["walStorageSize"],
   },
 };
 
@@ -158,7 +139,7 @@ export function presetImpact(input: {
   const notes = [
     ...(rows.some((r) => r.mark === "Pods roll") ? [RESTART_ALL] : []),
     ...(rows.some((r) => r.connectorsRestart) ? [CONNECTORS_RESTART] : []),
-    ...storageNotes(kind, bodyOf(kind, before), bodyOf(kind, after)),
+    ...storageNotes(kind, bodyOf(before), bodyOf(after)),
   ];
   return { rows, notes, unread };
 }
@@ -231,30 +212,6 @@ function rowsOf(input: {
         ];
       });
     }
-    case "DatabaseServerPreset": {
-      const before = input.before as DatabaseServerPresetSpec;
-      const after = input.after as DatabaseServerPresetSpec;
-      return users.flatMap((user) => {
-        const own = sources.databaseServers.find(
-          (s) =>
-            s.metadata.namespace === user.namespace &&
-            s.metadata.name === user.name,
-        );
-        if (!own) return [];
-        const same = equalJSON(
-          mergeDatabaseServer(before, own.spec).spec,
-          mergeDatabaseServer(after, own.spec).spec,
-        );
-        return [
-          {
-            ...user,
-            kind: "DatabaseServer",
-            mark: same ? "Unchanged" : "Pods may roll",
-            connectorsRestart: false,
-          },
-        ];
-      });
-    }
   }
 }
 
@@ -290,9 +247,8 @@ function connectorsAccount(spec: MergedCluster): unknown {
 
 const AZURE_CLIENT_ID = "azure.workload.identity/client-id";
 
-function bodyOf(kind: PresetKind, spec: PresetObject["spec"]): unknown {
-  const s = spec as { cluster?: unknown; server?: unknown };
-  return kind === "DatabaseServerPreset" ? s.server : s.cluster;
+function bodyOf(spec: PresetObject["spec"]): unknown {
+  return spec.cluster;
 }
 
 function storageNotes(
@@ -312,23 +268,13 @@ function storageNotes(
       at(after, path) ?? fields.sizeDefault,
     ),
   );
-  const storageClass = fields.storageClass;
-  const moves =
-    storageClass !== undefined &&
-    !equalJSON(at(before, storageClass), at(after, storageClass));
-  const kept = fields.kept;
-  const cleared =
-    kept !== undefined &&
-    at(before, kept) !== undefined &&
-    at(after, kept) === undefined;
+  const moves = !equalJSON(
+    at(before, fields.storageClass),
+    at(after, fields.storageClass),
+  );
   return [
     ...(shrinks ? [STORAGE_NOTES[kind].shrink] : []),
-    ...(moves && STORAGE_NOTES[kind].storageClass
-      ? [STORAGE_NOTES[kind].storageClass]
-      : []),
-    ...(cleared && STORAGE_NOTES[kind].cleared
-      ? [STORAGE_NOTES[kind].cleared]
-      : []),
+    ...(moves ? [STORAGE_NOTES[kind].storageClass] : []),
   ];
 }
 

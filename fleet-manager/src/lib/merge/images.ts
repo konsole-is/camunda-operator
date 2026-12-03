@@ -59,7 +59,6 @@ export const IMAGE_FIELDS: Readonly<Record<ImageField, string>> = {
   webModelerRestapi: "web-modeler-restapi",
   webModelerWebsockets: "web-modeler-websockets",
   keycloak: "keycloak",
-  postgres: "postgres",
 };
 
 /** RepositoryDefault is the default repository of an image for the minors from to to, both included. */

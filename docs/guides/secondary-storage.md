@@ -8,7 +8,7 @@ This guide tells you which backend to pick, which resources to create for each b
 
 | | Elasticsearch | PostgreSQL |
 | --- | --- | --- |
-| Who runs the backend | The ECK operator, in your Kubernetes cluster. You install ECK first. | The CloudNativePG operator, or you. See [PostgreSQL](#postgresql). |
+| Who runs the backend | The ECK operator, in your Kubernetes cluster. You install ECK first. | The controller of a database server class, such as CloudNativePG, or you. See [PostgreSQL](#postgresql). |
 | What you create | One `ElasticsearchCluster`. | One `DatabaseServer` and one `Database`, or a `DatabaseServerConfig` for your own server and one `Database`. |
 | Versions | Elasticsearch 8.19+ and 9.2+. | See [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version). |
 | Backup | Elasticsearch snapshots, through [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md). | A `pg_dump` of the database plus a Zeebe backup of primary storage, through [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md). |
@@ -108,11 +108,11 @@ The chain has two halves. The first half is the server, and you get it in one of
 
 | | A `DatabaseServer` | A server you run |
 | --- | --- | --- |
-| Who runs PostgreSQL | The CloudNativePG operator, in your Kubernetes cluster. | You. The server can run in the cluster or outside it, for example as a managed service. |
+| Who runs PostgreSQL | The controller of its class. The class `cloudnative-pg` runs it with the CloudNativePG operator, in your Kubernetes cluster. | You. The server can run in the cluster or outside it, for example as a managed service. |
 | What you create | One `DatabaseServer`. | One Secret with the admin credentials and one `DatabaseServerConfig`. |
-| Admin credentials | CloudNativePG writes them into a Secret. | You write them. |
-| Point-in-time restore | `spec.archive` gives the server a continuous archive, and a [PointInTimeRestore](../crds/pointintimerestore.md) rolls the server back for you. | Only if you archive the server yourself and roll it back before you create the restore. |
-| Prerequisite | The CloudNativePG operator. An archive also needs the Barman Cloud plugin and cert-manager. | Nothing on the Kubernetes cluster. |
+| Admin credentials | The controller of the class writes them into a Secret. | You write them. |
+| Point-in-time restore | `spec.pitr` gives the server a continuous archive, and a [PointInTimeRestore](../crds/pointintimerestore.md) rolls the server back for you. | Only if you archive the server yourself and roll it back before you create the restore. |
+| Prerequisite | For the class `cloudnative-pg`, the CloudNativePG operator. `spec.pitr` also needs the Barman Cloud plugin and cert-manager. | Nothing on the Kubernetes cluster. |
 
 ### One server per orchestration cluster
 
@@ -120,15 +120,15 @@ Give every orchestration cluster a PostgreSQL server of its own. Two clusters ca
 
 A point-in-time restore rolls back the whole server, not one database. Every database on it goes back to the same point. A restore for one cluster therefore erases the recent data of every other cluster on that server. A `PointInTimeRestore` holds in `Pending` while more than one `Database` uses the server. Its `Ready` condition reads `False` with reason `SharedServer`. The hold lifts when one `Database` is left.
 
-Sizing and the version are shared too. One `DatabaseServer` has one instance count, one set of volumes, and one PostgreSQL major. A change to any of them reaches every cluster on the server. When a change restarts the instances, every cluster on the server sees that restart. The major cannot change once the server runs, see [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version).
+Sizing and the version are shared too. One `DatabaseServer` has one size, one instance count, one set of volumes, and one PostgreSQL major. A change to any of them reaches every cluster on the server. When a change restarts the instances, every cluster on the server sees that restart. The major cannot change once the server runs, see [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version).
 
 A shared server is cheaper, and it fits a fleet of small clusters that never needs a point-in-time restore. Choose it only when you accept both losses above.
 
 ### Run the server with a DatabaseServer
 
-Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster, and the camunda-operator started after its CRDs were installed. An archive also needs the Barman Cloud plugin and cert-manager. See [Installation](../installation.md#install-cloudnativepg-and-the-barman-cloud-plugin).
+Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster, and the camunda-operator started after its CRDs were installed. Point-in-time recovery also needs the Barman Cloud plugin and cert-manager. See [Installation](../installation.md#install-cloudnativepg-and-the-barman-cloud-plugin).
 
-1. Create a `DatabaseServer`. The sizes below are for production. Leave out `archive` when you do not need a point-in-time restore.
+1. Create a `DatabaseServer` of the class `cloudnative-pg`. The operator creates that class when it starts. The sizes below are for production. Leave out `pitr` and `backupStorage` when you do not need a point-in-time restore.
 
     ```yaml
     apiVersion: core.camunda.io/v1
@@ -137,15 +137,19 @@ Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster
       name: my-db
       namespace: my-cluster-ns
     spec:
+      class: cloudnative-pg
       version: "17"
+      size:
+        resources:
+          requests: { cpu: "1", memory: "2Gi" }
       instances: 2
-      storageSize: "64Gi"
-      resources:
-        requests: { cpu: "1", memory: "2Gi" }
-      databaseServerConfig: my-db-server
-      archive:
+      storage:
+        size: 64Gi
+      pitr:
+        retentionDays: 30
+      backupStorage:
         objectStorageRef: my-backup-bucket
-        retentionPeriodDays: 30
+      databaseServerConfig: my-db-server
     ```
 
     `objectStorageRef` names an [ObjectStorageConfig](../crds/objectstorageconfig.md). The [backup guide](./backup.md#the-bucket) creates one.
@@ -160,17 +164,16 @@ Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster
 
     ```yaml
     status:
-      cluster: my-db
-      systemIdentifier: "7412345678901234567"
+      version: "17"
       conditions:
         - type: Ready
           status: "True"
           reason: Healthy
     ```
 
-    The server publishes the `DatabaseServerConfig` `my-db-server` in the same namespace, with the host `my-db-rw.my-cluster-ns.svc`, port 5432, and the Secret `my-db-superuser` as its admin credentials. With an archive it also carries `pitr.enabled: true` and `pitr.recovery: operator`.
+    The server publishes the `DatabaseServerConfig` `my-db-server` in the same namespace, with the host `my-db-rw.my-cluster-ns.svc`, port 5432, and the Secret `my-db-superuser` as its admin credentials. With `pitr` it also carries `pitr.enabled: true` and `pitr.recovery: operator`.
 
-    [DatabaseServer](../crds/databaseserver.md) covers sizing, the archive, monitoring, presets, and the rollback in full.
+    [DatabaseServer](../crds/databaseserver.md) covers the class, sizing, point-in-time recovery, and the rollback in full. [CloudNativePGSettings](../crds/cloudnativepgsettings.md) covers the image, scheduling, and monitoring of the class `cloudnative-pg`.
 
 3. Continue with [The logical database](#the-logical-database). Use `serverRef: my-db-server`.
 
@@ -361,7 +364,8 @@ The reference pages describe each contract: [SearchConfig](../crds/searchconfig.
 - [Backup](./backup.md): how backups work on each backend, and which bucket both sides must share.
 - [SearchConfig](../crds/searchconfig.md): the contract that a `CamundaCluster` on Elasticsearch names in `spec.storage.search`.
 - [ElasticsearchCluster](../crds/elasticsearchcluster.md): the kind that runs Elasticsearch through ECK and creates the contract.
-- [DatabaseServer](../crds/databaseserver.md): the kind that runs PostgreSQL through CloudNativePG, archives it, and creates the contract.
+- [DatabaseServer](../crds/databaseserver.md): the kind that asks for a PostgreSQL server of a class and creates the contract.
+- [DatabaseServerClass](../crds/databaseserverclass.md): the class that names who provides the server.
 - [DatabaseServerConfig](../crds/databaseserverconfig.md): the contract that describes a PostgreSQL server and its admin credentials.
 - [Database](../crds/database.md): the kind that prepares a logical database and creates its `DatabaseConfig`.
 - [DatabaseConfig](../crds/databaseconfig.md): the contract that describes one logical database and its credentials. A `CamundaCluster` on PostgreSQL names it in `spec.storage.database`.

@@ -18,7 +18,6 @@ resources:
 - core_v1_logicalrestoreelasticsearch.yaml
 - core_v1_logicalrestorerdbms.yaml
 - core_v1_databaseserver.yaml
-- core_v1_databaseserverpreset.yaml
 - core_v1_camundarelease.yaml
 - plugins_v1alpha1_pluginsection.yaml
 - plugins_v1alpha1_pluginregistration.yaml
@@ -29,4 +28,6 @@ resources:
 - fleet_v1alpha1_camundamanagementclusterclaim.yaml
 - providers_v1_elasticsearchcluster.yaml
 - providers_v1_elasticsearchclusterpreset.yaml
+- core_v1_databaseserverclass.yaml
+- providers_v1_cloudnativepgsettings.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

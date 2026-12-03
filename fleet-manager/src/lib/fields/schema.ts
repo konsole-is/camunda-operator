@@ -27,20 +27,15 @@ export const SCHEMA_ROOT_NAMES: Readonly<
   cluster: ["spec", "cluster"],
   optimize: ["spec", "attachments", "optimize"],
   elasticsearch: ["spec", "cluster"],
-  databaseServer: ["spec", "server"],
 };
 
 /**
  * schemaRootOf returns the root of the field schema that describes group:
- * the root of the same name for "optimize", "elasticsearch", and
- * "databaseServer", and "cluster" for every other group.
+ * the root of the same name for "optimize" and "elasticsearch", and
+ * "cluster" for every other group.
  */
 export function schemaRootOf(group: SchemaGroup): SchemaRoot {
-  return group === "optimize" ||
-    group === "elasticsearch" ||
-    group === "databaseServer"
-    ? group
-    : "cluster";
+  return group === "optimize" || group === "elasticsearch" ? group : "cluster";
 }
 
 /** fieldSchemaOf returns the schema of path under root, or undefined. It reads own properties only. */
@@ -68,7 +63,7 @@ const REFUSED_PATHS = REFUSED_CLUSTER_FIELDS.map((row) => row.names.join("."));
  * group block (spec.cluster.<group> for a process, the top level of
  * spec.cluster outside the six process blocks for "cluster",
  * spec.attachments.optimize for "optimize", and the whole preset body for
- * "elasticsearch" and "databaseServer"), without the fields of
+ * "elasticsearch"), without the fields of
  * REFUSED_CLUSTER_FIELDS under spec.cluster of the claim. A path is under
  * its root, for example
  * "tasklist.replicas" or "importer.replicas". A block that holds other

@@ -285,12 +285,6 @@ export interface CamundaPlatformConfigSpec {
      */
     optimize?: string;
     /**
-     * Postgres is the image of the PostgreSQL that a DatabaseServer runs.
-     * Defaults to ghcr.io/cloudnative-pg/postgresql. The tag is the major
-     * version of the server, so a replacement must publish the same tags.
-     */
-    postgres?: string;
-    /**
      * WebModelerRestapi is the image of the Web Modeler restapi process.
      * Defaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub
      * from 8.10 on.

@@ -1,0 +1,36 @@
+apiVersion: core.camunda.io/v1
+kind: DatabaseServer
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    plugins.camunda.io/registration: database-server
+    plugins.camunda.io/request: orders-secondary-storage
+  name: orders-pg
+  namespace: my-cluster-ns
+spec:
+  class: cloudnative-pg
+  databaseServerConfig: orders-pg
+  identity:
+    serviceAccountName: orders-pg-postgres
+  releaseRef: camunda-8-9
+  size:
+    resources:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+  storage:
+    size: 20Gi
+---
+apiVersion: core.camunda.io/v1
+kind: Database
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    plugins.camunda.io/registration: database-server
+    plugins.camunda.io/request: orders-secondary-storage
+  name: orders
+  namespace: my-cluster-ns
+spec:
+  databaseConfig: orders
+  databaseName: camunda
+  serverRef: orders-pg

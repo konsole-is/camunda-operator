@@ -24,7 +24,7 @@ export const GIT_DELETE_EFFECT =
   "In Git mode the delete is a commit that removes the file of each preset. GitOps must prune the presets to delete them from the cluster.";
 
 /**
- * PresetList is the list page of the presets of the three kinds. Each of
+ * PresetList is the list page of the presets of the two kinds. Each of
  * errors shows above the table. The selected presets that can be deleted
  * go to one delete review. The review closes before its write starts when
  * a preset of it can no longer be deleted. Without mode nothing can be

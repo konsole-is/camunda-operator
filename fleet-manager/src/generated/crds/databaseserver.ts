@@ -4,23 +4,18 @@
 import type { V1ObjectMeta } from "@kubernetes/client-node";
 
 /**
- * DatabaseServer runs one PostgreSQL instance through the external
- * CloudNativePG operator. It archives the instance continuously to an object
- * storage bucket. It publishes the connection details as a
- * DatabaseServerConfig, which a Database and a PointInTimeRestore use. One or
- * more orchestration clusters use the instance, each through its own
- * Database.
+ * DatabaseServer is one PostgreSQL server. The controller that its
+ * DatabaseServerClass names provides it, and only that controller writes its
+ * status. A server of a class that no controller serves has no status. The
+ * server publishes its connection details as a DatabaseServerConfig, which a
+ * Database and a PointInTimeRestore use. One or more orchestration clusters
+ * use the server, each through its own Database.
  *
- * A PointInTimeRestore rolls the whole instance back. It needs a server that
+ * A PointInTimeRestore rolls the whole server back. It needs a server that
  * holds the database of its cluster and nothing else.
  *
- * The name of the CR is also the name of the CloudNativePG cluster. On
- * create, the name must be a DNS-1035 label of at most 46 characters.
- * CloudNativePG accepts 50 characters, and a rollback appends up to four
- * ("-r99"). While the recovery index is below 100, the cluster of a rollback
- * gets the full name. Above that, the operator shortens the name to a head
- * and a hash. Each archive record adds one to the index: a rollback, an
- * archive that is enabled again, and a change of bucket.
+ * On create, the name must be a DNS-1035 label of at most 46 characters, so
+ * that each class can name its resources after the server.
  */
 export interface DatabaseServer {
   apiVersion: "core.camunda.io/v1";
@@ -34,825 +29,192 @@ export interface DatabaseServer {
  */
 export interface DatabaseServerSpec {
   /**
-   * Archive points the server at the bucket that holds its continuous
-   * archive. Without it the server takes no part in point-in-time restore.
+   * BackupStorage names the bucket that a class uses for the backups of the
+   * server. A class that keeps its own backups lists this field in
+   * status.ignoredFields. The class cloudnative-pg needs it for pitr: a
+   * server with pitr and no backupStorage is not Ready, with the reason
+   * BackupStorageMissing.
    */
-  archive?: {
+  backupStorage?: {
     /**
-     * BaseBackupSchedule is when the server takes a base backup. It is the
-     * six-field cron of CloudNativePG (seconds first, in UTC), or one of the
-     * descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,
-     * @hourly and @every. The first base backup runs as soon as the server is
-     * up, whatever the schedule says. A recovery from the archive is possible
-     * only after that backup completes.
-     *
-     * The API server refuses the five-field cron of a Kubernetes CronJob.
-     * CloudNativePG reads the first field as seconds, so a five-field value
-     * runs at a different time than intended.
-     *
-     * Each field has the bounds that CloudNativePG accepts. Seconds and
-     * minutes take 0-59, and hours take 0-23. The day of the month takes
-     * 1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes
-     * 0-6 or SUN-SAT. The schema cannot find a range whose first value is
-     * above its second, such as FRI-MON. The operator refuses such a range
-     * with Ready reason InvalidReference, before it applies anything.
-     *
-     * A step has at most three digits. An @every number has at most six
-     * digits on each side of the point. These limits are stricter than the
-     * parser of CloudNativePG. That parser accepts a longer number, then
-     * overflows and stops taking base backups.
-     */
-    baseBackupSchedule?: string;
-    /**
-     * ObjectStorageRef names an ObjectStorageConfig in the namespace of this
-     * server. The operator writes the archive under a prefix of that bucket
-     * that only this server uses.
+     * ObjectStorageRef names an ObjectStorageConfig in the namespace of the
+     * server. The server writes under a prefix of that bucket that only this
+     * server uses.
      */
     objectStorageRef: string;
-    /**
-     * RetentionPeriodDays is how far into the past a restore can reach. The
-     * operator enforces this value on the bucket, and the contract of this
-     * server publishes the same value.
-     *
-     * The maximum is 36500 days, which is a hundred years. The operator counts
-     * the reachable window in nanoseconds, and that count overflows at about
-     * 292 years. The maximum stays well below that limit.
-     */
-    retentionPeriodDays: number;
   };
   /**
-   * DatabaseServerConfig names the DatabaseServerConfig that the operator
-   * publishes in the namespace of this server. It holds the endpoint, the
-   * admin credentials, and the point-in-time recovery capability of the
-   * server. Required on a DatabaseServer, forbidden in a preset.
+   * Class names the cluster-scoped DatabaseServerClass of the server. The
+   * controller that the class names provides the server. Class cannot
+   * change after the server is created.
    */
-  databaseServerConfig?: string;
+  class: string;
   /**
-   * Instances is the number of PostgreSQL instances. Defaults to 1. One
+   * DatabaseServerConfig names the DatabaseServerConfig that the server
+   * publishes in its namespace. It holds the endpoint, the admin
+   * credentials, and the point-in-time recovery capability of the server.
+   */
+  databaseServerConfig: string;
+  /**
+   * Identity is the identity of the workloads of the server.
+   */
+  identity?: {
+    /**
+     * ServiceAccountAnnotations are set on that ServiceAccount. Usually these
+     * are workload-identity annotations (IRSA, GCP Workload Identity, and
+     * more) that give the workloads access to cloud resources. An annotation
+     * set here wins over an annotation that the server adds with the same key.
+     */
+    serviceAccountAnnotations?: {
+      [k: string]: string;
+    };
+    /**
+     * ServiceAccountName is the ServiceAccount of the workloads of the server.
+     * A class that runs pods creates it and runs each pod under it. When
+     * unset, the class cloudnative-pg uses <server name>-postgres. It cannot
+     * be added, changed, or removed after the server is created.
+     */
+    serviceAccountName?: string;
+  };
+  /**
+   * Instances is the number of database instances. Defaults to 1. One
    * instance has no failover. If its node goes away, the server is down
    * until the volume is attached again.
    */
   instances?: number;
   /**
-   * Monitoring configures the Prometheus scraping integration.
+   * PITR asks for point-in-time recovery. Without it, no point-in-time
+   * restore can reach the server, and its contract publishes
+   * pitr.enabled false.
    */
-  monitoring?: {
+  pitr?: {
     /**
-     * PodMonitor configures the Prometheus PodMonitor over the instance pods.
+     * RetentionDays is how far into the past a restore can reach. The
+     * contract of the server publishes the same value.
+     *
+     * The maximum is 36500 days, which is a hundred years. The operator counts
+     * the reachable window in nanoseconds, and that count overflows at about
+     * 292 years. The maximum stays well below that limit.
      */
-    podMonitor?: {
-      /**
-       * Annotations are extra annotations applied to the PodMonitor.
-       */
-      annotations?: {
-        [k: string]: string;
-      };
-      /**
-       * Enabled creates the PodMonitor when true. Defaults to false.
-       */
-      enabled?: boolean;
-      /**
-       * Interval is how often Prometheus scrapes the pods, as a Prometheus
-       * duration such as 30s. Empty leaves the interval to the Prometheus
-       * configuration.
-       */
-      interval?: string;
-      /**
-       * Labels are extra labels applied to the PodMonitor.
-       */
-      labels?: {
-        [k: string]: string;
-      };
-    };
+    retentionDays: number;
   };
-  /**
-   * PlatformConfigRef names a cluster-scoped CamundaPlatformConfig. The
-   * server reads only its image settings. spec.images.postgres sets where
-   * the server pulls the PostgreSQL image from, for example in an air-gapped
-   * cluster. When empty, the server uses the default image repository.
-   */
-  platformConfigRef?: string;
-  /**
-   * PodAnnotations are extra annotations applied to the instance pods.
-   */
-  podAnnotations?: {
-    [k: string]: string;
-  };
-  /**
-   * PodLabels are extra labels applied to the instance pods.
-   */
-  podLabels?: {
-    [k: string]: string;
-  };
-  /**
-   * PresetRef names a cluster-scoped DatabaseServerPreset to use as the
-   * configuration baseline. A field set on the server replaces the value of
-   * the preset for that field completely.
-   */
-  presetRef?: string;
   /**
    * ReleaseRef names a cluster-scoped CamundaRelease that provides the
-   * PostgreSQL major version. It merges over the preset and under this spec.
-   * Forbidden in a preset.
+   * PostgreSQL major version. A version on the server wins over the
+   * release.
    */
   releaseRef?: string;
   /**
-   * Resources are the CPU and memory of each instance.
+   * Size is the size of each database instance. A class reads one form of
+   * it. A class that runs the database in pods reads size.resources. A class
+   * that orders a managed database reads size.instanceClass. A server that
+   * lacks the form of its class is not Ready, with the reason
+   * SizeFormMissing. An amount must not be negative, and a limit must not be
+   * less than its request.
    */
-  resources?: {
+  size?: {
     /**
-     * Claims lists the names of resources, defined in spec.resourceClaims,
-     * that are used by this container.
-     *
-     * This field depends on the
-     * DynamicResourceAllocation feature gate.
-     *
-     * This field is immutable. It can only be set for containers.
-     *
-     * Items: ResourceClaim references one entry in PodSpec.ResourceClaims.
+     * InstanceClass is the instance type of a managed database, as the cloud
+     * provider names it, for example db.t4g.medium.
      */
-    claims?: {
+    instanceClass?: string;
+    /**
+     * Resources are the CPU and memory of each database instance.
+     */
+    resources?: {
       /**
-       * Name must match the name of one entry in pod.spec.resourceClaims of
-       * the Pod where this field is used. It makes that resource available
-       * inside a container.
+       * Limits are the most CPU and memory that each instance can use.
        */
-      name: string;
-      /**
-       * Request is the name chosen for a request in the referenced claim.
-       * If empty, everything from the claim is made available, otherwise
-       * only the result of this request.
-       */
-      request?: string;
-    }[];
-    /**
-     * Limits describes the maximum amount of compute resources allowed.
-     * More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-     */
-    limits?: {
-      [k: string]: number | string;
-    };
-    /**
-     * Requests describes the minimum amount of compute resources required.
-     * If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
-     * otherwise to an implementation-defined value. Requests cannot exceed Limits.
-     * More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-     */
-    requests?: {
-      [k: string]: number | string;
-    };
-  };
-  /**
-   * Scheduling holds the scheduling constraints of the instance pods. When
-   * set, it replaces the scheduling block of the preset, with no merge.
-   */
-  scheduling?: {
-    /**
-     * NodeAffinity rules for the pods.
-     */
-    nodeAffinity?: {
-      /**
-       * The scheduler will prefer to schedule pods to nodes that satisfy
-       * the affinity expressions specified by this field, but it may choose
-       * a node that violates one or more of the expressions. The node that is
-       * most preferred is the one with the greatest sum of weights, i.e.
-       * for each node that meets all of the scheduling requirements (resource
-       * request, requiredDuringScheduling affinity expressions, etc.),
-       * compute a sum by iterating through the elements of this field and adding
-       * "weight" to the sum if the node matches the corresponding matchExpressions; the
-       * node(s) with the highest sum are the most preferred.
-       *
-       * Items: An empty preferred scheduling term matches all objects with implicit weight 0
-       * (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).
-       */
-      preferredDuringSchedulingIgnoredDuringExecution?: {
+      limits?: {
         /**
-         * A node selector term, associated with the corresponding weight.
+         * CPU is an amount of CPU, for example 500m or 2.
          */
-        preference: {
-          /**
-           * A list of node selector requirements by node's labels.
-           *
-           * Items: A node selector requirement is a selector that contains values, a key, and an operator
-           * that relates the key and values.
-           */
-          matchExpressions?: {
-            /**
-             * The label key that the selector applies to.
-             */
-            key: string;
-            /**
-             * Represents a key's relationship to a set of values.
-             * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-             */
-            operator: string;
-            /**
-             * An array of string values. If the operator is In or NotIn,
-             * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-             * the values array must be empty. If the operator is Gt or Lt, the values
-             * array must have a single element, which will be interpreted as an integer.
-             * This array is replaced during a strategic merge patch.
-             */
-            values?: string[];
-          }[];
-          /**
-           * A list of node selector requirements by node's fields.
-           *
-           * Items: A node selector requirement is a selector that contains values, a key, and an operator
-           * that relates the key and values.
-           */
-          matchFields?: {
-            /**
-             * The label key that the selector applies to.
-             */
-            key: string;
-            /**
-             * Represents a key's relationship to a set of values.
-             * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-             */
-            operator: string;
-            /**
-             * An array of string values. If the operator is In or NotIn,
-             * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-             * the values array must be empty. If the operator is Gt or Lt, the values
-             * array must have a single element, which will be interpreted as an integer.
-             * This array is replaced during a strategic merge patch.
-             */
-            values?: string[];
-          }[];
-        };
+        cpu?: number | string;
         /**
-         * Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100.
+         * Memory is an amount of memory, for example 2Gi.
          */
-        weight: number;
-      }[];
+        memory?: number | string;
+      };
       /**
-       * If the affinity requirements specified by this field are not met at
-       * scheduling time, the pod will not be scheduled onto the node.
-       * If the affinity requirements specified by this field cease to be met
-       * at some point during pod execution (e.g. due to an update), the system
-       * may or may not try to eventually evict the pod from its node.
+       * Requests are the CPU and memory that the scheduler keeps free for each
+       * instance.
        */
-      requiredDuringSchedulingIgnoredDuringExecution?: {
+      requests?: {
         /**
-         * Required. A list of node selector terms. The terms are ORed.
-         *
-         * Items: A null or empty node selector term matches no objects. The requirements of
-         * them are ANDed.
-         * The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.
+         * CPU is an amount of CPU, for example 500m or 2.
          */
-        nodeSelectorTerms: {
-          /**
-           * A list of node selector requirements by node's labels.
-           *
-           * Items: A node selector requirement is a selector that contains values, a key, and an operator
-           * that relates the key and values.
-           */
-          matchExpressions?: {
-            /**
-             * The label key that the selector applies to.
-             */
-            key: string;
-            /**
-             * Represents a key's relationship to a set of values.
-             * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-             */
-            operator: string;
-            /**
-             * An array of string values. If the operator is In or NotIn,
-             * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-             * the values array must be empty. If the operator is Gt or Lt, the values
-             * array must have a single element, which will be interpreted as an integer.
-             * This array is replaced during a strategic merge patch.
-             */
-            values?: string[];
-          }[];
-          /**
-           * A list of node selector requirements by node's fields.
-           *
-           * Items: A node selector requirement is a selector that contains values, a key, and an operator
-           * that relates the key and values.
-           */
-          matchFields?: {
-            /**
-             * The label key that the selector applies to.
-             */
-            key: string;
-            /**
-             * Represents a key's relationship to a set of values.
-             * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
-             */
-            operator: string;
-            /**
-             * An array of string values. If the operator is In or NotIn,
-             * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-             * the values array must be empty. If the operator is Gt or Lt, the values
-             * array must have a single element, which will be interpreted as an integer.
-             * This array is replaced during a strategic merge patch.
-             */
-            values?: string[];
-          }[];
-        }[];
+        cpu?: number | string;
+        /**
+         * Memory is an amount of memory, for example 2Gi.
+         */
+        memory?: number | string;
       };
     };
+  };
+  /**
+   * Storage is the storage of each database instance. A managed database
+   * can run without it. Storage cannot be removed once set.
+   */
+  storage?: {
     /**
-     * PodAffinity rules for the pods.
+     * ClassName is the StorageClass of the data volumes. When unset, the class
+     * of the server chooses the StorageClass. ClassName cannot change once
+     * set.
      */
-    podAffinity?: {
+    className?: string;
+    /**
+     * Encryption is the key that encrypts the data at rest, for a class that
+     * can use a key of its own. Encryption cannot change once set.
+     */
+    encryption?: {
       /**
-       * The scheduler will prefer to schedule pods to nodes that satisfy
-       * the affinity expressions specified by this field, but it may choose
-       * a node that violates one or more of the expressions. The node that is
-       * most preferred is the one with the greatest sum of weights, i.e.
-       * for each node that meets all of the scheduling requirements (resource
-       * request, requiredDuringScheduling affinity expressions, etc.),
-       * compute a sum by iterating through the elements of this field and adding
-       * "weight" to the sum if the node has pods which matches the corresponding podAffinityTerm; the
-       * node(s) with the highest sum are the most preferred.
-       *
-       * Items: The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)
+       * KeyRef names the key, as the class of the server reads it, for example
+       * the ARN of a key in AWS KMS.
        */
-      preferredDuringSchedulingIgnoredDuringExecution?: {
-        /**
-         * Required. A pod affinity term, associated with the corresponding weight.
-         */
-        podAffinityTerm: {
-          /**
-           * A label query over a set of resources, in this case pods.
-           * If it's null, this PodAffinityTerm matches with no Pods.
-           */
-          labelSelector?: {
-            /**
-             * matchExpressions is a list of label selector requirements. The requirements are ANDed.
-             *
-             * Items: A label selector requirement is a selector that contains values, a key, and an operator that
-             * relates the key and values.
-             */
-            matchExpressions?: {
-              /**
-               * key is the label key that the selector applies to.
-               */
-              key: string;
-              /**
-               * operator represents a key's relationship to a set of values.
-               * Valid operators are In, NotIn, Exists and DoesNotExist.
-               */
-              operator: string;
-              /**
-               * values is an array of string values. If the operator is In or NotIn,
-               * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-               * the values array must be empty. This array is replaced during a strategic
-               * merge patch.
-               */
-              values?: string[];
-            }[];
-            /**
-             * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-             * map is equivalent to an element of matchExpressions, whose key field is "key", the
-             * operator is "In", and the values array contains only "value". The requirements are ANDed.
-             */
-            matchLabels?: {
-              [k: string]: string;
-            };
-          };
-          /**
-           * MatchLabelKeys is a set of pod label keys to select which pods will
-           * be taken into consideration. The keys are used to lookup values from the
-           * incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
-           * to select the group of existing pods which pods will be taken into consideration
-           * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-           * pod labels will be ignored. The default value is empty.
-           * The same key is forbidden to exist in both matchLabelKeys and labelSelector.
-           * Also, matchLabelKeys cannot be set when labelSelector isn't set.
-           */
-          matchLabelKeys?: string[];
-          /**
-           * MismatchLabelKeys is a set of pod label keys to select which pods will
-           * be taken into consideration. The keys are used to lookup values from the
-           * incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
-           * to select the group of existing pods which pods will be taken into consideration
-           * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-           * pod labels will be ignored. The default value is empty.
-           * The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
-           * Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
-           */
-          mismatchLabelKeys?: string[];
-          /**
-           * A label query over the set of namespaces that the term applies to.
-           * The term is applied to the union of the namespaces selected by this field
-           * and the ones listed in the namespaces field.
-           * null selector and null or empty namespaces list means "this pod's namespace".
-           * An empty selector ({}) matches all namespaces.
-           */
-          namespaceSelector?: {
-            /**
-             * matchExpressions is a list of label selector requirements. The requirements are ANDed.
-             *
-             * Items: A label selector requirement is a selector that contains values, a key, and an operator that
-             * relates the key and values.
-             */
-            matchExpressions?: {
-              /**
-               * key is the label key that the selector applies to.
-               */
-              key: string;
-              /**
-               * operator represents a key's relationship to a set of values.
-               * Valid operators are In, NotIn, Exists and DoesNotExist.
-               */
-              operator: string;
-              /**
-               * values is an array of string values. If the operator is In or NotIn,
-               * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-               * the values array must be empty. This array is replaced during a strategic
-               * merge patch.
-               */
-              values?: string[];
-            }[];
-            /**
-             * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-             * map is equivalent to an element of matchExpressions, whose key field is "key", the
-             * operator is "In", and the values array contains only "value". The requirements are ANDed.
-             */
-            matchLabels?: {
-              [k: string]: string;
-            };
-          };
-          /**
-           * namespaces specifies a static list of namespace names that the term applies to.
-           * The term is applied to the union of the namespaces listed in this field
-           * and the ones selected by namespaceSelector.
-           * null or empty namespaces list and null namespaceSelector means "this pod's namespace".
-           */
-          namespaces?: string[];
-          /**
-           * This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
-           * the labelSelector in the specified namespaces, where co-located is defined as running on a node
-           * whose value of the label with key topologyKey matches that of any node on which any of the
-           * selected pods is running.
-           * Empty topologyKey is not allowed.
-           */
-          topologyKey: string;
-        };
-        /**
-         * weight associated with matching the corresponding podAffinityTerm,
-         * in the range 1-100.
-         */
-        weight: number;
-      }[];
-      /**
-       * If the affinity requirements specified by this field are not met at
-       * scheduling time, the pod will not be scheduled onto the node.
-       * If the affinity requirements specified by this field cease to be met
-       * at some point during pod execution (e.g. due to a pod label update), the
-       * system may or may not try to eventually evict the pod from its node.
-       * When there are multiple elements, the lists of nodes corresponding to each
-       * podAffinityTerm are intersected, i.e. all terms must be satisfied.
-       *
-       * Items: Defines a set of pods (namely those matching the labelSelector
-       * relative to the given namespace(s)) that this pod should be
-       * co-located (affinity) or not co-located (anti-affinity) with,
-       * where co-located is defined as running on a node whose value of
-       * the label with key <topologyKey> matches that of any node on which
-       * a pod of the set of pods is running
-       */
-      requiredDuringSchedulingIgnoredDuringExecution?: {
-        /**
-         * A label query over a set of resources, in this case pods.
-         * If it's null, this PodAffinityTerm matches with no Pods.
-         */
-        labelSelector?: {
-          /**
-           * matchExpressions is a list of label selector requirements. The requirements are ANDed.
-           *
-           * Items: A label selector requirement is a selector that contains values, a key, and an operator that
-           * relates the key and values.
-           */
-          matchExpressions?: {
-            /**
-             * key is the label key that the selector applies to.
-             */
-            key: string;
-            /**
-             * operator represents a key's relationship to a set of values.
-             * Valid operators are In, NotIn, Exists and DoesNotExist.
-             */
-            operator: string;
-            /**
-             * values is an array of string values. If the operator is In or NotIn,
-             * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-             * the values array must be empty. This array is replaced during a strategic
-             * merge patch.
-             */
-            values?: string[];
-          }[];
-          /**
-           * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-           * map is equivalent to an element of matchExpressions, whose key field is "key", the
-           * operator is "In", and the values array contains only "value". The requirements are ANDed.
-           */
-          matchLabels?: {
-            [k: string]: string;
-          };
-        };
-        /**
-         * MatchLabelKeys is a set of pod label keys to select which pods will
-         * be taken into consideration. The keys are used to lookup values from the
-         * incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
-         * to select the group of existing pods which pods will be taken into consideration
-         * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-         * pod labels will be ignored. The default value is empty.
-         * The same key is forbidden to exist in both matchLabelKeys and labelSelector.
-         * Also, matchLabelKeys cannot be set when labelSelector isn't set.
-         */
-        matchLabelKeys?: string[];
-        /**
-         * MismatchLabelKeys is a set of pod label keys to select which pods will
-         * be taken into consideration. The keys are used to lookup values from the
-         * incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
-         * to select the group of existing pods which pods will be taken into consideration
-         * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
-         * pod labels will be ignored. The default value is empty.
-         * The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
-         * Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
-         */
-        mismatchLabelKeys?: string[];
-        /**
-         * A label query over the set of namespaces that the term applies to.
-         * The term is applied to the union of the namespaces selected by this field
-         * and the ones listed in the namespaces field.
-         * null selector and null or empty namespaces list means "this pod's namespace".
-         * An empty selector ({}) matches all namespaces.
-         */
-        namespaceSelector?: {
-          /**
-           * matchExpressions is a list of label selector requirements. The requirements are ANDed.
-           *
-           * Items: A label selector requirement is a selector that contains values, a key, and an operator that
-           * relates the key and values.
-           */
-          matchExpressions?: {
-            /**
-             * key is the label key that the selector applies to.
-             */
-            key: string;
-            /**
-             * operator represents a key's relationship to a set of values.
-             * Valid operators are In, NotIn, Exists and DoesNotExist.
-             */
-            operator: string;
-            /**
-             * values is an array of string values. If the operator is In or NotIn,
-             * the values array must be non-empty. If the operator is Exists or DoesNotExist,
-             * the values array must be empty. This array is replaced during a strategic
-             * merge patch.
-             */
-            values?: string[];
-          }[];
-          /**
-           * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
-           * map is equivalent to an element of matchExpressions, whose key field is "key", the
-           * operator is "In", and the values array contains only "value". The requirements are ANDed.
-           */
-          matchLabels?: {
-            [k: string]: string;
-          };
-        };
-        /**
-         * namespaces specifies a static list of namespace names that the term applies to.
-         * The term is applied to the union of the namespaces listed in this field
-         * and the ones selected by namespaceSelector.
-         * null or empty namespaces list and null namespaceSelector means "this pod's namespace".
-         */
-        namespaces?: string[];
-        /**
-         * This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
-         * the labelSelector in the specified namespaces, where co-located is defined as running on a node
-         * whose value of the label with key topologyKey matches that of any node on which any of the
-         * selected pods is running.
-         * Empty topologyKey is not allowed.
-         */
-        topologyKey: string;
-      }[];
+      keyRef: string;
     };
     /**
-     * Tolerations for the pods.
+     * Size is the size of the data volume of each instance. A class that runs
+     * the database in pods needs it. A server of the class cloudnative-pg
+     * without it is not Ready, with the reason StorageSizeMissing.
      *
-     * Items: The pod this Toleration is attached to tolerates any taint that matches
-     * the triple <key,value,effect> using the matching operator <operator>.
+     * Size can be added later. Once set, it cannot decrease and cannot be
+     * removed, because a data volume of PostgreSQL cannot become smaller in
+     * place.
      */
-    tolerations?: {
-      /**
-       * Effect indicates the taint effect to match. Empty means match all taint effects.
-       * When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
-       */
-      effect?: string;
-      /**
-       * Key is the taint key that the toleration applies to. Empty means match all taint keys.
-       * If the key is empty, operator must be Exists; this combination means to match all values and all keys.
-       */
-      key?: string;
-      /**
-       * Operator represents a key's relationship to the value.
-       * Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
-       * Exists is equivalent to wildcard for value, so that a pod can
-       * tolerate all taints of a particular category.
-       * Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
-       */
-      operator?: string;
-      /**
-       * TolerationSeconds represents the period of time the toleration (which must be
-       * of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
-       * it is not set, which means tolerate the taint forever (do not evict). Zero and
-       * negative values will be treated as 0 (evict immediately) by the system.
-       */
-      tolerationSeconds?: number;
-      /**
-       * Value is the taint value the toleration matches to.
-       * If the operator is Exists, the value should be empty, otherwise just a regular string.
-       */
-      value?: string;
-    }[];
+    size?: number | string;
   };
   /**
-   * ServiceAccount configures the ServiceAccount of the instance pods.
-   */
-  serviceAccount?: {
-    /**
-     * Annotations to set on the ServiceAccount. Usually these are
-     * workload-identity annotations (IRSA, GCP Workload Identity, and more)
-     * that give the instance pods access to cloud resources.
-     */
-    annotations?: {
-      [k: string]: string;
-    };
-  };
-  /**
-   * StorageClassName is the StorageClass of the data volumes. Defaults to
-   * the default StorageClass of the Kubernetes cluster.
-   */
-  storageClassName?: string;
-  /**
-   * StorageSize is the size of the data volume of each instance. Required
-   * unless the resolved preset provides it. It cannot shrink, because a
-   * PostgreSQL data volume cannot become smaller in place. The API server
-   * refuses a change of this field in a DatabaseServer to a smaller value.
-   * A smaller value is accepted when the field was not set before, or when
-   * a preset lowers the size. A server whose volumes are already larger
-   * then keeps that size and records a StorageShrinkIgnored event.
-   */
-  storageSize?: number | string;
-  /**
-   * Suspend stops the PostgreSQL instances and keeps their data volumes.
-   * Defaults to false. The operator hibernates the CloudNativePG cluster:
-   * it removes the instance pods and keeps the volumes. When you set the
-   * field back to false, the instances start again on the same volumes.
+   * Suspend stops the database instances and keeps their data. Defaults to
+   * false. When you set the field back to false, the instances start again
+   * on the same data.
    */
   suspend?: boolean;
   /**
    * Version is the PostgreSQL major version to run, as a number such as
-   * "17". It selects the image tag. Camunda 8.9 supports PostgreSQL 14 and
-   * later. The operator refuses a version below 14, also when it comes
-   * from the release. Required unless the resolved release provides it.
-   * Forbidden in a preset.
+   * "17". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses
+   * a version below 14, also when it comes from the release. Required
+   * unless the release provides it.
    *
-   * The major version of a running server cannot change. The operator
+   * The major version of a running server cannot change. The server
    * refuses another major version, higher or lower, with Ready reason
    * VersionChangeRefused. The server then keeps the major version it has.
    * The same applies to a new major version from a release. To run another
    * major version, create a new server and move the data to it.
    */
   version?: string;
-  /**
-   * WALStorageSize puts the write-ahead log on a separate volume of this
-   * size. When unset, the log stays on the data volume. It cannot shrink,
-   * as storageSize cannot. The server ignores a smaller value from a preset
-   * in the same way.
-   *
-   * You can add it to a running server, but you cannot remove it again.
-   * CloudNativePG refuses a cluster that removes the volume. If the field
-   * is cleared, on the server or in a preset, the volume keeps its size and
-   * the server records a WALStorageKept event.
-   */
-  walStorageSize?: number | string;
 }
 /**
  * status defines the observed state of DatabaseServer
  */
 export interface DatabaseServerStatus {
   /**
-   * Archive is the observed state of the continuous archive of the server.
-   * It is unset until the server writes an archive. A removal of
-   * spec.archive does not clear it. The bucket still holds what the server
-   * wrote, and a server that archives again can recover from it.
-   */
-  archive?: {
-    /**
-     * Boundary is the last move of the archive that no record holds yet. The
-     * move happens when spec.archive is enabled again on another location,
-     * or when the location moves again before a base backup opens a record.
-     * It prevents a base backup of the old location from opening the
-     * interval of the new location. It is cleared when that interval opens.
-     */
-    boundary?: {
-      /**
-       * At is when the server moved.
-       */
-      at: string;
-      /**
-       * Location is the new location, in the form of ArchiveRecord.Location.
-       * The boundary ends when the archive of that location opens a record. It
-       * moves when the location moves again.
-       */
-      location: string;
-      /**
-       * ObjectStorageRef is the ObjectStorageConfig of that location. It is
-       * information for the reader only.
-       */
-      objectStorageRef?: string;
-    };
-    /**
-     * History lists every archive that the server wrote, oldest first. A
-     * recovery uses the record whose interval holds the requested point. The
-     * operator never removes a record. Thus a restore can reach back across
-     * an earlier recovery for as long as the bucket keeps the objects. When
-     * you remove spec.archive, the open record closes and the list stays.
-     * When you add an archive again, a new record opens. A move of
-     * spec.archive to another bucket does the same. No restore can reach a
-     * point in a time without an archive.
-     *
-     * Items: ArchiveRecord is one continuous archive that a server wrote. A recovery
-     * replays it from a base backup up to the requested point. A restore can
-     * reach only a point inside the interval of a record.
-     */
-    history?: {
-      /**
-       * From is the earliest point that a recovery from this archive can reach:
-       * the time when its first base backup completed.
-       */
-      from: string;
-      /**
-       * Location is where in object storage the server wrote this archive: the
-       * provider, the bucket, and the path, as one URL. Two intervals hold the
-       * same archive only when their locations are equal. The name of an
-       * ObjectStorageConfig is not sufficient, because you can edit the object
-       * or create it again with the same name. A record without a location gets
-       * the current location of the server.
-       */
-      location?: string;
-      /**
-       * ObjectStorageRef is the ObjectStorageConfig, in the namespace of this
-       * server, that holds this archive. When the server moves to another
-       * bucket, it closes this record and opens a new one. Thus every interval
-       * names the bucket that a restore of that interval reads.
-       */
-      objectStorageRef?: string;
-      /**
-       * ServerName is the archive directory in the bucket, equal to the name of
-       * the CloudNativePG cluster that wrote it.
-       */
-      serverName: string;
-      /**
-       * To is the latest point that a recovery from this archive can reach. It
-       * is unset while the server still writes to this archive.
-       */
-      to?: string;
-      /**
-       * UnverifiedFrom is the point after which this archive can miss parts of
-       * the write-ahead log. It is set while CloudNativePG reports that the
-       * uploads of the server fail. A restore cannot reach a point after it.
-       * When the uploads work again, the plugin uploads the segments that it
-       * held back. The field is then cleared, and a restore can reach the whole
-       * interval again. Only the record that the server writes to now has it.
-       */
-      unverifiedFrom?: string;
-    }[];
-    /**
-     * ReachableFrom is the oldest point that the objects in the bucket still
-     * cover, rounded down to the minute. The bucket can miss up to one minute
-     * after it. The retention period removes old objects from the bucket. A
-     * longer retention period does not bring back what a shorter one already
-     * removed. The window grows to the new retention period only as the
-     * archive writes past this point. The server refuses a rollback to a
-     * point before it. When it is unset, only the retention period limits
-     * the window.
-     */
-    reachableFrom?: string;
-  };
-  /**
-   * Cluster is the CloudNativePG cluster that the published contract points
-   * at. It is the name of the server until a recovery replaces it.
-   */
-  cluster?: string;
-  /**
    * Conditions represent the current state. Ready holds the reason of a
-   * failed pre-check (InvalidReference, MissingSecret, CNPGNotInstalled,
-   * BarmanPluginNotInstalled). Otherwise it follows the cluster, the
-   * contract, and, when the server has an archive, the archive. The
-   * per-component conditions (ClusterReady, ArchiveReady, ContractReady,
-   * MonitoringReady) also appear here. MonitoringReady never affects Ready,
-   * so a broken PodMonitor does not make the server not ready. ArchiveReady
-   * without spec.archive does not affect Ready either.
+   * failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
+   * BackupStorageMissing, InvalidReference, and more), or the state of the
+   * server. A class controller can report more condition types. The class
+   * cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
+   * MonitoringReady.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
@@ -891,84 +253,55 @@ export interface DatabaseServerStatus {
     type: string;
   }[];
   /**
-   * ObservedGeneration is the last generation that the operator processed.
+   * IgnoredFields lists each field of the spec that is set and that the
+   * class of the server does not use. Each entry is a path from spec, for
+   * example size.instanceClass.
+   */
+  ignoredFields?: string[];
+  /**
+   * ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of
+   * the server, whose buckets hold backups of the server. A bucket stays
+   * listed after spec.backupStorage moves away from it, because it still
+   * holds the backups that the server wrote there.
+   */
+  objectStorageRefs?: string[];
+  /**
+   * ObservedGeneration is the last generation that the controller of the
+   * class processed.
    */
   observedGeneration?: number;
+  /**
+   * Provider is the state that the controller of the class keeps for the
+   * server. Only that controller writes and reads it. Its keys are not part
+   * of the API, and no other reader can depend on them.
+   */
+  provider?: {
+    [k: string]: unknown;
+  };
+  /**
+   * ReachableFrom is the start of the latest span in which a point-in-time
+   * restore of the server can reach points without a break. reachableUntil
+   * is the end of this span. A restore can reach some older points too, but
+   * a gap lies between those and this span. A restore also cannot reach a
+   * point older than spec.pitr.retentionDays. It is unset while no backup
+   * can serve a restore.
+   */
+  reachableFrom?: string;
+  /**
+   * ReachableUntil is the end of the span that starts at reachableFrom. A
+   * point-in-time restore of the server can reach only points before it.
+   * It is unset when a restore can reach every point up to now. It is set,
+   * for example, while the uploads of the backups fail, or after the backups
+   * move back to an earlier location. It is also unset while reachableFrom
+   * is unset.
+   */
+  reachableUntil?: string;
   /**
    * Recovery is the recovery request that the server works on now, or the
    * last one it answered. The answer itself is published on the contract,
    * in spec.pitr.lastRecovery.
    */
   recovery?: {
-    /**
-     * Archive is the archive that the recovery reads. The server records it
-     * before the recovery builds anything. A spec change to another bucket
-     * does not move a recovery that is already running.
-     */
-    archive?: {
-      /**
-       * BaseBackupSchedule is spec.archive.baseBackupSchedule as it stood when
-       * the rollback started.
-       */
-      baseBackupSchedule?: string;
-      /**
-       * Identity is the workload identity of that bucket when the rollback
-       * started. The pods keep this identity while they read the bucket. It is
-       * unset for a bucket with static credentials, and for a bucket that
-       * names no identity.
-       */
-      identity?: {
-        /**
-         * Annotations are the annotations of the ServiceAccount of the pods.
-         */
-        annotations?: {
-          [k: string]: string;
-        };
-        /**
-         * PodLabels are the labels that the pods need. Only Azure needs one.
-         */
-        podLabels?: {
-          [k: string]: string;
-        };
-      };
-      /**
-       * Location is where in object storage the archive is, in the form of
-       * ArchiveRecord.Location. A running recovery reads the location that it
-       * recorded, so an edit of the ObjectStorageConfig does not move it.
-       */
-      location?: string;
-      /**
-       * ObjectStorageRef is the ObjectStorageConfig, in the namespace of this
-       * server, that the archive lives in.
-       */
-      objectStorageRef: string;
-      /**
-       * RetentionPeriodDays is spec.archive.retentionPeriodDays as it stood
-       * when the rollback started.
-       */
-      retentionPeriodDays?: number;
-      /**
-       * ServerName is the archive directory, equal to the name of the
-       * CloudNativePG cluster that wrote it.
-       */
-      serverName: string;
-    };
-    /**
-     * ClosedSegment is the write-ahead log file that the server closed after
-     * it took the request. This file and the files before it hold the
-     * requested point. The server starts the recovery when the archive holds
-     * this file, or after five minutes. The server closes no file for a
-     * recovery from an earlier archive. It closes none while ArchiveReady
-     * reports ArchiveFailing, while the primary instance does not answer, or
-     * while another owner controls the cluster it runs from.
-     */
-    closedSegment?: string;
-    /**
-     * Cluster is the CloudNativePG cluster that the recovery builds. It is
-     * empty for a request that the server refused, also when the server had
-     * built a cluster before.
-     */
-    cluster?: string;
     /**
      * CompletedAt is when the server answered the request. It is unset while
      * the recovery runs.
@@ -984,12 +317,6 @@ export interface DatabaseServerStatus {
      * Message is the message that the server published with Result.
      */
     message?: string;
-    /**
-     * PreviousCluster is the cluster that the contract pointed at before the
-     * recovery moved it. If a recovery fails after the move, the contract
-     * points at this cluster again, because it still holds the data.
-     */
-    previousCluster?: string;
     /**
      * RequestID is the requestID of the request, as the contract carries it.
      */
@@ -1016,42 +343,11 @@ export interface DatabaseServerStatus {
     targetTime: string;
   };
   /**
-   * SystemIdentifier is the identity of the PostgreSQL instance behind the
-   * contract, as CloudNativePG reports it. A recovery restores the
-   * pg_control of its base backup, so the recovered instance keeps the
-   * identity and this value does not change. A recovery replaces the
-   * endpoint of the contract.
-   */
-  systemIdentifier?: string;
-  /**
    * Version is the PostgreSQL major version that the server runs, as a
-   * number such as "17". It comes from the merged spec, so it is correct
-   * when the release or the server gives the version. While
-   * the operator refuses a version change, it shows the major version of the
-   * data directory. It is empty until the operator resolves the references
-   * of the server for the first time.
+   * number such as "17". It comes from the server or from its release.
+   * While the server refuses a version change, it shows the major version
+   * of the data directory. It is empty until the controller of the class
+   * resolves the references of the server for the first time.
    */
   version?: string;
-  /**
-   * Volumes lists the bound PersistentVolumeClaims of the current cluster
-   * and the capacity that each one reports, sorted by name. A server with a
-   * write-ahead log volume also shows that claim. A server that does not own
-   * the cluster of its derived name shows no claims, because they belong
-   * to the other cluster.
-   *
-   * Items: VolumeStatus is the observed size of one data PersistentVolumeClaim of a
-   * cluster. A status lists one entry for each bound claim, sorted by name.
-   * Thus it also shows a resize of one claim outside the spec, for example by
-   * an auto-resize controller.
-   */
-  volumes?: {
-    /**
-     * Capacity is the storage capacity that the bound claim reports.
-     */
-    capacity: number | string;
-    /**
-     * Name is the name of the PersistentVolumeClaim.
-     */
-    name: string;
-  }[];
 }
