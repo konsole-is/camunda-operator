@@ -49,6 +49,7 @@ export type RestoreRow = {
   label: "Restore" | "Point-in-time restore";
   source: string;
   started: string;
+  duration: string;
   phase: string;
   tone: StatusTone;
   running: boolean;
@@ -139,15 +140,18 @@ export function newestBackupRowOf(
 /**
  * restoreRowsOf returns the rows of the restores of cluster: every running
  * restore, then the RECENT_RESTORES newest finished ones. Each group is
- * newest first.
+ * newest first. A running restore counts its duration to now.
  */
 export function restoreRowsOf(
   cluster: ClusterLike,
   restores: readonly RestoreObject[],
+  now: string,
 ): RestoreRow[] {
   const rows = newestFirst(clusterRestores(cluster, restores)).map(
     (r): RestoreRow => {
+      const created = r.metadata?.creationTimestamp;
       const phase = r.status?.phase ?? "Pending";
+      const running = !FINAL.includes(phase);
       const pitr = r.kind === "PointInTimeRestore";
       return {
         kind: r.kind,
@@ -156,10 +160,11 @@ export function restoreRowsOf(
         source: pitr
           ? `To ${dateTime(r.spec.timestamp)}`
           : `Backup ${r.spec.backupRef.name}`,
-        started: dateTime(r.metadata?.creationTimestamp),
+        started: dateTime(created),
+        duration: duration(created, running ? now : r.status?.completionTime),
         phase,
         tone: phaseTone(phase),
-        running: !FINAL.includes(phase),
+        running,
         failureMessage: r.status?.failureMessage || undefined,
       };
     },

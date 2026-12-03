@@ -238,7 +238,7 @@ export const ElasticsearchWithBackupsAndARunningRestore: Story = {
       }),
     ),
     backups: backupRowsOf(cluster(), esBackups, now),
-    restores: restoreRowsOf(cluster(), esRestores),
+    restores: restoreRowsOf(cluster(), esRestores, now),
   },
 };
 
@@ -247,7 +247,7 @@ export const PostgreSQLWithPointInTimeRestore: Story = {
   args: {
     storage: backupStorageOf(pgInput),
     backups: backupRowsOf(cluster(), pgBackups, now),
-    restores: restoreRowsOf(cluster(), pgRestores),
+    restores: restoreRowsOf(cluster(), pgRestores, now),
   },
 };
 
