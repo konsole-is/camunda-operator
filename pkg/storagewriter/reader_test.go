@@ -101,5 +101,8 @@ func TestReleaseAllReadersEndsEveryReaderRegistrationOfTheUIDAndNoOther(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, []string{"DatabaseBackup apps/other"}, readers)
 	var writerLease coordinationv1.Lease
-	require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: claimNamespace, Name: LeaseName(backend, writer.UID)}, &writerLease))
+	require.NoError(
+		t,
+		c.Get(ctx, client.ObjectKey{Namespace: claimNamespace, Name: LeaseName(backend, writer.UID)}, &writerLease),
+	)
 }

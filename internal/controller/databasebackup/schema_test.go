@@ -38,7 +38,8 @@ var _ = Describe("DatabaseBackup schema", func() {
 		}
 	}
 
-	DescribeTable("refuses an update of any spec field with spec is immutable",
+	DescribeTable(
+		"refuses an update of any spec field with spec is immutable",
 		func(mutate func(*v1.DatabaseBackupSpec)) {
 			backup := newBackup(newNamespace())
 			Expect(k8sClient.Create(ctx, backup)).To(Succeed())
@@ -64,7 +65,8 @@ var _ = Describe("DatabaseBackup schema", func() {
 		}),
 	)
 
-	DescribeTable("refuses a reserved name in dumpEnv.extraEnv",
+	DescribeTable(
+		"refuses a reserved name in dumpEnv.extraEnv",
 		func(name string) {
 			backup := newBackup(newNamespace())
 			backup.Spec.DumpEnv = &v1.DumpEnvSpec{ExtraEnv: []corev1.EnvVar{{Name: name, Value: "x"}}}

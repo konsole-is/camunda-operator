@@ -72,7 +72,10 @@ func (r *Reconciler) restoreDatabase(ctx context.Context, restore *v1.DatabaseRe
 			return settle, err
 		}
 		if gone {
-			r.fail(restore, fmt.Sprintf("the pg_restore Job %s disappeared before it completed", restore.Status.JobName))
+			r.fail(
+				restore,
+				fmt.Sprintf("the pg_restore Job %s disappeared before it completed", restore.Status.JobName),
+			)
 
 			return shortly, nil
 		}

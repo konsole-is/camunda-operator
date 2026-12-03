@@ -67,6 +67,12 @@ func Readers(ctx context.Context, reader client.Reader, namespace, key, claim, c
 // ReleaseAllReaders removes every reader registration of the resource with
 // UID uid in namespace, whatever backend each one names. Its writer
 // registrations stay. The reader must read the API server directly.
-func ReleaseAllReaders(ctx context.Context, c client.Client, reader client.Reader, namespace string, uid types.UID) error {
+func ReleaseAllReaders(
+	ctx context.Context,
+	c client.Client,
+	reader client.Reader,
+	namespace string,
+	uid types.UID,
+) error {
 	return releaseAll(ctx, c, reader, namespace, uid, readerRole)
 }

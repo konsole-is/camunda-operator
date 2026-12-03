@@ -44,9 +44,11 @@ var _ = Describe("DatabaseBackup admission", func() {
 
 		expectState(backup, v1.DatabaseBackupPending, v1.ReasonInvalidReference)
 		Consistently(func(g Gomega) {
-			err := k8sClient.Get(ctx, types.NamespacedName{
-				Namespace: w.namespace, Name: components.JobName(backup),
-			}, &batchv1.Job{})
+			err := k8sClient.Get(
+				ctx, types.NamespacedName{
+					Namespace: w.namespace, Name: components.JobName(backup),
+				}, &batchv1.Job{},
+			)
 			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
 		}, 2*time.Second, interval).Should(Succeed())
 	})
@@ -77,9 +79,11 @@ var _ = Describe("DatabaseBackup admission", func() {
 	It("waits with MissingCredentials when the bucket Secret lacks a key", func() {
 		w := createWorld()
 		var secret corev1.Secret
-		Expect(k8sClient.Get(ctx, types.NamespacedName{
-			Namespace: w.namespace, Name: "minio-credentials",
-		}, &secret)).To(Succeed())
+		Expect(k8sClient.Get(
+			ctx, types.NamespacedName{
+				Namespace: w.namespace, Name: "minio-credentials",
+			}, &secret,
+		)).To(Succeed())
 		delete(secret.Data, "secretAccessKey")
 		Expect(k8sClient.Update(ctx, &secret)).To(Succeed())
 

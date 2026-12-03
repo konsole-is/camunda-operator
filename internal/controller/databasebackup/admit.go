@@ -90,7 +90,13 @@ func (r *Reconciler) waiting(
 	backup *v1.DatabaseBackup,
 	failure *conditions.PreCheckFailure,
 ) (hold, error) {
-	if err := storagewriter.ReleaseAllReaders(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, backup.UID); err != nil {
+	if err := storagewriter.ReleaseAllReaders(
+		ctx,
+		r.Client,
+		r.APIReader,
+		r.opts.ClaimNamespace,
+		backup.UID,
+	); err != nil {
 		return settle, err
 	}
 

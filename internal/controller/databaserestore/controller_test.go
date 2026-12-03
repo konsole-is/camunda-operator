@@ -86,7 +86,8 @@ var _ = Describe("DatabaseRestore source", func() {
 		expectState(restore, v1.DatabaseRestoreCompleted, v1.ReasonCompleted)
 	})
 
-	It("fails after the grace when its pod cannot start, deletes its Job, and holds the database until the pod is gone",
+	It(
+		"fails after the grace when its pod cannot start, deletes its Job, and holds the database until the pod is gone",
 		func() {
 			w := createWorld()
 			restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted))
@@ -116,7 +117,8 @@ var _ = Describe("DatabaseRestore source", func() {
 			Eventually(func(g Gomega) {
 				g.Expect(writerLeases(g, restore)).To(BeEmpty())
 			}, timeout, interval).Should(Succeed())
-		})
+		},
+	)
 
 	It("reads a raw object key with source.object", func() {
 		w := createWorld()

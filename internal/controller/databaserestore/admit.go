@@ -116,7 +116,10 @@ func (r *Reconciler) admit(ctx context.Context, restore *v1.DatabaseRestore) (ho
 				return settle, err
 			}
 			restore.Status.Phase = v1.DatabaseRestorePending
-			conditions.Stage(restore, progressing(restore, "the restore holds the database and looks for other writers"))
+			conditions.Stage(
+				restore,
+				progressing(restore, "the restore holds the database and looks for other writers"),
+			)
 
 			// The next look reads the writers again. A writer that registered
 			// at the same time is visible then.
@@ -340,9 +343,11 @@ func writerOf(restore *v1.DatabaseRestore, storage *clusterstorage.Storage) stor
 // registered reports whether the writer Lease of restore on key exists.
 func (r *Reconciler) registered(ctx context.Context, key string, restore *v1.DatabaseRestore) (bool, error) {
 	var lease coordinationv1.Lease
-	err := r.APIReader.Get(ctx, types.NamespacedName{
-		Namespace: r.opts.ClaimNamespace, Name: storagewriter.LeaseName(key, restore.UID),
-	}, &lease)
+	err := r.APIReader.Get(
+		ctx, types.NamespacedName{
+			Namespace: r.opts.ClaimNamespace, Name: storagewriter.LeaseName(key, restore.UID),
+		}, &lease,
+	)
 	switch {
 	case err == nil:
 		return true, nil

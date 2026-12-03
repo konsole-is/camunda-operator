@@ -288,9 +288,11 @@ func jobOf(restore *v1.DatabaseRestore) *batchv1.Job {
 
 // jobExists reports whether the pg_restore Job of restore exists.
 func jobExists(g Gomega, restore *v1.DatabaseRestore) bool {
-	err := k8sClient.Get(ctx, types.NamespacedName{
-		Namespace: restore.Namespace, Name: components.JobName(restore),
-	}, &batchv1.Job{})
+	err := k8sClient.Get(
+		ctx, types.NamespacedName{
+			Namespace: restore.Namespace, Name: components.JobName(restore),
+		}, &batchv1.Job{},
+	)
 	g.Expect(client.IgnoreNotFound(err)).To(Succeed())
 
 	return err == nil

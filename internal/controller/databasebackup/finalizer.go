@@ -82,7 +82,13 @@ func (r *Reconciler) finalize(ctx context.Context, backup *v1.DatabaseBackup) (h
 		}
 	}
 
-	if err := storagewriter.ReleaseAllReaders(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, backup.UID); err != nil {
+	if err := storagewriter.ReleaseAllReaders(
+		ctx,
+		r.Client,
+		r.APIReader,
+		r.opts.ClaimNamespace,
+		backup.UID,
+	); err != nil {
 		return settle, err
 	}
 
@@ -355,5 +361,12 @@ func (r *Reconciler) releaseFinalizer(ctx context.Context, backup *v1.DatabaseBa
 
 // cleanupEvent records why the deletion leaves or holds the dump.
 func (r *Reconciler) cleanupEvent(backup *v1.DatabaseBackup, format string, args ...any) {
-	r.EventRecorder.Eventf(backup, nil, corev1.EventTypeWarning, eventReasonCleanup, eventActionFinalize, format, args...)
+	r.EventRecorder.Eventf(
+		backup,
+		nil,
+		corev1.EventTypeWarning,
+		eventReasonCleanup,
+		eventActionFinalize,
+		format,
+		args...)
 }

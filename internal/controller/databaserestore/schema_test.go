@@ -40,7 +40,8 @@ var _ = Describe("DatabaseRestore schema", func() {
 		}
 	}
 
-	DescribeTable("refuses an update of any spec field with spec is immutable",
+	DescribeTable(
+		"refuses an update of any spec field with spec is immutable",
 		func(mutate func(*v1.DatabaseRestoreSpec)) {
 			restore := newRestore(newNamespace())
 			Expect(k8sClient.Create(ctx, restore)).To(Succeed())
@@ -63,7 +64,8 @@ var _ = Describe("DatabaseRestore schema", func() {
 		}),
 	)
 
-	DescribeTable("refuses a source without exactly one of backupRef and object",
+	DescribeTable(
+		"refuses a source without exactly one of backupRef and object",
 		func(source v1.DatabaseRestoreSource) {
 			restore := newRestore(newNamespace())
 			restore.Spec.Source = source

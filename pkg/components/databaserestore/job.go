@@ -201,8 +201,8 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 				verifyContainer(in, pod),
 				dropContainer(in, pod),
 			},
-			Containers:     []corev1.Container{restoreContainer(in, pod)},
-			Volumes:        []corev1.Volume{scratchVolume(pod)},
+			Containers: []corev1.Container{restoreContainer(in, pod)},
+			Volumes:    []corev1.Volume{scratchVolume(pod)},
 		},
 	}
 
