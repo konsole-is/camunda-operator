@@ -478,6 +478,14 @@ type CamundaClusterSpec struct {
 	// of that name that you created stays.
 	// +optional
 	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
+	// Secrets configures the store that the cluster resolves process secrets
+	// from: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.
+	// Every workload except the connectors reads the store. The AWS and GCP
+	// stores authenticate through the workload identity of serviceAccount.
+	// Needs Camunda 8.10 or later: on an older version, Ready is False with
+	// reason UnsupportedVersion. Forbidden in a preset.
+	// +optional
+	Secrets *SecretsSpec `json:"secrets,omitempty"`
 	// Auth holds the credentials of this cluster and the identities that get
 	// its admin role. Under OIDC, it holds the client credentials and the
 	// administrators. Under basic authentication, it holds the admin
