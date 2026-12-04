@@ -98,7 +98,7 @@ You can also write a contract by hand, or let another tool write it. An Elastics
 
 The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ElasticsearchCluster`, which runs Elasticsearch through ECK, its preset, and `CloudNativePGSettings`, the settings of the servers that run on CloudNativePG. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
 
-The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig`, it also connects to the server. It provisions nothing from a contract.
+The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig` and a `SearchConfig`, it also connects to the server and reads its version. It provisions nothing from a contract.
 
 [How the kinds relate](crds/index.md#how-the-kinds-relate) shows which kind writes and reads each contract.
 

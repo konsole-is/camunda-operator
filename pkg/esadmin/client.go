@@ -17,9 +17,9 @@ limitations under the License.
 // Package esadmin is the Elasticsearch administration client of the operator:
 // the server version, and for the backup and restore flows snapshot
 // repositories, snapshots, snapshot restores, index resolution and deletion,
-// index recovery, secure-settings reload, and node filesystem statistics. It is pure HTTP with no Kubernetes types; the
-// caller resolves the endpoint, the CA, and the credentials from the
-// SearchConfig contract and passes them in.
+// index recovery, secure-settings reload, and node filesystem statistics. It
+// is pure HTTP with no Kubernetes types; the caller resolves the endpoint, the
+// CA, and the credentials from the SearchConfig contract and passes them in.
 //
 // Snapshot deletion always names one exact snapshot. There is no
 // delete-by-prefix on purpose: a backup finalizer must only ever remove its

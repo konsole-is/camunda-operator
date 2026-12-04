@@ -337,7 +337,7 @@ spec:
 
 Without `nodeCount`, Camunda keeps its own default replica count, see [Node count](../crds/searchconfig.md#node-count). The cluster names the contract in `spec.storage.search`, as in step 4 of [Elasticsearch](#elasticsearch).
 
-The operator connects to the endpoint with these credentials and reads the version of the server. The user needs the `monitor` cluster privilege for that. The cluster waits until the `SearchConfig` reports the version, see [Server version](../crds/searchconfig.md#server-version).
+The operator connects to the endpoint with these credentials and reads the version of the server. It connects from its own namespace, so use a name that resolves there, such as `elasticsearch.my-es-ns.svc`, and let network policies allow the connection. The user needs the `monitor` cluster privilege. If the operator cannot connect, the `SearchConfig` reports `ConnectionFailed` and the cluster waits with `ServerVersionUnknown`. See [Server version](../crds/searchconfig.md#server-version).
 
 For PostgreSQL, write a `DatabaseServerConfig` for the server and a `DatabaseConfig` for the database. Both live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The `DatabaseServerConfig` still needs admin credentials, because the operator validates it by a connection to the server.
 

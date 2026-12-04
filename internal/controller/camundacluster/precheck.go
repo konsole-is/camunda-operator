@@ -253,7 +253,7 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 		if !ok {
 			return fmt.Errorf("the search storage %s holds no SearchConfig", storage.Key)
 		}
-		if failure := serverVersionUnknown(contract, contract.Status.ProbedAt != nil); failure != nil {
+		if failure := serverVersionUnknown(contract); failure != nil {
 			return failure
 		}
 		if failure := storageFloor(
@@ -266,7 +266,7 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	}
 
 	server := storage.Read.DatabaseServerConfig
-	if failure := serverVersionUnknown(server, server.Status.ProbedAt != nil); failure != nil {
+	if failure := serverVersionUnknown(server); failure != nil {
 		return failure
 	}
 	if failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion); failure != nil {
@@ -287,12 +287,12 @@ type probedContract interface {
 	client.Object
 	GetKind() string
 	ProbedForCurrentSpec() bool
+	ProbedBefore() bool
 }
 
 // serverVersionUnknown returns the failure for a contract whose status does
-// not describe the server that its spec names, or nil. probedBefore reports
-// whether the status holds the record of an earlier probe.
-func serverVersionUnknown(contract probedContract, probedBefore bool) *conditions.PreCheckFailure {
+// not describe the server that its spec names, or nil.
+func serverVersionUnknown(contract probedContract) *conditions.PreCheckFailure {
 	if contract.ProbedForCurrentSpec() {
 		return nil
 	}
@@ -301,7 +301,7 @@ func serverVersionUnknown(contract probedContract, probedBefore bool) *condition
 		"%s %s has not reported the version of its server yet. Wait until it reports Ready",
 		contract.GetKind(), client.ObjectKeyFromObject(contract),
 	)
-	if probedBefore {
+	if contract.ProbedBefore() {
 		message = fmt.Sprintf(
 			"%s %s has not reached the server that its spec names now, so the version "+
 				"that it reports belongs to the server before that change. Wait until it reports Ready",

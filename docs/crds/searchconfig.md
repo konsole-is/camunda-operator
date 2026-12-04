@@ -26,12 +26,14 @@ metadata:
   namespace: my-cluster-ns
 spec:
   engine: elasticsearch
-  endpoint: "https://my-cluster-es:9200"
+  endpoint: "https://my-cluster-es-es-http.my-cluster-ns.svc:9200"
   credentialsSecretRef:
     name: my-cluster-es-credentials
     usernameKey: username
     passwordKey: password
 ```
+
+The operator connects to the endpoint from its own namespace. Use a name that resolves there, such as `<service>.<namespace>.svc`, and let network policies allow the connection. A short Service name resolves only in the namespace of the Service. If the operator cannot connect, the contract reports `ConnectionFailed` and the cluster waits with `ServerVersionUnknown`. See [Server version](#server-version).
 
 A cluster uses it through `spec.storage.search`:
 
@@ -74,7 +76,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   engine: elasticsearch
-  endpoint: "https://my-cluster-es:9200"
+  endpoint: "https://my-cluster-es-es-http.my-cluster-ns.svc:9200"
   credentialsSecretRef:
     name: my-cluster-es-credentials
   nodeCount: 1
@@ -104,7 +106,7 @@ status:
       message: Reached the server. It runs Elasticsearch 9.4.10
 ```
 
-The user needs the `monitor` cluster privilege to read the version. Camunda needs this privilege too, see [Elasticsearch privileges](https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-privileges/). The user that an `ElasticsearchCluster` creates has it.
+The user needs the `monitor` cluster privilege to read the version. Without it, the contract reports `ConnectionFailed`. The user that an `ElasticsearchCluster` creates has it. Camunda documents a setup [without cluster privileges](https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-without-cluster-privileges/). The user of the contract still needs `monitor` there.
 
 `Ready` is `True` only when the server answered. If the server does not answer, `Ready` is `False` with reason `ConnectionFailed`, and the message names the endpoint and the error.
 

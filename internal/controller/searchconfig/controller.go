@@ -131,7 +131,7 @@ func (r *SearchConfigReconciler) validate(
 	// The record of a probe of another endpoint describes another server. A
 	// consumer that compared its version would check a server that nothing
 	// reached, so status reads as no probe for this spec.
-	if cfg.Status.ProbedAt != nil && !cfg.ProbedForCurrentSpec() {
+	if cfg.ProbedBefore() && !cfg.ProbedForCurrentSpec() {
 		cfg.Status.ServerVersion = ""
 		cfg.Status.ProbedAt = nil
 		cfg.Status.ProbedEndpoint = ""

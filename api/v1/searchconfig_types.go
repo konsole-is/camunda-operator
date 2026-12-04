@@ -101,8 +101,8 @@ type SearchConfigStatus struct {
 	// ServerVersion is the version that the Elasticsearch server reported the
 	// last time that the operator reached it, for example "9.4.10". A
 	// CamundaCluster on this contract compares it with the Elasticsearch
-	// floor of its Camunda minor. The cluster waits while the version is
-	// empty.
+	// floor of its Camunda minor. The cluster waits until the version
+	// describes the server at the current endpoint.
 	// +optional
 	ServerVersion string `json:"serverVersion,omitempty"`
 	// ProbedAt is when the operator last reached the server and read
@@ -163,6 +163,13 @@ type SearchConfig struct {
 // names. A consumer that reads ServerVersion waits until this reports true.
 func (in *SearchConfig) ProbedForCurrentSpec() bool {
 	return in.Status.ProbedAt != nil && in.Status.ProbedEndpoint == in.Spec.Endpoint
+}
+
+// ProbedBefore reports whether the status holds the record of a successful
+// probe. The record can describe an earlier spec: ProbedForCurrentSpec says
+// whether it describes this one.
+func (in *SearchConfig) ProbedBefore() bool {
+	return in.Status.ProbedAt != nil
 }
 
 // GetStatusConditions returns a pointer to the status conditions. The

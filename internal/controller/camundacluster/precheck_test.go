@@ -212,7 +212,6 @@ func TestServerVersionUnknown(t *testing.T) {
 	tests := []struct {
 		name        string
 		contract    probedContract
-		probedAt    *metav1.Time
 		wantMessage string
 	}{
 		{
@@ -220,7 +219,6 @@ func TestServerVersionUnknown(t *testing.T) {
 			contract: search(v1.SearchConfigStatus{
 				ServerVersion: "9.4.10", ProbedAt: probedAt, ProbedEndpoint: "https://orders-es-http.apps.svc:9200",
 			}),
-			probedAt: probedAt,
 		},
 		{
 			name:     "a SearchConfig that was never probed",
@@ -233,7 +231,6 @@ func TestServerVersionUnknown(t *testing.T) {
 			contract: search(v1.SearchConfigStatus{
 				ServerVersion: "9.4.10", ProbedAt: probedAt, ProbedEndpoint: "https://old-es-http.apps.svc:9200",
 			}),
-			probedAt: probedAt,
 			wantMessage: "SearchConfig apps/orders-search has not reached the server that its spec names now, " +
 				"so the version that it reports belongs to the server before that change. Wait until it reports Ready",
 		},
@@ -243,13 +240,21 @@ func TestServerVersionUnknown(t *testing.T) {
 			wantMessage: "DatabaseServerConfig apps/orders-pg has not reported the version of its server yet. " +
 				"Wait until it reports Ready",
 		},
+		{
+			name: "a DatabaseServerConfig whose record describes another host",
+			contract: server(v1.DatabaseServerConfigStatus{
+				ServerVersion: "17", ProbedAt: probedAt, ProbedEndpoint: "old-pg-rw.apps.svc:5432",
+			}),
+			wantMessage: "DatabaseServerConfig apps/orders-pg has not reached the server that its spec names now, " +
+				"so the version that it reports belongs to the server before that change. Wait until it reports Ready",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			failure := serverVersionUnknown(tt.contract, tt.probedAt != nil)
+			failure := serverVersionUnknown(tt.contract)
 			if tt.wantMessage == "" {
 				assert.Nil(t, failure)
 				return
