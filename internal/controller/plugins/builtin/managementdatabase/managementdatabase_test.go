@@ -17,6 +17,8 @@ limitations under the License.
 package managementdatabase
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -307,6 +309,28 @@ func TestManagementDatabasesRefuseAnUnknownParameter(t *testing.T) {
 
 // The API server refuses such a size at every apply, so the request is
 // refused first, with a message that names the parameter.
+// The schema takes 64 names in each map, and the DatabaseServer takes 64 in
+// all. A merge over that limit fails at the claim, not at each apply.
+func TestManagementDatabasesRefuseParametersThatMergeOverTheLimitOfTheServer(t *testing.T) {
+	members := func(from, to int) string {
+		out := make([]string, 0, to-from)
+		for i := from; i < to; i++ {
+			out = append(out, fmt.Sprintf(`"custom.p%d":"on"`, i))
+		}
+		return "{" + strings.Join(out, ",") + "}"
+	}
+	request := planeRequest(`["identity"]`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+		`"parameters":` + members(0, 40) + `,"overrides":{"parameters":` + members(40, 65) + `}}`)
+
+	_, err := Handler{}.Build(request, nil)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+	assert.Contains(t, failure.Message, "hold 65 PostgreSQL parameters")
+}
+
 func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
 	tests := []struct{ name, size, field, message string }{
 		{"no form", `"size":{}`, "spec.parameters.size", "resources, instanceClass, or both"},
