@@ -81,6 +81,11 @@ func storageObjects() []client.Object {
 				Endpoint:             "https://orders-es-http.apps.svc:9200",
 				CredentialsSecretRef: credentials,
 			},
+			Status: v1.SearchConfigStatus{
+				ServerVersion:  "9.2.8",
+				ProbedAt:       new(metav1.Now()),
+				ProbedEndpoint: "https://orders-es-http.apps.svc:9200",
+			},
 		},
 		&v1.DatabaseConfig{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-db"},

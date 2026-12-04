@@ -219,10 +219,10 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 
 // resolveStorage resolves the storage of the cluster into in.Storage, records
 // each object that it read as a hash input, and checks the Secrets that the
-// pods read. It needs in.Effective. A DatabaseServerConfig that does not
-// report the version of the server that its spec names yet maps to
-// ServerVersionUnknown, and a PostgreSQL server below the floor of the minor
-// of the cluster maps to UnsupportedVersion.
+// pods read. It needs in.Effective. A SearchConfig or a DatabaseServerConfig
+// that does not report the version of the server that its spec names yet
+// maps to ServerVersionUnknown. A server below the floor of the minor of the
+// cluster maps to UnsupportedVersion.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
 	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
 	if err != nil {
@@ -244,14 +244,29 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 			return err
 		}
 		if ca := es.CASecretRef; ca != nil {
-			return res.checkLocalSecret(ctx, ca.Name, ca.Key)
+			if err := res.checkLocalSecret(ctx, ca.Name, ca.Key); err != nil {
+				return err
+			}
+		}
+
+		contract, ok := storage.Object.(*v1.SearchConfig)
+		if !ok {
+			return fmt.Errorf("the search storage %s holds no SearchConfig", storage.Key)
+		}
+		if failure := serverVersionUnknown(contract, contract.Status.ProbedAt != nil); failure != nil {
+			return failure
+		}
+		if failure := storageFloor(
+			in.Effective.Version, storageKindElasticsearch, contract.Status.ServerVersion,
+		); failure != nil {
+			return failure
 		}
 
 		return nil
 	}
 
 	server := storage.Read.DatabaseServerConfig
-	if failure := serverVersionUnknown(server); failure != nil {
+	if failure := serverVersionUnknown(server, server.Status.ProbedAt != nil); failure != nil {
 		return failure
 	}
 	if failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion); failure != nil {
@@ -266,22 +281,31 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	return res.checkDumpCredentials(ctx, storage.Read.DatabaseConfig.Spec.BackupCredentialsSecretRef)
 }
 
-// serverVersionUnknown returns the failure for a DatabaseServerConfig whose
-// status does not describe the server that its spec names, or nil.
-func serverVersionUnknown(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
-	if server.ProbedForCurrentSpec() {
+// probedContract is the contract of a storage server whose status records the
+// version that the server reported.
+type probedContract interface {
+	client.Object
+	GetKind() string
+	ProbedForCurrentSpec() bool
+}
+
+// serverVersionUnknown returns the failure for a contract whose status does
+// not describe the server that its spec names, or nil. probedBefore reports
+// whether the status holds the record of an earlier probe.
+func serverVersionUnknown(contract probedContract, probedBefore bool) *conditions.PreCheckFailure {
+	if contract.ProbedForCurrentSpec() {
 		return nil
 	}
 
 	message := fmt.Sprintf(
-		"DatabaseServerConfig %s has not reported the version of its server yet. Wait until it reports Ready",
-		client.ObjectKeyFromObject(server),
+		"%s %s has not reported the version of its server yet. Wait until it reports Ready",
+		contract.GetKind(), client.ObjectKeyFromObject(contract),
 	)
-	if server.Status.ProbedAt != nil {
+	if probedBefore {
 		message = fmt.Sprintf(
-			"DatabaseServerConfig %s has not reached the server that its spec names now, so the version "+
+			"%s %s has not reached the server that its spec names now, so the version "+
 				"that it reports belongs to the server before that change. Wait until it reports Ready",
-			client.ObjectKeyFromObject(server),
+			contract.GetKind(), client.ObjectKeyFromObject(contract),
 		)
 	}
 

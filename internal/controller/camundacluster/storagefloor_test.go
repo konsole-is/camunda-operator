@@ -17,6 +17,7 @@ limitations under the License.
 package camundacluster
 
 import (
+	"errors"
 	"strconv"
 	"testing"
 
@@ -87,6 +88,88 @@ var _ = Describe("CamundaCluster PostgreSQL floor", func() {
 		createCluster(cluster)
 
 		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":" + runningVersion))
+	})
+})
+
+// The suite runs the SearchConfig controller with probeSearch, so a spec sets
+// what the probe of a server answers in searchVersions.
+var _ = Describe("CamundaCluster Elasticsearch floor", func() {
+	// createProbedSearchConfig creates a SearchConfig in namespace whose probe
+	// answers answer, a version or an error, and its credentials Secret.
+	createProbedSearchConfig := func(namespace string, answer any) *v1.SearchConfig {
+		GinkgoHelper()
+		search := newSearchConfig(namespace)
+		searchVersions.Store(client.ObjectKeyFromObject(search), answer)
+		DeferCleanup(func() { searchVersions.Delete(client.ObjectKeyFromObject(search)) })
+		Expect(k8sClient.Create(ctx, search)).To(Succeed())
+		createSecret(namespace, search.Spec.CredentialsSecretRef.Name, map[string]string{
+			"username": "camunda", "password": "es-password",
+		})
+		return search
+	}
+
+	It("refuses an 8.10 cluster on a server that runs Elasticsearch 9.2", func() {
+		ns := newNamespace()
+		search := createProbedSearchConfig(ns, "9.2.8")
+		cluster := newCluster(ns, createPlatformConfig(), search)
+		cluster.Spec.Version = "8.10.13"
+		createCluster(cluster)
+
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonUnsupportedVersion),
+			Equal("Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server runs 9.2.8"),
+		)
+		Consistently(func(g Gomega) {
+			zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
+			g.Expect(k8sClient.Get(ctx, zeebeKey, &appsv1.StatefulSet{})).NotTo(Succeed())
+		}, "2s", interval).Should(Succeed(), "a refused cluster applies nothing")
+	})
+
+	It("runs an 8.10 cluster on a server that runs Elasticsearch 9.4", func() {
+		ns := newNamespace()
+		search := createProbedSearchConfig(ns, "9.4.10")
+		cluster := newCluster(ns, createPlatformConfig(), search)
+		cluster.Spec.Version = "8.10.13"
+		createCluster(cluster)
+
+		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":8.10.13"))
+	})
+
+	It("runs an 8.9 cluster on a server that runs Elasticsearch 9.2", func() {
+		ns := newNamespace()
+		search := createProbedSearchConfig(ns, "9.2.8")
+		cluster := newCluster(ns, createPlatformConfig(), search)
+		cluster.Spec.Version = "8.9.31"
+		createCluster(cluster)
+
+		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":8.9.31"))
+	})
+
+	It("waits for the version of the server, and runs once the server reports it", func() {
+		ns := newNamespace()
+		search := createProbedSearchConfig(ns, errors.New("connection refused"))
+		cluster := newCluster(ns, createPlatformConfig(), search)
+		cluster.Spec.Version = "8.10.13"
+		createCluster(cluster)
+
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonServerVersionUnknown),
+			Equal("SearchConfig "+ns+"/"+search.Name+
+				" has not reported the version of its server yet. Wait until it reports Ready"),
+		)
+
+		By("letting the server answer, and changing the spec so that the controller probes it again")
+		searchVersions.Store(client.ObjectKeyFromObject(search), "9.4.10")
+		Eventually(func(g Gomega) {
+			var latest v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+			latest.Spec.NodeCount = new(int32(1))
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":8.10.13"))
 	})
 })
 

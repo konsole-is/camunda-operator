@@ -37,6 +37,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/test/envtest"
@@ -77,6 +78,14 @@ var suiteGracePeriods = grace.Periods{Workload: time.Hour, Datastore: 2 * time.H
 // rotation that cannot reach the cluster.
 var userAPIEndpoints sync.Map
 
+// searchVersions maps the key of a SearchConfig to what the probe of its
+// server answers: a version, or an error. A SearchConfig with no entry
+// reports defaultSearchVersion. The suite runs no Elasticsearch.
+var searchVersions sync.Map
+
+// defaultSearchVersion is a version that every supported minor accepts.
+const defaultSearchVersion = "9.4.10"
+
 // unreachableUserAPI is the address of a cluster that answers nothing.
 const unreachableUserAPI = "http://127.0.0.1:1"
 
@@ -109,6 +118,7 @@ var _ = BeforeSuite(func() {
 			Client:    mgr.GetClient(),
 			APIReader: mgr.GetAPIReader(),
 			Scheme:    mgr.GetScheme(),
+			Probe:     probeSearch,
 		}).SetupWithManager(mgr); err != nil {
 			return err
 		}
@@ -193,6 +203,20 @@ func collectOrphanedWorkloads(ctx context.Context, c client.Client) {
 			}
 		}
 	}
+}
+
+// probeSearch answers the probe of the SearchConfig controller from
+// searchVersions.
+func probeSearch(_ context.Context, cfg *v1.SearchConfig, _ *esadmin.Client) (string, error) {
+	answer, ok := searchVersions.Load(client.ObjectKeyFromObject(cfg))
+	if !ok {
+		return defaultSearchVersion, nil
+	}
+	if err, isErr := answer.(error); isErr {
+		return "", err
+	}
+
+	return answer.(string), nil
 }
 
 var _ = AfterSuite(func() {
