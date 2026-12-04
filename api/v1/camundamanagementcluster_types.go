@@ -663,9 +663,6 @@ type CamundaManagementClusterStatus struct {
 	// OptimizeCallbacksReady message names.
 	// +optional
 	CallbackRealm *KeycloakRealmTarget `json:"callbackRealm,omitempty"`
-	// Hub records the move of this management plane from Web Modeler to Hub.
-	// +optional
-	Hub *HubStatus `json:"hub,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or StepFailed for a failed step. When the write of
 	// the ManagementAuthConfig is the first failed step, Ready holds
@@ -682,35 +679,6 @@ type CamundaManagementClusterStatus struct {
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
-}
-
-// HubMigrationPhase is the step that the move of a management plane from Web
-// Modeler to Hub has reached.
-// +kubebuilder:validation:Enum=Quiesced;Migrating;Completed
-type HubMigrationPhase string
-
-// The steps of the move from Web Modeler to Hub.
-const (
-	// HubMigrationQuiesced means that Web Modeler is stopped and that Hub
-	// waits for a backup of the Web Modeler database.
-	HubMigrationQuiesced HubMigrationPhase = "Quiesced"
-	// HubMigrationMigrating means that one Hub pod moves the data of the Web
-	// Modeler database to the schema of Hub.
-	HubMigrationMigrating HubMigrationPhase = "Migrating"
-	// HubMigrationCompleted means that Hub serves the data of the database.
-	// The move does not run again.
-	HubMigrationCompleted HubMigrationPhase = "Completed"
-)
-
-// HubStatus records the move of a management plane from Web Modeler to Hub.
-type HubStatus struct {
-	// WebModelerDatabase is the DatabaseConfig that Web Modeler used last.
-	// +optional
-	WebModelerDatabase string `json:"webModelerDatabase,omitempty"`
-	// Migration is the step that the move has reached. It is empty while no
-	// move started.
-	// +optional
-	Migration HubMigrationPhase `json:"migration,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.
