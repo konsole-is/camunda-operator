@@ -48,7 +48,6 @@ func TestStartZeebeBackupConflictClearsTheFailureClock(t *testing.T) {
 	require.NoError(t, err)
 
 	backup := trackedBackup()
-	backup.Status.Step = v1.StepZeebeBackup
 	stale := metav1.NewTime(time.Now().Add(-time.Hour))
 	backup.Status.FirstFailedAt = &stale
 	r := &LogicalBackupRDBMSReconciler{opts: Options{MidRunGrace: time.Minute}}
@@ -69,7 +68,6 @@ func TestRecordedZeebeBackupIDClearsTheFailureClock(t *testing.T) {
 	require.NoError(t, err)
 
 	backup := trackedBackup()
-	backup.Status.Step = v1.StepZeebeBackup
 	stale := metav1.NewTime(time.Now().Add(-time.Hour).Truncate(time.Second))
 	backup.Status.FirstFailedAt = &stale
 	scheme := runtime.NewScheme()
@@ -85,4 +83,17 @@ func TestRecordedZeebeBackupIDClearsTheFailureClock(t *testing.T) {
 	require.NoError(t, c.Get(context.Background(), client.ObjectKeyFromObject(backup), &stored))
 	assert.NotNil(t, stored.Status.ZeebeBackupID)
 	assert.Nil(t, stored.Status.FirstFailedAt)
+}
+
+// trackedBackup is a started backup at the Zeebe step.
+func trackedBackup() *v1.LogicalBackupRDBMS {
+	backup := &v1.LogicalBackupRDBMS{
+		ObjectMeta: metav1.ObjectMeta{Name: "backup-1", Namespace: "camunda", UID: "uid-of-this-backup"},
+		Spec:       v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: "my-cluster"}},
+	}
+	backup.Status.BackupID = 1748937221000
+	backup.Status.Phase = v1.LogicalBackupRunning
+	backup.Status.Step = v1.StepZeebeBackup
+
+	return backup
 }

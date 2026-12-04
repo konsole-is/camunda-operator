@@ -17,6 +17,8 @@ limitations under the License.
 package clusterstorage
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -75,6 +77,19 @@ func (s Storage) claimKey() (string, error) {
 	default:
 		return "", fmt.Errorf("unknown storage kind %q", s.Kind)
 	}
+}
+
+// ClaimLeasePrefix starts the name of every storage claim Lease.
+const ClaimLeasePrefix = "camunda-storage-"
+
+// ClaimLeaseName returns the name of the storage claim Lease of the backend
+// with the claim key key: ClaimLeasePrefix and 40 hex characters of the
+// sha256 of the key. A pod that writes the backend carries this name in
+// labels.StorageClaimKey.
+func ClaimLeaseName(key string) string {
+	sum := sha256.Sum256([]byte(key))
+
+	return ClaimLeasePrefix + hex.EncodeToString(sum[:])[:40]
 }
 
 // DatabaseClaimKey returns the claim key of a database from its parts, the

@@ -17,6 +17,8 @@ export const CONNECTION_SOURCE_KINDS = {
   planes: "CamundaManagementCluster",
   elasticsearchBackups: "LogicalBackupElasticsearch",
   rdbmsBackups: "LogicalBackupRDBMS",
+  databaseBackups: "DatabaseBackup",
+  databaseRestores: "DatabaseRestore",
   pointInTimeRestores: "PointInTimeRestore",
   planeClaims: "CamundaManagementClusterClaim",
   registrations: "PluginRegistration",

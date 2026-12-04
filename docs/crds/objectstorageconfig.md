@@ -7,7 +7,7 @@ The operator never creates a bucket. This kind carries the location of a bucket 
 | Role | Who |
 | --- | --- |
 | Producers | You, by hand, or another tool that provisions the bucket and creates the contract for you |
-| Consumers | [CamundaCluster](camundacluster.md) (through `backupStorageRef` and `documentStorageRef`), [ElasticsearchCluster](elasticsearchcluster.md) (through `snapshotStorageRef`), [DatabaseServer](databaseserver.md) (through `backupStorage.objectStorageRef`), [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the `backupStorageRef` of the cluster they back up) |
+| Consumers | [CamundaCluster](camundacluster.md) (through `backupStorageRef` and `documentStorageRef`), [ElasticsearchCluster](elasticsearchcluster.md) (through `snapshotStorageRef`), [DatabaseServer](databaseserver.md) (through `backupStorage.objectStorageRef`), [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the `backupStorageRef` of the cluster they back up), [DatabaseBackup](databasebackup.md) (through `storageRef`), [DatabaseRestore](databaserestore.md) (through the bucket of its source) |
 
 A consumer names the contract and reads it in its own namespace. A `CamundaCluster` in `my-cluster-ns` with `backupStorageRef: my-backup-bucket` reads the contract `my-backup-bucket` of `my-cluster-ns`. A contract of the same name in another namespace is a different bucket. Two consumers in one namespace can share one contract. A consumer in another namespace needs a contract of its own, even when both point at one bucket.
 
@@ -178,5 +178,6 @@ spec:
 - [CamundaCluster](camundacluster.md): consumes this contract through `backupStorageRef` for backups and `documentStorageRef` for document storage.
 - [ElasticsearchCluster](elasticsearchcluster.md): consumes this contract through `snapshotStorageRef` for its snapshot repository.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): write to the bucket that the `backupStorageRef` of the cluster names.
+- [DatabaseBackup](databasebackup.md) and [DatabaseRestore](databaserestore.md): write and read the dump of one database through this contract.
 - [Backup guide](../guides/backup.md): how to set up a backup bucket and take a backup.
 - [Getting started](../getting-started.md): the order in which you create the resources.

@@ -114,7 +114,9 @@ rules:
   - camundaclusters
   - camundamanagementclusters
   - camundaoptimizes
+  - databasebackups
   - databaseconfigs
+  - databaserestores
   - databases
   - databaseserverconfigs
   - databaseservers
@@ -141,7 +143,9 @@ rules:
   - camundamanagementclusters/status
   - camundaoptimizes/status
   - camundaplatformconfigs/status
+  - databasebackups/status
   - databaseconfigs/status
+  - databaserestores/status
   - databases/status
   - databaseserverclasses/status
   - databaseserverconfigs/status
@@ -175,6 +179,8 @@ rules:
   - camundaclusters/finalizers
   - camundamanagementclusters/finalizers
   - camundaoptimizes/finalizers
+  - databasebackups/finalizers
+  - databaserestores/finalizers
   - databases/finalizers
   - databaseserverclasses/finalizers
   - databaseservers/finalizers

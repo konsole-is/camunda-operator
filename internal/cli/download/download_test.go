@@ -29,8 +29,8 @@ import (
 	"gocloud.dev/blob/fileblob"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	backup "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
+	backup "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 

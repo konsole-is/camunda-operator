@@ -22,16 +22,13 @@ import (
 	"fmt"
 	"time"
 
-	batchv1 "k8s.io/api/batch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/camundaadmin"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/management"
@@ -58,13 +55,6 @@ func (r *LogicalBackupRDBMSReconciler) requestZeebeBackup(
 	}
 	if failure != nil {
 		return r.holdRunning(backup, failure)
-	}
-
-	// The dump is durably recorded once this step runs. So its Job can go
-	// now instead of at the end of the backup's life, together with the
-	// scratch volume that a PVC-backed dump holds.
-	if err := r.releaseJob(ctx, backup); err != nil {
-		return settle, err
 	}
 
 	if backup.Status.ZeebeBackupID == nil {
@@ -109,55 +99,13 @@ func (r *LogicalBackupRDBMSReconciler) requestZeebeBackup(
 	return r.pollZeebeBackup(ctx, backup, cluster, admin)
 }
 
-// releaseJob deletes the dump Job once the backup recorded its result, and
-// clears status.jobName so that the release runs once. The Job served its
-// purpose. A Job that stays for the life of the backup holds storage for
-// nothing, because its retained pod keeps a PVC-backed scratch volume.
-// releaseJob does not release a failed Job. That Job stays for inspection
-// until the backup is deleted. releaseJob deletes only the own Job of this
-// backup. The live Job must carry the UID label of the backup, and the
-// delete carries the UID of that Job as a precondition. So a same-named
-// stranger that appears between the read and the delete survives. The
-// conflict of the precondition, like a missing or foreign Job, only clears
-// the name.
-func (r *LogicalBackupRDBMSReconciler) releaseJob(
-	ctx context.Context,
-	backup *v1.LogicalBackupRDBMS,
-) error {
-	if backup.Status.JobName == "" {
-		return nil
-	}
-	key := types.NamespacedName{Namespace: backup.Namespace, Name: backup.Status.JobName}
-
-	var job batchv1.Job
-	err := r.APIReader.Get(ctx, key, &job)
-	switch {
-	case apierrors.IsNotFound(err):
-		// The Job is gone already. There is nothing to release.
-	case err != nil:
-		return fmt.Errorf("reading the dump Job to release it: %w", err)
-	case !components.JobBelongsTo(&job, backup):
-		// A stranger took the name. It is not ours to delete.
-	default:
-		if err := r.Delete(
-			ctx, &job,
-			client.PropagationPolicy(metav1.DeletePropagationBackground),
-			client.Preconditions{UID: &job.UID},
-		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-			return fmt.Errorf("releasing the dump Job: %w", err)
-		}
-	}
-	backup.Status.JobName = ""
-
-	return nil
-}
-
 // pinnedBucket checks that the backup store of the cluster is still the
 // bucket that the dump was, or will be, written through, and returns it.
 // Still the same bucket means the same contract that points at the same
 // location. A retarget after admission sends the dump or the Zeebe backup
-// somewhere else, and then the pair is not one restore point. The Job and
-// the Zeebe request both check the bucket right before they act.
+// somewhere else, and then the pair is not one restore point. The creation
+// of the DatabaseBackup and the Zeebe request both check the bucket right
+// before they act.
 func (r *LogicalBackupRDBMSReconciler) pinnedBucket(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
@@ -275,6 +223,16 @@ func (r *LogicalBackupRDBMSReconciler) pollZeebeBackup(
 
 	switch status.State {
 	case camundaadmin.StateCompleted:
+		// A Completed backup promises its dump to a restore.
+		_, lost, err := logicalbackup.HeldDump(ctx, r.APIReader, backup)
+		if err != nil {
+			return settle, err
+		}
+		if lost != "" {
+			r.fail(backup, lost)
+
+			return settle, nil
+		}
 		r.complete(backup)
 
 		return settle, nil

@@ -220,7 +220,7 @@ func backendsHeldBy(pitr *v1.PointInTimeRestore) []string {
 	var backends []string
 	for i := range leases.Items {
 		annotations := leases.Items[i].Annotations
-		if annotations[storagewriter.WriterAnnotation] == "PointInTimeRestore "+pitr.Namespace+"/"+pitr.Name {
+		if annotations[storagewriter.HolderAnnotation] == "PointInTimeRestore "+pitr.Namespace+"/"+pitr.Name {
 			backends = append(backends, annotations[storagewriter.KeyAnnotation])
 		}
 	}
@@ -922,7 +922,7 @@ func ageWriterLeases(uid types.UID) {
 			ctx,
 			&leases,
 			client.InNamespace(testClaimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 		g.Expect(leases.Items).NotTo(BeEmpty())
 		for i := range leases.Items {
