@@ -247,6 +247,12 @@ func (r *LogicalBackupRDBMSReconciler) adopt(
 		return settle, nil
 	}
 	backup.Status.DatabaseBackup = child.Name
+	if !child.DeletionTimestamp.IsZero() {
+		// A child in deletion removes its dump, so it counts as gone.
+		r.fail(backup, fmt.Sprintf("the DatabaseBackup %s was deleted before the backup completed", child.Name))
+
+		return settle, nil
+	}
 
 	return r.trackChild(ctx, backup, child)
 }
@@ -294,18 +300,21 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 		return hold{after: r.opts.RetryInterval}, nil
 	}
 
-	wait, err := r.holdRunning(backup, failure)
-	if err != nil || !backup.Terminal() {
-		return wait, err
+	// The waiting child goes before the backup fails. A failed backup is not
+	// looked at again, and a child left behind starts its dump later.
+	if r.pastGrace(backup) {
+		if err := r.deleteWaitingChild(ctx, child); err != nil {
+			return settle, err
+		}
 	}
 
-	return wait, r.deleteWaitingChild(ctx, child)
+	return r.holdRunning(backup, failure)
 }
 
 // deleteWaitingChild deletes a DatabaseBackup that never started its dump
-// Job. A child that waits in Pending would start its dump after the backup
-// failed, and nothing would pair that dump with a Zeebe backup. The UID
-// precondition keeps a same-named stranger that lands in between.
+// Job. Nothing would pair the dump of such a child with a Zeebe backup. The
+// UID precondition keeps a same-named stranger that lands in between. A nil
+// error means that the child is gone or goes.
 func (r *LogicalBackupRDBMSReconciler) deleteWaitingChild(ctx context.Context, child *v1.DatabaseBackup) error {
 	if child.Status.JobName != "" {
 		return nil
@@ -391,11 +400,7 @@ func (r *LogicalBackupRDBMSReconciler) holdRunning(
 	backup *v1.LogicalBackupRDBMS,
 	failure *conditions.PreCheckFailure,
 ) (hold, error) {
-	now := metav1.Now()
-	if backup.Status.FirstFailedAt == nil {
-		backup.Status.FirstFailedAt = &now
-	}
-	if now.Sub(backup.Status.FirstFailedAt.Time) > r.opts.MidRunGrace {
+	if r.pastGrace(backup) {
 		r.fail(backup, fmt.Sprintf(
 			"a dependency stopped resolving and did not recover: %s", failure.Message,
 		))
@@ -406,6 +411,37 @@ func (r *LogicalBackupRDBMSReconciler) holdRunning(
 	conditions.Stage(backup, conditions.Failed(backup, failure))
 
 	return hold{after: r.opts.RetryInterval}, nil
+}
+
+// pastGrace starts the mid-run failure clock of backup when it does not run
+// yet, and reports whether the grace is over.
+func (r *LogicalBackupRDBMSReconciler) pastGrace(backup *v1.LogicalBackupRDBMS) bool {
+	now := metav1.Now()
+	if backup.Status.FirstFailedAt == nil {
+		backup.Status.FirstFailedAt = &now
+	}
+
+	return now.Sub(backup.Status.FirstFailedAt.Time) > r.opts.MidRunGrace
+}
+
+// childLost returns why the DatabaseBackup of backup no longer holds a dump,
+// or "" while it holds one: it exists, this backup controls it, it is
+// Completed, and it is not in deletion.
+func (r *LogicalBackupRDBMSReconciler) childLost(ctx context.Context, backup *v1.LogicalBackupRDBMS) (string, error) {
+	var child v1.DatabaseBackup
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
+	switch {
+	case apierrors.IsNotFound(err) || err == nil && !metav1.IsControlledBy(&child, backup):
+		return fmt.Sprintf("the DatabaseBackup %s that holds the dump is gone", backup.Name), nil
+	case err != nil:
+		return "", fmt.Errorf("reading the DatabaseBackup: %w", err)
+	case !child.DeletionTimestamp.IsZero():
+		return fmt.Sprintf("the DatabaseBackup %s that holds the dump was deleted", child.Name), nil
+	case child.Status.Phase != v1.DatabaseBackupCompleted:
+		return fmt.Sprintf("the DatabaseBackup %s is %s, not Completed", child.Name, child.Status.Phase), nil
+	}
+
+	return "", nil
 }
 
 // recovered clears the mid-run failure clock. The step just succeeded at

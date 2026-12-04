@@ -52,7 +52,7 @@ A cluster holds one backup or one restore at a time. A backup that finds another
 
 ## Time limits
 
-The dump Job fails after `activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving during the run. Examples are a deleted Secret, an image that does not pull, and a management API that does not answer. The backup then waits 10 minutes for it to recover. After that, the backup fails. A `DatabaseBackup` that waits before its dump starts, for example with reason `MissingSecret` or `DatabaseBusy`, also holds the backup for 10 minutes at most. Then the backup fails and deletes that `DatabaseBackup`.
+The dump Job fails after `activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving during the run. Examples are a deleted Secret, an image that does not pull, and a management API that does not answer. The backup then waits 10 minutes for it to recover. After that, the backup fails. A `DatabaseBackup` that waits before its dump starts, for example with reason `DatabaseBusy`, also holds the backup for 10 minutes at most. Then the backup fails and deletes that `DatabaseBackup`.
 
 ## Changes
 
@@ -60,7 +60,15 @@ While a backup runs, do not roll the cluster. Also do not change its backup stor
 
 ## Deletion
 
-When you delete the backup, the operator deletes its `DatabaseBackup` and waits until it is gone. The `DatabaseBackup` deletes the dump, also when the cluster is gone. The [Deletion section of DatabaseBackup](databasebackup.md#deletion) says when the dump stays in the bucket and which event names it. The operator never deletes Zeebe backups.
+When you delete the backup, the operator deletes its `DatabaseBackup` and waits until it is gone. The `DatabaseBackup` removes the dump from the bucket first. The operator never deletes Zeebe backups.
+
+The dump stays in the bucket in these cases:
+
+- The `ObjectStorageConfig` of the backup, or its credentials Secret, is gone.
+- The `ObjectStorageConfig` now points at another location.
+- The bucket uses workload identity, and the ServiceAccount of the cluster is gone. The cluster deletes its ServiceAccount when you delete the cluster. So delete the backups of a cluster on workload identity before the cluster.
+
+Then the Warning event `ArtifactCleanupFailed` on the `DatabaseBackup` names the key of the dump that stays, and both resources go. While the deletion waits for the `DatabaseBackup`, the backup records one Warning event `ArtifactCleanupFailed` that names it. The events of the `DatabaseBackup` say what holds it. The [Deletion section of DatabaseBackup](databasebackup.md#deletion) has the details.
 
 A `DatabaseBackup` of the same name that the backup did not create stays. A backup that finds one fails at once, and its message names that `DatabaseBackup`.
 
@@ -74,9 +82,9 @@ A `DatabaseBackup` of the same name that the backup did not create stays. A back
 | `Ready` | `ClusterSuspended` | The cluster is suspended: by `spec.suspend`, by a restore, or by the operator to keep two clusters off one backend. The backup waits. | Read the `Ready` condition of the cluster for the cause. |
 | `Ready` | `BackupInProgress` | Another backup or a restore holds the cluster, or a claim Lease that no backup or restore holds. This one waits. The message names the holder or the claim Lease. | Wait for the named holder to give the cluster back. If the message names a claim Lease to delete, delete it. |
 | `Ready` | `StorageTypeMismatch` | The cluster does not store its data in a relational database. | Use `LogicalBackupElasticsearch` for an Elasticsearch cluster. |
-| `Ready` | `InvalidReference` | The cluster, its `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` does not exist, or a `spec.dump.extraEnvFrom` source has no safe prefix. A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`. For example, the server has no current `status.serverVersion`, or the dump pod cannot pull its image. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For an unsafe prefix, create a new backup with a safe one. |
-| `Ready` | `MissingSecret` | The `DatabaseBackup` reports that the `DatabaseConfig` has no `backupCredentialsSecretRef`, that Secret does not exist, or the dump pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret within 10 minutes. |
-| `Ready` | `MissingCredentials` | The `DatabaseBackup` reports that the static credentials of the bucket do not resolve. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys, within 10 minutes. |
+| `Ready` | `InvalidReference` | The cluster, its `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, or a `spec.dump.extraEnvFrom` source has no safe prefix. A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`, for example when the dump pod cannot pull its image. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For an unsafe prefix, create a new backup with a safe one. |
+| `Ready` | `MissingSecret` | The `DatabaseConfig` has no `backupCredentialsSecretRef`, or that Secret or one of its keys does not exist. The backup waits in `Pending`. A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`, for example when the dump pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret. |
+| `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. Before the backup starts, it waits in `Pending`. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
 | `Ready` | `DatabaseBusy` | The `DatabaseBackup` waits because a restore writes the database. The message names the restore. | Wait for the restore to end. After 10 minutes the backup fails. |
 | `Ready` | `ConnectionFailed` | The management API is unreachable or rejects the call. | Make sure that the cluster answers on its management port. After 10 minutes the backup fails. |
 

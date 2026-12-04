@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
@@ -43,9 +44,23 @@ func (r *LogicalBackupRDBMSReconciler) finalize(
 		return settle, nil
 	}
 
-	gone, err := r.deleteChild(ctx, backup)
+	gone, waiting, err := r.deleteChild(ctx, backup)
 	if err != nil {
 		return settle, err
+	}
+	if waiting {
+		// The recorder folds the repeats of one event into a series, so a
+		// long wait shows as one event.
+		r.EventRecorder.Eventf(
+			backup,
+			nil,
+			corev1.EventTypeWarning,
+			eventReasonCleanup,
+			eventActionFinalize,
+			"Deletion is waiting until DatabaseBackup %s is gone. It removes the dump first, and its events "+
+				"name what holds it",
+			backup.Name,
+		)
 	}
 	if !gone {
 		// The watch on owned DatabaseBackups wakes the backup when the child
@@ -63,35 +78,35 @@ func (r *LogicalBackupRDBMSReconciler) finalize(
 }
 
 // deleteChild deletes the DatabaseBackup of the backup and reports whether it
-// is gone from the live API. A DatabaseBackup of that name that this backup
-// does not control is left alone and counts as gone.
+// is gone from the live API, and whether it was in deletion already before
+// this call. A DatabaseBackup of that name that this backup does not control
+// is left alone and counts as gone.
 func (r *LogicalBackupRDBMSReconciler) deleteChild(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
-) (bool, error) {
+) (gone, waiting bool, err error) {
 	var child v1.DatabaseBackup
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
+	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
 	switch {
 	case apierrors.IsNotFound(err):
-		return true, nil
+		return true, false, nil
 	case err != nil:
-		return false, fmt.Errorf("reading the DatabaseBackup: %w", err)
+		return false, false, fmt.Errorf("reading the DatabaseBackup: %w", err)
 	case !metav1.IsControlledBy(&child, backup):
-		return true, nil
+		return true, false, nil
+	case !child.DeletionTimestamp.IsZero():
+		return false, true, nil
 	}
 
-	if child.DeletionTimestamp.IsZero() {
-		// The UID precondition makes the read and the delete one step. A
-		// same-named stranger that lands in between answers Conflict and
-		// stays.
-		if err := r.Delete(
-			ctx, &child, client.Preconditions{UID: &child.UID},
-		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-			return false, fmt.Errorf("deleting the DatabaseBackup: %w", err)
-		}
+	// The UID precondition makes the read and the delete one step. A
+	// same-named stranger that lands in between answers Conflict and stays.
+	if err := r.Delete(
+		ctx, &child, client.Preconditions{UID: &child.UID},
+	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+		return false, false, fmt.Errorf("deleting the DatabaseBackup: %w", err)
 	}
 
-	return false, nil
+	return false, false, nil
 }
 
 // releaseFinalizer removes the finalizer against the live object and retries

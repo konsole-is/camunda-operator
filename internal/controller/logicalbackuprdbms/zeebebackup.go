@@ -223,6 +223,16 @@ func (r *LogicalBackupRDBMSReconciler) pollZeebeBackup(
 
 	switch status.State {
 	case camundaadmin.StateCompleted:
+		// A Completed backup promises its dump to a restore.
+		lost, err := r.childLost(ctx, backup)
+		if err != nil {
+			return settle, err
+		}
+		if lost != "" {
+			r.fail(backup, lost)
+
+			return settle, nil
+		}
 		r.complete(backup)
 
 		return settle, nil

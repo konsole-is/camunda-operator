@@ -24,6 +24,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -36,6 +37,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/management"
+	"github.com/konsole-is/camunda-operator/pkg/mirror"
 )
 
 // dumpResolution is what the Dumping step needs to create its DatabaseBackup.
@@ -152,11 +154,12 @@ func (r *LogicalBackupRDBMSReconciler) parkPending(
 }
 
 // resolveDump resolves what the DatabaseBackup of the backup is created
-// from, and checks what a dump must agree with before it starts: the
-// database that Zeebe runs, and the environment of spec.dump. A missing
-// object of the database chain reports InvalidReference. It returns a
-// failure that the user must see, or an error to retry. The DatabaseBackup
-// checks the backup user, the server version, and the Secrets itself.
+// from, and checks what a dump needs before the backup takes the cluster:
+// the backup user, the probed server, the database that Zeebe runs, the
+// Secrets, and the environment of spec.dump. A missing object of the
+// database chain reports InvalidReference before any check of what the
+// chain holds. It returns a failure that the user must see, or an error to
+// retry. The DatabaseBackup checks the same inputs again when it starts.
 func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
@@ -169,8 +172,24 @@ func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	if unresolved != nil {
 		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
+	dbConfig := storage.Read.DatabaseConfig
+
+	if failure := requireBackupUser(dbConfig); failure != nil {
+		return nil, failure, nil
+	}
+
+	if failure := requireProbedServer(storage.Read.DatabaseServerConfig); failure != nil {
+		return nil, failure, nil
+	}
 
 	if failure, err := r.zeebeRunsDatabase(ctx, precheck.Cluster, storage); err != nil || failure != nil {
+		return nil, failure, err
+	}
+
+	failure, err := r.checkCredentials(
+		ctx, precheck.Cluster, precheck.Bucket, *dbConfig.Spec.BackupCredentialsSecretRef,
+	)
+	if err != nil || failure != nil {
 		return nil, failure, err
 	}
 
@@ -184,6 +203,54 @@ func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	}
 
 	return &dumpResolution{cluster: precheck.Cluster, clusterDump: clusterDump}, nil, nil
+}
+
+// requireBackupUser requires the backup user that a dump runs as.
+func requireBackupUser(dbConfig *v1.DatabaseConfig) *conditions.PreCheckFailure {
+	if dbConfig.Spec.BackupCredentialsSecretRef != nil {
+		return nil
+	}
+
+	return &conditions.PreCheckFailure{
+		Reason: v1.ReasonMissingSecret,
+		Message: fmt.Sprintf(
+			"DatabaseConfig %s has no backupCredentialsSecretRef, which a dump needs",
+			client.ObjectKeyFromObject(dbConfig),
+		),
+	}
+}
+
+// requireProbedServer requires the major version that the controller of the
+// server probed. The dump runs client tools of that major. A guessed major
+// risks a pg_dump that is older than the server.
+func requireProbedServer(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
+	if serverProbedForCurrentSpec(server) {
+		return nil
+	}
+
+	return logicalbackup.InvalidReference(
+		"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
+			"publishes status.serverVersion once it reaches the server as declared, and the "+
+			"dump needs it to run matching client tools",
+		client.ObjectKeyFromObject(server),
+	)
+}
+
+// serverProbedForCurrentSpec reports whether the version that the server
+// publishes belongs to the spec that it has now. That is the case when Ready
+// is True for the current generation and a version is recorded. The
+// controller keeps the last version while a retargeted server is unreachable,
+// so the version alone can belong to the old server. Only a current Ready
+// proves that it belongs to this one.
+func serverProbedForCurrentSpec(server *v1.DatabaseServerConfig) bool {
+	if server.Status.ServerVersion == "" {
+		return false
+	}
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+
+	return ready != nil &&
+		ready.Status == metav1.ConditionTrue &&
+		ready.ObservedGeneration == server.Generation
 }
 
 // zeebeRunsDatabase requires the database that a dump captures to be the one
@@ -249,6 +316,34 @@ func (r *LogicalBackupRDBMSReconciler) zeebeDatabase(
 	}
 
 	return running, nil, nil
+}
+
+// checkCredentials checks the two Secrets that the dump mounts: the backup
+// user of the database and the static credentials of the bucket. Both live
+// in the namespace of the cluster.
+func (r *LogicalBackupRDBMSReconciler) checkCredentials(
+	ctx context.Context,
+	cluster *v1.CamundaCluster,
+	bucket *v1.ObjectStorageConfig,
+	dbSecret v1.LocalCredentialsSecretRef,
+) (*conditions.PreCheckFailure, error) {
+	failure, err := mirror.CheckLocalSecret(
+		ctx, r.APIReader, cluster.Namespace, dbSecret.Name, v1.ReasonMissingSecret, "dump",
+		dbSecret.UsernameKey, dbSecret.PasswordKey,
+	)
+	if err != nil || failure != nil {
+		return failure, err
+	}
+
+	credentials := bucket.CredentialsSecret()
+	if credentials == nil {
+		return nil, nil
+	}
+
+	return mirror.CheckLocalSecret(
+		ctx, r.APIReader, cluster.Namespace, credentials.Name, v1.ReasonMissingCredentials, "bucket",
+		credentials.Keys...,
+	)
 }
 
 // checkDumpEnv applies the environment bound to the spec.dump of the backup.

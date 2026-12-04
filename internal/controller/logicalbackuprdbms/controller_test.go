@@ -27,6 +27,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
+	eventsv1 "k8s.io/api/events/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -409,6 +410,63 @@ func expectNoChild(backup *v1.LogicalBackupRDBMS, why string) {
 	GinkgoHelper()
 	err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &v1.DatabaseBackup{})
 	Expect(apierrors.IsNotFound(err)).To(BeTrue(), why)
+}
+
+// expectNoClaimAndNoChild requires that a parked backup holds no claim on the
+// cluster of the world for a while, and has no DatabaseBackup.
+func expectNoClaimAndNoChild(w *world, backup *v1.LogicalBackupRDBMS) {
+	GinkgoHelper()
+	key := types.NamespacedName{Namespace: w.namespace, Name: clusterclaim.ClaimLeaseName(w.cluster.Name)}
+	Consistently(func(g Gomega) {
+		err := k8sClient.Get(ctx, key, &coordinationv1.Lease{})
+		g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the backup holds no claim on the cluster")
+	}, "2s", interval).Should(Succeed())
+	expectNoChild(backup, "no DatabaseBackup starts")
+}
+
+// childHold stands in for the finalizer of the DatabaseBackup controller,
+// which removes the dump before the DatabaseBackup goes.
+const childHold = "test.camunda.io/dump"
+
+// holdChild keeps child in deletion until releaseChild.
+func holdChild(child *v1.DatabaseBackup) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+		controllerutil.AddFinalizer(child, childHold)
+		g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// releaseChild lets child go.
+func releaseChild(child *v1.DatabaseBackup) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)
+		if apierrors.IsNotFound(err) {
+			return
+		}
+		g.Expect(err).NotTo(HaveOccurred())
+		controllerutil.RemoveFinalizer(child, childHold)
+		g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// cleanupNotes lists the notes of the ArtifactCleanupFailed events about the
+// object named name in namespace.
+func cleanupNotes(namespace, name string) []string {
+	GinkgoHelper()
+	var list eventsv1.EventList
+	Expect(k8sClient.List(ctx, &list, client.InNamespace(namespace))).To(Succeed())
+
+	var notes []string
+	for i := range list.Items {
+		if list.Items[i].Regarding.Name == name && list.Items[i].Reason == "ArtifactCleanupFailed" {
+			notes = append(notes, list.Items[i].Note)
+		}
+	}
+
+	return notes
 }
 
 // setChildStatus stands in for the DatabaseBackup controller, which this
@@ -899,18 +957,11 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		Expect(backup.Status.ZeebeBackupID).To(BeNil(), "no Zeebe backup is requested")
 	})
 
-	It("deletes the child and keeps the finalizer until the child is gone", func() {
+	It("deletes the child and keeps the finalizer until the child is gone, with one event that names it", func() {
 		w := createWorld()
 		backup := createBackup(w)
 		child := childOf(backup)
-
-		By("standing in for the finalizer of the DatabaseBackup, which removes the dump")
-		const hold = "test.camunda.io/dump"
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
-			controllerutil.AddFinalizer(child, hold)
-			g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+		holdChild(child)
 
 		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
 		Eventually(func(g Gomega) {
@@ -919,20 +970,27 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 		Consistently(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-		}, "2s", interval).Should(Succeed())
+		}, "3s", interval).Should(Succeed())
+
+		By("saying once why the deletion waits, however long it waits")
+		Eventually(func() []string {
+			return cleanupNotes(w.namespace, backup.Name)
+		}, timeout, interval).Should(ConsistOf(SatisfyAll(
+			ContainSubstring("DatabaseBackup "+child.Name), ContainSubstring("waiting"),
+		)))
+		Consistently(func() []string {
+			return cleanupNotes(w.namespace, backup.Name)
+		}, "2s", interval).Should(HaveLen(1))
 
 		By("releasing once the DatabaseBackup is gone")
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
-			controllerutil.RemoveFinalizer(child, hold)
-			g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+		releaseChild(child)
 		expectGone(backup)
 		expectGone(child)
 	})
 
-	// The DatabaseBackup removes the dump without the cluster.
-	It("removes the child when the cluster is gone", func() {
+	// The DatabaseBackup removes the dump without the cluster, so the backup
+	// no longer needs it to go.
+	It("deletes the child and goes when the cluster is gone", func() {
 		w := createWorld()
 		backup := createBackup(w)
 		child := childOf(backup)
@@ -943,6 +1001,48 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 
 		expectGone(backup)
 		expectGone(child)
+	})
+
+	// A child in deletion removes its dump.
+	It("fails when the child is in deletion before it completed", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		child := childOf(backup)
+		holdChild(child)
+
+		Expect(k8sClient.Delete(ctx, child)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(Equal(
+				"the DatabaseBackup " + child.Name + " was deleted before the backup completed",
+			))
+		}, timeout, interval).Should(Succeed())
+		releaseChild(child)
+	})
+
+	// A Completed backup promises a dump to a restore.
+	It("fails instead of completing when the child was deleted while the Zeebe backup ran", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		child := childOf(backup)
+		completeChild(backup, w)
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
+		}, timeout, interval).Should(Succeed())
+
+		holdChild(child)
+		Expect(k8sClient.Delete(ctx, child)).To(Succeed())
+		managementAPI.SetRuntimeState(*backup.Status.ZeebeBackupID, string(camundaadmin.StateCompleted), "")
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("DatabaseBackup " + child.Name))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("was deleted"))
+		}, timeout, interval).Should(Succeed())
+		releaseChild(child)
 	})
 
 	It("reports InvalidReference for a missing cluster", func() {
@@ -1354,15 +1454,72 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		expectPending(backup, v1.ReasonInvalidReference)
 		Expect(readyCondition(backup).Message).To(ContainSubstring(`source 1 (prefix "P")`))
 		Expect(readyCondition(backup).Message).NotTo(ContainSubstring("source 0"))
-		Consistently(func(g Gomega) {
-			err := k8sClient.Get(
-				ctx, types.NamespacedName{
-					Namespace: w.namespace, Name: clusterclaim.ClaimLeaseName(w.cluster.Name),
-				}, &coordinationv1.Lease{},
-			)
-			g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the backup holds no claim on the cluster")
-		}, "2s", interval).Should(Succeed())
-		expectNoChild(backup, "no DatabaseBackup starts")
+		expectNoClaimAndNoChild(w, backup)
+	})
+
+	It("reports MissingSecret when the database has no backup credentials, before it takes the cluster", func() {
+		w := createWorld()
+		Eventually(func(g Gomega) {
+			g.Expect(
+				k8sClient.Get(ctx, client.ObjectKeyFromObject(w.dbConfig), w.dbConfig),
+			).To(Succeed())
+			w.dbConfig.Spec.BackupCredentialsSecretRef = nil
+			g.Expect(k8sClient.Update(ctx, w.dbConfig)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		backup := createBackup(w)
+		expectPending(backup, v1.ReasonMissingSecret)
+		expectNoClaimAndNoChild(w, backup)
+	})
+
+	It("waits until the server has been probed for its version", func() {
+		w := createWorld()
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.server), w.server)).To(Succeed())
+			w.server.Status.ServerVersion = ""
+			w.server.Status.ProbedAt = nil
+			g.Expect(k8sClient.Status().Update(ctx, w.server)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		backup := createBackup(w)
+		expectPending(backup, v1.ReasonInvalidReference)
+		Expect(readyCondition(backup).Message).To(ContainSubstring("not been probed"))
+	})
+
+	// The DatabaseServerConfig controller keeps the last version while a
+	// retargeted server is unreachable. A new backup must not start on it.
+	It("waits when the server was retargeted and the probe of the new spec failed", func() {
+		w := createWorld()
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.server), w.server)).To(Succeed())
+			w.server.Spec.Host = "postgres-18.databases.svc"
+			g.Expect(k8sClient.Update(ctx, w.server)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		probeServer(w.server, "17", metav1.ConditionFalse, v1.ReasonConnectionFailed)
+
+		backup := createBackup(w)
+		expectPending(backup, v1.ReasonInvalidReference)
+		Expect(readyCondition(backup).Message).To(ContainSubstring("current spec"))
+	})
+
+	It("reports MissingCredentials until the bucket credentials resolve", func() {
+		w := createWorld()
+		Expect(k8sClient.Delete(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "minio-credentials", Namespace: w.namespace},
+		})).To(Succeed())
+
+		backup := createBackup(w)
+		expectPending(backup, v1.ReasonMissingCredentials)
+	})
+
+	It("parks in Pending when the dump credentials Secret is gone", func() {
+		w := createWorld()
+		Expect(k8sClient.Delete(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "backup-user", Namespace: w.namespace},
+		})).To(Succeed())
+
+		backup := createBackup(w)
+		expectPending(backup, v1.ReasonMissingSecret)
 	})
 
 	It("parks in Pending until the binding is published, then starts", func() {
