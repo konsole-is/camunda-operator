@@ -1,0 +1,48 @@
+schemaVersion: 1
+description: >-
+  Two database classes of the operator. The shipped class cloudnative-pg serves the
+  DatabaseServer orders-db, which sets no size, so the class refuses it with
+  SizeFormMissing and starts no database. The class cloudnative-pg-large of the
+  same controller has a size offer whose memory limit is less than its
+  request, so the controller refuses the class with InvalidSizes. A class of
+  a controller that does not run never settles, so the page test adds the
+  class managed-postgres itself.
+seed:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: team-a
+  - apiVersion: core.camunda.io/v1
+    kind: DatabaseServerClass
+    metadata:
+      name: cloudnative-pg-large
+    spec:
+      controller: camunda.io/cloudnative-pg
+      parametersRef:
+        group: providers.camunda.io
+        kind: CloudNativePGSettings
+        name: default
+      sizes:
+        - name: medium
+          description: For a production cluster
+          size:
+            resources:
+              requests: { cpu: "1", memory: 2Gi }
+              limits: { cpu: "2", memory: 4Gi }
+        - name: large
+          description: For a large production cluster
+          size:
+            resources:
+              requests: { cpu: "4", memory: 16Gi }
+              limits: { cpu: "4", memory: 8Gi }
+  - apiVersion: core.camunda.io/v1
+    kind: DatabaseServer
+    metadata:
+      name: orders-db
+      namespace: team-a
+    spec:
+      class: cloudnative-pg
+      databaseServerConfig: orders-db
+      version: "17"
+      storage:
+        size: 10Gi
