@@ -882,6 +882,30 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		expectGone(&v1.DatabaseBackup{ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace}})
 	})
 
+	// A child that no controller picks up holds the cluster as long as a
+	// child that waits.
+	It("fails after the grace and deletes a child that never reports", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupRunning))
+			g.Expect(backup.Status.FirstFailedAt).NotTo(BeNil(), "the clock runs for a child that reports nothing")
+			condition := readyCondition(backup)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.Reason).To(Equal(v1.ReasonProgressing))
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("has not started"))
+		}, "20s", interval).Should(Succeed())
+		expectGone(&v1.DatabaseBackup{ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace}})
+	})
+
 	// A running child bounds its own waits, for example a pod that cannot
 	// start.
 	It("mirrors the waiting reason of a running child without a clock of its own", func() {

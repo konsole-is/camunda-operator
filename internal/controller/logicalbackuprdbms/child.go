@@ -257,9 +257,9 @@ func (r *LogicalBackupRDBMSReconciler) adopt(
 	return r.trackChild(ctx, backup, child)
 }
 
-// trackChild mirrors the DatabaseBackup onto the backup. A child that runs
-// gives its message. A child that waits gives its reason, and a child that
-// waits before its dump starts holds the backup for the mid-run grace. A
+// trackChild mirrors the DatabaseBackup onto the backup: its message, and the
+// reason of a child that waits. A child that has not started its dump holds
+// the backup for the mid-run grace, also when it reports nothing yet. A
 // running child bounds its own waits.
 func (r *LogicalBackupRDBMSReconciler) trackChild(
 	ctx context.Context,
@@ -277,22 +277,20 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 		return settle, nil
 	}
 
-	ready := meta.FindStatusCondition(child.Status.Conditions, v1.ConditionReady)
-	if ready == nil || ready.Reason == v1.ReasonProgressing {
-		r.recovered(backup)
-		message := "the DatabaseBackup " + child.Name + " starts"
-		if ready != nil {
-			message = ready.Message
-		}
-		conditions.Stage(backup, progressing(backup, message))
-
-		return hold{after: r.opts.RetryInterval}, nil
-	}
-
 	failure := &conditions.PreCheckFailure{
-		Reason:  ready.Reason,
-		Message: "DatabaseBackup " + child.Name + ": " + ready.Message,
+		Reason:  v1.ReasonProgressing,
+		Message: "the DatabaseBackup " + child.Name + " has not started",
 	}
+	ready := meta.FindStatusCondition(child.Status.Conditions, v1.ConditionReady)
+	switch {
+	case ready == nil:
+	case ready.Reason == v1.ReasonProgressing:
+		failure.Message = ready.Message
+	default:
+		failure.Reason = ready.Reason
+		failure.Message = "DatabaseBackup " + child.Name + ": " + ready.Message
+	}
+
 	if child.Status.Phase == v1.DatabaseBackupRunning {
 		r.recovered(backup)
 		conditions.Stage(backup, conditions.Failed(backup, failure))
