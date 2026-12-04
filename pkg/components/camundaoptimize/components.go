@@ -51,6 +51,11 @@ const (
 // (optimize.Dockerfile, USER 1001:1001).
 const optimizeUID int64 = 1001
 
+// mutationTokenClaims is the name of the mutation of tokenClaimsMutation. It
+// comes before the override mutations of the workload, so an extraEnv entry
+// replaces a claim.
+const mutationTokenClaims = "TokenClaims"
+
 // components are the components of one CamundaOptimize, in reconcile order.
 var components = []string{ComponentWebapp, ComponentImporter}
 
@@ -111,6 +116,7 @@ func Build(in Input) ([]*component.Component, error) {
 // ServiceMonitor of one component.
 func buildComponent(in Input, name string) (*component.Component, error) {
 	workload, err := deployment.NewBuilder(deploymentFor(in, name)).
+		WithMutation(tokenClaimsMutation(in)).
 		WithMutation(workloadmutations.Mutations(in.workload(name), optimizeContainer)...).
 		Build()
 	if err != nil {

@@ -18,16 +18,19 @@ package camundaoptimize
 
 import (
 	"os"
-	"path/filepath"
+	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
-// sourceDirEnv names the local checkout of camunda/camunda that the source
-// scan reads. The scan is skipped without it. It is the same variable that
+// sourceDirEnv names the local clone of camunda/camunda that the source scan
+// reads. The scan is skipped without it. It is the same variable that
 // pkg/camundaconfig uses for the unified-configuration keys.
 const sourceDirEnv = "CAMUNDA_SOURCE_DIR"
 
@@ -63,11 +66,27 @@ var serviceConfigEnv = []string{
 	envIdentityAudience,
 }
 
-// Every variable that this package sets exists in the Optimize source at the
-// supported version. Spring silently ignores a variable it does not know, so a
+// tokenClaimEnv lists the variables of the camunda.security keys that this
+// package sets from 8.10. pkg/camundaconfig proves each key in the source of
+// every minor that declares it.
+var tokenClaimEnv = []string{
+	camundaconfig.KeyOIDCUsernameClaim.Env(),
+	camundaconfig.KeyOIDCClientIDClaim.Env(),
+}
+
+// sourceTags are the tags of camunda/camunda that the scan reads, one per
+// supported minor. CAMUNDA_SOURCE_REF_<major>_<minor>, such as
+// CAMUNDA_SOURCE_REF_8_10, names another ref for one minor.
+var sourceTags = map[camundaversion.Minor]string{
+	camundaversion.Minor89:  "8.9.31",
+	camundaversion.Minor810: "8.10.13",
+}
+
+// Every variable that this package sets exists in the Optimize source of each
+// supported minor. Spring silently ignores a variable it does not know, so a
 // typo would leave the setting at its default with no error anywhere. Run with
-// CAMUNDA_SOURCE_DIR pointing at a checkout of camunda/camunda at the
-// supported tag.
+// CAMUNDA_SOURCE_DIR pointing at a clone of camunda/camunda that holds the
+// tags of sourceTags.
 func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 	t.Parallel()
 
@@ -76,7 +95,57 @@ func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 		t.Skipf("%s is not set", sourceDirEnv)
 	}
 
-	config := readSource(t, dir, serviceConfig)
+	for _, m := range camundaversion.Minors() {
+		t.Run(string(m), func(t *testing.T) {
+			ref := sourceTag(t, m)
+			read := func(path string) string {
+				t.Helper()
+
+				content, err := showAt(dir, ref, path)
+				require.NoError(t, err, "reading %s at %s", path, ref)
+
+				return content
+			}
+			checkOptimizeSource(t, read)
+
+			// The claims are a setting of 8.10 and later.
+			order, err := m.Compare(camundaversion.Minor810)
+			require.NoError(t, err)
+			if order < 0 {
+				return
+			}
+			for _, name := range tokenClaimEnv {
+				assert.True(t, camundaconfig.IsDeclaredFor(m, name), "%s is not declared for %s", name, m)
+			}
+			assert.Contains(
+				t,
+				read("optimize/backend/src/main/java/io/camunda/optimize/rest/security/csl/"+
+					"OptimizeSecurityConfigCompatibilityPostProcessor.java"),
+				`OIDC_PREFIX = "camunda.security.authentication.oidc."`,
+				"Optimize does not bind the camunda.security OIDC keys",
+			)
+			// The Identity SDK reads the CAMUNDA_OPTIMIZE_IDENTITY_* variables
+			// through camunda.identity.*, so the 8.10 render keeps them.
+			assert.Contains(
+				t,
+				read("optimize/backend/pom.xml"),
+				"<artifactId>identity-spring-boot-starter</artifactId>",
+			)
+			assert.Contains(
+				t,
+				read("optimize/backend/src/main/resources/application-ccsm.yaml"),
+				"${"+envIdentityIssuerURL,
+			)
+		})
+	}
+}
+
+// checkOptimizeSource checks the variables and the constants of this package
+// against the Optimize source that read returns.
+func checkOptimizeSource(t *testing.T, read func(path string) string) {
+	t.Helper()
+
+	config := read(serviceConfig)
 	for _, name := range serviceConfigEnv {
 		assert.Contains(t, config, "${"+name, "%s is not a placeholder of %s", name, serviceConfig)
 	}
@@ -84,24 +153,16 @@ func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 	// The remaining values are constants of the Java source rather than
 	// placeholders of the configuration file.
 	assert.Contains(t, config, "ports:", "%s declares no container ports", serviceConfig)
+	constants := read("optimize/util/optimize-commons/src/main/java/io/camunda/optimize/" +
+		"service/util/configuration/ConfigurationServiceConstants.java")
+	assert.Contains(t, constants, `CCSM_PROFILE = "`+profileCCSM+`"`)
+	assert.Contains(t, constants, envDatabase+` = "`+envDatabase+`"`)
 	assert.Contains(
 		t,
-		readSource(t, dir, "optimize/util/optimize-commons/src/main/java/io/camunda/optimize/"+
-			"service/util/configuration/ConfigurationServiceConstants.java"),
-		`CCSM_PROFILE = "`+profileCCSM+`"`,
-	)
-	assert.Contains(
-		t,
-		readSource(t, dir, "optimize/util/optimize-commons/src/main/java/io/camunda/optimize/"+
-			"service/util/configuration/ConfigurationServiceConstants.java"),
-		envDatabase+` = "`+envDatabase+`"`,
-	)
-	assert.Contains(
-		t,
-		readSource(t, dir, "optimize/backend/src/main/java/io/camunda/optimize/rest/HealthRestService.java"),
+		read("optimize/backend/src/main/java/io/camunda/optimize/rest/HealthRestService.java"),
 		`READYZ_PATH = "`+strings.TrimPrefix(readinessPath, "/api")+`"`,
 	)
-	properties := readSource(t, dir, applicationProperties)
+	properties := read(applicationProperties)
 	assert.Contains(t, properties, "management.endpoints.web.base-path=/actuator")
 	assert.Contains(t, properties, "prometheus")
 	// The liveness probe reads the Spring Boot health endpoint, so Optimize
@@ -110,19 +171,24 @@ func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 	// Elasticsearch client rather than on spring-boot-starter-data-elasticsearch,
 	// which is what would auto-configure one.
 	assert.Contains(t, properties, "health")
-	assert.NotContains(
-		t,
-		readSource(t, dir, "optimize/backend/pom.xml"),
-		"spring-boot-starter-data-elasticsearch",
-	)
+	assert.NotContains(t, read("optimize/backend/pom.xml"), "spring-boot-starter-data-elasticsearch")
 }
 
-// readSource returns the content of a file of the camunda/camunda checkout.
-func readSource(t *testing.T, dir, path string) string {
+// sourceTag returns the ref that the scan reads for the minor m.
+func sourceTag(t *testing.T, m camundaversion.Minor) string {
 	t.Helper()
 
-	content, err := os.ReadFile(filepath.Join(dir, path))
-	require.NoError(t, err, "reading %s", path)
+	if ref := os.Getenv("CAMUNDA_SOURCE_REF_" + strings.ReplaceAll(string(m), ".", "_")); ref != "" {
+		return ref
+	}
+	ref, ok := sourceTags[m]
+	require.True(t, ok, "sourceTags has no tag for the minor %s", m)
 
-	return string(content)
+	return ref
+}
+
+// showAt returns the content of the file path at ref in the clone dir.
+func showAt(dir, ref, path string) (string, error) {
+	out, err := exec.Command("git", "-C", dir, "show", ref+":"+path).Output()
+	return string(out), err
 }

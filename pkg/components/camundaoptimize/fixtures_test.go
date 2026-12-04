@@ -35,6 +35,7 @@ const (
 	fixtureCluster    = "my-cluster"
 	fixtureClusterUID = "my-cluster-uid"
 	fixtureVersion    = "8.9.4"
+	fixtureVersion810 = "8.10.13"
 	fixtureBackend    = "elasticsearch|http://elasticsearch.camunda.svc:9200"
 	fixturePathURL    = "https://camunda.example.com/optimize"
 )
@@ -154,14 +155,23 @@ func fixtureUnderPath(t *testing.T) Input {
 	})
 }
 
+// on810 returns a fixture moved to Camunda 8.10.
+func on810(in Input) Input {
+	in.Optimize.Spec.Version = fixtureVersion810
+
+	return in
+}
+
 // goldenFixtures are the fixtures that the golden test renders, by directory
 // name.
 func goldenFixtures(t *testing.T) map[string]Input {
 	t.Helper()
 
 	return map[string]Input{
-		"minimal":    fixtureMinimal(t),
-		"realistic":  fixtureRealistic(t),
-		"under-path": fixtureUnderPath(t),
+		"minimal":        fixtureMinimal(t),
+		"realistic":      fixtureRealistic(t),
+		"under-path":     fixtureUnderPath(t),
+		"minimal-8.10":   on810(fixtureMinimal(t)),
+		"realistic-8.10": on810(fixtureRealistic(t)),
 	}
 }
