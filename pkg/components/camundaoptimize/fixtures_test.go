@@ -69,13 +69,15 @@ func newInput(t *testing.T, mutate func(in *Input)) Input {
 		Auth: &v1.ManagementAuthConfig{
 			ObjectMeta: metav1.ObjectMeta{Name: "management-auth"},
 			Spec: v1.ManagementAuthConfigSpec{
-				BaseURL:   "http://identity.camunda.svc:8080",
-				IssuerURL: "https://identity.example.com/realms/camunda",
-				AuthURL:   "https://identity.example.com/realms/camunda/protocol/openid-connect/auth",
-				TokenURL:  "https://identity.example.com/realms/camunda/protocol/openid-connect/token",
-				JwksURL:   "https://identity.example.com/realms/camunda/protocol/openid-connect/certs",
-				ClientID:  "optimize",
-				Audience:  "optimize-api",
+				BaseURL:       "http://identity.camunda.svc:8080",
+				IssuerURL:     "https://identity.example.com/realms/camunda",
+				AuthURL:       "https://identity.example.com/realms/camunda/protocol/openid-connect/auth",
+				TokenURL:      "https://identity.example.com/realms/camunda/protocol/openid-connect/token",
+				JwksURL:       "https://identity.example.com/realms/camunda/protocol/openid-connect/certs",
+				ClientID:      "optimize",
+				Audience:      "optimize-api",
+				UsernameClaim: "preferred_username",
+				ClientIDClaim: "client_id",
 				ClientSecretRef: v1.SecretKeyRef{
 					Name:      "optimize-client",
 					Namespace: fixtureNamespace,

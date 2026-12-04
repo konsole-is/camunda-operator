@@ -444,6 +444,8 @@ func TestManagementAuthSpecInTheKeycloakModes(t *testing.T) {
 	)
 	assert.Equal(t, keycloakClientOptimize, spec.ClientID)
 	assert.Equal(t, keycloakAudienceOptimize, spec.Audience)
+	assert.Equal(t, "preferred_username", spec.UsernameClaim)
+	assert.Equal(t, "client_id", spec.ClientIDClaim)
 	assert.Equal(
 		t,
 		v1.SecretKeyRef{

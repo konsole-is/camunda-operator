@@ -37,6 +37,8 @@ The OIDC client credentials here are the defaults of the environment. A [Camunda
 
 `usernameClaim` and `clientIdClaim` name the claims that identify a caller. A token that holds the client id claim is a machine client. A token without it is a person, identified by the username claim. The claim identifies a caller and grants nothing: the `spec.auth.admin` block of a `CamundaCluster` makes a caller an administrator.
 
+A [CamundaManagementCluster](camundamanagementcluster.md) in the `oidc` mode writes both claims into its `ManagementAuthConfig`. Optimize 8.10 and later uses them to tell a person from a machine client.
+
 > **Caution:** The claim that you name in `clientIdClaim` must be present in the tokens of machine clients only. If the tokens of persons also carry that claim, every person becomes a machine client, even after a browser login. Some providers put a client identifier in every token, for example `azp` in Keycloak. Pick a claim that the provider adds to machine tokens only.
 
 ## Split horizon

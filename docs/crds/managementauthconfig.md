@@ -33,6 +33,23 @@ graph LR
     OPT[CamundaOptimize] -.->|managementAuthRef| MAC
 ```
 
+## Token claims
+
+`usernameClaim` and `clientIdClaim` name the claims of a token that hold the username of a person and the client ID of a machine client. Optimize 8.10 and later reads them. An older Optimize ignores them. A management plane writes the claims of its identity provider. If you write the contract by hand, set the claims of your provider:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: ManagementAuthConfig
+metadata:
+  name: my-management-auth
+spec:
+  usernameClaim: preferred_username
+  clientIdClaim: client_id
+  # ... the rest of your contract
+```
+
+Without `usernameClaim`, Optimize reads the username from `sub`. Without `clientIdClaim`, Optimize treats each token as the token of a person, and the Optimize API answers `401` to each machine client. [CamundaOptimize](camundaoptimize.md#token-claims) describes what Optimize does with the claims.
+
 ## Who wrote this contract
 
 A contract that a [CamundaManagementCluster](camundamanagementcluster.md) wrote carries two labels that name its owner:

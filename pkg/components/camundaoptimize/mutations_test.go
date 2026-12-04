@@ -167,34 +167,57 @@ func TestExtraEnvOverridesARenderedVariable(t *testing.T) {
 
 // From 8.10, Optimize classifies a bearer token as a user's or an API
 // client's by two claims, and answers 401 on its public API to a token that it
-// cannot classify as a client's. Both workloads get the claims of a Keycloak
-// token.
-func TestOptimize810ClassifiesTokensByTheKeycloakClaims(t *testing.T) {
+// cannot classify as a client's. Both workloads get the claims of the
+// contract.
+func TestOptimize810ClassifiesTokensByTheClaimsOfTheContract(t *testing.T) {
 	t.Parallel()
 
-	comps, err := Build(on810(fixtureMinimal(t)))
+	in := on810(fixtureMinimal(t))
+	in.Auth.Spec.UsernameClaim = "unique_name"
+	in.Auth.Spec.ClientIDClaim = "azp"
+	comps, err := Build(in)
 	require.NoError(t, err)
 
 	for _, comp := range comps {
 		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
 		assert.Equal(
 			t,
-			"preferred_username",
+			"unique_name",
 			envValueNamed(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM"),
 			comp.GetName(),
 		)
 		assert.Equal(
 			t,
-			"client_id",
+			"azp",
 			envValueNamed(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM"),
 			comp.GetName(),
 		)
 	}
 }
 
-// Optimize 8.10 still checks the Optimize permission and looks up users and
-// tenants through the Identity SDK, which reads the CAMUNDA_OPTIMIZE_IDENTITY_*
-// variables. The claims come on top of them and replace none.
+// A claim that the contract leaves empty keeps the default of Optimize, so
+// the operator renders nothing for it.
+func TestOptimize810RendersNoClaimThatTheContractLeavesEmpty(t *testing.T) {
+	t.Parallel()
+
+	in := on810(fixtureMinimal(t))
+	in.Auth.Spec.UsernameClaim = ""
+	in.Auth.Spec.ClientIDClaim = ""
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM")
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM")
+	}
+}
+
+// Optimize 8.10 keeps reading the CAMUNDA_OPTIMIZE_IDENTITY_* variables: at
+// 8.10.13, OptimizeCcsmComponentAccessPolicy checks the Optimize permission
+// through the Identity SDK, which binds camunda.identity.*, and
+// optimize/backend/src/main/resources/application-ccsm.yaml fills that block
+// from these variables. The claims come on top of them and replace none.
 func TestOptimize810KeepsTheIdentityConnection(t *testing.T) {
 	t.Parallel()
 

@@ -138,6 +138,9 @@ type IdentityProvider struct {
 	// UsernameClaim is the token claim that holds the username of a person,
 	// or empty for the default of each component.
 	UsernameClaim string
+	// TokenClaims are the claims of the tokens of this provider that the
+	// ManagementAuthConfig publishes for Optimize.
+	TokenClaims TokenClaims
 	// AdminCredentials names the Secret with the Keycloak administrator that
 	// Management Identity signs in with to create the realm, the clients, and
 	// the initial administrator. It is nil in the oidc mode, which bootstraps
@@ -151,6 +154,14 @@ type IdentityProvider struct {
 	CABundle *v1.LocalSecretKeyRef
 	// Clients is the provider client of each component.
 	Clients ProviderClients
+}
+
+// TokenClaims are the claims that hold the username of a person and the
+// client ID of a machine client. In the Keycloak modes they are the claims of
+// a Keycloak token. In the oidc mode they are those of the platform config,
+// and either can be empty.
+type TokenClaims struct {
+	Username, ClientID string
 }
 
 // ProviderClients is the identity provider client of each component of the
@@ -333,6 +344,7 @@ func resolveOIDC(in Input) (IdentityProvider, error) {
 		TokenURL:         oidc.TokenURL,
 		JwksURL:          oidc.JWKSURL,
 		UsernameClaim:    oidc.UsernameClaim,
+		TokenClaims:      TokenClaims{Username: oidc.UsernameClaim, ClientID: oidc.ClientIDClaim},
 		Clients:          clients,
 	}, nil
 }
@@ -519,6 +531,7 @@ func keycloakProvider(
 		KeycloakURL:       backendURL,
 		KeycloakPublicURL: publicURL,
 		Realm:             realm,
+		TokenClaims:       TokenClaims{Username: keycloakUsernameClaim, ClientID: keycloakClientIDClaim},
 		AdminCredentials:  admin,
 		CABundle:          caBundle,
 		Clients:           keycloakClients(in),

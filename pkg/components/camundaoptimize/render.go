@@ -105,12 +105,6 @@ const (
 
 // The literal values the renderer sets.
 const (
-	// claimUsername and claimClientID are the claims of a Keycloak token that
-	// hold the user name and the client ID. Optimize 8.10 classifies a bearer
-	// token by them, and answers 401 on its public API to a token that it
-	// cannot classify as a client's.
-	claimUsername = "preferred_username"
-	claimClientID = "client_id"
 	// profileCCSM is the Spring profile of a Self-Managed Optimize
 	// (ConfigurationServiceConstants.CCSM_PROFILE). It activates
 	// application-ccsm.yaml, which binds the Management Identity settings.
@@ -289,19 +283,33 @@ func identityEnv(in Input) []corev1.EnvVar {
 	}
 }
 
-// tokenClaimsMutation sets the token claims of camunda.security on an
-// Optimize of 8.10 or later. Optimize derives every other OIDC setting from
-// identityEnv, but no claim.
+// tokenClaimsMutation sets the token claims of the contract on an Optimize of
+// 8.10 or later, each one that the contract names. Optimize 8.10 classifies a
+// bearer token as the token of a person or of a client by them, and derives
+// every other OIDC setting from identityEnv.
 func tokenClaimsMutation(in Input) deployment.Mutation {
+	auth := in.Auth.Spec
+	claims := []struct {
+		key   camundaconfig.Key
+		value string
+	}{
+		{camundaconfig.KeyOIDCUsernameClaim, auth.UsernameClaim},
+		{camundaconfig.KeyOIDCClientIDClaim, auth.ClientIDClaim},
+	}
+
+	var env []corev1.EnvVar
+	for _, claim := range claims {
+		if claim.value != "" {
+			env = append(env, camundaconfig.Var(claim.key, claim.value))
+		}
+	}
+
 	return deployment.Mutation{
 		Name:    mutationTokenClaims,
 		Feature: camundaversion.Gate(in.Optimize.Spec.Version, ">= 8.10.0-0"),
 		Mutate: func(m *deployment.Mutator) error {
 			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
-				c.EnsureEnvVars([]corev1.EnvVar{
-					camundaconfig.Var(camundaconfig.KeyOIDCUsernameClaim, claimUsername),
-					camundaconfig.Var(camundaconfig.KeyOIDCClientIDClaim, claimClientID),
-				})
+				c.EnsureEnvVars(env)
 				return nil
 			})
 			return nil

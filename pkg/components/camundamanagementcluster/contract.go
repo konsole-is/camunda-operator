@@ -35,8 +35,8 @@ func ContractLabels(mc *v1.CamundaManagementCluster) map[string]string {
 }
 
 // ManagementAuthSpec derives the ManagementAuthConfig that Optimize reads: the
-// endpoints of the identity provider, the base URL of Management Identity, and
-// the Optimize client. Every field comes from in.Provider, so the derivation
+// endpoints and the token claims of the identity provider, the base URL of
+// Management Identity, and the Optimize client. Every field comes from in.Provider, so the derivation
 // is the same in all three identity provider modes.
 //
 // The client secret reference keeps the namespace it was declared in. The
@@ -55,6 +55,8 @@ func ManagementAuthSpec(in Input) v1.ManagementAuthConfigSpec {
 		JwksURL:          in.Provider.JwksURL,
 		ClientID:         optimize.ID,
 		Audience:         optimize.Audience,
+		UsernameClaim:    in.Provider.TokenClaims.Username,
+		ClientIDClaim:    in.Provider.TokenClaims.ClientID,
 	}
 	if optimize.SecretRef != nil {
 		spec.ClientSecretRef = *optimize.SecretRef

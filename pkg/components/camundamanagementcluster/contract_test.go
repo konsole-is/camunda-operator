@@ -50,6 +50,23 @@ func TestManagementAuthSpecInOIDCMode(t *testing.T) {
 	)
 }
 
+// In the oidc mode the contract carries the token claims of the platform
+// config, so Optimize classifies the tokens of that provider by them.
+func TestManagementAuthSpecInOIDCModeCarriesTheClaimsOfThePlatformConfig(t *testing.T) {
+	t.Parallel()
+
+	in := newInput(t, func(in *Input) {
+		in.Platform = newPlatform(func(p *v1.CamundaPlatformConfigSpec) {
+			p.Auth.OIDC.UsernameClaim = "unique_name"
+			p.Auth.OIDC.ClientIDClaim = "azp"
+		})
+	})
+
+	spec := ManagementAuthSpec(in)
+	assert.Equal(t, "unique_name", spec.UsernameClaim)
+	assert.Equal(t, "azp", spec.ClientIDClaim)
+}
+
 // The contract is cluster-scoped and its owner is namespaced, so the owner
 // labels carry both the name and the namespace of the management cluster.
 func TestContractLabelsCarryTheOwnerAndItsNamespace(t *testing.T) {
