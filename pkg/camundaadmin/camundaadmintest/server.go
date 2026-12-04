@@ -91,6 +91,9 @@ type Server struct {
 	// recovering counts, per runtime operation, the calls left that answer
 	// 503 for a partition in recovery.
 	recovering map[string]int
+	// scaling counts, per runtime operation, the calls left that answer 409
+	// for a scaling in progress.
+	scaling map[string]int
 	// physicalTenants makes the runtime answers carry the physical tenant
 	// fields of Camunda 8.10.
 	physicalTenants bool
@@ -106,6 +109,7 @@ func New() *Server {
 		historyStarts:   map[int64]int{},
 		runtimeStarts:   map[int64]int{},
 		recovering:      map[string]int{},
+		scaling:         map[string]int{},
 		nextGeneratedID: 1,
 	}
 	s.Start(s.handle)
@@ -187,6 +191,15 @@ func (s *Server) RecoverNext(op string, n int) {
 	s.Lock()
 	defer s.Unlock()
 	s.recovering[op] = n
+}
+
+// ScaleNext makes the next n calls of the runtime operation op answer 409
+// with the message that Camunda answers while the cluster scales. op takes
+// the values of RecoverNext.
+func (s *Server) ScaleNext(op string, n int) {
+	s.Lock()
+	defer s.Unlock()
+	s.scaling[op] = n
 }
 
 // ReportPhysicalTenants makes the runtime answers carry the fields that
@@ -336,7 +349,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			errorBody(w, http.StatusInternalServerError, "injected runtime delete failure")
 			return
 		}
-		if s.inRecovery(w, "runtimeDelete") {
+		if s.inRecovery(w, "runtimeDelete") || s.whileScaling(w, "runtimeDelete") {
 			return
 		}
 		id, _ := strconv.ParseInt(strings.TrimPrefix(path, "/backupRuntime/"), 10, 64)
@@ -420,7 +433,7 @@ func (s *Server) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 		errorBody(w, http.StatusInternalServerError, "injected runtime start failure")
 		return
 	}
-	if s.inRecovery(w, "runtimeStart") {
+	if s.inRecovery(w, "runtimeStart") || s.whileScaling(w, "runtimeStart") {
 		return
 	}
 	var id int64
@@ -492,7 +505,7 @@ func (s *Server) handleRuntimeStatus(w http.ResponseWriter, path string) {
 		errorBody(w, http.StatusInternalServerError, "injected runtime status failure")
 		return
 	}
-	if s.inRecovery(w, "runtimeStatus") {
+	if s.inRecovery(w, "runtimeStatus") || s.whileScaling(w, "runtimeStatus") {
 		return
 	}
 	id, _ := strconv.ParseInt(strings.TrimPrefix(path, "/backupRuntime/"), 10, 64)
@@ -536,6 +549,22 @@ func (s *Server) inRecovery(w http.ResponseWriter, op string) bool {
 	}
 	s.recovering[op]--
 	errorBody(w, http.StatusServiceUnavailable, "Partition 1 is currently in recovery mode.")
+
+	return true
+}
+
+// whileScaling consumes one injected scaling of op and, when there was one,
+// answers 409 with the message of Camunda.
+func (s *Server) whileScaling(w http.ResponseWriter, op string) bool {
+	if s.scaling[op] <= 0 {
+		return false
+	}
+	s.scaling[op]--
+	errorBody(
+		w,
+		http.StatusConflict,
+		"Cannot take backup while scaling is in progress. Please retry after scaling is completed.",
+	)
 
 	return true
 }

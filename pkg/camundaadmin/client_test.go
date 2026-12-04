@@ -325,6 +325,42 @@ func TestRuntimeCallsWhileAPartitionRecoversAreUnreachable(t *testing.T) {
 	}
 }
 
+// The runtime endpoints answer 409 with a fixed message while the cluster
+// scales, the same status as a real id conflict. The scaling ends by itself,
+// so the call is one to wait out, and never ErrConflict.
+func TestRuntimeCallsWhileTheClusterScalesAreUnreachable(t *testing.T) {
+	id := int64(12)
+	calls := map[string]func(context.Context, *camundaadmin.Client) error{
+		"runtimeStart": func(ctx context.Context, c *camundaadmin.Client) error {
+			_, err := c.StartRuntimeBackup(ctx, &id)
+			return err
+		},
+		"runtimeStatus": func(ctx context.Context, c *camundaadmin.Client) error {
+			_, err := c.RuntimeBackupStatus(ctx, id)
+			return err
+		},
+		"runtimeDelete": func(ctx context.Context, c *camundaadmin.Client) error {
+			return c.DeleteRuntimeBackup(ctx, id)
+		},
+	}
+
+	for op, call := range calls {
+		t.Run(op, func(t *testing.T) {
+			ctx := context.Background()
+			client, server := newClient(t)
+			server.ScaleNext(op, 1)
+
+			err := call(ctx, client)
+			require.ErrorIs(t, err, camundaadmin.ErrUnreachable)
+			assert.NotErrorIs(t, err, camundaadmin.ErrConflict)
+			assert.NotErrorIs(t, err, camundaadmin.ErrRejected)
+			assert.Contains(t, err.Error(), "scaling is in progress")
+
+			assert.NoError(t, call(ctx, client), "the call succeeds once the scaling is done")
+		})
+	}
+}
+
 func TestDeleteRuntimeBackupIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 	client, server := newClient(t)

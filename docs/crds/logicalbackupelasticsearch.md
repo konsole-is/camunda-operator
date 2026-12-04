@@ -48,7 +48,7 @@ A cluster holds one backup or one restore at a time. A backup that finds another
 
 ## Time limits
 
-If the management API or Elasticsearch is unreachable during a step, the backup retries for 10 minutes. The same applies when the management API answers 503, for example while a partition is in recovery. After that, the step fails and the backup resumes exporting. The resume of exporting is retried for 30 minutes. After that, the backup ends as `Failed` with reason `ResumeFailed`, and exporting stays paused. If the cluster is suspended during the run, the backup waits in its step.
+If the management API or Elasticsearch is unreachable during a step, the backup retries for 10 minutes. The same applies while the management API cannot serve the call: it answers 503 while a partition is in recovery, and 409 while the cluster scales. After that, the step fails and the backup resumes exporting. The resume of exporting is retried for 30 minutes. After that, the backup ends as `Failed` with reason `ResumeFailed`, and exporting stays paused. If the cluster is suspended during the run, the backup waits in its step.
 
 ## Changes
 
@@ -79,7 +79,7 @@ When you delete the backup, the operator deletes the snapshots and the partition
 | `Ready` | `StorageTypeMismatch` | The cluster does not store its data in Elasticsearch. | Use `LogicalBackupRDBMS` for a relational cluster. |
 | `Ready` | `InvalidReference` | The cluster, its `SearchConfig`, or its `ObjectStorageConfig` does not exist, or the cluster publishes no snapshot repository. | Read the message. Create the resource, or set `snapshotStorageRef` on the `ElasticsearchCluster`. |
 | `Ready` | `MissingSecret` | A credentials Secret does not exist: the one that `status.management` of the cluster names, or the Elasticsearch credentials. | Create the Secret that the message names. |
-| `Ready` | `ConnectionFailed` | The management API or Elasticsearch is unreachable, or the management API answers 503. The step is retried. | Make sure that the endpoint answers. After 10 minutes the step fails. |
+| `Ready` | `ConnectionFailed` | The management API or Elasticsearch is unreachable, or the management API cannot serve the call now. The step is retried. | Make sure that the endpoint answers. After 10 minutes the step fails. |
 
 `status.phase` is `Pending`, `Running`, `Completed`, or `Failed`. `Completed` and `Failed` are terminal. The phase `Failed` has the reason `Failed` or `ResumeFailed`, and `ResumeFailed` means that exporting also stays paused. `status.step` is the current step: `PauseExporting`, `BackupHistory`, `SnapshotRecords`, `BackupRuntime`, or `ResumeExporting`.
 

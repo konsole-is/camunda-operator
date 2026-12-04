@@ -52,9 +52,10 @@ import (
 
 // ErrUnreachable, ErrRejected, and ErrConflict classify every failure of the
 // client. ErrUnreachable means the endpoint did not answer (connection,
-// timeout), or that Client got a 503: the cluster cannot serve the call now,
-// for example while a partition is in recovery. The caller maps it to
-// ConnectionFailed and retries. ErrRejected means the endpoint answered with
+// timeout), or that the cluster cannot serve the call of Client now: a 503,
+// for example while a partition is in recovery, or a runtime backup call
+// while the cluster scales. The caller maps it to ConnectionFailed and
+// retries. ErrRejected means the endpoint answered with
 // an error; the message carries the response body.
 //
 // ErrConflict is the one failure a caller must interpret itself: a runtime
@@ -357,14 +358,14 @@ func (c *Client) StartRuntimeBackup(ctx context.Context, id *int64) (int64, erro
 		}
 	}
 
-	body, status, err := c.api.Do(ctx, adminhttp.Request{
+	body, status, err := c.doRuntime(ctx, adminhttp.Request{
 		Method: http.MethodPost,
 		Path:   "/actuator/backupRuntime",
 		Body:   request,
 		Accept: adminhttp.Status(http.StatusAccepted),
 	})
 	if err != nil {
-		if status == http.StatusConflict {
+		if status == http.StatusConflict && errors.Is(err, ErrRejected) {
 			return 0, fmt.Errorf("%w: %v", ErrConflict, err)
 		}
 
@@ -385,10 +386,37 @@ func (c *Client) StartRuntimeBackup(ctx context.Context, id *int64) (int64, erro
 	return response.BackupID, nil
 }
 
+// scalingRejection starts the message of the 409 that the runtime backup
+// endpoints answer while the cluster scales (BackupEndpoint.mapErrorResponse
+// at 8.9 and 8.10). A real id conflict answers 409 with another message.
+const scalingRejection = "Cannot take backup while scaling is in progress"
+
+// doRuntime sends a call of the runtime backup endpoints. A 409 for a scaling
+// in progress is ErrUnreachable, because the call succeeds once the scaling
+// is done. Every other answer is the one of adminhttp.
+func (c *Client) doRuntime(ctx context.Context, req adminhttp.Request) ([]byte, int, error) {
+	payload, status, err := c.api.Do(ctx, req)
+	if err == nil || status != http.StatusConflict {
+		return payload, status, err
+	}
+
+	var answer struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(payload, &answer) != nil || !strings.HasPrefix(answer.Message, scalingRejection) {
+		return payload, status, err
+	}
+
+	return payload, status, fmt.Errorf(
+		"%w: %s %s returned 409: %s",
+		ErrUnreachable, req.Method, req.Path, answer.Message,
+	)
+}
+
 // RuntimeBackupStatus reports the status of the runtime backup id. A backup
 // that does not exist is StateDoesNotExist, not an error.
 func (c *Client) RuntimeBackupStatus(ctx context.Context, id int64) (BackupStatus, error) {
-	body, status, err := c.api.Do(ctx, adminhttp.Request{
+	body, status, err := c.doRuntime(ctx, adminhttp.Request{
 		Method: http.MethodGet,
 		Path:   "/actuator/backupRuntime/" + strconv.FormatInt(id, 10),
 		Accept: adminhttp.Status(http.StatusOK),
@@ -430,7 +458,7 @@ func (c *Client) RuntimeBackupStatus(ctx context.Context, id int64) (BackupStatu
 // backup that does not exist is success, so a re-entrant finalizer can call
 // it again.
 func (c *Client) DeleteRuntimeBackup(ctx context.Context, id int64) error {
-	_, status, err := c.api.Do(ctx, adminhttp.Request{
+	_, status, err := c.doRuntime(ctx, adminhttp.Request{
 		Method: http.MethodDelete,
 		Path:   "/actuator/backupRuntime/" + strconv.FormatInt(id, 10),
 		Accept: adminhttp.Status(http.StatusNoContent),
