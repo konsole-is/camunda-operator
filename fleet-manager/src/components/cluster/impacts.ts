@@ -109,6 +109,7 @@ export const SPEC_FIELDS = {
   version: "brokers",
   externalUrl: "brokers",
   serviceAccount: "brokers",
+  secrets: "brokers",
   auth: "brokers",
   zeebe: "brokers",
   gateway: "brokers",

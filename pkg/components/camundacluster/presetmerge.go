@@ -85,7 +85,7 @@ const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"
 // whole block. A release carries only versions, images, and environment, so
 // it takes part in the version and the environment rules alone. The
 // instance-bound fields (platformConfigRef, presetRef, releaseRef,
-// externalUrl, serviceAccount, storage, backupStorageRef,
+// externalUrl, serviceAccount, secrets, storage, backupStorageRef,
 // documentStorageRef, monitoring, suspend, pause) come from spec, and a
 // preset cannot set connectors.serviceAccount.name. A nil preset or release
 // is an empty layer. The result shares no memory with spec, preset, or
@@ -113,6 +113,7 @@ func MergeSpec(
 	merged.ReleaseRef = spec.ReleaseRef
 	merged.ExternalURL = spec.ExternalURL
 	merged.ServiceAccount = spec.ServiceAccount
+	merged.Secrets = spec.Secrets
 	merged.Storage = spec.Storage
 	merged.BackupStorageRef = spec.BackupStorageRef
 	merged.DocumentStorageRef = spec.DocumentStorageRef

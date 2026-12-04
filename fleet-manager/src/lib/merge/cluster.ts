@@ -74,6 +74,7 @@ export const clusterRules = {
   version: "value",
   externalUrl: { instance: "value" },
   serviceAccount: { instance: "block" },
+  secrets: { instance: "block" },
   auth: { merge: mergeAuth },
   zeebe: {
     fields: {

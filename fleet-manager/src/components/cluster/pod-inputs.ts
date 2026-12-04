@@ -62,6 +62,9 @@ export function podInputs(
     },
     secret,
     account: accountOf(spec),
+    // A changed value in a Secret of the file store restarts no pod, so
+    // only the spec counts.
+    secrets: spec.secrets,
     buckets: [spec.backupStorageRef, spec.documentStorageRef],
     backup: backupOf(spec, p),
   };
