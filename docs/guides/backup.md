@@ -266,7 +266,8 @@ status:
   phase: Completed
   backupId: 1755640800000
   zeebeBackupId: 1755640812345
-  objectKey: backups/my-cluster-ns/my-cluster/1755640800000/3f9c2a7e-2b1d-4f0e-9c1a-7d2f4b8e6a10/camunda.dump
+  databaseBackup: my-cluster-backup
+  objectKey: backups/my-cluster-ns/_databases/my-camunda-db/3f9c2a7e-2b1d-4f0e-9c1a-7d2f4b8e6a10/database.dump
   bucketRef: my-backup-bucket
   completionTime: "2026-08-19T22:09:12Z"
   conditions:
@@ -338,7 +339,7 @@ Do not use a `DatabaseBackup` for the database of a `CamundaCluster`. Its dump h
 ## What happens during a backup
 
 - On the Elasticsearch path, the operator soft pauses exporting on the cluster. Zeebe keeps processing, and broker disk usage grows while the backup runs. Camunda describes the mode in [Management API](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/operations/management-api/). The operator resumes exporting when the set is written, and also when a step fails.
-- On the PostgreSQL path, a Job named `<backup>-dump` runs in the namespace of the cluster, under the ServiceAccount of the cluster. The operator deletes the Job when the dump is uploaded. A Job that failed stays, so that you can read its logs.
+- On the PostgreSQL path, the backup creates a [DatabaseBackup](../crds/databasebackup.md) of its own name, and `status.databaseBackup` names it. Its Job `<backup>-dump` runs in the namespace of the cluster, under the ServiceAccount of the cluster. The operator deletes the Job when the dump is uploaded. A Job that failed stays, so that you can read its logs.
 - A cluster holds one backup or one restore at a time. A second backup waits in `Pending` with reason `BackupInProgress`, and starts when the holder gives the cluster back. If the message names a claim Lease to delete, delete it.
 - If the cluster is suspended, a backup that has not started waits with reason `ClusterSuspended`.
 
@@ -352,12 +353,12 @@ You do not change `spec.version` by hand for a restore. [The version after a log
 
 ## Delete a backup
 
-When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. If the cluster or a storage contract of the backup is gone, the operator cannot reach the artifacts. The resource then goes, the artifacts stay in the bucket, and a Warning event on the backup names what stays. The Deletion section of [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md#deletion) and [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md#deletion) names the cases.
+When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. If a storage contract of the backup is gone, or the cluster of an Elasticsearch backup is gone, the operator cannot reach the artifacts. The resource then goes, the artifacts stay in the bucket, and a Warning event on the backup names what stays. The Deletion section of [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md#deletion) and [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md#deletion) names the cases.
 
 - On the Elasticsearch path, the operator deletes the snapshots that this backup created and the Zeebe backup under its id. If the backup still runs, the operator resumes exporting first.
-- On the PostgreSQL path, the operator stops a running dump Job and deletes the dump object. It never deletes Zeebe backups. Zeebe keeps them under `spec.backup.primaryStorage.retention` of the cluster.
+- On the PostgreSQL path, the operator deletes the `DatabaseBackup` of the backup, and the `DatabaseBackup` deletes the dump, also when the cluster is gone. It never deletes Zeebe backups. Zeebe keeps them under `spec.backup.primaryStorage.retention` of the cluster.
 
-On a bucket with workload identity, the PostgreSQL path runs a cleanup Job named `<backup>-cleanup` under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event `ArtifactCleanupFailed` on the backup names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one.
+On a bucket with workload identity, the `DatabaseBackup` runs a cleanup Job named `<backup>-cleanup` under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event `ArtifactCleanupFailed` on the `DatabaseBackup` names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one.
 
 ## When a backup fails
 

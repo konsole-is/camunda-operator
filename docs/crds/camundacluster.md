@@ -335,7 +335,7 @@ Without `spec.backupStorageRef` the cluster takes no backups. With it, the broke
 
 On the Elasticsearch path the storage contract must carry `elasticsearch.snapshotRepository`, or the cluster reports `InvalidReference`. On the RDBMS path `spec.backup.primaryStorage` configures the backup scheduler of Zeebe. The [API reference](api-reference.md#primarystoragebackupspec) lists its defaults. With a `schedule` of `none`, `continuous` defaults to false.
 
-On the RDBMS path, the backup credentials of the `DatabaseConfig` feed the dump Job. When they do not resolve, the cluster keeps running and records the Warning event `DumpCredentialsUnresolved`. The backups of the cluster then wait. The [backup guide](../guides/backup.md) covers the backup kinds.
+On the RDBMS path, the backup credentials of the `DatabaseConfig` feed the dump Job. When they do not resolve, the cluster keeps running and records the Warning event `DumpCredentialsUnresolved`. A backup of the cluster then reports `MissingSecret`, and it fails after 10 minutes. The [backup guide](../guides/backup.md) covers the backup kinds.
 
 The dump Job runs the image `postgres:<major>`, with the PostgreSQL major of the database server. Set `spec.backup.dump.postgresImage` to use another image, for example in an air-gapped installation.
 

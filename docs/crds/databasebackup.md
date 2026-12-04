@@ -83,7 +83,17 @@ The dump Job fails after `spec.pod.activeDeadlineSeconds`, 24 hours by default. 
 
 ## Schedules
 
-No schedule creates a `DatabaseBackup`. A [BackupSchedule](backupschedule.md) backs up a `CamundaCluster`. For backups on a schedule, a tool of your own, such as a CronJob, creates each `DatabaseBackup`. It also deletes the old ones.
+No schedule creates a `DatabaseBackup` of its own. A [BackupSchedule](backupschedule.md) backs up a `CamundaCluster`. For backups on a schedule, a tool of your own, such as a CronJob, creates each `DatabaseBackup`. It also deletes the old ones.
+
+## Owned by a LogicalBackupRDBMS
+
+A [LogicalBackupRDBMS](logicalbackuprdbms.md) dumps the database of its cluster through a `DatabaseBackup` of its own name. The `LogicalBackupRDBMS` controls it, and `status.databaseBackup` of the `LogicalBackupRDBMS` names it. It carries the labels `camunda.io/logical-backup-rdbms: <name>` and `camunda.io/cluster: <cluster>`, so you can list the dumps of one cluster:
+
+```bash
+kubectl get dbbackup -n my-cluster-ns -l camunda.io/cluster=my-cluster
+```
+
+The `LogicalBackupRDBMS` reports the waits and the failure of its `DatabaseBackup` in its own `Ready` condition. Deleting the `LogicalBackupRDBMS` deletes the `DatabaseBackup` and its dump. Do not delete such a `DatabaseBackup` by hand. Its dump goes, and a restore of the `LogicalBackupRDBMS` then fails.
 
 ## Deletion
 
