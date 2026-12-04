@@ -317,7 +317,10 @@ func checkClassSettings(c chart) []string {
 	var problems []string
 	role := c.classSettingsRole
 	if len(role.Rules) > 0 {
-		problems = append(problems, "the ClusterRole for class settings has rules of its own, want only aggregated rules")
+		problems = append(
+			problems,
+			"the ClusterRole for class settings has rules of its own, want only aggregated rules",
+		)
 	}
 
 	want := metav1.LabelSelector{MatchLabels: map[string]string{classSettingsLabel: "true"}}
@@ -327,7 +330,10 @@ func checkClassSettings(c chart) []string {
 	) {
 		problems = append(
 			problems,
-			fmt.Sprintf("the ClusterRole for class settings does not aggregate the label %s: \"true\"", classSettingsLabel),
+			fmt.Sprintf(
+				"the ClusterRole for class settings does not aggregate the label %s: \"true\"",
+				classSettingsLabel,
+			),
 		)
 	}
 
@@ -349,7 +355,10 @@ func checkClassSettings(c chart) []string {
 		Namespace: c.serviceAccount.Namespace,
 	}
 	if !slices.Contains(binding.Subjects, account) {
-		problems = append(problems, "the ClusterRoleBinding for class settings does not bind the ServiceAccount of the app")
+		problems = append(
+			problems,
+			"the ClusterRoleBinding for class settings does not bind the ServiceAccount of the app",
+		)
 	}
 
 	return problems

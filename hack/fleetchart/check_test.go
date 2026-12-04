@@ -211,7 +211,10 @@ func TestCheckEnabledRequiresTheClassSettingsRoleToAggregateTheLabel(t *testing.
 
 	assert.Equal(
 		t,
-		[]string{`the ClusterRole for class settings does not aggregate the label fleet.camunda.io/read-class-settings: "true"`},
+		[]string{
+			`the ClusterRole for class settings does not aggregate the label ` +
+				`fleet.camunda.io/read-class-settings: "true"`,
+		},
 		checkEnabled(render(t, c), testKinds),
 	)
 }
@@ -241,7 +244,8 @@ func TestCheckEnabledRequiresTheClassSettingsBindingToTheAppServiceAccount(t *te
 	assert.Equal(
 		t,
 		[]string{
-			`the ClusterRoleBinding for class settings refers to ClusterRole "verify-camunda-operator-fleet-manager", ` +
+			`the ClusterRoleBinding for class settings refers to ` +
+				`ClusterRole "verify-camunda-operator-fleet-manager", ` +
 				`want ClusterRole "verify-camunda-operator-fleet-manager-class-settings"`,
 			"the ClusterRoleBinding for class settings does not bind the ServiceAccount of the app",
 		},
