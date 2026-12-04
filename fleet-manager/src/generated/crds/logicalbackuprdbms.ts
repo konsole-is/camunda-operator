@@ -49,8 +49,8 @@ export interface LogicalBackupRDBMSSpec {
    * name. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the
    * limit, a source can send the dump, with the credentials of the Job, to
    * another host. The API server accepts a source without a safe prefix.
-   * The backup then stays Pending with reason InvalidReference, and its Job
-   * never starts.
+   * The backup then stays Pending with reason InvalidReference, and its
+   * dump never starts.
    *
    * The environment of this block reaches only the dump container, never
    * the upload container. Cloud SDKs read endpoint, proxy, and
@@ -850,21 +850,17 @@ export interface LogicalBackupRDBMSStatus {
    */
   bucketGeneration?: number;
   /**
-   * BucketLocation records where the Job wrote the object: the storage
-   * type, the bucket, the base path, and the endpoint of the
-   * ObjectStorageConfig at the start. On deletion, the operator removes the
-   * object only while the contract still points there. If the contract
-   * points somewhere else, the object stays. Thus the operator never
-   * deletes an unrelated object with the same key.
+   * BucketLocation records the storage type, the bucket, the base path,
+   * and the endpoint of the ObjectStorageConfig at the start. The backup
+   * fails when the DatabaseBackup wrote the dump to another location, or
+   * when the contract points somewhere else before the Zeebe backup.
    */
   bucketLocation?: string;
   /**
-   * BucketRef records the ObjectStorageConfig through which the Job wrote
-   * the dump. On deletion, the operator uses this contract, not the
-   * current backupStorageRef of the cluster. It removes the object only
-   * while the cluster and this contract exist, and the contract points to
-   * the same place. For a bucket with static credentials, the credentials
-   * Secret must also exist.
+   * BucketRef records the ObjectStorageConfig that the backup writes
+   * through, the backupStorageRef of the cluster at the start. The
+   * DatabaseBackup writes the dump through this contract, and the Zeebe
+   * backup must go to the same bucket.
    */
   bucketRef?: string;
   /**
@@ -883,7 +879,10 @@ export interface LogicalBackupRDBMSStatus {
    * Conditions represent the current state. The Ready condition has the
    * phase as its reason, and its message names a failed step. For a
    * Pending backup, Ready has the reason of the check that holds it, and
-   * the message explains that check.
+   * the message explains that check. While the DatabaseBackup waits,
+   * Ready has its reason, for example MissingSecret, MissingCredentials,
+   * or DatabaseBusy, and a message that starts with
+   * "DatabaseBackup <name>:".
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
@@ -922,6 +921,12 @@ export interface LogicalBackupRDBMSStatus {
     type: string;
   }[];
   /**
+   * DatabaseBackup names the DatabaseBackup that holds the dump of this
+   * backup. It has the name of this backup, and this backup controls it.
+   * Deleting this backup deletes the DatabaseBackup and its dump.
+   */
+  databaseBackup?: string;
+  /**
    * FailureMessage tells why the backup failed. It is set with the Failed
    * phase. The Ready condition has the same message.
    */
@@ -933,17 +938,10 @@ export interface LogicalBackupRDBMSStatus {
    */
   firstFailedAt?: string;
   /**
-   * JobName is the Job that dumps and uploads the database, while the Job
-   * exists. It clears when the operator recorded the dump and removed the
-   * Job. A failed Job stays until the backup is deleted, and its name stays
-   * too.
-   */
-  jobName?: string;
-  /**
    * ObjectKey is the full key of the dump in the backup bucket:
-   * <basePath>/<namespace>/<cluster>/<backupId>/<uid>/camunda.dump. The
-   * uid is the UID of this resource. Thus a backup id that is used again
-   * never names the dump of another backup.
+   * <basePath>/<namespace>/_databases/<databaseConfig>/<uid>/database.dump.
+   * It is the key that the DatabaseBackup recorded, and the uid is the
+   * UID of that DatabaseBackup. It is set when the dump completed.
    */
   objectKey?: string;
   /**
@@ -991,8 +989,8 @@ export interface LogicalBackupRDBMSStatus {
    * started. It is the config hash of the Zeebe pod template. The backup
    * starts only after every Zeebe pod runs this template, and the template
    * uses the bucket of the backup storage contract. The operator compares
-   * it with the current hash before it renders the dump Job and before it
-   * requests the Zeebe backup. It compares again until the Zeebe
+   * it with the current hash before it creates the DatabaseBackup and
+   * before it requests the Zeebe backup. It compares again until the Zeebe
    * backup is final. Before the request, a different hash fails the backup
    * after the grace period. After the request, a different hash fails the
    * backup at once, also when the Zeebe backup completed. The generation
