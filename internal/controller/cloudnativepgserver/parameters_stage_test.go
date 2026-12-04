@@ -199,7 +199,7 @@ func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 	var stage parametersStage
 
 	stage.stage(server, values, appliedCell(values.Parameters), read(map[string]components.FileSetting{
-		"extension_control_path": {Value: "$system:/image:/ext", Error: "bad"},
+		"extension_control_path": {Value: "$system:/extensions/x/share:/ext", Error: "bad"},
 		"work_mem":               {Value: "16MB"},
 	}))
 
@@ -208,6 +208,27 @@ func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 			"extension_control_path": {Value: "/ext", Major: "18", Cause: "bad"},
 		}, server.RejectedParameters,
 	)
+}
+
+// A line that the server did not write, such as a name that PostgreSQL does
+// not know, stops the whole file. The values of the server are not at fault,
+// so they stay on the cluster.
+func TestStageReportsAnErrorOfAnotherLineAndKeepsTheValues(t *testing.T) {
+	t.Parallel()
+
+	server := stageServer()
+	values := components.Resolved{Version: "18", Parameters: map[string]string{"work_mem": "16MB"}}
+	look := read(map[string]components.FileSetting{"work_mem": {Value: "16MB"}})
+	look.files.FileErrors = []string{"custom.conf line 2 (bogus_setting): unrecognized configuration parameter"}
+	var stage parametersStage
+
+	again := stage.stage(server, values, appliedCell(values.Parameters), look)
+
+	assert.False(t, again)
+	assert.Empty(t, server.RejectedParameters)
+	condition := parametersReady(t, server)
+	assert.Equal(t, v1.ReasonParameterNotApplied, condition.Reason)
+	assert.Contains(t, condition.Message, "bogus_setting")
 }
 
 // After a correction, PostgreSQL still reports the old file until

@@ -41,8 +41,8 @@ import (
 // configuration files.
 type PostgresSettings interface {
 	// Read returns the last entry of each parameter of names in the
-	// configuration files, and the errors of lines that name no parameter.
-	// The server must be reachable as a superuser.
+	// configuration files, and the errors of other lines that can stop a
+	// whole file. The server must be reachable as a superuser.
 	Read(ctx context.Context, conn pgbootstrap.Connection, names []string) (FileSettings, error)
 }
 
@@ -51,8 +51,9 @@ type FileSettings struct {
 	// Parameters holds the last entry of each named parameter that the files
 	// set.
 	Parameters map[string]components.FileSetting
-	// FileErrors are the errors of lines that name no parameter, each with its
-	// file and line. PostgreSQL applies nothing of a file with such a line.
+	// FileErrors are the errors of lines outside the named parameters, each
+	// with its file and line. PostgreSQL applies nothing of a file with a line
+	// that it cannot read or a name that it does not know.
 	FileErrors []string
 }
 
@@ -277,16 +278,15 @@ func (r *Reconciler) settings() PostgresSettings {
 type primarySettings struct{}
 
 // fileSettingsQuery reads the last entry of each named parameter in the
-// configuration files, and a line with an error that names no parameter.
-// PostgreSQL applies the last entry of a name, and nothing of a file with a
-// line that it cannot read. pg_file_settings marks an entry that it did not
-// apply with an error, also when the new value of a parameter only waits for a
-// restart, so pending_restart tells the two apart.
+// configuration files, and of each other line with an error. PostgreSQL
+// applies the last entry of a name, and nothing of a file with a line that it
+// cannot read or a name that it does not know. pending_restart is still false
+// before a reload, so the query reads the context.
 const fileSettingsQuery = `SELECT DISTINCT ON (f.name) f.name, f.setting, f.error,
-       COALESCE(s.pending_restart, false), f.sourcefile, f.sourceline
+       COALESCE(s.context = 'postmaster', false), f.sourcefile, f.sourceline
   FROM pg_catalog.pg_file_settings f
   LEFT JOIN pg_catalog.pg_settings s ON s.name = f.name
- WHERE f.name = ANY($1) OR (f.name IS NULL AND f.error IS NOT NULL)
+ WHERE f.name = ANY($1) OR f.error IS NOT NULL
  ORDER BY f.name, f.seqno DESC`
 
 // Read implements PostgresSettings.
@@ -311,18 +311,21 @@ func (primarySettings) Read(
 	for rows.Next() {
 		var name, setting, cause, file *string
 		var line *int32
-		var pendingRestart bool
-		if err := rows.Scan(&name, &setting, &cause, &pendingRestart, &file, &line); err != nil {
+		var restartOnly bool
+		if err := rows.Scan(&name, &setting, &cause, &restartOnly, &file, &line); err != nil {
 			return FileSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 		}
-		if name == nil {
-			files.FileErrors = append(files.FileErrors, fmt.Sprintf(
-				"%s line %d: %s", ptr.Deref(file, "a configuration file"), ptr.Deref(line, 0), ptr.Deref(cause, ""),
-			))
+
+		requested := name != nil && slices.Contains(names, *name)
+		switch {
+		case !requested && (cause == nil || restartOnly):
+			continue
+		case !requested:
+			files.FileErrors = append(files.FileErrors, fileError(name, cause, file, line))
 			continue
 		}
 
-		entry := components.FileSetting{Value: ptr.Deref(setting, ""), PendingRestart: pendingRestart}
+		entry := components.FileSetting{Value: ptr.Deref(setting, ""), RestartOnly: restartOnly}
 		if cause != nil {
 			entry.Error = *cause + ", and the log of the instance gives the cause"
 		}
@@ -334,4 +337,15 @@ func (primarySettings) Read(
 	}
 
 	return files, nil
+}
+
+// fileError returns an entry of FileErrors: the file and the line, the name
+// when the line has one, and the error.
+func fileError(name, cause, file *string, line *int32) string {
+	where := fmt.Sprintf("%s line %d", ptr.Deref(file, "a configuration file"), ptr.Deref(line, 0))
+	if name != nil {
+		where += " (" + *name + ")"
+	}
+
+	return where + ": " + ptr.Deref(cause, "")
 }

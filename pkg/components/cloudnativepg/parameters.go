@@ -41,9 +41,9 @@ type FileSetting struct {
 	// Error is why PostgreSQL did not apply the value, and it is empty when
 	// PostgreSQL applied it.
 	Error string
-	// PendingRestart says that the value is new and waits for a restart of
-	// PostgreSQL. PostgreSQL then reports an error for it too.
-	PendingRestart bool
+	// RestartOnly says that PostgreSQL reads the parameter only when it
+	// starts. Error then says nothing about the value.
+	RestartOnly bool
 }
 
 // RefusedParameters returns each PostgreSQL parameter that err refuses, with
@@ -158,8 +158,8 @@ func rejectedCause(record RejectedParameter) string {
 
 // ParametersCondition returns the ParametersReady condition of values: the
 // parameters that the server refused, and the ones whose value PostgreSQL did
-// not apply. fileErrors are the errors of the configuration files of
-// PostgreSQL that name no parameter. unchecked is why the server could not ask
+// not apply. fileErrors are the errors of other lines of the configuration
+// files of PostgreSQL. unchecked is why the server could not ask
 // PostgreSQL, and it is empty when it did, or when there was nothing to ask. A
 // refusal wins the reason, then what PostgreSQL did not apply, then an
 // unchecked look. The message can be long: the caller bounds it and sets the
@@ -261,7 +261,10 @@ func CheckFileSettings(applied map[string]string, files map[string]FileSetting) 
 		entry, ok := files[name]
 		switch {
 		case ok && fileHolds(name, entry.Value, value):
-			if entry.Error == "" || entry.PendingRestart {
+			if entry.Error == "" || entry.RestartOnly || emptyMergedPath(name, value) {
+				// An empty path list leaves only the entries of
+				// CloudNativePG in the file, so the error is not the
+				// server's.
 				continue
 			}
 			if rejected == nil {
@@ -287,13 +290,20 @@ func fileHolds(name, inFile, value string) bool {
 	if inFile == value {
 		return true
 	}
-	if !mergedPathParameter(name) {
+	head, ok := mergedPathParameter(name)
+	if !ok {
 		return false
 	}
 
 	ours, theirs := pathEntries(value), pathEntries(inFile)
+	if len(theirs) <= len(ours) || theirs[0] != head {
+		return false
+	}
+	images, tail := theirs[1:len(theirs)-len(ours)], theirs[len(theirs)-len(ours):]
 
-	return len(ours) > 0 && len(theirs) >= len(ours) && slices.Equal(theirs[len(theirs)-len(ours):], ours)
+	return slices.Equal(tail, ours) && !slices.ContainsFunc(images, func(entry string) bool {
+		return !strings.HasPrefix(entry, "/extensions/") && !strings.HasPrefix(entry, "/new-extensions/")
+	})
 }
 
 // pathEntries returns the non-empty entries of a path list.
@@ -301,11 +311,26 @@ func pathEntries(list string) []string {
 	return strings.FieldsFunc(list, func(r rune) bool { return r == ':' })
 }
 
+// emptyMergedPath reports whether value is a path list of mergedPathParameter
+// with no entries.
+func emptyMergedPath(name, value string) bool {
+	_, ok := mergedPathParameter(name)
+
+	return ok && len(pathEntries(value)) == 0
+}
+
 // mergedPathParameter reports whether CloudNativePG merges the path list of
 // the parameter name with paths of its own when the cluster uses extension
-// images.
-func mergedPathParameter(name string) bool {
-	return name == "extension_control_path" || name == "dynamic_library_path"
+// images, and returns the entry that CloudNativePG writes first.
+func mergedPathParameter(name string) (string, bool) {
+	switch name {
+	case "extension_control_path":
+		return "$system", true
+	case "dynamic_library_path":
+		return "$libdir", true
+	}
+
+	return "", false
 }
 
 // replacedParameter reports whether CloudNativePG writes a value of its own in

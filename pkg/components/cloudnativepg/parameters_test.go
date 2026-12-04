@@ -243,8 +243,7 @@ func TestParametersConditionReportsAValueThatPostgreSQLRejected(t *testing.T) {
 	assert.Contains(t, condition.Message, "runs without these parameters")
 }
 
-// A line that PostgreSQL cannot read names no parameter, and PostgreSQL then
-// applies nothing of that file.
+// PostgreSQL applies nothing of a file with a line that it cannot read.
 func TestParametersConditionReportsAConfigurationFileThatPostgreSQLCannotRead(t *testing.T) {
 	t.Parallel()
 
@@ -280,7 +279,7 @@ func TestCheckFileSettingsReportsAValueThatPostgreSQLDidNotApply(t *testing.T) {
 		map[string]string{"work_mem": "lots", "max_connections": "300", "shared_buffers": "1GB"},
 		map[string]FileSetting{
 			"work_mem":        {Value: "lots", Error: "setting could not be applied"},
-			"max_connections": {Value: "300", Error: "setting could not be applied", PendingRestart: true},
+			"max_connections": {Value: "300", Error: "setting could not be applied", RestartOnly: true},
 			"shared_buffers":  {Value: "1GB"},
 		},
 	)
@@ -325,20 +324,25 @@ func TestCheckFileSettingsFindsThePathsOfTheServerAtTheEndOfAMergedList(t *testi
 		name, applied, inFile string
 		written               bool
 	}{
-		{"one path", "/new", "$system:/image:/new", true},
-		{"two paths in order", "/one:/two", "$system:/image:/one:/two", true},
-		{"empty entries that CloudNativePG drops", "/one::/two:", "$system:/one:/two", true},
-		{"the paths alone, without extension images", "/one:/two", "$system:/one:/two", true},
-		{"the paths in another order", "/one:/two", "$system:/image:/two:/one", false},
-		{"more paths after them, from before a change", "/one:/two", "$system:/one:/two:/three", false},
-		{"one path of the two", "/one:/two", "$system:/image:/two", false},
+		{"one path", "/new", "HEAD:/extensions/x/share:/new", true},
+		{"two paths in order", "/one:/two", "HEAD:/extensions/x/share:/one:/two", true},
+		{"empty entries that CloudNativePG drops", "/one::/two:", "HEAD:/one:/two", true},
+		{"the paths alone, without extension images", "/one:/two", "HEAD:/one:/two", true},
+		{"the images of a major upgrade", "/one", "HEAD:/new-extensions/x/share:/one", true},
+		{"the paths in another order", "/one:/two", "HEAD:/extensions/x/share:/two:/one", false},
+		{"more paths after them, from before a change", "/one:/two", "HEAD:/one:/two:/three", false},
+		{"one path of the two", "/one:/two", "HEAD:/extensions/x/share:/two", false},
+		{"a path before them, from before a change", "/one:/two", "HEAD:/extensions/x/share:/zero:/one:/two", false},
+		{"another first entry", "/one", "/extensions/x/share:/one", false},
 	}
 
 	for _, tt := range tests {
-		for _, parameter := range []string{"extension_control_path", "dynamic_library_path"} {
+		for parameter, head := range map[string]string{
+			"extension_control_path": "$system", "dynamic_library_path": "$libdir",
+		} {
 			rejected, written := CheckFileSettings(
 				map[string]string{parameter: tt.applied},
-				map[string]FileSetting{parameter: {Value: tt.inFile, Error: "bad"}},
+				map[string]FileSetting{parameter: {Value: strings.Replace(tt.inFile, "HEAD", head, 1), Error: "bad"}},
 			)
 
 			assert.Equal(t, tt.written, written, "%s: %s", parameter, tt.name)
@@ -355,6 +359,37 @@ func TestCheckFileSettingsFindsThePathsOfTheServerAtTheEndOfAMergedList(t *testi
 		map[string]FileSetting{"work_mem": {Value: "8MB:16MB"}},
 	)
 	assert.False(t, written, "only a path list of CloudNativePG is merged")
+}
+
+// With extension images, an empty path list leaves only the entries of
+// CloudNativePG in the file. Their error is not the server's, and a file with
+// other entries is from before the change.
+func TestCheckFileSettingsConfirmsAnEmptyMergedPathList(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, applied, inFile string
+		written               bool
+	}{
+		{"an empty list with extension images", "", "$system:/extensions/x/share", true},
+		{"a list of empty entries with extension images", ":", "$system:/extensions/x/share", true},
+		{"an empty list without extension images", "", "", true},
+		{"a list of empty entries without extension images", ":", ":", true},
+		{"a path from before the change", "", "$system:/extensions/x/share:/old", false},
+		{"no entry yet", "", "-", false},
+	}
+
+	for _, tt := range tests {
+		files := map[string]FileSetting{"extension_control_path": {Value: tt.inFile, Error: "bad"}}
+		if tt.inFile == "-" {
+			files = nil
+		}
+
+		rejected, written := CheckFileSettings(map[string]string{"extension_control_path": tt.applied}, files)
+
+		assert.Equal(t, tt.written, written, tt.name)
+		assert.Empty(t, rejected, tt.name)
+	}
 }
 
 // CloudNativePG replaces temp_tablespaces and the standby slot lists whole

@@ -57,7 +57,7 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 		)
 
 		assert.Equal(t, "lots", files.Parameters["work_mem"].Value, "the value is the one in the file")
-		assert.False(t, files.Parameters["work_mem"].PendingRestart)
+		assert.False(t, files.Parameters["work_mem"].RestartOnly)
 		assert.Empty(t, files.FileErrors)
 	})
 
@@ -68,7 +68,7 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 		// PostgreSQL marks the new max_connections with an error too, so
 		// the case holds only while it does.
 		assert.NotEmpty(t, files.Parameters["max_connections"].Error)
-		assert.True(t, files.Parameters["max_connections"].PendingRestart)
+		assert.True(t, files.Parameters["max_connections"].RestartOnly)
 		assert.Equal(t, components.FileSetting{Value: "64MB"}, files.Parameters["maintenance_work_mem"])
 		assert.NotContains(t, files.Parameters, "statement_timeout", "the files do not set it")
 
@@ -112,5 +112,57 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 
 		assert.Contains(t, rejected.FileErrors[0], "postgresql.conf line")
 		assert.Contains(t, rejected.FileErrors[0], "syntax error")
+	})
+}
+
+// CloudNativePG writes the file before it reloads PostgreSQL, and a line that
+// the server did not write can stop the whole file. These cases need a file
+// without the lines of TestPrimarySettingsAgainstPostgres.
+func TestPrimarySettingsBeforeReloadAgainstPostgres(t *testing.T) {
+	container, conn := startArchivingPostgres(t)
+	ctx := t.Context()
+	settings := primarySettings{}
+
+	// Before a reload, pending_restart is still false.
+	t.Run("does not reject a new value that waits for a restart before the reload", func(t *testing.T) {
+		inContainer(t, container, "sh", "-c", `printf "%s\n" "max_connections = 175" >> "$PGDATA/postgresql.conf"`)
+
+		files, err := settings.Read(ctx, conn, []string{"max_connections"})
+
+		require.NoError(t, err)
+		require.NotEmpty(t, files.Parameters["max_connections"].Error, "the case holds only while PostgreSQL marks it")
+		assert.True(t, files.Parameters["max_connections"].RestartOnly)
+		rejected, written := components.CheckFileSettings(map[string]string{"max_connections": "175"}, files.Parameters)
+		assert.True(t, written)
+		assert.Empty(t, rejected)
+	})
+
+	// PostgreSQL then applies nothing of the file, and the valid lines show
+	// no error.
+	t.Run("reports a name that PostgreSQL does not know and keeps the valid values", func(t *testing.T) {
+		inContainer(
+			t, container, "sh", "-c",
+			`printf "%s\n" "bogus_setting = 1" "work_mem = '9MB'" >> "$PGDATA/postgresql.conf"`,
+		)
+		inContainer(
+			t, container, "gosu", "postgres", "psql", "-h", "/var/run/postgresql", "-c", "SELECT pg_reload_conf()",
+		)
+
+		var files FileSettings
+		require.Eventually(
+			t, func() bool {
+				var err error
+				files, err = settings.Read(ctx, conn, []string{"work_mem"})
+
+				return err == nil && len(files.FileErrors) > 0
+			}, 30*time.Second, 200*time.Millisecond,
+		)
+
+		require.Len(t, files.FileErrors, 1)
+		assert.Contains(t, files.FileErrors[0], "(bogus_setting)")
+		assert.Equal(t, components.FileSetting{Value: "9MB"}, files.Parameters["work_mem"])
+		rejected, written := components.CheckFileSettings(map[string]string{"work_mem": "9MB"}, files.Parameters)
+		assert.True(t, written)
+		assert.Empty(t, rejected)
 	})
 }
