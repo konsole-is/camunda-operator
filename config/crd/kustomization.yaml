@@ -32,6 +32,8 @@ resources:
 - bases/providers.camunda.io_elasticsearchclusterpresets.yaml
 - bases/core.camunda.io_databaseserverclasses.yaml
 - bases/providers.camunda.io_cloudnativepgsettings.yaml
+- bases/core.camunda.io_databasebackups.yaml
+- bases/core.camunda.io_databaserestores.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

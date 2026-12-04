@@ -80,6 +80,7 @@ Other pages of these docs tell you to select on more `camunda.io/` labels. These
 | `camunda.io/writer-uid`, `camunda.io/component: storage-writer`, and `app.kubernetes.io/managed-by` | The storage writer Leases | [CamundaCluster: A restore that is gone still holds the backend](crds/camundacluster.md#a-restore-that-is-gone-still-holds-the-backend) |
 | `camunda.io/backup-schedule`, `camunda.io/cluster` | The backups that a schedule creates. You can also put the schedule label on a backup that you create. | [BackupSchedule: The backups that a schedule creates](crds/backupschedule.md#the-backups-that-a-schedule-creates) |
 | `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`, with `camunda.io/cluster` and `camunda.io/component: restore` | The restore Jobs | [Operations: Delete a restore](guides/operations.md#delete-a-restore) |
+| `camunda.io/database-backup` with `camunda.io/component: dump` or `cleanup`, or `camunda.io/database-restore` with `camunda.io/component: pg-restore` | The Jobs of a `DatabaseBackup` and a `DatabaseRestore` | [DatabaseBackup](crds/databasebackup.md), [DatabaseRestore](crds/databaserestore.md) |
 
 The operator also sets `camunda.io/` labels for its own use, for example `camunda.io/cluster-uid` and `camunda.io/optimize-uid`. A `camunda.io/` label that this page does not list is not part of the promise. It can change in a minor release.
 
@@ -136,7 +137,7 @@ A few fields cannot change after the resource exists. The API server rejects the
 | `spec.identity.serviceAccountName` of a `DatabaseServer` | `identity.serviceAccountName is immutable` |
 | `spec.storage.className` of a `DatabaseServer`, once set | `storage.className cannot change once set` |
 | `spec.controller` of a `DatabaseServerClass` | `controller is immutable` |
-| The whole spec of a logical backup, a logical restore, or a `PointInTimeRestore` | Starts with `spec is immutable`. To try again, create a new resource. |
+| The whole spec of a logical backup, a logical restore, a `DatabaseBackup`, a `DatabaseRestore`, or a `PointInTimeRestore` | Starts with `spec is immutable`. To try again, create a new resource. |
 
 ## Status conventions
 

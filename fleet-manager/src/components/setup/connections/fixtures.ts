@@ -283,6 +283,8 @@ export function connectionFixtures(): ConnectionSources {
     planes: [],
     elasticsearchBackups: [],
     rdbmsBackups: [],
+    databaseBackups: [],
+    databaseRestores: [],
     pointInTimeRestores: [],
     objectStorageConfigs,
     databaseServerConfigs,

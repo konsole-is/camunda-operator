@@ -81,6 +81,18 @@ func TestRestoreOwners(t *testing.T) {
 	assert.Equal(t, "camunda.io/point-in-time-restore", PointInTimeRestoreKey)
 }
 
+func TestDatabaseBackupAndRestoreOwners(t *testing.T) {
+	assert.Equal(t, Owner{Key: DatabaseBackupKey, Name: "b"}, DatabaseBackup("b"))
+	assert.Equal(t, "camunda.io/database-backup", DatabaseBackupKey)
+
+	assert.Equal(t, Owner{Key: DatabaseRestoreKey, Name: "r"}, DatabaseRestore("r"))
+	assert.Equal(t, "camunda.io/database-restore", DatabaseRestoreKey)
+
+	long := strings.Repeat("d", 70)
+	assert.Equal(t, OwnerName(long), DatabaseBackup(long).Name)
+	assert.Equal(t, OwnerName(long), DatabaseRestore(long).Name)
+}
+
 func TestManagementClusterOwner(t *testing.T) {
 	assert.Equal(t, Owner{Key: ManagementClusterKey, Name: "m"}, ManagementCluster("m"))
 	assert.Equal(t, "camunda.io/management-cluster", ManagementClusterKey)
@@ -131,6 +143,8 @@ func TestALongOwnerNameFitsALabelValue(t *testing.T) {
 		BackupSchedule(strings.Repeat("s", 253)),
 		PointInTimeRestore(strings.Repeat("p", 253)),
 		ManagementCluster(strings.Repeat("m", 253)),
+		DatabaseBackup(strings.Repeat("b", 253)),
+		DatabaseRestore(strings.Repeat("z", 253)),
 	}
 
 	for _, owner := range owners {
@@ -217,6 +231,8 @@ func TestKeysThatTheUserDocsSelectOnAreStable(t *testing.T) {
 	assert.Equal(t, "camunda.io/logical-restore-elasticsearch", LogicalRestoreElasticsearchKey)
 	assert.Equal(t, "camunda.io/logical-restore-rdbms", LogicalRestoreRDBMSKey)
 	assert.Equal(t, "camunda.io/point-in-time-restore", PointInTimeRestoreKey)
+	assert.Equal(t, "camunda.io/database-backup", DatabaseBackupKey)
+	assert.Equal(t, "camunda.io/database-restore", DatabaseRestoreKey)
 	assert.Equal(t, "app.kubernetes.io/managed-by", ManagedByKey)
 	assert.Equal(t, "camunda-operator", ManagedBy)
 }

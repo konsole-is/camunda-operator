@@ -314,6 +314,27 @@ spec:
 
 On a PostgreSQL cluster, keep the retained dumps inside the primary-storage retention window of the cluster. A dump older than that window can no longer be restored. The schedule warns you with the event `RetentionWindowExceeded`.
 
+## Back up one database
+
+A backup of a cluster pairs the dump of its database with a Zeebe backup. A database that no cluster uses, such as a database of a management plane, has no Zeebe backup to pair with. Back it up on its own with a [DatabaseBackup](../crds/databasebackup.md). It needs only the `DatabaseConfig` of the database and a bucket contract in its namespace:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: DatabaseBackup
+metadata:
+  name: keycloak-20261203
+  namespace: camunda-management
+spec:
+  databaseConfigRef: my-plane-keycloak
+  storageRef: plane-backups
+```
+
+The `DatabaseConfig` needs `backupCredentialsSecretRef`, as in [PostgreSQL: backup credentials](#postgresql-backup-credentials). The backup is done when `kubectl get dbbackup keycloak-20261203 -n camunda-management` shows `Completed`. A [DatabaseRestore](../crds/databaserestore.md) writes the dump back into the database.
+
+A `BackupSchedule` does not create this kind. For backups on a schedule, a tool of your own, such as a CronJob, creates each `DatabaseBackup`.
+
+Do not use a `DatabaseBackup` for the database of a `CamundaCluster`. Its dump has no Zeebe backup, so a restore of the cluster cannot use it.
+
 ## What happens during a backup
 
 - On the Elasticsearch path, the operator soft pauses exporting on the cluster. Zeebe keeps processing, and broker disk usage grows while the backup runs. Camunda describes the mode in [Management API](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/operations/management-api/). The operator resumes exporting when the set is written, and also when a step fails.
@@ -353,6 +374,7 @@ The Status section of [LogicalBackupElasticsearch](../crds/logicalbackupelastics
 - [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md): the backup kind of an Elasticsearch cluster, with every status field.
 - [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md): the backup kind of a PostgreSQL cluster, with `spec.dump` and every status field.
 - [BackupSchedule](../crds/backupschedule.md): backups on a cron schedule, with retention.
+- [DatabaseBackup](../crds/databasebackup.md) and [DatabaseRestore](../crds/databaserestore.md): the backup and the restore of one database, with no cluster.
 - [ObjectStorageConfig](../crds/objectstorageconfig.md): the bucket contract, with examples for S3, GCS, Azure Blob, and static credentials.
 - [ElasticsearchCluster](../crds/elasticsearchcluster.md): `spec.snapshotStorageRef` and the snapshot repository.
 - [CamundaCluster](../crds/camundacluster.md): `spec.backupStorageRef`, `spec.backup`, and `status.management`.

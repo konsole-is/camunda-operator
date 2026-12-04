@@ -76,11 +76,23 @@ export const coreDatabaseConditionTypes = [
 ] as const;
 export type CoreDatabaseConditionType = (typeof coreDatabaseConditionTypes)[number];
 
+export const coreDatabaseBackupConditionTypes = [
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreDatabaseBackupConditionType = (typeof coreDatabaseBackupConditionTypes)[number];
+
 export const coreDatabaseConfigConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
 ] as const;
 export type CoreDatabaseConfigConditionType = (typeof coreDatabaseConfigConditionTypes)[number];
+
+export const coreDatabaseRestoreConditionTypes = [
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreDatabaseRestoreConditionType = (typeof coreDatabaseRestoreConditionTypes)[number];
 
 export const coreDatabaseServerConditionTypes = [
   "ArchiveReady",

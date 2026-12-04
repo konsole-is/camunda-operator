@@ -36,7 +36,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	backup "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -78,16 +79,19 @@ const (
 	operatorUID = int64(65532)
 )
 
-// The environment contract of the download subcommand. The Job renders these
-// variables and internal/cli/download reads them. The bucket half of the
-// contract is the UPLOAD_* environment of the dump Job, which
-// internal/cli/storageenv reads for every subcommand.
+// The environment contract of the download subcommand, as
+// pkg/components/databaserestore declares it. The bucket half of the contract
+// is the UPLOAD_* environment of pkg/components/databasebackup.
 const (
-	// EnvDownloadFile is the path that the downloaded object is written to.
-	EnvDownloadFile = "DOWNLOAD_FILE"
-	// EnvDownloadKey is the object key to download.
-	EnvDownloadKey = "DOWNLOAD_KEY"
+	// EnvDownloadFile is databaserestore.EnvDownloadFile.
+	EnvDownloadFile = databaserestore.EnvDownloadFile
+	// EnvDownloadKey is databaserestore.EnvDownloadKey.
+	EnvDownloadKey = databaserestore.EnvDownloadKey
 )
+
+// scratchFileName is the file in the scratch volume that the download writes
+// and pg_restore reads.
+const scratchFileName = "camunda.dump"
 
 // JobInput is everything the Job of one restore renders from. The controller
 // resolves it. The builder only shapes it.
@@ -246,16 +250,15 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 }
 
 // downloadContainer streams the archive from the bucket into the scratch
-// volume through the download subcommand of camunda-operator-cli. It reads the
-// same file name that the dump Job wrote, so the two can never disagree.
+// volume through the download subcommand of camunda-operator-cli.
 func downloadContainer(in JobInput, pod *v1.DumpPodSpec, spec string) corev1.Container {
 	env := make([]corev1.EnvVar, 0, 6)
 	env = append(
 		env,
-		corev1.EnvVar{Name: EnvDownloadFile, Value: scratchMountPath + "/" + backup.DumpFileName},
+		corev1.EnvVar{Name: EnvDownloadFile, Value: scratchMountPath + "/" + scratchFileName},
 		corev1.EnvVar{Name: EnvDownloadKey, Value: in.ObjectKey},
-		corev1.EnvVar{Name: backup.EnvUploadStorageName, Value: in.Bucket.Name},
-		corev1.EnvVar{Name: backup.EnvUploadStorageSpec, Value: spec},
+		corev1.EnvVar{Name: databasebackup.EnvUploadStorageName, Value: in.Bucket.Name},
+		corev1.EnvVar{Name: databasebackup.EnvUploadStorageSpec, Value: spec},
 	)
 	env = append(env, credentialEnv(in)...)
 
@@ -295,12 +298,12 @@ func credentialEnv(in JobInput) []corev1.EnvVar {
 
 	env := make([]corev1.EnvVar, 0, len(credentials.Keys)+1)
 	env = append(env, corev1.EnvVar{
-		Name:  backup.EnvUploadCredentialKeys,
+		Name:  databasebackup.EnvUploadCredentialKeys,
 		Value: strings.Join(credentials.Keys, ","),
 	})
 	for i, key := range credentials.Keys {
 		env = append(env, secretEnv(
-			backup.EnvUploadCredentialPrefix+strconv.Itoa(i), in.BucketSecretName, key,
+			databasebackup.EnvUploadCredentialPrefix+strconv.Itoa(i), in.BucketSecretName, key,
 		))
 	}
 
@@ -415,7 +418,7 @@ func restoreContainer(in JobInput, pod *v1.DumpPodSpec) corev1.Container {
 		"--if-exists",
 		"--no-owner",
 		"--dbname=" + in.Database,
-		scratchMountPath + "/" + backup.DumpFileName,
+		scratchMountPath + "/" + scratchFileName,
 	})
 	container.VolumeMounts = []corev1.VolumeMount{{Name: scratchVolumeName, MountPath: scratchMountPath}}
 

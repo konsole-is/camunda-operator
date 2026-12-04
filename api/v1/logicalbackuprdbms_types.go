@@ -22,10 +22,10 @@ import (
 )
 
 // ReasonMissingCredentials means that the backup bucket uses static
-// credentials, and their copy in the namespace of the cluster does not
-// resolve. The dump Job of a LogicalBackupRDBMS and the pg_restore Job of a
-// LogicalRestoreRDBMS mount those credentials. Thus only these two kinds
-// report this reason.
+// credentials, and their Secret in the namespace of the resource does not
+// resolve. The Jobs of a LogicalBackupRDBMS, a LogicalRestoreRDBMS, a
+// DatabaseBackup, and a DatabaseRestore mount those credentials. Thus only
+// these four kinds report this reason.
 const ReasonMissingCredentials = "MissingCredentials"
 
 // LogicalBackupRDBMSStep is the current step of the backup. After an

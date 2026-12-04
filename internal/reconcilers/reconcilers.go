@@ -36,7 +36,9 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
 	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgserver"
 	"github.com/konsole-is/camunda-operator/internal/controller/database"
+	"github.com/konsole-is/camunda-operator/internal/controller/databasebackup"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/databaserestore"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
@@ -226,6 +228,16 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 		{"LogicalRestoreRDBMS", func() error {
 			return logicalrestorerdbms.New(
 				c, reader, scheme, logicalrestorerdbms.Options{CLIImage: opts.CLIImage, ClaimNamespace: opts.Namespace},
+			).SetupWithManager(mgr)
+		}},
+		{"DatabaseBackup", func() error {
+			return databasebackup.New(
+				c, reader, scheme, databasebackup.Options{CLIImage: opts.CLIImage, ClaimNamespace: opts.Namespace},
+			).SetupWithManager(mgr)
+		}},
+		{"DatabaseRestore", func() error {
+			return databaserestore.New(
+				c, reader, scheme, databaserestore.Options{CLIImage: opts.CLIImage, ClaimNamespace: opts.Namespace},
 			).SetupWithManager(mgr)
 		}},
 		{"PluginRegistration", func() error {

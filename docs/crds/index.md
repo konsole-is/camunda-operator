@@ -60,6 +60,7 @@ A contract is a resource that carries connection details and credential referenc
 | [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) | Namespaced | One backup of a cluster on Elasticsearch. |
 | [LogicalBackupRDBMS](logicalbackuprdbms.md) | Namespaced | One backup of a cluster on a relational database. |
 | [BackupSchedule](backupschedule.md) | Namespaced | Create logical backups of a cluster on a cron schedule and prune the ones it created. |
+| [DatabaseBackup](databasebackup.md) | Namespaced | One dump of one logical database, with no cluster. |
 
 ## Restore
 
@@ -68,6 +69,7 @@ A contract is a resource that carries connection details and credential referenc
 | [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md) | Namespaced | Restore one Elasticsearch backup into one suspended cluster. |
 | [LogicalRestoreRDBMS](logicalrestorerdbms.md) | Namespaced | Restore one relational logical backup into a suspended cluster. |
 | [PointInTimeRestore](pointintimerestore.md) | Namespaced | Align the Zeebe primary storage of a PostgreSQL cluster with a database restored to a timestamp. |
+| [DatabaseRestore](databaserestore.md) | Namespaced | Write one dump back into one logical database, with no cluster. |
 
 ## Plugins
 
@@ -192,6 +194,18 @@ graph LR
     LBR -.->|clusterRef| CC
 ```
 
+A `DatabaseBackup` backs up one database and references no cluster.
+
+```mermaid
+graph LR
+    DB[DatabaseBackup]
+    DBC[DatabaseConfig]
+    OSC[ObjectStorageConfig]
+
+    DB -.->|databaseConfigRef| DBC
+    DB -.->|storageRef| OSC
+```
+
 ### Restores
 
 A logical restore reads one backup and restores it into a target `CamundaCluster`. A `PointInTimeRestore` references only the cluster.
@@ -210,6 +224,20 @@ graph LR
     PITR -.->|clusterRef| CC
     LRR -.->|targetClusterRef| CC
     LRR -.->|backupRef| LBR
+```
+
+A `DatabaseRestore` writes one dump into one database and references no cluster.
+
+```mermaid
+graph LR
+    DR[DatabaseRestore]
+    DB[DatabaseBackup]
+    DBC[DatabaseConfig]
+    OSC[ObjectStorageConfig]
+
+    DR -.->|databaseConfigRef| DBC
+    DR -.->|source.backupRef| DB
+    DR -.->|source.object.storageRef| OSC
 ```
 
 ### Management plane

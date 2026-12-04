@@ -26,6 +26,10 @@ limitations under the License.
 // somebody deletes it. A registration that names a contract also holds every
 // other backend that the contract resolves to, so a move of the address frees
 // nothing.
+//
+// A reader registration has the same shape and the component ReaderComponent.
+// A writer that starts waits for the readers, and no reader counts as a
+// writer.
 package storagewriter
 
 import (
@@ -59,6 +63,15 @@ const (
 
 const leasePrefix = "camunda-writer-"
 
+// role is the component label and the name prefix of a registration: a
+// writer or a reader.
+type role struct {
+	component string
+	prefix    string
+}
+
+var writerRole = role{component: Component, prefix: leasePrefix}
+
 // Writer is a resource that writes a backend for the CamundaCluster with UID
 // ClusterUID.
 type Writer struct {
@@ -91,7 +104,19 @@ func Register(
 	namespace, key, claim string,
 	w Writer,
 ) error {
-	want := newLease(namespace, key, claim, w)
+	return register(ctx, c, reader, newLease(namespace, key, claim, w, writerRole), key, w)
+}
+
+// register creates want, or restores the labels, the annotations and the
+// holder of the registration of its name that exists.
+func register(
+	ctx context.Context,
+	c client.Client,
+	reader client.Reader,
+	want *coordinationv1.Lease,
+	key string,
+	w Writer,
+) error {
 	var lease coordinationv1.Lease
 	err := reader.Get(ctx, client.ObjectKeyFromObject(want), &lease)
 	if apierrors.IsNotFound(err) {
@@ -100,12 +125,12 @@ func Register(
 			return nil
 		}
 		if !apierrors.IsAlreadyExists(err) {
-			return fmt.Errorf("registering %s as a writer of %q: %w", w, key, err)
+			return fmt.Errorf("registering %s on %q: %w", w, key, err)
 		}
 		err = reader.Get(ctx, client.ObjectKeyFromObject(want), &lease)
 	}
 	if err != nil {
-		return fmt.Errorf("reading the writer Lease of %s: %w", w, err)
+		return fmt.Errorf("reading the Lease %s of %s: %w", want.Name, w, err)
 	}
 
 	if matches(&lease, want) {
@@ -116,7 +141,7 @@ func Register(
 	lease.Annotations = want.Annotations
 	lease.Spec.HolderIdentity = want.Spec.HolderIdentity
 	if err := c.Update(ctx, &lease); err != nil {
-		return fmt.Errorf("restoring the writer Lease of %s: %w", w, err)
+		return fmt.Errorf("restoring the Lease %s of %s: %w", want.Name, w, err)
 	}
 
 	return nil
@@ -131,12 +156,16 @@ func matches(lease, want *coordinationv1.Lease) bool {
 // LeaseName returns the name of the registration of the writer with UID uid on
 // the backend key.
 func LeaseName(key string, uid types.UID) string {
-	sum := sha256.Sum256([]byte(key + "|" + string(uid)))
-
-	return leasePrefix + hex.EncodeToString(sum[:])[:40]
+	return leaseName(writerRole, key, uid)
 }
 
-func newLease(namespace, key, claim string, w Writer) *coordinationv1.Lease {
+func leaseName(r role, key string, uid types.UID) string {
+	sum := sha256.Sum256([]byte(key + "|" + string(uid)))
+
+	return r.prefix + hex.EncodeToString(sum[:])[:40]
+}
+
+func newLease(namespace, key, claim string, w Writer, r role) *coordinationv1.Lease {
 	identity := labels.BoundedName(w.String(), 128)
 	annotations := map[string]string{
 		KeyAnnotation:    key,
@@ -149,8 +178,8 @@ func newLease(namespace, key, claim string, w Writer) *coordinationv1.Lease {
 	return &coordinationv1.Lease{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:   namespace,
-			Name:        LeaseName(key, w.UID),
-			Labels:      leaseLabels(claim, w),
+			Name:        leaseName(r, key, w.UID),
+			Labels:      leaseLabels(claim, w, r),
 			Annotations: annotations,
 		},
 		Spec: coordinationv1.LeaseSpec{
@@ -160,10 +189,10 @@ func newLease(namespace, key, claim string, w Writer) *coordinationv1.Lease {
 	}
 }
 
-func leaseLabels(claim string, w Writer) map[string]string {
+func leaseLabels(claim string, w Writer, r role) map[string]string {
 	out := map[string]string{
 		labels.ManagedByKey:    labels.ManagedBy,
-		labels.ComponentKey:    Component,
+		labels.ComponentKey:    r.component,
 		labels.StorageClaimKey: labels.OwnerName(claim),
 		labels.ClusterUIDKey:   string(w.ClusterUID),
 		labels.WriterUIDKey:    string(w.UID),
@@ -201,6 +230,17 @@ func Release(ctx context.Context, c client.Client, namespace, key string, w Writ
 // key the writer never recorded. The reader must read the API server
 // directly, or a registration that a stale list misses stays.
 func ReleaseAll(ctx context.Context, c client.Client, reader client.Reader, namespace string, uid types.UID) error {
+	return releaseAll(ctx, c, reader, namespace, uid, writerRole)
+}
+
+func releaseAll(
+	ctx context.Context,
+	c client.Client,
+	reader client.Reader,
+	namespace string,
+	uid types.UID,
+	r role,
+) error {
 	var leases coordinationv1.LeaseList
 	err := reader.List(
 		ctx,
@@ -208,7 +248,7 @@ func ReleaseAll(ctx context.Context, c client.Client, reader client.Reader, name
 		client.InNamespace(namespace),
 		client.MatchingLabels{
 			labels.ManagedByKey: labels.ManagedBy,
-			labels.ComponentKey: Component,
+			labels.ComponentKey: r.component,
 			labels.WriterUIDKey: string(uid),
 		},
 	)
@@ -238,7 +278,7 @@ func Live(
 	namespace, key, claim, contract string,
 	self types.UID,
 ) ([]string, error) {
-	leases, err := registrations(ctx, reader, namespace, key, claim, contract)
+	leases, err := registrations(ctx, reader, namespace, key, claim, contract, writerRole)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +305,7 @@ func LiveExcept(
 	namespace, key, claim string,
 	w Writer,
 ) ([]string, error) {
-	leases, err := registrations(ctx, reader, namespace, key, claim, w.Contract)
+	leases, err := registrations(ctx, reader, namespace, key, claim, w.Contract, writerRole)
 	if err != nil {
 		return nil, err
 	}
@@ -282,11 +322,13 @@ func LiveExcept(
 	return slices.Compact(writers), nil
 }
 
-// registrations returns the writer Leases of the backend key and of contract.
+// registrations returns the Leases of role r on the backend key and of
+// contract.
 func registrations(
 	ctx context.Context,
 	reader client.Reader,
 	namespace, key, claim, contract string,
+	r role,
 ) ([]*coordinationv1.Lease, error) {
 	// Two claim names can share a bounded label value, so the key decides.
 	out, err := listMatching(
@@ -297,13 +339,14 @@ func registrations(
 		labels.OwnerName(claim),
 		KeyAnnotation,
 		key,
+		r,
 	)
 	if err != nil || contract == "" {
 		return out, err
 	}
 
 	byContract, err := listMatching(
-		ctx, reader, namespace, labels.StorageContractKey, contractLabel(contract), ContractAnnotation, contract,
+		ctx, reader, namespace, labels.StorageContractKey, contractLabel(contract), ContractAnnotation, contract, r,
 	)
 	if err != nil {
 		return nil, err
@@ -312,12 +355,13 @@ func registrations(
 	return append(out, byContract...), nil
 }
 
-// listMatching lists the writer Leases whose label is value and keeps those
-// whose annotation is exactly want.
+// listMatching lists the Leases of role r whose label is value and keeps
+// those whose annotation is exactly want.
 func listMatching(
 	ctx context.Context,
 	reader client.Reader,
 	namespace, label, value, annotation, want string,
+	r role,
 ) ([]*coordinationv1.Lease, error) {
 	var leases coordinationv1.LeaseList
 	err := reader.List(
@@ -326,7 +370,7 @@ func listMatching(
 		client.InNamespace(namespace),
 		client.MatchingLabels{
 			labels.ManagedByKey: labels.ManagedBy,
-			labels.ComponentKey: Component,
+			labels.ComponentKey: r.component,
 			label:               value,
 		},
 	)

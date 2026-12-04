@@ -97,6 +97,10 @@ const (
 	LogicalRestoreRDBMSKey = "camunda.io/logical-restore-rdbms"
 	// PointInTimeRestoreKey names the owning PointInTimeRestore.
 	PointInTimeRestoreKey = "camunda.io/point-in-time-restore"
+	// DatabaseBackupKey names the owning DatabaseBackup.
+	DatabaseBackupKey = "camunda.io/database-backup"
+	// DatabaseRestoreKey names the owning DatabaseRestore.
+	DatabaseRestoreKey = "camunda.io/database-restore"
 	// ManagementClusterKey names the owning CamundaManagementCluster. It is
 	// also the annotation key of the claim that a management cluster puts on
 	// an orchestration cluster it serves.
@@ -187,6 +191,18 @@ func LogicalRestoreRDBMS(name string) Owner {
 // with the given name renders.
 func PointInTimeRestore(name string) Owner {
 	return Owner{Key: PointInTimeRestoreKey, Name: OwnerName(name)}
+}
+
+// DatabaseBackup returns the Owner of resources that a DatabaseBackup with the
+// given name renders.
+func DatabaseBackup(name string) Owner {
+	return Owner{Key: DatabaseBackupKey, Name: OwnerName(name)}
+}
+
+// DatabaseRestore returns the Owner of resources that a DatabaseRestore with
+// the given name renders.
+func DatabaseRestore(name string) Owner {
+	return Owner{Key: DatabaseRestoreKey, Name: OwnerName(name)}
 }
 
 // ManagementCluster returns the Owner of resources that a
