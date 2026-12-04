@@ -14,6 +14,7 @@ export {
   defaultRepositories,
   IMAGE_FIELDS,
   minorOf,
+  newestConsoleMinor,
   type DefaultRepositories,
   type ImageField,
   type ImageRef,

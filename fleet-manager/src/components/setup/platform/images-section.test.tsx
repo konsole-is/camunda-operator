@@ -87,7 +87,7 @@ describe("ImagesSection", () => {
 
     expect(
       screen.getByText(
-        "No cluster or management plane uses this config. The defaults are those of Camunda 8.10, the newest in the images table.",
+        "No cluster or management plane uses this config. The defaults are those of Camunda 8.10, the newest in the images table with Console.",
       ),
     ).toBeDefined();
   });
@@ -100,7 +100,7 @@ describe("ImagesSection", () => {
     ).toBeNull();
     expect(
       screen.getByText(
-        "The users of this config are not known. The defaults are those of Camunda 8.10, the newest in the images table.",
+        "The users of this config are not known. The defaults are those of Camunda 8.10, the newest in the images table with Console.",
       ),
     ).toBeDefined();
   });
@@ -113,7 +113,7 @@ describe("ImagesSection", () => {
     ).toBeNull();
     expect(
       screen.getByText(
-        "No Camunda version is known for the clusters and management planes that use this config. The defaults are those of Camunda 8.10, the newest in the images table.",
+        "No Camunda version is known for the clusters and management planes that use this config. The defaults are those of Camunda 8.10, the newest in the images table with Console.",
       ),
     ).toBeDefined();
   });

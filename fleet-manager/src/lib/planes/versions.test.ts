@@ -82,6 +82,51 @@ describe("versionPrefill", () => {
     expect(versionPrefill(table, release("r", "8.10.1"))).toBeUndefined();
     expect(versionPrefill(table, undefined)).toBeUndefined();
   });
+
+  it("takes the newest minor with Console for a minor whose images have no Console", () => {
+    const hub = parseImagesTable({
+      schemaVersion: 1,
+      minors: {
+        ...table.minors,
+        "8.10": {
+          identity: { repository: "camunda/identity", version: "8.10.7" },
+          "web-modeler-restapi": {
+            repository: "camunda/hub",
+            version: "8.10.9",
+          },
+          keycloak: {
+            repository: "camunda/keycloak",
+            tagPrefix: "quay-optimized-",
+            version: "26.6.4",
+          },
+        },
+      },
+    });
+
+    expect(versionPrefill(hub, release("r", "8.10.13"))).toEqual({
+      release: "r",
+      minor: "8.9",
+      versions: {
+        identity: "8.9.10",
+        console: "8.9.122",
+        webModeler: "8.9.11",
+        keycloak: "26.6.4",
+      },
+    });
+  });
+
+  it("is undefined when no minor of the table has Console", () => {
+    const hubOnly = parseImagesTable({
+      schemaVersion: 1,
+      minors: {
+        "8.10": {
+          identity: { repository: "camunda/identity", version: "8.10.7" },
+        },
+      },
+    });
+
+    expect(versionPrefill(hubOnly, release("r", "8.10.13"))).toBeUndefined();
+  });
 });
 
 describe("defaultRelease", () => {

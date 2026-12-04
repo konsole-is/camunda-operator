@@ -390,7 +390,7 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 
 		By("lowering spec.version")
 		lowered := cluster.DeepCopy()
-		lowered.Spec.Version = "8.9.0"
+		lowered.Spec.Version = os.Getenv(envCamundaMinor) + ".0"
 		Expect(apply(lowered)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectConditionFalse(
