@@ -28,6 +28,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
+	eventsv1 "k8s.io/api/events/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -442,6 +443,37 @@ func createBackup(w *world, mutate ...func(*v1.LogicalBackupRDBMS)) *v1.LogicalB
 	Expect(k8sClient.Status().Update(ctx, backup)).To(Succeed())
 
 	return backup
+}
+
+// setDumpStatus writes the status of the DatabaseBackup that holds the dump
+// of backup.
+func setDumpStatus(w *world, backup *v1.LogicalBackupRDBMS, mutate func(*v1.DatabaseBackup)) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		var dump v1.DatabaseBackup
+		key := types.NamespacedName{Namespace: w.namespace, Name: backup.Status.DatabaseBackup}
+		g.Expect(k8sClient.Get(ctx, key, &dump)).To(Succeed())
+		mutate(&dump)
+		g.Expect(k8sClient.Status().Update(ctx, &dump)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// waitNotes lists the notes of the Normal WaitingForChild events about the
+// object named name in namespace.
+func waitNotes(namespace, name string) []string {
+	GinkgoHelper()
+	var list eventsv1.EventList
+	Expect(k8sClient.List(ctx, &list, client.InNamespace(namespace))).To(Succeed())
+
+	var notes []string
+	for i := range list.Items {
+		event := &list.Items[i]
+		if event.Regarding.Name == name && event.Reason == "WaitingForChild" && event.Type == corev1.EventTypeNormal {
+			notes = append(notes, event.Note)
+		}
+	}
+
+	return notes
 }
 
 // recordedDatabase is the database of the world as a DatabaseBackup or a

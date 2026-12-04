@@ -149,6 +149,33 @@ var _ = Describe("LogicalRestoreRDBMS admission", func() {
 		Expect(readyCondition(reached).Message).To(ContainSubstring("in deletion"))
 	})
 
+	It("holds a restore whose DatabaseBackup still runs", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		setDumpStatus(w, backup, func(dump *v1.DatabaseBackup) { dump.Status.Phase = v1.DatabaseBackupRunning })
+
+		lrr := createRestore(w, backup.Name)
+
+		reached := expectReason(lrr, v1.LogicalRestorePending, v1.ReasonInvalidReference)
+		Expect(readyCondition(reached).Message).To(ContainSubstring(`"Running", not Completed`))
+	})
+
+	// A DatabaseBackup of that name that the backup does not control holds
+	// another dump.
+	It("holds a restore whose DatabaseBackup the backup does not control", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		dump := &v1.DatabaseBackup{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), dump)).To(Succeed())
+		dump.OwnerReferences = nil
+		Expect(k8sClient.Update(ctx, dump)).To(Succeed())
+
+		lrr := createRestore(w, backup.Name)
+
+		reached := expectReason(lrr, v1.LogicalRestorePending, v1.ReasonInvalidReference)
+		Expect(readyCondition(reached).Message).To(ContainSubstring("is gone"))
+	})
+
 	It("holds a restore whose target cluster does not exist", func() {
 		w := newWorld()
 		backup := createBackup(w)
@@ -434,6 +461,14 @@ var _ = Describe("LogicalRestoreRDBMS suspension of its target", func() {
 			_, held := holdOf(g, w, lrr)
 			g.Expect(held).To(BeTrue())
 		}, "3s", interval).Should(Succeed())
+
+		By("saying once why the deletion waits, however long it waits")
+		Eventually(func() []string {
+			return waitNotes(w.namespace, lrr.Name)
+		}, timeout, interval).Should(ConsistOf(ContainSubstring("DatabaseRestore " + child.Name)))
+		Consistently(func() []string {
+			return waitNotes(w.namespace, lrr.Name)
+		}, "1s", interval).Should(HaveLen(1))
 
 		releaseChild(child)
 		Eventually(func(g Gomega) {
@@ -1046,6 +1081,127 @@ var _ = Describe("LogicalRestoreRDBMS of the logical database", func() {
 
 		expectReason(lrr, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonMissingSecret)
 		Expect(readyCondition(latestOf(lrr)).Message).To(Equal("DatabaseRestore " + lrr.Name + ": no application user"))
+	})
+
+	// The DatabaseRestore holds no Lease of its own. Until its pod ends, the
+	// restore holds the database for it, also after the restore failed.
+	It("keeps its writer Lease after it failed until the pod of its failed child is gone", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+		startChild(lrr)
+		backend := latestOf(lrr).Status.Backend
+		claimPod(w, backend, "ending-pg-restore", map[string]string{databaserestore.RestoreUIDLabel: string(child.UID)})
+
+		failChild(lrr, "pg_restore exited with code 1")
+		expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Consistently(func() []string {
+			return writersNaming(lrr)
+		}, "2s", interval).Should(HaveLen(1), "the pod of the child still writes")
+
+		Expect(k8sClient.Delete(
+			ctx, &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+				Name: "ending-pg-restore", Namespace: w.namespace,
+			}}, client.GracePeriodSeconds(0),
+		)).To(Succeed())
+		Eventually(func() []string {
+			return writersNaming(lrr)
+		}, timeout, interval).Should(BeEmpty())
+	})
+
+	It("stops a restoring child of a failed restore and keeps its writer Lease until the child is gone", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+		startChild(lrr)
+		holdChild(child)
+
+		By("failing the restore through the grace while its child restores")
+		w.overrideHolds()
+		expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+			g.Expect(child.DeletionTimestamp).NotTo(BeNil())
+		}, timeout, interval).Should(Succeed())
+		Consistently(func() []string {
+			return writersNaming(lrr)
+		}, "2s", interval).Should(HaveLen(1), "the child can still write the database")
+
+		releaseChild(child)
+		Eventually(func() []string {
+			return writersNaming(lrr)
+		}, timeout, interval).Should(BeEmpty())
+	})
+
+	// The wait for a running backup can use most of the grace. The child that
+	// the restore creates afterwards gets a grace of its own.
+	It("gives a child that it creates after a wait for a backup the full grace", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		reader := readDatabase(w)
+		lrr := createRestore(w, backup.Name)
+
+		reached := expectReason(lrr, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonDatabaseBusy)
+		Expect(reached.Status.FirstFailedAt).NotTo(BeNil())
+		time.Sleep(time.Until(reached.Status.FirstFailedAt.Add(midRunGrace * 2 / 3)))
+		Expect(storagewriter.ReleaseAllReaders(ctx, k8sClient, k8sClient, claimNamespace, reader.UID)).To(Succeed())
+
+		child := childOf(lrr)
+		Consistently(func(g Gomega) {
+			g.Expect(latest(g, lrr).Status.Phase).To(Equal(v1.LogicalRestoreRestoringSecondaryStorage))
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+			g.Expect(child.DeletionTimestamp).To(BeNil())
+		}, midRunGrace/2, interval).Should(Succeed())
+	})
+
+	It("fails and deletes the child when it reads the dump at another bucket location", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+
+		setChildStatus(lrr, func(c *v1.DatabaseRestore) {
+			c.Status.Phase = v1.DatabaseRestoreRestoring
+			c.Status.BucketLocation = "s3://elsewhere/clusters@http://minio.minio.svc:9000"
+		})
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("s3://elsewhere"))
+		expectGone(child)
+	})
+
+	It("fails and deletes the child when it read another dump than the backup recorded", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+
+		setChildStatus(lrr, func(c *v1.DatabaseRestore) {
+			c.Status.Phase = v1.DatabaseRestoreRestoring
+			c.Status.ObjectKey = "clusters/elsewhere/database.dump"
+		})
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("clusters/elsewhere/database.dump"))
+		expectGone(child)
+	})
+
+	// A Completed child that restored another database must not move the
+	// restore on to the brokers.
+	It("fails when a completed child restored another database than the restore pinned", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+
+		completeChildAs(w, lrr, func(status *v1.DatabaseRestoreStatus) { status.Database.Name = "camunda-next" })
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("camunda-next"))
+		expectGone(child)
 	})
 
 	// A restore that writes under a running dump leaves a dump of half of

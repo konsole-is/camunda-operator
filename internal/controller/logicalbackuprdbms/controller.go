@@ -89,9 +89,10 @@ const (
 	eventReasonStarted   = "BackupStarted"
 	eventReasonCompleted = "BackupCompleted"
 	eventReasonFailed    = "BackupFailed"
-	eventReasonCleanup   = "ArtifactCleanupFailed"
 	eventActionBackup    = "Backup"
-	eventActionFinalize  = "Finalize"
+
+	eventReasonWaitingForChild = "WaitingForChild"
+	eventActionFinalize        = "Finalize"
 )
 
 // hold is the domain result of one reconcile step. It says how long to wait

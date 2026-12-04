@@ -422,26 +422,6 @@ func (r *LogicalBackupRDBMSReconciler) pastGrace(backup *v1.LogicalBackupRDBMS) 
 	return now.Sub(backup.Status.FirstFailedAt.Time) > r.opts.MidRunGrace
 }
 
-// childLost returns why the DatabaseBackup of backup no longer holds a dump,
-// or "" while it holds one: it exists, this backup controls it, it is
-// Completed, and it is not in deletion.
-func (r *LogicalBackupRDBMSReconciler) childLost(ctx context.Context, backup *v1.LogicalBackupRDBMS) (string, error) {
-	var child v1.DatabaseBackup
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
-	switch {
-	case apierrors.IsNotFound(err) || err == nil && !metav1.IsControlledBy(&child, backup):
-		return fmt.Sprintf("the DatabaseBackup %s that holds the dump is gone", backup.Name), nil
-	case err != nil:
-		return "", fmt.Errorf("reading the DatabaseBackup: %w", err)
-	case !child.DeletionTimestamp.IsZero():
-		return fmt.Sprintf("the DatabaseBackup %s that holds the dump was deleted", child.Name), nil
-	case child.Status.Phase != v1.DatabaseBackupCompleted:
-		return fmt.Sprintf("the DatabaseBackup %s is %s, not Completed", child.Name, child.Status.Phase), nil
-	}
-
-	return "", nil
-}
-
 // recovered clears the mid-run failure clock. The step just succeeded at
 // what it needed, so the next failure gets the full grace again.
 func (r *LogicalBackupRDBMSReconciler) recovered(backup *v1.LogicalBackupRDBMS) {

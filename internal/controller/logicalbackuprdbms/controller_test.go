@@ -452,16 +452,17 @@ func releaseChild(child *v1.DatabaseBackup) {
 	}, timeout, interval).Should(Succeed())
 }
 
-// cleanupNotes lists the notes of the ArtifactCleanupFailed events about the
+// waitNotes lists the notes of the Normal WaitingForChild events about the
 // object named name in namespace.
-func cleanupNotes(namespace, name string) []string {
+func waitNotes(namespace, name string) []string {
 	GinkgoHelper()
 	var list eventsv1.EventList
 	Expect(k8sClient.List(ctx, &list, client.InNamespace(namespace))).To(Succeed())
 
 	var notes []string
 	for i := range list.Items {
-		if list.Items[i].Regarding.Name == name && list.Items[i].Reason == "ArtifactCleanupFailed" {
+		event := &list.Items[i]
+		if event.Regarding.Name == name && event.Reason == "WaitingForChild" && event.Type == corev1.EventTypeNormal {
 			notes = append(notes, list.Items[i].Note)
 		}
 	}
@@ -998,12 +999,12 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 
 		By("saying once why the deletion waits, however long it waits")
 		Eventually(func() []string {
-			return cleanupNotes(w.namespace, backup.Name)
+			return waitNotes(w.namespace, backup.Name)
 		}, timeout, interval).Should(ConsistOf(SatisfyAll(
-			ContainSubstring("DatabaseBackup "+child.Name), ContainSubstring("waiting"),
+			ContainSubstring("DatabaseBackup "+child.Name), ContainSubstring("waits"),
 		)))
 		Consistently(func() []string {
-			return cleanupNotes(w.namespace, backup.Name)
+			return waitNotes(w.namespace, backup.Name)
 		}, "2s", interval).Should(HaveLen(1))
 
 		By("releasing once the DatabaseBackup is gone")
@@ -1063,8 +1064,9 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
-			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("DatabaseBackup " + child.Name))
-			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("was deleted"))
+			g.Expect(backup.Status.FailureMessage).
+				To(ContainSubstring("DatabaseBackup " + w.namespace + "/" + child.Name))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("in deletion"))
 		}, timeout, interval).Should(Succeed())
 		releaseChild(child)
 	})

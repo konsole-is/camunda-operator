@@ -54,11 +54,10 @@ func (r *LogicalBackupRDBMSReconciler) finalize(
 		r.EventRecorder.Eventf(
 			backup,
 			nil,
-			corev1.EventTypeWarning,
-			eventReasonCleanup,
+			corev1.EventTypeNormal,
+			eventReasonWaitingForChild,
 			eventActionFinalize,
-			"Deletion is waiting until DatabaseBackup %s is gone. It removes the dump first, and its events "+
-				"name what holds it",
+			"Deletion waits until DatabaseBackup %s is gone. It removes the dump first",
 			backup.Name,
 		)
 	}

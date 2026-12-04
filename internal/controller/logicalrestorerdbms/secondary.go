@@ -40,17 +40,30 @@ import (
 
 // restoreDatabase writes the dump of the backup back into the logical
 // database of the target through a DatabaseRestore of the name of the
-// restore. It creates that DatabaseRestore once and mirrors it to its end.
+// restore. It creates that DatabaseRestore once and mirrors it to its end. A
+// restore that fails here leaves its DatabaseRestore to the terminal branch,
+// which stops it before the restore gives the database back.
 func (r *Reconciler) restoreDatabase(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
+	var child v1.DatabaseRestore
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
+	found := err == nil
+	if err != nil && !apierrors.IsNotFound(err) {
+		return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	}
+	var own types.UID
+	if found && metav1.IsControlledBy(&child, lrr) {
+		own = child.UID
+	}
+
 	// Every look resolves the target again, the one that tracks a running
 	// DatabaseRestore included. The DatabaseRestore rewrites the database of
 	// the target while it runs, so a cluster that is unsuspended under it and
 	// a backup that was replaced under its name both have to reach the
 	// restore, and the mid-run grace bounds how long either can hold it.
-	resolved, failure, err := r.resolve(ctx, lrr)
+	resolved, failure, err := r.resolve(ctx, lrr, own)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -58,13 +71,9 @@ func (r *Reconciler) restoreDatabase(
 		return r.holdStarted(lrr, failure), nil
 	}
 
-	var child v1.DatabaseRestore
-	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
 	switch {
-	case err == nil:
-		return r.adoptChild(ctx, lrr, resolved, &child)
-	case !apierrors.IsNotFound(err):
-		return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	case found:
+		return r.adopt(ctx, lrr, resolved, &child)
 	case lrr.Status.DatabaseRestore != "":
 		// The recorded child is gone before it reported, so someone deleted
 		// it. The database can hold a part of the dump.
@@ -102,6 +111,9 @@ func (r *Reconciler) createChild(
 			),
 		}), nil
 	}
+	// The wait for a reader ended. A child that has not started gets the
+	// full grace of its own.
+	restore.Recovered(&lrr.Status.RestoreProgress)
 
 	clusterDump, failure, err := r.clusterDump(ctx, resolved.cluster)
 	if err != nil {
@@ -128,15 +140,14 @@ func (r *Reconciler) createChild(
 // claimChild creates the DatabaseRestore as an identity claim: create-only,
 // never a forced apply. A forced apply after a NotFound is not atomic, and it
 // takes over a same-named DatabaseRestore that lands in between, before the
-// adoption check looks at its owner. The create carries the field manager of
-// this kind, so every resource of a restore names the same owner.
+// adoption check looks at its owner.
 func (r *Reconciler) claimChild(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 	resolved *resolution,
 	child *v1.DatabaseRestore,
 ) (restore.Outcome, error) {
-	err := r.Create(ctx, child, restore.FieldManagerLogicalRestoreRDBMS)
+	err := r.Create(ctx, child)
 	switch {
 	case apierrors.IsAlreadyExists(err):
 		var winner v1.DatabaseRestore
@@ -150,7 +161,7 @@ func (r *Reconciler) claimChild(
 			return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore that won the name: %w", err)
 		}
 
-		return r.adoptChild(ctx, lrr, resolved, &winner)
+		return r.adopt(ctx, lrr, resolved, &winner)
 	case err != nil:
 		return restore.Outcome{}, fmt.Errorf("creating the DatabaseRestore: %w", err)
 	}
@@ -161,13 +172,13 @@ func (r *Reconciler) claimChild(
 	return restore.Outcome{Wait: r.opts.PollInterval}, nil
 }
 
-// adoptChild tracks a DatabaseRestore found under the name of the restore,
+// adopt tracks a DatabaseRestore found under the name of the restore,
 // after it proves that this restore controls it. Any other DatabaseRestore
 // is a leftover of a same-named restore, or one that a person created. Its
 // completion would let this restore advance without a restore of its own
 // database, so the restore fails and leaves it alone. A child in deletion
 // counts as gone.
-func (r *Reconciler) adoptChild(
+func (r *Reconciler) adopt(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 	resolved *resolution,
@@ -257,7 +268,8 @@ func (r *Reconciler) trackChild(
 
 // movedChild returns why the DatabaseRestore of lrr does not restore what lrr
 // holds, or "": it writes another database than status.backend, or it reads
-// the dump from another bucket location than the backup recorded.
+// another dump, or the dump from another bucket location, than the backup
+// recorded.
 func movedChild(lrr *v1.LogicalRestoreRDBMS, source *backup, child *v1.DatabaseRestore) string {
 	if db := child.Status.Database; db != nil {
 		if key := clusterstorage.DatabaseClaimKey(
@@ -271,6 +283,17 @@ func movedChild(lrr *v1.LogicalRestoreRDBMS, source *backup, child *v1.DatabaseR
 				child.Name, key, lrr.Status.Backend,
 			)
 		}
+	}
+	if uid := child.Status.BackupUID; uid != "" && uid != source.DatabaseBackupUID {
+		return fmt.Sprintf(
+			"the DatabaseRestore %s reads the DatabaseBackup with the UID %s, and the backup holds its dump in %s",
+			child.Name, uid, source.DatabaseBackupUID,
+		)
+	}
+	if key := child.Status.ObjectKey; key != "" && key != source.ObjectKey {
+		return fmt.Sprintf(
+			"the DatabaseRestore %s reads the dump %s, and the backup recorded %s", child.Name, key, source.ObjectKey,
+		)
 	}
 	if location := child.Status.BucketLocation; location != "" && location != source.BucketLocation {
 		return fmt.Sprintf(
@@ -292,67 +315,12 @@ func (r *Reconciler) endChild(
 	child *v1.DatabaseRestore,
 	message string,
 ) (restore.Outcome, error) {
-	if err := r.Delete(
-		ctx, child, client.Preconditions{UID: &child.UID},
-	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-		return restore.Outcome{}, fmt.Errorf("deleting the DatabaseRestore: %w", err)
+	if err := r.deleteExact(ctx, child); err != nil {
+		return restore.Outcome{}, err
 	}
 	r.fail(lrr, v1.ReasonFailed, message)
 
 	return restore.Outcome{}, nil
-}
-
-// deleteChild deletes the DatabaseRestore of a deleted restore and reports
-// whether it is gone from the live API, and whether it was in deletion
-// already before this call. A DatabaseRestore of that name that the restore
-// does not control is left alone and counts as gone.
-func (r *Reconciler) deleteChild(
-	ctx context.Context,
-	lrr *v1.LogicalRestoreRDBMS,
-) (gone, waiting bool, err error) {
-	var child v1.DatabaseRestore
-	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
-	switch {
-	case apierrors.IsNotFound(err):
-		return true, false, nil
-	case err != nil:
-		return false, false, fmt.Errorf("reading the DatabaseRestore: %w", err)
-	case !metav1.IsControlledBy(&child, lrr):
-		return true, false, nil
-	case !child.DeletionTimestamp.IsZero():
-		return false, true, nil
-	}
-
-	// The UID precondition makes the read and the delete one step. A
-	// same-named stranger that lands in between answers Conflict and stays.
-	if err := r.Delete(
-		ctx, &child, client.Preconditions{UID: &child.UID},
-	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-		return false, false, fmt.Errorf("deleting the DatabaseRestore: %w", err)
-	}
-
-	return false, false, nil
-}
-
-// childUID returns the UID of the DatabaseRestore that lrr controls, or ""
-// when it has none.
-func (r *Reconciler) childUID(ctx context.Context, lrr *v1.LogicalRestoreRDBMS) (types.UID, error) {
-	if lrr.Status.DatabaseRestore == "" {
-		return "", nil
-	}
-
-	var child v1.DatabaseRestore
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
-	switch {
-	case apierrors.IsNotFound(err):
-		return "", nil
-	case err != nil:
-		return "", fmt.Errorf("reading the DatabaseRestore: %w", err)
-	case !metav1.IsControlledBy(&child, lrr):
-		return "", nil
-	}
-
-	return child.UID, nil
 }
 
 // clusterDump returns the spec.backup.dump block of the cluster, merged with

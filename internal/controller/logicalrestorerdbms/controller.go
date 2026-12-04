@@ -24,9 +24,8 @@ limitations under the License.
 // ValidatingCompatibility refuses a target that cannot hold the backup.
 // RestoringSecondaryStorage writes the dump back into the logical database of
 // the target through an owned DatabaseRestore. RestoringPrimaryStorage gives
-// the brokers empty
-// data volumes and runs the Camunda restore application on them, once per
-// broker.
+// the brokers empty data volumes and runs the Camunda restore application on
+// them, once per broker.
 //
 // Admission prepares the target: it claims the cluster, suspends it, waits
 // for the brokers to stop, and sets spec.version to the Camunda version of the
@@ -38,7 +37,9 @@ limitations under the License.
 // The files follow the phases. admit.go resolves the references, holds the
 // restore in Pending, and takes the claim on the cluster. compatibility.go
 // compares the backup against the target. secondary.go creates and mirrors
-// the DatabaseRestore that rebuilds the logical database. primary.go runs the shared primary-storage phase of pkg/restore.
+// the DatabaseRestore that rebuilds the logical database. primary.go runs the
+// shared primary-storage phase of pkg/restore. finalizer.go removes the
+// DatabaseRestore of a deleted restore and stops the one of an ended restore.
 // This file holds what every phase shares: Reconcile, the terminal
 // transitions, and the wiring.
 //
@@ -50,7 +51,6 @@ package logicalrestorerdbms
 import (
 	"context"
 	"errors"
-
 	"fmt"
 	"time"
 
@@ -100,8 +100,8 @@ const (
 	// that it has to act.
 	defaultMidRunGrace = 10 * time.Minute
 
-	eventReasonCleanup  = "ArtifactCleanupFailed"
-	eventActionFinalize = "Finalize"
+	eventReasonWaitingForChild = "WaitingForChild"
+	eventActionFinalize        = "Finalize"
 )
 
 // Options tunes a Reconciler. ClaimNamespace is required.
@@ -207,39 +207,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// The Jobs of a restore carry a controller reference to it, so the garbage
 	// collector removes them with the restore.
 	if !lrr.DeletionTimestamp.IsZero() {
-		// The DatabaseRestore goes first: its pod writes the database, and the
-		// hold of the restore keeps the cluster off it until then.
-		gone, waiting, err := r.deleteChild(ctx, &lrr)
-		if err != nil {
-			return ctrl.Result{}, err
-		}
-		if waiting {
-			// The recorder folds the repeats of one event into a series, so a
-			// long wait shows as one event.
-			r.EventRecorder.Eventf(
-				&lrr,
-				nil,
-				corev1.EventTypeWarning,
-				eventReasonCleanup,
-				eventActionFinalize,
-				"Deletion is waiting until DatabaseRestore %s is gone. It stops its pg_restore Job first, and "+
-					"its events name what holds it",
-				lrr.Name,
-			)
-		}
-		if !gone {
-			return ctrl.Result{RequeueAfter: r.opts.PollInterval}, nil
-		}
-
-		finalized, err := restore.FinalizeHold(
-			ctx,
-			r.Client,
-			r.APIReader,
-			r.opts.ClaimNamespace,
-			&lrr,
-			labels.LogicalRestoreRDBMS(lrr.Name),
-			lrr.Spec.TargetClusterRef.Name,
-		)
+		finalized, err := r.finalize(ctx, &lrr)
 
 		return ctrl.Result{RequeueAfter: finalized.Wait}, err
 	}
@@ -265,6 +233,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		// the claim back in the one order that frees the broker volumes. The
 		// Jobs of a completed restore take more than one look to go, so an
 		// answer that is not Done holds the two steps behind them.
+		//
+		// The writer Lease and the claim stay while the DatabaseRestore can
+		// still write the database. It holds no Lease of its own.
+		settled, err := r.childSettled(ctx, &lrr)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !settled {
+			restore.StageTerminal(&lrr, &lrr.Status.RestoreProgress)
+
+			return ctrl.Result{RequeueAfter: r.opts.PollInterval}, nil
+		}
 		if err := restore.ReleaseWriters(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, &lrr); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -418,9 +398,8 @@ func (r *Reconciler) fail(lrr *v1.LogicalRestoreRDBMS, reason, message string) {
 // SetupWithManager applies the options, registers the controller, the two
 // field indexes, and the watches: the restores, the DatabaseRestores and the
 // Jobs they own, the pods of those Jobs, the target clusters, and the backups
-// they read. A suspend
-// flip and a backup that reaches Completed both wake a waiting restore
-// without a timer.
+// they read. A suspend flip and a backup that reaches Completed both wake a
+// waiting restore without a timer.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	resolved, err := r.opts.withDefaults()
 	if err != nil {
