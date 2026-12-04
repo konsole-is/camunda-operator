@@ -132,21 +132,13 @@ func AllocateBackupIDAfter(at metav1.Time, highest int64) int64 {
 	return max(AllocateBackupID(at), highest+1)
 }
 
-// ObjectKeyPrefix returns the key prefix of every object that the backup id
-// of the cluster namespace/name writes to the bucket:
-// <basePath>/<namespace>/<name>/<id>. An empty basePath means the bucket
-// root, and surrounding slashes of basePath are dropped so a key never
-// carries an empty segment.
-func ObjectKeyPrefix(basePath, namespace, cluster string, id int64) string {
-	return ClusterPrefix(basePath, namespace, cluster) + "/" + strconv.FormatInt(id, 10)
-}
-
 // ClusterPrefix returns the layout prefix of one cluster inside the backup
 // bucket: <basePath>/<namespace>/<cluster>, without a leading slash. It is
 // the single definition of that layout: the Elasticsearch snapshot repository
-// registers with it as base_path, and every object key of the RDBMS path is
-// built under it, so the two can never disagree on where a cluster's backups
-// live.
+// registers with it as base_path, and the Zeebe backup store writes under it,
+// so the two can never disagree on where a cluster's backups live. The dump
+// of a relational cluster is not under it: a DatabaseBackup writes it under
+// <basePath>/<namespace>/_databases.
 func ClusterPrefix(basePath, namespace, cluster string) string {
 	segments := make([]string, 0, 3)
 	if trimmed := strings.Trim(basePath, "/"); trimmed != "" {

@@ -86,45 +86,6 @@ func TestClusterPrefix(t *testing.T) {
 	}
 }
 
-func TestObjectKeyPrefix(t *testing.T) {
-	tests := []struct {
-		name     string
-		basePath string
-		expected string
-	}{
-		{
-			name:     "base path prefixes every key",
-			basePath: "clusters",
-			expected: "clusters/my-ns/my-cluster/1748937221",
-		},
-		{
-			name:     "empty base path means the bucket root",
-			basePath: "",
-			expected: "my-ns/my-cluster/1748937221",
-		},
-		{
-			name:     "surrounding slashes of the base path do not double up",
-			basePath: "/clusters/",
-			expected: "clusters/my-ns/my-cluster/1748937221",
-		},
-		{
-			name:     "a nested base path is kept as it is",
-			basePath: "camunda/backups",
-			expected: "camunda/backups/my-ns/my-cluster/1748937221",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(
-				t,
-				tt.expected,
-				logicalbackup.ObjectKeyPrefix(tt.basePath, "my-ns", "my-cluster", 1748937221),
-			)
-		})
-	}
-}
-
 // The finalizer is API surface: a user who deletes a backup while its store
 // is unreachable finds this string on the object.
 func TestFinalizer(t *testing.T) {
