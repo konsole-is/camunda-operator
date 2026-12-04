@@ -41,7 +41,9 @@ export interface LogicalRestoreRDBMS {
 export interface LogicalRestoreRDBMSSpec {
   /**
    * BackupRef references the completed LogicalBackupRDBMS to restore from,
-   * in the namespace of this restore.
+   * in the namespace of this restore. The DatabaseBackup that the backup
+   * names in status.databaseBackup holds the dump, and it must exist and be
+   * Completed.
    */
   backupRef: {
     /**
@@ -146,6 +148,12 @@ export interface LogicalRestoreRDBMSStatus {
    */
   contract?: string;
   /**
+   * DatabaseRestore names the DatabaseRestore that writes the dump of the
+   * backup into the logical database of the target. It has the name of this
+   * restore, and this restore controls it.
+   */
+  databaseRestore?: string;
+  /**
    * FailureMessage names the failed phase and its error. The Ready
    * condition has the same message.
    */
@@ -186,10 +194,6 @@ export interface LogicalRestoreRDBMSStatus {
    * and created again. Thus the restore does not delete a claim two times.
    */
   recreatedClaims?: string[];
-  /**
-   * SecondaryJobName is the Job that runs pg_restore, while the Job exists.
-   */
-  secondaryJobName?: string;
   /**
    * TargetClusterUID records the identity of the target cluster. A cluster
    * that is deleted and created again with the same name is another

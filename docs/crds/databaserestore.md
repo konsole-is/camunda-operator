@@ -85,7 +85,13 @@ A restore that finds another writer, such as a running `LogicalRestoreRDBMS`, wa
 
 A restore does not stop a `CamundaCluster` or another program that already runs on the database. Suspend that program before you create the restore, and resume it after the restore is `Completed`.
 
-A restore whose controller owner is a resource of the group `core.camunda.io`, such as a `LogicalRestoreRDBMS`, does not hold the database. Its owner holds it. A controller owner of any other group does not change the rules above.
+A restore whose controller owner is a resource of the group `core.camunda.io`, such as a `LogicalRestoreRDBMS`, does not hold the database. Its owner holds it. Before its Job starts, such a restore waits with reason `DatabaseBusy` until its owner holds the database that the restore writes. A controller owner of any other group does not change the rules above.
+
+## Owned by a LogicalRestoreRDBMS
+
+A [LogicalRestoreRDBMS](logicalrestorerdbms.md) writes the database of its cluster through a `DatabaseRestore` of its own name. The `LogicalRestoreRDBMS` controls it, and `status.databaseRestore` of the `LogicalRestoreRDBMS` names it. It reads the dump through `source.backupRef`, from the `DatabaseBackup` of the backup. It carries the labels `camunda.io/logical-restore-rdbms: <name>` and `camunda.io/cluster: <cluster>`.
+
+The `LogicalRestoreRDBMS` holds the database and the cluster for it, until the `pg_restore` pod has stopped, also after a failure. It reports the waits and the failure of its `DatabaseRestore` in its own `Ready` condition. Deleting the `LogicalRestoreRDBMS` deletes the `DatabaseRestore` first. Do not delete such a `DatabaseRestore` by hand, because the `LogicalRestoreRDBMS` then fails.
 
 ## Time limits
 

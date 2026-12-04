@@ -2651,7 +2651,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef references the completed LogicalBackupRDBMS to restore from,<br />in the namespace of this restore. |  | Required: \{\} <br /> |
+| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef references the completed LogicalBackupRDBMS to restore from,<br />in the namespace of this restore. The DatabaseBackup that the backup<br />names in status.databaseBackup holds the dump, and it must exist and be<br />Completed. |  | Required: \{\} <br /> |
 | `targetClusterRef` _[ClusterRef](#clusterref)_ | TargetClusterRef references the CamundaCluster to restore into. It<br />must name the cluster of the backup, because the restore application<br />reads the primary-storage backup under the prefix of that cluster. The<br />cluster must be suspended for the whole restore. |  | Required: \{\} <br /> |
 
 
@@ -2672,7 +2672,7 @@ _Appears in:_
 | `backupId` _integer_ | BackupID is the id of the dump that the restore reads, as the backup<br />records it. The operator records it when the restore starts. Later<br />phases of the restore still read the backup resource, so keep it until<br />the restore completes. |  | Optional: \{\} <br /> |
 | `backend` _string_ | Backend is the logical database that the restore writes, as the host,<br />the port, and the database name. The operator records it when the<br />restore starts. From then until the final phase, no other<br />CamundaCluster starts on this backend. The restore waits while its<br />target does not hold the backend. |  | Optional: \{\} <br /> |
 | `contract` _string_ | Contract is the DatabaseServerConfig and the database name of Backend<br />when the restore started. When the DatabaseServerConfig moves to<br />another address, the restore still holds this contract. |  | Optional: \{\} <br /> |
-| `secondaryJobName` _string_ | SecondaryJobName is the Job that runs pg_restore, while the Job exists. |  | Optional: \{\} <br /> |
+| `databaseRestore` _string_ | DatabaseRestore names the DatabaseRestore that writes the dump of the<br />backup into the logical database of the target. It has the name of this<br />restore, and this restore controls it. |  | Optional: \{\} <br /> |
 | `targetClusterUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | TargetClusterUID records the identity of the target cluster. A cluster<br />that is deleted and created again with the same name is another<br />cluster, and this restore does not apply to it. |  | Optional: \{\} <br /> |
 | `brokers` _integer_ | Brokers is the broker count of the broker StatefulSet. The operator<br />records it before the restore deletes a volume. It sets how many<br />volumes the restore creates again and how many Jobs run. |  | Optional: \{\} <br /> |
 | `primaryJobNames` _string array_ | PrimaryJobNames are the restore application Jobs, one for each broker,<br />in broker order. The operator records them before it creates the Jobs.<br />A completed restore removes these Jobs. The logs of these Jobs explain<br />a failed restore. |  | Optional: \{\} <br /> |

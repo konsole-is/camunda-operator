@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
@@ -100,6 +101,11 @@ func (r *LogicalBackupRDBMSReconciler) createChild(
 	})
 	if err := controllerutil.SetControllerReference(backup, child, r.Scheme); err != nil {
 		return settle, fmt.Errorf("owning the DatabaseBackup: %w", err)
+	}
+	// The DatabaseBackup can read the database after the backup ended, so the
+	// claim stays live until the terminal branch saw it stop.
+	if err := clusterclaim.KeepClaim(ctx, r.Client, backup, true); err != nil {
+		return settle, err
 	}
 
 	return r.claimChild(ctx, backup, child)
@@ -238,11 +244,7 @@ func (r *LogicalBackupRDBMSReconciler) adopt(
 	child *v1.DatabaseBackup,
 ) (hold, error) {
 	if !metav1.IsControlledBy(child, backup) {
-		r.fail(backup, fmt.Sprintf(
-			"DatabaseBackup %s/%s exists, and this backup does not control it; this backup cannot "+
-				"track it and will not create a second DatabaseBackup under the same name",
-			child.Namespace, child.Name,
-		))
+		r.failForeign(backup, child)
 
 		return settle, nil
 	}
@@ -255,6 +257,16 @@ func (r *LogicalBackupRDBMSReconciler) adopt(
 	}
 
 	return r.trackChild(ctx, backup, child)
+}
+
+// failForeign fails the backup on a DatabaseBackup of its name that it does
+// not control, and leaves that DatabaseBackup alone.
+func (r *LogicalBackupRDBMSReconciler) failForeign(backup *v1.LogicalBackupRDBMS, child *v1.DatabaseBackup) {
+	r.fail(backup, fmt.Sprintf(
+		"DatabaseBackup %s/%s exists, and this backup does not control it; this backup cannot "+
+			"track it and will not create a second DatabaseBackup under the same name",
+		child.Namespace, child.Name,
+	))
 }
 
 // trackChild mirrors the DatabaseBackup onto the backup: its message, and the
@@ -317,13 +329,8 @@ func (r *LogicalBackupRDBMSReconciler) deleteWaitingChild(ctx context.Context, c
 	if child.Status.JobName != "" {
 		return nil
 	}
-	if err := r.Delete(
-		ctx, child, client.Preconditions{UID: &child.UID},
-	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-		return fmt.Errorf("deleting the waiting DatabaseBackup: %w", err)
-	}
 
-	return nil
+	return r.deleteExact(ctx, child)
 }
 
 // childCompleted moves the backup to the Zeebe step once the DatabaseBackup
@@ -420,26 +427,6 @@ func (r *LogicalBackupRDBMSReconciler) pastGrace(backup *v1.LogicalBackupRDBMS) 
 	}
 
 	return now.Sub(backup.Status.FirstFailedAt.Time) > r.opts.MidRunGrace
-}
-
-// childLost returns why the DatabaseBackup of backup no longer holds a dump,
-// or "" while it holds one: it exists, this backup controls it, it is
-// Completed, and it is not in deletion.
-func (r *LogicalBackupRDBMSReconciler) childLost(ctx context.Context, backup *v1.LogicalBackupRDBMS) (string, error) {
-	var child v1.DatabaseBackup
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
-	switch {
-	case apierrors.IsNotFound(err) || err == nil && !metav1.IsControlledBy(&child, backup):
-		return fmt.Sprintf("the DatabaseBackup %s that holds the dump is gone", backup.Name), nil
-	case err != nil:
-		return "", fmt.Errorf("reading the DatabaseBackup: %w", err)
-	case !child.DeletionTimestamp.IsZero():
-		return fmt.Sprintf("the DatabaseBackup %s that holds the dump was deleted", child.Name), nil
-	case child.Status.Phase != v1.DatabaseBackupCompleted:
-		return fmt.Sprintf("the DatabaseBackup %s is %s, not Completed", child.Name, child.Status.Phase), nil
-	}
-
-	return "", nil
 }
 
 // recovered clears the mid-run failure clock. The step just succeeded at

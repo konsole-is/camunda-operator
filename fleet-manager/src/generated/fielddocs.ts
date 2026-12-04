@@ -3857,7 +3857,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalrestorerdbms"
       },
       "spec.backupRef": {
-        "description": "BackupRef references the completed LogicalBackupRDBMS to restore from,\nin the namespace of this restore.",
+        "description": "BackupRef references the completed LogicalBackupRDBMS to restore from,\nin the namespace of this restore. The DatabaseBackup that the backup\nnames in status.databaseBackup holds the dump, and it must exist and be\nCompleted.",
         "anchor": "#logicalrestorerdbmsspec"
       },
       "spec.backupRef.name": {
@@ -3904,6 +3904,10 @@ export const fieldDocs: FieldDocs = {
         "description": "Contract is the DatabaseServerConfig and the database name of Backend\nwhen the restore started. When the DatabaseServerConfig moves to\nanother address, the restore still holds this contract.",
         "anchor": "#logicalrestorerdbmsstatus"
       },
+      "status.databaseRestore": {
+        "description": "DatabaseRestore names the DatabaseRestore that writes the dump of the\nbackup into the logical database of the target. It has the name of this\nrestore, and this restore controls it.",
+        "anchor": "#logicalrestorerdbmsstatus"
+      },
       "status.failureMessage": {
         "description": "FailureMessage names the failed phase and its error. The Ready\ncondition has the same message.",
         "anchor": "#logicalrestorerdbmsstatus"
@@ -3926,10 +3930,6 @@ export const fieldDocs: FieldDocs = {
       },
       "status.recreatedClaims": {
         "description": "RecreatedClaims names the broker data claims that the restore deleted\nand created again. Thus the restore does not delete a claim two times.",
-        "anchor": "#logicalrestorerdbmsstatus"
-      },
-      "status.secondaryJobName": {
-        "description": "SecondaryJobName is the Job that runs pg_restore, while the Job exists.",
         "anchor": "#logicalrestorerdbmsstatus"
       },
       "status.targetClusterUID": {

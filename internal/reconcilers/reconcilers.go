@@ -227,7 +227,7 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 		}},
 		{"LogicalRestoreRDBMS", func() error {
 			return logicalrestorerdbms.New(
-				c, reader, scheme, logicalrestorerdbms.Options{CLIImage: opts.CLIImage, ClaimNamespace: opts.Namespace},
+				c, reader, scheme, logicalrestorerdbms.Options{ClaimNamespace: opts.Namespace},
 			).SetupWithManager(mgr)
 		}},
 		{"DatabaseBackup", func() error {
