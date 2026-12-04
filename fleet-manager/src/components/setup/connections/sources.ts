@@ -76,6 +76,8 @@ export function useConnectionSources(
     initial.elasticsearchBackups,
   );
   const rdbmsBackups = useLive("LogicalBackupRDBMS", initial.rdbmsBackups);
+  const databaseBackups = useLive("DatabaseBackup", initial.databaseBackups);
+  const databaseRestores = useLive("DatabaseRestore", initial.databaseRestores);
   const pointInTimeRestores = useLive(
     "PointInTimeRestore",
     initial.pointInTimeRestores,
@@ -114,6 +116,8 @@ export function useConnectionSources(
     planes,
     elasticsearchBackups,
     rdbmsBackups,
+    databaseBackups,
+    databaseRestores,
     pointInTimeRestores,
     objectStorageConfigs,
     databaseServerConfigs,
@@ -150,6 +154,8 @@ export function useConnectionSources(
     planes: planes.items,
     elasticsearchBackups: elasticsearchBackups.items,
     rdbmsBackups: rdbmsBackups.items,
+    databaseBackups: databaseBackups.items,
+    databaseRestores: databaseRestores.items,
     pointInTimeRestores: pointInTimeRestores.items,
     objectStorageConfigs: objectStorageConfigs.items,
     databaseServerConfigs: databaseServerConfigs.items,

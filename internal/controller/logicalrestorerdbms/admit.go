@@ -27,9 +27,10 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 )
 
@@ -55,7 +56,16 @@ type backup struct {
 	// Bucket is the ObjectStorageConfig that the backup wrote its dump to.
 	// The target must back up through the same one.
 	Bucket string
-	// ObjectKey is the key of the dump in that bucket.
+	// BucketLocation is where that ObjectStorageConfig pointed when the
+	// backup started.
+	BucketLocation string
+	// DatabaseBackup is the DatabaseBackup that holds the dump. The backup
+	// controls it, it is Completed, and it is not in deletion.
+	DatabaseBackup string
+	// DatabaseBackupUID is the UID of that DatabaseBackup. It is empty in a
+	// phase that no longer reads the dump.
+	DatabaseBackupUID types.UID
+	// ObjectKey is the key of the dump in the bucket.
 	ObjectKey string
 	// ZeebeSize is the effective restore size that the backup recorded for
 	// the broker volumes, or nil when it recorded none.
@@ -80,13 +90,24 @@ type resolution struct {
 // claims the cluster and carries it to the state the restore needs:
 // suspended, its brokers stopped, and running the Camunda version of the
 // backup. It fails the restore, and leaves the cluster as it was, when the
-// cluster refuses to move to that version. From then on the restore never
-// returns here, and a reference that breaks runs through the mid-run grace of
-// its phase instead.
+// cluster refuses to move to that version or a DatabaseRestore of its name
+// that it does not control exists. From then on the restore never returns
+// here, and a reference that breaks runs through the mid-run grace of its
+// phase instead.
 func (r *Reconciler) admit(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
+	child, controlled, err := ownedchild.Read[v1.DatabaseRestore](ctx, r.APIReader, lrr)
+	if err != nil {
+		return restore.Outcome{}, err
+	}
+	if child != nil && !controlled {
+		r.failForeign(lrr, child)
+
+		return restore.Outcome{}, nil
+	}
+
 	cluster, failure, err := restore.ResolveCluster(
 		ctx,
 		r.APIReader,
@@ -105,9 +126,6 @@ func (r *Reconciler) admit(
 		return restore.Outcome{}, err
 	}
 	if failure != nil {
-		return r.waiting(lrr, failure), nil
-	}
-	if failure := pinnedBackup(lrr.Status.BackupID, source); failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
 
@@ -190,7 +208,7 @@ func (r *Reconciler) admit(
 	if failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
-	failure, err = r.checkBackend(ctx, lrr, cluster, backend)
+	failure, err = r.checkBackend(ctx, cluster, backend, "")
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -245,10 +263,13 @@ func (r *Reconciler) start(
 }
 
 // resolve resolves everything a running phase needs and reports the first
-// failure that the user must see.
+// failure that the user must see. The pg_restore pod of the DatabaseRestore
+// with UID child is the restore's own pod on the backend. An empty child
+// takes no pod as its own.
 func (r *Reconciler) resolve(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
+	child types.UID,
 ) (*resolution, *conditions.PreCheckFailure, error) {
 	cluster, failure, err := restore.ResolveCluster(
 		ctx,
@@ -273,9 +294,6 @@ func (r *Reconciler) resolve(
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
-	if failure := pinnedBackup(lrr.Status.BackupID, source); failure != nil {
-		return nil, failure, nil
-	}
 
 	target, failure, err := restore.ResolveTarget(ctx, r.APIReader, cluster)
 	if err != nil || failure != nil {
@@ -296,7 +314,7 @@ func (r *Reconciler) resolve(
 	if failure := restore.MovedBackend(cluster, backend, lrr.Status.Backend); failure != nil {
 		return nil, failure, nil
 	}
-	failure, err = r.checkBackend(ctx, lrr, cluster, backend)
+	failure, err = r.checkBackend(ctx, cluster, backend, child)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
@@ -304,17 +322,22 @@ func (r *Reconciler) resolve(
 	return &resolution{cluster: cluster, backup: source, target: target, storage: storage}, nil, nil
 }
 
+// checkBackend reports why the restore must not write backend. The
+// pg_restore pod of the DatabaseRestore with UID child is the restore's own
+// pod. An empty child takes no pod as its own.
 func (r *Reconciler) checkBackend(
 	ctx context.Context,
-	lrr *v1.LogicalRestoreRDBMS,
 	cluster *v1.CamundaCluster,
 	backend string,
+	child types.UID,
 ) (*conditions.PreCheckFailure, error) {
 	return restore.CheckBackend(ctx, r.Client, r.APIReader, restore.BackendCheck{
 		ClaimNamespace: r.opts.ClaimNamespace,
 		Cluster:        cluster,
 		Backend:        backend,
-		OwnPod:         func(podLabels map[string]string) bool { return components.PodOfRestore(podLabels, lrr) },
+		OwnPod: func(podLabels map[string]string) bool {
+			return child != "" && databaserestore.PodOfRestore(podLabels, child)
+		},
 	})
 }
 
@@ -341,10 +364,10 @@ func (r *Reconciler) resolveStorage(
 }
 
 // readBackup reads the LogicalBackupRDBMS that the restore names, and reports
-// a backup that is not completed as a failure the user corrects. A backup
-// that is deleted after the restore started is a failure too: the restore
-// keeps its pinned id, and the phases that still read the backup cannot run
-// without it.
+// a backup that is not completed, that is not the backup that the restore
+// pinned, or whose DatabaseBackup no longer holds the dump, as a failure the
+// user corrects. A backup that is deleted after the restore started is a
+// failure too: the phases that still read the backup cannot run without it.
 func (r *Reconciler) readBackup(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
@@ -371,16 +394,48 @@ func (r *Reconciler) readBackup(
 		), nil
 	}
 
-	return &backup{
-		Namespace: source.Namespace,
-		Name:      source.Name,
-		ID:        source.Status.BackupID,
-		Version:   source.Status.Version,
-		Cluster:   source.Spec.ClusterRef.Name,
-		Bucket:    source.Status.BucketRef,
-		ObjectKey: source.Status.ObjectKey,
-		ZeebeSize: source.Status.StorageSizes.Zeebe,
-	}, nil, nil
+	found := &backup{
+		Namespace:      source.Namespace,
+		Name:           source.Name,
+		ID:             source.Status.BackupID,
+		Version:        source.Status.Version,
+		Cluster:        source.Spec.ClusterRef.Name,
+		Bucket:         source.Status.BucketRef,
+		BucketLocation: source.Status.BucketLocation,
+		DatabaseBackup: source.Status.DatabaseBackup,
+		ObjectKey:      source.Status.ObjectKey,
+		ZeebeSize:      source.Status.StorageSizes.Zeebe,
+	}
+	if failure := pinnedBackup(lrr.Status.BackupID, found); failure != nil {
+		return nil, failure, nil
+	}
+
+	// The restore reads the dump until its logical database is restored, and
+	// never after.
+	if !needsDump(lrr.Status.Phase) {
+		return found, nil, nil
+	}
+	dump, lost, err := logicalbackup.HeldDump(ctx, r.APIReader, &source)
+	if err != nil {
+		return nil, nil, err
+	}
+	if lost != "" {
+		return nil, logicalbackup.InvalidReference("%s", lost), nil
+	}
+	found.DatabaseBackupUID = dump.UID
+
+	return found, nil, nil
+}
+
+// needsDump reports whether a restore in phase still reads the dump.
+func needsDump(phase v1.LogicalRestorePhase) bool {
+	switch phase {
+	case "", v1.LogicalRestorePending, v1.LogicalRestoreValidatingCompatibility,
+		v1.LogicalRestoreRestoringSecondaryStorage:
+		return true
+	default:
+		return false
+	}
 }
 
 // notSuspended reports the target that started running again. A restore

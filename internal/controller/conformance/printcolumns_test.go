@@ -37,6 +37,8 @@ var phaseFirstKinds = map[string]bool{
 	"LogicalBackupRDBMS":          true,
 	"LogicalRestoreElasticsearch": true,
 	"LogicalRestoreRDBMS":         true,
+	"DatabaseBackup":              true,
+	"DatabaseRestore":             true,
 	"PointInTimeRestore":          true,
 }
 

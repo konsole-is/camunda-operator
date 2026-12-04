@@ -5,7 +5,9 @@ import type { CamundaManagementCluster } from "@/generated/crds/camundamanagemen
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaOptimize } from "@/generated/crds/camundaoptimize";
 import type { Database } from "@/generated/crds/database";
+import type { DatabaseBackup } from "@/generated/crds/databasebackup";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
+import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
@@ -319,6 +321,8 @@ function sourcesWith(
     planes: [],
     elasticsearchBackups: [],
     rdbmsBackups: [],
+    databaseBackups: [],
+    databaseRestores: [],
     pointInTimeRestores: [],
     planeClaims: [],
     registrations: [],
@@ -628,6 +632,78 @@ describe("contractUsage", () => {
         namespace: "team-a",
         name: "db-backup",
         fields: ["status.bucketRef"],
+      },
+    ]);
+  });
+
+  it("a DatabaseBackup uses its bucket and its DatabaseConfig", () => {
+    const sources = sourcesWith({
+      databaseBackups: [
+        object<DatabaseBackup>(
+          "DatabaseBackup",
+          "team-a",
+          "keycloak-backup",
+          { databaseConfigRef: "keycloak", storageRef: "b" },
+          { phase: "Completed" },
+        ),
+      ],
+    });
+    const user = {
+      kind: "DatabaseBackup",
+      namespace: "team-a",
+      name: "keycloak-backup",
+    };
+    expect(usersOf(sources, objectStorage("team-a", "b"))).toEqual([
+      { ...user, fields: ["spec.storageRef"] },
+    ]);
+    expect(
+      usersOf(sources, {
+        kind: "DatabaseConfig",
+        namespace: "team-a",
+        name: "keycloak",
+      }),
+    ).toEqual([{ ...user, fields: ["spec.databaseConfigRef"] }]);
+  });
+
+  it("a running DatabaseRestore uses its DatabaseConfig and a finished one does not", () => {
+    const restore = (name: string, phase: string) =>
+      object<DatabaseRestore>(
+        "DatabaseRestore",
+        "team-a",
+        name,
+        {
+          databaseConfigRef: "keycloak",
+          source: { object: { storageRef: "b", key: "k" } },
+        },
+        { phase, bucketRef: "b" },
+      );
+    const sources = sourcesWith({
+      databaseRestores: [
+        restore("running", "Restoring"),
+        restore("completed", "Completed"),
+        restore("failed", "Failed"),
+      ],
+    });
+    expect(
+      usersOf(sources, {
+        kind: "DatabaseConfig",
+        namespace: "team-a",
+        name: "keycloak",
+      }),
+    ).toEqual([
+      {
+        kind: "DatabaseRestore",
+        namespace: "team-a",
+        name: "running",
+        fields: ["spec.databaseConfigRef"],
+      },
+    ]);
+    expect(usersOf(sources, objectStorage("team-a", "b"))).toEqual([
+      {
+        kind: "DatabaseRestore",
+        namespace: "team-a",
+        name: "running",
+        fields: ["spec.source.object.storageRef", "status.bucketRef"],
       },
     ]);
   });
@@ -1544,6 +1620,16 @@ describe("unreadUserKinds", () => {
     expect(unreadUserKinds("ManagementAuthConfig", unread)).toEqual([]);
   });
 
+  it("names an unread DatabaseBackup and DatabaseRestore for a bucket and a database contract", () => {
+    expect(unreadUserKinds("ObjectStorageConfig", ["DatabaseBackup"])).toEqual([
+      "DatabaseBackup",
+    ]);
+    const unread = ["DatabaseBackup", "DatabaseRestore"];
+    expect(unreadUserKinds("ObjectStorageConfig", unread)).toEqual(unread);
+    expect(unreadUserKinds("DatabaseConfig", unread)).toEqual(unread);
+    expect(unreadUserKinds("SearchConfig", unread)).toEqual([]);
+  });
+
   it("names an unread point-in-time restore only for a database server contract", () => {
     const unread = ["PointInTimeRestore"];
     expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual(unread);
@@ -1628,6 +1714,18 @@ describe("unreadUserKinds", () => {
           {},
           { bucketRef: "o" },
         ),
+      ],
+      databaseBackups: [
+        object<DatabaseBackup>("DatabaseBackup", "ns", "dbb", {
+          databaseConfigRef: "dc",
+          storageRef: "o",
+        }),
+      ],
+      databaseRestores: [
+        object<DatabaseRestore>("DatabaseRestore", "ns", "dbr", {
+          databaseConfigRef: "dc",
+          source: { object: { storageRef: "o", key: "k" } },
+        }),
       ],
       planeClaims: [
         object<CamundaManagementClusterClaim>(

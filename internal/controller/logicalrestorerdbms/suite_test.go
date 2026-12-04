@@ -38,10 +38,6 @@ const (
 	interval = envtest.Interval
 )
 
-// cliImage is the camunda-operator-cli image that the suite hands the
-// reconciler. The pg_restore Job renders it.
-const cliImage = "ghcr.io/konsole-is/camunda-operator-cli:test"
-
 // midRunGrace is how long a started restore of the suite waits on a
 // dependency that stopped resolving. It is short, so the specs that prove the
 // grace runs out finish inside the test timeout.
@@ -78,7 +74,6 @@ var _ = BeforeSuite(func() {
 
 	env = envtest.Start(func(mgr ctrl.Manager) error {
 		return New(mgr.GetClient(), mgr.GetAPIReader(), mgr.GetScheme(), Options{
-			CLIImage:       cliImage,
 			ClaimNamespace: claimNamespace,
 			PollInterval:   100 * time.Millisecond,
 			RetryInterval:  retryInterval,

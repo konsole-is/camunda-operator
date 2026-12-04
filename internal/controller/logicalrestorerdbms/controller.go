@@ -23,9 +23,9 @@ limitations under the License.
 // target is suspended, and no other operation holds the cluster.
 // ValidatingCompatibility refuses a target that cannot hold the backup.
 // RestoringSecondaryStorage writes the dump back into the logical database of
-// the target with pg_restore. RestoringPrimaryStorage gives the brokers empty
-// data volumes and runs the Camunda restore application on them, once per
-// broker.
+// the target through an owned DatabaseRestore. RestoringPrimaryStorage gives
+// the brokers empty data volumes and runs the Camunda restore application on
+// them, once per broker.
 //
 // Admission prepares the target: it claims the cluster, suspends it, waits
 // for the brokers to stop, and sets spec.version to the Camunda version of the
@@ -36,8 +36,10 @@ limitations under the License.
 //
 // The files follow the phases. admit.go resolves the references, holds the
 // restore in Pending, and takes the claim on the cluster. compatibility.go
-// compares the backup against the target. secondary.go rebuilds the logical
-// database. primary.go runs the shared primary-storage phase of pkg/restore.
+// compares the backup against the target. secondary.go creates and mirrors
+// the DatabaseRestore that rebuilds the logical database. primary.go runs the
+// shared primary-storage phase of pkg/restore. finalizer.go removes the
+// DatabaseRestore of a deleted restore and stops the one of an ended restore.
 // This file holds what every phase shares: Reconcile, the terminal
 // transitions, and the wiring.
 //
@@ -65,8 +67,11 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
@@ -97,13 +102,13 @@ const (
 	// must reach a terminal phase, so that whoever owns the cluster learns
 	// that it has to act.
 	defaultMidRunGrace = 10 * time.Minute
+
+	eventReasonWaitingForChild = "WaitingForChild"
+	eventActionFinalize        = "Finalize"
 )
 
-// Options tunes a Reconciler. CLIImage and ClaimNamespace are required.
+// Options tunes a Reconciler. ClaimNamespace is required.
 type Options struct {
-	// CLIImage is the camunda-operator-cli image that downloads the dump of
-	// the backup. The manager passes --camunda-operator-cli-image.
-	CLIImage string
 	// ClaimNamespace holds the storage claim Leases of every CamundaCluster.
 	ClaimNamespace string
 	// PollInterval paces a running phase. Zero means five seconds.
@@ -117,11 +122,8 @@ type Options struct {
 }
 
 // withDefaults fills the zero fields of o with the production configuration.
-// It errors when CLIImage or ClaimNamespace is empty.
+// It errors when ClaimNamespace is empty.
 func (o Options) withDefaults() (Options, error) {
-	if o.CLIImage == "" {
-		return o, errors.New("the camunda-operator-cli image is required")
-	}
 	if o.ClaimNamespace == "" {
 		return o, errors.New("the namespace of the storage claim Leases is required")
 	}
@@ -172,6 +174,8 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // manager of its own, so patch is the only verb it needs on a CamundaCluster.
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusterpresets;searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;logicalbackuprdbmses,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databaserestores,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databasebackups,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=replicasets;deployments,verbs=list
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete
@@ -206,15 +210,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// The Jobs of a restore carry a controller reference to it, so the garbage
 	// collector removes them with the restore.
 	if !lrr.DeletionTimestamp.IsZero() {
-		finalized, err := restore.FinalizeHold(
-			ctx,
-			r.Client,
-			r.APIReader,
-			r.opts.ClaimNamespace,
-			&lrr,
-			labels.LogicalRestoreRDBMS(lrr.Name),
-			lrr.Spec.TargetClusterRef.Name,
-		)
+		finalized, err := r.finalize(ctx, &lrr)
 
 		return ctrl.Result{RequeueAfter: finalized.Wait}, err
 	}
@@ -240,6 +236,27 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		// the claim back in the one order that frees the broker volumes. The
 		// Jobs of a completed restore take more than one look to go, so an
 		// answer that is not Done holds the two steps behind them.
+		//
+		// The writer Lease and the claim stay while the DatabaseRestore can
+		// still write the database. It holds no Lease of its own.
+		settled, err := ownedchild.Settled[v1.DatabaseRestore](
+			ctx, r.Client, r.APIReader, &lrr, databaserestore.RestoreUIDLabel,
+		)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !settled {
+			restore.StageTerminal(&lrr, &lrr.Status.RestoreProgress)
+			conditions.AppendNote(&lrr, fmt.Sprintf(
+				"The restore keeps the cluster and the database until DatabaseRestore %s has stopped", lrr.Name,
+			))
+
+			// A child that stops is polled at the pace of a running phase.
+			return ctrl.Result{RequeueAfter: r.opts.PollInterval}, nil
+		}
+		if err := clusterclaim.KeepClaim(ctx, r.Client, &lrr, false); err != nil {
+			return ctrl.Result{}, err
+		}
 		if err := restore.ReleaseWriters(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, &lrr); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -301,7 +318,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// until the flush of this reconcile makes that phase durable. The look
 	// that the flush wakes releases it through the branch above. A Lease that
 	// outlives the phase by one look costs nothing, because the claim reports
-	// a terminal holder inactive. A release before that point lets a second
+	// a terminal holder without clusterclaim.KeepClaimAnnotation inactive. A
+	// release before that point lets a second
 	// operation start against a cluster whose restore the API still reports
 	// as running.
 	return ctrl.Result{RequeueAfter: outcome.Wait}, nil
@@ -391,10 +409,10 @@ func (r *Reconciler) fail(lrr *v1.LogicalRestoreRDBMS, reason, message string) {
 }
 
 // SetupWithManager applies the options, registers the controller, the two
-// field indexes, and the watches: the restores, the Jobs they own, the pods
-// of those Jobs, the target clusters, and the backups they read. A suspend
-// flip and a backup that reaches Completed both wake a waiting restore
-// without a timer.
+// field indexes, and the watches: the restores, the DatabaseRestores and the
+// Jobs they own, the pods of those Jobs, the target clusters, and the backups
+// they read. A suspend flip and a backup that reaches Completed both wake a
+// waiting restore without a timer.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	resolved, err := r.opts.withDefaults()
 	if err != nil {
@@ -437,6 +455,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1.LogicalRestoreRDBMS{}).
+		Owns(&v1.DatabaseRestore{}).
 		Owns(&batchv1.Job{}).
 		// A Job reports nothing about a pod of its own that cannot start,
 		// so the pods are watched next to the Jobs.

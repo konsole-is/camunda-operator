@@ -81,7 +81,9 @@ spec:
               backupRef:
                 description: |-
                   BackupRef references the completed LogicalBackupRDBMS to restore from,
-                  in the namespace of this restore.
+                  in the namespace of this restore. The DatabaseBackup that the backup
+                  names in status.databaseBackup holds the dump, and it must exist and be
+                  Completed.
                 properties:
                   name:
                     description: Name is the name of the backup, in the namespace
@@ -219,6 +221,12 @@ spec:
                   when the restore started. When the DatabaseServerConfig moves to
                   another address, the restore still holds this contract.
                 type: string
+              databaseRestore:
+                description: |-
+                  DatabaseRestore names the DatabaseRestore that writes the dump of the
+                  backup into the logical database of the target. It has the name of this
+                  restore, and this restore controls it.
+                type: string
               failureMessage:
                 description: |-
                   FailureMessage names the failed phase and its error. The Ready
@@ -267,10 +275,6 @@ spec:
                 items:
                   type: string
                 type: array
-              secondaryJobName:
-                description: SecondaryJobName is the Job that runs pg_restore, while
-                  the Job exists.
-                type: string
               targetClusterUID:
                 description: |-
                   TargetClusterUID records the identity of the target cluster. A cluster

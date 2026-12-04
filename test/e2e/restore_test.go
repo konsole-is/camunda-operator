@@ -429,7 +429,10 @@ func itRestoresTheRelationalCluster(cluster *v1.CamundaCluster) {
 		Expect(utils.Get(lrrdbmsResource, rdbmsRestore, cluster.Namespace, &restored)).To(Succeed())
 		Expect(restored.Status.Phase).To(Equal(v1.LogicalRestoreCompleted))
 		Expect(restored.Status.BackupID).NotTo(BeZero())
-		Expect(restored.Status.SecondaryJobName).NotTo(BeEmpty())
+		Expect(restored.Status.DatabaseRestore).To(Equal(rdbmsRestore))
+		var child v1.DatabaseRestore
+		Expect(utils.Get(dbRestoreResource, restored.Status.DatabaseRestore, cluster.Namespace, &child)).To(Succeed())
+		Expect(child.Status.Phase).To(Equal(v1.DatabaseRestoreCompleted))
 		Expect(restored.Status.RecreatedClaims).To(ConsistOf(toAny(slices.Sorted(maps.Keys(claims)))...))
 
 		By("finding the Camunda tables in the logical database again")

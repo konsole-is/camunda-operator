@@ -1628,9 +1628,9 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 			&coordinationv1.Lease{},
 			client.InNamespace(testClaimNamespace),
 			client.MatchingLabels{
-				labels.ManagedByKey: labels.ManagedBy,
-				labels.ComponentKey: storagewriter.Component,
-				labels.WriterUIDKey: string(writer.UID),
+				labels.ManagedByKey:        labels.ManagedBy,
+				labels.ComponentKey:        storagewriter.Component,
+				labels.StorageHolderUIDKey: string(writer.UID),
 			},
 		)).To(Succeed())
 		expectHolds(parked)

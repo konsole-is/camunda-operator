@@ -13,9 +13,9 @@ Before you create a backup, make sure that:
 - The `DatabaseServerConfig` is `Ready` and has `status.serverVersion`.
 - The backup lives in the namespace of the cluster.
 
-A `LogicalBackupRDBMS` named `<name>` runs the Job `<name>-dump` in its namespace, under the ServiceAccount that the cluster publishes in `status.serviceAccountName`. The Job uploads the dump to the bucket of `spec.backupStorageRef` of the cluster, and `status.objectKey` records the key. Then the operator requests the Zeebe backup, which Camunda writes to the same bucket. `status.zeebeBackupId` records its ID.
+A `LogicalBackupRDBMS` named `<name>` creates a [DatabaseBackup](databasebackup.md) named `<name>` in its namespace, and `status.databaseBackup` names it. The `DatabaseBackup` dumps the `DatabaseConfig` of the cluster to the bucket of `spec.backupStorageRef` of the cluster. Its pod runs under the ServiceAccount that the cluster publishes in `status.serviceAccountName`. When the dump is in the bucket, `status.objectKey` records its key. Then the operator requests the Zeebe backup, which Camunda writes to the same bucket. `status.zeebeBackupId` records its ID.
 
-The Job and its pod carry the label `camunda.io/cluster: <cluster>`. The operator deletes the Job when the dump is uploaded. A Job that failed stays, so that you can read its logs, until you delete the backup.
+The `DatabaseBackup` carries the labels `camunda.io/logical-backup-rdbms: <name>` and `camunda.io/cluster: <cluster>`. Its Job `<name>-dump` and the pod of the Job carry `camunda.io/database-backup: <name>`. The [DatabaseBackup](databasebackup.md) page says when its Job goes and how to read its logs.
 
 The smallest backup names the cluster:
 
@@ -36,8 +36,8 @@ graph LR
     CC -.->|storage.database| DBC[DatabaseConfig]
     DBC -.->|serverRef| DBS[DatabaseServerConfig]
     CC -.->|backupStorageRef| OSC[ObjectStorageConfig]
-    LB -->|creates| JOB["Job <name>-dump"]
-    JOB -->|uploads| BUCKET["Bucket (external)"]
+    LB -->|creates| DB["DatabaseBackup <name>"]
+    DB -->|uploads the dump| BUCKET["Bucket (external)"]
     LB -->|requests Zeebe backup| CC
     OSC -.-> BUCKET
 ```
@@ -48,19 +48,29 @@ The dump pod takes its settings from `spec.backup.dump` of the cluster. If this 
 
 ## One operation at a time
 
-A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in `Pending` with reason `BackupInProgress`, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason `ClusterSuspended` instead. The backup starts on its own when the holder gives the cluster back.
+A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in `Pending` with reason `BackupInProgress`, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason `ClusterSuspended` instead. The backup starts on its own when the holder gives the cluster back. After a backup ends, no other backup or restore of the cluster starts until the Job of its `DatabaseBackup` has stopped. Its `Ready` message says so while it waits.
 
 ## Time limits
 
-The dump Job fails after `activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving during the run. Examples are a deleted Secret, an image that does not pull, and a management API that does not answer. The backup then waits 10 minutes for it to recover. After that, the backup fails.
+The dump Job fails after `activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving during the run. Examples are a deleted Secret, an image that does not pull, and a management API that does not answer. The backup then waits 10 minutes for it to recover. After that, the backup fails. A `DatabaseBackup` that waits before its dump starts, for example with reason `DatabaseBusy`, also holds the backup for 10 minutes at most. Then the backup fails and deletes that `DatabaseBackup`.
 
 ## Changes
 
-Do not change the backup storage of the cluster, or roll the cluster, while a backup runs. Before the Zeebe backup starts, the backup waits 10 minutes for the change to be reverted, then fails. After `status.zeebeBackupId` is set, a roll of Zeebe to another configuration fails the backup at once, also when the Zeebe backup completes. A dump and a Zeebe backup taken under different configurations do not form one restore point. A change of the Camunda version counts as a roll, also when it keeps the config hash of Zeebe. Its message names the version in `status.version` and the current version. A backup on a cluster that is still rolling out waits with reason `Progressing` before it starts. If you delete and recreate the cluster under the same name during the run, the backup fails at once.
+While a backup runs, do not roll the cluster. Also do not change its backup storage, its `DatabaseConfig`, or its `DatabaseServerConfig`. While the dump runs, the backup compares it with the cluster. If the `DatabaseBackup` dumps another database than Zeebe runs, the backup fails at once and deletes the `DatabaseBackup`. The backup does the same if the dump goes to another bucket location than the backup recorded at the start. Before the Zeebe backup starts, the backup waits 10 minutes for the change to be reverted, then fails. After `status.zeebeBackupId` is set, a roll of Zeebe to another configuration fails the backup at once, also when the Zeebe backup completes. A dump and a Zeebe backup taken under different configurations do not form one restore point. A change of the Camunda version counts as a roll. Its message names the version in `status.version` and the current version. A backup on a cluster that is still rolling out waits with reason `Progressing` before it starts. If you delete and recreate the cluster under the same name during the run, the backup fails at once.
 
 ## Deletion
 
-When you delete the backup, the operator deletes a Job that still runs, waits until its pods are gone, and then deletes the dump object. It never deletes Zeebe backups. If the bucket uses workload identity, the cleanup runs as the Job `<name>-cleanup` under the ServiceAccount of the cluster. A failed cleanup Job holds the deletion and records an event that names the Job. Read its logs, correct the cause, and delete the Job to retry. If the cluster, the bucket, or its credentials are gone, or the bucket now points at another location, the operator cannot reach the dump. The dump object then stays in the bucket, and the `LogicalBackupRDBMS` is deleted. The Warning event `ArtifactCleanupFailed` names the object that stays.
+When you delete the backup, the operator deletes its `DatabaseBackup` and waits until it is gone. The `DatabaseBackup` removes the dump from the bucket first. The operator never deletes Zeebe backups.
+
+The dump stays in the bucket in these cases:
+
+- The `ObjectStorageConfig` of the backup, or its credentials Secret, is gone.
+- The `ObjectStorageConfig` now points at another location.
+- The bucket uses workload identity, and the ServiceAccount of the cluster is gone. The cluster deletes its ServiceAccount when you delete the cluster. So delete the backups of a cluster on workload identity before the cluster.
+
+Then the Warning event `ArtifactCleanupFailed` on the `DatabaseBackup` and on the backup names the key of the dump that stays, and both resources go. Delete the object from the bucket by hand, see [DatabaseBackup: Deletion](databasebackup.md#deletion). While the deletion waits for the `DatabaseBackup`, the backup records one Normal event `WaitingForChild` that names it. The events of the `DatabaseBackup` say what holds it. The [Deletion section of DatabaseBackup](databasebackup.md#deletion) has the details.
+
+A `DatabaseBackup` of the same name that the backup did not create stays. A backup that finds one fails at once, before it takes the cluster, and its message names that `DatabaseBackup`.
 
 ## Status
 
@@ -70,11 +80,12 @@ When you delete the backup, the operator deletes a Job that still runs, waits un
 | `Ready` | `Completed` | The backup finished. `Ready` is `True`. | Nothing. Record `status.backupId` and `status.zeebeBackupId` for a restore. |
 | `Ready` | `Failed` | The backup failed. | Read `status.failureMessage`. Correct the cause and create a new backup. |
 | `Ready` | `ClusterSuspended` | The cluster is suspended: by `spec.suspend`, by a restore, or by the operator to keep two clusters off one backend. The backup waits. | Read the `Ready` condition of the cluster for the cause. |
-| `Ready` | `BackupInProgress` | Another backup or a restore holds the cluster, or a claim Lease that no backup or restore holds. This one waits. The message names the holder or the claim Lease. | Wait for the named holder to give the cluster back. If the message names a claim Lease to delete, delete it. |
+| `Ready` | `BackupInProgress` | Another backup or a restore holds the cluster. This one waits. The message names the holder, or a Lease in its place that no backup or restore of the operator holds. | Wait for the named holder to give the cluster back. If the message names a claim Lease to delete, delete it. |
 | `Ready` | `StorageTypeMismatch` | The cluster does not store its data in a relational database. | Use `LogicalBackupElasticsearch` for an Elasticsearch cluster. |
-| `Ready` | `InvalidReference` | The cluster, its `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, the dump pod cannot pull its image, or a `spec.dump.extraEnvFrom` source has no safe prefix. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For an unsafe prefix, create a new backup with a safe one. |
-| `Ready` | `MissingSecret` | The `DatabaseConfig` has no `backupCredentialsSecretRef`, that Secret does not exist, or the dump pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret. |
-| `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
+| `Ready` | `InvalidReference` | The cluster, its `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, or a `spec.dump.extraEnvFrom` source has a prefix that can set a `PG` or `UPLOAD_` variable, see [Validation rules](#validation-rules). A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`, for example when the dump pod cannot pull its image. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For such a prefix, create a new backup with a prefix such as `MY_`. |
+| `Ready` | `MissingSecret` | The `DatabaseConfig` has no `backupCredentialsSecretRef`, or that Secret or one of its keys does not exist. The backup waits in `Pending`. A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`, for example when the dump pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret. |
+| `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. Before the backup starts, it waits in `Pending`. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
+| `Ready` | `DatabaseBusy` | The `DatabaseBackup` waits because a restore writes the database. The message names the restore. | Wait for the restore to end. After 10 minutes the backup fails. |
 | `Ready` | `ConnectionFailed` | The management API is unreachable or rejects the call. | Make sure that the cluster answers on its management port. After 10 minutes the backup fails. |
 
 `status.phase` is `Pending`, `Running`, `Completed`, or `Failed`. `Completed` and `Failed` are terminal. `status.step` is `Dumping` or `ZeebeBackup`.
@@ -87,7 +98,7 @@ A restore needs these fields:
 - `status.version` is the Camunda version of the cluster when the backup started. A restore of this backup sets this version on the cluster.
 - `status.storageSizes.zeebe` is the recorded size of one Zeebe data volume, when the operator can compute it.
 
-`status.jobName` names the dump Job while it exists. `status.bucketRef` and `status.bucketLocation` record the bucket that holds the dump. `status.failureMessage` says why a `Failed` backup failed. `status.completionTime` is when the backup ended. `status.observedGeneration` is the last generation that the operator reconciled.
+`status.databaseBackup` names the `DatabaseBackup` of the backup. `status.bucketRef` and `status.bucketLocation` record the bucket that holds the dump. `status.failureMessage` says why a `Failed` backup failed. `status.completionTime` is when the backup ended. `status.observedGeneration` is the last generation that the operator reconciled.
 
 ## Fields
 
@@ -132,6 +143,7 @@ After the backup completes, `kubectl get lbrdbms -n my-cluster-ns` shows the pha
 
 ## Related
 
+- [DatabaseBackup](databasebackup.md): the dump that the backup creates, and the kind to back up a database without a cluster.
 - [CamundaCluster](camundacluster.md): the cluster that the backup references. Its `backupStorageRef` names the bucket, and its `spec.backup.dump` shapes the dump pod.
 - [DatabaseConfig](databaseconfig.md): names the database and the `backupCredentialsSecretRef` that the dump uses.
 - [DatabaseServerConfig](databaseserverconfig.md): names the server. Its `status.serverVersion` picks the `pg_dump` version.

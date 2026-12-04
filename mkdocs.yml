@@ -142,10 +142,12 @@ nav:
           - LogicalBackupElasticsearch: crds/logicalbackupelasticsearch.md
           - LogicalBackupRDBMS: crds/logicalbackuprdbms.md
           - BackupSchedule: crds/backupschedule.md
+          - DatabaseBackup: crds/databasebackup.md
       - Restore:
           - LogicalRestoreElasticsearch: crds/logicalrestoreelasticsearch.md
           - LogicalRestoreRDBMS: crds/logicalrestorerdbms.md
           - PointInTimeRestore: crds/pointintimerestore.md
+          - DatabaseRestore: crds/databaserestore.md
       - Plugins:
           - PluginSection: crds/pluginsection.md
           - PluginRegistration: crds/pluginregistration.md
