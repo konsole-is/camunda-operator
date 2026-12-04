@@ -23,7 +23,8 @@ limitations under the License.
 // target is suspended, and no other operation holds the cluster.
 // ValidatingCompatibility refuses a target that cannot hold the backup.
 // RestoringSecondaryStorage writes the dump back into the logical database of
-// the target with pg_restore. RestoringPrimaryStorage gives the brokers empty
+// the target through an owned DatabaseRestore. RestoringPrimaryStorage gives
+// the brokers empty
 // data volumes and runs the Camunda restore application on them, once per
 // broker.
 //
@@ -36,8 +37,8 @@ limitations under the License.
 //
 // The files follow the phases. admit.go resolves the references, holds the
 // restore in Pending, and takes the claim on the cluster. compatibility.go
-// compares the backup against the target. secondary.go rebuilds the logical
-// database. primary.go runs the shared primary-storage phase of pkg/restore.
+// compares the backup against the target. secondary.go creates and mirrors
+// the DatabaseRestore that rebuilds the logical database. primary.go runs the shared primary-storage phase of pkg/restore.
 // This file holds what every phase shares: Reconcile, the terminal
 // transitions, and the wiring.
 //
@@ -49,6 +50,7 @@ package logicalrestorerdbms
 import (
 	"context"
 	"errors"
+
 	"fmt"
 	"time"
 
@@ -97,13 +99,13 @@ const (
 	// must reach a terminal phase, so that whoever owns the cluster learns
 	// that it has to act.
 	defaultMidRunGrace = 10 * time.Minute
+
+	eventReasonCleanup  = "ArtifactCleanupFailed"
+	eventActionFinalize = "Finalize"
 )
 
-// Options tunes a Reconciler. CLIImage and ClaimNamespace are required.
+// Options tunes a Reconciler. ClaimNamespace is required.
 type Options struct {
-	// CLIImage is the camunda-operator-cli image that downloads the dump of
-	// the backup. The manager passes --camunda-operator-cli-image.
-	CLIImage string
 	// ClaimNamespace holds the storage claim Leases of every CamundaCluster.
 	ClaimNamespace string
 	// PollInterval paces a running phase. Zero means five seconds.
@@ -117,11 +119,8 @@ type Options struct {
 }
 
 // withDefaults fills the zero fields of o with the production configuration.
-// It errors when CLIImage or ClaimNamespace is empty.
+// It errors when ClaimNamespace is empty.
 func (o Options) withDefaults() (Options, error) {
-	if o.CLIImage == "" {
-		return o, errors.New("the camunda-operator-cli image is required")
-	}
 	if o.ClaimNamespace == "" {
 		return o, errors.New("the namespace of the storage claim Leases is required")
 	}
@@ -172,6 +171,8 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // manager of its own, so patch is the only verb it needs on a CamundaCluster.
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusterpresets;searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;logicalbackuprdbmses,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databaserestores,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databasebackups,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=replicasets;deployments,verbs=list
 // +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete
@@ -206,6 +207,30 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// The Jobs of a restore carry a controller reference to it, so the garbage
 	// collector removes them with the restore.
 	if !lrr.DeletionTimestamp.IsZero() {
+		// The DatabaseRestore goes first: its pod writes the database, and the
+		// hold of the restore keeps the cluster off it until then.
+		gone, waiting, err := r.deleteChild(ctx, &lrr)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if waiting {
+			// The recorder folds the repeats of one event into a series, so a
+			// long wait shows as one event.
+			r.EventRecorder.Eventf(
+				&lrr,
+				nil,
+				corev1.EventTypeWarning,
+				eventReasonCleanup,
+				eventActionFinalize,
+				"Deletion is waiting until DatabaseRestore %s is gone. It stops its pg_restore Job first, and "+
+					"its events name what holds it",
+				lrr.Name,
+			)
+		}
+		if !gone {
+			return ctrl.Result{RequeueAfter: r.opts.PollInterval}, nil
+		}
+
 		finalized, err := restore.FinalizeHold(
 			ctx,
 			r.Client,
@@ -391,8 +416,9 @@ func (r *Reconciler) fail(lrr *v1.LogicalRestoreRDBMS, reason, message string) {
 }
 
 // SetupWithManager applies the options, registers the controller, the two
-// field indexes, and the watches: the restores, the Jobs they own, the pods
-// of those Jobs, the target clusters, and the backups they read. A suspend
+// field indexes, and the watches: the restores, the DatabaseRestores and the
+// Jobs they own, the pods of those Jobs, the target clusters, and the backups
+// they read. A suspend
 // flip and a backup that reaches Completed both wake a waiting restore
 // without a timer.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
@@ -437,6 +463,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1.LogicalRestoreRDBMS{}).
+		Owns(&v1.DatabaseRestore{}).
 		Owns(&batchv1.Job{}).
 		// A Job reports nothing about a pod of its own that cannot start,
 		// so the pods are watched next to the Jobs.

@@ -23,11 +23,12 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
@@ -55,8 +56,12 @@ type backup struct {
 	// Bucket is the ObjectStorageConfig that the backup wrote its dump to.
 	// The target must back up through the same one.
 	Bucket string
-	// ObjectKey is the key of the dump in that bucket.
-	ObjectKey string
+	// BucketLocation is where that ObjectStorageConfig pointed when the
+	// backup started.
+	BucketLocation string
+	// DatabaseBackup is the DatabaseBackup that holds the dump. The backup
+	// controls it, it is Completed, and it is not in deletion.
+	DatabaseBackup string
 	// ZeebeSize is the effective restore size that the backup recorded for
 	// the broker volumes, or nil when it recorded none.
 	ZeebeSize *resource.Quantity
@@ -105,9 +110,6 @@ func (r *Reconciler) admit(
 		return restore.Outcome{}, err
 	}
 	if failure != nil {
-		return r.waiting(lrr, failure), nil
-	}
-	if failure := pinnedBackup(lrr.Status.BackupID, source); failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
 
@@ -190,7 +192,7 @@ func (r *Reconciler) admit(
 	if failure != nil {
 		return r.waiting(lrr, failure), nil
 	}
-	failure, err = r.checkBackend(ctx, lrr, cluster, backend)
+	failure, err = r.checkBackend(ctx, cluster, backend, "")
 	if err != nil {
 		return restore.Outcome{}, err
 	}
@@ -273,9 +275,6 @@ func (r *Reconciler) resolve(
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
-	if failure := pinnedBackup(lrr.Status.BackupID, source); failure != nil {
-		return nil, failure, nil
-	}
 
 	target, failure, err := restore.ResolveTarget(ctx, r.APIReader, cluster)
 	if err != nil || failure != nil {
@@ -296,7 +295,11 @@ func (r *Reconciler) resolve(
 	if failure := restore.MovedBackend(cluster, backend, lrr.Status.Backend); failure != nil {
 		return nil, failure, nil
 	}
-	failure, err = r.checkBackend(ctx, lrr, cluster, backend)
+	child, err := r.childUID(ctx, lrr)
+	if err != nil {
+		return nil, nil, err
+	}
+	failure, err = r.checkBackend(ctx, cluster, backend, child)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
@@ -304,17 +307,22 @@ func (r *Reconciler) resolve(
 	return &resolution{cluster: cluster, backup: source, target: target, storage: storage}, nil, nil
 }
 
+// checkBackend reports why the restore must not write backend. The
+// pg_restore pod of the DatabaseRestore with UID child is the restore's own
+// pod. An empty child takes no pod as its own.
 func (r *Reconciler) checkBackend(
 	ctx context.Context,
-	lrr *v1.LogicalRestoreRDBMS,
 	cluster *v1.CamundaCluster,
 	backend string,
+	child types.UID,
 ) (*conditions.PreCheckFailure, error) {
 	return restore.CheckBackend(ctx, r.Client, r.APIReader, restore.BackendCheck{
 		ClaimNamespace: r.opts.ClaimNamespace,
 		Cluster:        cluster,
 		Backend:        backend,
-		OwnPod:         func(podLabels map[string]string) bool { return components.PodOfRestore(podLabels, lrr) },
+		OwnPod: func(podLabels map[string]string) bool {
+			return child != "" && databaserestore.PodOfRestore(podLabels, child)
+		},
 	})
 }
 
@@ -341,10 +349,10 @@ func (r *Reconciler) resolveStorage(
 }
 
 // readBackup reads the LogicalBackupRDBMS that the restore names, and reports
-// a backup that is not completed as a failure the user corrects. A backup
-// that is deleted after the restore started is a failure too: the restore
-// keeps its pinned id, and the phases that still read the backup cannot run
-// without it.
+// a backup that is not completed, that is not the backup that the restore
+// pinned, or whose DatabaseBackup no longer holds the dump, as a failure the
+// user corrects. A backup that is deleted after the restore started is a
+// failure too: the phases that still read the backup cannot run without it.
 func (r *Reconciler) readBackup(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
@@ -371,16 +379,62 @@ func (r *Reconciler) readBackup(
 		), nil
 	}
 
-	return &backup{
-		Namespace: source.Namespace,
-		Name:      source.Name,
-		ID:        source.Status.BackupID,
-		Version:   source.Status.Version,
-		Cluster:   source.Spec.ClusterRef.Name,
-		Bucket:    source.Status.BucketRef,
-		ObjectKey: source.Status.ObjectKey,
-		ZeebeSize: source.Status.StorageSizes.Zeebe,
-	}, nil, nil
+	found := &backup{
+		Namespace:      source.Namespace,
+		Name:           source.Name,
+		ID:             source.Status.BackupID,
+		Version:        source.Status.Version,
+		Cluster:        source.Spec.ClusterRef.Name,
+		Bucket:         source.Status.BucketRef,
+		BucketLocation: source.Status.BucketLocation,
+		DatabaseBackup: source.Status.DatabaseBackup,
+		ZeebeSize:      source.Status.StorageSizes.Zeebe,
+	}
+	if failure := pinnedBackup(lrr.Status.BackupID, found); failure != nil {
+		return nil, failure, nil
+	}
+
+	if failure, err := r.requireDump(ctx, &source); err != nil || failure != nil {
+		return nil, failure, err
+	}
+
+	return found, nil, nil
+}
+
+// requireDump requires the DatabaseBackup that holds the dump of source: the
+// backup names it, controls it, it is Completed, and it is not in deletion.
+func (r *Reconciler) requireDump(
+	ctx context.Context,
+	source *v1.LogicalBackupRDBMS,
+) (*conditions.PreCheckFailure, error) {
+	name := source.Status.DatabaseBackup
+	if name == "" {
+		return logicalbackup.InvalidReference(
+			"LogicalBackupRDBMS %s/%s names no DatabaseBackup in status.databaseBackup, so it holds no dump",
+			source.Namespace, source.Name,
+		), nil
+	}
+
+	key := types.NamespacedName{Namespace: source.Namespace, Name: name}
+	var dump v1.DatabaseBackup
+	err := r.APIReader.Get(ctx, key, &dump)
+	switch {
+	case apierrors.IsNotFound(err) || err == nil && !metav1.IsControlledBy(&dump, source):
+		return logicalbackup.InvalidReference(
+			"the DatabaseBackup %s that holds the dump of LogicalBackupRDBMS %s/%s is gone",
+			key, source.Namespace, source.Name,
+		), nil
+	case err != nil:
+		return nil, fmt.Errorf("reading DatabaseBackup %s: %w", key, err)
+	case !dump.DeletionTimestamp.IsZero():
+		return logicalbackup.InvalidReference("the DatabaseBackup %s that holds the dump is in deletion", key), nil
+	case dump.Status.Phase != v1.DatabaseBackupCompleted:
+		return logicalbackup.InvalidReference(
+			"the DatabaseBackup %s that holds the dump is %q, not Completed", key, dump.Status.Phase,
+		), nil
+	}
+
+	return nil, nil
 }
 
 // notSuspended reports the target that started running again. A restore

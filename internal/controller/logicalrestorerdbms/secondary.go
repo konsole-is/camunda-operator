@@ -19,10 +19,8 @@ package logicalrestorerdbms
 import (
 	"context"
 	"fmt"
+	"strings"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
-	ocfjob "github.com/sourcehawk/operator-component-framework/pkg/primitives/job"
-	batchv1 "k8s.io/api/batch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -36,28 +34,22 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
-	"github.com/konsole-is/camunda-operator/pkg/mirror"
-	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
+	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
-// whatSecondary names the work of the pg_restore Job in the messages of a pod
-// that cannot start.
-const whatSecondary = "the pg_restore Job"
-
 // restoreDatabase writes the dump of the backup back into the logical
-// database of the target. It applies one Job that downloads the dump from the
-// backup bucket and runs pg_restore over it, and it tracks that Job to its
-// end.
+// database of the target through a DatabaseRestore of the name of the
+// restore. It creates that DatabaseRestore once and mirrors it to its end.
 func (r *Reconciler) restoreDatabase(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
-	// Every look resolves the target again, the one that tracks a running Job
-	// included. The Job rewrites the database of the target while it runs, so
-	// a cluster that is unsuspended under it and a backup that was replaced
-	// under its name both have to reach the restore, and the mid-run grace
-	// bounds how long either can hold it.
+	// Every look resolves the target again, the one that tracks a running
+	// DatabaseRestore included. The DatabaseRestore rewrites the database of
+	// the target while it runs, so a cluster that is unsuspended under it and
+	// a backup that was replaced under its name both have to reach the
+	// restore, and the mid-run grace bounds how long either can hold it.
 	resolved, failure, err := r.resolve(ctx, lrr)
 	if err != nil {
 		return restore.Outcome{}, err
@@ -66,383 +58,312 @@ func (r *Reconciler) restoreDatabase(
 		return r.holdStarted(lrr, failure), nil
 	}
 
-	if lrr.Status.SecondaryJobName != "" {
-		return r.trackDatabaseJob(ctx, lrr)
+	var child v1.DatabaseRestore
+	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
+	switch {
+	case err == nil:
+		return r.adoptChild(ctx, lrr, resolved, &child)
+	case !apierrors.IsNotFound(err):
+		return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	case lrr.Status.DatabaseRestore != "":
+		// The recorded child is gone before it reported, so someone deleted
+		// it. The database can hold a part of the dump.
+		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
+			"the DatabaseRestore %s disappeared before it completed", lrr.Status.DatabaseRestore,
+		))
+
+		return restore.Outcome{}, nil
 	}
 
-	database, failure, err := r.resolveDatabase(ctx, resolved)
+	return r.createChild(ctx, lrr, resolved)
+}
+
+// createChild creates the DatabaseRestore. It runs once per restore. A
+// backup that reads the database holds it: a restore that writes under a
+// running dump leaves a dump of half of each.
+func (r *Reconciler) createChild(
+	ctx context.Context,
+	lrr *v1.LogicalRestoreRDBMS,
+	resolved *resolution,
+) (restore.Outcome, error) {
+	key := lrr.Status.Backend
+	readers, err := storagewriter.Readers(
+		ctx, r.APIReader, r.opts.ClaimNamespace, key, clusterstorage.ClaimLeaseName(key), lrr.Status.Contract,
+	)
+	if err != nil {
+		return restore.Outcome{}, err
+	}
+	if len(readers) > 0 {
+		return r.holdStarted(lrr, &conditions.PreCheckFailure{
+			Reason: v1.ReasonDatabaseBusy,
+			Message: fmt.Sprintf(
+				"a backup reads the database %s: %s. The restore writes it when the backup is done",
+				key, strings.Join(readers, ", "),
+			),
+		}), nil
+	}
+
+	clusterDump, failure, err := r.clusterDump(ctx, resolved.cluster)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
 	if failure != nil {
 		return r.holdStarted(lrr, failure), nil
 	}
-	// resolveDatabase read the chain again after resolve checked the backend,
-	// and the Job writes the database of this second read.
-	backend, unaddressed := database.storage.ClaimKey()
-	if unaddressed != nil {
-		return r.holdStarted(lrr, unaddressed.PreCheck(v1.ReasonInvalidReference)), nil
-	}
-	if failure := restore.MovedBackend(resolved.cluster, backend, lrr.Status.Backend); failure != nil {
-		return r.holdStarted(lrr, failure), nil
-	}
 
-	job, err := components.BuildJob(components.JobInput{
-		Restore:            lrr,
-		ClusterName:        resolved.cluster.Name,
-		Pod:                database.pod,
-		PostgresImage:      database.image,
-		Bucket:             database.bucket,
-		BucketSecretName:   database.bucketSecret,
-		DBSecretName:       database.credentials.Name,
-		DBUsernameKey:      database.credentials.UsernameKey,
-		DBPasswordKey:      database.credentials.PasswordKey,
-		ServiceAccountName: resolved.cluster.Status.ServiceAccountName,
-		AccountPodLabels:   camundacluster.ClusterAccountPodLabels(resolved.cluster),
-		ServerVersion:      database.storage.Read.DatabaseServerConfig.Status.ServerVersion,
-		Host:               database.storage.Database.Host,
-		Port:               database.storage.Database.Port,
-		Database:           database.storage.Database.DatabaseName,
-		ObjectKey:          resolved.backup.ObjectKey,
-		CLIImage:           r.opts.CLIImage,
-		StorageClaim:       camundacluster.StorageClaimSchema().LeaseName(lrr.Status.Backend),
+	child := components.BuildDatabaseRestore(components.DatabaseRestoreInput{
+		Restore:          lrr,
+		Cluster:          resolved.cluster,
+		DatabaseBackup:   resolved.backup.DatabaseBackup,
+		ClusterDump:      clusterDump,
+		AccountPodLabels: camundacluster.ClusterAccountPodLabels(resolved.cluster),
 	})
-	if err != nil {
-		// The builder answers a pod block that it cannot render. No retry
-		// changes that answer, and the user corrects it on the cluster.
-		r.fail(lrr, v1.ReasonFailed, err.Error())
-
-		return restore.Outcome{}, nil
-	}
-	if err := controllerutil.SetControllerReference(lrr, job, r.Scheme); err != nil {
-		return restore.Outcome{}, fmt.Errorf("owning the pg_restore Job: %w", err)
+	if err := controllerutil.SetControllerReference(lrr, child, r.Scheme); err != nil {
+		return restore.Outcome{}, fmt.Errorf("owning the DatabaseRestore: %w", err)
 	}
 
-	return r.claimDatabaseJob(ctx, lrr, job)
+	return r.claimChild(ctx, lrr, resolved, child)
 }
 
-// claimDatabaseJob creates the Job as an identity claim: create-only, never a
-// forced apply. The create still carries the field manager of this kind, so
-// every resource of a restore names the same owner of its fields.
-//
-// A forced apply after a NotFound is not atomic. It overwrites the UID label
-// and the owner reference of a same-named Job that lands in between, before
-// the adoption check can look at them. A Create is atomic, so the API server
-// decides who owns the name. This is the same reasoning the dump Job of a
-// relational backup follows.
-func (r *Reconciler) claimDatabaseJob(
+// claimChild creates the DatabaseRestore as an identity claim: create-only,
+// never a forced apply. A forced apply after a NotFound is not atomic, and it
+// takes over a same-named DatabaseRestore that lands in between, before the
+// adoption check looks at its owner. The create carries the field manager of
+// this kind, so every resource of a restore names the same owner.
+func (r *Reconciler) claimChild(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
-	job *batchv1.Job,
+	resolved *resolution,
+	child *v1.DatabaseRestore,
 ) (restore.Outcome, error) {
-	err := r.Create(ctx, job, restore.FieldManagerLogicalRestoreRDBMS)
+	err := r.Create(ctx, child, restore.FieldManagerLogicalRestoreRDBMS)
 	switch {
 	case apierrors.IsAlreadyExists(err):
-		var winner batchv1.Job
-		key := types.NamespacedName{Namespace: job.Namespace, Name: job.Name}
-		if err := r.APIReader.Get(ctx, key, &winner); err != nil {
+		var winner v1.DatabaseRestore
+		if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(child), &winner); err != nil {
 			if apierrors.IsNotFound(err) {
-				// The Job was deleted again in between. The requeue re-enters
-				// the claim.
+				// The object was deleted again in between. The requeue
+				// re-enters the claim.
 				return restore.Outcome{Wait: restore.Shortly}, nil
 			}
 
-			return restore.Outcome{}, fmt.Errorf(
-				"reading the pg_restore Job that won the name: %w", err,
-			)
+			return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore that won the name: %w", err)
 		}
 
-		return r.adoptDatabaseJob(ctx, lrr, &winner)
+		return r.adoptChild(ctx, lrr, resolved, &winner)
 	case err != nil:
-		return restore.Outcome{}, fmt.Errorf("creating the pg_restore Job: %w", err)
+		return restore.Outcome{}, fmt.Errorf("creating the DatabaseRestore: %w", err)
 	}
 
-	restore.Recovered(&lrr.Status.RestoreProgress)
-	lrr.Status.SecondaryJobName = job.Name
-	r.progressing(lrr, "the pg_restore Job runs")
+	lrr.Status.DatabaseRestore = child.Name
+	r.progressing(lrr, "the DatabaseRestore "+child.Name+" starts")
 
 	return restore.Outcome{Wait: r.opts.PollInterval}, nil
 }
 
-// adoptDatabaseJob tracks a Job found under the Job name of this restore,
-// after it proves that the Job belongs to it. A Job that carries another UID
-// is a leftover of a same-named restore that was deleted and created again,
-// or a foreign Job. Its completion would let this restore advance without a
-// restore of its own database, so the restore fails instead.
-func (r *Reconciler) adoptDatabaseJob(
+// adoptChild tracks a DatabaseRestore found under the name of the restore,
+// after it proves that this restore controls it. Any other DatabaseRestore
+// is a leftover of a same-named restore, or one that a person created. Its
+// completion would let this restore advance without a restore of its own
+// database, so the restore fails and leaves it alone. A child in deletion
+// counts as gone.
+func (r *Reconciler) adoptChild(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
-	job *batchv1.Job,
+	resolved *resolution,
+	child *v1.DatabaseRestore,
 ) (restore.Outcome, error) {
-	if !components.JobBelongsTo(job, lrr) {
+	if !metav1.IsControlledBy(child, lrr) {
 		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-			"Job %s/%s exists but belongs to another restore (label %s=%q). This restore cannot track "+
-				"it and will not create a second Job under the same name",
-			job.Namespace, job.Name, components.RestoreUIDLabel, job.Labels[components.RestoreUIDLabel],
+			"DatabaseRestore %s/%s exists, and this restore does not control it. This restore cannot "+
+				"track it and will not create a second DatabaseRestore under the same name",
+			child.Namespace, child.Name,
 		))
 
 		return restore.Outcome{}, nil
 	}
-	lrr.Status.SecondaryJobName = job.Name
+	lrr.Status.DatabaseRestore = child.Name
+	if !child.DeletionTimestamp.IsZero() {
+		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
+			"the DatabaseRestore %s was deleted before the restore completed", child.Name,
+		))
 
-	return r.trackDatabaseJob(ctx, lrr)
+		return restore.Outcome{}, nil
+	}
+
+	return r.trackChild(ctx, lrr, resolved, child)
 }
 
-// trackDatabaseJob follows the recorded Job to its end. A completed Job moves
-// the restore to primary storage. A failed Job fails the restore and names
-// the Job, because the logical database then holds a partial restore that
-// only a new attempt repairs.
-func (r *Reconciler) trackDatabaseJob(
+// trackChild mirrors the DatabaseRestore onto the restore. A child that
+// writes another database or reads another bucket than the restore holds is
+// deleted, and the restore fails. A child that has not started holds the
+// restore for the mid-run grace, also when it reports nothing yet. A child
+// that restores bounds its own waits.
+func (r *Reconciler) trackChild(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
+	resolved *resolution,
+	child *v1.DatabaseRestore,
 ) (restore.Outcome, error) {
-	name := lrr.Status.SecondaryJobName
-
-	job, gone, err := r.databaseJob(ctx, lrr.Namespace, name)
-	if err != nil {
-		return restore.Outcome{}, err
-	}
-	if gone {
-		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-			"the pg_restore Job %s disappeared before it completed", name,
-		))
-
-		return restore.Outcome{}, nil
+	if moved := movedChild(lrr, resolved.backup, child); moved != "" {
+		return r.endChild(ctx, lrr, child, moved)
 	}
 
-	status, err := ocfjob.DefaultConvergingStatusHandler(concepts.ConvergingOperationNone, job)
-	if err != nil {
-		return restore.Outcome{}, err
-	}
-
-	switch status.Status {
-	case concepts.CompletionStatusCompleted:
+	switch child.Status.Phase {
+	case v1.DatabaseRestoreCompleted:
 		restore.Recovered(&lrr.Status.RestoreProgress)
 		lrr.Status.Phase = v1.LogicalRestoreRestoringPrimaryStorage
 		r.progressing(lrr, "the logical database is restored. The broker volumes come next")
 
 		return restore.Outcome{Wait: restore.Shortly}, nil
-	case concepts.CompletionStatusFailing:
+	case v1.DatabaseRestoreFailed:
 		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-			"the pg_restore Job %s failed: %s", name, status.Reason,
+			"the DatabaseRestore %s failed: %s", child.Name, child.Status.FailureMessage,
 		))
 
 		return restore.Outcome{}, nil
 	}
 
-	// The pods are selected by the restore UID that the pod template carries,
-	// so a leftover pod of another restore of the same name never holds this
-	// one. The read goes through the cache, which the pod watch of this
-	// controller keeps current. See podstate.Stuck.
-	stuck, err := podstate.Stuck(
-		ctx,
-		r.Client,
-		lrr.Namespace,
-		map[string]string{components.RestoreUIDLabel: string(lrr.UID)},
-		whatSecondary,
-	)
-	if err != nil {
-		return restore.Outcome{}, err
+	failure := &conditions.PreCheckFailure{
+		Reason:  v1.ReasonProgressing,
+		Message: "the DatabaseRestore " + child.Name + " has not started",
 	}
-	if stuck != nil {
-		return r.holdStarted(lrr, stuck), nil
-	}
-	r.progressing(lrr, status.Reason)
-
-	// The watch on the owned Jobs wakes the restore on progress. The poll also
-	// re-checks the pods, because a Job does not report their waiting states.
-	return restore.Outcome{Wait: r.opts.PollInterval}, nil
-}
-
-// databaseJob reads the pg_restore Job of the restore. It reports gone only
-// when the live API server agrees, because a cache that has not caught up
-// with a Job that was just created would end the restore for nothing.
-func (r *Reconciler) databaseJob(
-	ctx context.Context,
-	namespace, name string,
-) (job *batchv1.Job, gone bool, err error) {
-	key := types.NamespacedName{Namespace: namespace, Name: name}
-
-	var cached batchv1.Job
-	err = r.Get(ctx, key, &cached)
-	if err == nil {
-		return &cached, false, nil
-	}
-	if !apierrors.IsNotFound(err) {
-		return nil, false, fmt.Errorf("reading the pg_restore Job %s: %w", key, err)
-	}
-
-	var live batchv1.Job
-	err = r.APIReader.Get(ctx, key, &live)
+	ready := meta.FindStatusCondition(child.Status.Conditions, v1.ConditionReady)
 	switch {
-	case err == nil:
-		return &live, false, nil
-	case apierrors.IsNotFound(err):
-		return nil, true, nil
+	case ready == nil:
+	case ready.Reason == v1.ReasonProgressing:
+		failure.Message = ready.Message
 	default:
-		return nil, false, fmt.Errorf("reading the pg_restore Job %s: %w", key, err)
-	}
-}
-
-// databaseResolution is what the pg_restore Job renders from, beside the
-// facts that every phase resolves.
-type databaseResolution struct {
-	// storage is the chain that resolveDatabase read.
-	storage      *clusterstorage.Storage
-	credentials  v1.LocalCredentialsSecretRef
-	bucket       *v1.ObjectStorageConfig
-	bucketSecret string
-	pod          *v1.DumpPodSpec
-	image        string
-}
-
-// resolveDatabase resolves the logical database of the target, the server it
-// runs on, the credentials the Job mounts, and the bucket that holds the
-// dump.
-//
-// The database is reached with the application role of the target, the role
-// that owns the database and every object in it. The restore drops the
-// objects of the target before it recreates them, and PostgreSQL lets only
-// the owner of an object drop it. The backup role owns nothing.
-func (r *Reconciler) resolveDatabase(
-	ctx context.Context,
-	resolved *resolution,
-) (*databaseResolution, *conditions.PreCheckFailure, error) {
-	if wrong := clusterstorage.Require(resolved.cluster, clusterstorage.KindDatabase, consumer); wrong != nil {
-		return nil, wrong.PreCheck(v1.ReasonInvalidReference), nil
+		failure.Reason = ready.Reason
+		failure.Message = "DatabaseRestore " + child.Name + ": " + ready.Message
 	}
 
-	storage, unresolved, err := resolved.storage.Resolve(ctx, r.APIReader)
-	if err != nil {
-		return nil, nil, err
-	}
-	if unresolved != nil {
-		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
-	}
-	config := storage.Read.DatabaseConfig
+	if child.Status.Phase == v1.DatabaseRestoreRestoring {
+		restore.Recovered(&lrr.Status.RestoreProgress)
+		conditions.Stage(lrr, conditions.Failed(lrr, failure))
 
-	if failure := requireProbedServer(storage.Read.DatabaseServerConfig); failure != nil {
-		return nil, failure, nil
+		return restore.Outcome{Wait: r.opts.PollInterval}, nil
 	}
 
-	bucket, failure, err := r.backupBucket(ctx, resolved.cluster.Namespace, resolved.backup.Bucket)
-	if err != nil || failure != nil {
-		return nil, failure, err
-	}
-
-	bucketSecret, failure, err := r.jobCredentials(
-		ctx, resolved.cluster, bucket, config.Spec.CredentialsSecretRef,
+	outcome := restore.HoldRunning(
+		lrr, &lrr.Status.RestoreProgress, failure, metav1.Now(), r.opts.MidRunGrace, r.opts.PollInterval,
 	)
-	if err != nil || failure != nil {
-		return nil, failure, err
+	if outcome.Failure == nil {
+		return outcome, nil
 	}
 
-	pod, image, failure, err := r.dumpBlock(ctx, resolved.cluster)
-	if err != nil || failure != nil {
-		return nil, failure, err
-	}
-
-	return &databaseResolution{
-		storage:      storage,
-		credentials:  config.Spec.CredentialsSecretRef,
-		bucket:       bucket,
-		bucketSecret: bucketSecret,
-		pod:          pod,
-		image:        image,
-	}, nil, nil
+	return r.endChild(ctx, lrr, child, outcome.Failure.Message)
 }
 
-// requireProbedServer requires the major version that the controller of the
-// server probed. The Job runs client tools of that major, and a guessed major
-// risks a pg_restore that is older than the server.
-func requireProbedServer(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
-	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
-	probed := server.Status.ServerVersion != "" && ready != nil &&
-		ready.Status == metav1.ConditionTrue && ready.ObservedGeneration == server.Generation
-	if probed {
-		return nil
-	}
-
-	return logicalbackup.InvalidReference(
-		"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
-			"publishes status.serverVersion once it reaches the server as declared, and the "+
-			"restore needs it to run matching client tools",
-		client.ObjectKeyFromObject(server),
-	)
-}
-
-// backupBucket reads the ObjectStorageConfig that the backup wrote its dump
-// to, from namespace, the namespace of the target cluster. The compatibility
-// check already proved that the target backs up through the same contract.
-func (r *Reconciler) backupBucket(
-	ctx context.Context,
-	namespace, name string,
-) (*v1.ObjectStorageConfig, *conditions.PreCheckFailure, error) {
-	if name == "" {
-		return nil, logicalbackup.InvalidReference(
-			"the backup did not record the ObjectStorageConfig that holds its dump",
-		), nil
-	}
-
-	key := types.NamespacedName{Namespace: namespace, Name: name}
-
-	var bucket v1.ObjectStorageConfig
-	if err := r.APIReader.Get(ctx, key, &bucket); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, logicalbackup.InvalidReference(
-				"ObjectStorageConfig %s does not exist", key,
-			), nil
+// movedChild returns why the DatabaseRestore of lrr does not restore what lrr
+// holds, or "": it writes another database than status.backend, or it reads
+// the dump from another bucket location than the backup recorded.
+func movedChild(lrr *v1.LogicalRestoreRDBMS, source *backup, child *v1.DatabaseRestore) string {
+	if db := child.Status.Database; db != nil {
+		if key := clusterstorage.DatabaseClaimKey(
+			child.Namespace,
+			db.Host,
+			db.Port,
+			db.Name,
+		); key != lrr.Status.Backend {
+			return fmt.Sprintf(
+				"the DatabaseRestore %s writes the database %s, and the restore holds %s",
+				child.Name, key, lrr.Status.Backend,
+			)
 		}
-
-		return nil, nil, fmt.Errorf("reading ObjectStorageConfig %s: %w", key, err)
+	}
+	if location := child.Status.BucketLocation; location != "" && location != source.BucketLocation {
+		return fmt.Sprintf(
+			"the DatabaseRestore %s reads the dump at %s, and the backup wrote it to %s",
+			child.Name, location, source.BucketLocation,
+		)
 	}
 
-	return &bucket, nil, nil
+	return ""
 }
 
-// jobCredentials checks the two Secrets that the Job mounts. Both contracts
-// live in the namespace of the cluster and name their Secrets there, so the
-// Job mounts them where they are. The bucket name is empty for workload
-// identity.
-func (r *Reconciler) jobCredentials(
+// endChild deletes the DatabaseRestore, then fails the restore with message.
+// A child left behind would write the database after the restore ended. When
+// the delete fails, the restore stays where it is and tries again. The UID
+// precondition keeps a same-named stranger that lands in between.
+func (r *Reconciler) endChild(
 	ctx context.Context,
-	cluster *v1.CamundaCluster,
-	bucket *v1.ObjectStorageConfig,
-	database v1.LocalCredentialsSecretRef,
-) (string, *conditions.PreCheckFailure, error) {
-	failure, err := mirror.CheckLocalSecret(
-		ctx, r.APIReader, cluster.Namespace, database.Name, v1.ReasonMissingSecret, "database",
-		database.UsernameKey, database.PasswordKey,
-	)
-	if err != nil || failure != nil {
-		return "", failure, err
+	lrr *v1.LogicalRestoreRDBMS,
+	child *v1.DatabaseRestore,
+	message string,
+) (restore.Outcome, error) {
+	if err := r.Delete(
+		ctx, child, client.Preconditions{UID: &child.UID},
+	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+		return restore.Outcome{}, fmt.Errorf("deleting the DatabaseRestore: %w", err)
 	}
+	r.fail(lrr, v1.ReasonFailed, message)
 
-	credentials := bucket.CredentialsSecret()
-	if credentials == nil {
-		return "", nil, nil
-	}
-
-	failure, err = mirror.CheckLocalSecret(
-		ctx, r.APIReader, cluster.Namespace, credentials.Name, v1.ReasonMissingCredentials, "bucket",
-		credentials.Keys...,
-	)
-	if err != nil || failure != nil {
-		return "", failure, err
-	}
-
-	return credentials.Name, nil, nil
+	return restore.Outcome{}, nil
 }
 
-// dumpBlock resolves the pod settings and the postgres image of the Job from
-// the cluster, through its preset when it names one. Both belong to the owner
-// of the cluster: the Job runs under the ServiceAccount of the cluster, so the
-// executable and the pod shape stay their choice. A restore resource carries
-// no pod block of its own.
-func (r *Reconciler) dumpBlock(
+// deleteChild deletes the DatabaseRestore of a deleted restore and reports
+// whether it is gone from the live API, and whether it was in deletion
+// already before this call. A DatabaseRestore of that name that the restore
+// does not control is left alone and counts as gone.
+func (r *Reconciler) deleteChild(
+	ctx context.Context,
+	lrr *v1.LogicalRestoreRDBMS,
+) (gone, waiting bool, err error) {
+	var child v1.DatabaseRestore
+	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
+	switch {
+	case apierrors.IsNotFound(err):
+		return true, false, nil
+	case err != nil:
+		return false, false, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	case !metav1.IsControlledBy(&child, lrr):
+		return true, false, nil
+	case !child.DeletionTimestamp.IsZero():
+		return false, true, nil
+	}
+
+	// The UID precondition makes the read and the delete one step. A
+	// same-named stranger that lands in between answers Conflict and stays.
+	if err := r.Delete(
+		ctx, &child, client.Preconditions{UID: &child.UID},
+	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+		return false, false, fmt.Errorf("deleting the DatabaseRestore: %w", err)
+	}
+
+	return false, false, nil
+}
+
+// childUID returns the UID of the DatabaseRestore that lrr controls, or ""
+// when it has none.
+func (r *Reconciler) childUID(ctx context.Context, lrr *v1.LogicalRestoreRDBMS) (types.UID, error) {
+	if lrr.Status.DatabaseRestore == "" {
+		return "", nil
+	}
+
+	var child v1.DatabaseRestore
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
+	switch {
+	case apierrors.IsNotFound(err):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("reading the DatabaseRestore: %w", err)
+	case !metav1.IsControlledBy(&child, lrr):
+		return "", nil
+	}
+
+	return child.UID, nil
+}
+
+// clusterDump returns the spec.backup.dump block of the cluster, merged with
+// the preset of the cluster when it names one, or nil when neither sets it.
+// The block belongs to the owner of the cluster: the restore runs under the
+// ServiceAccount of the cluster, so the executable and the pod shape stay
+// their choice. A restore resource carries no pod block of its own.
+func (r *Reconciler) clusterDump(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-) (*v1.DumpPodSpec, string, *conditions.PreCheckFailure, error) {
+) (*v1.BackupDumpSpec, *conditions.PreCheckFailure, error) {
 	merged := cluster.Spec
 	if cluster.Spec.PresetRef != "" {
 		var preset v1.CamundaClusterPreset
@@ -450,21 +371,21 @@ func (r *Reconciler) dumpBlock(
 			ctx, types.NamespacedName{Name: cluster.Spec.PresetRef}, &preset,
 		); err != nil {
 			if apierrors.IsNotFound(err) {
-				return nil, "", logicalbackup.InvalidReference(
+				return nil, logicalbackup.InvalidReference(
 					"CamundaClusterPreset %q does not exist", cluster.Spec.PresetRef,
 				), nil
 			}
 
-			return nil, "", nil, fmt.Errorf(
+			return nil, nil, fmt.Errorf(
 				"reading CamundaClusterPreset %q: %w", cluster.Spec.PresetRef, err,
 			)
 		}
 		merged = camundacluster.MergeSpec(cluster.Spec, &preset.Spec, nil)
 	}
 
-	if merged.Backup == nil || merged.Backup.Dump == nil {
-		return nil, "", nil, nil
+	if merged.Backup == nil {
+		return nil, nil, nil
 	}
 
-	return &merged.Backup.Dump.DumpPodSpec, merged.Backup.Dump.PostgresImage, nil, nil
+	return merged.Backup.Dump, nil, nil
 }

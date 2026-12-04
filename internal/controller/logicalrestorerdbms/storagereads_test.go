@@ -30,7 +30,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
 // A pass of the restore reads each object of the storage of its target once.
@@ -43,49 +42,6 @@ func TestResolveStorageReadsEachStorageObjectOnce(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, failure)
 	assert.Equal(t, databaseReads, reader.gets)
-}
-
-// The pg_restore Job writes the database of a second read of the chain, which
-// does not read the contract again.
-func TestResolveDatabaseReadsTheChainAgain(t *testing.T) {
-	reader := storageReader(t)
-	r := &Reconciler{APIReader: reader}
-	cluster := clusterOn(&v1.ClusterStorage{Database: "orders-db"})
-	storage, _, failure, err := r.resolveStorage(context.Background(), cluster)
-	require.NoError(t, err)
-	require.Nil(t, failure)
-	reader.gets = nil
-
-	_, _, _ = r.resolveDatabase(
-		context.Background(),
-		&resolution{cluster: cluster, backup: &backup{}, storage: storage},
-	)
-
-	assert.Equal(t, chainReads, reader.gets)
-}
-
-// The database step refuses a target that names a search engine before it
-// reads any storage contract.
-func TestResolveDatabaseRefusesASearchTargetBeforeAnyRead(t *testing.T) {
-	reader := storageReader(t)
-	r := &Reconciler{APIReader: reader}
-	cluster := clusterOn(&v1.ClusterStorage{Search: "orders-search"})
-
-	_, failure, err := r.resolveDatabase(
-		context.Background(),
-		&resolution{cluster: cluster, backup: &backup{}, storage: &clusterstorage.Storage{}},
-	)
-
-	require.NoError(t, err)
-	require.NotNil(t, failure)
-	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
-	assert.Equal(
-		t,
-		"CamundaCluster apps/orders names the SearchConfig orders-search in spec.storage.search, "+
-			"and a relational restore needs a relational database",
-		failure.Message,
-	)
-	assert.Empty(t, reader.gets)
 }
 
 // storageObjects are the storage contracts of namespace apps: the
@@ -168,5 +124,4 @@ func clusterOn(storage *v1.ClusterStorage) *v1.CamundaCluster {
 
 var (
 	databaseReads = map[string]int{"DatabaseConfig": 1, "DatabaseServerConfig": 1}
-	chainReads    = map[string]int{"DatabaseServerConfig": 1}
 )
