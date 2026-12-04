@@ -4,7 +4,7 @@
 
 One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. `kubectl get lrrdbms` lists the restores with their phase, backup, and target.
 
-Before you create the resource, make sure that the backup reports `status.phase: Completed`. You do not suspend the target, and you do not change its Camunda version. The restore does both, as [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster) describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps.
+Before you create the resource, make sure that the backup reports `status.phase: Completed`. The [DatabaseBackup](databasebackup.md) that its `status.databaseBackup` names must still exist, because it holds the dump. You do not suspend the target, and you do not change its Camunda version. The restore does both, as [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster) describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps.
 
 The smallest restore names the backup and the target:
 
@@ -28,7 +28,8 @@ graph LR
     CC -.->|storage.database| DBC[DatabaseConfig]
     DBC -.->|serverRef| DBS[DatabaseServerConfig]
     LBR -.->|"pinned bucket"| OSC[ObjectStorageConfig]
-    LRR -->|pg_restore Job| PG["PostgreSQL (external)"]
+    LRR -->|creates| DR["DatabaseRestore <name>"]
+    DR -->|pg_restore| PG["PostgreSQL (external)"]
     LRR -->|restore Job per broker| PVC[Broker data volumes]
 ```
 
@@ -40,7 +41,7 @@ graph LR
 | --- | --- |
 | `Pending` | The restore waits. The backup or the target does not exist, the backup is not completed, another operation holds the target, or the target is not prepared. The restore suspends the target and sets its version here. It erases nothing. |
 | `ValidatingCompatibility` | The operator compares the backup against the target. |
-| `RestoringSecondaryStorage` | One Job downloads the dump from the backup bucket, drops the tables of the logical database of the target, and runs `pg_restore` against it. |
+| `RestoringSecondaryStorage` | A `DatabaseRestore` downloads the dump from the backup bucket, drops the tables of the logical database of the target, and runs `pg_restore` against it. |
 | `RestoringPrimaryStorage` | The operator deletes and creates the broker data volumes, and runs the Camunda restore application once per broker. |
 | `Completed` | The restore finished. The target starts again, unless you suspended it yourself or another hold remains. |
 | `Failed` | The restore ended. `status.failureMessage` says why. |
@@ -88,7 +89,7 @@ The restore can set a version below the one the brokers run. Camunda does not su
 
 The backend is the logical database that the `DatabaseConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `rdbms|<host>:<port>/<database>`.
 
-From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. The hold is on the `DatabaseServerConfig` and the database name, so it stays when that `DatabaseServerConfig` moves to another host or port. A restore that you delete keeps the backend until its Jobs and their pods are gone. The pod of the `pg_restore` Job carries the label `camunda.io/storage-claim` of the database. So when the restore fails while that pod runs, the next cluster also waits for the pod.
+From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. The hold is on the `DatabaseServerConfig` and the database name, so it stays when that `DatabaseServerConfig` moves to another host or port. A restore that you delete keeps the backend until its `DatabaseRestore`, its Jobs, and their pods are gone. The `pg_restore` pod of the `DatabaseRestore` carries the label `camunda.io/storage-claim` of the database. So when the restore fails while that pod runs, the next cluster also waits for the pod.
 
 The restore writes the backend only while the target holds it. Until then it waits:
 
@@ -102,11 +103,21 @@ In `Pending` this wait has no limit. After `Pending`, these reasons hold the res
 
 ## Secondary storage
 
-One Job downloads the dump from the backup bucket and runs `pg_restore --clean --if-exists --no-owner` on it. `status.secondaryJobName` names the Job while it exists.
+The restore creates a [DatabaseRestore](databaserestore.md) of its own name, and `status.databaseRestore` names it. The `DatabaseRestore` reads the dump from the `DatabaseBackup` of the backup, and its Job runs `pg_restore --clean --if-exists --no-owner` on it. The Job runs under the ServiceAccount of the target, with the image and the pod settings of `spec.backup.dump` of the target. It carries the label `camunda.io/database-restore: <restore name>`:
 
-**After the restore, the application role owns the tables of the backup and no others.** Before `pg_restore`, the Job drops every table, view, and sequence that the application role owns, in every schema. A table that a newer Camunda minor created after the backup does not stay. An object of another role stays, unless it depends on a dropped table. For example, a view of another role over a Camunda table goes with that table.
+```bash
+kubectl get job -n my-cluster-ns -l camunda.io/database-restore=my-cluster-restore
+```
 
-**The Job connects as the application role of the target**, the role in `DatabaseConfig.spec.credentialsSecretRef`. Only the owner of an object can drop it. The application role owns the database and its objects, and the backup role owns nothing.
+The restore reports the waits of its `DatabaseRestore` on its own `Ready` condition, with a message that starts with `DatabaseRestore <name>:`. A `DatabaseRestore` that has not started holds the restore for 10 minutes at most. Then the restore deletes it and fails. A failed `DatabaseRestore` fails the restore with its message. The restore also fails and deletes its `DatabaseRestore` in two cases. The `DatabaseRestore` writes another database than `status.backend`, or it reads the dump from another bucket location than the backup recorded.
+
+While a `DatabaseBackup` dumps the database, the restore waits with reason `DatabaseBusy` before it creates its `DatabaseRestore`, for 10 minutes at most. A dump that runs while the database is rewritten holds half of each.
+
+A `DatabaseRestore` of the same name that the restore did not create stays. A restore that finds one fails at once, and its message names that `DatabaseRestore`.
+
+**After the restore, the application role owns the tables of the backup and no others.** Before `pg_restore`, the `DatabaseRestore` drops every table, view, and sequence that the application role owns, in every schema. A table that a newer Camunda minor created after the backup does not stay. An object of another role stays, unless it depends on a dropped table. For example, a view of another role over a Camunda table goes with that table.
+
+**The `DatabaseRestore` connects as the application role of the target**, the role in `DatabaseConfig.spec.credentialsSecretRef`. Only the owner of an object can drop it. The application role owns the database and its objects, and the backup role owns nothing.
 
 The Job takes its pod settings and its `postgres` image from `spec.backup.dump` of the target, through its preset when it names one. It runs under the ServiceAccount of the cluster. The restore resource carries no pod settings of its own.
 
@@ -142,9 +153,10 @@ Deleting the restore removes its Jobs and their pods. The broker volumes stay, a
 | `Ready` | `StorageAlreadyAttached` | Another cluster holds the logical database of the target. | Read [The backend](#the-backend). |
 | `Ready` | `WaitingForHandover` | The target does not hold its logical database yet, or pods still write it. | Wait. The message names what the restore waits for. |
 | `Ready` | `IncompatibleTarget` | The target cannot hold the backup, or its version moved after `Pending`. A backup more than one minor newer than the brokers also fails with this reason. | Read [Compatibility](#compatibility). Create a new restore against a target that fits. |
-| `Ready` | `InvalidReference` | A referenced resource does not exist, or the backup is not `Completed`. Or the database server has no `status.serverVersion`. | Correct what the message names. |
+| `Ready` | `InvalidReference` | A referenced resource does not exist, or the backup is not `Completed`. Or the `DatabaseBackup` of the backup is gone, in deletion, or not `Completed`. Or the database server has no `status.serverVersion`. | Correct what the message names. A backup whose `DatabaseBackup` is gone holds no dump, so restore another backup. |
 | `Ready` | `MissingSecret` | The Secret of the database credentials is missing or lacks a key. Or a pod of a restore Job cannot start, because a Secret it needs does not exist. | Create the Secret that the message names. |
 | `Ready` | `MissingCredentials` | The Secret of the bucket credentials is missing or lacks a key. | Create the Secret that the message names. |
+| `Ready` | `DatabaseBusy` | A `DatabaseBackup` dumps the logical database of the target. The message names it. | Wait for the backup to end. After 10 minutes the restore fails. |
 
 After `Pending`, a restore that loses a dependency waits 10 minutes, then fails with the reason `Failed`. Once the restore has deleted a broker volume, the 10 minutes count from the first outage. A dependency that comes back in between does not reset them.
 
@@ -154,7 +166,7 @@ Other status fields:
 - `status.targetClusterUID` pins the target. A cluster that somebody deletes and creates again under the same name ends the restore.
 - `status.backend` is the logical database that the restore writes.
 - `status.contract` is the `DatabaseServerConfig` and the database name that the hold stays on when the address moves.
-- `status.secondaryJobName` is the `pg_restore` Job, while it exists.
+- `status.databaseRestore` names the `DatabaseRestore` that writes the logical database.
 - `status.clusterSuspended` is `true` when this restore suspended the target.
 - `status.brokers` is the broker count that the restore recorded before it deleted a volume.
 - `status.recreatedClaims` names the broker data volumes that the restore deleted and created again.
@@ -178,8 +190,9 @@ The [API reference](api-reference.md#logicalrestorerdbms) lists every field of `
 ## Related
 
 - [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster): what every restore kind does to the cluster, and how to act on a failed restore.
+- [DatabaseRestore](databaserestore.md): writes the dump into the database for the restore, and restores a database without a cluster.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup that this restore reads.
-- [CamundaCluster](camundacluster.md): referenced through `targetClusterRef`. The restore suspends it and sets its version. Its `spec.backup.dump` shapes the `pg_restore` Job.
+- [CamundaCluster](camundacluster.md): referenced through `targetClusterRef`. The restore suspends it and sets its version. Its `spec.backup.dump` shapes the `pg_restore` Job of the `DatabaseRestore`.
 - [DatabaseConfig](databaseconfig.md): named by `spec.storage.database` of the target. The target must name a `DatabaseConfig`.
 - [DatabaseConfig](databaseconfig.md): its `credentialsSecretRef` holds the application role that `pg_restore` connects as.
 - [DatabaseServerConfig](databaseserverconfig.md): the endpoint and the PostgreSQL major of the server.

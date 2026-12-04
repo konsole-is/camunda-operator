@@ -87,6 +87,12 @@ A restore does not stop a `CamundaCluster` or another program that already runs 
 
 A restore whose controller owner is a resource of the group `core.camunda.io`, such as a `LogicalRestoreRDBMS`, does not hold the database. Its owner holds it. A controller owner of any other group does not change the rules above.
 
+## Owned by a LogicalRestoreRDBMS
+
+A [LogicalRestoreRDBMS](logicalrestorerdbms.md) writes the database of its cluster through a `DatabaseRestore` of its own name. The `LogicalRestoreRDBMS` controls it, and `status.databaseRestore` of the `LogicalRestoreRDBMS` names it. It reads the dump through `source.backupRef`, from the `DatabaseBackup` of the backup. It carries the labels `camunda.io/logical-restore-rdbms: <name>` and `camunda.io/cluster: <cluster>`.
+
+The `LogicalRestoreRDBMS` holds the database and the cluster for it. It reports the waits and the failure of its `DatabaseRestore` in its own `Ready` condition. Deleting the `LogicalRestoreRDBMS` deletes the `DatabaseRestore` first. Do not delete such a `DatabaseRestore` by hand, because the `LogicalRestoreRDBMS` then fails.
+
 ## Time limits
 
 The Job fails after `spec.pod.activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving after the restore starts, such as a deleted Secret or an image that does not pull. The restore then waits 10 minutes for it to recover. After that, the restore fails. A restore in `Pending` waits with no limit.

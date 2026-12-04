@@ -338,7 +338,7 @@ kubectl get job -n my-cluster-ns -l camunda.io/logical-restore-rdbms=my-cluster-
 kubectl logs -n my-cluster-ns job/my-cluster-restore-lrrdbms-0
 ```
 
-The label key is `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.
+The label key is `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`. The `pg_restore` Job of a `LogicalRestoreRDBMS` belongs to its `DatabaseRestore` and carries `camunda.io/database-restore` instead. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.
 
 ### Delete a restore
 
