@@ -460,8 +460,8 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	route, _ = url.PathUnescape(route)
 
 	switch {
-	case r.Method == http.MethodGet && route == "":
-		s.handleVersion(w)
+	case route == "":
+		s.handleVersion(w, r)
 
 	case r.Method == http.MethodPost && route == "_nodes/reload_secure_settings":
 		if s.Dropping(w, "reload") {
@@ -504,7 +504,11 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleVersion serves GET / with the server version.
-func (s *Server) handleVersion(w http.ResponseWriter) {
+func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		errorBody(w, http.StatusMethodNotAllowed, "unknown method "+r.Method+" on /")
+		return
+	}
 	if s.Dropping(w, "version") {
 		return
 	}

@@ -32,6 +32,10 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
 )
 
+// reachedDefault is the Ready message of a contract whose server runs 9.4.10,
+// the version of the fake that BeforeEach starts.
+const reachedDefault = "Reached the server. It runs Elasticsearch 9.4.10"
+
 // newSearchNamespace creates a uniquely named Namespace for one spec and
 // registers its deletion.
 func newSearchNamespace() string {
@@ -122,7 +126,7 @@ var _ = Describe("SearchConfig controller", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		createSearchConfig(search)
 
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs Elasticsearch 9.4.10")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 		expectServerVersion(search, "9.4.10")
 	})
 
@@ -210,13 +214,13 @@ var _ = Describe("SearchConfig controller", func() {
 
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs Elasticsearch 9.4.10")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 	})
 
 	It("flips back to MissingSecret when the credentials Secret is deleted", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		createSearchConfig(search)
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs Elasticsearch 9.4.10")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 
 		Expect(k8sClient.Delete(ctx, secret)).To(Succeed())
 
@@ -229,7 +233,7 @@ var _ = Describe("SearchConfig controller", func() {
 	It("re-stamps observedGeneration after a spec update", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		createSearchConfig(search)
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs Elasticsearch 9.4.10")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), search)).To(Succeed())
 		search.Spec.NodeCount = new(int32(3))

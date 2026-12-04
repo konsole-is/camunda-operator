@@ -120,7 +120,7 @@ Deleting the contract removes nothing from the search engine. A `CamundaCluster`
 
 ## Status
 
-`kubectl get searchconfig` shows `Ready`, its reason, the engine, the server version, and the age.
+`kubectl get searchconfig` shows `Ready`, its reason, the server version, and the age. `kubectl get searchconfig -o wide` also shows the engine.
 
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |

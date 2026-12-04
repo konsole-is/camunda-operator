@@ -71,8 +71,8 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
     ```
 
     ```
-    NAME                READY   REASON    ENGINE          VERSION   AGE
-    my-storage-config   True    Healthy   elasticsearch   9.2.4     2m
+    NAME                READY   REASON    VERSION   AGE
+    my-storage-config   True    Healthy   9.2.4     2m
     ```
 
 4. Name the `SearchConfig` in `spec.storage.search` of the `CamundaCluster`. The `CamundaCluster` must be in the same namespace as the `SearchConfig`, because `spec.storage` holds a name without a namespace.
