@@ -68,7 +68,7 @@ The dump stays in the bucket in these cases:
 - The `ObjectStorageConfig` now points at another location.
 - The bucket uses workload identity, and the ServiceAccount of the cluster is gone. The cluster deletes its ServiceAccount when you delete the cluster. So delete the backups of a cluster on workload identity before the cluster.
 
-Then the Warning event `ArtifactCleanupFailed` on the `DatabaseBackup` names the key of the dump that stays, and both resources go. While the deletion waits for the `DatabaseBackup`, the backup records one Warning event `ArtifactCleanupFailed` that names it. The events of the `DatabaseBackup` say what holds it. The [Deletion section of DatabaseBackup](databasebackup.md#deletion) has the details.
+Then the Warning event `ArtifactCleanupFailed` on the `DatabaseBackup` names the key of the dump that stays, and both resources go. While the deletion waits for the `DatabaseBackup`, the backup records one Normal event `WaitingForChild` that names it. The events of the `DatabaseBackup` say what holds it. The [Deletion section of DatabaseBackup](databasebackup.md#deletion) has the details.
 
 A `DatabaseBackup` of the same name that the backup did not create stays. A backup that finds one fails at once, and its message names that `DatabaseBackup`.
 

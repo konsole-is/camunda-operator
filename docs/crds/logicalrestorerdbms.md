@@ -89,7 +89,7 @@ The restore can set a version below the one the brokers run. Camunda does not su
 
 The backend is the logical database that the `DatabaseConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `rdbms|<host>:<port>/<database>`.
 
-From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. The hold is on the `DatabaseServerConfig` and the database name, so it stays when that `DatabaseServerConfig` moves to another host or port. A restore that you delete keeps the backend until its `DatabaseRestore`, its Jobs, and their pods are gone. The `pg_restore` pod of the `DatabaseRestore` carries the label `camunda.io/storage-claim` of the database. So when the restore fails while that pod runs, the next cluster also waits for the pod.
+From then until `Completed` or `Failed`, and until the `pg_restore` pod of its `DatabaseRestore` has stopped, no other `CamundaCluster` starts on that backend. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. The hold is on the `DatabaseServerConfig` and the database name, so it stays when that `DatabaseServerConfig` moves to another host or port. A restore that you delete keeps the backend until its `DatabaseRestore`, its Jobs, and their pods are gone. A restore that fails while its `DatabaseRestore` still runs deletes that `DatabaseRestore`, and it keeps the backend until the `pg_restore` pod has stopped.
 
 The restore writes the backend only while the target holds it. Until then it waits:
 
@@ -119,15 +119,13 @@ A `DatabaseRestore` of the same name that the restore did not create stays. A re
 
 **The `DatabaseRestore` connects as the application role of the target**, the role in `DatabaseConfig.spec.credentialsSecretRef`. Only the owner of an object can drop it. The application role owns the database and its objects, and the backup role owns nothing.
 
-The Job takes its pod settings and its `postgres` image from `spec.backup.dump` of the target, through its preset when it names one. It runs under the ServiceAccount of the cluster. The restore resource carries no pod settings of its own.
-
-The Job needs these, and holds the restore until they exist:
+The `DatabaseRestore` needs these. It waits without them, and it holds the restore for 10 minutes at most:
 
 - The Secret of the database credentials in the namespace of the target. If it is missing or lacks a key, the reason is `MissingSecret`.
 - The Secret of the bucket credentials in the namespace of the target. If it is missing or lacks a key, the reason is `MissingCredentials`.
 - `status.serverVersion` on the `DatabaseServerConfig`, for its current spec. The Job runs the client tools of that PostgreSQL major. If it is not there, the reason is `InvalidReference`.
 
-A failed Job fails the restore, and the message names the Job. So does a Job that disappears before it completes, and a Job of that name that belongs to another restore. The logical database then holds a partial restore, which only a new restore repairs. A new restore of the same backup gives the same database as a restore that did not fail.
+A `DatabaseRestore` that fails, or that disappears before it completes, fails the restore. The logical database then holds a partial restore, which only a new restore repairs. A new restore of the same backup gives the same database as a restore that did not fail.
 
 ## Primary storage
 
@@ -139,7 +137,7 @@ Every Job carries the labels `camunda.io/component: restore`, `camunda.io/logica
 
 ## Deletion
 
-Deleting the restore removes its Jobs and their pods. The broker volumes stay, and so does the restored database. The restore wrote nothing to the backup bucket. The restore removes its suspension hold from the target when the last Job pod is gone, and `spec.suspend` stays.
+Deleting the restore deletes its `DatabaseRestore` first and waits until it is gone. While it waits, it records one Normal event `WaitingForChild` that names the `DatabaseRestore`. Then the restore removes its Jobs and their pods. The broker volumes stay, and so does the restored database. The restore wrote nothing to the backup bucket. The restore removes its suspension hold from the target when the last pod is gone, and `spec.suspend` stays.
 
 ## Status
 
