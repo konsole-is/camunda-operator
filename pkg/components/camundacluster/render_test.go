@@ -1041,9 +1041,6 @@ func TestRenderConnectorsRoleGrantOnCamunda810(t *testing.T) {
 		in.Platform.Auth.OIDC.ClientIDClaim = "client_id"
 		in.Cluster.Spec.Version = "8.10.13"
 		in.Cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: new(true), Version: "8.10.11"}
-		in.Cluster.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{
-			SecretRefs: []v1.LocalSecretRef{{Name: "process-secrets"}},
-		}}}
 		in.Effective = NewEffective(in.Cluster.Spec)
 	})
 

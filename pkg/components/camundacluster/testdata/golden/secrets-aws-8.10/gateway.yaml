@@ -80,10 +80,10 @@ spec:
           value: admin,consolidated-auth,gateway,operate,tasklist
         - name: JAVA_TOOL_OPTIONS
           value: -XX:+ExitOnOutOfMemoryError
-        - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_REGION
-          value: eu-west-1
         - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_PATHPREFIX
           value: camunda/my-cluster/
+        - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_REGION
+          value: eu-west-1
         - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_BATCHENABLED
           value: "true"
         - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_BATCHSIZE

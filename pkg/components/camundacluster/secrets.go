@@ -128,8 +128,10 @@ func secretsEnv(secrets *v1.SecretsSpec) []corev1.EnvVar {
 		env = append(env, camundaconfig.Var(camundaconfig.KeySecretsFilePath, SecretsMountPath))
 	case store.AWS != nil:
 		aws := store.AWS
-		env = append(env, camundaconfig.Var(camundaconfig.KeySecretsAWSRegion, aws.Region))
-		optional(camundaconfig.KeySecretsAWSPathPrefix, aws.PathPrefix)
+		// A store with no key in the environment does not exist for Camunda,
+		// so the prefix always renders. Camunda reads an empty prefix as none.
+		env = append(env, camundaconfig.Var(camundaconfig.KeySecretsAWSPathPrefix, aws.PathPrefix))
+		optional(camundaconfig.KeySecretsAWSRegion, aws.Region)
 		optional(camundaconfig.KeySecretsAWSContainerSecretID, aws.ContainerSecretID)
 		if batch := aws.Batch; batch != nil {
 			if batch.Enabled != nil {
@@ -143,8 +145,9 @@ func secretsEnv(secrets *v1.SecretsSpec) []corev1.EnvVar {
 		}
 	case store.GCP != nil:
 		gcp := store.GCP
-		env = append(env, camundaconfig.Var(camundaconfig.KeySecretsGCPProjectID, gcp.ProjectID))
-		optional(camundaconfig.KeySecretsGCPPathPrefix, gcp.PathPrefix)
+		// As for AWS, the prefix declares the store.
+		env = append(env, camundaconfig.Var(camundaconfig.KeySecretsGCPPathPrefix, gcp.PathPrefix))
+		optional(camundaconfig.KeySecretsGCPProjectID, gcp.ProjectID)
 		optional(camundaconfig.KeySecretsGCPEndpoint, gcp.Endpoint)
 		optional(camundaconfig.KeySecretsGCPContainerSecretID, gcp.ContainerSecretID)
 	}

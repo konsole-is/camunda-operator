@@ -20,8 +20,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/statefulset"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -158,7 +160,24 @@ func TestSecretsAWSStoreRendersOnlyWhatIsSet(t *testing.T) {
 	assertEnv(t, env, envSecretsAWSContainerID, "app-config")
 	assertEnv(t, env, envSecretsAWSBatchEnabled, "false")
 	assertNoEnv(t, env, envSecretsAWSBatchSize)
-	assertNoEnv(t, env, envSecretsAWSPathPrefix)
+	assertEnv(t, env, envSecretsAWSPathPrefix, "")
+}
+
+// Camunda finds the region and the project on a workload with a cloud
+// identity. A store with nothing else set still exists for Camunda, because
+// its empty path prefix declares it.
+func TestSecretsCloudStoresWithoutRegionOrProject(t *testing.T) {
+	t.Parallel()
+
+	aws := secretsInput(t, "8.10.13", &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{}}})
+	env := processTemplates(t, aws)[ComponentZeebe].Spec.Containers[0].Env
+	assertNoEnv(t, env, envSecretsAWSRegion)
+	assertEnv(t, env, envSecretsAWSPathPrefix, "")
+
+	gcp := secretsInput(t, "8.10.13", &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{}}})
+	env = processTemplates(t, gcp)[ComponentZeebe].Spec.Containers[0].Env
+	assertNoEnv(t, env, envSecretsGCPProjectID)
+	assertEnv(t, env, envSecretsGCPPathPrefix, "")
 }
 
 func TestSecretsGCPStore(t *testing.T) {
@@ -185,6 +204,39 @@ func TestSecretsGCPStore(t *testing.T) {
 	assertNoEnv(t, env, envSecretsAWSRegion)
 	_, ok := secretsVolumeOf(template.Spec)
 	assert.False(t, ok, "a GCP store mounts no volume")
+}
+
+// The framework replays the mutations onto the object of the previous pass,
+// so each pass must leave one volume, one mount, and one entry of each name.
+func TestSecretsMutationIsIdempotent(t *testing.T) {
+	t.Parallel()
+
+	in := fixtureSecretsFile(t)
+	p := process(t, in, ComponentZeebe)
+
+	resource, err := statefulset.NewBuilder(zeebeStatefulSet(in, p)).
+		WithMutation(statefulSetMutations(in, p)...).
+		Build()
+	require.NoError(t, err)
+
+	for pass := 1; pass <= 3; pass++ {
+		object, err := resource.Object()
+		require.NoError(t, err)
+		require.NoError(t, resource.Mutate(object))
+
+		pod := object.(*appsv1.StatefulSet).Spec.Template.Spec
+		assert.Equal(t, 1, countVolumes(pod, secretsTestVolumeName), "pass %d: volumes", pass)
+		assert.Equal(t, 1, countMounts(pod.Containers[0], secretsTestVolumeName), "pass %d: mounts", pass)
+		for _, name := range []string{envSecretsFilePath, envSecretsCacheTTL, envSecretsCacheMaxSize} {
+			count := 0
+			for _, e := range pod.Containers[0].Env {
+				if e.Name == name {
+					count++
+				}
+			}
+			assert.Equal(t, 1, count, "pass %d: %s", pass, name)
+		}
+	}
 }
 
 // Camunda 8.9 has no secret store. The controller refuses the field there, and

@@ -100,10 +100,10 @@ spec:
           value: -XX:+ExitOnOutOfMemoryError
         - name: ZEEBE_BROKER_GATEWAY_ENABLE
           value: "false"
-        - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_REGION
-          value: eu-west-1
         - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_PATHPREFIX
           value: camunda/my-cluster/
+        - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_REGION
+          value: eu-west-1
         - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_BATCHENABLED
           value: "true"
         - name: CAMUNDA_SECRETS_STORES_AWS_DEFAULT_BATCHSIZE
