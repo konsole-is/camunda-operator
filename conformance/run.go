@@ -92,15 +92,30 @@ func runChecks(
 		t.Error(err)
 		return
 	}
+
+	runSubtests(t, &s.closer, steps, func(ctx context.Context, st step) Result { return runStep(ctx, s, st) })
+}
+
+// runSubtests runs each of steps as a subtest of t named by its ID, with the
+// outcome that result reports, and then the cleanups of c. The registration
+// suite and the class suite share it.
+func runSubtests[S interface{ checkID() CheckID }](
+	t *testing.T,
+	c *closer,
+	steps []S,
+	result func(ctx context.Context, st S) Result,
+) {
+	t.Helper()
+
 	defer func() {
-		if err := s.close(t.Context()); err != nil {
+		if err := c.close(t.Context()); err != nil {
 			t.Errorf("conformance: the cleanup of the run failed: %v", err)
 		}
 	}()
 
 	for _, st := range steps {
-		t.Run(string(st.check.ID), func(t *testing.T) {
-			r := runStep(t.Context(), s, st)
+		t.Run(string(st.checkID()), func(t *testing.T) {
+			r := result(t.Context(), st)
 			switch r.Outcome {
 			case OutcomeSkipped:
 				t.Skip(r.Message)
@@ -122,13 +137,30 @@ func execute(
 		return nil, err
 	}
 
+	return collectResults(
+		ctx,
+		&s.closer,
+		steps,
+		func(ctx context.Context, st step) Result { return runStep(ctx, s, st) },
+	)
+}
+
+// collectResults returns the outcome that result reports for each of steps,
+// and then runs the cleanups of c, also when ctx is done. The registration
+// suite and the class suite share it.
+func collectResults[S any](
+	ctx context.Context,
+	c *closer,
+	steps []S,
+	result func(ctx context.Context, st S) Result,
+) ([]Result, error) {
 	results := make([]Result, 0, len(steps))
 	for _, st := range steps {
-		results = append(results, runStep(ctx, s, st))
+		results = append(results, result(ctx, st))
 	}
 
-	// Each wait of a cleanup is bounded by Timeouts.Deletion.
-	if err := s.close(context.WithoutCancel(ctx)); err != nil {
+	// Each wait of a cleanup is bounded by the Deletion timeout.
+	if err := c.close(context.WithoutCancel(ctx)); err != nil {
 		return results, fmt.Errorf("conformance: the cleanup of the run failed: %w", err)
 	}
 
@@ -259,6 +291,8 @@ type step struct {
 	check      Check
 	skipReason string
 }
+
+func (st step) checkID() CheckID { return st.check.ID }
 
 // plan checks cfg and its skips against registry. It returns one step for
 // each check of registry in its order, or an error that names every problem.

@@ -132,14 +132,15 @@ func TestClassConfigValidateAcceptsAClassThatReadsEitherSizeForm(t *testing.T) {
 func TestClassTimeoutsWithDefaultsFillsEachZeroField(t *testing.T) {
 	got := ClassTimeouts{Ready: time.Minute}.withDefaults()
 
-	assert.Equal(t, ClassTimeouts{
+	want := ClassTimeouts{
 		Status:   2 * time.Minute,
 		Ready:    time.Minute,
 		Recovery: 30 * time.Minute,
 		Suspend:  15 * time.Minute,
 		Deletion: 15 * time.Minute,
 		Quiet:    30 * time.Second,
-	}, got)
+	}
+	assert.Equal(t, want, got)
 }
 
 func TestPlanClassRefusesASkipOfAMandatoryCheckAndOfACheckThatIsNotAClassCheck(t *testing.T) {

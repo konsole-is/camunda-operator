@@ -88,11 +88,7 @@ func TestDeleteRunDeletesTheServersThenWhatTheyOwnThenTheClasses(t *testing.T) {
 	err := s.deleteRun(t.Context(), []client.Object{class.DeepCopy(), server.DeepCopy()})
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{
-		describe(server),
-		describe(contract),
-		describe(class),
-	}, deleted)
+	assert.Equal(t, []string{describe(server), describe(contract), describe(class)}, deleted)
 	for _, obj := range []client.Object{class, server, contract} {
 		err := s.client.Get(t.Context(), client.ObjectKeyFromObject(obj), obj.DeepCopyObject().(client.Object))
 		assert.True(t, apierrors.IsNotFound(err), "%s: got %v", describe(obj), err)

@@ -252,7 +252,11 @@ func recoveryRequest(namespace string, at time.Time) v1.RecoveryRequest {
 
 // requestRecovery applies req as spec.recovery on contract, under
 // recoveryFieldManager, without force.
-func (s *classSuite) requestRecovery(ctx context.Context, contract *v1.DatabaseServerConfig, req v1.RecoveryRequest) error {
+func (s *classSuite) requestRecovery(
+	ctx context.Context,
+	contract *v1.DatabaseServerConfig,
+	req v1.RecoveryRequest,
+) error {
 	apply := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": v1.GroupVersion.String(),
 		"kind":       "DatabaseServerConfig",
@@ -281,7 +285,10 @@ func answerProblems(req v1.RecoveryRequest, contract *v1.DatabaseServerConfig, s
 
 	switch recovery := server.Status.Recovery; {
 	case recovery == nil || recovery.RequestID != req.RequestID:
-		problems = append(problems, fmt.Sprintf("status.recovery of the server does not show the request %s", req.RequestID))
+		problems = append(
+			problems,
+			fmt.Sprintf("status.recovery of the server does not show the request %s", req.RequestID),
+		)
 	default:
 		if recovery.StartedAt == nil {
 			problems = append(problems, "status.recovery has no startedAt")

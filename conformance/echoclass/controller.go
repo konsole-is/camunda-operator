@@ -628,7 +628,11 @@ func recoveryStatus(contract string, answer v1.RecoveryOutcome) *v1.DatabaseServ
 // server-side apply under a field manager of its own.
 // DefectReplacesContract updates the whole contract instead, without
 // spec.recovery.
-func (c *Controller) publishAnswer(ctx context.Context, contract *v1.DatabaseServerConfig, answer v1.RecoveryOutcome) error {
+func (c *Controller) publishAnswer(
+	ctx context.Context,
+	contract *v1.DatabaseServerConfig,
+	answer v1.RecoveryOutcome,
+) error {
 	if c.opts.Defect == DefectReplacesContract {
 		replaced := contract.DeepCopy()
 		replaced.Spec.Recovery = nil

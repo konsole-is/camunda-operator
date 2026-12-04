@@ -81,7 +81,9 @@ func (c ClassConfig) validate() error {
 	}
 
 	if c.Server.Class != "" || c.Server.DatabaseServerConfig != "" {
-		errs = append(errs, errors.New("the run sets server.class and server.databaseServerConfig, so leave them empty"))
+		errs = append(errs, errors.New(
+			"the run sets server.class and server.databaseServerConfig, so leave them empty",
+		))
 	}
 
 	if c.Server.Suspend {

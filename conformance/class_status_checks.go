@@ -150,7 +150,12 @@ func acceptedForGeneration(class *v1.DatabaseServerClass) error {
 	case accepted == nil:
 		return errors.New("the class has no Accepted condition")
 	case accepted.Status != metav1.ConditionTrue:
-		return fmt.Errorf("the class has Accepted=%s with the reason %s: %s", accepted.Status, accepted.Reason, accepted.Message)
+		return fmt.Errorf(
+			"the class has Accepted=%s with the reason %s: %s",
+			accepted.Status,
+			accepted.Reason,
+			accepted.Message,
+		)
 	case accepted.ObservedGeneration != class.Generation:
 		return fmt.Errorf(
 			"the Accepted condition has observedGeneration %d, and the class has generation %d",
@@ -228,7 +233,10 @@ func serverStatusProblems(server *v1.DatabaseServer, version string) []string {
 	set := setPaths(server.Spec)
 	for _, field := range server.Status.IgnoredFields {
 		if !slices.Contains(set, field) {
-			problems = append(problems, fmt.Sprintf("status.ignoredFields holds %q, which the spec does not set", field))
+			problems = append(
+				problems,
+				fmt.Sprintf("status.ignoredFields holds %q, which the spec does not set", field),
+			)
 		}
 	}
 
@@ -421,7 +429,11 @@ func (s *classSuite) waitReady(ctx context.Context) (*v1.DatabaseServer, error) 
 // untouched says whether class and servers have no status and no finalizer,
 // whether no contract of the name of a server exists, and whether no event
 // names one of them.
-func (s *classSuite) untouched(ctx context.Context, class *v1.DatabaseServerClass, servers ...*v1.DatabaseServer) error {
+func (s *classSuite) untouched(
+	ctx context.Context,
+	class *v1.DatabaseServerClass,
+	servers ...*v1.DatabaseServer,
+) error {
 	var problems []string
 
 	current, err := s.class(ctx, class.Name)

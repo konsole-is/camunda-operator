@@ -165,12 +165,13 @@ func TestServerStatusProblemsReportsEachMissingField(t *testing.T) {
 
 	got := serverStatusProblems(server, "17")
 
-	assert.Equal(t, []string{
+	want := []string{
 		"the Ready condition has observedGeneration 1, and the server has generation 2",
 		"status.observedGeneration is 1, and the server has generation 2",
 		`status.version is "16", and spec.version is "17"`,
 		`status.ignoredFields holds "identity", which the spec does not set`,
-	}, got)
+	}
+	assert.Equal(t, want, got)
 }
 
 func TestServerStatusProblemsAcceptsAServedServer(t *testing.T) {

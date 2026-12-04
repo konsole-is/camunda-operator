@@ -194,7 +194,7 @@ func TestParseFileRefusesTheKeysOfTheOtherMode(t *testing.T) {
 		{"cases in a class file", "class: managed-postgres\ncases:\n  - name: default\n", "cases"},
 		{"server in a registration file", "registration: echo\nserver:\n  version: \"17\"\n", "server"},
 		{"a timeout of the other mode", "class: managed-postgres\ntimeouts:\n  outputsReady: 5m\n", "outputsReady"},
-		{"an unknown field of the server", "class: managed-postgres\nserver:\n  versoin: \"17\"\n", "versoin"},
+		{"an unknown field of the server", "class: managed-postgres\nserver:\n  major: \"17\"\n", "major"},
 	}
 
 	for _, tt := range tests {

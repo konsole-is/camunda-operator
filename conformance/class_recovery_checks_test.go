@@ -190,7 +190,11 @@ func TestSpanProblemsReportsEachBrokenRule(t *testing.T) {
 		mutate  func(server *v1.DatabaseServer)
 		problem string
 	}{
-		{"no reachableFrom", func(s *v1.DatabaseServer) { s.Status.ReachableFrom = nil }, "status.reachableFrom is unset"},
+		{
+			"no reachableFrom",
+			func(s *v1.DatabaseServer) { s.Status.ReachableFrom = nil },
+			"status.reachableFrom is unset",
+		},
 		{
 			"a reachableFrom after now",
 			func(s *v1.DatabaseServer) { s.Status.ReachableFrom = new(metav1.NewTime(now.Add(time.Hour))) },

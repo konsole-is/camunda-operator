@@ -99,23 +99,8 @@ func runClassChecks(
 		t.Error(err)
 		return
 	}
-	defer func() {
-		if err := s.close(t.Context()); err != nil {
-			t.Errorf("conformance: the cleanup of the run failed: %v", err)
-		}
-	}()
 
-	for _, st := range steps {
-		t.Run(string(st.check.ID), func(t *testing.T) {
-			r := runClassStep(t.Context(), s, st)
-			switch r.Outcome {
-			case OutcomeSkipped:
-				t.Skip(r.Message)
-			case OutcomeFailed:
-				t.Error(r.Message)
-			}
-		})
-	}
+	runSubtests(t, &s.closer, steps, func(ctx context.Context, st classStep) Result { return runClassStep(ctx, s, st) })
 }
 
 func executeClass(
@@ -129,17 +114,12 @@ func executeClass(
 		return nil, err
 	}
 
-	results := make([]Result, 0, len(steps))
-	for _, st := range steps {
-		results = append(results, runClassStep(ctx, s, st))
-	}
-
-	// Each wait of a cleanup is bounded by Timeouts.Deletion.
-	if err := s.close(context.WithoutCancel(ctx)); err != nil {
-		return results, fmt.Errorf("conformance: the cleanup of the run failed: %w", err)
-	}
-
-	return results, nil
+	return collectResults(
+		ctx,
+		&s.closer,
+		steps,
+		func(ctx context.Context, st classStep) Result { return runClassStep(ctx, s, st) },
+	)
 }
 
 // startClass is the setup that RunClass and ExecuteClass share: it checks
@@ -169,6 +149,8 @@ type classStep struct {
 	check      classCheck
 	skipReason string
 }
+
+func (st classStep) checkID() CheckID { return st.check.ID }
 
 // planClass checks cfg and its skips against registry. It returns one step
 // for each check of registry in its order, or an error that names every

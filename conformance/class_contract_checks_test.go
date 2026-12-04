@@ -39,8 +39,8 @@ func servedContract() (*v1.DatabaseServer, *v1.DatabaseServerConfig, *corev1.Sec
 	}
 	contract := &v1.DatabaseServerConfig{
 		ObjectMeta: metav1.ObjectMeta{
-			Namespace:       "orders",
-			Name:            "orders-pg",
+			Namespace: "orders",
+			Name:      "orders-pg",
 			OwnerReferences: []metav1.OwnerReference{{
 				APIVersion: v1.GroupVersion.String(),
 				Kind:       "DatabaseServer",

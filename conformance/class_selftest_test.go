@@ -154,20 +154,25 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 		),
 	)
 
-	ginkgo.It("fails CLASS-SIZE-FORM at once with the message of the API server when admission refuses the server", func() {
-		cfg := classRun(echoclass.Options{})
-		Expect(k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: cfg.Namespace}})).To(Succeed())
-		refuseSizeServers(cfg.Namespace)
-		s := newClassSuite(cfg, restCfg, k8sClient)
+	ginkgo.It(
+		"fails CLASS-SIZE-FORM at once with the message of the API server when admission refuses the server",
+		func() {
+			cfg := classRun(echoclass.Options{})
+			Expect(
+				k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: cfg.Namespace}}),
+			).To(Succeed())
+			refuseSizeServers(cfg.Namespace)
+			s := newClassSuite(cfg, restCfg, k8sClient)
 
-		began := time.Now()
-		err := checkClassSizeForm(ctx, s)
-		took := time.Since(began)
+			began := time.Now()
+			err := checkClassSizeForm(ctx, s)
+			took := time.Since(began)
 
-		Expect(err).To(MatchError(ContainSubstring(sizeAdmissionMessage)))
-		Expect(took).To(BeNumerically("<", 5*time.Second))
-		closeClassRun(s)
-	})
+			Expect(err).To(MatchError(ContainSubstring(sizeAdmissionMessage)))
+			Expect(took).To(BeNumerically("<", 5*time.Second))
+			closeClassRun(s)
+		},
+	)
 })
 
 // installEchoClass creates the settings default of the echoclass controller
@@ -234,7 +239,10 @@ func classRun(opts echoclass.Options) ClassConfig {
 		Server: v1.DatabaseServerSpec{
 			Version: "17",
 			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
-				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m")), Memory: new(resource.MustParse("256Mi"))},
+				Requests: &v1.CPUAndMemory{
+					CPU:    new(resource.MustParse("100m")),
+					Memory: new(resource.MustParse("256Mi")),
+				},
 			}},
 			Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
