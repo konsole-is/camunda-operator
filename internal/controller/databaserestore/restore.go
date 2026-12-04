@@ -132,7 +132,7 @@ func (r *Reconciler) ownerHolds(
 	switch {
 	case err != nil && !apierrors.IsNotFound(err):
 		return nil, fmt.Errorf("reading the writer Lease of the owner: %w", err)
-	case err == nil && lease.Labels[labels.WriterUIDKey] == string(owner.UID) &&
+	case err == nil && lease.Labels[labels.StorageHolderUIDKey] == string(owner.UID) &&
 		lease.Labels[labels.ComponentKey] == storagewriter.Component:
 		return nil, nil
 	}
@@ -140,7 +140,7 @@ func (r *Reconciler) ownerHolds(
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonDatabaseBusy,
 		Message: fmt.Sprintf(
-			"%s %s holds no writer Lease on the database %s. The restore writes it when its owner holds it",
+			"%s %s does not hold the database %s yet. The restore writes it when its owner holds it",
 			owner.Kind, owner.Name, key,
 		),
 	}, nil

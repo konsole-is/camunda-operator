@@ -742,6 +742,11 @@ var _ = Describe("LogicalRestoreRDBMS cluster claim", func() {
 		failChild(lrr, "pg_restore exited with code 1")
 		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
 		self := clusterclaim.Claimant{Kind: "LogicalRestoreRDBMS", Name: lrr.Name, UID: reached.UID}
+		Eventually(func(g Gomega) {
+			g.Expect(readyMessage(latest(g, lrr))).To(HaveSuffix(
+				". The restore keeps the cluster and the database until DatabaseRestore " + lrr.Name + " has stopped",
+			))
+		}, timeout, interval).Should(Succeed())
 
 		By("blocking another operation while the Job runs")
 		other := rival(w)
@@ -759,6 +764,7 @@ var _ = Describe("LogicalRestoreRDBMS cluster claim", func() {
 			g.Expect(holder).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 		Expect(latestOf(lrr).Annotations).NotTo(HaveKey(clusterclaim.KeepClaimAnnotation))
+		Expect(readyMessage(latestOf(lrr))).NotTo(ContainSubstring("keeps the cluster"))
 	})
 
 	It("gives the claim back when it completes", func() {

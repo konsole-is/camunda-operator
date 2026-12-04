@@ -30,6 +30,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
+	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
@@ -123,7 +124,7 @@ func (r *Reconciler) stopJob(ctx context.Context, restore *v1.DatabaseRestore) (
 	switch {
 	case err != nil && !apierrors.IsNotFound(err):
 		return false, fmt.Errorf("reading the pg_restore Job: %w", err)
-	case err == nil && components.JobBelongsTo(&job, restore) && !finished(&job):
+	case err == nil && components.JobBelongsTo(&job, restore) && !podstate.JobFinished(&job):
 		if job.DeletionTimestamp.IsZero() {
 			// The UID precondition makes the read and the delete one step.
 			if err := r.Delete(
@@ -138,29 +139,12 @@ func (r *Reconciler) stopJob(ctx context.Context, restore *v1.DatabaseRestore) (
 		return false, nil
 	}
 
-	pods, err := r.podsOf(ctx, restore)
-	if err != nil {
-		return false, err
-	}
-	for i := range pods {
-		if phase := pods[i].Status.Phase; phase != corev1.PodSucceeded && phase != corev1.PodFailed {
-			return false, nil
-		}
-	}
-
-	return true, nil
-}
-
-// finished reports whether job reached its Complete or Failed condition.
-func finished(job *batchv1.Job) bool {
-	for _, condition := range job.Status.Conditions {
-		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
-		if done && condition.Status == corev1.ConditionTrue {
-			return true
-		}
-	}
-
-	return false
+	return podstate.Stopped(
+		ctx,
+		r.APIReader,
+		restore.Namespace,
+		client.MatchingLabels{components.RestoreUIDLabel: string(restore.UID)},
+	)
 }
 
 // podsOf lists every pod of the restore in the live API, by the restore UID

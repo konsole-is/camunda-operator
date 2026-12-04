@@ -323,14 +323,14 @@ A backup of a cluster pairs the dump of its database with a Zeebe backup. A data
 apiVersion: core.camunda.io/v1
 kind: DatabaseBackup
 metadata:
-  name: keycloak-20261203
-  namespace: camunda-management
+  name: my-keycloak-db-20261203
+  namespace: my-management-ns
 spec:
-  databaseConfigRef: my-plane-keycloak
-  storageRef: plane-backups
+  databaseConfigRef: my-keycloak-db
+  storageRef: my-backup-bucket
 ```
 
-The `DatabaseConfig` needs `backupCredentialsSecretRef`, as in [PostgreSQL: backup credentials](#postgresql-backup-credentials). The backup is done when `kubectl get dbbackup keycloak-20261203 -n camunda-management` shows `Completed`. A [DatabaseRestore](../crds/databaserestore.md) writes the dump back into the database.
+The `DatabaseConfig` needs `backupCredentialsSecretRef`, as in [PostgreSQL: backup credentials](#postgresql-backup-credentials). The backup is done when `kubectl get dbbackup my-keycloak-db-20261203 -n my-management-ns` shows `Completed`. A [DatabaseRestore](../crds/databaserestore.md) writes the dump back into the database.
 
 A `BackupSchedule` does not create this kind. For backups on a schedule, a tool of your own, such as a CronJob, creates each `DatabaseBackup`.
 

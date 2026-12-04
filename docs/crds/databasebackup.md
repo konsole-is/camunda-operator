@@ -26,11 +26,11 @@ The smallest backup names the database and the bucket:
 apiVersion: core.camunda.io/v1
 kind: DatabaseBackup
 metadata:
-  name: keycloak-20261203
-  namespace: camunda-management
+  name: my-keycloak-db-20261203
+  namespace: my-management-ns
 spec:
-  databaseConfigRef: my-plane-keycloak
-  storageRef: plane-backups
+  databaseConfigRef: my-keycloak-db
+  storageRef: my-backup-bucket
 ```
 
 ```mermaid
@@ -47,7 +47,7 @@ graph LR
 
 The pod runs under the ServiceAccount of `spec.serviceAccountName`, or the default ServiceAccount of the namespace. A bucket with workload identity needs the account that its identity is bound to. The `pg_dump` container runs `spec.postgresImage`, or `postgres:<serverVersion>` by default. Set the image in an air-gapped installation.
 
-The person who creates a `DatabaseBackup` chooses the account and the image of a pod that holds the database credentials. So the right to create a `DatabaseBackup` equals the right to create pods in its namespace. The helper roles `databasebackup-editor-role` and `databasebackup-admin-role` give this right. Give them only to a person who can create pods there.
+The person who creates a `DatabaseBackup` chooses the account and the image of a pod that holds the database credentials. So the right to create a `DatabaseBackup` equals the right to create pods in its namespace. The helper roles whose names end in `databasebackup-editor-role` and `databasebackup-admin-role` give this right. The release manifest names them `camunda-operator-databasebackup-editor-role` and `camunda-operator-databasebackup-admin-role`, and the chart installs them with `rbac.helpers.enabled`, see [Installation](../installation.md). Give them only to a person who can create pods there.
 
 `spec.pod` shapes the pod: resources, the scratch volume, scheduling, labels, annotations, and the deadline. Its `extraEnv` and `extraEnvFrom` reach every container, the upload container included. `spec.dumpEnv` reaches the `pg_dump` container only.
 
@@ -55,12 +55,12 @@ The person who creates a `DatabaseBackup` chooses the account and the image of a
 apiVersion: core.camunda.io/v1
 kind: DatabaseBackup
 metadata:
-  name: keycloak-20261203
-  namespace: camunda-management
+  name: my-keycloak-db-20261203
+  namespace: my-management-ns
 spec:
-  databaseConfigRef: my-plane-keycloak
-  storageRef: plane-backups
-  serviceAccountName: plane-backups
+  databaseConfigRef: my-keycloak-db
+  storageRef: my-backup-bucket
+  serviceAccountName: my-backup-sa
   postgresImage: registry.example.com/postgres:17
   pod:
     scratchVolume:
@@ -75,7 +75,28 @@ spec:
 
 A backup does not dump a database that a restore writes. While a `DatabaseRestore` or a `LogicalRestoreRDBMS` writes the database, a new backup waits in `Pending` with reason `DatabaseBusy`. The message names the writers. The backup starts on its own when they are done. A backup that started checks again just before its Job starts. If a restore started in between, the backup waits in `Running` with reason `DatabaseBusy`, and fails after 10 minutes.
 
-A running backup holds the database against restores until no pod of its dump runs. A `DatabaseRestore` that no `core.camunda.io` resource owns waits for it with reason `DatabaseBusy`. A `CamundaCluster` and another backup start beside it.
+A running backup holds the database against restores until no pod of its dump runs. A `LogicalRestoreRDBMS`, and a `DatabaseRestore` that no `core.camunda.io` resource owns, wait for it with reason `DatabaseBusy`. A `CamundaCluster` and another backup start beside it.
+
+### A backup that is gone still holds the database
+
+This happens only when somebody removed the finalizer of a `DatabaseBackup` by hand. The backup is gone, but its hold stays, and nothing removes the hold for you. Restores of the database wait with reason `DatabaseBusy`, and the message names the backup. The hold is a Lease in the namespace of the operator, `camunda-operator-system` in the commands below. Before you remove it, make sure that no pod with the label `camunda.io/database-backup: <name>` runs.
+
+1. List the Leases. The `READER` column shows the backup that the `DatabaseBusy` message names:
+
+    ```bash
+    kubectl get leases -n camunda-operator-system \
+      -l app.kubernetes.io/managed-by=camunda-operator,camunda.io/component=storage-reader \
+      -o custom-columns='READER:.metadata.annotations.camunda\.io/storage-writer,UID:.metadata.labels.camunda\.io/writer-uid'
+    ```
+
+2. Delete every Lease of that backup, by the value of its `UID` column:
+
+    ```bash
+    kubectl delete leases -n camunda-operator-system \
+      -l app.kubernetes.io/managed-by=camunda-operator,camunda.io/component=storage-reader,camunda.io/writer-uid=5b0e7c12-9d3a-4f61-8c2e-7a4d1b9e0f35
+    ```
+
+The waiting restore starts a short time after the last Lease is gone.
 
 ## Time limits
 
@@ -88,7 +109,7 @@ No schedule creates a `DatabaseBackup` of its own. A [BackupSchedule](backupsche
 When the tool deletes old backups, it must skip a `DatabaseBackup` that has an owner reference. A [LogicalBackupRDBMS](logicalbackuprdbms.md) owns such a `DatabaseBackup`, and its restore needs the dump. The owned ones carry the label `camunda.io/logical-backup-rdbms`, so this selector lists only the others:
 
 ```bash
-kubectl get dbbackup -n camunda-management -l '!camunda.io/logical-backup-rdbms'
+kubectl get dbbackup -n my-management-ns -l '!camunda.io/logical-backup-rdbms'
 ```
 
 ## Owned by a LogicalBackupRDBMS
@@ -99,7 +120,7 @@ A [LogicalBackupRDBMS](logicalbackuprdbms.md) dumps the database of its cluster 
 kubectl get dbbackup -n my-cluster-ns -l camunda.io/cluster=my-cluster
 ```
 
-The `LogicalBackupRDBMS` reports the waits and the failure of its `DatabaseBackup` in its own `Ready` condition. Deleting the `LogicalBackupRDBMS` deletes the `DatabaseBackup` and its dump. Do not delete such a `DatabaseBackup` by hand. Its dump goes, and a restore of the `LogicalBackupRDBMS` then fails.
+The `LogicalBackupRDBMS` reports the waits and the failure of its `DatabaseBackup` in its own `Ready` condition. Deleting the `LogicalBackupRDBMS` deletes the `DatabaseBackup` and its dump. Do not delete such a `DatabaseBackup` by hand. Its dump goes. A new restore of the `LogicalBackupRDBMS` then waits in `Pending` with reason `InvalidReference`, and it cannot complete.
 
 ## Deletion
 
@@ -130,12 +151,12 @@ The `DatabaseBackup` is then deleted, and the Warning event `ArtifactCleanupFail
 ```yaml
 status:
   phase: Completed
-  objectKey: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
-  bucketRef: plane-backups
-  bucketLocation: s3://plane-backups/camunda (region eu-west-1)
+  objectKey: backups/my-management-ns/_databases/my-keycloak-db/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
+  bucketRef: my-backup-bucket
+  bucketLocation: s3://my-backup-bucket/backups (region eu-west-1)
   database:
-    server: my-plane-db
-    host: my-plane-db-rw.camunda-management.svc
+    server: my-db-server
+    host: my-db-server-rw.my-management-ns.svc
     port: 5432
     name: keycloak
     serverVersion: "17"

@@ -68,8 +68,10 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
@@ -237,13 +239,19 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		//
 		// The writer Lease and the claim stay while the DatabaseRestore can
 		// still write the database. It holds no Lease of its own.
-		settled, err := r.childSettled(ctx, &lrr)
+		settled, err := ownedchild.Settled[v1.DatabaseRestore](
+			ctx, r.Client, r.APIReader, &lrr, databaserestore.RestoreUIDLabel,
+		)
 		if err != nil {
 			return ctrl.Result{}, err
 		}
 		if !settled {
 			restore.StageTerminal(&lrr, &lrr.Status.RestoreProgress)
+			conditions.AppendNote(&lrr, fmt.Sprintf(
+				"The restore keeps the cluster and the database until DatabaseRestore %s has stopped", lrr.Name,
+			))
 
+			// A child that stops is polled at the pace of a running phase.
 			return ctrl.Result{RequeueAfter: r.opts.PollInterval}, nil
 		}
 		if err := clusterclaim.KeepClaim(ctx, r.Client, &lrr, false); err != nil {

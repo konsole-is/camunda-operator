@@ -370,8 +370,8 @@ var _ = Describe("DatabaseBackup deletion", func() {
 
 		var leases coordinationv1.LeaseList
 		Expect(k8sClient.List(ctx, &leases, client.InNamespace(claimNamespace), client.MatchingLabels{
-			labels.WriterUIDKey: string(backup.UID),
-			labels.ComponentKey: storagewriter.Component,
+			labels.StorageHolderUIDKey: string(backup.UID),
+			labels.ComponentKey:        storagewriter.Component,
 		})).To(Succeed())
 		Expect(leases.Items).To(BeEmpty())
 	})

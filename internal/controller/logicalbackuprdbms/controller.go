@@ -57,8 +57,10 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
 
@@ -226,11 +228,18 @@ func (r *LogicalBackupRDBMSReconciler) Reconcile(
 		// and after the DatabaseBackup stopped reading the database.
 		// Release is a no-op when nothing is held.
 		r.stageTerminal(&backup)
-		settled, err := r.childSettled(ctx, &backup)
+		settled, err := ownedchild.Settled[v1.DatabaseBackup](
+			ctx, r.Client, r.APIReader, &backup, databasebackup.BackupUIDLabel,
+		)
 		if err != nil {
 			return ctrl.Result{}, err
 		}
 		if !settled {
+			conditions.AppendNote(&backup, fmt.Sprintf(
+				"The backup keeps the cluster until DatabaseBackup %s has stopped", backup.Name,
+			))
+
+			// A child that stops is polled at the pace of a running step.
 			return ctrl.Result{RequeueAfter: r.opts.RetryInterval}, nil
 		}
 		if err := clusterclaim.KeepClaim(ctx, r.Client, &backup, false); err != nil {

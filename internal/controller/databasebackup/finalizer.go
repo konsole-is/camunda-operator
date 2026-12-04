@@ -35,6 +35,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
 
@@ -148,7 +149,7 @@ func (r *Reconciler) stopJob(ctx context.Context, backup *v1.DatabaseBackup) (bo
 	switch {
 	case err != nil && !apierrors.IsNotFound(err):
 		return false, fmt.Errorf("reading the dump Job: %w", err)
-	case err == nil && components.JobBelongsTo(&job, backup) && !finished(&job):
+	case err == nil && components.JobBelongsTo(&job, backup) && !podstate.JobFinished(&job):
 		if job.DeletionTimestamp.IsZero() {
 			// The UID precondition makes the read and the delete one step.
 			if err := r.Delete(
@@ -163,29 +164,7 @@ func (r *Reconciler) stopJob(ctx context.Context, backup *v1.DatabaseBackup) (bo
 		return false, nil
 	}
 
-	pods, err := r.podsOf(ctx, backup)
-	if err != nil {
-		return false, err
-	}
-	for i := range pods {
-		if phase := pods[i].Status.Phase; phase != corev1.PodSucceeded && phase != corev1.PodFailed {
-			return false, nil
-		}
-	}
-
-	return true, nil
-}
-
-// finished reports whether job reached its Complete or Failed condition.
-func finished(job *batchv1.Job) bool {
-	for _, condition := range job.Status.Conditions {
-		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
-		if done && condition.Status == corev1.ConditionTrue {
-			return true
-		}
-	}
-
-	return false
+	return podstate.Stopped(ctx, r.APIReader, backup.Namespace, client.MatchingLabels(dumpPods(backup)))
 }
 
 // podsOf lists the pods of the dump Job of backup in the live API.

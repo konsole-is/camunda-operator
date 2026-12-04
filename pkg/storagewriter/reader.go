@@ -57,7 +57,7 @@ func Readers(ctx context.Context, reader client.Reader, namespace, key, claim, c
 
 	names := make([]string, 0, len(leases))
 	for _, lease := range leases {
-		names = append(names, lease.Annotations[WriterAnnotation])
+		names = append(names, lease.Annotations[HolderAnnotation])
 	}
 	slices.Sort(names)
 

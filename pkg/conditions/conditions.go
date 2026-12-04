@@ -74,6 +74,18 @@ func Failed(owner Owner, failure *PreCheckFailure) metav1.Condition {
 	return Ready(metav1.ConditionFalse, failure.Reason, failure.Message, owner.GetGeneration())
 }
 
+// AppendNote stages the staged Ready condition of owner again, with note as a
+// sentence after its message. An owner with no Ready condition stays as it
+// is.
+func AppendNote(owner Owner, note string) {
+	ready := meta.FindStatusCondition(*owner.GetStatusConditions(), v1.ConditionReady)
+	if ready == nil {
+		return
+	}
+
+	Stage(owner, Ready(ready.Status, ready.Reason, ready.Message+". "+note, owner.GetGeneration()))
+}
+
 // Ready builds a Ready condition observed at the given generation. It sets no
 // LastTransitionTime, because meta.SetStatusCondition supplies it. The
 // message is bounded by MaxMessageLength.

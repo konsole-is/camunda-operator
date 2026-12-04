@@ -499,7 +499,7 @@ func deleteAtSpecEnd(restore *v1.LogicalRestoreElasticsearch) {
 			ctx,
 			&coordinationv1.Lease{},
 			client.InNamespace(claimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 	})
 }
@@ -892,7 +892,7 @@ func writersNaming(restore *v1.LogicalRestoreElasticsearch) []string {
 
 	var writers []string
 	for i := range leases.Items {
-		writer := leases.Items[i].Annotations[storagewriter.WriterAnnotation]
+		writer := leases.Items[i].Annotations[storagewriter.HolderAnnotation]
 		if writer == "LogicalRestoreElasticsearch "+restore.Namespace+"/"+restore.Name {
 			writers = append(writers, writer)
 		}
@@ -925,7 +925,7 @@ func ageWriterLeases(uid types.UID) {
 			ctx,
 			&leases,
 			client.InNamespace(claimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 		g.Expect(leases.Items).NotTo(BeEmpty())
 		for i := range leases.Items {

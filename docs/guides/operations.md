@@ -325,7 +325,7 @@ status:
         no longer holds the cluster
 ```
 
-Nothing limits this wait, and usually you do not act. If the message names a claim Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed `LogicalRestoreElasticsearch` also keeps the cluster while its `status.recoveryHeld` is `true`. A `LogicalBackupRDBMS` or a `LogicalRestoreRDBMS` that ended keeps the cluster until the Job of its `DatabaseBackup` or `DatabaseRestore` has stopped.
+Nothing limits this wait, and usually you do not act. If the message names a claim Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed `LogicalRestoreElasticsearch` also keeps the cluster while its `status.recoveryHeld` is `true`. A `LogicalBackupRDBMS` or a `LogicalRestoreRDBMS` that ended keeps the cluster until the Job of its `DatabaseBackup` or `DatabaseRestore` has stopped. Its `Ready` message says so.
 
 ### A failed restore holds the broker volumes
 

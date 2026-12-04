@@ -23,13 +23,13 @@ The smallest restore names the database and a completed backup:
 apiVersion: core.camunda.io/v1
 kind: DatabaseRestore
 metadata:
-  name: keycloak-restore
-  namespace: camunda-management
+  name: my-keycloak-db-restore
+  namespace: my-management-ns
 spec:
-  databaseConfigRef: my-plane-keycloak
+  databaseConfigRef: my-keycloak-db
   source:
     backupRef:
-      name: keycloak-20261203
+      name: my-keycloak-db-20261203
 ```
 
 ```mermaid
@@ -53,14 +53,14 @@ graph LR
 apiVersion: core.camunda.io/v1
 kind: DatabaseRestore
 metadata:
-  name: keycloak-restore
-  namespace: camunda-management
+  name: my-keycloak-db-restore
+  namespace: my-management-ns
 spec:
-  databaseConfigRef: my-plane-keycloak
+  databaseConfigRef: my-keycloak-db
   source:
     object:
-      storageRef: plane-backups
-      key: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
+      storageRef: my-backup-bucket
+      key: backups/my-management-ns/_databases/my-keycloak-db/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
 ```
 
 When the restore starts, it records the backup, the key, and the bucket in its status. Before the Job starts, the backup can go, or a new backup of the same name can replace it. The bucket can also move to another location. Then the restore waits 10 minutes, and fails. After the Job starts, the restore follows only the Job, and a change of the backup or the bucket does not reach it.
@@ -69,7 +69,7 @@ When the restore starts, it records the backup, the key, and the bucket in its s
 
 The pod runs under the ServiceAccount of `spec.serviceAccountName`, or the default ServiceAccount of the namespace. A bucket with workload identity needs the account that its identity is bound to. The `psql` and `pg_restore` containers run `spec.postgresImage`, or `postgres:<serverVersion>` by default. `spec.pod` shapes the pod, and its `extraEnv` and `extraEnvFrom` reach every container.
 
-The person who creates a `DatabaseRestore` chooses the account and the image of a pod that holds the credentials of the owner of the database. So the right to create a `DatabaseRestore` equals the right to create pods in its namespace. The helper roles `databaserestore-editor-role` and `databaserestore-admin-role` give this right. Give them only to a person who can create pods there.
+The person who creates a `DatabaseRestore` chooses the account and the image of a pod that holds the credentials of the owner of the database. So the right to create a `DatabaseRestore` equals the right to create pods in its namespace. The helper roles whose names end in `databaserestore-editor-role` and `databaserestore-admin-role` give this right. The release manifest names them `camunda-operator-databaserestore-editor-role` and `camunda-operator-databaserestore-admin-role`, and the chart installs them with `rbac.helpers.enabled`, see [Installation](../installation.md). Give them only to a person who can create pods there.
 
 ## Other writers
 
@@ -120,14 +120,14 @@ When you delete the restore, the operator deletes its Job and waits until the po
 ```yaml
 status:
   phase: Completed
-  jobName: keycloak-restore-pg-restore
+  jobName: my-keycloak-db-restore-pg-restore
   backupUID: 0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e
-  objectKey: camunda/camunda-management/_databases/my-plane-keycloak/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
-  bucketRef: plane-backups
-  bucketLocation: s3://plane-backups/camunda (region eu-west-1)
+  objectKey: backups/my-management-ns/_databases/my-keycloak-db/0c6d9a52-5be1-4f39-9d55-5c3e3c9a1b4e/database.dump
+  bucketRef: my-backup-bucket
+  bucketLocation: s3://my-backup-bucket/backups (region eu-west-1)
   database:
-    server: my-plane-db
-    host: my-plane-db-rw.camunda-management.svc
+    server: my-db-server
+    host: my-db-server-rw.my-management-ns.svc
     port: 5432
     name: keycloak
     serverVersion: "17"

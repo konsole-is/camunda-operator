@@ -48,7 +48,7 @@ The dump pod takes its settings from `spec.backup.dump` of the cluster. If this 
 
 ## One operation at a time
 
-A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in `Pending` with reason `BackupInProgress`, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason `ClusterSuspended` instead. The backup starts on its own when the holder gives the cluster back. A backup that ended keeps the cluster until the Job of its `DatabaseBackup` has stopped.
+A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in `Pending` with reason `BackupInProgress`, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason `ClusterSuspended` instead. The backup starts on its own when the holder gives the cluster back. A backup that ended keeps the cluster until the Job of its `DatabaseBackup` has stopped, and its `Ready` message says so.
 
 ## Time limits
 
@@ -56,7 +56,7 @@ The dump Job fails after `activeDeadlineSeconds`, 24 hours by default. A depende
 
 ## Changes
 
-While a backup runs, do not roll the cluster. Also do not change its backup storage, its `DatabaseConfig`, or its `DatabaseServerConfig`. When the dump completes, the backup compares it with the cluster. If the `DatabaseBackup` dumped another database than Zeebe runs, the backup fails at once. It also fails at once if the dump went to another bucket location than the backup recorded at the start. Before the Zeebe backup starts, the backup waits 10 minutes for the change to be reverted, then fails. After `status.zeebeBackupId` is set, a roll of Zeebe to another configuration fails the backup at once, also when the Zeebe backup completes. A dump and a Zeebe backup taken under different configurations do not form one restore point. A change of the Camunda version counts as a roll, also when it keeps the config hash of Zeebe. Its message names the version in `status.version` and the current version. A backup on a cluster that is still rolling out waits with reason `Progressing` before it starts. If you delete and recreate the cluster under the same name during the run, the backup fails at once.
+While a backup runs, do not roll the cluster. Also do not change its backup storage, its `DatabaseConfig`, or its `DatabaseServerConfig`. While the dump runs, the backup compares it with the cluster. If the `DatabaseBackup` dumps another database than Zeebe runs, the backup fails at once and deletes the `DatabaseBackup`. The backup does the same if the dump goes to another bucket location than the backup recorded at the start. Before the Zeebe backup starts, the backup waits 10 minutes for the change to be reverted, then fails. After `status.zeebeBackupId` is set, a roll of Zeebe to another configuration fails the backup at once, also when the Zeebe backup completes. A dump and a Zeebe backup taken under different configurations do not form one restore point. A change of the Camunda version counts as a roll, also when it keeps the config hash of Zeebe. Its message names the version in `status.version` and the current version. A backup on a cluster that is still rolling out waits with reason `Progressing` before it starts. If you delete and recreate the cluster under the same name during the run, the backup fails at once.
 
 ## Deletion
 

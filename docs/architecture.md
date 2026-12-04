@@ -78,8 +78,10 @@ Other pages of these docs tell you to select on more `camunda.io/` labels. These
 | `camunda.io/cluster`, `camunda.io/cluster-namespace`, and `camunda.io/component: web-modeler-cluster-user` | The Web Modeler user Secrets | [CamundaManagementCluster: Deploy to a cluster](crds/camundamanagementcluster.md#deploy-to-a-cluster) |
 | `camunda.io/storage-claim` | The pods that write to a backend | [CamundaCluster: Waiting for a handover](crds/camundacluster.md#waiting-for-a-handover) |
 | `camunda.io/writer-uid`, `camunda.io/component: storage-writer`, and `app.kubernetes.io/managed-by` | The storage writer Leases | [CamundaCluster: A restore that is gone still holds the backend](crds/camundacluster.md#a-restore-that-is-gone-still-holds-the-backend) |
+| `camunda.io/writer-uid`, `camunda.io/component: storage-reader`, and `app.kubernetes.io/managed-by` | The storage reader Leases | [DatabaseBackup: A backup that is gone still holds the database](crds/databasebackup.md#a-backup-that-is-gone-still-holds-the-database) |
 | `camunda.io/backup-schedule`, `camunda.io/cluster` | The backups that a schedule creates. You can also put the schedule label on a backup that you create. | [BackupSchedule: The backups that a schedule creates](crds/backupschedule.md#the-backups-that-a-schedule-creates) |
 | `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`, with `camunda.io/cluster` and `camunda.io/component: restore` | The restore Jobs of the brokers | [Operations: Delete a restore](guides/operations.md#delete-a-restore) |
+| `camunda.io/logical-backup-rdbms` and `camunda.io/cluster` | The `DatabaseBackup` of a `LogicalBackupRDBMS` | [DatabaseBackup: Owned by a LogicalBackupRDBMS](crds/databasebackup.md#owned-by-a-logicalbackuprdbms) |
 | `camunda.io/logical-restore-rdbms` and `camunda.io/cluster` | The `DatabaseRestore` of a `LogicalRestoreRDBMS`. Its `pg_restore` Job carries `camunda.io/database-restore`. | [LogicalRestoreRDBMS: Secondary storage](crds/logicalrestorerdbms.md#secondary-storage) |
 | `camunda.io/database-backup` with `camunda.io/component: dump` or `cleanup`, or `camunda.io/database-restore` with `camunda.io/component: pg-restore` | The Jobs of a `DatabaseBackup` and a `DatabaseRestore` | [DatabaseBackup](crds/databasebackup.md), [DatabaseRestore](crds/databaserestore.md) |
 
@@ -88,6 +90,8 @@ The operator also sets `camunda.io/` labels for its own use, for example `camund
 ## How a feature acts on a cluster
 
 A feature that must stop a cluster, such as a restore, adds an annotation with the prefix `suspension-hold.camunda.io/` to the `CamundaCluster`. The value says why. The cluster stays suspended while it has at least one of these annotations, and its `Ready` condition reports `SuspensionHeld`. When the feature removes its annotation, the cluster starts again, unless `spec.suspend` is true. See [Suspension holds](crds/camundacluster.md#suspension-holds).
+
+A cluster holds one backup or one restore at a time, see [One backup or restore at a time](guides/operations.md#one-backup-or-restore-at-a-time). A backup or a restore that ended can still have a Job that runs, such as the `pg_dump` Job of its `DatabaseBackup`. The operator then puts the annotation `camunda.io/keep-claim` on that backup or restore, and it removes the annotation when the Job has stopped. While the annotation is there, no other backup or restore of the cluster starts. The `Ready` message of the holder says what it waits for. Do not set or remove this annotation by hand. If the annotation stays after the Job is gone, delete that backup or restore. Its deletion gives the cluster back.
 
 ## Contracts carry connection details
 

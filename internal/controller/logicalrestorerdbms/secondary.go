@@ -35,6 +35,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
@@ -48,19 +49,17 @@ func (r *Reconciler) restoreDatabase(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
-	var child v1.DatabaseRestore
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
-	found := err == nil
-	if err != nil && !apierrors.IsNotFound(err) {
-		return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	child, controlled, err := ownedchild.Read[v1.DatabaseRestore](ctx, r.APIReader, lrr)
+	if err != nil {
+		return restore.Outcome{}, err
 	}
-	if found && !metav1.IsControlledBy(&child, lrr) {
-		r.failForeign(lrr, &child)
+	if child != nil && !controlled {
+		r.failForeign(lrr, child)
 
 		return restore.Outcome{}, nil
 	}
 	var own types.UID
-	if found {
+	if child != nil {
 		own = child.UID
 	}
 
@@ -78,8 +77,8 @@ func (r *Reconciler) restoreDatabase(
 	}
 
 	switch {
-	case found:
-		return r.adopt(ctx, lrr, resolved, &child)
+	case child != nil:
+		return r.adopt(ctx, lrr, resolved, child)
 	case lrr.Status.DatabaseRestore != "":
 		// The recorded child is gone before it reported, so someone deleted
 		// it. The database can hold a part of the dump.
@@ -215,8 +214,8 @@ func (r *Reconciler) adopt(
 // not control, and leaves that DatabaseRestore alone.
 func (r *Reconciler) failForeign(lrr *v1.LogicalRestoreRDBMS, child *v1.DatabaseRestore) {
 	r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-		"DatabaseRestore %s/%s exists, and this restore does not control it. This restore cannot "+
-			"track it and will not create a second DatabaseRestore under the same name",
+		"DatabaseRestore %s/%s exists, and this restore does not control it. This restore does not "+
+			"track it and does not create a second DatabaseRestore of the same name",
 		child.Namespace, child.Name,
 	))
 }
@@ -331,7 +330,7 @@ func (r *Reconciler) endChild(
 	child *v1.DatabaseRestore,
 	message string,
 ) (restore.Outcome, error) {
-	if err := r.deleteExact(ctx, child); err != nil {
+	if err := ownedchild.DeleteExact(ctx, r.Client, child); err != nil {
 		return restore.Outcome{}, err
 	}
 	r.fail(lrr, v1.ReasonFailed, message)
