@@ -26,11 +26,11 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// A cluster before 8.10 reads the ping under camunda.console.ping.
-func TestPingEnvOfACamunda89Cluster(t *testing.T) {
+// A cluster reads the ping under camunda.console.ping.
+func TestPingEnv(t *testing.T) {
 	t.Parallel()
 
-	env := PingEnv("http://my-management-console.camunda.svc:80", "production", "8.9.9")
+	env := PingEnv("http://my-management-console.camunda.svc:80", "production")
 
 	assert.Equal(
 		t, []corev1.EnvVar{
@@ -42,49 +42,20 @@ func TestPingEnvOfACamunda89Cluster(t *testing.T) {
 	)
 }
 
-// Camunda 8.10 renamed Console to Hub, and a cluster of that version reads the
-// ping under camunda.hub.ping.
-func TestPingEnvOfACamunda810Cluster(t *testing.T) {
-	t.Parallel()
-
-	for _, version := range []string{"8.10.0", "8.10.3", "9.0.0"} {
-		t.Run(version, func(t *testing.T) {
-			t.Parallel()
-
-			env := PingEnv("http://console.camunda.svc:80", "production", version)
-
-			assert.Equal(
-				t, []corev1.EnvVar{
-					{Name: "CAMUNDA_HUB_PING_ENABLED", Value: "true"},
-					{Name: "CAMUNDA_HUB_PING_ENDPOINT", Value: "http://console.camunda.svc:80"},
-					{Name: "CAMUNDA_HUB_PING_CLUSTERNAME", Value: "production"},
-					{Name: "CAMUNDA_HUB_PING_PINGPERIOD", Value: "1m"},
-				}, env,
-			)
-		})
-	}
-}
-
-// A cluster that publishes no version yet reads the names that every supported
-// cluster understands.
-func TestPingEnvOfAClusterWithoutAVersion(t *testing.T) {
-	t.Parallel()
-
-	env := PingEnv("http://console.camunda.svc:80", "production", "")
-
-	assert.Equal(t, "CAMUNDA_CONSOLE_PING_ENABLED", env[0].Name)
-}
-
 // The endpoint tells the entries of one management plane from those of
-// another, under either key set.
+// another. The Hub endpoint that an older release wrote counts too, so that
+// the withdrawal removes it.
 func TestPingsConsoleReadsTheEndpoint(t *testing.T) {
 	t.Parallel()
 
 	ours := "http://my-management-console.camunda.svc:80"
 
-	assert.True(t, PingsConsole(PingEnv(ours, "production", "8.9.9"), ours))
-	assert.True(t, PingsConsole(PingEnv(ours, "production", "8.10.0"), ours))
-	assert.False(t, PingsConsole(PingEnv("http://other-console.other.svc:80", "production", "8.9.9"), ours))
+	assert.True(t, PingsConsole(PingEnv(ours, "production"), ours))
+	assert.True(t, PingsConsole([]corev1.EnvVar{{Name: "CAMUNDA_HUB_PING_ENDPOINT", Value: ours}}, ours))
+	assert.False(t, PingsConsole(PingEnv("http://other-console.other.svc:80", "production"), ours))
+	assert.False(t, PingsConsole(
+		[]corev1.EnvVar{{Name: "CAMUNDA_HUB_PING_ENDPOINT", Value: "http://other-console.other.svc:80"}}, ours,
+	))
 	assert.False(t, PingsConsole(nil, ours))
 	assert.False(t, PingsConsole([]corev1.EnvVar{{Name: "ZEEBE_BROKER_CLUSTER_SIZE", Value: "3"}}, ours))
 }
@@ -112,17 +83,12 @@ func TestPingCollisionsReadsTheEntriesUnderAPingName(t *testing.T) {
 
 	// The last entry comes first, so a caller that removes them in this order
 	// keeps the index of the entries it has not reached yet. The Hub entry is
-	// not a setting an 8.9 cluster reads, so it stays.
+	// not a name that PingEnv writes, so it stays.
 	assert.Equal(
 		t, []PingCollision{
 			{Index: 3, Name: "CAMUNDA_CONSOLE_PING_PINGPERIOD"},
 			{Index: 2, Name: "CAMUNDA_CONSOLE_PING_ENDPOINT"},
-		}, PingCollisions(cluster, "8.9.9"),
-	)
-
-	// An 8.10 cluster reads the Hub key set, and the Console entries stay.
-	assert.Equal(
-		t, []PingCollision{{Index: 4, Name: "CAMUNDA_HUB_PING_CLUSTERNAME"}}, PingCollisions(cluster, "8.10.0"),
+		}, PingCollisions(cluster),
 	)
 }
 
@@ -130,11 +96,11 @@ func TestPingCollisionsOfAClusterWithoutOne(t *testing.T) {
 	t.Parallel()
 
 	cluster := &v1.CamundaCluster{Spec: v1.CamundaClusterSpec{ExtraEnv: PingEnv(
-		"http://console.camunda.svc:80", "production", "8.9.9",
+		"http://console.camunda.svc:80", "production",
 	)}}
 
-	assert.Empty(t, PingCollisions(cluster, "8.9.9"))
-	assert.Empty(t, PingCollisions(&v1.CamundaCluster{}, "8.9.9"))
+	assert.Empty(t, PingCollisions(cluster))
+	assert.Empty(t, PingCollisions(&v1.CamundaCluster{}))
 }
 
 // The entry is gone once the management plane replaces it, so the field
@@ -183,7 +149,7 @@ func TestPingCollisionsNameTheFieldManagerOfValueFrom(t *testing.T) {
 		}}},
 	}
 
-	collisions := PingCollisions(cluster, "8.9.9")
+	collisions := PingCollisions(cluster)
 
 	// The entry of a subresource says nothing about spec.extraEnv, and the
 	// manager that owns another name is not the one that wrote this entry.
@@ -210,14 +176,14 @@ func TestPingCollisionsWithoutAFieldManager(t *testing.T) {
 			{Manager: "empty"},
 		}},
 		Spec: v1.CamundaClusterSpec{ExtraEnv: []corev1.EnvVar{{
-			Name:      "CAMUNDA_HUB_PING_PINGPERIOD",
+			Name:      "CAMUNDA_CONSOLE_PING_PINGPERIOD",
 			ValueFrom: &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{FieldPath: "metadata.name"}},
 		}}},
 	}
 
 	assert.Equal(
 		t,
-		[]PingCollision{{Index: 0, Name: "CAMUNDA_HUB_PING_PINGPERIOD"}},
-		PingCollisions(cluster, "8.10.0"),
+		[]PingCollision{{Index: 0, Name: "CAMUNDA_CONSOLE_PING_PINGPERIOD"}},
+		PingCollisions(cluster),
 	)
 }

@@ -149,7 +149,7 @@ var _ = Describe("Console and the ping of the clusters it lists", func() {
 		}
 		latest := readOrchestrationCluster(Default, cluster)
 
-		Expect(r.removePingCollisions(ctx, s.mc, latest, clusterVersion(latest))).To(Succeed())
+		Expect(r.removePingCollisions(ctx, s.mc, latest)).To(Succeed())
 
 		Expect(readOrchestrationCluster(Default, cluster).Spec.ExtraEnv).To(ConsistOf(userEnv))
 		Expect(recorder.Events).To(Receive(And(
@@ -159,27 +159,53 @@ var _ = Describe("Console and the ping of the clusters it lists", func() {
 
 		// A cluster that carries no colliding entry is left alone, so the
 		// next reconcile removes nothing and reports nothing.
-		Expect(r.removePingCollisions(ctx, s.mc, readOrchestrationCluster(Default, cluster), "8.9.9")).To(Succeed())
+		Expect(r.removePingCollisions(ctx, s.mc, readOrchestrationCluster(Default, cluster))).To(Succeed())
 		Expect(recorder.Events).NotTo(Receive())
 	})
 
-	// Camunda 8.10 renamed Console to Hub and the ping settings with it, so a
-	// cluster of that version reads a key set of its own.
-	It("gives a cluster on 8.10 the hub settings", func() {
+	// Console runs on Camunda 8.9 only, and a plane serves no cluster of a
+	// newer minor than its Management Identity. A cluster that moves to 8.10
+	// therefore leaves the Console plane, and its ping goes with it.
+	It("withdraws the ping from a cluster that moves to 8.10", func() {
 		s := newScenario(withSelector(map[string]string{}), withConsole)
 		cluster := createOrchestrationCluster(s, nil, true)
 
 		expectPingApplied(cluster, s.mc)
 		publishVersion(cluster, "8.10.0")
 
+		expectPingWithdrawn(cluster, s.mc)
 		Eventually(func(g Gomega) {
-			g.Expect(pingOf(g, cluster)).To(Equal(map[string]string{
-				"CAMUNDA_HUB_PING_ENABLED":     "true",
-				"CAMUNDA_HUB_PING_ENDPOINT":    components.ConsoleServiceURL(s.mc),
-				"CAMUNDA_HUB_PING_CLUSTERNAME": cluster.Name,
-				"CAMUNDA_HUB_PING_PINGPERIOD":  "1m",
-			}))
+			g.Expect(rowOf(g, s.mc, cluster).Reason).To(Equal(v1.ReasonUnsupportedVersion))
 		}, timeout, interval).Should(Succeed())
+	})
+
+	// An older release of the operator wrote the ping of an 8.10 cluster under
+	// camunda.hub.ping. A Hub plane pings no cluster, so it withdraws those
+	// entries too, from a cluster of any minor.
+	It("withdraws the Hub ping entries of an older release from a cluster of a Hub plane", func() {
+		s := newScenario(withSelector(map[string]string{}), withHub)
+		cluster := createOrchestrationCluster(s, nil, true)
+		expectAttached(s.mc, cluster)
+
+		applyEnvAs(components.PingFieldManager, cluster, corev1.EnvVar{
+			Name:  "CAMUNDA_HUB_PING_ENDPOINT",
+			Value: components.ConsoleServiceURL(s.mc),
+		})
+
+		expectPingWithdrawn(cluster, s.mc)
+	})
+
+	// Neither plane of 8.10 writes a ping: Hub has none, and a Console plane
+	// does not attach the cluster.
+	It("writes no ping on a cluster of 8.10", func() {
+		s := newScenario(withSelector(map[string]string{}), withHub)
+		cluster := createOrchestrationCluster(s, nil, true)
+		publishVersion(cluster, "8.10.13")
+
+		expectAttached(s.mc, cluster)
+		Consistently(func(g Gomega) {
+			g.Expect(pingOf(g, cluster)).To(BeEmpty())
+		}, "3s", interval).Should(Succeed())
 	})
 
 	// Only a returned error retries a ping that failed for a reason other

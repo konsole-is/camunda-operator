@@ -599,7 +599,7 @@ metadata:
     camunda.io/management-cluster: my-management-ns/my-management
 ```
 
-While the management plane sets `spec.console`, it also adds four entries to `spec.extraEnv`, which make the cluster report to Console: `CAMUNDA_CONSOLE_PING_ENABLED`, `CAMUNDA_CONSOLE_PING_ENDPOINT`, `CAMUNDA_CONSOLE_PING_CLUSTERNAME`, and `CAMUNDA_CONSOLE_PING_PINGPERIOD`. On Camunda 8.10 and later the four names are `CAMUNDA_HUB_PING_*`. The management plane owns these names and replaces what you set under one of them. To keep an entry of your own, give it another name. The entries change `spec`, so the pods roll once when they arrive and once when they go.
+While the management plane sets `spec.console`, it also adds four entries to `spec.extraEnv`, which make the cluster report to Console: `CAMUNDA_CONSOLE_PING_ENABLED`, `CAMUNDA_CONSOLE_PING_ENDPOINT`, `CAMUNDA_CONSOLE_PING_CLUSTERNAME`, and `CAMUNDA_CONSOLE_PING_PINGPERIOD`. A management plane that runs Hub adds no entries. The management plane owns these names and replaces what you set under one of them. To keep an entry of your own, give it another name. The entries change `spec`, so the pods roll once when they arrive and once when they go.
 
 To remove the annotation and the entries, take the cluster out of `spec.clusterSelector` of the `CamundaManagementCluster`. Change the selector, or remove the label that it matches on. Removing `spec.console` from the management plane removes the four entries only. If you delete the annotation or the entries by hand, the management plane writes them again.
 

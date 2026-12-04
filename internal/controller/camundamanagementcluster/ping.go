@@ -55,7 +55,7 @@ type jsonPatchOp struct {
 // syncPing points every attached cluster at the Console of mc and withdraws
 // the ping settings from every other cluster: one that left the selector, one
 // the management plane cannot serve, and every cluster of a management plane
-// that deploys no Console.
+// that deploys no Console, a Hub plane included.
 //
 // The API server refuses a ping when the cluster changed or went. That is a
 // row in status.clusters of the cluster, not a failed reconcile. What one
@@ -89,8 +89,8 @@ func (r *Reconciler) syncPing(
 				continue
 			}
 
-			env := components.PingEnv(consoleURL, cluster.Name, cluster.Version)
-			err := r.replacePing(ctx, mc, live, cluster.Version, env)
+			env := components.PingEnv(consoleURL, cluster.Name)
+			err := r.replacePing(ctx, mc, live, env)
 			if apierrors.IsConflict(err) || apierrors.IsNotFound(err) {
 				reportPingFailure(mc, key, err)
 				continue
@@ -131,10 +131,9 @@ func (r *Reconciler) replacePing(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
-	version string,
 	env []corev1.EnvVar,
 ) error {
-	if err := r.removePingCollisions(ctx, mc, cluster, version); err != nil {
+	if err := r.removePingCollisions(ctx, mc, cluster); err != nil {
 		return err
 	}
 
@@ -142,10 +141,9 @@ func (r *Reconciler) replacePing(
 }
 
 // removePingCollisions deletes every entry of spec.extraEnv of cluster that
-// holds a ping setting of the key set that version reads, with valueFrom, in
-// one JSON patch, and records each removal as an event on mc. A cluster that
-// carries no such entry is left alone, so the reconcile after a replacement
-// patches nothing.
+// holds a ping setting with valueFrom, in one JSON patch, and records each
+// removal as an event on mc. A cluster that carries no such entry is left
+// alone, so the reconcile after a replacement patches nothing.
 //
 // The patch tests the UID of the cluster and the name at every index it
 // deletes. A cluster that went, and a list that moved between the read and
@@ -155,9 +153,8 @@ func (r *Reconciler) removePingCollisions(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
-	version string,
 ) error {
-	collisions := components.PingCollisions(cluster, version)
+	collisions := components.PingCollisions(cluster)
 	if len(collisions) == 0 {
 		return nil
 	}

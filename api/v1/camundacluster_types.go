@@ -519,11 +519,11 @@ type CamundaClusterSpec struct {
 	// own entry next to yours. One applied manifest cannot hold two entries
 	// with the same name.
 	//
-	// A CamundaManagementCluster that serves this cluster owns the four
-	// CAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and
-	// later). It replaces what you set under these names. If your entry under
-	// one of these names has valueFrom, the management cluster removes it. One
-	// entry cannot hold a value and a reference together.
+	// A CamundaManagementCluster that runs Console and serves this cluster
+	// owns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set
+	// under these names. If your entry under one of these names has
+	// valueFrom, the management cluster removes it. One entry cannot hold a
+	// value and a reference together.
 	//
 	// Two field managers that apply the same name do not conflict, because the
 	// merge is per field inside the entry. One manager can own value and the

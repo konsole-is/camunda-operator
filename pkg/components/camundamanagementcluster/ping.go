@@ -28,8 +28,9 @@ import (
 )
 
 // The settings that make one orchestration cluster report to Console. Camunda
-// 8.9 reads them under camunda.console.ping. Camunda 8.10 renames the block to
-// camunda.hub.ping and reads the old one only while the new one is off.
+// 8.9 reads them under camunda.console.ping. Only Console runs on an 8.9 plane,
+// and a plane serves no cluster of a newer minor, so these are the only
+// settings that the operator writes.
 //
 // Console ping configuration:
 // https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/configuration/broker-config/
@@ -38,28 +39,21 @@ const (
 	consolePingEnvEndpoint    = "CAMUNDA_CONSOLE_PING_ENDPOINT"
 	consolePingEnvClusterName = "CAMUNDA_CONSOLE_PING_CLUSTERNAME"
 	consolePingEnvPingPeriod  = "CAMUNDA_CONSOLE_PING_PINGPERIOD"
-	hubPingEnvEnabled         = "CAMUNDA_HUB_PING_ENABLED"
-	hubPingEnvEndpoint        = "CAMUNDA_HUB_PING_ENDPOINT"
-	hubPingEnvClusterName     = "CAMUNDA_HUB_PING_CLUSTERNAME"
-	hubPingEnvPingPeriod      = "CAMUNDA_HUB_PING_PINGPERIOD"
 )
+
+// legacyHubPingEnvEndpoint is the endpoint of the ping that older releases of
+// the operator wrote on an 8.10 cluster. PingsConsole matches it, so that the
+// withdrawal removes those entries too.
+const legacyHubPingEnvEndpoint = "CAMUNDA_HUB_PING_ENDPOINT"
 
 // The literal values of the ping.
 const (
-	// hubPingVersionFloor is the first Camunda version that reads
-	// camunda.hub.ping.
-	hubPingVersionFloor = "8.10.0"
 	// pingPeriod is how often a cluster reports. After a restart of Console,
 	// a cluster is missing from it until its next ping.
 	pingPeriod = "1m"
 	// pingEnabled turns the ping on.
 	pingEnabled = "true"
 )
-
-// pingEnvNames is the name of each ping setting in one key set.
-type pingEnvNames struct {
-	enabled, endpoint, clusterName, pingPeriod string
-}
 
 // PingCollision is an entry of spec.extraEnv that holds a ping setting with
 // valueFrom.
@@ -76,51 +70,24 @@ type PingCollision struct {
 }
 
 // PingEnv returns the environment entries that make the orchestration cluster
-// clusterName report to the Console at consoleURL. The names follow
-// clusterVersion: Camunda 8.10 renamed Console to Hub and the settings with
-// it. A version that does not parse gets the 8.9 names, which every supported
-// cluster reads.
-//
-// The entries carry no credentials. Camunda 8.10 also expects M2M credentials
-// under the ping, which the management plane does not issue yet, so a cluster
-// of that version logs a validation error and reports to nobody.
-func PingEnv(consoleURL, clusterName, clusterVersion string) []corev1.EnvVar {
-	names := pingEnvNamesFor(clusterVersion)
-
+// clusterName report to the Console at consoleURL.
+func PingEnv(consoleURL, clusterName string) []corev1.EnvVar {
 	return []corev1.EnvVar{
-		{Name: names.enabled, Value: pingEnabled},
-		{Name: names.endpoint, Value: consoleURL},
-		{Name: names.clusterName, Value: clusterName},
-		{Name: names.pingPeriod, Value: pingPeriod},
-	}
-}
-
-// pingEnvNamesFor returns the key set that a cluster of this version reads.
-func pingEnvNamesFor(clusterVersion string) pingEnvNames {
-	if atLeast(clusterVersion, hubPingVersionFloor) {
-		return pingEnvNames{
-			enabled:     hubPingEnvEnabled,
-			endpoint:    hubPingEnvEndpoint,
-			clusterName: hubPingEnvClusterName,
-			pingPeriod:  hubPingEnvPingPeriod,
-		}
-	}
-
-	return pingEnvNames{
-		enabled:     consolePingEnvEnabled,
-		endpoint:    consolePingEnvEndpoint,
-		clusterName: consolePingEnvClusterName,
-		pingPeriod:  consolePingEnvPingPeriod,
+		{Name: consolePingEnvEnabled, Value: pingEnabled},
+		{Name: consolePingEnvEndpoint, Value: consoleURL},
+		{Name: consolePingEnvClusterName, Value: clusterName},
+		{Name: consolePingEnvPingPeriod, Value: pingPeriod},
 	}
 }
 
 // PingsConsole reports whether env points an orchestration cluster at the
-// Console at consoleURL, under either key set. The controller withdraws the
-// ping from a cluster it no longer serves, and the endpoint is what tells the
-// entries of one management plane from those of another.
+// Console at consoleURL, under the Console settings or under the Hub settings
+// of an older release. The controller withdraws the ping from a cluster it no
+// longer serves, and the endpoint is what tells the entries of one management
+// plane from those of another.
 func PingsConsole(env []corev1.EnvVar, consoleURL string) bool {
 	for _, e := range env {
-		if e.Name != consolePingEnvEndpoint && e.Name != hubPingEnvEndpoint {
+		if e.Name != consolePingEnvEndpoint && e.Name != legacyHubPingEnvEndpoint {
 			continue
 		}
 		if e.Value == consoleURL {
@@ -132,20 +99,17 @@ func PingsConsole(env []corev1.EnvVar, consoleURL string) bool {
 }
 
 // PingCollisions returns the entries of spec.extraEnv that set valueFrom
-// under a ping name of the key set that clusterVersion reads, from the last
-// of the list to the first, each with every field manager that owns its
-// valueFrom. Give
-// it the version that PingEnv gets, so both read one key set.
-func PingCollisions(cluster *v1.CamundaCluster, clusterVersion string) []PingCollision {
+// under a name that PingEnv writes, from the last of the list to the first,
+// each with every field manager that owns its valueFrom.
+func PingCollisions(cluster *v1.CamundaCluster) []PingCollision {
 	// Server-side apply merges per field inside one entry, so the value the
 	// management plane applies would join the valueFrom of another manager,
 	// and the API server refuses that pair. Such an entry has to go before
 	// the apply. The order from the end keeps the index of every entry that
 	// a caller removing them has not reached yet.
-	names := pingEnvNamesFor(clusterVersion)
 	var collisions []PingCollision
 	for i, entry := range slices.Backward(cluster.Spec.ExtraEnv) {
-		if entry.ValueFrom == nil || !names.holds(entry.Name) {
+		if entry.ValueFrom == nil || !isPingSetting(entry.Name) {
 			continue
 		}
 		collisions = append(collisions, PingCollision{
@@ -156,6 +120,16 @@ func PingCollisions(cluster *v1.CamundaCluster, clusterVersion string) []PingCol
 	}
 
 	return collisions
+}
+
+// isPingSetting reports whether name is one of the four settings of the ping.
+func isPingSetting(name string) bool {
+	switch name {
+	case consolePingEnvEnabled, consolePingEnvEndpoint, consolePingEnvClusterName, consolePingEnvPingPeriod:
+		return true
+	}
+
+	return false
 }
 
 // valueFromManagers returns the field managers that own valueFrom of the
@@ -186,9 +160,4 @@ func valueFromManagers(fields []metav1.ManagedFieldsEntry, name string) []string
 	slices.Sort(managers)
 
 	return slices.Compact(managers)
-}
-
-// holds reports whether name is one of the four settings of this key set.
-func (n pingEnvNames) holds(name string) bool {
-	return name == n.enabled || name == n.endpoint || name == n.clusterName || name == n.pingPeriod
 }
