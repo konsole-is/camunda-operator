@@ -152,9 +152,8 @@ type RestoreRequest struct {
 // "repository", "snapshotCreate", "snapshotStatus", "snapshotDelete",
 // "repositoryGet", "snapshotRestore", "indexResolve", "indexDelete",
 // "recovery", "shards", "explain", "reload", "stats", and "version".
-// "shards" is the shard health read, and "version" is the read of the server
-// version. A failing operation answers 500; a dropped one closes the
-// connection.
+// "shards" is the shard health read. A failing operation answers 500; a
+// dropped one closes the connection.
 //
 // SetIndices seeds the indices that the fake holds. A resolution, a delete,
 // a recovery, and a shard health read match their target against that set

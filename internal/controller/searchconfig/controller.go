@@ -64,7 +64,7 @@ const (
 
 // SearchConfigReconciler validates SearchConfig contracts. It checks the
 // Secrets of the contract, reaches the server with them, and publishes the
-// version that the server reports. It never provisions anything.
+// version that the server reports.
 type SearchConfigReconciler struct {
 	client.Client
 	// APIReader reads directly from the API server and bypasses the cache.
@@ -87,7 +87,7 @@ type SearchConfigReconciler struct {
 
 // Reconcile validates the contract against the live server and maintains its
 // Ready condition and the probed status fields. It never creates or mutates
-// other resources. The requeue sets the probe cadence.
+// other resources.
 func (r *SearchConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	// Live, not cached. A cached copy can carry a resourceVersion that the
 	// server has moved past, and the status write of that copy conflicts.
