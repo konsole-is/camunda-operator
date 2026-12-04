@@ -355,7 +355,8 @@ func (r *CamundaClusterReconciler) enqueueAll() handler.EventHandler {
 
 // enqueueForSecret maps a Secret event to every cluster that can reference
 // it: every cluster of the Secret namespace (a same-namespace SearchConfig,
-// DatabaseConfig, or auth Secret lives there), every cluster whose own auth
+// DatabaseConfig, auth Secret, or Secret of the file secret store lives
+// there), every cluster whose own auth
 // reference names it, every cluster whose platform config or preset
 // references it, every cluster whose SearchConfig references it, and every
 // cluster in the namespace of a DatabaseConfig that references it. The reads

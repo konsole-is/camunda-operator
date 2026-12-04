@@ -105,6 +105,17 @@ var notInDefaultsYAML = map[Key]string{
 	KeyDefaultRolesAdminUserItem:  "security classes are not generated into defaults.yaml",
 	KeyLicenseKey:                 "license class is not generated into defaults.yaml",
 
+	KeySecretsFilePath:             "camunda.secrets.stores.file is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsAWSRegion:            "camunda.secrets.stores.aws is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsAWSPathPrefix:        "camunda.secrets.stores.aws is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsAWSBatchEnabled:      "camunda.secrets.stores.aws is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsAWSBatchSize:         "camunda.secrets.stores.aws is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsAWSContainerSecretID: "camunda.secrets.stores.aws is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsGCPProjectID:         "camunda.secrets.stores.gcp is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsGCPPathPrefix:        "camunda.secrets.stores.gcp is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsGCPEndpoint:          "camunda.secrets.stores.gcp is a map; defaults.yaml lists the map, not its entries",
+	KeySecretsGCPContainerSecretID: "camunda.secrets.stores.gcp is a map; defaults.yaml lists the map, not its entries",
+
 	KeyInitializationMappingRules:          "security classes are not generated into defaults.yaml",
 	KeyInitializationMappingRuleID:         "security classes are not generated into defaults.yaml",
 	KeyInitializationMappingRuleClaimName:  "security classes are not generated into defaults.yaml",
@@ -149,6 +160,7 @@ const (
 	applicationPropsFile = "dist/src/main/resources/application.properties"
 	modesProcessorFile   = "dist/src/main/java/io/camunda/application/ModesAndProfilesProcessor.java"
 	myBatisConfigFile    = "dist/src/main/java/io/camunda/application/commons/rdbms/MyBatisConfiguration.java"
+	secretsFile          = "configuration/src/main/java/io/camunda/configuration/Secrets.java"
 	esSecurityFile       = "configuration/src/main/java/io/camunda/configuration/SecondaryStorageSecurity.java"
 	exporterFile         = "configuration/src/main/java/io/camunda/configuration/Exporter.java"
 	secondaryBackupFile  = "configuration/src/main/java/io/camunda/configuration/" +
@@ -256,6 +268,19 @@ var sourceEvidence = map[Key]sourceRef{
 	KeyDefaultRolesAdminUserItem: {file: platformEntitiesFile, pattern: `case "users"`},
 
 	KeyLicenseKey: {file: managementServicesFile, pattern: `@ConfigurationProperties\("camunda\.license"\)`},
+
+	// The store ID default is a map key, so the evidence is the field of the
+	// class that every entry of the map binds to.
+	KeySecretsFilePath:             fieldRef(secretsFile, "path"),
+	KeySecretsAWSRegion:            fieldRef(secretsFile, "region"),
+	KeySecretsAWSPathPrefix:        fieldRef(secretsFile, "pathPrefix"),
+	KeySecretsAWSBatchEnabled:      fieldRef(secretsFile, "batchEnabled"),
+	KeySecretsAWSBatchSize:         fieldRef(secretsFile, "batchSize"),
+	KeySecretsAWSContainerSecretID: fieldRef(secretsFile, "containerSecretId"),
+	KeySecretsGCPProjectID:         fieldRef(secretsFile, "projectId"),
+	KeySecretsGCPPathPrefix:        fieldRef(secretsFile, "pathPrefix"),
+	KeySecretsGCPEndpoint:          fieldRef(secretsFile, "endpoint"),
+	KeySecretsGCPContainerSecretID: fieldRef(secretsFile, "containerSecretId"),
 
 	KeyInitializationMappingRules:          fieldRef(initConfigFile, "mappingRules"),
 	KeyInitializationMappingRuleID:         fieldRef(mappingRuleFile, "mappingRuleId"),

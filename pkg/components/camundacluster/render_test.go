@@ -890,9 +890,10 @@ func TestRenderConnectorsOIDCAndEmbeddedGateway(t *testing.T) {
 	assertNoEnv(t, r.env, "CAMUNDA_LICENSE_KEY")
 }
 
-// Every CAMUNDA_, ZEEBE_, and SPRING_ variable of every process of every
-// golden fixture is a key that is declared for the minor of the fixture. This
-// is the gate against configuration drift.
+// Every CAMUNDA_, ZEEBE_, and SPRING_ variable of every container of every
+// process of every golden fixture is a key that is declared for the minor of
+// the fixture. It reads the built pod template, so the variables of a
+// mutation count too. This is the gate against configuration drift.
 func TestRenderOnlyDeclaredKeys(t *testing.T) {
 	t.Parallel()
 
@@ -900,8 +901,12 @@ func TestRenderOnlyDeclaredKeys(t *testing.T) {
 		minor, err := camundaversion.MinorOf(in.Effective.Version)
 		require.NoError(t, err, name)
 
-		for _, p := range Resolve(in.Effective) {
-			for _, e := range render(in, p).env {
+		for component, template := range processTemplates(t, in) {
+			var env []corev1.EnvVar
+			for _, c := range append(template.Spec.InitContainers, template.Spec.Containers...) {
+				env = append(env, c.Env...)
+			}
+			for _, e := range env {
 				if !strings.HasPrefix(e.Name, "CAMUNDA_") &&
 					!strings.HasPrefix(e.Name, "ZEEBE_") &&
 					!strings.HasPrefix(e.Name, "SPRING_") {
@@ -909,7 +914,7 @@ func TestRenderOnlyDeclaredKeys(t *testing.T) {
 				}
 				assert.True(
 					t, camundaconfig.IsDeclaredFor(minor, e.Name),
-					"%s/%s: %s is not declared for %s", name, p.Component, e.Name, minor,
+					"%s/%s: %s is not declared for %s", name, component, e.Name, minor,
 				)
 			}
 		}

@@ -74,19 +74,20 @@ type resolver struct {
 
 // preCheck resolves every reference of cluster into the render input, in
 // the documented order: the preset, the release and the merged spec, the
-// platform config and its Secrets, the storage and its chain, the object
-// storage references, the claim on the backend of the storage. Every Secret is
-// checked for its keys through the uncached reader. A Secret outside the
-// cluster namespace is copied into the returned mirrors, and the input
-// references the copy, so the renderer only ever names Secrets of the
-// cluster namespace. HashInputs carry a digest of the keys read from every
-// Secret and the generation of every CR read, sorted, so a change to any of
-// them rolls the pods. The inputs of the buckets go to BucketHashInputs
-// instead. A failed check returns a
-// *conditions.PreCheckFailure: InvalidReference for a dangling reference or
+// platform config and its Secrets, the storage and its chain, the Secrets of
+// the file secret store, the object storage references, the claim on the
+// backend of the storage. Every Secret is checked for its keys through the
+// uncached reader. A Secret outside the cluster namespace is copied into the
+// returned mirrors, and the input references the copy, so the renderer only
+// ever names Secrets of the cluster namespace. HashInputs carry a digest of
+// the keys read from every Secret except those of the file secret store, and
+// the generation of every CR read, sorted, so a change to any of them rolls
+// the pods. The inputs of the buckets go to BucketHashInputs instead. A
+// failed check returns a *conditions.PreCheckFailure: InvalidReference for a dangling reference or
 // an invalid effective spec, UnsupportedVersion for a version that the
-// operator does not support, MissingSecret for a missing Secret or key. Any
-// other error is a transient API failure.
+// operator does not support or for spec.secrets below Camunda 8.10,
+// MissingSecret for a missing Secret or key. Any other error is a transient
+// API failure.
 func (r *CamundaClusterReconciler) preCheck(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
@@ -107,6 +108,7 @@ func (r *CamundaClusterReconciler) preCheck(
 		res.resolvePlatform,
 		res.resolveAuth,
 		res.resolveStorage,
+		res.resolveSecrets,
 		res.warnReferencedJavaToolOptions,
 		res.resolveObjectStorage,
 		// The claim comes last: a cluster takes a backend only on a pass
@@ -129,8 +131,9 @@ func (r *CamundaClusterReconciler) preCheck(
 // resolveEffective reads the preset that spec.presetRef names and the
 // release that spec.releaseRef names, merges them under the cluster spec,
 // validates the result, and sets in.Effective and in.Images. A version that
-// the operator does not support maps to UnsupportedVersion. An invalid
-// merged spec maps to InvalidReference with the fields named.
+// the operator does not support, and spec.secrets below Camunda 8.10, map to
+// UnsupportedVersion. An invalid merged spec maps to InvalidReference with
+// the fields named.
 func (res *resolver) resolveEffective(ctx context.Context, in *components.Input) error {
 	var preset *v1.CamundaClusterPresetSpec
 	if res.cluster.Spec.PresetRef != "" {
@@ -279,6 +282,29 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	}
 
 	return res.checkDumpCredentials(ctx, storage.Read.DatabaseConfig.Spec.BackupCredentialsSecretRef)
+}
+
+// resolveSecrets checks that every Secret of the file secret store exists in
+// the cluster namespace. It needs in.Effective. A missing Secret maps to
+// MissingSecret. It records no hash input: the store reads its files on each
+// call, so a changed value must not roll the pods.
+func (res *resolver) resolveSecrets(ctx context.Context, in *components.Input) error {
+	if in.Effective.Secrets == nil || in.Effective.Secrets.Store.File == nil {
+		return nil
+	}
+
+	for _, ref := range in.Effective.Secrets.Store.File.SecretRefs {
+		key := client.ObjectKey{Namespace: res.cluster.Namespace, Name: ref.Name}
+		msg, err := secretref.CheckKeys(ctx, res.reader, key)
+		if err != nil {
+			return fmt.Errorf("reading Secret %q: %w", key, err)
+		}
+		if msg != "" {
+			return &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: msg}
+		}
+	}
+
+	return nil
 }
 
 // probedContract is the contract of a storage server whose status records the

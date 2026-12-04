@@ -1164,6 +1164,62 @@ var _ = Describe("CamundaCluster controller", func() {
 		}, "2s", interval).Should(Succeed(), "a refused cluster applies nothing")
 	})
 
+	It("refuses spec.secrets on Camunda 8.9", func() {
+		ns := newNamespace()
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
+		cluster.Spec.Version = "8.9.31"
+		cluster.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{
+			AWS: &v1.AWSSecretStoreSpec{Region: "eu-west-1"},
+		}}
+		createCluster(cluster)
+
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonUnsupportedVersion),
+			Equal("spec.secrets needs Camunda 8.10 or later, but the version is 8.9.31"),
+		)
+		Consistently(func(g Gomega) {
+			zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
+			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, zeebeKey, &appsv1.StatefulSet{}))).To(BeTrue())
+		}, "2s", interval).Should(Succeed(), "a refused cluster applies nothing")
+	})
+
+	It("waits for a Secret of the file secret store and keeps the pods when a value changes", func() {
+		ns := newNamespace()
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
+		cluster.Spec.Version = "8.10.13"
+		cluster.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{
+			SecretRefs: []v1.LocalSecretRef{{Name: "process-secrets"}},
+		}}}
+		createCluster(cluster)
+
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonMissingSecret),
+			ContainSubstring("process-secrets"),
+		)
+
+		By("creating the Secret")
+		secret := createSecret(ns, "process-secrets", map[string]string{"token": "s3cr3t"})
+		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
+		template := fetchStatefulSet(zeebeKey).Spec.Template
+		Expect(template.Spec.Volumes).To(ContainElement(HaveField("Name", "camunda-secrets")))
+		hash := template.Annotations[components.ConfigHashAnnotation]
+		Expect(hash).NotTo(BeEmpty())
+		expectReady(cluster, metav1.ConditionFalse, Not(Equal(v1.ReasonMissingSecret)), Not(BeEmpty()))
+
+		By("changing a value of the Secret")
+		Eventually(func(g Gomega) {
+			var latest corev1.Secret
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(secret), &latest)).To(Succeed())
+			latest.StringData = map[string]string{"token": "rotated"}
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		Consistently(func() string {
+			return fetchStatefulSet(zeebeKey).Spec.Template.Annotations[components.ConfigHashAnnotation]
+		}, "3s", interval).Should(Equal(hash), "the store reads the new value without a restart")
+	})
+
 	It("refuses a version that skips a minor of retained volumes, and records it once", func() {
 		ns := newNamespace()
 		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
