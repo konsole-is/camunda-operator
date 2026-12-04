@@ -28,7 +28,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/podstate"
 )
 
 // finalize removes the DatabaseBackup of a deleted backup and waits until it
@@ -84,28 +86,80 @@ func (r *LogicalBackupRDBMSReconciler) deleteChild(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
 ) (gone, waiting bool, err error) {
-	var child v1.DatabaseBackup
-	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
+	child, err := r.liveChild(ctx, backup)
 	switch {
-	case apierrors.IsNotFound(err):
-		return true, false, nil
 	case err != nil:
-		return false, false, fmt.Errorf("reading the DatabaseBackup: %w", err)
-	case !metav1.IsControlledBy(&child, backup):
+		return false, false, err
+	case child == nil:
 		return true, false, nil
 	case !child.DeletionTimestamp.IsZero():
 		return false, true, nil
 	}
 
-	// The UID precondition makes the read and the delete one step. A
-	// same-named stranger that lands in between answers Conflict and stays.
-	if err := r.Delete(
-		ctx, &child, client.Preconditions{UID: &child.UID},
-	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-		return false, false, fmt.Errorf("deleting the DatabaseBackup: %w", err)
+	return false, false, r.deleteExact(ctx, child)
+}
+
+// childSettled reports whether the DatabaseBackup of an ended backup can read
+// the database no more. A child that did not end is deleted, and it counts
+// until it is gone, because it can still start a pod. A child that ended
+// counts while an unfinished Job of it exists or a pod of it runs. The backup
+// keeps its claim until then.
+func (r *LogicalBackupRDBMSReconciler) childSettled(ctx context.Context, backup *v1.LogicalBackupRDBMS) (bool, error) {
+	child, err := r.liveChild(ctx, backup)
+	switch {
+	case err != nil:
+		return false, err
+	case child == nil:
+		return true, nil
+	case !child.Terminal():
+		if child.DeletionTimestamp.IsZero() {
+			return false, r.deleteExact(ctx, child)
+		}
+
+		return false, nil
 	}
 
-	return false, false, nil
+	// A child reports Failed before it stops its Job.
+	stopped, err := podstate.Stopped(
+		ctx, r.APIReader, child.Namespace, client.MatchingLabels{databasebackup.BackupUIDLabel: string(child.UID)},
+	)
+	if err != nil {
+		return false, fmt.Errorf("checking the pods of DatabaseBackup %s: %w", client.ObjectKeyFromObject(child), err)
+	}
+
+	return stopped, nil
+}
+
+// liveChild reads the DatabaseBackup that backup controls from the live API,
+// or returns nil when it has none.
+func (r *LogicalBackupRDBMSReconciler) liveChild(
+	ctx context.Context,
+	backup *v1.LogicalBackupRDBMS,
+) (*v1.DatabaseBackup, error) {
+	var child v1.DatabaseBackup
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
+	switch {
+	case apierrors.IsNotFound(err):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("reading the DatabaseBackup: %w", err)
+	case !metav1.IsControlledBy(&child, backup):
+		return nil, nil
+	}
+
+	return &child, nil
+}
+
+// deleteExact deletes child with a UID precondition, so a same-named
+// stranger that lands in between answers Conflict and stays.
+func (r *LogicalBackupRDBMSReconciler) deleteExact(ctx context.Context, child *v1.DatabaseBackup) error {
+	if err := r.Delete(
+		ctx, child, client.Preconditions{UID: &child.UID},
+	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+		return fmt.Errorf("deleting the DatabaseBackup: %w", err)
+	}
+
+	return nil
 }
 
 // releaseFinalizer removes the finalizer against the live object and retries

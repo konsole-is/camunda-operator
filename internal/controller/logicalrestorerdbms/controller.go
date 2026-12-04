@@ -67,6 +67,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/podstate"
@@ -245,6 +246,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 			return ctrl.Result{RequeueAfter: r.opts.PollInterval}, nil
 		}
+		if err := clusterclaim.KeepClaim(ctx, r.Client, &lrr, false); err != nil {
+			return ctrl.Result{}, err
+		}
 		if err := restore.ReleaseWriters(ctx, r.Client, r.APIReader, r.opts.ClaimNamespace, &lrr); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -306,7 +310,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// until the flush of this reconcile makes that phase durable. The look
 	// that the flush wakes releases it through the branch above. A Lease that
 	// outlives the phase by one look costs nothing, because the claim reports
-	// a terminal holder inactive. A release before that point lets a second
+	// a terminal holder without clusterclaim.KeepClaimAnnotation inactive. A
+	// release before that point lets a second
 	// operation start against a cluster whose restore the API still reports
 	// as running.
 	return ctrl.Result{RequeueAfter: outcome.Wait}, nil

@@ -73,6 +73,16 @@ func (r *LogicalBackupRDBMSReconciler) admit(
 		}
 	}()
 
+	foreign, err := r.foreignChild(ctx, backup)
+	if err != nil {
+		return settle, err
+	}
+	if foreign != nil {
+		r.failForeign(backup, foreign)
+
+		return settle, nil
+	}
+
 	precheck, err := logicalbackup.PreCheck(ctx, logicalbackup.PreCheckRequest{
 		Reader:     r.APIReader,
 		Ref:        backup.Spec.ClusterRef,
@@ -138,6 +148,26 @@ func (r *LogicalBackupRDBMSReconciler) admit(
 	// second bucket. The deferred flush writes the identity, and the requeue
 	// re-enters with it recorded.
 	return shortly, nil
+}
+
+// foreignChild reads the DatabaseBackup of the name of backup from the live
+// API and returns it when backup does not control it, or nil.
+func (r *LogicalBackupRDBMSReconciler) foreignChild(
+	ctx context.Context,
+	backup *v1.LogicalBackupRDBMS,
+) (*v1.DatabaseBackup, error) {
+	var child v1.DatabaseBackup
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
+	switch {
+	case apierrors.IsNotFound(err):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("reading the DatabaseBackup: %w", err)
+	case metav1.IsControlledBy(&child, backup):
+		return nil, nil
+	}
+
+	return &child, nil
 }
 
 // parkPending records a pre-check failure as the documented Pending phase and

@@ -25,6 +25,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	eventsv1 "k8s.io/api/events/v1"
@@ -540,6 +541,46 @@ func failChild(backup *v1.LogicalBackupRDBMS, message string) {
 	})
 }
 
+// childJob creates an unfinished Job with the UID label of child, as the
+// DatabaseBackup controller labels its dump Job.
+func childJob(child *v1.DatabaseBackup) *batchv1.Job {
+	GinkgoHelper()
+	job := &batchv1.Job{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: child.Name + "-dump", Namespace: child.Namespace,
+			Labels: map[string]string{databasebackup.BackupUIDLabel: string(child.UID)},
+		},
+		Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			RestartPolicy: corev1.RestartPolicyNever,
+			Containers:    []corev1.Container{{Name: "dump", Image: "postgres:17"}},
+		}}},
+	}
+	Expect(k8sClient.Create(ctx, job)).To(Succeed())
+
+	return job
+}
+
+// failJob reports job Failed. The API server demands the precursor condition
+// and the start time of a finished Job.
+func failJob(job *batchv1.Job) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).To(Succeed())
+		now := metav1.Now()
+		job.Status.StartTime = &now
+		job.Status.Conditions = []batchv1.JobCondition{
+			{
+				Type:    batchv1.JobFailureTarget,
+				Status:  corev1.ConditionTrue,
+				Reason:  "Test",
+				Message: "marked by the suite",
+			},
+			{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: "Test", Message: "marked by the suite"},
+		}
+		g.Expect(k8sClient.Status().Update(ctx, job)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
 func readyCondition(backup *v1.LogicalBackupRDBMS) *metav1.Condition {
 	return meta.FindStatusCondition(backup.Status.Conditions, v1.ConditionReady)
 }
@@ -815,8 +856,19 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 
 	// A person can create a DatabaseBackup under the name that a later
 	// backup takes. Its dump is not this backup's dump.
-	It("fails at once when a DatabaseBackup of that name has another controller", func() {
+	It("fails at once when a DatabaseBackup of that name has another controller, also while another backup "+
+		"holds the cluster", func() {
 		w := createWorld()
+		holder := createBackup(w)
+		childOf(holder)
+		stageChild(holder, v1.DatabaseBackupRunning, v1.ReasonProgressing, "the dump Job runs")
+		leaseKey := types.NamespacedName{Namespace: w.namespace, Name: clusterclaim.ClaimLeaseName(w.cluster.Name)}
+		var lease coordinationv1.Lease
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, leaseKey, &lease)).To(Succeed())
+			g.Expect(leaseHolder(&lease)).To(Equal(claimant(holder).String()))
+		}, timeout, interval).Should(Succeed())
+
 		name := "backup-" + utilrand.String(6)
 		stranger := &v1.DatabaseBackup{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: w.namespace},
@@ -833,6 +885,8 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("does not control it"))
 		}, timeout, interval).Should(Succeed())
 		Expect(backup.Status.FirstFailedAt).To(BeNil(), "the failure comes at once, not after the grace")
+		Expect(k8sClient.Get(ctx, leaseKey, &lease)).To(Succeed())
+		Expect(leaseHolder(&lease)).To(Equal(claimant(holder).String()))
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), stranger)).To(Succeed())
 		Expect(stranger.OwnerReferences).To(BeEmpty(), "the stranger is never adopted")
 
@@ -1178,6 +1232,39 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
 			g.Expect(k8sClient.Get(ctx, leaseKey, &coordinationv1.Lease{})).NotTo(Succeed())
 		}, timeout, interval).Should(Succeed())
+	})
+
+	// The DatabaseBackup reports Failed before it stops its dump Job, and
+	// that Job can start a pod after the backup failed.
+	It("keeps the Lease after it failed until the dump Job of its child ends", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		job := childJob(childOf(backup))
+		failChild(backup, "the dump Job failed: DeadlineExceeded")
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+		}, timeout, interval).Should(Succeed())
+
+		By("holding a second backup while the Job runs")
+		second := createBackup(w)
+		leaseKey := types.NamespacedName{Namespace: w.namespace, Name: clusterclaim.ClaimLeaseName(w.cluster.Name)}
+		Consistently(func(g Gomega) {
+			var lease coordinationv1.Lease
+			g.Expect(k8sClient.Get(ctx, leaseKey, &lease)).To(Succeed())
+			g.Expect(leaseHolder(&lease)).To(Equal(claimant(backup).String()))
+		}, "2s", interval).Should(Succeed())
+		expectPending(second, v1.ReasonBackupInProgress)
+
+		By("letting the second backup start once the Job ended")
+		failJob(job)
+		Eventually(func(g Gomega) {
+			var lease coordinationv1.Lease
+			g.Expect(k8sClient.Get(ctx, leaseKey, &lease)).To(Succeed())
+			g.Expect(leaseHolder(&lease)).To(Equal(claimant(second).String()))
+		}, timeout, interval).Should(Succeed())
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+		Expect(backup.Annotations).NotTo(HaveKey(clusterclaim.KeepClaimAnnotation))
 	})
 
 	// The claim on a cluster is a Lease. A foreign holder blocks. A foreign

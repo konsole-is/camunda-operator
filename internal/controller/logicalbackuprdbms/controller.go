@@ -56,6 +56,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
@@ -160,6 +161,8 @@ type LogicalBackupRDBMSReconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;camundaclusterpresets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databasebackups,verbs=get;list;watch;create;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
+// +kubebuilder:rbac:groups=batch,resources=jobs,verbs=list
+// +kubebuilder:rbac:groups="",resources=pods,verbs=list
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 // The cluster claim reads the resource of whichever kind holds the Lease,
 // to decide whether that holder still needs the cluster.
@@ -219,9 +222,20 @@ func (r *LogicalBackupRDBMSReconciler) Reconcile(
 		// A backup that an earlier operator release wrote can carry the
 		// terminal phase beside a stale Ready. stageTerminal is idempotent
 		// and heals it on the next look. The claim on the cluster goes back
-		// here, after the terminal status was flushed and never before it.
+		// here, after the terminal status was flushed and never before it,
+		// and after the DatabaseBackup stopped reading the database.
 		// Release is a no-op when nothing is held.
 		r.stageTerminal(&backup)
+		settled, err := r.childSettled(ctx, &backup)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !settled {
+			return ctrl.Result{RequeueAfter: r.opts.RetryInterval}, nil
+		}
+		if err := clusterclaim.KeepClaim(ctx, r.Client, &backup, false); err != nil {
+			return ctrl.Result{}, err
+		}
 		if err := r.releaseClaim(ctx, &backup); err != nil {
 			return ctrl.Result{}, err
 		}

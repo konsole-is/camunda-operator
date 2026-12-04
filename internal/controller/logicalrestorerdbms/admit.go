@@ -23,7 +23,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
@@ -89,13 +91,24 @@ type resolution struct {
 // claims the cluster and carries it to the state the restore needs:
 // suspended, its brokers stopped, and running the Camunda version of the
 // backup. It fails the restore, and leaves the cluster as it was, when the
-// cluster refuses to move to that version. From then on the restore never
-// returns here, and a reference that breaks runs through the mid-run grace of
-// its phase instead.
+// cluster refuses to move to that version or a DatabaseRestore of its name
+// that it does not control exists. From then on the restore never returns
+// here, and a reference that breaks runs through the mid-run grace of its
+// phase instead.
 func (r *Reconciler) admit(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
+	foreign, err := r.foreignChild(ctx, lrr)
+	if err != nil {
+		return restore.Outcome{}, err
+	}
+	if foreign != nil {
+		r.failForeign(lrr, foreign)
+
+		return restore.Outcome{}, nil
+	}
+
 	cluster, failure, err := restore.ResolveCluster(
 		ctx,
 		r.APIReader,
@@ -226,6 +239,23 @@ func (r *Reconciler) admit(
 	r.start(lrr, cluster, source)
 
 	return restore.Outcome{Wait: restore.Shortly}, nil
+}
+
+// foreignChild reads the DatabaseRestore of the name of lrr from the live API
+// and returns it when lrr does not control it, or nil.
+func (r *Reconciler) foreignChild(ctx context.Context, lrr *v1.LogicalRestoreRDBMS) (*v1.DatabaseRestore, error) {
+	var child v1.DatabaseRestore
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
+	switch {
+	case apierrors.IsNotFound(err):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	case metav1.IsControlledBy(&child, lrr):
+		return nil, nil
+	}
+
+	return &child, nil
 }
 
 // start moves the restore into the validation phase. The caller pins what it

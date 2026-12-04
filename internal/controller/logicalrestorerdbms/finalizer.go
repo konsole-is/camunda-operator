@@ -20,7 +20,6 @@ import (
 	"context"
 	"fmt"
 
-	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -30,6 +29,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 )
 
@@ -118,43 +118,15 @@ func (r *Reconciler) childSettled(ctx context.Context, lrr *v1.LogicalRestoreRDB
 		return false, nil
 	}
 
-	selector := client.MatchingLabels{databaserestore.RestoreUIDLabel: string(child.UID)}
-
-	// A child reports Failed before it stops its Job, and an unfinished Job
-	// can start another pod.
-	var jobs batchv1.JobList
-	if err := r.APIReader.List(ctx, &jobs, client.InNamespace(child.Namespace), selector); err != nil {
-		return false, fmt.Errorf("listing the Jobs of DatabaseRestore %s: %w", client.ObjectKeyFromObject(child), err)
-	}
-	for i := range jobs.Items {
-		if !finished(&jobs.Items[i]) {
-			return false, nil
-		}
+	// A child reports Failed before it stops its Job.
+	stopped, err := podstate.Stopped(
+		ctx, r.APIReader, child.Namespace, client.MatchingLabels{databaserestore.RestoreUIDLabel: string(child.UID)},
+	)
+	if err != nil {
+		return false, fmt.Errorf("checking the pods of DatabaseRestore %s: %w", client.ObjectKeyFromObject(child), err)
 	}
 
-	var pods corev1.PodList
-	if err := r.APIReader.List(ctx, &pods, client.InNamespace(child.Namespace), selector); err != nil {
-		return false, fmt.Errorf("listing the pods of DatabaseRestore %s: %w", client.ObjectKeyFromObject(child), err)
-	}
-	for i := range pods.Items {
-		if phase := pods.Items[i].Status.Phase; phase != corev1.PodSucceeded && phase != corev1.PodFailed {
-			return false, nil
-		}
-	}
-
-	return true, nil
-}
-
-// finished reports whether job reached its Complete or Failed condition.
-func finished(job *batchv1.Job) bool {
-	for _, condition := range job.Status.Conditions {
-		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
-		if done && condition.Status == corev1.ConditionTrue {
-			return true
-		}
-	}
-
-	return false
+	return stopped, nil
 }
 
 // liveChild reads the DatabaseRestore that lrr controls from the live API, or

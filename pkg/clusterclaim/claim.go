@@ -44,6 +44,7 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"strings"
 
 	"k8s.io/utils/ptr"
@@ -83,6 +84,12 @@ const (
 	// ClaimHolderUIDAnnotation carries the UID of the holder resource.
 	ClaimHolderUIDAnnotation = "camunda.io/claim-holder-uid"
 )
+
+// KeepClaimAnnotation, on a holder resource, keeps the claim of a terminal
+// holder active. A holder sets it with KeepClaim before it starts work that
+// can outlive its terminal phase, and takes it off once that work stopped.
+// Its value is not read.
+const KeepClaimAnnotation = "camunda.io/keep-claim"
 
 // Claimant identifies the resource that holds or wants the claim: its kind,
 // its name, and its UID. The UID tells a resource apart from a later one
@@ -378,9 +385,10 @@ var holderKinds = map[string]func() claimHolder{
 // terminal phase means inactive. A kind that holderKinds does not list means
 // active, and blocks until a human removes its Lease.
 //
-// Two terminal holders stay active: an Elasticsearch backup that left the
-// cluster's exporting paused (see keepsClusterPaused), and an Elasticsearch
-// restore while its status.recoveryHeld is true.
+// A terminal holder stays active while it carries KeepClaimAnnotation, and in
+// two more cases: an Elasticsearch backup that left the cluster's exporting
+// paused (see keepsClusterPaused), and an Elasticsearch restore while its
+// status.recoveryHeld is true.
 //
 // reader must read the API server directly, not a cache.
 func HolderActive(ctx context.Context, reader client.Reader, namespace string, holder Claimant) (bool, error) {
@@ -395,6 +403,9 @@ func HolderActive(ctx context.Context, reader client.Reader, namespace string, h
 		return false, nil
 	}
 	if !resource.Terminal() {
+		return true, nil
+	}
+	if _, keep := resource.GetAnnotations()[KeepClaimAnnotation]; keep {
 		return true, nil
 	}
 
@@ -561,5 +572,46 @@ func Release(
 	if err := deleteHeldBy(ctx, c, reader, namespace, cluster, self); err != nil {
 		return fmt.Errorf("releasing the claim Lease of cluster %s/%s: %w", namespace, cluster, err)
 	}
+	return nil
+}
+
+// KeepClaim puts KeepClaimAnnotation on holder when keep is true, and takes it
+// off when keep is false. It writes only when that changes holder. A holder
+// that changed since the caller read it answers Conflict. The status of
+// holder in memory stays as the caller staged it.
+func KeepClaim(ctx context.Context, c client.Client, holder client.Object, keep bool) error {
+	if _, kept := holder.GetAnnotations()[KeepClaimAnnotation]; kept == keep {
+		return nil
+	}
+
+	patched, ok := holder.DeepCopyObject().(client.Object)
+	if !ok {
+		return fmt.Errorf("copying %s: not a client.Object", client.ObjectKeyFromObject(holder))
+	}
+	annotations := maps.Clone(patched.GetAnnotations())
+	if keep {
+		if annotations == nil {
+			annotations = map[string]string{}
+		}
+		annotations[KeepClaimAnnotation] = "true"
+	} else {
+		delete(annotations, KeepClaimAnnotation)
+	}
+	patched.SetAnnotations(annotations)
+	patch := client.MergeFromWithOptions(holder, client.MergeFromWithOptimisticLock{})
+	if err := c.Patch(ctx, patched, patch); err != nil {
+		return fmt.Errorf(
+			"setting %s on %s to %t: %w",
+			KeepClaimAnnotation,
+			client.ObjectKeyFromObject(holder),
+			keep,
+			err,
+		)
+	}
+
+	// The status update of the caller carries this resourceVersion.
+	holder.SetAnnotations(patched.GetAnnotations())
+	holder.SetResourceVersion(patched.GetResourceVersion())
+
 	return nil
 }

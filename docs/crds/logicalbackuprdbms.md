@@ -48,7 +48,7 @@ The dump pod takes its settings from `spec.backup.dump` of the cluster. If this 
 
 ## One operation at a time
 
-A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in `Pending` with reason `BackupInProgress`, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason `ClusterSuspended` instead. The backup starts on its own when the holder gives the cluster back.
+A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in `Pending` with reason `BackupInProgress`, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason `ClusterSuspended` instead. The backup starts on its own when the holder gives the cluster back. A backup that ended keeps the cluster until the Job of its `DatabaseBackup` has stopped.
 
 ## Time limits
 
@@ -70,7 +70,7 @@ The dump stays in the bucket in these cases:
 
 Then the Warning event `ArtifactCleanupFailed` on the `DatabaseBackup` names the key of the dump that stays, and both resources go. While the deletion waits for the `DatabaseBackup`, the backup records one Normal event `WaitingForChild` that names it. The events of the `DatabaseBackup` say what holds it. The [Deletion section of DatabaseBackup](databasebackup.md#deletion) has the details.
 
-A `DatabaseBackup` of the same name that the backup did not create stays. A backup that finds one fails at once, and its message names that `DatabaseBackup`.
+A `DatabaseBackup` of the same name that the backup did not create stays. A backup that finds one fails at once, before it takes the cluster, and its message names that `DatabaseBackup`.
 
 ## Status
 

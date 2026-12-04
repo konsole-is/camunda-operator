@@ -44,6 +44,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	restorepkg "github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
@@ -700,6 +701,22 @@ func holdCluster(w *world) *v1.LogicalBackupRDBMS {
 	return backup
 }
 
+// rival creates a backup of the cluster of the world, which no controller of
+// this suite runs, and returns it as a claimant of the cluster.
+func rival(w *world) clusterclaim.Claimant {
+	GinkgoHelper()
+
+	backup := &v1.LogicalBackupRDBMS{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "rival-" + utilrand.String(6), Namespace: w.namespace,
+		},
+		Spec: v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: w.cluster.Name}},
+	}
+	Expect(k8sClient.Create(ctx, backup)).To(Succeed())
+
+	return clusterclaim.Claimant{Kind: backup.GetKind(), Name: backup.Name, UID: backup.UID}
+}
+
 // claimHolder returns the identity that the claim Lease of the cluster
 // records, or "" when no Lease exists.
 func claimHolder(w *world) string {
@@ -1011,6 +1028,32 @@ func claimPod(w *world, backend, name string, podLabels map[string]string) {
 	DeferCleanup(func() { _ = k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0)) })
 }
 
+// backend returns the claim key of the database of the world.
+func (w *world) backend() string {
+	return clusterstorage.DatabaseClaimKey(
+		w.namespace, w.server.Spec.Host, w.server.Spec.Port, w.dbConfig.Spec.DatabaseName,
+	)
+}
+
+// childJob creates an unfinished Job with the UID label of child, as the
+// DatabaseRestore controller labels its pg_restore Job.
+func childJob(w *world, child *v1.DatabaseRestore) *batchv1.Job {
+	GinkgoHelper()
+	job := &batchv1.Job{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: child.Name + "-pg-restore", Namespace: w.namespace,
+			Labels: map[string]string{databaserestore.RestoreUIDLabel: string(child.UID)},
+		},
+		Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			RestartPolicy: corev1.RestartPolicyNever,
+			Containers:    []corev1.Container{{Name: "restore", Image: "postgres:17"}},
+		}}},
+	}
+	Expect(k8sClient.Create(ctx, job)).To(Succeed())
+
+	return job
+}
+
 // readDatabase registers a running DatabaseBackup as a reader of the
 // database of the world, and returns it.
 func readDatabase(w *world) storagewriter.Writer {
@@ -1024,9 +1067,7 @@ func readDatabase(w *world) storagewriter.Writer {
 			types.NamespacedName{Namespace: w.namespace, Name: w.server.Name}, w.dbConfig.Spec.DatabaseName,
 		),
 	}
-	key := clusterstorage.DatabaseClaimKey(
-		w.namespace, w.server.Spec.Host, w.server.Spec.Port, w.dbConfig.Spec.DatabaseName,
-	)
+	key := w.backend()
 	Expect(storagewriter.RegisterReader(
 		ctx, k8sClient, k8sClient, claimNamespace, key, clusterstorage.ClaimLeaseName(key), reader,
 	)).To(Succeed())

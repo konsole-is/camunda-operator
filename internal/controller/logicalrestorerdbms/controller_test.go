@@ -34,6 +34,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
@@ -728,6 +729,38 @@ var _ = Describe("LogicalRestoreRDBMS cluster claim", func() {
 		}, timeout, interval).Should(BeEmpty())
 	})
 
+	// The DatabaseRestore holds no claim of its own, and its Job can start
+	// a pod after the restore failed.
+	It("keeps the claim after it failed until the Job of its child ends", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+		startChild(lrr)
+		job := childJob(w, child)
+
+		failChild(lrr, "pg_restore exited with code 1")
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		self := clusterclaim.Claimant{Kind: "LogicalRestoreRDBMS", Name: lrr.Name, UID: reached.UID}
+
+		By("blocking another operation while the Job runs")
+		other := rival(w)
+		Consistently(func(g Gomega) {
+			holder, err := clusterclaim.Claim(ctx, k8sClient, k8sClient, w.namespace, w.cluster.Name, other)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(holder).To(Equal(self.String()))
+		}, "2s", interval).Should(Succeed())
+
+		By("letting it take the cluster once the Job ended")
+		markJob(w.namespace, job.Name, batchv1.JobFailed)
+		Eventually(func(g Gomega) {
+			holder, err := clusterclaim.Claim(ctx, k8sClient, k8sClient, w.namespace, w.cluster.Name, other)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(holder).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+		Expect(latestOf(lrr).Annotations).NotTo(HaveKey(clusterclaim.KeepClaimAnnotation))
+	})
+
 	It("gives the claim back when it completes", func() {
 		w := newWorld()
 		collectDeletedJobs(w.namespace)
@@ -973,7 +1006,10 @@ var _ = Describe("LogicalRestoreRDBMS of the logical database", func() {
 		Expect(readyMessage(latestOf(lrr))).NotTo(ContainSubstring("own-pg-restore"))
 	})
 
-	It("fails at once when a DatabaseRestore of that name has another controller", func() {
+	// The pod of the stranger writes the backend, so a restore that checked
+	// the backend first would wait for it.
+	It("fails at once when a DatabaseRestore of that name with a running Job has another controller, "+
+		"and takes and holds nothing", func() {
 		w := newWorld()
 		backup := createBackup(w)
 		name := "lrr-" + utilrand.String(6)
@@ -985,14 +1021,49 @@ var _ = Describe("LogicalRestoreRDBMS of the logical database", func() {
 			},
 		}
 		Expect(k8sClient.Create(ctx, stranger)).To(Succeed())
+		job := childJob(w, stranger)
+		claimPod(w, w.backend(), "stranger-pg-restore", map[string]string{
+			databaserestore.RestoreUIDLabel: string(stranger.UID),
+		})
 
 		lrr := createNamedRestore(w, name, backup.Name)
 
 		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
 		Expect(reached.Status.FailureMessage).To(ContainSubstring("DatabaseRestore " + w.namespace + "/" + name))
 		Expect(reached.Status.FailureMessage).To(ContainSubstring("does not control it"))
+		Expect(reached.Status.FirstFailedAt).To(BeNil(), "the failure comes at once, not after the grace")
+		Expect(claimHolder(w)).To(BeEmpty())
+		_, held := holdOf(Default, w, lrr)
+		Expect(held).To(BeFalse(), "the restore never prepared the target")
+
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), stranger)).To(Succeed())
 		Expect(stranger.OwnerReferences).To(BeEmpty(), "the stranger is never adopted")
+		Expect(stranger.DeletionTimestamp).To(BeNil())
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).To(Succeed())
+		Expect(job.DeletionTimestamp).To(BeNil())
+	})
+
+	It("fails at once when its child loses its controller while the target is not suspended", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+		startChild(lrr)
+
+		w.overrideHolds()
+		expectReason(lrr, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonClusterNotSuspended)
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+			child.OwnerReferences = nil
+			g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("does not control it"))
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+		Expect(
+			child.DeletionTimestamp,
+		).To(BeNil(), "the restore leaves a DatabaseRestore that it does not control alone")
 	})
 
 	It("fails with the failure message of a failed child", func() {
@@ -1118,17 +1189,7 @@ var _ = Describe("LogicalRestoreRDBMS of the logical database", func() {
 		lrr := createRestore(w, backup.Name)
 		child := childOf(lrr)
 		startChild(lrr)
-		job := &batchv1.Job{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: child.Name + "-pg-restore", Namespace: w.namespace,
-				Labels: map[string]string{databaserestore.RestoreUIDLabel: string(child.UID)},
-			},
-			Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
-				RestartPolicy: corev1.RestartPolicyNever,
-				Containers:    []corev1.Container{{Name: "restore", Image: "postgres:17"}},
-			}}},
-		}
-		Expect(k8sClient.Create(ctx, job)).To(Succeed())
+		job := childJob(w, child)
 
 		failChild(lrr, "the pg_restore Job failed: BackoffLimitExceeded")
 		expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)

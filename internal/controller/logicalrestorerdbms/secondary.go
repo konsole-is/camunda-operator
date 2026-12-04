@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
@@ -53,8 +54,13 @@ func (r *Reconciler) restoreDatabase(
 	if err != nil && !apierrors.IsNotFound(err) {
 		return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore: %w", err)
 	}
+	if found && !metav1.IsControlledBy(&child, lrr) {
+		r.failForeign(lrr, &child)
+
+		return restore.Outcome{}, nil
+	}
 	var own types.UID
-	if found && metav1.IsControlledBy(&child, lrr) {
+	if found {
 		own = child.UID
 	}
 
@@ -132,6 +138,11 @@ func (r *Reconciler) createChild(
 	if err := controllerutil.SetControllerReference(lrr, child, r.Scheme); err != nil {
 		return restore.Outcome{}, fmt.Errorf("owning the DatabaseRestore: %w", err)
 	}
+	// The DatabaseRestore can write the database after the restore ended, so
+	// the claim stays live until the terminal branch saw it stop.
+	if err := clusterclaim.KeepClaim(ctx, r.Client, lrr, true); err != nil {
+		return restore.Outcome{}, err
+	}
 
 	return r.claimChild(ctx, lrr, resolved, child)
 }
@@ -184,11 +195,7 @@ func (r *Reconciler) adopt(
 	child *v1.DatabaseRestore,
 ) (restore.Outcome, error) {
 	if !metav1.IsControlledBy(child, lrr) {
-		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-			"DatabaseRestore %s/%s exists, and this restore does not control it. This restore cannot "+
-				"track it and will not create a second DatabaseRestore under the same name",
-			child.Namespace, child.Name,
-		))
+		r.failForeign(lrr, child)
 
 		return restore.Outcome{}, nil
 	}
@@ -202,6 +209,16 @@ func (r *Reconciler) adopt(
 	}
 
 	return r.trackChild(ctx, lrr, resolved, child)
+}
+
+// failForeign fails the restore on a DatabaseRestore of its name that it does
+// not control, and leaves that DatabaseRestore alone.
+func (r *Reconciler) failForeign(lrr *v1.LogicalRestoreRDBMS, child *v1.DatabaseRestore) {
+	r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
+		"DatabaseRestore %s/%s exists, and this restore does not control it. This restore cannot "+
+			"track it and will not create a second DatabaseRestore under the same name",
+		child.Namespace, child.Name,
+	))
 }
 
 // trackChild mirrors the DatabaseRestore onto the restore. A child that

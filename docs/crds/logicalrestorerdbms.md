@@ -113,7 +113,7 @@ The restore reports the waits of its `DatabaseRestore` on its own `Ready` condit
 
 While a `DatabaseBackup` dumps the database, the restore waits with reason `DatabaseBusy` before it creates its `DatabaseRestore`, for 10 minutes at most. A dump that runs while the database is rewritten holds half of each.
 
-A `DatabaseRestore` of the same name that the restore did not create stays. A restore that finds one fails at once, and its message names that `DatabaseRestore`.
+A `DatabaseRestore` of the same name that the restore did not create stays. A restore that finds one fails at once, before it takes or suspends the target, and its message names that `DatabaseRestore`.
 
 **After the restore, the application role owns the tables of the backup and no others.** Before `pg_restore`, the `DatabaseRestore` drops every table, view, and sequence that the application role owns, in every schema. A table that a newer Camunda minor created after the backup does not stay. An object of another role stays, unless it depends on a dropped table. For example, a view of another role over a Camunda table goes with that table.
 
