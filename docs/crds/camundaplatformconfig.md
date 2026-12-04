@@ -58,8 +58,10 @@ Declare the client of each component you deploy:
 | `identity` | confidential | Always. Management Identity is always deployed. |
 | `optimize` | confidential | Always. The `ManagementAuthConfig` always carries it, and [CamundaOptimize](camundaoptimize.md) reads it from there. |
 | `console` | public | `spec.console` is set on the `CamundaManagementCluster`. |
-| `webModeler` | public | `spec.webModeler` is set. It is the client of the user interface. |
-| `webModelerApi` | confidential | `spec.webModeler` is set. It is the client of the API behind that interface. |
+| `webModeler` | public | `spec.webModeler` or `spec.hub` is set. It is the client of the user interface. |
+| `webModelerApi` | confidential | `spec.webModeler` or `spec.hub` is set. It is the client of the API behind that interface. |
+
+Hub uses the two clients of Web Modeler, because Management Identity 8.10 keeps the client `web-modeler` for Hub. Hub needs no `console` client.
 
 A confidential client names a `clientSecretRef`. A public client runs in a browser and holds no secret. Camunda lists the same split in [Connect Management Identity to an identity provider](https://docs.camunda.io/docs/self-managed/components/management-identity/configuration/connect-to-an-oidc-provider/).
 
@@ -133,7 +135,7 @@ To pin one exact reference, digest or patched tag included, for the clusters of 
 Two images need care in a mirror:
 
 - Keycloak pulls the tag `quay-optimized-<version>`, not the bare version. Copy that tag into your mirror. Camunda publishes its Keycloak build under it, see [Keycloak deployment](https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment).
-- From Camunda 8.10, Web Modeler runs from `camunda/hub` and `camunda/hub-websockets`, as the [8.10 chart README](https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md) names. Your rename still applies at 8.10. So before you move to 8.10, copy these two images into the repositories that `webModelerRestapi` and `webModelerWebsockets` name.
+- Hub, which replaces Console and Web Modeler from Camunda 8.10, pulls `camunda/hub` and `camunda/hub-websockets`, as the [8.10 chart README](https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md) names. `hubRestapi` and `hubWebsockets` rename them. A rename of `webModelerRestapi` or `webModelerWebsockets` does not apply to Hub.
 
 ## Changes and referenced Secrets
 

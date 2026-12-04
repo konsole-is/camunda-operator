@@ -58,6 +58,8 @@ export const IMAGE_FIELDS: Readonly<Record<ImageField, string>> = {
   console: "console",
   webModelerRestapi: "web-modeler-restapi",
   webModelerWebsockets: "web-modeler-websockets",
+  hubRestapi: "hub-restapi",
+  hubWebsockets: "hub-websockets",
   keycloak: "keycloak",
 };
 

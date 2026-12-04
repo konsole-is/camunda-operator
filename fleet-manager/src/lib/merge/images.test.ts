@@ -93,7 +93,7 @@ const consoleUntil89 = parseImagesTable({
       },
     },
     "8.10": {
-      "web-modeler-restapi": { repository: "camunda/hub", version: "8.10.9" },
+      "hub-restapi": { repository: "camunda/hub", version: "8.10.9" },
     },
   },
 });
@@ -250,6 +250,8 @@ describe("defaultRepositories", () => {
       "console",
       "webModelerRestapi",
       "webModelerWebsockets",
+      "hubRestapi",
+      "hubWebsockets",
       "keycloak",
     ]);
   });
@@ -257,7 +259,8 @@ describe("defaultRepositories", () => {
   it("reads a repository for every image field from the table of the checkout", async () => {
     const { imagesTable } = await loadBundledData({});
 
-    const d = defaultRepositories(imagesTable, ["8.9"]);
+    // Console and Web Modeler run up to 8.9, Hub from 8.10.
+    const d = defaultRepositories(imagesTable, ["8.9", "8.10"]);
 
     for (const field of Object.keys(IMAGE_FIELDS) as ImageField[])
       expect(d.fields[field], field).toHaveLength(1);

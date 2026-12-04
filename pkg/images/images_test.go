@@ -36,6 +36,8 @@ func TestResolveDefaults(t *testing.T) {
 		{Console, "camunda/console:8.9.9"},
 		{WebModelerRestapi, "camunda/web-modeler-restapi:8.9.9"},
 		{WebModelerWebsockets, "camunda/web-modeler-websockets:8.9.9"},
+		{HubRestapi, "camunda/hub:8.9.9"},
+		{HubWebsockets, "camunda/hub-websockets:8.9.9"},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.image), func(t *testing.T) {
@@ -58,12 +60,14 @@ func TestResolveIsDefaultRepositoryTagPrefixAndVersion(t *testing.T) {
 		Console,
 		WebModelerRestapi,
 		WebModelerWebsockets,
+		HubRestapi,
+		HubWebsockets,
 		Keycloak,
 	}
 	for _, img := range all {
 		for _, version := range []string{"8.9.9", "8.10.0", "26.6.4"} {
 			t.Run(string(img)+"@"+version, func(t *testing.T) {
-				want := DefaultRepository(img, version) + ":" + TagPrefix(img) + version
+				want := DefaultRepository(img) + ":" + TagPrefix(img) + version
 				assert.Equal(t, want, Resolve(nil, img, version))
 			})
 		}
@@ -76,53 +80,25 @@ func TestTagPrefix(t *testing.T) {
 }
 
 func TestDefaultRepositoryOfAnUnknownImage(t *testing.T) {
-	assert.Empty(t, DefaultRepository(Image("tasklist"), "8.9.9"))
+	assert.Empty(t, DefaultRepository(Image("tasklist")))
 }
 
-func TestResolveWebModelerRestapiByVersion(t *testing.T) {
-	tests := []struct {
-		name    string
-		version string
-		want    string
-	}{
-		{name: "below the boundary", version: "8.9.9", want: "camunda/web-modeler-restapi:8.9.9"},
-		{name: "at the boundary", version: "8.10.0", want: "camunda/hub:8.10.0"},
-		{name: "above the boundary", version: "9.0.0", want: "camunda/hub:9.0.0"},
-		{name: "one segment", version: "8", want: "camunda/web-modeler-restapi:8"},
-		{name: "not a version", version: "latest", want: "camunda/web-modeler-restapi:latest"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, Resolve(nil, WebModelerRestapi, tt.version))
-		})
-	}
-}
+// Hub has repositories of its own, so a mirror of Web Modeler never serves a
+// Hub tag, and the other way round.
+func TestResolveHubIsApartFromWebModeler(t *testing.T) {
+	assert.Equal(t, "camunda/hub:8.10.9", Resolve(nil, HubRestapi, "8.10.9"))
+	assert.Equal(t, "camunda/hub-websockets:8.10.9", Resolve(nil, HubWebsockets, "8.10.9"))
 
-func TestResolveWebModelerWebsocketsByVersion(t *testing.T) {
-	tests := []struct {
-		name    string
-		version string
-		want    string
-	}{
-		{name: "below the boundary", version: "8.9.9", want: "camunda/web-modeler-websockets:8.9.9"},
-		{name: "at the boundary", version: "8.10.0", want: "camunda/hub-websockets:8.10.0"},
-		{name: "above the boundary", version: "9.0.0", want: "camunda/hub-websockets:9.0.0"},
-		{name: "one segment", version: "8", want: "camunda/web-modeler-websockets:8"},
-		{name: "not a version", version: "latest", want: "camunda/web-modeler-websockets:latest"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, Resolve(nil, WebModelerWebsockets, tt.version))
-		})
-	}
-}
+	spec := &v1.CamundaPlatformConfigSpec{Images: &v1.ImagesSpec{
+		WebModelerRestapi:    "mirror.example.com/team/web-modeler-restapi",
+		WebModelerWebsockets: "mirror.example.com/team/web-modeler-websockets",
+	}}
+	assert.Equal(t, "camunda/hub:8.10.9", Resolve(spec, HubRestapi, "8.10.9"))
+	assert.Equal(t, "camunda/hub-websockets:8.10.9", Resolve(spec, HubWebsockets, "8.10.9"))
 
-func TestResolveWebModelerRestapiOverrideWinsFromHub(t *testing.T) {
-	spec := &v1.CamundaPlatformConfigSpec{
-		Images: &v1.ImagesSpec{WebModelerRestapi: "mirror.example.com/team/restapi"},
-	}
-
-	assert.Equal(t, "mirror.example.com/team/restapi:8.10.0", Resolve(spec, WebModelerRestapi, "8.10.0"))
+	spec = &v1.CamundaPlatformConfigSpec{Images: &v1.ImagesSpec{HubRestapi: "mirror.example.com/team/hub"}}
+	assert.Equal(t, "mirror.example.com/team/hub:8.10.9", Resolve(spec, HubRestapi, "8.10.9"))
+	assert.Equal(t, "camunda/web-modeler-restapi:8.9.16", Resolve(spec, WebModelerRestapi, "8.9.16"))
 }
 
 func TestResolveKeycloakTag(t *testing.T) {
@@ -150,6 +126,8 @@ func TestResolveOverridePerImage(t *testing.T) {
 		{Console, v1.ImagesSpec{Console: "mirror.example.com/console"}},
 		{WebModelerRestapi, v1.ImagesSpec{WebModelerRestapi: "mirror.example.com/restapi"}},
 		{WebModelerWebsockets, v1.ImagesSpec{WebModelerWebsockets: "mirror.example.com/websockets"}},
+		{HubRestapi, v1.ImagesSpec{HubRestapi: "mirror.example.com/hub"}},
+		{HubWebsockets, v1.ImagesSpec{HubWebsockets: "mirror.example.com/hub-websockets"}},
 		{Keycloak, v1.ImagesSpec{Keycloak: "mirror.example.com/keycloak"}},
 	}
 	for _, tt := range tests {
@@ -175,7 +153,7 @@ func TestResolveOverrideTrailingSlash(t *testing.T) {
 func TestEveryImageHasARepository(t *testing.T) {
 	all := []Image{
 		Camunda, Connectors, Optimize, Identity,
-		Console, WebModelerRestapi, WebModelerWebsockets, Keycloak,
+		Console, WebModelerRestapi, WebModelerWebsockets, HubRestapi, HubWebsockets, Keycloak,
 	}
 	assert.Len(t, repositories, len(all))
 	for _, img := range all {

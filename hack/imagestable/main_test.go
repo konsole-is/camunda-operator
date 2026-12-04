@@ -72,15 +72,15 @@ func TestBuild(t *testing.T) {
 		"elasticsearch":          {Version: "9.2.8"},
 	}
 	want810 := map[string]entry{
-		"camunda":                {Repository: "camunda/camunda", Version: "8.10.13"},
-		"connectors":             {Repository: "camunda/connectors-bundle", Version: "8.10.11"},
-		"optimize":               {Repository: "camunda/optimize", Version: "8.10.13"},
-		"identity":               {Repository: "camunda/identity", Version: "8.10.7"},
-		"web-modeler-restapi":    {Repository: "camunda/hub", Version: "8.10.9"},
-		"web-modeler-websockets": {Repository: "camunda/hub-websockets", Version: "8.10.9"},
-		"keycloak":               {Repository: "camunda/keycloak", TagPrefix: "quay-optimized-", Version: "26.6.4"},
-		"postgres":               {Version: "17"},
-		"elasticsearch":          {Version: "9.4.10"},
+		"camunda":        {Repository: "camunda/camunda", Version: "8.10.13"},
+		"connectors":     {Repository: "camunda/connectors-bundle", Version: "8.10.11"},
+		"optimize":       {Repository: "camunda/optimize", Version: "8.10.13"},
+		"identity":       {Repository: "camunda/identity", Version: "8.10.7"},
+		"hub-restapi":    {Repository: "camunda/hub", Version: "8.10.9"},
+		"hub-websockets": {Repository: "camunda/hub-websockets", Version: "8.10.9"},
+		"keycloak":       {Repository: "camunda/keycloak", TagPrefix: "quay-optimized-", Version: "26.6.4"},
+		"postgres":       {Version: "17"},
+		"elasticsearch":  {Version: "9.4.10"},
 	}
 
 	tests := []struct {

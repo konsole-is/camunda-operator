@@ -594,10 +594,12 @@ describe("PlatformDetail", () => {
       )
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "camunda/web-modeler-restapi for Camunda 8.9",
-      "camunda/hub for Camunda 8.10",
-    ]);
+    ).toEqual(["camunda/web-modeler-restapi for Camunda 8.9"]);
+    expect(
+      within(screen.getByRole("list", { name: "Defaults of Hub REST API" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["camunda/hub for Camunda 8.10"]);
   });
 
   it("does not call the config unused when its users have no known version", () => {
