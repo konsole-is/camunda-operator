@@ -95,6 +95,7 @@ describe("placement maps", () => {
       IdentityReady: "identity",
       ConsoleReady: "console",
       WebModelerReady: "webModeler",
+      HubReady: "resource",
       SecretsReady: "resource",
       MirroredSecretsReady: "resource",
       ServiceAccountsReady: "resource",
@@ -108,7 +109,7 @@ describe("placement maps", () => {
     });
   });
 
-  it("the Conditions section of a plane never holds the condition of a component", () => {
+  it("the Conditions section of a plane holds no condition of a component that has a card", () => {
     const rows = coreCamundaManagementClusterConditionTypes.map((type) => ({
       type,
     }));
@@ -117,6 +118,7 @@ describe("placement maps", () => {
         .map((r) => r.type)
         .sort(),
     ).toEqual([
+      "HubReady",
       "ManagementAuthReady",
       "MirroredSecretsReady",
       "OptimizeCallbacksReady",

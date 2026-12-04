@@ -120,6 +120,20 @@ func externalKeycloakManagementCluster() *v1.CamundaManagementCluster {
 	}
 }
 
+// minimalHub returns a hub block with nothing but the required fields.
+func minimalHub() *v1.HubSpec {
+	return &v1.HubSpec{
+		Version:               "8.10.9",
+		ExternalURL:           "https://hub.example.com",
+		WebsocketsExternalURL: "https://hub-ws.example.com",
+		DatabaseConfigRef:     "hub-db",
+		Mail: v1.WebModelerMailSpec{
+			SMTPHost:    "smtp.example.com",
+			FromAddress: "camunda@example.com",
+		},
+	}
+}
+
 var _ = Describe("CamundaManagementCluster schema", func() {
 	DescribeTable(
 		"admission",
@@ -572,6 +586,54 @@ var _ = Describe("CamundaManagementCluster schema", func() {
 					},
 				}
 			}, "",
+		),
+		Entry(
+			"accepts a minimal hub",
+			validManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Identity.Version = "8.10.7"
+				o.Spec.Hub = minimalHub()
+			}, "",
+		),
+		Entry(
+			"rejects a hub next to a console",
+			validManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Hub = minimalHub()
+				o.Spec.Console = &v1.ConsoleSpec{Version: "8.9.0", ExternalURL: "https://console.example.com"}
+			}, "hub replaces console and webModeler; remove them",
+		),
+		Entry(
+			"rejects a hub next to a web modeler",
+			realisticManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Console = nil
+				o.Spec.Hub = minimalHub()
+			}, "hub replaces console and webModeler; remove them",
+		),
+		Entry(
+			"rejects a hub without a sender address",
+			validManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Hub = minimalHub()
+				o.Spec.Hub.Mail.FromAddress = ""
+			}, "spec.hub.mail.fromAddress",
+		),
+		Entry(
+			"rejects a hub without an admin email in the externalKeycloak mode",
+			externalKeycloakManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Hub = minimalHub()
+			}, "identity.admin.email is required when hub is set in a keycloak mode",
+		),
+		Entry(
+			"rejects a hub externalUrl without a scheme",
+			validManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Hub = minimalHub()
+				o.Spec.Hub.ExternalURL = "hub.example.com"
+			}, "externalUrl must be a valid http or https URL",
+		),
+		Entry(
+			"rejects a hub account named default that the operator would create",
+			validManagementCluster, func(o *v1.CamundaManagementCluster) {
+				o.Spec.Hub = minimalHub()
+				o.Spec.Hub.ServiceAccount = &v1.ServiceAccountSpec{Name: "default"}
+			}, "hub.serviceAccount.name default requires create: false",
 		),
 		Entry(
 			"rejects a claimName that holds an equals sign",
