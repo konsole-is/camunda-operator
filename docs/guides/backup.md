@@ -313,11 +313,11 @@ spec:
     failed: 1
 ```
 
-On a PostgreSQL cluster, keep the retained dumps inside the primary-storage retention window of the cluster. A dump older than that window can no longer be restored. The schedule warns you with the event `RetentionWindowExceeded`.
+On a PostgreSQL cluster, a dump pairs with the Zeebe backups of its time. Zeebe deletes its backups when they are older than `spec.backup.primaryStorage.retention.window` of the cluster. So keep the retained dumps inside that window, because an older dump can no longer be restored. The schedule warns you with the event `RetentionWindowExceeded`.
 
 ## Back up one database
 
-A backup of a cluster pairs the dump of its database with a Zeebe backup. A database that no cluster uses, such as a database of a management plane, has no Zeebe backup to pair with. Back it up on its own with a [DatabaseBackup](../crds/databasebackup.md). It needs only the `DatabaseConfig` of the database and a bucket contract in its namespace:
+A backup of a cluster pairs the dump of its database with a Zeebe backup. A database that no cluster uses, such as a database of a management plane, has no Zeebe backup to pair with. Back it up on its own with a [DatabaseBackup](../crds/databasebackup.md). It needs only the `DatabaseConfig` of the database and an `ObjectStorageConfig` in its namespace:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -358,7 +358,7 @@ When you delete a backup resource, the operator removes what the backup wrote. T
 - On the Elasticsearch path, the operator deletes the snapshots that this backup created and the Zeebe backup under its id. If the backup still runs, the operator resumes exporting first.
 - On the PostgreSQL path, the operator deletes the `DatabaseBackup` of the backup, and the `DatabaseBackup` deletes the dump. On a bucket with workload identity, the cleanup needs the ServiceAccount of the cluster, which goes with the cluster. Delete such backups before the cluster, or the dump stays. While the backup waits for its `DatabaseBackup`, one Normal event `WaitingForChild` on the backup names it. The operator never deletes Zeebe backups. Zeebe keeps them under `spec.backup.primaryStorage.retention` of the cluster.
 
-On a bucket with workload identity, the `DatabaseBackup` runs a cleanup Job named `<backup>-cleanup` under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event `ArtifactCleanupFailed` on the `DatabaseBackup` names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one.
+On a bucket with workload identity, the `DatabaseBackup` runs a cleanup Job named `<backup>-cleanup` under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event `ArtifactCleanupFailed` on the `DatabaseBackup` names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one. The same event reason names the key of a dump that stays, see [DatabaseBackup: Deletion](../crds/databasebackup.md#deletion).
 
 ## When a backup fails
 
@@ -376,7 +376,7 @@ The Status section of [LogicalBackupElasticsearch](../crds/logicalbackupelastics
 - [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md): the backup kind of a PostgreSQL cluster, with `spec.dump` and every status field.
 - [BackupSchedule](../crds/backupschedule.md): backups on a cron schedule, with retention.
 - [DatabaseBackup](../crds/databasebackup.md) and [DatabaseRestore](../crds/databaserestore.md): the backup and the restore of one database, with no cluster.
-- [ObjectStorageConfig](../crds/objectstorageconfig.md): the bucket contract, with examples for S3, GCS, Azure Blob, and static credentials.
+- [ObjectStorageConfig](../crds/objectstorageconfig.md): the bucket, with examples for S3, GCS, Azure Blob, and static credentials.
 - [ElasticsearchCluster](../crds/elasticsearchcluster.md): `spec.snapshotStorageRef` and the snapshot repository.
 - [CamundaCluster](../crds/camundacluster.md): `spec.backupStorageRef`, `spec.backup`, and `status.management`.
 - [Secondary storage](./secondary-storage.md): how a cluster gets its Elasticsearch or PostgreSQL backend.

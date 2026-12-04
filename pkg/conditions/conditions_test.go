@@ -111,6 +111,22 @@ func TestAppendNoteAddsASentenceAndKeepsReasonAndStatus(t *testing.T) {
 	assert.Equal(t, metav1.ConditionFalse, staged.Status)
 }
 
+func TestAppendNoteKeepsTheNoteOfAnOversizedMessage(t *testing.T) {
+	owner := &v1.SearchConfig{}
+	Stage(owner, Ready(metav1.ConditionFalse, v1.ReasonFailed, strings.Repeat("z", 3*MaxMessageLength), 1))
+
+	AppendNote(owner, "The backup keeps the cluster")
+
+	staged := (*owner.GetStatusConditions())[0]
+	assert.LessOrEqual(t, len(staged.Message), MaxMessageLength)
+	assert.True(
+		t,
+		strings.HasSuffix(staged.Message, ". The backup keeps the cluster"),
+		staged.Message[len(staged.Message)-80:],
+	)
+	assert.Contains(t, staged.Message, "(truncated, ")
+}
+
 func TestAppendNoteLeavesAnOwnerWithoutReady(t *testing.T) {
 	owner := &v1.SearchConfig{}
 

@@ -75,15 +75,17 @@ func Failed(owner Owner, failure *PreCheckFailure) metav1.Condition {
 }
 
 // AppendNote stages the staged Ready condition of owner again, with note as a
-// sentence after its message. An owner with no Ready condition stays as it
-// is.
+// sentence after its message. A message too long for both loses its end, and
+// note stays whole. An owner with no Ready condition stays as it is.
 func AppendNote(owner Owner, note string) {
 	ready := meta.FindStatusCondition(*owner.GetStatusConditions(), v1.ConditionReady)
 	if ready == nil {
 		return
 	}
 
-	Stage(owner, Ready(ready.Status, ready.Reason, ready.Message+". "+note, owner.GetGeneration()))
+	suffix := ". " + note
+	message := boundTo(ready.Message, MaxMessageLength-len(suffix)) + suffix
+	Stage(owner, Ready(ready.Status, ready.Reason, message, owner.GetGeneration()))
 }
 
 // Ready builds a Ready condition observed at the given generation. It sets no
@@ -118,11 +120,16 @@ func Aggregate(owner component.OperatorCRD, comps ...*component.Component) metav
 // result, marker included, is at most MaxMessageLength bytes, so a caller
 // can size a field to the constant.
 func BoundMessage(message string) string {
-	if len(message) <= MaxMessageLength {
+	return boundTo(message, MaxMessageLength)
+}
+
+// boundTo is BoundMessage with limit in place of MaxMessageLength.
+func boundTo(message string, limit int) string {
+	if len(message) <= limit {
 		return message
 	}
 	marker := fmt.Sprintf("... (truncated, %d bytes)", len(message))
-	cut := message[:MaxMessageLength-len(marker)]
+	cut := message[:limit-len(marker)]
 	for !utf8.ValidString(cut) {
 		cut = cut[:len(cut)-1]
 	}

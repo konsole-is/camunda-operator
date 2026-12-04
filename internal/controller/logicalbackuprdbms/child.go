@@ -263,6 +263,14 @@ func (r *LogicalBackupRDBMSReconciler) adopt(
 	return r.trackChild(ctx, backup, child)
 }
 
+// childFailed fails the backup with the failure message of its
+// DatabaseBackup.
+func (r *LogicalBackupRDBMSReconciler) childFailed(backup *v1.LogicalBackupRDBMS, child *v1.DatabaseBackup) {
+	r.fail(backup, fmt.Sprintf(
+		"the DatabaseBackup %s failed: %s", child.Name, child.Status.FailureMessage,
+	))
+}
+
 // failForeign fails the backup on a DatabaseBackup of its name that it does
 // not control, and leaves that DatabaseBackup alone.
 func (r *LogicalBackupRDBMSReconciler) failForeign(backup *v1.LogicalBackupRDBMS, child *v1.DatabaseBackup) {
@@ -284,6 +292,12 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 	backup *v1.LogicalBackupRDBMS,
 	child *v1.DatabaseBackup,
 ) (hold, error) {
+	if child.Status.Phase == v1.DatabaseBackupFailed {
+		r.childFailed(backup, child)
+
+		return settle, nil
+	}
+
 	moved, failure, err := r.movedChild(ctx, backup, child)
 	if err != nil {
 		return settle, err
@@ -295,20 +309,13 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 		return r.holdRunning(backup, failure)
 	}
 
-	switch child.Status.Phase {
-	case v1.DatabaseBackupCompleted:
+	if child.Status.Phase == v1.DatabaseBackupCompleted {
 		r.recovered(backup)
 		backup.Status.ObjectKey = child.Status.ObjectKey
 		backup.Status.Step = v1.StepZeebeBackup
 		conditions.Stage(backup, progressing(backup, "the dump uploaded. The Zeebe backup starts"))
 
 		return shortly, nil
-	case v1.DatabaseBackupFailed:
-		r.fail(backup, fmt.Sprintf(
-			"the DatabaseBackup %s failed: %s", child.Name, child.Status.FailureMessage,
-		))
-
-		return settle, nil
 	}
 
 	failure = &conditions.PreCheckFailure{
@@ -342,13 +349,22 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 // movedChild returns why the DatabaseBackup of backup does not dump what the
 // backup pairs with its Zeebe backup, or "": it writes the dump to another
 // bucket location than the backup pinned, or it dumps another database than
-// Zeebe of the cluster runs. Each fact counts once the child records it. A
+// Zeebe of the cluster runs. Each fact counts once the child records it, and
+// a completed child that did not record both does not prove its dump. A
 // cluster that does not resolve returns a failure for the mid-run grace.
 func (r *LogicalBackupRDBMSReconciler) movedChild(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
 	child *v1.DatabaseBackup,
 ) (string, *conditions.PreCheckFailure, error) {
+	if child.Status.Phase == v1.DatabaseBackupCompleted &&
+		(child.Status.Database == nil || child.Status.BucketLocation == "") {
+		return fmt.Sprintf(
+			"the DatabaseBackup %s completed and does not record its database and its bucket location, "+
+				"so the backup cannot pair its dump with a Zeebe backup",
+			child.Name,
+		), nil, nil
+	}
 	if location := child.Status.BucketLocation; location != "" && location != backup.Status.BucketLocation {
 		return fmt.Sprintf(
 			"the DatabaseBackup %s writes the dump to %s, and the backup pinned %s. A Zeebe backup "+

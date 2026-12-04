@@ -47,7 +47,7 @@ graph LR
 
 The pod runs under the ServiceAccount of `spec.serviceAccountName`, or the default ServiceAccount of the namespace. A bucket with workload identity needs the account that its identity is bound to. The `pg_dump` container runs `spec.postgresImage`, or `postgres:<serverVersion>` by default. Set the image in an air-gapped installation.
 
-The person who creates a `DatabaseBackup` chooses the account and the image of a pod that holds the database credentials. So the right to create a `DatabaseBackup` equals the right to create pods in its namespace. The helper roles whose names end in `databasebackup-editor-role` and `databasebackup-admin-role` give this right. The release manifest names them `camunda-operator-databasebackup-editor-role` and `camunda-operator-databasebackup-admin-role`, and the chart installs them with `rbac.helpers.enabled`, see [Installation](../installation.md). Give them only to a person who can create pods there.
+The person who creates a `DatabaseBackup` chooses the account and the image of a pod that holds the database credentials. So the right to create a `DatabaseBackup` equals the right to create pods in its namespace. The helper roles whose names end in `databasebackup-editor-role` and `databasebackup-admin-role` give this right. The release manifest names them `camunda-operator-databasebackup-editor-role` and `camunda-operator-databasebackup-admin-role`, and the chart installs them with `rbac.helpers.enabled`, see [Installation](../installation.md). Give them only to a person who can create pods there. The editor role is for a person who runs backups. The admin role is for a person who also gives this right to others.
 
 `spec.pod` shapes the pod: resources, the scratch volume, scheduling, labels, annotations, and the deadline. Its `extraEnv` and `extraEnvFrom` reach every container, the upload container included. `spec.dumpEnv` reaches the `pg_dump` container only.
 
@@ -73,34 +73,15 @@ spec:
 
 ## Other writers
 
-A backup does not dump a database that a restore writes. While a `DatabaseRestore` or a `LogicalRestoreRDBMS` writes the database, a new backup waits in `Pending` with reason `DatabaseBusy`. The message names the writers. The backup starts on its own when they are done. A backup that started checks again just before its Job starts. If a restore started in between, the backup waits in `Running` with reason `DatabaseBusy`, and fails after 10 minutes.
+A backup does not dump a database that a restore writes. While a `DatabaseRestore` or a `LogicalRestoreRDBMS` writes the database, a new backup waits in `Pending` with reason `DatabaseBusy`. The message names the writers. The backup starts on its own when they are done.
 
-A running backup holds the database against restores until no pod of its dump runs. A `LogicalRestoreRDBMS`, and a `DatabaseRestore` that no `core.camunda.io` resource owns, wait for it with reason `DatabaseBusy`. A `CamundaCluster` and another backup start beside it.
+A running backup keeps restores off the database until no pod of its dump runs. A `LogicalRestoreRDBMS`, and a `DatabaseRestore` that no `core.camunda.io` resource owns, wait for it with reason `DatabaseBusy`. A `CamundaCluster` and another backup start beside it.
 
-### A backup that is gone still holds the database
-
-This happens only when somebody removed the finalizer of a `DatabaseBackup` by hand. The backup is gone, but its hold stays, and nothing removes the hold for you. Restores of the database wait with reason `DatabaseBusy`, and the message names the backup. The hold is a Lease in the namespace of the operator, `camunda-operator-system` in the commands below. Before you remove it, make sure that no pod with the label `camunda.io/database-backup: <name>` runs.
-
-1. List the Leases. The `READER` column shows the backup that the `DatabaseBusy` message names:
-
-    ```bash
-    kubectl get leases -n camunda-operator-system \
-      -l app.kubernetes.io/managed-by=camunda-operator,camunda.io/component=storage-reader \
-      -o custom-columns='READER:.metadata.annotations.camunda\.io/storage-writer,UID:.metadata.labels.camunda\.io/writer-uid'
-    ```
-
-2. Delete every Lease of that backup, by the value of its `UID` column:
-
-    ```bash
-    kubectl delete leases -n camunda-operator-system \
-      -l app.kubernetes.io/managed-by=camunda-operator,camunda.io/component=storage-reader,camunda.io/writer-uid=5b0e7c12-9d3a-4f61-8c2e-7a4d1b9e0f35
-    ```
-
-The waiting restore starts a short time after the last Lease is gone.
+A backup that is gone, because somebody removed its finalizer by hand, can still block restores. See [DatabaseRestore: A backup or restore that is gone still blocks the database](databaserestore.md#a-backup-or-restore-that-is-gone-still-blocks-the-database).
 
 ## Time limits
 
-The dump Job fails after `spec.pod.activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving after the backup starts, such as a deleted Secret or an image that does not pull. The backup then waits 10 minutes for it to recover. After that, the backup fails. A backup in `Pending` waits with no limit.
+The dump Job fails after `spec.pod.activeDeadlineSeconds`, 24 hours by default. A dependency can stop resolving after the backup starts, such as a deleted Secret or an image that does not pull. The backup then waits 10 minutes for it to recover. After that, the backup fails. A backup in `Pending` waits with no limit. A `DatabaseBackup` that a `LogicalBackupRDBMS` owns is the exception: the owner deletes it after 10 minutes, see [LogicalBackupRDBMS: Time limits](logicalbackuprdbms.md#time-limits).
 
 ## Schedules
 
@@ -124,7 +105,12 @@ The `LogicalBackupRDBMS` reports the waits and the failure of its `DatabaseBacku
 
 ## Deletion
 
-When you delete the backup, the operator deletes a Job that still runs, waits until its pods are gone, and then deletes the dump. If the bucket uses workload identity, the delete runs as the Job `<name>-cleanup` under `spec.serviceAccountName`. A failed cleanup Job holds the deletion and records an event that names the Job. Read its logs, correct the cause, and delete the Job to retry.
+When you delete the backup, the operator deletes a Job that still runs, waits until its pods are gone, and then deletes the dump. If the bucket uses workload identity, the delete runs as the Job `<name>-cleanup` under `spec.serviceAccountName`.
+
+The Warning event `ArtifactCleanupFailed` on the `DatabaseBackup` has two uses:
+
+- While the deletion waits, the event says what holds it. One example is a failed cleanup Job. Read the logs of that Job, correct the cause, and delete the Job to try again.
+- When the dump stays in the bucket, the event names its key, and the `DatabaseBackup` is then deleted.
 
 The dump stays in the bucket in these cases:
 
@@ -132,7 +118,11 @@ The dump stays in the bucket in these cases:
 - The `ObjectStorageConfig` now points at another location.
 - The bucket uses workload identity, and the ServiceAccount of `spec.serviceAccountName` is gone. The cleanup pod cannot start without it.
 
-The `DatabaseBackup` is then deleted, and the Warning event `ArtifactCleanupFailed` names the key that stays.
+The events stay for a time after the `DatabaseBackup` is gone, one hour by default. A `LogicalBackupRDBMS` that owned the backup gets the same event. To find the key, list the events, then delete the object from the bucket by hand:
+
+```bash
+kubectl get events -n my-management-ns --field-selector reason=ArtifactCleanupFailed
+```
 
 ## Status
 
@@ -141,7 +131,7 @@ The `DatabaseBackup` is then deleted, and the Warning event `ArtifactCleanupFail
 | `Ready` | `Progressing` | The dump runs. | Wait. |
 | `Ready` | `Completed` | The dump is in the bucket. `Ready` is `True`. | Nothing. A `DatabaseRestore` can read it. |
 | `Ready` | `Failed` | The backup failed. | Read `status.failureMessage`. Correct the cause and create a new backup. |
-| `Ready` | `InvalidReference` | The `DatabaseConfig`, its `DatabaseServerConfig`, or the `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, a `spec.dumpEnv.extraEnvFrom` source has no safe prefix, or the pod cannot pull its image. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For an unsafe prefix, create a new backup with a safe one. |
+| `Ready` | `InvalidReference` | The `DatabaseConfig`, its `DatabaseServerConfig`, or the `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, or the pod cannot pull its image. Or a `spec.dumpEnv.extraEnvFrom` source has a prefix that can set a `PG` or `UPLOAD_` variable, see [Validation rules](#validation-rules). | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For such a prefix, create a new backup with a prefix such as `MY_`. |
 | `Ready` | `MissingSecret` | The `DatabaseConfig` has no `backupCredentialsSecretRef`, that Secret or one of its keys does not exist, or the pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret. |
 | `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
 | `Ready` | `DatabaseBusy` | A restore writes the database. The message names it. In `Running`, the backup fails after 10 minutes. | Wait for the restore to end. |

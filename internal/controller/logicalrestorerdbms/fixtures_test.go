@@ -1102,7 +1102,8 @@ func setChildStatus(lrr *v1.LogicalRestoreRDBMS, mutate func(*v1.DatabaseRestore
 }
 
 // completeChild reports the DatabaseRestore of lrr Completed on the database
-// and the bucket of the world.
+// and the bucket of the world, with the dump that its backupRef names, as its
+// controller records them.
 func completeChild(w *world, lrr *v1.LogicalRestoreRDBMS) {
 	GinkgoHelper()
 	completeChildAs(w, lrr, func(*v1.DatabaseRestoreStatus) {})
@@ -1112,8 +1113,16 @@ func completeChild(w *world, lrr *v1.LogicalRestoreRDBMS) {
 func completeChildAs(w *world, lrr *v1.LogicalRestoreRDBMS, mutate func(*v1.DatabaseRestoreStatus)) {
 	GinkgoHelper()
 	setChildStatus(lrr, func(child *v1.DatabaseRestore) {
+		var dump v1.DatabaseBackup
+		Expect(k8sClient.Get(
+			ctx, types.NamespacedName{
+				Namespace: child.Namespace, Name: child.Spec.Source.BackupRef.Name,
+			}, &dump,
+		)).To(Succeed())
 		now := metav1.Now()
 		child.Status.Phase = v1.DatabaseRestoreCompleted
+		child.Status.BackupUID = dump.UID
+		child.Status.ObjectKey = dump.Status.ObjectKey
 		child.Status.BucketRef = w.bucket.Name
 		child.Status.BucketLocation = w.bucket.Location()
 		child.Status.Database = w.recordedDatabase()

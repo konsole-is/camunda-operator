@@ -479,11 +479,11 @@ To back up the databases:
 
     A backup in `Failed` names the cause in `status.failureMessage`. Create a new backup after you correct it.
 
-Camunda tells you to back up Management Identity and Web Modeler each on its own schedule. It does not ask that the databases come from backups of the same time. It asks that the user IDs of Keycloak stay the same when you restore Keycloak. See [Protect the management platform with backup and restore](https://docs.camunda.io/docs/self-managed/concepts/multi-region/dual-region/#protect-the-management-platform-with-backup-and-restore).
+Camunda tells you to back up Management Identity and Web Modeler each on its own schedule. It does not ask that the databases come from backups of the same time. It asks that the user IDs of Keycloak stay the same. So restore Keycloak from a backup of its database, and do not create its users again. See [Protect the management platform with backup and restore](https://docs.camunda.io/docs/self-managed/concepts/multi-region/dual-region/#protect-the-management-platform-with-backup-and-restore).
 
 To restore one database:
 
-1. Set `spec.suspend: true` on the `CamundaManagementCluster`, or on its `CamundaManagementClusterClaim` when a claim created it. Wait until the `CamundaManagementCluster` reads `Ready` with reason `Suspended`. The restore does not stop the programs that use the database.
+1. Stop every program that uses the database, because the restore does not stop them. Set `spec.suspend: true` on the `CamundaManagementCluster`, or on its `CamundaManagementClusterClaim` when a claim created it. This scales Management Identity, Console, Web Modeler, and the Keycloak that the operator runs to zero. Wait until the `CamundaManagementCluster` reads `Ready` with reason `Suspended`. If you run Keycloak yourself and restore its database, stop your Keycloak too.
 2. Create a [DatabaseRestore](../crds/databaserestore.md) of the backup:
 
     ```yaml
@@ -511,7 +511,7 @@ To restore one database:
     my-keycloak-db-restore   Completed   my-keycloak-db-20261203   my-keycloak-db   2m
     ```
 
-4. Set `spec.suspend` back to `false`.
+4. Set `spec.suspend` back to `false`, and start your own Keycloak again if you stopped it.
 
 ## Related
 

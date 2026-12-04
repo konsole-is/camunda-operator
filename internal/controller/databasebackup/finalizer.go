@@ -80,7 +80,7 @@ func (r *Reconciler) finalize(ctx context.Context, backup *v1.DatabaseBackup) (h
 		case err != nil:
 			return settle, err
 		case left != "":
-			r.cleanupEvent(backup, "The dump object %q was left behind: %s", backup.Status.ObjectKey, left)
+			r.leftEvent(backup, left)
 		}
 	}
 
@@ -388,6 +388,31 @@ func (r *Reconciler) releaseFinalizer(ctx context.Context, backup *v1.DatabaseBa
 	}
 
 	return settle, nil
+}
+
+// leftEvent records that the dump stays in the bucket, and why, on the backup
+// and on its controller owner. The owner can outlive the backup, so the key
+// stays readable there.
+func (r *Reconciler) leftEvent(backup *v1.DatabaseBackup, left string) {
+	r.cleanupEvent(backup, "The dump object %q was left behind: %s", backup.Status.ObjectKey, left)
+
+	owner := metav1.GetControllerOf(backup)
+	if owner == nil {
+		return
+	}
+	parent := &metav1.PartialObjectMetadata{
+		TypeMeta:   metav1.TypeMeta{APIVersion: owner.APIVersion, Kind: owner.Kind},
+		ObjectMeta: metav1.ObjectMeta{Name: owner.Name, Namespace: backup.Namespace, UID: owner.UID},
+	}
+	r.EventRecorder.Eventf(
+		parent,
+		backup,
+		corev1.EventTypeWarning,
+		eventReasonCleanup,
+		eventActionFinalize,
+		"The dump object %q of DatabaseBackup %s was left behind: %s",
+		backup.Status.ObjectKey, backup.Name, left,
+	)
 }
 
 // cleanupEvent records why the deletion leaves or holds the dump.

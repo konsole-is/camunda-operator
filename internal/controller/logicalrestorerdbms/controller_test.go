@@ -1072,6 +1072,36 @@ var _ = Describe("LogicalRestoreRDBMS of the logical database", func() {
 		).To(BeNil(), "the restore leaves a DatabaseRestore that it does not control alone")
 	})
 
+	// A failed child ends the restore, whatever the target looks like now.
+	It("fails at once with the failure message of a failed child while the target is not suspended", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		childOf(lrr)
+		startChild(lrr)
+
+		w.overrideHolds()
+		expectReason(lrr, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonClusterNotSuspended)
+		failChild(lrr, "pg_restore exited with code 1")
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(Equal(
+			"the DatabaseRestore " + lrr.Name + " failed: pg_restore exited with code 1",
+		))
+	})
+
+	It("fails when a completed child does not record the dump it read", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		childOf(lrr)
+
+		completeChildAs(w, lrr, func(status *v1.DatabaseRestoreStatus) { status.BackupUID = "" })
+
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("does not record its database, its dump"))
+	})
+
 	It("fails with the failure message of a failed child", func() {
 		w := newWorld()
 		backup := createBackup(w)
