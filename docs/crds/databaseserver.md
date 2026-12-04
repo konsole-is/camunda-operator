@@ -146,7 +146,7 @@ spec:
 
 The settings of the class can give defaults in `parameters`. See [PostgreSQL parameters](cloudnativepgsettings.md#postgresql-parameters). The server takes the defaults, and a value of the server wins over the default of the same name. When you remove a parameter from the server, the default of the class applies again. A parameter that neither sets goes back to the default of CloudNativePG and PostgreSQL. To run the PostgreSQL default of a parameter that the class sets, set that default value on the server.
 
-`status.parameters` lists the parameters that the server gives to PostgreSQL:
+The limit of 64 names is for each of the two. The server can run up to 128 parameters, and `status.parameters` lists the parameters that the server gives to PostgreSQL:
 
 ```yaml
 status:
@@ -160,7 +160,7 @@ PostgreSQL reads some parameters only when it starts, such as `max_connections` 
 
 ### Refused parameters
 
-The API server refuses a name that the operator or CloudNativePG sets itself. These names are `port`, `listen_addresses`, the `ssl` names, `wal_level`, the archive and restore names, the replication names, and the `recovery_target` names. [Validation rules](#validation-rules) lists each one. The message names the parameter:
+The API server refuses a name that the operator or CloudNativePG sets itself. These names are `port`, `listen_addresses`, the `ssl` names, `wal_level`, the archive and restore names, the replication names, and the `recovery_target` names. Each name that starts with `cnpg.` is refused too. [Validation rules](#validation-rules) lists each one. The message names the parameter:
 
 ```
 spec.parameters: Invalid value: "object": parameter port belongs to the operator or the provider and cannot be set
@@ -169,7 +169,7 @@ spec.parameters: Invalid value: "object": parameter port belongs to the operator
 Other refusals do not stop the server. The server gives PostgreSQL the other parameters, and `ParametersReady` names each refused parameter with the cause. `Ready` does not change. A parameter is refused in these cases:
 
 - The name is not a PostgreSQL parameter name. A name holds only lower-case letters, digits, and `_`, with at most one dot, as in `pg_stat_statements.max`. It starts with a letter or `_`. A space, a tab, or an upper-case letter refuses it.
-- The value holds a control character, such as a line break or a tab.
+- The value holds a control character, such as a line break or a tab, or a backslash. CloudNativePG 1.29.0 writes a backslash in a form that PostgreSQL cannot read.
 - CloudNativePG refuses the name or the value. For example, CloudNativePG sets `shared_preload_libraries` and `log_destination` itself, and it refuses a `hot_standby_feedback` value that is not a boolean.
 
 ```yaml
@@ -181,7 +181,9 @@ status:
       message: "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it: Invalid value: \"stderr\": Can't set fixed configuration parameter."
 ```
 
-A value can pass CloudNativePG, and PostgreSQL can still refuse it, for example `work_mem: lots`. The server then takes the parameter off PostgreSQL and runs without it until you change or remove the value. `ParametersReady` reports `ParameterNotApplied` with the parameter and its value. The log of the instance gives the cause. Without this step, PostgreSQL does not start on the value at its next restart, for example after a failover.
+A value can pass CloudNativePG, and PostgreSQL can still refuse it, for example `work_mem: lots`. The server then takes the parameter off PostgreSQL and runs without it until you change or remove the value, or the PostgreSQL major version changes. `ParametersReady` reports `ParameterNotApplied` with the parameter and its value. The log of the instance gives the cause. Without this step, PostgreSQL does not start on the value at its next restart, for example after a failover. A configuration file with a line that PostgreSQL cannot read gets the same reason, because PostgreSQL then applies nothing of that file.
+
+The server cannot find a wrong value of a parameter that PostgreSQL reads only when it starts. PostgreSQL takes such a value at the next restart, and refuses to start when it cannot use it. An example is a `shared_buffers` larger than the memory of the instance. The instances then do not start again, and `ClusterReady` reports it. Correct the value.
 
 The server asks PostgreSQL only while `ClusterReady` is `True`. Until then, `ParametersReady` is `Unknown` with reason `ParametersNotChecked`, and the message says why. A new server whose first start has a value that PostgreSQL refuses never starts, so the server cannot ask. `Ready` then stays `False`, and the log of the instance names the parameter. Correct the value.
 
@@ -557,6 +559,7 @@ The [API reference](api-reference.md#databaseserver) lists every field of `Datab
     - `wal_level`
     - `hot_standby`, `primary_conninfo`, `primary_slot_name`, and `synchronous_standby_names`
     - `recovery_target`, `recovery_target_action`, `recovery_target_inclusive`, `recovery_target_lsn`, `recovery_target_name`, `recovery_target_time`, `recovery_target_timeline`, and `recovery_target_xid`
+    - each name that starts with `cnpg.`, which CloudNativePG keeps for itself
 
 ## A production-shaped example
 

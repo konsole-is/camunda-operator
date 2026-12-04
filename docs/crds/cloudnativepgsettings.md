@@ -170,7 +170,7 @@ The [API reference](api-reference.md#cloudnativepgsettings) lists every field of
 - `imageRepository` is a lowercase repository name, with no tag and no digest. A registry host can carry a port, as in `registry:5000/postgresql`.
 - `archive.baseBackupSchedule` must be a six-field cron or a descriptor. See [Base backups](#base-backups).
 - `monitoring.podMonitor.interval` is a Prometheus duration, such as `30s`.
-- `parameters` holds at most 64 names, and none of the names that a `DatabaseServer` refuses. See the [validation rules of DatabaseServer](databaseserver.md#validation-rules).
+- `parameters` holds at most 64 names, and none of the names that a `DatabaseServer` refuses. A server adds up to 64 names of its own, so it can run up to 128. See the [validation rules of DatabaseServer](databaseserver.md#validation-rules).
 
 ## A production-shaped example
 
