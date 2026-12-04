@@ -52,7 +52,7 @@ type suite struct {
 	restConfig *rest.Config
 	client     client.Client
 	life       *lifecycle
-	cleanups   []func(ctx context.Context) error
+	closer
 }
 
 func newSuite(cfg Config, restConfig *rest.Config, c client.Client) *suite {
@@ -61,19 +61,25 @@ func newSuite(cfg Config, restConfig *rest.Config, c client.Client) *suite {
 	return &suite{cfg: cfg, restConfig: restConfig, client: c}
 }
 
+// closer holds the cleanups of a run. The registration suite and the class
+// suite share it.
+type closer struct {
+	cleanups []func(ctx context.Context) error
+}
+
 // onClose adds a cleanup that close runs after the last check of the run.
-func (s *suite) onClose(fn func(ctx context.Context) error) {
-	s.cleanups = append(s.cleanups, fn)
+func (c *closer) onClose(fn func(ctx context.Context) error) {
+	c.cleanups = append(c.cleanups, fn)
 }
 
 // close runs the cleanups in the reverse order of onClose. It runs each of
 // them, also after one fails, and returns the errors of all.
-func (s *suite) close(ctx context.Context) error {
-	errs := make([]error, 0, len(s.cleanups))
-	for _, fn := range slices.Backward(s.cleanups) {
+func (c *closer) close(ctx context.Context) error {
+	errs := make([]error, 0, len(c.cleanups))
+	for _, fn := range slices.Backward(c.cleanups) {
 		errs = append(errs, fn(ctx))
 	}
-	s.cleanups = nil
+	c.cleanups = nil
 
 	return errors.Join(errs...)
 }

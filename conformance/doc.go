@@ -20,4 +20,8 @@ limitations under the License.
 // admission policy, and the operator manager are installed. Each check has a
 // stable ID, and the report, a skip, and the docs use the same ID. A plugin
 // in another language runs the binary plugin-conformance instead.
+//
+// RunClass checks a controller that serves a DatabaseServerClass, against
+// the duties of the guide for class controllers. It uses the Kubernetes API
+// only, so it works with any provider.
 package conformance

@@ -215,10 +215,19 @@ func newScheme() (*runtime.Scheme, error) {
 // runStep is the one place that runs a check, so that Run and Execute
 // report the same outcome for it.
 func runStep(ctx context.Context, s *suite, st step) Result {
-	r := Result{ID: st.check.ID}
+	return resultOf(ctx, st.check.ID, st.skipReason, func(ctx context.Context) error {
+		return st.check.run(ctx, s)
+	})
+}
 
-	if st.skipReason != "" {
-		r.Outcome, r.Message = OutcomeSkipped, "skipped by the config: "+st.skipReason
+// resultOf runs the check id with run, unless the config skips it with
+// skipReason. The registration suite and the class suite report each check
+// through it, so both give a check the same outcome.
+func resultOf(ctx context.Context, id CheckID, skipReason string, run func(ctx context.Context) error) Result {
+	r := Result{ID: id}
+
+	if skipReason != "" {
+		r.Outcome, r.Message = OutcomeSkipped, "skipped by the config: "+skipReason
 		return r
 	}
 
@@ -228,7 +237,7 @@ func runStep(ctx context.Context, s *suite, st step) Result {
 	}
 
 	began := time.Now()
-	err := st.check.run(ctx, s)
+	err := run(ctx)
 	r.Duration = time.Since(began)
 
 	reason, skipped := skipReasonOf(err)
