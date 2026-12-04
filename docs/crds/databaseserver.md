@@ -194,7 +194,9 @@ status:
 
 A value can pass CloudNativePG, and PostgreSQL can still refuse it, for example `work_mem: lots`. The server then takes the parameter off PostgreSQL and runs without it until you change or remove the value, or the PostgreSQL major version changes. `ParametersReady` reports `ParameterNotApplied` with the parameter and its value. The log of the instance gives the cause. Without this step, PostgreSQL does not start on the value at its next restart, for example after a failover. A configuration file can hold a line that PostgreSQL cannot read, or a parameter name that it does not know. PostgreSQL then applies nothing of that file. `ParametersReady` reports the same reason with that line, and the server keeps its other parameters.
 
-The server cannot find a wrong value of a parameter that PostgreSQL reads only when it starts. PostgreSQL takes such a value at the next restart, and refuses to start when it cannot use it. An example is a `shared_buffers` larger than the memory of the instance. The instances then do not start again, and `ClusterReady` reports it. Correct the value.
+The server cannot find a wrong value of a parameter that PostgreSQL reads only when it starts. PostgreSQL takes such a value at the next restart, and refuses to start when it cannot use it. The instances then do not start again, and `ClusterReady` reports it. Correct the value.
+
+CloudNativePG refuses a `shared_buffers` larger than the memory request of the server. It then refuses the whole cluster, so the cluster takes no other change until you correct the value or the memory request. `ClusterReady` and `Ready` report `False` with reason `Error`, and the message gives the answer of CloudNativePG.
 
 The server asks PostgreSQL only while `ClusterReady` is `True`. Until then, `ParametersReady` is `Unknown` with reason `ParametersNotChecked`, and the message says why. A new server whose first start has a value that PostgreSQL refuses never starts, so the server cannot ask. `Ready` then stays `False`, and the log of the instance names the parameter. Correct the value.
 
@@ -522,6 +524,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ClusterReady` | `Down` | At the end of the grace period, no instance is ready, or a wait that `Blocked` reported still holds. The message says which. A blocked wait can stand while the existing instances still serve. | Read the message. For no ready instance, read the CloudNativePG cluster and the pods of its instances. For a wait, read the `Blocked` row. |
 | `ClusterReady` | `Suspending`, `Suspended` | `spec.suspend` is true. | Nothing. |
 | `ClusterReady` | `Blocked` | The ServiceAccount `my-db-postgres` belongs to another owner, or the cluster that a rollback moved to is gone. The message says which. At the end of the grace period, the reason changes to `Down`, and the message still names the owner. | See [Name collisions](#name-collisions), or [Recovery](#recovery). |
+| `ClusterReady` | `Error` | The API server or CloudNativePG refused the cluster, for example a `shared_buffers` larger than the memory request. The cluster takes no change until the cause is gone. The message gives the answer. | Correct the field that the message names. |
 | `ClusterReady` | `ClusterTaken` | A CloudNativePG cluster of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Disabled` | The server has no `pitr`. | Nothing. |
 | `ArchiveReady` | `Blocked` | The archive holds no base backup yet. | Wait. If it never completes, read the CloudNativePG `Backup` for the cause. |
