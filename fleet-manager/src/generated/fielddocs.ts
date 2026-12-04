@@ -3605,7 +3605,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#clusterref"
       },
       "spec.dump": {
-        "description": "Dump replaces all the pod settings of the spec.backup.dump block of\nthe cluster for this backup. When unset, the settings of the cluster\napply. The two never merge. The image of the dump is not one of these\nsettings. The Job runs under the ServiceAccount of the cluster, so the\nimage always comes from the block of the cluster.\n\nThe environment has limits too. The extraEnv of a backup cannot set a\nname that starts with PG or UPLOAD_, and the API server refuses such a\nname. Every extraEnvFrom source needs a prefix that cannot make such a\nname. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the\nlimit, a source can send the dump, with the credentials of the Job, to\nanother host. The API server accepts a source without a safe prefix.\nThe backup then stays Pending with reason InvalidReference, and its Job\nnever starts.\n\nThe environment of this block reaches only the dump container, never\nthe upload container. Cloud SDKs read endpoint, proxy, and\nconfiguration variables from the environment, and a backup must not\nchange where its dump goes. The block of the cluster has no prefix\nlimit, and its environment reaches every container.",
+        "description": "Dump replaces all the pod settings of the spec.backup.dump block of\nthe cluster for this backup. When unset, the settings of the cluster\napply. The two never merge. The image of the dump is not one of these\nsettings. The Job runs under the ServiceAccount of the cluster, so the\nimage always comes from the block of the cluster.\n\nThe environment has limits too. The extraEnv of a backup cannot set a\nname that starts with PG or UPLOAD_, and the API server refuses such a\nname. Every extraEnvFrom source needs a prefix that cannot make such a\nname. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the\nlimit, a source can send the dump, with the credentials of the Job, to\nanother host. The API server accepts a source without a safe prefix.\nThe backup then stays Pending with reason InvalidReference, and its\ndump never starts.\n\nThe environment of this block reaches only the dump container, never\nthe upload container. Cloud SDKs read endpoint, proxy, and\nconfiguration variables from the environment, and a backup must not\nchange where its dump goes. The block of the cluster has no prefix\nlimit, and its environment reaches every container.",
         "anchor": "#logicalbackuprdbmsspec"
       },
       "spec.dump.activeDeadlineSeconds": {
@@ -3673,11 +3673,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.bucketLocation": {
-        "description": "BucketLocation records where the Job wrote the object: the storage\ntype, the bucket, the base path, and the endpoint of the\nObjectStorageConfig at the start. On deletion, the operator removes the\nobject only while the contract still points there. If the contract\npoints somewhere else, the object stays. Thus the operator never\ndeletes an unrelated object with the same key.",
+        "description": "BucketLocation records the storage type, the bucket, the base path,\nand the endpoint of the ObjectStorageConfig at the start. The backup\nfails when the DatabaseBackup wrote the dump to another location, or\nwhen the contract points somewhere else before the Zeebe backup.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.bucketRef": {
-        "description": "BucketRef records the ObjectStorageConfig through which the Job wrote\nthe dump. On deletion, the operator uses this contract, not the\ncurrent backupStorageRef of the cluster. It removes the object only\nwhile the cluster and this contract exist, and the contract points to\nthe same place. For a bucket with static credentials, the credentials\nSecret must also exist.",
+        "description": "BucketRef records the ObjectStorageConfig that the backup writes\nthrough, the backupStorageRef of the cluster at the start. The\nDatabaseBackup writes the dump through this contract, and the Zeebe\nbackup must go to the same bucket.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.clusterUID": {
@@ -3689,7 +3689,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. The Ready condition has the\nphase as its reason, and its message names a failed step. For a\nPending backup, Ready has the reason of the check that holds it, and\nthe message explains that check.",
+        "description": "Conditions represent the current state. The Ready condition has the\nphase as its reason, and its message names a failed step. For a\nPending backup, Ready has the reason of the check that holds it, and\nthe message explains that check. While the DatabaseBackup waits,\nReady has its reason, for example MissingSecret, MissingCredentials,\nor DatabaseBusy, and a message that starts with\n\"DatabaseBackup <name>:\".",
+        "anchor": "#logicalbackuprdbmsstatus"
+      },
+      "status.databaseBackup": {
+        "description": "DatabaseBackup names the DatabaseBackup that holds the dump of this\nbackup. It has the name of this backup, and this backup controls it.\nDeleting this backup deletes the DatabaseBackup and its dump.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.failureMessage": {
@@ -3700,12 +3704,8 @@ export const fieldDocs: FieldDocs = {
         "description": "FirstFailedAt is when a dependency of the running backup first stopped\nresolving, or the management API first stopped answering. The grace\nperiod starts at this time. It clears when the backup recovers.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
-      "status.jobName": {
-        "description": "JobName is the Job that dumps and uploads the database, while the Job\nexists. It clears when the operator recorded the dump and removed the\nJob. A failed Job stays until the backup is deleted, and its name stays\ntoo.",
-        "anchor": "#logicalbackuprdbmsstatus"
-      },
       "status.objectKey": {
-        "description": "ObjectKey is the full key of the dump in the backup bucket:\n<basePath>/<namespace>/<cluster>/<backupId>/<uid>/camunda.dump. The\nuid is the UID of this resource. Thus a backup id that is used again\nnever names the dump of another backup.",
+        "description": "ObjectKey is the full key of the dump in the backup bucket:\n<basePath>/<namespace>/_databases/<databaseConfig>/<uid>/database.dump.\nIt is the key that the DatabaseBackup recorded, and the uid is the\nUID of that DatabaseBackup. It is set when the dump completed.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.observedGeneration": {
@@ -3737,7 +3737,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.workloadConfigHash": {
-        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after every Zeebe pod runs this template, and the template\nuses the bucket of the backup storage contract. The operator compares\nit with the current hash before it renders the dump Job and before it\nrequests the Zeebe backup. It compares again until the Zeebe\nbackup is final. Before the request, a different hash fails the backup\nafter the grace period. After the request, a different hash fails the\nbackup at once, also when the Zeebe backup completed. The generation\nof the cluster is not sufficient, because a change of a referenced\nobject changes the hash but not the generation.",
+        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after every Zeebe pod runs this template, and the template\nuses the bucket of the backup storage contract. The operator compares\nit with the current hash before it creates the DatabaseBackup and\nbefore it requests the Zeebe backup. It compares again until the Zeebe\nbackup is final. Before the request, a different hash fails the backup\nafter the grace period. After the request, a different hash fails the\nbackup at once, also when the Zeebe backup completed. The generation\nof the cluster is not sufficient, because a change of a referenced\nobject changes the hash but not the generation.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.zeebeBackupId": {

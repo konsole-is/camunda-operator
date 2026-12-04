@@ -18,49 +18,24 @@ package logicalbackuprdbms
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
-	ocfjob "github.com/sourcehawk/operator-component-framework/pkg/primitives/job"
-	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
-	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 
-// errRepairable marks a cleanup failure that the user can repair. Examples
-// are a credentials Secret that exists but lost a key, or a failed cleanup
-// Job. The finalizer holds and polls for the repair. It does not release, and
-// it does not back off.
-var errRepairable = errors.New("cleanup is waiting for a repair")
-
-// errCleanupRunning means that the cleanup Job of the backup runs and that
-// the object delete waits for its result.
-var errCleanupRunning = errors.New("the cleanup Job is running")
-
-// finalize removes the artifacts of a deleted backup: the Job and the dump
-// object. The dump object is keyed strictly on the object key of this backup.
-// It never touches Zeebe backups. They belong to the continuous range that a
-// point-in-time restore consumes. The order matters. The Job goes first. The
-// object is deleted only after the live API confirms that the Job and its
-// pods are gone. Then an uploader that still terminates cannot recreate the
-// object after the delete. A transient error is returned, so the deletion
-// retries. The finalizer releases in two cases only: when the dependency
-// chain is gone (the cluster, the pinned bucket, or its credentials no longer
-// exist), or when the pinned bucket now points somewhere else. In both cases
-// it records an event that names what it left behind. So a dead or
-// retargeted contract never blocks the deletion, and the finalizer never
-// deletes the object of a stranger.
+// finalize removes the DatabaseBackup of a deleted backup and waits until it
+// is gone. The DatabaseBackup removes the dump, so the backup stays until
+// its dump is gone, and the cluster does not have to exist. It never touches
+// Zeebe backups. They belong to the continuous range that a point-in-time
+// restore consumes.
 func (r *LogicalBackupRDBMSReconciler) finalize(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
@@ -69,43 +44,28 @@ func (r *LogicalBackupRDBMSReconciler) finalize(
 		return settle, nil
 	}
 
-	gone, err := r.deleteJob(ctx, backup)
+	gone, waiting, err := r.deleteChild(ctx, backup)
 	if err != nil {
 		return settle, err
 	}
-	if !gone {
-		// The termination of the Job or its pods is not complete. The object
-		// must wait. If it does not wait, an upload that is still in flight
-		// can recreate it after the delete.
-		return hold{after: shortly.after}, nil
+	if waiting {
+		// The recorder folds the repeats of one event into a series, so a
+		// long wait shows as one event.
+		r.EventRecorder.Eventf(
+			backup,
+			nil,
+			corev1.EventTypeWarning,
+			eventReasonCleanup,
+			eventActionFinalize,
+			"Deletion is waiting until DatabaseBackup %s is gone. It removes the dump first, and its events "+
+				"name what holds it",
+			backup.Name,
+		)
 	}
-
-	if backup.Status.ObjectKey != "" {
-		left, err := r.deleteObject(ctx, backup)
-		if errors.Is(err, errCleanupRunning) {
-			return hold{after: shortly.after}, nil
-		}
-		if errors.Is(err, errRepairable) {
-			// The user must act. The finalizer polls for the repair instead of
-			// an exponential backoff, so the deletion finishes soon after the
-			// repair lands.
-			return hold{after: r.opts.RetryInterval}, nil
-		}
-		if err != nil {
-			return settle, err
-		}
-		if left != "" {
-			r.EventRecorder.Eventf(
-				backup,
-				nil,
-				corev1.EventTypeWarning,
-				eventReasonCleanup,
-				eventActionFinalize,
-				"The dump object %q was left behind: %s",
-				backup.Status.ObjectKey,
-				left,
-			)
-		}
+	if !gone {
+		// The watch on owned DatabaseBackups wakes the backup when the child
+		// goes. The poll is the safety net.
+		return hold{after: r.opts.RetryInterval}, nil
 	}
 
 	// The claim is released before the finalizer is removed. This also holds
@@ -117,272 +77,36 @@ func (r *LogicalBackupRDBMSReconciler) finalize(
 	return settle, r.releaseFinalizer(ctx, backup)
 }
 
-// deleteJob deletes the dump Job of the backup. It reports whether the Job
-// and every pod of this backup are gone from the live API. The Job name is
-// deterministic, so a crash that never recorded status.jobName still finds
-// the Job. The UID label decides whether the Job belongs to this backup. A
-// Job of another backup under the same name is left alone. The pods are
-// always checked by the UID of this backup, whichever Job holds the name now.
-// After a background delete, a foreign Job can take the name while the
-// uploader of this backup still terminates. That uploader must not be able
-// to recreate the object after the delete.
-func (r *LogicalBackupRDBMSReconciler) deleteJob(
+// deleteChild deletes the DatabaseBackup of the backup and reports whether it
+// is gone from the live API, and whether it was in deletion already before
+// this call. A DatabaseBackup of that name that this backup does not control
+// is left alone and counts as gone.
+func (r *LogicalBackupRDBMSReconciler) deleteChild(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
-) (bool, error) {
-	key := types.NamespacedName{Namespace: backup.Namespace, Name: components.JobName(backup)}
-
-	var job batchv1.Job
-	err := r.APIReader.Get(ctx, key, &job)
+) (gone, waiting bool, err error) {
+	var child v1.DatabaseBackup
+	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
 	switch {
-	case err != nil && !apierrors.IsNotFound(err):
-		return false, fmt.Errorf("reading the dump Job: %w", err)
-	case err == nil && components.JobBelongsTo(&job, backup):
-		if job.DeletionTimestamp.IsZero() {
-			// The observed UID is the precondition of the delete, so the read
-			// and the delete are one step. A same-named stranger that lands in
-			// between answers Conflict and survives. The generated Secrets use
-			// the same pattern through SSA metadata.uid. NotFound and Conflict
-			// both mean that the object changed under us. The requeue re-reads.
-			if err := r.Delete(
-				ctx, &job,
-				client.PropagationPolicy(metav1.DeletePropagationBackground),
-				client.Preconditions{UID: &job.UID},
-			); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-				return false, fmt.Errorf("deleting the dump Job: %w", err)
-			}
-		}
-
-		return false, nil
+	case apierrors.IsNotFound(err):
+		return true, false, nil
+	case err != nil:
+		return false, false, fmt.Errorf("reading the DatabaseBackup: %w", err)
+	case !metav1.IsControlledBy(&child, backup):
+		return true, false, nil
+	case !child.DeletionTimestamp.IsZero():
+		return false, true, nil
 	}
 
-	return r.podsGone(ctx, backup)
-}
-
-// podsGone reports whether no pod of this backup is left in the live API.
-// The pod template of the Job carries the backup UID, so the check follows
-// the backup, not the Job name. A pod that still terminates can still
-// upload. A foreign pod under the same Job name never holds the deletion.
-func (r *LogicalBackupRDBMSReconciler) podsGone(ctx context.Context, backup *v1.LogicalBackupRDBMS) (bool, error) {
-	pods, err := r.podsOf(ctx, backup)
-	if err != nil {
-		return false, err
+	// The UID precondition makes the read and the delete one step. A
+	// same-named stranger that lands in between answers Conflict and stays.
+	if err := r.Delete(
+		ctx, &child, client.Preconditions{UID: &child.UID},
+	); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
+		return false, false, fmt.Errorf("deleting the DatabaseBackup: %w", err)
 	}
 
-	return len(pods) == 0, nil
-}
-
-// deleteObject removes the dump from the pinned bucket, the one that the
-// backup wrote through. It does so only while the bucket still points where
-// it did at the start. It returns a non-empty reason when it leaves the
-// object behind on purpose. That happens when the dependency chain is gone
-// (the cluster, the contract, or the credentials Secret no longer exists), or
-// when the contract now points somewhere else. In the second case a delete
-// hits the object of a stranger at the same key. An error means that the
-// failure is repairable or transient, for example a Secret that lacks a key
-// or an API hiccup. Then the deletion retries until it succeeds.
-func (r *LogicalBackupRDBMSReconciler) deleteObject(
-	ctx context.Context,
-	backup *v1.LogicalBackupRDBMS,
-) (string, error) {
-	var cluster v1.CamundaCluster
-	clusterKey := types.NamespacedName{Namespace: backup.Namespace, Name: backup.Spec.ClusterRef.Name}
-	if err := r.APIReader.Get(ctx, clusterKey, &cluster); err != nil {
-		if apierrors.IsNotFound(err) {
-			return fmt.Sprintf("CamundaCluster %s is gone", clusterKey), nil
-		}
-
-		return "", fmt.Errorf("reading the cluster: %w", err)
-	}
-
-	var bucket v1.ObjectStorageConfig
-	if err := r.APIReader.Get(
-		ctx, types.NamespacedName{Namespace: backup.Namespace, Name: backup.Status.BucketRef}, &bucket,
-	); err != nil {
-		if apierrors.IsNotFound(err) {
-			return fmt.Sprintf(
-				"the pinned ObjectStorageConfig %q is gone", backup.Status.BucketRef,
-			), nil
-		}
-
-		return "", fmt.Errorf("reading ObjectStorageConfig %q: %w", backup.Status.BucketRef, err)
-	}
-	if location := bucket.Location(); location != backup.Status.BucketLocation {
-		// The contract was retargeted under the object. The same key in the
-		// new location belongs to a stranger. To leave the old object is the
-		// safe failure.
-		return fmt.Sprintf(
-			"ObjectStorageConfig %q now points at %s, but the dump was written to %s; "+
-				"deleting there could hit an unrelated object",
-			bucket.Name, location, backup.Status.BucketLocation,
-		), nil
-	}
-
-	// Cleanup runs where the identity lives. A workload-identity bucket
-	// binds the CLUSTER ServiceAccount, which the manager does not have. So
-	// the delete runs as a Job under that ServiceAccount, the same identity
-	// surface that uploaded the object. The manager cleans a credentials-mode
-	// bucket directly. It holds the Secret, and no pod identity is involved.
-	credentials := bucket.CredentialsSecret()
-	if credentials == nil {
-		return r.cleanupWithJob(ctx, backup, &cluster, &bucket)
-	}
-
-	var creds *objectstore.Credentials
-	{
-		// The finalizer reads the Secret the Job read, so it deletes with
-		// exactly the credentials that the upload used.
-		local := types.NamespacedName{Namespace: cluster.Namespace, Name: credentials.Name}
-		var secret corev1.Secret
-		if err := r.APIReader.Get(ctx, local, &secret); err != nil {
-			if apierrors.IsNotFound(err) {
-				return fmt.Sprintf("the bucket credentials Secret %s is gone", local), nil
-			}
-
-			return "", fmt.Errorf("reading the bucket credentials %s: %w", local, err)
-		}
-		parsed, err := objectstore.CredentialsFrom(&bucket, secret.Data)
-		if err != nil {
-			// The Secret exists but a configured key is missing. That is
-			// repairable, so the deletion is held and retried, not released.
-			// A release orphans the dump during an edit that is in progress.
-			// The event makes the hold visible, so the user knows what to fix.
-			r.EventRecorder.Eventf(
-				backup,
-				nil,
-				corev1.EventTypeWarning,
-				eventReasonCleanup,
-				eventActionFinalize,
-				"Deletion is waiting for the bucket credentials Secret %s to be repaired: %v",
-				local,
-				err,
-			)
-
-			return "", fmt.Errorf("%w: the bucket credentials do not resolve: %w", errRepairable, err)
-		}
-		creds = parsed
-	}
-
-	store, err := r.opts.OpenBucket(ctx, &bucket, creds)
-	if err != nil {
-		return "", fmt.Errorf("opening the bucket: %w", err)
-	}
-	defer store.Close()
-
-	if err := store.Delete(ctx, backup.Status.ObjectKey); err != nil {
-		return "", fmt.Errorf("deleting %q: %w", backup.Status.ObjectKey, err)
-	}
-
-	return "", nil
-}
-
-// cleanupWithJob removes the dump object through a cleanup Job in the
-// namespace of the backup. The Job runs under the cluster ServiceAccount that
-// the workload identity of the bucket is bound to. The Job name is
-// deterministic, and its creation is a create-only identity claim, like the
-// dump Job. A running Job holds the delete (errCleanupRunning). A completed
-// Job is removed, and the cleanup counts as done. A failed Job holds the
-// deletion visibly (errRepairable) with an event that names the Job. The
-// user inspects the Job. When the user deletes it, the cleanup retries with
-// a fresh Job.
-func (r *LogicalBackupRDBMSReconciler) cleanupWithJob(
-	ctx context.Context,
-	backup *v1.LogicalBackupRDBMS,
-	cluster *v1.CamundaCluster,
-	bucket *v1.ObjectStorageConfig,
-) (string, error) {
-	key := types.NamespacedName{Namespace: backup.Namespace, Name: components.CleanupJobName(backup)}
-
-	var job batchv1.Job
-	err := r.APIReader.Get(ctx, key, &job)
-	switch {
-	case err != nil && !apierrors.IsNotFound(err):
-		return "", fmt.Errorf("reading the cleanup Job: %w", err)
-	case err == nil && !components.JobBelongsTo(&job, backup):
-		r.cleanupEvent(backup, "Deletion is waiting: Job %s belongs to another backup", key)
-
-		return "", fmt.Errorf("%w: the cleanup Job name %s is taken by another backup", errRepairable, key)
-	case err == nil:
-		return r.watchCleanupJob(ctx, backup, &job)
-	}
-
-	pod, failure, err := r.resolvePod(ctx, cluster, backup)
-	if err != nil {
-		return "", err
-	}
-	if failure != nil {
-		r.cleanupEvent(
-			backup, "Deletion is waiting: the cleanup Job cannot be rendered: %s", failure.Message,
-		)
-
-		return "", fmt.Errorf("%w: %s", errRepairable, failure.Message)
-	}
-
-	cleanup, err := components.BuildCleanupJob(components.CleanupJobInput{
-		Backup:             backup,
-		ClusterName:        cluster.Name,
-		Dump:               pod.settings,
-		BackupOwnsDump:     pod.owned,
-		Bucket:             bucket,
-		ServiceAccountName: pod.account,
-		AccountPodLabels:   pod.accountLabels,
-		ObjectKey:          backup.Status.ObjectKey,
-		CLIImage:           r.opts.CLIImage,
-	})
-	if err != nil {
-		return "", err
-	}
-	if err := controllerutil.SetControllerReference(backup, cleanup, r.Scheme); err != nil {
-		return "", fmt.Errorf("owning the cleanup Job: %w", err)
-	}
-	// Create-only, like every identity claim on a deterministic name. An
-	// AlreadyExists lost the race to a concurrent reconcile, and the requeue
-	// re-reads.
-	if err := r.Create(ctx, cleanup); err != nil && !apierrors.IsAlreadyExists(err) {
-		return "", fmt.Errorf("creating the cleanup Job: %w", err)
-	}
-
-	return "", errCleanupRunning
-}
-
-// watchCleanupJob maps the observed cleanup Job onto the deletion: done,
-// still running, or held on a failure that the user must see.
-func (r *LogicalBackupRDBMSReconciler) watchCleanupJob(
-	ctx context.Context,
-	backup *v1.LogicalBackupRDBMS,
-	job *batchv1.Job,
-) (string, error) {
-	status, err := ocfjob.DefaultConvergingStatusHandler(concepts.ConvergingOperationNone, job)
-	if err != nil {
-		return "", err
-	}
-
-	switch status.Status {
-	case concepts.CompletionStatusCompleted:
-		// The object is gone. The Job served its purpose.
-		if err := r.Delete(
-			ctx, job,
-			client.PropagationPolicy(metav1.DeletePropagationBackground),
-			client.Preconditions{UID: &job.UID},
-		); err != nil && !apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-			return "", fmt.Errorf("removing the finished cleanup Job: %w", err)
-		}
-
-		return "", nil
-	case concepts.CompletionStatusFailing:
-		r.cleanupEvent(
-			backup,
-			"Deletion is waiting: the cleanup Job %s/%s failed (%s); inspect it, fix the cause, "+
-				"and delete the Job to retry",
-			job.Namespace, job.Name, status.Reason,
-		)
-
-		return "", fmt.Errorf(
-			"%w: the cleanup Job %s/%s failed", errRepairable, job.Namespace, job.Name,
-		)
-	}
-
-	return "", errCleanupRunning
+	return false, false, nil
 }
 
 // releaseFinalizer removes the finalizer against the live object and retries
@@ -405,13 +129,4 @@ func (r *LogicalBackupRDBMSReconciler) releaseFinalizer(
 
 		return r.Update(ctx, &current)
 	})
-}
-
-// cleanupEvent records why the deletion is held, so the hold is visible.
-func (r *LogicalBackupRDBMSReconciler) cleanupEvent(
-	backup *v1.LogicalBackupRDBMS, format string, args ...any,
-) {
-	r.EventRecorder.Eventf(
-		backup, nil, corev1.EventTypeWarning, eventReasonCleanup, eventActionFinalize, format, args...,
-	)
 }

@@ -42,8 +42,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	restorepkg "github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
@@ -414,9 +414,9 @@ func createBackup(w *world, mutate ...func(*v1.LogicalBackupRDBMS)) *v1.LogicalB
 		Version:        worldVersion,
 		BucketRef:      w.bucket.Name,
 		BucketLocation: w.bucket.Location(),
-		ObjectKey: logicalbackup.ObjectKeyPrefix(
-			w.bucket.BasePath(), w.namespace, w.cluster.Name, backupID,
-		) + "/" + string(backup.UID) + "/camunda.dump",
+		ObjectKey: databasebackup.ObjectKey(
+			w.bucket.BasePath(), w.namespace, w.dbConfig.Name, backup.UID,
+		),
 		StorageSizes: v1.LogicalBackupStorageSizes{Zeebe: &size},
 	}
 	for _, m := range mutate {

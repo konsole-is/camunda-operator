@@ -83,13 +83,35 @@ The dump Job fails after `spec.pod.activeDeadlineSeconds`, 24 hours by default. 
 
 ## Schedules
 
-No schedule creates a `DatabaseBackup`. A [BackupSchedule](backupschedule.md) backs up a `CamundaCluster`. For backups on a schedule, a tool of your own, such as a CronJob, creates each `DatabaseBackup`. It also deletes the old ones.
+No schedule creates a `DatabaseBackup` of its own. A [BackupSchedule](backupschedule.md) backs up a `CamundaCluster`. For backups on a schedule, a tool of your own, such as a CronJob, creates each `DatabaseBackup`. It also deletes the old ones.
+
+When the tool deletes old backups, it must skip a `DatabaseBackup` that has an owner reference. A [LogicalBackupRDBMS](logicalbackuprdbms.md) owns such a `DatabaseBackup`, and its restore needs the dump. The owned ones carry the label `camunda.io/logical-backup-rdbms`, so this selector lists only the others:
+
+```bash
+kubectl get dbbackup -n camunda-management -l '!camunda.io/logical-backup-rdbms'
+```
+
+## Owned by a LogicalBackupRDBMS
+
+A [LogicalBackupRDBMS](logicalbackuprdbms.md) dumps the database of its cluster through a `DatabaseBackup` of its own name. The `LogicalBackupRDBMS` controls it, and `status.databaseBackup` of the `LogicalBackupRDBMS` names it. It carries the labels `camunda.io/logical-backup-rdbms: <name>` and `camunda.io/cluster: <cluster>`, so you can list the dumps of one cluster:
+
+```bash
+kubectl get dbbackup -n my-cluster-ns -l camunda.io/cluster=my-cluster
+```
+
+The `LogicalBackupRDBMS` reports the waits and the failure of its `DatabaseBackup` in its own `Ready` condition. Deleting the `LogicalBackupRDBMS` deletes the `DatabaseBackup` and its dump. Do not delete such a `DatabaseBackup` by hand. Its dump goes, and a restore of the `LogicalBackupRDBMS` then fails.
 
 ## Deletion
 
 When you delete the backup, the operator deletes a Job that still runs, waits until its pods are gone, and then deletes the dump. If the bucket uses workload identity, the delete runs as the Job `<name>-cleanup` under `spec.serviceAccountName`. A failed cleanup Job holds the deletion and records an event that names the Job. Read its logs, correct the cause, and delete the Job to retry.
 
-The dump stays in the bucket in two cases: the `ObjectStorageConfig` or its credentials Secret is gone, or the `ObjectStorageConfig` now points at another location. The `DatabaseBackup` is then deleted, and the Warning event `ArtifactCleanupFailed` names the key that stays.
+The dump stays in the bucket in these cases:
+
+- The `ObjectStorageConfig` or its credentials Secret is gone.
+- The `ObjectStorageConfig` now points at another location.
+- The bucket uses workload identity, and the ServiceAccount of `spec.serviceAccountName` is gone. The cleanup pod cannot start without it.
+
+The `DatabaseBackup` is then deleted, and the Warning event `ArtifactCleanupFailed` names the key that stays.
 
 ## Status
 

@@ -18,7 +18,6 @@ package logicalbackuprdbms
 
 import (
 	"context"
-	"sync"
 	"testing"
 	"time"
 
@@ -30,9 +29,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaadmin/camundaadmintest"
-	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
 
@@ -47,33 +44,8 @@ var (
 	ctx           context.Context
 	k8sClient     client.Client
 	managementAPI *camundaadmintest.Server
-	bucket        *fakeBucket
 	reconciler    *LogicalBackupRDBMSReconciler
 )
-
-// fakeBucket records the deletes of the finalizer. It stands in for the
-// backup bucket.
-type fakeBucket struct {
-	mu      sync.Mutex
-	deleted []string
-}
-
-func (b *fakeBucket) Delete(_ context.Context, key string) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.deleted = append(b.deleted, key)
-
-	return nil
-}
-
-func (b *fakeBucket) Close() {}
-
-func (b *fakeBucket) Deleted() []string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	return append([]string(nil), b.deleted...)
-}
 
 func TestLogicalBackupRDBMSController(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -81,14 +53,14 @@ func TestLogicalBackupRDBMSController(t *testing.T) {
 	RunSpecs(t, "LogicalBackupRDBMS Controller Suite")
 }
 
-// The CamundaCluster controller is deliberately absent. The specs publish the
-// management binding and the credential copies themselves, so the suite tests
-// the backup controller against the contract, not the producer.
+// The CamundaCluster and DatabaseBackup controllers are deliberately absent.
+// The specs publish the management binding and the status of the
+// DatabaseBackup themselves, so the suite tests the backup controller against
+// the contract, not the producer.
 var _ = BeforeSuite(func() {
 	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
 
 	managementAPI = camundaadmintest.New()
-	bucket = &fakeBucket{}
 
 	env = envtest.Start(func(mgr ctrl.Manager) error {
 		reconciler = &LogicalBackupRDBMSReconciler{
@@ -98,7 +70,6 @@ var _ = BeforeSuite(func() {
 		}
 
 		return reconciler.SetupWithManager(mgr, Options{
-			CLIImage:      "ghcr.io/konsole-is/camunda-operator-cli:test",
 			RetryInterval: time.Second,
 			// Small graces, so the specs that outwait them stay fast. The
 			// windows that the specs assert within must stay well inside these.
@@ -107,11 +78,6 @@ var _ = BeforeSuite(func() {
 			// for 2 s more before it recovers the dependency.
 			MidRunGrace:       8 * time.Second,
 			RegistrationGrace: 4 * time.Second,
-			OpenBucket: func(
-				context.Context, *v1.ObjectStorageConfig, *objectstore.Credentials,
-			) (ArtifactBucket, error) {
-				return bucket, nil
-			},
 		})
 	})
 

@@ -16,7 +16,7 @@ limitations under the License.
 
 // Package logicalrestorerdbms renders the Job that restores a logical backup
 // into the relational database of a suspended orchestration cluster. The Job is
-// the mirror image of the dump Job in pkg/components/logicalbackuprdbms: an
+// the mirror image of the dump Job in pkg/components/databasebackup: an
 // init container downloads the archive from the backup bucket into a scratch
 // volume, a second one drops the tables of the target, then the main container
 // runs pg_restore against the target. The package is pure: spec in, resources

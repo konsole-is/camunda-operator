@@ -50,9 +50,10 @@ var errCleanupRunning = errors.New("the cleanup Job is running")
 // finalize removes the artifacts of a deleted backup: the dump Job and the
 // dump object. The object goes only after the live API shows that the Job and
 // its pods are gone, so an upload that still runs cannot write the object
-// again after the delete. The finalizer leaves the object in two cases, and
-// records an event that names it: the pinned bucket contract or its
-// credentials no longer exist, or the contract now points somewhere else.
+// again after the delete. The finalizer leaves the object in three cases,
+// and records an event that names it: the pinned bucket contract, its
+// credentials, or the ServiceAccount of a cleanup with workload identity no
+// longer exist, or the contract now points somewhere else.
 // Thus a dead or retargeted contract never blocks the deletion, and the
 // finalizer never deletes an object of a stranger.
 func (r *Reconciler) finalize(ctx context.Context, backup *v1.DatabaseBackup) (hold, error) {
@@ -265,7 +266,8 @@ func (r *Reconciler) deleteObject(ctx context.Context, backup *v1.DatabaseBackup
 // ServiceAccount and with the pod block of the backup. A running Job holds
 // the deletion. A completed Job is removed, and the cleanup is done. A failed
 // Job holds the deletion with an event that names it. When the user deletes
-// the failed Job, the cleanup tries again with a new one.
+// the failed Job, the cleanup tries again with a new one. A ServiceAccount
+// that does not exist returns why the object stays.
 func (r *Reconciler) cleanupWithJob(
 	ctx context.Context,
 	backup *v1.DatabaseBackup,
@@ -282,7 +284,19 @@ func (r *Reconciler) cleanupWithJob(
 		r.cleanupEvent(backup, "Deletion is waiting: Job %s belongs to another backup", key)
 
 		return "", fmt.Errorf("%w: the cleanup Job name %s is taken by another backup", errRepairable, key)
-	case err == nil:
+	case err == nil && succeeded(&job):
+		return r.watchCleanupJob(ctx, backup, &job)
+	}
+
+	found := err == nil
+
+	// Without its ServiceAccount the cleanup pod never starts. The account of
+	// a cluster goes with the cluster.
+	left, err := r.accountGone(ctx, backup)
+	if err != nil || left != "" {
+		return left, err
+	}
+	if found {
 		return r.watchCleanupJob(ctx, backup, &job)
 	}
 
@@ -308,6 +322,38 @@ func (r *Reconciler) cleanupWithJob(
 	}
 
 	return "", errCleanupRunning
+}
+
+// succeeded reports whether job reached its Complete condition.
+func succeeded(job *batchv1.Job) bool {
+	for _, condition := range job.Status.Conditions {
+		if condition.Type == batchv1.JobComplete && condition.Status == corev1.ConditionTrue {
+			return true
+		}
+	}
+
+	return false
+}
+
+// accountGone returns why the dump stays when spec.serviceAccountName names a
+// ServiceAccount that does not exist, or "". The default account of the
+// namespace counts as present.
+func (r *Reconciler) accountGone(ctx context.Context, backup *v1.DatabaseBackup) (string, error) {
+	name := backup.Spec.ServiceAccountName
+	if name == "" {
+		return "", nil
+	}
+
+	key := types.NamespacedName{Namespace: backup.Namespace, Name: name}
+	if err := r.APIReader.Get(ctx, key, &corev1.ServiceAccount{}); err != nil {
+		if apierrors.IsNotFound(err) {
+			return fmt.Sprintf("the ServiceAccount %s that the cleanup runs under is gone", key), nil
+		}
+
+		return "", fmt.Errorf("reading the ServiceAccount %s: %w", key, err)
+	}
+
+	return "", nil
 }
 
 // watchCleanupJob maps the observed cleanup Job onto the deletion: done,

@@ -297,6 +297,13 @@ func itBacksUpTheRelationalCluster(cluster *v1.CamundaCluster) {
 		Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
 		Expect(*backup.Status.ZeebeBackupID).NotTo(BeZero())
 
+		By("finding the completed DatabaseBackup that holds the dump")
+		Expect(backup.Status.DatabaseBackup).To(Equal(rdbmsBackupName))
+		var child v1.DatabaseBackup
+		Expect(utils.Get(dbBackupResource, backup.Status.DatabaseBackup, cluster.Namespace, &child)).To(Succeed())
+		Expect(child.Status.Phase).To(Equal(v1.DatabaseBackupCompleted))
+		Expect(child.Status.ObjectKey).To(Equal(backup.Status.ObjectKey))
+
 		By("finding a non-empty dump in RustFS")
 		objects, err := utils.RustFSObjectsWithPrefix(rustfsNamespace, backup.Status.ObjectKey, storeTimeout)
 		Expect(err).NotTo(HaveOccurred())
@@ -316,6 +323,11 @@ func itBacksUpTheRelationalCluster(cluster *v1.CamundaCluster) {
 		Eventually(func(g Gomega) {
 			expectGone(g, lbrdbmsResource, rdbmsBackupName, cluster.Namespace)
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
+
+		By("checking that the DatabaseBackup went with it")
+		Eventually(func(g Gomega) {
+			expectGone(g, dbBackupResource, backup.Status.DatabaseBackup, cluster.Namespace)
+		}, time.Minute, 5*time.Second).Should(Succeed())
 
 		By("checking that the dump is gone from RustFS")
 		objects, err := utils.RustFSObjectsWithPrefix(rustfsNamespace, backup.Status.ObjectKey, storeTimeout)
