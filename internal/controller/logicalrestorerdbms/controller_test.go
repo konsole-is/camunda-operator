@@ -1110,6 +1110,51 @@ var _ = Describe("LogicalRestoreRDBMS of the logical database", func() {
 		}, timeout, interval).Should(BeEmpty())
 	})
 
+	// A child reports Failed before it stops its Job, and an unfinished Job
+	// can start another pod.
+	It("keeps its writer Lease after its child failed until the unfinished Job of the child ends", func() {
+		w := newWorld()
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+		child := childOf(lrr)
+		startChild(lrr)
+		job := &batchv1.Job{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: child.Name + "-pg-restore", Namespace: w.namespace,
+				Labels: map[string]string{databaserestore.RestoreUIDLabel: string(child.UID)},
+			},
+			Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+				RestartPolicy: corev1.RestartPolicyNever,
+				Containers:    []corev1.Container{{Name: "restore", Image: "postgres:17"}},
+			}}},
+		}
+		Expect(k8sClient.Create(ctx, job)).To(Succeed())
+
+		failChild(lrr, "the pg_restore Job failed: BackoffLimitExceeded")
+		expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Consistently(func() []string {
+			return writersNaming(lrr)
+		}, "2s", interval).Should(HaveLen(1), "the Job of the child can still start a pod")
+
+		markJob(w.namespace, job.Name, batchv1.JobFailed)
+		Eventually(func() []string {
+			return writersNaming(lrr)
+		}, timeout, interval).Should(BeEmpty())
+	})
+
+	// The grace must end also when the restore cannot render its child at
+	// all.
+	It("fails after the grace when the dump block of the target does not resolve", func() {
+		w := newWorld(func(cluster *v1.CamundaCluster) { cluster.Spec.PresetRef = "missing-preset" })
+		backup := createBackup(w)
+		lrr := createRestore(w, backup.Name)
+
+		expectReason(lrr, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonInvalidReference)
+		reached := expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("did not recover"))
+		Expect(reached.Status.FailureMessage).To(ContainSubstring("missing-preset"))
+	})
+
 	It("stops a restoring child of a failed restore and keeps its writer Lease until the child is gone", func() {
 		w := newWorld()
 		backup := createBackup(w)

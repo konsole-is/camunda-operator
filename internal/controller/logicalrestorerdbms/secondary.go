@@ -111,10 +111,6 @@ func (r *Reconciler) createChild(
 			),
 		}), nil
 	}
-	// The wait for a reader ended. A child that has not started gets the
-	// full grace of its own.
-	restore.Recovered(&lrr.Status.RestoreProgress)
-
 	clusterDump, failure, err := r.clusterDump(ctx, resolved.cluster)
 	if err != nil {
 		return restore.Outcome{}, err
@@ -122,6 +118,9 @@ func (r *Reconciler) createChild(
 	if failure != nil {
 		return r.holdStarted(lrr, failure), nil
 	}
+	// The waits before the child ended. A child that has not started gets
+	// the full grace of its own.
+	restore.Recovered(&lrr.Status.RestoreProgress)
 
 	child := components.BuildDatabaseRestore(components.DatabaseRestoreInput{
 		Restore:          lrr,

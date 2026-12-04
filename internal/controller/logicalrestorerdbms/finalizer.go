@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -99,8 +100,9 @@ func (r *Reconciler) deleteChild(
 // childSettled reports whether the DatabaseRestore of an ended restore can
 // write the database no more. A child that did not end is deleted, and it
 // counts until it is gone, because it can still start a pod. A child that
-// ended counts while a pod of it runs. The restore keeps its writer Lease
-// and its claim until then, because the DatabaseRestore holds no Lease.
+// ended counts while an unfinished Job of it exists or a pod of it runs. The
+// restore keeps its writer Lease and its claim until then, because the
+// DatabaseRestore holds no Lease.
 func (r *Reconciler) childSettled(ctx context.Context, lrr *v1.LogicalRestoreRDBMS) (bool, error) {
 	child, err := r.liveChild(ctx, lrr)
 	switch {
@@ -116,13 +118,22 @@ func (r *Reconciler) childSettled(ctx context.Context, lrr *v1.LogicalRestoreRDB
 		return false, nil
 	}
 
+	selector := client.MatchingLabels{databaserestore.RestoreUIDLabel: string(child.UID)}
+
+	// A child reports Failed before it stops its Job, and an unfinished Job
+	// can start another pod.
+	var jobs batchv1.JobList
+	if err := r.APIReader.List(ctx, &jobs, client.InNamespace(child.Namespace), selector); err != nil {
+		return false, fmt.Errorf("listing the Jobs of DatabaseRestore %s: %w", client.ObjectKeyFromObject(child), err)
+	}
+	for i := range jobs.Items {
+		if !finished(&jobs.Items[i]) {
+			return false, nil
+		}
+	}
+
 	var pods corev1.PodList
-	if err := r.APIReader.List(
-		ctx,
-		&pods,
-		client.InNamespace(child.Namespace),
-		client.MatchingLabels{databaserestore.RestoreUIDLabel: string(child.UID)},
-	); err != nil {
+	if err := r.APIReader.List(ctx, &pods, client.InNamespace(child.Namespace), selector); err != nil {
 		return false, fmt.Errorf("listing the pods of DatabaseRestore %s: %w", client.ObjectKeyFromObject(child), err)
 	}
 	for i := range pods.Items {
@@ -132,6 +143,18 @@ func (r *Reconciler) childSettled(ctx context.Context, lrr *v1.LogicalRestoreRDB
 	}
 
 	return true, nil
+}
+
+// finished reports whether job reached its Complete or Failed condition.
+func finished(job *batchv1.Job) bool {
+	for _, condition := range job.Status.Conditions {
+		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
+		if done && condition.Status == corev1.ConditionTrue {
+			return true
+		}
+	}
+
+	return false
 }
 
 // liveChild reads the DatabaseRestore that lrr controls from the live API, or
