@@ -84,7 +84,8 @@ type resolver struct {
 // them rolls the pods. The inputs of the buckets go to BucketHashInputs
 // instead. A failed check returns a
 // *conditions.PreCheckFailure: InvalidReference for a dangling reference or
-// an invalid effective spec, MissingSecret for a missing Secret or key. Any
+// an invalid effective spec, UnsupportedVersion for a version that the
+// operator does not support, MissingSecret for a missing Secret or key. Any
 // other error is a transient API failure.
 func (r *CamundaClusterReconciler) preCheck(
 	ctx context.Context,
@@ -127,7 +128,8 @@ func (r *CamundaClusterReconciler) preCheck(
 
 // resolveEffective reads the preset that spec.presetRef names and the
 // release that spec.releaseRef names, merges them under the cluster spec,
-// validates the result, and sets in.Effective and in.Images. An invalid
+// validates the result, and sets in.Effective and in.Images. A version that
+// the operator does not support maps to UnsupportedVersion. An invalid
 // merged spec maps to InvalidReference with the fields named.
 func (res *resolver) resolveEffective(ctx context.Context, in *components.Input) error {
 	var preset *v1.CamundaClusterPresetSpec
@@ -162,6 +164,9 @@ func (res *resolver) resolveEffective(ctx context.Context, in *components.Input)
 	}
 
 	merged := components.MergeSpec(res.cluster.Spec, preset, release)
+	if failure := components.CheckSupportedVersion(merged); failure != nil {
+		return failure
+	}
 	if err := components.ValidateMerged(merged); err != nil {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
@@ -214,7 +219,10 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 
 // resolveStorage resolves the storage of the cluster into in.Storage, records
 // each object that it read as a hash input, and checks the Secrets that the
-// pods read.
+// pods read. It needs in.Effective. A DatabaseServerConfig that does not
+// report the version of the server that its spec names yet maps to
+// ServerVersionUnknown, and a PostgreSQL server below the floor of the minor
+// of the cluster maps to UnsupportedVersion.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
 	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
 	if err != nil {
@@ -242,12 +250,42 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 		return nil
 	}
 
+	server := storage.Read.DatabaseServerConfig
+	if failure := serverVersionUnknown(server); failure != nil {
+		return failure
+	}
+	if failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion); failure != nil {
+		return failure
+	}
+
 	creds := storage.Database.Credentials
 	if err := res.checkLocalSecret(ctx, creds.Name, creds.UsernameKey, creds.PasswordKey); err != nil {
 		return err
 	}
 
 	return res.checkDumpCredentials(ctx, storage.Read.DatabaseConfig.Spec.BackupCredentialsSecretRef)
+}
+
+// serverVersionUnknown returns the failure for a DatabaseServerConfig whose
+// status does not describe the server that its spec names, or nil.
+func serverVersionUnknown(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
+	if server.ProbedForCurrentSpec() {
+		return nil
+	}
+
+	message := fmt.Sprintf(
+		"DatabaseServerConfig %s has not reported the version of its server yet. Wait until it reports Ready",
+		client.ObjectKeyFromObject(server),
+	)
+	if server.Status.ProbedAt != nil {
+		message = fmt.Sprintf(
+			"DatabaseServerConfig %s has not reached the server that its spec names now, so the version "+
+				"that it reports belongs to the server before that change. Wait until it reports Ready",
+			client.ObjectKeyFromObject(server),
+		)
+	}
+
+	return &conditions.PreCheckFailure{Reason: v1.ReasonServerVersionUnknown, Message: message}
 }
 
 // checkDumpCredentials reports the backup user of the database as a Warning

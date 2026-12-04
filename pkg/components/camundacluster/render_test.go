@@ -27,6 +27,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
@@ -890,12 +891,15 @@ func TestRenderConnectorsOIDCAndEmbeddedGateway(t *testing.T) {
 }
 
 // Every CAMUNDA_, ZEEBE_, and SPRING_ variable of every process of every
-// golden fixture is a declared key. This is the gate against configuration
-// drift: a key that 8.9 does not read cannot leave the renderer.
+// golden fixture is a key that is declared for the minor of the fixture. This
+// is the gate against configuration drift.
 func TestRenderOnlyDeclaredKeys(t *testing.T) {
 	t.Parallel()
 
 	for name, in := range goldenFixtures(t) {
+		minor, err := camundaversion.MinorOf(in.Effective.Version)
+		require.NoError(t, err, name)
+
 		for _, p := range Resolve(in.Effective) {
 			for _, e := range render(in, p).env {
 				if !strings.HasPrefix(e.Name, "CAMUNDA_") &&
@@ -903,7 +907,10 @@ func TestRenderOnlyDeclaredKeys(t *testing.T) {
 					!strings.HasPrefix(e.Name, "SPRING_") {
 					continue
 				}
-				assert.True(t, camundaconfig.IsDeclared(e.Name), "%s/%s: %s is not declared", name, p.Component, e.Name)
+				assert.True(
+					t, camundaconfig.IsDeclaredFor(minor, e.Name),
+					"%s/%s: %s is not declared for %s", name, p.Component, e.Name, minor,
+				)
 			}
 		}
 	}

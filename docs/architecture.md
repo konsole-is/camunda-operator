@@ -224,6 +224,6 @@ To use the custom resources from Go, see [Use the API types from Go](go-api.md).
 
 ## Support policy
 
-- **Camunda 8.9 and later.** The operator runs the orchestration cluster of Camunda 8.9 and later. A `CamundaCluster` with a lower version reports `InvalidReference`, and the message contains `is below the supported floor 8.9.0`.
+- **Camunda 8.9 and 8.10.** The operator runs Camunda 8.9 and 8.10. A `CamundaCluster`, `CamundaOptimize`, or `CamundaManagementCluster` on another minor reports `UnsupportedVersion`. The message contains `is not supported: the operator supports 8.9 and 8.10`.
 - **Minor releases are the test matrix.** Each release of the operator is tested against the newest patch of each supported Camunda minor.
 - **Elasticsearch through ECK, PostgreSQL through CloudNativePG.** `ElasticsearchCluster` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. `Database` creates a logical database on any PostgreSQL server, whether a `DatabaseServer` runs it or you do. See [Installation](installation.md#requirements).

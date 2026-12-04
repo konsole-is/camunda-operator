@@ -605,7 +605,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.version": {
-        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version below 8.9.0, also when it comes\nfrom the release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
+        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version whose minor it does not support,\nwith Ready reason UnsupportedVersion, also when the version comes from\nthe release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
         "anchor": "#camundaclusterspec"
       },
       "spec.zeebe": {
@@ -1339,7 +1339,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version below 8.9.0, also when it comes\nfrom the release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
+        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version whose minor it does not support,\nwith Ready reason UnsupportedVersion, also when the version comes from\nthe release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.zeebe": {
@@ -1485,7 +1485,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.console.version": {
-        "description": "Version is the Console version, as a full semantic version. The\noperator supports 8.9.0 and later.",
+        "description": "Version is the Console version, as a full semantic version. The\noperator refuses a version whose minor it does not support.",
         "anchor": "#consolespec"
       },
       "spec.identity": {
@@ -1589,7 +1589,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.identity.version": {
-        "description": "Version is the Management Identity version, as a full semantic version.\nThe operator supports 8.9.0 and later.",
+        "description": "Version is the Management Identity version, as a full semantic version.\nThe operator refuses a version whose minor it does not support.",
         "anchor": "#identityspec"
       },
       "spec.identityProvider": {
@@ -1841,7 +1841,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.webModeler.version": {
-        "description": "Version is the Web Modeler version, as a full semantic version. The\noperator supports 8.9.0 and later.",
+        "description": "Version is the Web Modeler version, as a full semantic version. The\noperator refuses a version whose minor it does not support.",
         "anchor": "#webmodelerspec"
       },
       "spec.webModeler.websockets": {
@@ -2555,7 +2555,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#releaseenvspec"
       },
       "spec.version": {
-        "description": "Version is the Camunda version of the orchestration cluster processes,\nas a full semantic version. A cluster that references the release\nrefuses an effective version below 8.9.0. Its own spec.version wins over\nthis value.",
+        "description": "Version is the Camunda version of the orchestration cluster processes,\nas a full semantic version. A cluster that references the release\nrefuses an effective version whose minor the operator does not support.\nIts own spec.version wins over this value.",
         "anchor": "#camundareleasespec"
       },
       "spec.zeebe": {
@@ -2793,7 +2793,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.version": {
-        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses\na version below 14, also when it comes from the release. Required\nunless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
+        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". The server refuses a version below 14, also when it comes from\nthe release. 14 is the lowest PostgreSQL major of the Camunda minors\nthat the operator supports. A CamundaCluster on a minor with a higher\nfloor refuses a server below that floor: Camunda 8.10 needs PostgreSQL\n15 or later. Required unless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
         "anchor": "#databaseserverspec"
       },
       "status": {
@@ -4733,7 +4733,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version below 8.9.0, also when it comes\nfrom the release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
+        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version whose minor it does not support,\nwith Ready reason UnsupportedVersion, also when the version comes from\nthe release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.zeebe": {
@@ -6121,7 +6121,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason InvalidReference.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       },
       "status": {
@@ -6311,7 +6311,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason InvalidReference.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       }
     }

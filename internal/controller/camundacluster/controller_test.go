@@ -42,12 +42,15 @@ import (
 )
 
 // lowerVersion is one patch below the version that newCluster sets, so a spec
-// can ask for a version that the brokers already run past. skippedVersion is
-// two minors above runningVersion, so it skips 8.10.
+// can ask for a version that the brokers already run past. The operator runs
+// no cluster on retainedVersion, so only a broker claim that a spec stamps by
+// hand carries it. skippedVersion is two minors above retainedVersion, so it
+// skips 8.9.
 const (
-	runningVersion = "8.9.9"
-	lowerVersion   = "8.9.8"
-	skippedVersion = "8.11.0"
+	runningVersion  = "8.9.9"
+	lowerVersion    = "8.9.8"
+	retainedVersion = "8.8.9"
+	skippedVersion  = "8.10.13"
 )
 
 // newNamespace creates a uniquely named Namespace and registers its deletion.
@@ -389,6 +392,23 @@ func createBoundBrokerClaim(
 	DeferCleanup(func() { _ = k8sClient.Delete(ctx, claim) })
 	stampClaimCapacity(claim, size)
 	return claim
+}
+
+// createRetainedBrokerClaim creates a bound broker claim of cluster that
+// carries the broker version stamp of version, as the claims of a deleted
+// cluster on retained volumes carry it. cluster need not exist yet.
+func createRetainedBrokerClaim(cluster *v1.CamundaCluster, version string) {
+	GinkgoHelper()
+	claim := createBoundBrokerClaim(cluster, "0", createExpandableStorageClass().Name, "1Gi")
+	Eventually(func(g Gomega) {
+		var latest corev1.PersistentVolumeClaim
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(claim), &latest)).To(Succeed())
+		if latest.Annotations == nil {
+			latest.Annotations = map[string]string{}
+		}
+		latest.Annotations[components.BrokerVersionAnnotation] = version
+		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
 }
 
 // stampClaimCapacity marks claim bound with the given capacity.
@@ -1110,28 +1130,63 @@ var _ = Describe("CamundaCluster controller", func() {
 		)
 	})
 
-	It("refuses a version that skips a minor, and keeps the brokers on their version", func() {
+	It("refuses a minor that the operator does not support, and keeps the brokers on their version", func() {
 		cluster := createDefaultCluster()
 		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":" + runningVersion))
 
-		By("raising spec.version by two minors")
-		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Version = skippedVersion })
+		By("raising spec.version to a minor above the supported ones")
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Version = "8.11.0" })
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonUnsupportedVersion),
+			Equal("Camunda 8.11.0 is not supported: the operator supports 8.9 and 8.10"),
+		)
+		Consistently(func() string { return zeebeContainer(cluster).Image }, "2s", interval).Should(
+			HaveSuffix(":"+runningVersion),
+			"the refusal keeps the running image. A newer image means the refusal applied it",
+		)
+	})
+
+	It("refuses a new cluster on a minor below the supported ones", func() {
+		ns := newNamespace()
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
+		cluster.Spec.Version = "8.8.9"
+		createCluster(cluster)
+
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonUnsupportedVersion),
+			Equal("Camunda 8.8.9 is not supported: the operator supports 8.9 and 8.10"),
+		)
+		Consistently(func(g Gomega) {
+			zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
+			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, zeebeKey, &appsv1.StatefulSet{}))).To(BeTrue())
+		}, "2s", interval).Should(Succeed(), "a refused cluster applies nothing")
+	})
+
+	It("refuses a version that skips a minor of retained volumes, and records it once", func() {
+		ns := newNamespace()
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
+		cluster.Spec.Version = skippedVersion
+		createRetainedBrokerClaim(cluster, retainedVersion)
+		createCluster(cluster)
+
 		expectReady(
 			cluster, metav1.ConditionFalse,
 			Equal(v1.ReasonVersionSkipRefused),
 			And(
-				ContainSubstring("8.11.0 skips a minor: the brokers run 8.9.9"),
-				ContainSubstring("latest patch of 8.10 first"),
+				ContainSubstring("8.10.13 skips a minor: the brokers run 8.8.9"),
+				ContainSubstring("latest patch of 8.9 first"),
 			),
 		)
 		expectEvent(cluster, v1.ReasonVersionSkipRefused, corev1.EventTypeWarning)
 		Consistently(func(g Gomega) {
 			g.Expect(countEvents(g, cluster, v1.ReasonVersionSkipRefused)).To(Equal(int32(1)))
 		}, "2s", interval).Should(Succeed(), "the refusal is recorded once, not once per reconcile")
-		Consistently(func() string { return zeebeContainer(cluster).Image }, "2s", interval).Should(
-			HaveSuffix(":"+runningVersion),
-			"the refusal keeps the running image. A newer image means the refusal applied it",
-		)
+		Consistently(func(g Gomega) {
+			zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
+			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, zeebeKey, &appsv1.StatefulSet{}))).To(BeTrue())
+		}, "2s", interval).Should(Succeed(), "a refused cluster applies nothing")
 	})
 
 	It("applies a patch move and a one-minor move", func() {
@@ -1154,24 +1209,23 @@ var _ = Describe("CamundaCluster controller", func() {
 		Expect(countEvents(Default, cluster, v1.ReasonVersionSkipRefused)).To(BeZero())
 	})
 
-	It("stops the workloads of a suspended cluster whose skipped minor is refused", func() {
-		cluster := createDefaultCluster()
-		zeebeKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe"}
-		gatewayKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-gateway"}
-		Expect(zeebeContainer(cluster).Image).To(HaveSuffix(":" + runningVersion))
+	It("renders a suspended cluster whose skipped minor is refused at zero on the retained version", func() {
+		ns := newNamespace()
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
+		cluster.Spec.Version = skippedVersion
+		cluster.Spec.Suspend = true
+		createRetainedBrokerClaim(cluster, retainedVersion)
+		createCluster(cluster)
+		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
+		gatewayKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-gateway"}
 
-		By("raising spec.version by two minors and setting spec.suspend in one edit")
-		updateCluster(cluster, func(c *v1.CamundaCluster) {
-			c.Spec.Version = skippedVersion
-			c.Spec.Suspend = true
-		})
 		Eventually(func(g Gomega) {
 			g.Expect(*fetchStatefulSet(zeebeKey).Spec.Replicas).To(BeZero())
 			g.Expect(*fetchDeployment(gatewayKey).Spec.Replicas).To(BeZero())
 		}, timeout, interval).Should(Succeed())
 		expectReady(cluster, metav1.ConditionTrue, Equal(string(component.Suspended)), Not(BeEmpty()))
 		Expect(zeebeContainer(cluster).Image).To(
-			HaveSuffix(":"+runningVersion), "the suspended render keeps the running image",
+			HaveSuffix(":"+retainedVersion), "the suspended render keeps the retained version",
 		)
 
 		By("resuming the cluster, which meets the refusal")
@@ -1179,47 +1233,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		expectReady(
 			cluster, metav1.ConditionFalse,
 			Equal(v1.ReasonVersionSkipRefused),
-			ContainSubstring("8.11.0 skips a minor: the brokers run 8.9.9"),
-		)
-	})
-
-	It("refuses a skipped minor of a cluster recreated on retained volumes", func() {
-		ns := newNamespace()
-		cfg := createPlatformConfig()
-		search := createSearchConfig(ns, true)
-		cluster := newCluster(ns, cfg, search)
-		createCluster(cluster)
-		zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
-		fetchStatefulSet(zeebeKey)
-
-		By("stamping the running version on the bound broker claims")
-		sc := createExpandableStorageClass()
-		claim := createBoundBrokerClaim(cluster, "0", sc.Name, "1Gi")
-		Eventually(func(g Gomega) {
-			var latest corev1.PersistentVolumeClaim
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(claim), &latest)).To(Succeed())
-			g.Expect(latest.Annotations).To(HaveKeyWithValue(components.BrokerVersionAnnotation, runningVersion))
-		}, timeout, interval).Should(Succeed())
-
-		By("deleting the cluster and its StatefulSet while the claims stay")
-		Expect(k8sClient.Delete(ctx, cluster)).To(Succeed())
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &v1.CamundaCluster{})
-			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		}, timeout, interval).Should(Succeed())
-		Eventually(func(g Gomega) {
-			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, zeebeKey, &appsv1.StatefulSet{}))).To(BeTrue())
-		}, timeout, interval).Should(Succeed())
-
-		By("recreating it under the same name two minors up")
-		recreated := newCluster(ns, cfg, search)
-		recreated.Name = cluster.Name
-		recreated.Spec.Version = skippedVersion
-		createCluster(recreated)
-		expectReady(
-			recreated, metav1.ConditionFalse,
-			Equal(v1.ReasonVersionSkipRefused),
-			ContainSubstring("8.11.0 skips a minor: the brokers run 8.9.9"),
+			ContainSubstring("8.10.13 skips a minor: the brokers run 8.8.9"),
 		)
 	})
 
@@ -1422,6 +1436,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		server := newDatabaseServerConfig(ns)
 		Expect(k8sClient.Create(ctx, server)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, server) })
+		recordProbe(server, "17")
 		dbConfig := newDatabaseConfig()
 		dbConfig.Namespace = ns
 		dbConfig.Spec.ServerRef = server.Name
@@ -1443,6 +1458,12 @@ var _ = Describe("CamundaCluster controller", func() {
 			latest.Spec.Host = "other-postgres." + ns + ".svc"
 			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
+		expectReady(
+			cluster, metav1.ConditionFalse,
+			Equal(v1.ReasonServerVersionUnknown),
+			ContainSubstring("has not reached the server that its spec names now"),
+		)
+		recordProbe(server, "17")
 		hash = configHash(cluster, hash)
 		Expect(envValue(zeebeContainer(cluster), "CAMUNDA_DATA_SECONDARYSTORAGE_RDBMS_URL")).
 			To(Equal("jdbc:postgresql://other-postgres." + ns + ".svc:5432/camunda"))

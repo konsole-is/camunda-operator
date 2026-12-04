@@ -1102,7 +1102,7 @@ spec:
                   version:
                     description: |-
                       Version is the Console version, as a full semantic version. The
-                      operator supports 8.9.0 and later.
+                      operator refuses a version whose minor it does not support.
                     pattern: ^\d+\.\d+\.\d+$
                     type: string
                 required:
@@ -2179,7 +2179,7 @@ spec:
                   version:
                     description: |-
                       Version is the Management Identity version, as a full semantic version.
-                      The operator supports 8.9.0 and later.
+                      The operator refuses a version whose minor it does not support.
                     pattern: ^\d+\.\d+\.\d+$
                     type: string
                 required:
@@ -4271,7 +4271,7 @@ spec:
                   version:
                     description: |-
                       Version is the Web Modeler version, as a full semantic version. The
-                      operator supports 8.9.0 and later.
+                      operator refuses a version whose minor it does not support.
                     pattern: ^\d+\.\d+\.\d+$
                     type: string
                   websockets:

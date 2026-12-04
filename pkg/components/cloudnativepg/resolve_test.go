@@ -228,13 +228,19 @@ func TestResolveMapsSizeToResourceRequirements(t *testing.T) {
 	)
 }
 
-func TestResolveRefusesAVersionBelow14(t *testing.T) {
+// A server can serve clusters of every supported minor, so it takes the
+// lowest PostgreSQL floor of them.
+func TestResolveRefusesAVersionBelowTheLowestFloor(t *testing.T) {
 	t.Parallel()
 
 	server := resolveServer()
 	server.Spec.Version = "13"
 	_, err := Resolve(server, nil, nil)
-	assert.Contains(t, requireRefusal(t, err, v1.ReasonInvalidReference), `version "13" is not supported`)
+	assert.Contains(
+		t,
+		requireRefusal(t, err, v1.ReasonInvalidReference),
+		"PostgreSQL 13 is not supported: Camunda needs PostgreSQL 14 or later",
+	)
 
 	server.Spec.Version = ""
 	_, err = Resolve(server, nil, nil)

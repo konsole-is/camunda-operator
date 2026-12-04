@@ -28,7 +28,8 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// versionBelowFloor is an Elasticsearch version below the Camunda 8.9 floor.
+// versionBelowFloor is an Elasticsearch version below the lowest floor of the
+// supported Camunda minors.
 const versionBelowFloor = "8.18.0"
 
 // fullPresetSpec returns a preset baseline with every inheritable field set,
@@ -404,14 +405,22 @@ func TestValidateMerged(t *testing.T) {
 			wantErr: []string{"storageSize"},
 		},
 		{
-			name:    "8.18.0 is below the 8.x floor",
-			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = versionBelowFloor },
-			wantErr: []string{versionBelowFloor, "8.19+ or 9.2+"},
+			name:   "8.18.0 is below the 8.x floor",
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) { s.Version = versionBelowFloor },
+			wantErr: []string{
+				"Elasticsearch 8.18.0 is not supported: Camunda needs Elasticsearch 8.19 or later, or 9.2 or later",
+			},
 		},
 		{
 			name:    "9.1.9 is below the 9.x floor",
 			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.1.9" },
-			wantErr: []string{"9.1.9", "8.19+ or 9.2+"},
+			wantErr: []string{"Elasticsearch 9.1.9 is not supported"},
+		},
+		{
+			// An 8.9 cluster runs on 9.2, so a server for clusters of every
+			// supported minor does too.
+			name:   "9.2.0 is the lowest 9.x floor",
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.2.0" },
 		},
 		{
 			name:    "7.17.0 is below both floors",

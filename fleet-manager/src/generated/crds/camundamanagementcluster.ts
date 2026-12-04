@@ -861,7 +861,7 @@ export interface CamundaManagementClusterSpec {
     };
     /**
      * Version is the Console version, as a full semantic version. The
-     * operator supports 8.9.0 and later.
+     * operator refuses a version whose minor it does not support.
      */
     version: string;
   };
@@ -1714,7 +1714,7 @@ export interface CamundaManagementClusterSpec {
     };
     /**
      * Version is the Management Identity version, as a full semantic version.
-     * The operator supports 8.9.0 and later.
+     * The operator refuses a version whose minor it does not support.
      */
     version: string;
   };
@@ -3349,7 +3349,7 @@ export interface CamundaManagementClusterSpec {
     };
     /**
      * Version is the Web Modeler version, as a full semantic version. The
-     * operator supports 8.9.0 and later.
+     * operator refuses a version whose minor it does not support.
      */
     version: string;
     /**

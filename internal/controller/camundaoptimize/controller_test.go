@@ -1256,7 +1256,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 		})
 
 		It("reports VersionMismatch when the minors differ", func() {
-			s := newScenario("8.8.1")
+			s := newScenario("8.10.13")
 
 			expectNotReady(s.optimize, v1.ReasonVersionMismatch)
 		})
@@ -1282,7 +1282,7 @@ var _ = Describe("CamundaOptimize controller", func() {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(s.optimize), &latest); err != nil {
 					return err
 				}
-				latest.Spec.Version = "8.8.1"
+				latest.Spec.Version = "8.10.13"
 				return k8sClient.Update(ctx, &latest)
 			})).To(Succeed())
 
@@ -1296,25 +1296,38 @@ var _ = Describe("CamundaOptimize controller", func() {
 			}, "3s", interval).Should(Succeed(), "both Deployments keep their replicas")
 		})
 
-		// The version floor is a rule that admission cannot enforce, because a
-		// preset can supply the version, so the API server accepts a cluster
-		// below it and the cluster controller refuses to reconcile it. Optimize
-		// must not attach to such a cluster, and the matching minor of the two
-		// is what lets it through without this check.
-		It("reports InvalidReference when the cluster is below the version floor", func() {
-			ns := newNamespace()
-			cluster := createCluster(ns, createSearchConfig(ns))
-			Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
-				var latest v1.CamundaCluster
-				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest); err != nil {
-					return err
-				}
-				latest.Spec.Version = "8.8.9"
-				return k8sClient.Update(ctx, &latest)
-			})).To(Succeed())
-			optimize := createOptimize(ns, cluster, createAuth(ns, true), "8.8.9")
+		// A release can supply the version of a cluster, so admission cannot
+		// refuse a minor that the operator does not support, and the cluster
+		// controller refuses to reconcile such a cluster. Optimize must not
+		// attach to it, and the matching minor of the two is what lets it
+		// through without this check.
+		for _, version := range []string{"8.8.9", "8.11.0"} {
+			It("reports UnsupportedVersion when the cluster runs Camunda "+version, func() {
+				ns := newNamespace()
+				cluster := createCluster(ns, createSearchConfig(ns))
+				Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
+					var latest v1.CamundaCluster
+					if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest); err != nil {
+						return err
+					}
+					latest.Spec.Version = version
+					return k8sClient.Update(ctx, &latest)
+				})).To(Succeed())
+				optimize := createOptimize(ns, cluster, createAuth(ns, true), version)
 
-			expectNotReady(optimize, v1.ReasonInvalidReference)
+				expectNotReady(optimize, v1.ReasonUnsupportedVersion)
+				expectOptimize(optimize, func(g Gomega, latest *v1.CamundaOptimize) {
+					ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
+					g.Expect(ready).NotTo(BeNil())
+					g.Expect(ready.Message).To(ContainSubstring("Camunda " + version + " is not supported"))
+				})
+			})
+		}
+
+		It("reports UnsupportedVersion when spec.version is on a minor that the operator does not support", func() {
+			s := newScenario("8.11.0")
+
+			expectNotReady(s.optimize, v1.ReasonUnsupportedVersion)
 		})
 
 		It("reports MissingSecret when the client Secret is absent", func() {

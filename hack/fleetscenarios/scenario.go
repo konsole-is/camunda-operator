@@ -52,6 +52,7 @@ type scenario struct {
 	SchemaVersion int              `json:"schemaVersion"`
 	Description   string           `json:"description"`
 	Seed          []map[string]any `json:"seed"`
+	SeedOverlays  []overlay        `json:"seedOverlays,omitempty"`
 	Workload      []workloadStep   `json:"workload,omitempty"`
 	Overlays      []overlay        `json:"overlays,omitempty"`
 	States        []state          `json:"states,omitempty"`
@@ -140,6 +141,7 @@ func (s *scenario) validate() error {
 		errs = append(errs, errors.New("seed is empty"))
 	}
 	errs = append(errs, validateObjects("seed object", s.Seed)...)
+	errs = append(errs, validateOverlays("the seed", s.SeedOverlays)...)
 	errs = append(errs, validateSteps("the scenario", s.Workload)...)
 	errs = append(errs, validateOverlays("the scenario", s.Overlays)...)
 

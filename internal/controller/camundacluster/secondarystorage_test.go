@@ -1696,12 +1696,13 @@ func expectRendersNothing(cluster *v1.CamundaCluster) {
 }
 
 // createDatabaseContract creates a database contract in namespace: a
-// DatabaseServerConfig and a DatabaseConfig for the database camunda with its
-// credentials Secret.
+// DatabaseServerConfig that reports PostgreSQL 17, and a DatabaseConfig for
+// the database camunda with its credentials Secret.
 func createDatabaseContract(namespace string) (*v1.DatabaseConfig, *v1.DatabaseServerConfig) {
 	GinkgoHelper()
 	server := newDatabaseServerConfig(namespace)
 	Expect(k8sClient.Create(ctx, server)).To(Succeed())
+	recordProbe(server, "17")
 	dbConfig := newDatabaseConfig()
 	dbConfig.Namespace = namespace
 	dbConfig.Spec.ServerRef = server.Name
@@ -1745,8 +1746,8 @@ func databaseOf(server *v1.DatabaseServerConfig) components.Storage {
 	}
 }
 
-// moveDatabaseServer points server at host and returns the claim key of the
-// database there.
+// moveDatabaseServer points server at host, records a probe of the server
+// there, and returns the claim key of the database there.
 func moveDatabaseServer(server *v1.DatabaseServerConfig, host string) string {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
@@ -1756,6 +1757,7 @@ func moveDatabaseServer(server *v1.DatabaseServerConfig, host string) string {
 		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 	server.Spec.Host = host
+	recordProbe(server, "17")
 
 	return databaseKeyOf(server)
 }

@@ -874,7 +874,7 @@ The API server refuses an apply that breaks one of these:
 
 The operator checks these after you apply the resource and reports them on `Ready`:
 
-- `spec.identity.version`, `spec.console.version`, and `spec.webModeler.version` are `8.9.0` or later. `spec.identityProvider.keycloak.version` is `26.0.0` or later and below `27.0.0`. A version outside its range reports `UnsupportedVersion`.
+- `spec.identity.version`, `spec.console.version`, and `spec.webModeler.version` are on a minor that the operator supports: 8.9 or 8.10. `spec.identityProvider.keycloak.version` is `26.0.0` or later and below `27.0.0`. A version outside its range reports `UnsupportedVersion`.
 - Management Identity, Keycloak, and Web Modeler name three different `DatabaseConfig` resources. Otherwise the resource reports `InvalidReference`.
 - No two ServiceAccounts of the management plane have the same name. Otherwise the resource reports `InvalidReference`.
 - Every referenced resource and Secret exists, and every ServiceAccount with `create: false`. A missing one reports `InvalidReference` or `MissingSecret`.

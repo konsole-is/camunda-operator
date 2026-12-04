@@ -106,6 +106,13 @@ func TestPreCheckHashInputsOfTheStorage(t *testing.T) {
 						Port:                      5432,
 						AdminCredentialsSecretRef: credentials("orders-pg-admin"),
 					},
+					Status: v1.DatabaseServerConfigStatus{
+						ServerVersion:    "17",
+						ProbedAt:         new(metav1.Now()),
+						ProbedEndpoint:   "orders-pg-rw.apps.svc:5432",
+						ProbedSecretName: "orders-pg-admin",
+						ProbedSecretKeys: "username/password",
+					},
 				},
 				secret("orders-db-user", user),
 				secret("orders-db-backup", user),

@@ -19,6 +19,8 @@ package camundaconfig
 import (
 	"regexp"
 	"slices"
+
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
 // Key is a unified-configuration property in dotted form, for example
@@ -27,8 +29,8 @@ import (
 type Key string
 
 // Every key names the configuration class or file of the camunda/camunda
-// repository that declares it. keys_source_test.go proves the keys against a
-// local checkout when CAMUNDA_SOURCE_DIR is set. The connectors runtime keys
+// repository that declares it. keys_source_test.go proves the keys of each
+// minor against a local clone when CAMUNDA_SOURCE_DIR is set. The connectors runtime keys
 // are the Camunda Spring Boot starter properties (clients/camunda-spring-boot-starter
 // in the same repository); their environment variable names are documented
 // on the page "Connectors > Configuration", section "Configure the
@@ -384,100 +386,111 @@ const (
 	ProfileRestore = "restore"
 )
 
-// declared lists every key the operator may set. IsDeclared and Declared read
-// it; a key that is not in it is not declared.
-var declared = []Key{
-	KeyClusterName,
-	KeyClusterSize,
-	KeyClusterPartitionCount,
-	KeyClusterReplicationFactor,
-	KeyClusterNodeID,
-	KeyClusterInitialContacts,
-	KeyClusterGatewayID,
-	KeyGRPCAddress,
-	KeyGRPCPort,
-	KeyServerPort,
-	KeyManagementServerPort,
-	KeyBrokerGatewayEnable,
-	KeySecondaryStorageType,
-	KeyExporterElasticsearchClassName,
-	KeyExporterElasticsearchURL,
-	KeyExporterElasticsearchIndexPrefix,
-	KeyExporterElasticsearchUsername,
-	KeyExporterElasticsearchPassword,
-	KeyExporterElasticsearchIndexReplicas,
-	KeyElasticsearchURL,
-	KeyElasticsearchUsername,
-	KeyElasticsearchPassword,
-	KeyElasticsearchIndexReplicas,
-	KeyElasticsearchSecurityEnabled,
-	KeyElasticsearchSecurityCertificatePath,
-	KeyElasticsearchSecurityVerifyHostname,
-	KeyElasticsearchSecuritySelfSigned,
-	KeyRDBMSURL,
-	KeyRDBMSUsername,
-	KeyRDBMSPassword,
-	KeyRDBMSDatabaseVendorID,
-	KeyBackupRepositoryName,
-	KeyPrimaryBackupStore,
-	KeyPrimaryBackupContinuous,
-	KeyPrimaryBackupSchedule,
-	KeyPrimaryBackupCheckpointInterval,
-	KeyPrimaryBackupRetentionWindow,
-	KeyPrimaryBackupRetentionCleanupSchedule,
-	KeyPrimaryBackupS3BucketName,
-	KeyPrimaryBackupS3BasePath,
-	KeyPrimaryBackupS3Region,
-	KeyPrimaryBackupS3Endpoint,
-	KeyPrimaryBackupS3ForcePathStyleAccess,
-	KeyPrimaryBackupS3AccessKey,
-	KeyPrimaryBackupS3SecretKey,
-	KeyPrimaryBackupGCSBucketName,
-	KeyPrimaryBackupGCSBasePath,
-	KeyPrimaryBackupGCSAuth,
-	KeyPrimaryBackupAzureEndpoint,
-	KeyPrimaryBackupAzureAccountName,
-	KeyPrimaryBackupAzureAccountKey,
-	KeyPrimaryBackupAzureBasePath,
-	KeyAuthenticationMethod,
-	KeyOIDCIssuerURI,
-	KeyOIDCClientID,
-	KeyOIDCClientSecret,
-	KeyOIDCRedirectURI,
-	KeyOIDCJWKSetURI,
-	KeyOIDCAuthorizationURI,
-	KeyOIDCTokenURI,
-	KeyOIDCAudiences,
-	KeyOIDCUsernameClaim,
-	KeyOIDCClientIDClaim,
-	KeyInitializationUsers,
-	KeyInitializationUserUsername,
-	KeyInitializationUserPassword,
-	KeyInitializationUserName,
-	KeyInitializationUserEmail,
-	KeyDefaultRolesAdminUsers,
-	KeyDefaultRolesAdminUserItem,
-	KeyInitializationMappingRules,
-	KeyInitializationMappingRuleID,
-	KeyInitializationMappingRuleClaimName,
-	KeyInitializationMappingRuleClaimValue,
-	KeyDefaultRolesAdminClients,
-	KeyDefaultRolesAdminClientItem,
-	KeyDefaultRolesAdminMappingRules,
-	KeyDefaultRolesAdminMappingRuleItem,
-	KeyDefaultRolesConnectorsClients,
-	KeyDefaultRolesConnectorsClientItem,
-	KeyLicenseKey,
-	KeyClientMode,
-	KeyClientGRPCAddress,
-	KeyClientRESTAddress,
-	KeyClientAuthMethod,
-	KeyClientAuthUsername,
-	KeyClientAuthPassword,
-	KeyClientAuthClientID,
-	KeyClientAuthClientSecret,
-	KeyClientAuthIssuerURL,
-	KeyClientAuthAudience,
+// declaredKey is a key that the operator may set, and the minors that read
+// it. Since is the first minor that reads the key, and Until is the first
+// minor that does not read it any more. An empty Since or Until sets no
+// bound on that side.
+type declaredKey struct {
+	Key   Key
+	Since camundaversion.Minor
+	Until camundaversion.Minor
+}
+
+// declared lists every key the operator may set. Declared, DeclaredFor,
+// IsDeclared, and IsDeclaredFor read it. A key that is not in it is not
+// declared.
+var declared = []declaredKey{
+	{Key: KeyClusterName},
+	{Key: KeyClusterSize},
+	{Key: KeyClusterPartitionCount},
+	{Key: KeyClusterReplicationFactor},
+	{Key: KeyClusterNodeID},
+	{Key: KeyClusterInitialContacts},
+	{Key: KeyClusterGatewayID},
+	{Key: KeyGRPCAddress},
+	{Key: KeyGRPCPort},
+	{Key: KeyServerPort},
+	{Key: KeyManagementServerPort},
+	{Key: KeyBrokerGatewayEnable},
+	{Key: KeySecondaryStorageType},
+	{Key: KeyExporterElasticsearchClassName},
+	{Key: KeyExporterElasticsearchURL},
+	{Key: KeyExporterElasticsearchIndexPrefix},
+	{Key: KeyExporterElasticsearchUsername},
+	{Key: KeyExporterElasticsearchPassword},
+	{Key: KeyExporterElasticsearchIndexReplicas},
+	{Key: KeyElasticsearchURL},
+	{Key: KeyElasticsearchUsername},
+	{Key: KeyElasticsearchPassword},
+	{Key: KeyElasticsearchIndexReplicas},
+	{Key: KeyElasticsearchSecurityEnabled},
+	{Key: KeyElasticsearchSecurityCertificatePath},
+	{Key: KeyElasticsearchSecurityVerifyHostname},
+	{Key: KeyElasticsearchSecuritySelfSigned},
+	{Key: KeyRDBMSURL},
+	{Key: KeyRDBMSUsername},
+	{Key: KeyRDBMSPassword},
+	{Key: KeyRDBMSDatabaseVendorID},
+	{Key: KeyBackupRepositoryName},
+	{Key: KeyPrimaryBackupStore},
+	{Key: KeyPrimaryBackupContinuous},
+	{Key: KeyPrimaryBackupSchedule},
+	{Key: KeyPrimaryBackupCheckpointInterval},
+	{Key: KeyPrimaryBackupRetentionWindow},
+	{Key: KeyPrimaryBackupRetentionCleanupSchedule},
+	{Key: KeyPrimaryBackupS3BucketName},
+	{Key: KeyPrimaryBackupS3BasePath},
+	{Key: KeyPrimaryBackupS3Region},
+	{Key: KeyPrimaryBackupS3Endpoint},
+	{Key: KeyPrimaryBackupS3ForcePathStyleAccess},
+	{Key: KeyPrimaryBackupS3AccessKey},
+	{Key: KeyPrimaryBackupS3SecretKey},
+	{Key: KeyPrimaryBackupGCSBucketName},
+	{Key: KeyPrimaryBackupGCSBasePath},
+	{Key: KeyPrimaryBackupGCSAuth},
+	{Key: KeyPrimaryBackupAzureEndpoint},
+	{Key: KeyPrimaryBackupAzureAccountName},
+	{Key: KeyPrimaryBackupAzureAccountKey},
+	{Key: KeyPrimaryBackupAzureBasePath},
+	{Key: KeyAuthenticationMethod},
+	{Key: KeyOIDCIssuerURI},
+	{Key: KeyOIDCClientID},
+	{Key: KeyOIDCClientSecret},
+	{Key: KeyOIDCRedirectURI},
+	{Key: KeyOIDCJWKSetURI},
+	{Key: KeyOIDCAuthorizationURI},
+	{Key: KeyOIDCTokenURI},
+	{Key: KeyOIDCAudiences},
+	{Key: KeyOIDCUsernameClaim},
+	{Key: KeyOIDCClientIDClaim},
+	{Key: KeyInitializationUsers},
+	{Key: KeyInitializationUserUsername},
+	{Key: KeyInitializationUserPassword},
+	{Key: KeyInitializationUserName},
+	{Key: KeyInitializationUserEmail},
+	{Key: KeyDefaultRolesAdminUsers},
+	{Key: KeyDefaultRolesAdminUserItem},
+	{Key: KeyInitializationMappingRules},
+	{Key: KeyInitializationMappingRuleID},
+	{Key: KeyInitializationMappingRuleClaimName},
+	{Key: KeyInitializationMappingRuleClaimValue},
+	{Key: KeyDefaultRolesAdminClients},
+	{Key: KeyDefaultRolesAdminClientItem},
+	{Key: KeyDefaultRolesAdminMappingRules},
+	{Key: KeyDefaultRolesAdminMappingRuleItem},
+	{Key: KeyDefaultRolesConnectorsClients},
+	{Key: KeyDefaultRolesConnectorsClientItem},
+	{Key: KeyLicenseKey},
+	{Key: KeyClientMode},
+	{Key: KeyClientGRPCAddress},
+	{Key: KeyClientRESTAddress},
+	{Key: KeyClientAuthMethod},
+	{Key: KeyClientAuthUsername},
+	{Key: KeyClientAuthPassword},
+	{Key: KeyClientAuthClientID},
+	{Key: KeyClientAuthClientSecret},
+	{Key: KeyClientAuthIssuerURL},
+	{Key: KeyClientAuthAudience},
 }
 
 // plainEnv lists the plain environment variables that IsDeclared accepts
@@ -491,25 +504,69 @@ var plainEnv = []string{
 	EnvGoogleApplicationCredentials,
 }
 
-// Declared returns every key the operator may set, sorted.
+// Declared returns every key the operator may set in any minor, sorted.
 func Declared() []Key {
-	keys := slices.Clone(declared)
+	keys := make([]Key, 0, len(declared))
+	for _, d := range declared {
+		keys = append(keys, d.Key)
+	}
 	slices.Sort(keys)
+
+	return slices.Compact(keys)
+}
+
+// DeclaredFor returns every key the operator may set on a container of the
+// minor m, sorted. A minor that is not of the form major.minor gets only the
+// keys that every minor reads.
+func DeclaredFor(m camundaversion.Minor) []Key {
+	return keysIn(declared, m)
+}
+
+// keysIn returns the keys of the list whose range of minors holds m, sorted.
+func keysIn(list []declaredKey, m camundaversion.Minor) []Key {
+	var keys []Key
+	for _, d := range list {
+		if (d.Since == "" || compares(m, d.Since, 0, 1)) && (d.Until == "" || compares(m, d.Until, -1)) {
+			keys = append(keys, d.Key)
+		}
+	}
+	slices.Sort(keys)
+
 	return keys
+}
+
+// compares reports whether the order of the minor a against the minor b is
+// one of the values called orders, as Compare returns them. It reports false
+// when one of the two does not parse.
+func compares(a, b camundaversion.Minor, orders ...int) bool {
+	order, err := a.Compare(b)
+	return err == nil && slices.Contains(orders, order)
 }
 
 // listIndex matches a rendered list index in an environment variable name:
 // "_0_" in the middle or "_0" at the end.
 var listIndex = regexp.MustCompile(`_[0-9]+(_|$)`)
 
-// IsDeclared reports whether envName is the environment variable of a
-// declared key or one of the plain variables. A list index in the name
-// matches the "[N]" placeholder of the declared element key.
+// IsDeclared reports whether envName is the environment variable of a key
+// that is declared in any minor, or one of the plain variables. A list index
+// in the name matches the "[N]" placeholder of the declared element key.
 func IsDeclared(envName string) bool {
+	return isDeclaredIn(Declared(), envName)
+}
+
+// IsDeclaredFor reports whether envName is the environment variable of a key
+// that is declared in the minor m, or one of the plain variables. A list
+// index in the name matches the "[N]" placeholder of the declared element
+// key.
+func IsDeclaredFor(m camundaversion.Minor, envName string) bool {
+	return isDeclaredIn(DeclaredFor(m), envName)
+}
+
+func isDeclaredIn(keys []Key, envName string) bool {
 	if slices.Contains(plainEnv, envName) {
 		return true
 	}
 
 	normalized := listIndex.ReplaceAllString(envName, "_N$1")
-	return slices.ContainsFunc(declared, func(k Key) bool { return k.Env() == normalized })
+	return slices.ContainsFunc(keys, func(k Key) bool { return k.Env() == normalized })
 }

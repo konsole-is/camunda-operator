@@ -345,7 +345,7 @@ spec:
   # ... the rest of your server
 ```
 
-Camunda 8.9 supports PostgreSQL 14 and later. See the [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/). A server without a version, or with a version below 14, reports `Ready` `False` with reason `InvalidReference`.
+Camunda 8.9 supports PostgreSQL 14 and later, and Camunda 8.10 supports PostgreSQL 15 and later. See the [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/). A server without a version, or with a version below 14, reports `Ready` `False` with reason `InvalidReference`. A `CamundaCluster` on 8.10 refuses a server below 15 with reason `UnsupportedVersion`. See [Secondary storage](camundacluster.md#secondary-storage).
 
 The major of a running server cannot change, up or down. A change on the server or on its release is refused with `Ready` `False`, reason `VersionChangeRefused`, and a Warning event of the same name. The server keeps running its major. Set the version back to clear the refusal.
 

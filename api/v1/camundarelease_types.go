@@ -28,8 +28,8 @@ import (
 type CamundaReleaseSpec struct {
 	// Version is the Camunda version of the orchestration cluster processes,
 	// as a full semantic version. A cluster that references the release
-	// refuses an effective version below 8.9.0. Its own spec.version wins over
-	// this value.
+	// refuses an effective version whose minor the operator does not support.
+	// Its own spec.version wins over this value.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	// +required
 	Version string `json:"version"`
