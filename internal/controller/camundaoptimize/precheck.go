@@ -110,7 +110,7 @@ type resolver struct {
 // when another CamundaOptimize holds the cluster, InvalidReference for a
 // dangling reference, StorageTypeMismatch for a cluster that is not on
 // Elasticsearch, UnsupportedVersion for a Camunda minor that the operator
-// does not support, VersionMismatch for a minor that differs from the
+// does not support or a cluster with spec.secrets below 8.10, VersionMismatch for a minor that differs from the
 // cluster's, MissingSecret for a missing Secret or key, and ExporterConflict when an
 // exporter setting collides with an entry the user owns. Any other error is a
 // transient API failure.
