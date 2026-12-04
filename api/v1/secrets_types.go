@@ -52,9 +52,11 @@ type FileSecretStoreSpec struct {
 	// hold the secrets. Each key of a Secret is one secret: the key is the
 	// name of the secret, and the value is its value. Camunda resolves only
 	// a name of letters, digits, _ and -, so a key such as api.key does not
-	// resolve. Keep each key unique across the listed Secrets. A missing
-	// Secret sets Ready to False with reason MissingSecret. A changed value
-	// takes effect without a restart of the pods, after the cache ttl.
+	// resolve. A missing Secret sets Ready to False with reason
+	// MissingSecret. A key that two listed Secrets hold sets Ready to False
+	// with reason InvalidReference. A changed value takes effect without a
+	// restart of the pods. It arrives after the kubelet updates the files of
+	// the pod and after the cache ttl.
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=16
 	// +listType=map
@@ -65,9 +67,12 @@ type FileSecretStoreSpec struct {
 // AWSSecretStoreSpec is a store in AWS Secrets Manager.
 // +kubebuilder:validation:XValidation:rule="!(has(self.batch) && has(self.batch.enabled) && self.batch.enabled && has(self.containerSecretID))",message="batch.enabled and containerSecretID cannot be set together"
 type AWSSecretStoreSpec struct {
-	// Region is the AWS region of the secrets.
+	// Region is the AWS region of the secrets. When it is not set, Camunda
+	// takes the region from the AWS_REGION variable of the pod or from the
+	// instance metadata of the node.
 	// +kubebuilder:validation:MinLength=1
-	Region string `json:"region"`
+	// +optional
+	Region string `json:"region,omitempty"`
 	// PathPrefix is put in front of each secret name to form the AWS secret
 	// ID, with no separator added. For example, the prefix camunda/ and the
 	// secret db-password read the AWS secret camunda/db-password.
@@ -76,7 +81,7 @@ type AWSSecretStoreSpec struct {
 	// ContainerSecretID names one AWS secret whose value is a flat JSON
 	// object. Each key of the object is one secret. PathPrefix applies to
 	// this ID too. It cannot be set together with batch.enabled.
-	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Pattern=`\S`
 	// +optional
 	ContainerSecretID string `json:"containerSecretID,omitempty"`
 	// Batch reads several secrets in one call to AWS. The IAM role then
@@ -99,10 +104,15 @@ type SecretStoreBatchSpec struct {
 }
 
 // GCPSecretStoreSpec is a store in GCP Secret Manager.
+// +kubebuilder:validation:XValidation:rule="!has(self.containerSecretID) || (has(self.pathPrefix) ? size(self.pathPrefix) : 0) + size(self.containerSecretID) <= 255",message="pathPrefix and containerSecretID together must be at most 255 characters"
 type GCPSecretStoreSpec struct {
-	// ProjectID is the GCP project that holds the secrets.
-	// +kubebuilder:validation:MinLength=1
-	ProjectID string `json:"projectID"`
+	// ProjectID is the GCP project that holds the secrets. When it is not
+	// set, Camunda takes the default project of the application default
+	// credentials, for example from the GKE metadata server. Without one,
+	// the pods fail to start.
+	// +kubebuilder:validation:Pattern=`\S`
+	// +optional
+	ProjectID string `json:"projectID,omitempty"`
 	// PathPrefix is put in front of each secret name to form the GCP secret
 	// ID, with no separator added. GCP secret IDs allow letters, digits, _
 	// and - only, so use a prefix such as camunda-.
@@ -112,11 +122,12 @@ type GCPSecretStoreSpec struct {
 	// Endpoint replaces the global Secret Manager endpoint, for example
 	// with a regional endpoint such as
 	// secretmanager.europe-west1.rep.googleapis.com:443.
+	// +kubebuilder:validation:Pattern=`\S`
 	// +optional
 	Endpoint string `json:"endpoint,omitempty"`
 	// ContainerSecretID names one GCP secret whose value is a flat JSON
 	// object. Each key of the object is one secret. PathPrefix applies to
-	// this ID too.
+	// this ID too, and the two together are at most 255 characters.
 	// +kubebuilder:validation:Pattern=`^[a-zA-Z0-9_-]*$`
 	// +kubebuilder:validation:MaxLength=255
 	// +optional

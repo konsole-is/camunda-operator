@@ -509,6 +509,20 @@ var _ = Describe("CamundaCluster schema", func() {
 			"",
 		),
 		Entry(
+			"accepts an AWS store that leaves the region to Camunda",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{}}}
+			},
+			"",
+		),
+		Entry(
+			"accepts a GCP store that leaves the project to Camunda",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{}}}
+			},
+			"",
+		),
+		Entry(
 			"rejects a GCP path prefix with a slash",
 			minimalCamundaCluster, func(o *v1.CamundaCluster) {
 				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
@@ -527,6 +541,51 @@ var _ = Describe("CamundaCluster schema", func() {
 				}}}
 			},
 			"spec.secrets.store.gcp.containerSecretID",
+		),
+		Entry(
+			"rejects a GCP path prefix and container secret ID longer than 255 characters together",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					PathPrefix:        strings.Repeat("a", 200),
+					ContainerSecretID: strings.Repeat("b", 56),
+				}}}
+			},
+			"pathPrefix and containerSecretID together must be at most 255 characters",
+		),
+		Entry(
+			"accepts a GCP path prefix and container secret ID of 255 characters together",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					PathPrefix:        strings.Repeat("a", 200),
+					ContainerSecretID: strings.Repeat("b", 55),
+				}}}
+			},
+			"",
+		),
+		Entry(
+			"rejects an AWS container secret ID of only spaces",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+					ContainerSecretID: "   ",
+				}}}
+			},
+			"spec.secrets.store.aws.containerSecretID",
+		),
+		Entry(
+			"rejects a GCP project ID of only spaces",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{ProjectID: " "}}}
+			},
+			"spec.secrets.store.gcp.projectID",
+		),
+		Entry(
+			"rejects a GCP endpoint of only spaces",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{
+					GCP: &v1.GCPSecretStoreSpec{Endpoint: "\t "},
+				}}
+			},
+			"spec.secrets.store.gcp.endpoint",
 		),
 		Entry(
 			"rejects a cache maxSize of 0",
