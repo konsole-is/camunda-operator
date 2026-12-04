@@ -42,7 +42,7 @@ type FileSetting struct {
 	// PostgreSQL applied it.
 	Error string
 	// RestartOnly says that PostgreSQL reads the parameter only when it
-	// starts. Error then says nothing about the value.
+	// starts. Error is then set until PostgreSQL runs the value.
 	RestartOnly bool
 }
 
@@ -162,7 +162,7 @@ func rejectedCause(record RejectedParameter) string {
 // files of PostgreSQL. unchecked is why the server could not ask
 // PostgreSQL, and it is empty when it did, or when there was nothing to ask. A
 // refusal wins the reason, then what PostgreSQL did not apply, then an
-// unchecked look. The message can be long: the caller bounds it and sets the
+// unchecked look, then a value that waits for a restart. The message can be long: the caller bounds it and sets the
 // observed generation.
 func ParametersCondition(values Resolved, fileErrors []string, unchecked string) metav1.Condition {
 	var parts []string
@@ -184,6 +184,15 @@ func ParametersCondition(values Resolved, fileErrors []string, unchecked string)
 			strings.Join(shown, ", ")+".")
 	}
 
+	if len(values.RestartParameters) > 0 {
+		restart := make(map[string]string, len(values.RestartParameters))
+		for name, value := range values.RestartParameters {
+			restart[name] = fmt.Sprintf("%q", clip(value, maxShownValue))
+		}
+		parts = append(parts, "These values wait for a restart of PostgreSQL, which CloudNativePG does on its own: "+
+			causes(restart)+".")
+	}
+
 	condition := metav1.Condition{
 		Type:    v1.ConditionParametersReady,
 		Status:  metav1.ConditionFalse,
@@ -198,6 +207,9 @@ func ParametersCondition(values Resolved, fileErrors []string, unchecked string)
 		condition.Status = metav1.ConditionUnknown
 		condition.Reason = v1.ReasonParametersNotChecked
 		condition.Message = unchecked
+	case len(values.RestartParameters) > 0:
+		condition.Status = metav1.ConditionUnknown
+		condition.Reason = v1.ReasonParameterPendingRestart
 	default:
 		condition.Status = metav1.ConditionTrue
 		condition.Reason = v1.ReasonHealthy
@@ -281,6 +293,25 @@ func CheckFileSettings(applied map[string]string, files map[string]FileSetting) 
 	}
 
 	return rejected, written
+}
+
+// WaitingForRestart returns each value of applied that the files hold and that
+// PostgreSQL takes only at its next start. CheckFileSettings counts such a
+// value as written and not rejected.
+func WaitingForRestart(applied map[string]string, files map[string]FileSetting) map[string]string {
+	var waiting map[string]string
+	for name, value := range applied {
+		entry, ok := files[name]
+		if !ok || !entry.RestartOnly || entry.Error == "" || !fileHolds(name, entry.Value, value) {
+			continue
+		}
+		if waiting == nil {
+			waiting = map[string]string{}
+		}
+		waiting[name] = value
+	}
+
+	return waiting
 }
 
 // fileHolds reports whether the value in the file is the value of the server.

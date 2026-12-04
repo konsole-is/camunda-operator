@@ -243,6 +243,45 @@ func TestParametersConditionReportsAValueThatPostgreSQLRejected(t *testing.T) {
 	assert.Contains(t, condition.Message, "runs without these parameters")
 }
 
+// ClusterReady can be True before CloudNativePG restarts PostgreSQL, so
+// Healthy there would claim a value that PostgreSQL does not run yet.
+func TestParametersConditionWaitsForARestart(t *testing.T) {
+	t.Parallel()
+
+	values := Resolved{
+		Parameters:        map[string]string{"max_connections": "300", "work_mem": "16MB"},
+		RestartParameters: map[string]string{"max_connections": "300"},
+	}
+
+	condition := ParametersCondition(values, nil, "")
+
+	assert.Equal(t, metav1.ConditionUnknown, condition.Status)
+	assert.Equal(t, v1.ReasonParameterPendingRestart, condition.Reason)
+	assert.Contains(t, condition.Message, `max_connections: "300"`)
+
+	values.NotAppliedParameters = map[string]string{"work_mem": "bad"}
+	condition = ParametersCondition(values, nil, "")
+	assert.Equal(t, v1.ReasonParameterNotApplied, condition.Reason, "a value to correct wins")
+	assert.Contains(t, condition.Message, `max_connections: "300"`)
+}
+
+func TestWaitingForRestart(t *testing.T) {
+	t.Parallel()
+
+	applied := map[string]string{"max_connections": "300", "shared_buffers": "1GB", "work_mem": "lots", "port": "1"}
+	waiting := WaitingForRestart(applied, map[string]FileSetting{
+		"max_connections": {Value: "300", Error: "setting could not be applied", RestartOnly: true},
+		"shared_buffers":  {Value: "1GB", RestartOnly: true},
+		"work_mem":        {Value: "lots", Error: "setting could not be applied"},
+		"port":            {Value: "2", Error: "setting could not be applied", RestartOnly: true},
+	})
+
+	assert.Equal(
+		t, map[string]string{"max_connections": "300"}, waiting,
+		"a value that runs, a wrong value of a reloadable parameter, and an old value do not wait",
+	)
+}
+
 // PostgreSQL applies nothing of a file with a line that it cannot read.
 func TestParametersConditionReportsAConfigurationFileThatPostgreSQLCannotRead(t *testing.T) {
 	t.Parallel()

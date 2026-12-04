@@ -91,6 +91,10 @@ type Resolved struct {
 	// carry because PostgreSQL did not apply its value, with the cause, for
 	// ParametersReady. Resolve leaves it empty.
 	NotAppliedParameters map[string]string
+	// RestartParameters holds each parameter of Parameters whose value
+	// PostgreSQL takes only at its next start, with that value, for
+	// ParametersReady. Resolve leaves it empty.
+	RestartParameters map[string]string
 }
 
 // The causes of RefusedParameters for a parameter that the server never gives

@@ -158,6 +158,17 @@ status:
 
 PostgreSQL reads some parameters only when it starts, such as `max_connections` and `shared_buffers`. A change of such a parameter restarts the instances. CloudNativePG does the restarts one instance at a time, and no person must approve them. A server with one instance is down during its restart. To see which parameters need a restart, run `SELECT name FROM pg_settings WHERE context = 'postmaster'` on the server.
 
+Until PostgreSQL runs the new value, `ParametersReady` is `Unknown` with reason `ParameterPendingRestart`. The message names each parameter and its value. When the restart is done, the condition returns to `Healthy`:
+
+```yaml
+status:
+  conditions:
+    - type: ParametersReady
+      status: Unknown
+      reason: ParameterPendingRestart
+      message: "These values wait for a restart of PostgreSQL, which CloudNativePG does on its own: max_connections: \"300\"."
+```
+
 ### Refused parameters
 
 The API server refuses a name that the operator or CloudNativePG sets itself. These names are `port`, `listen_addresses`, the `ssl` names, `wal_level`, the archive and restore names, the replication names, and the `recovery_target` names. Each name that starts with `cnpg.` is refused too. [Validation rules](#validation-rules) lists each one. The message names the parameter:
@@ -527,6 +538,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ParametersReady` | `ParameterRefused` | The server did not give PostgreSQL one or more parameters. The message names each one with the cause. | Remove the parameter, or correct its name or value. See [Refused parameters](#refused-parameters). |
 | `ParametersReady` | `ParameterNotApplied` | PostgreSQL refused the value of a parameter, and the server runs without that parameter. The message names the parameter and the value. | Correct the value. The log of the instance gives the cause. |
 | `ParametersReady` | `ParametersNotChecked` | The status is `Unknown`. The server did not ask PostgreSQL yet, for example because the instances do not run. The message says why. | Read `ClusterReady`. |
+| `ParametersReady` | `ParameterPendingRestart` | The status is `Unknown`. PostgreSQL takes the new value of a parameter only when it starts, and it did not restart yet. The message names the parameter and the value. | Wait for the restart. Read `ClusterReady` if it takes long. |
 
 `MonitoringReady` and `ParametersReady` never affect `Ready`. `ArchiveReady` affects `Ready` only on a server with `pitr`.
 

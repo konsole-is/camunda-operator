@@ -227,9 +227,10 @@ func (p *parametersStage) stage(
 		rejected, written := components.CheckFileSettings(values.Parameters, look.files.Parameters)
 		fileErrors = look.files.FileErrors
 		server.RejectedParameters = values.RejectParameters(server.RejectedParameters, rejected)
-		// A rejected value comes off the cluster on the next pass, and the
-		// files of a change come after the apply.
-		again = again || len(rejected) > 0 || !written
+		values.RestartParameters = components.WaitingForRestart(values.Parameters, look.files.Parameters)
+		// A rejected value comes off the cluster on the next pass. Nothing that
+		// the server watches reports new files or a restart of PostgreSQL.
+		again = again || len(rejected) > 0 || !written || len(values.RestartParameters) > 0
 		if !written {
 			unchecked = "CloudNativePG has not written the current parameters for PostgreSQL yet. " +
 				"The server asks again."

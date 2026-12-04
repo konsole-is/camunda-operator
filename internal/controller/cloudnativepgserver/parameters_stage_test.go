@@ -156,6 +156,12 @@ func TestStageAsksAgainUntilPostgreSQLConfirmsTheCurrentValues(t *testing.T) {
 		{"PostgreSQL rejected the value",
 			read(map[string]components.FileSetting{"work_mem": {Value: "16MB", Error: "bad"}}),
 			true, metav1.ConditionFalse},
+		{"the value waits for a restart",
+			read(map[string]components.FileSetting{"work_mem": {Value: "16MB", Error: "bad", RestartOnly: true}}),
+			true, metav1.ConditionUnknown},
+		{"the value runs after the restart",
+			read(map[string]components.FileSetting{"work_mem": {Value: "16MB", RestartOnly: true}}),
+			false, metav1.ConditionTrue},
 	}
 
 	for _, tt := range tests {
@@ -208,6 +214,24 @@ func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 			"extension_control_path": {Value: "/ext", Major: "18", Cause: "bad"},
 		}, server.RejectedParameters,
 	)
+}
+
+// A value that waits for a restart is valid, so it stays on the cluster.
+func TestStageReportsAValueThatWaitsForARestart(t *testing.T) {
+	t.Parallel()
+
+	server := stageServer()
+	values := components.Resolved{Version: "18", Parameters: map[string]string{"max_connections": "300"}}
+	var stage parametersStage
+
+	stage.stage(server, values, appliedCell(values.Parameters), read(map[string]components.FileSetting{
+		"max_connections": {Value: "300", Error: "setting could not be applied", RestartOnly: true},
+	}))
+
+	assert.Empty(t, server.RejectedParameters)
+	condition := parametersReady(t, server)
+	assert.Equal(t, v1.ReasonParameterPendingRestart, condition.Reason)
+	assert.Contains(t, condition.Message, `max_connections: "300"`)
 }
 
 // A line that the server did not write, such as a name that PostgreSQL does

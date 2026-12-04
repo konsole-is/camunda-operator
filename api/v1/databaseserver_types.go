@@ -271,6 +271,12 @@ const ReasonParameterNotApplied = "ParameterNotApplied"
 // instances do not run.
 const ReasonParametersNotChecked = "ParametersNotChecked"
 
+// ReasonParameterPendingRestart is the ParametersReady reason, with the status
+// Unknown, of a DatabaseServer whose PostgreSQL takes the new value of a
+// parameter only at its next restart, and has not restarted yet. The message
+// names each parameter with its value.
+const ReasonParameterPendingRestart = "ParameterPendingRestart"
+
 // ReasonCNPGNotInstalled is the Ready reason of a DatabaseServer of the class
 // cloudnative-pg on a cluster that did not serve the CloudNativePG Cluster
 // kind when the operator started. Restart the operator after you install

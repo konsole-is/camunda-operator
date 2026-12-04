@@ -78,6 +78,10 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 		)
 		assert.True(t, written)
 		assert.Equal(t, []string{"work_mem"}, slices.Collect(maps.Keys(rejected)))
+		assert.Equal(
+			t, map[string]string{"max_connections": "150"},
+			components.WaitingForRestart(map[string]string{"max_connections": "150"}, files.Parameters),
+		)
 	})
 
 	t.Run("credentials that the server rejects are an error", func(t *testing.T) {
@@ -132,9 +136,33 @@ func TestPrimarySettingsBeforeReloadAgainstPostgres(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, files.Parameters["max_connections"].Error, "the case holds only while PostgreSQL marks it")
 		assert.True(t, files.Parameters["max_connections"].RestartOnly)
-		rejected, written := components.CheckFileSettings(map[string]string{"max_connections": "175"}, files.Parameters)
+		applied := map[string]string{"max_connections": "175"}
+		rejected, written := components.CheckFileSettings(applied, files.Parameters)
 		assert.True(t, written)
 		assert.Empty(t, rejected)
+		assert.Equal(t, applied, components.WaitingForRestart(applied, files.Parameters))
+	})
+
+	// The image starts PostgreSQL with shared_buffers at 128MB. PostgreSQL
+	// compares the value in the file with the one it runs in its own units.
+	t.Run("confirms a restart-only value that PostgreSQL runs", func(t *testing.T) {
+		inContainer(
+			t, container, "sh", "-c",
+			`printf "%s\n" "shared_buffers = '131072kB'" >> "$PGDATA/postgresql.conf"`,
+		)
+		inContainer(
+			t, container, "gosu", "postgres", "psql", "-h", "/var/run/postgresql", "-c", "SELECT pg_reload_conf()",
+		)
+
+		files, err := settings.Read(ctx, conn, []string{"shared_buffers"})
+
+		require.NoError(t, err)
+		assert.Equal(
+			t,
+			components.FileSetting{Value: "131072kB", RestartOnly: true},
+			files.Parameters["shared_buffers"],
+		)
+		assert.Empty(t, components.WaitingForRestart(map[string]string{"shared_buffers": "131072kB"}, files.Parameters))
 	})
 
 	// PostgreSQL then applies nothing of the file, and the valid lines show

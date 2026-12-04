@@ -108,7 +108,7 @@ The API server refuses only the denied names. It does not check the form of a na
 
 The limit of 64 names is for `spec.parameters` and for the defaults of your class each. Give your provider the merged map whole, and do not limit `status.parameters`.
 
-Report the parameters on the condition `ParametersReady`, and keep it out of `Ready`. A parameter that your provider refuses must not stop the other changes of the server. Leave it out, apply the rest, and report `ParametersReady` `False` with reason `ParameterRefused`. The message names each parameter with the cause. PostgreSQL can refuse a value that your provider took. Run without that parameter while the value stays the same, and report `ParameterNotApplied`. Report `Healthy` only when you know that PostgreSQL runs each parameter. Until then, report the status `Unknown` with reason `ParametersNotChecked`, and say why in the message:
+Report the parameters on the condition `ParametersReady`, and keep it out of `Ready`. A parameter that your provider refuses must not stop the other changes of the server. Leave it out, apply the rest, and report `ParametersReady` `False` with reason `ParameterRefused`. The message names each parameter with the cause. PostgreSQL can refuse a value that your provider took. Run without that parameter while the value stays the same, and report `ParameterNotApplied`. Report `Healthy` only when you know that PostgreSQL runs each parameter. Until then, report the status `Unknown` with reason `ParametersNotChecked`, and say why in the message. For a value that waits for a restart of PostgreSQL, use reason `ParameterPendingRestart` instead:
 
 ```yaml
 status:
