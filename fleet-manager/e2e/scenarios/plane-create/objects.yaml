@@ -789,8 +789,8 @@ spec:
                 ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
                 ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
-                ''wal_level''])[0] + '' belongs to the operator or the provider and
-                cannot be set'''
+                ''wal_level''] || k.startsWith(''cnpg.''))[0] + '' belongs to the
+                operator or the provider and cannot be set'''
               rule: '!self.exists(k, k in [''archive_command'', ''archive_library'',
                 ''archive_mode'', ''hot_standby'', ''listen_addresses'', ''port'',
                 ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
@@ -798,13 +798,13 @@ spec:
                 ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
                 ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
-                ''wal_level''])'
+                ''wal_level''] || k.startsWith(''cnpg.''))'
             - message: a parameter name holds only lower-case letters, digits, and
                 _, with at most one dot, and starts with a letter or _
               rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
             - message: a parameter value must not hold a control character, such as
-                a line break
-              rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
+                a line break, or a backslash
+              rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
           retentionDays:
             description: How many days into the past a point-in-time restore can reach.
               It applies only with a bucket from the backup storage section.
@@ -872,21 +872,22 @@ spec:
             ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
             ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
             ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
-            ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'', ''wal_level''])[0]
-            + '' belongs to the operator or the provider and cannot be set'''
+            ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'', ''wal_level'']
+            || k.startsWith(''cnpg.''))[0] + '' belongs to the operator or the provider
+            and cannot be set'''
           rule: '!self.exists(k, k in [''archive_command'', ''archive_library'', ''archive_mode'',
             ''hot_standby'', ''listen_addresses'', ''port'', ''primary_conninfo'',
             ''primary_slot_name'', ''recovery_target'', ''recovery_target_action'',
             ''recovery_target_inclusive'', ''recovery_target_lsn'', ''recovery_target_name'',
             ''recovery_target_time'', ''recovery_target_timeline'', ''recovery_target_xid'',
             ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
-            ''synchronous_standby_names'', ''wal_level''])'
+            ''synchronous_standby_names'', ''wal_level''] || k.startsWith(''cnpg.''))'
         - message: a parameter name holds only lower-case letters, digits, and _,
             with at most one dot, and starts with a letter or _
           rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
         - message: a parameter value must not hold a control character, such as a
-            line break
-          rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
+            line break, or a backslash
+          rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
       releaseRef:
         description: The name of the CamundaRelease that gives the PostgreSQL major
           version. The claim controller sets it to the release of the claim.
@@ -2001,8 +2002,8 @@ spec:
                 ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
                 ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
-                ''wal_level''])[0] + '' belongs to the operator or the provider and
-                cannot be set'''
+                ''wal_level''] || k.startsWith(''cnpg.''))[0] + '' belongs to the
+                operator or the provider and cannot be set'''
               rule: '!self.exists(k, k in [''archive_command'', ''archive_library'',
                 ''archive_mode'', ''hot_standby'', ''listen_addresses'', ''port'',
                 ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
@@ -2010,13 +2011,13 @@ spec:
                 ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
                 ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
-                ''wal_level''])'
+                ''wal_level''] || k.startsWith(''cnpg.''))'
             - message: a parameter name holds only lower-case letters, digits, and
                 _, with at most one dot, and starts with a letter or _
               rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
             - message: a parameter value must not hold a control character, such as
-                a line break
-              rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
+                a line break, or a backslash
+              rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
           size:
             description: The size of each instance, as spec.size of a DatabaseServer.
               A class that runs pods reads resources, and a class that orders a managed
@@ -2076,21 +2077,22 @@ spec:
             ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
             ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
             ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
-            ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'', ''wal_level''])[0]
-            + '' belongs to the operator or the provider and cannot be set'''
+            ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'', ''wal_level'']
+            || k.startsWith(''cnpg.''))[0] + '' belongs to the operator or the provider
+            and cannot be set'''
           rule: '!self.exists(k, k in [''archive_command'', ''archive_library'', ''archive_mode'',
             ''hot_standby'', ''listen_addresses'', ''port'', ''primary_conninfo'',
             ''primary_slot_name'', ''recovery_target'', ''recovery_target_action'',
             ''recovery_target_inclusive'', ''recovery_target_lsn'', ''recovery_target_name'',
             ''recovery_target_time'', ''recovery_target_timeline'', ''recovery_target_xid'',
             ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
-            ''synchronous_standby_names'', ''wal_level''])'
+            ''synchronous_standby_names'', ''wal_level''] || k.startsWith(''cnpg.''))'
         - message: a parameter name holds only lower-case letters, digits, and _,
             with at most one dot, and starts with a letter or _
           rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
         - message: a parameter value must not hold a control character, such as a
-            line break
-          rule: self.all(k, !self[k].matches('[[:cntrl:]]'))
+            line break, or a backslash
+          rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed

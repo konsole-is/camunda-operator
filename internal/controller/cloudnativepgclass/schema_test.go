@@ -220,6 +220,11 @@ var _ = Describe("CloudNativePGSettings schema", func() {
 			"parameter archive_mode belongs to the operator or the provider and cannot be set",
 		),
 		Entry("accepts an extension parameter", map[string]string{"pg_stat_statements.max": "10000"}, ""),
+		Entry(
+			"refuses a name of CloudNativePG, and names it",
+			map[string]string{"cnpg.config_sha256": "x"},
+			"parameter cnpg.config_sha256 belongs to the operator or the provider and cannot be set",
+		),
 		Entry("accepts 64 parameters", numberedParameters(64), ""),
 		Entry("refuses 65 parameters", numberedParameters(65), "spec.parameters"),
 	)

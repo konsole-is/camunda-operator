@@ -45,6 +45,9 @@ func TestDeniedPostgresParametersHoldWhatTheOperatorAndTheProviderSet(t *testing
 	}
 	assert.True(t, slices.IsSorted(deniedPostgresParameters), "the list is sorted")
 	assert.False(t, DeniedPostgresParameter("work_mem"))
+	assert.False(t, DeniedPostgresParameter("pg_stat_statements.max"))
+	assert.True(t, DeniedPostgresParameter("cnpg.config_sha256"), "CloudNativePG keeps the cnpg. names")
+	assert.Contains(t, DeniedPostgresParametersRule, "k.startsWith('cnpg.')")
 	for _, name := range deniedPostgresParameters {
 		assert.True(t, DeniedPostgresParameter(name), name)
 		assert.True(t, ValidPostgresParameterName(name), name)
@@ -108,10 +111,12 @@ func TestValidPostgresParameterValue(t *testing.T) {
 	t.Parallel()
 
 	for value, valid := range map[string]bool{
-		"16MB":               true,
-		"":                   true,
-		"'%m [%p] '":         true,
-		`C:\path`:            true,
+		"16MB":       true,
+		"":           true,
+		"'%m [%p] '": true,
+		// CloudNativePG 1.29.0 writes a backslash in a form that PostgreSQL
+		// cannot read, and then PostgreSQL applies none of the file.
+		`C:\path`:            false,
 		"x\narchive_command": false,
 		"x\r":                false,
 		"x\t":                false,

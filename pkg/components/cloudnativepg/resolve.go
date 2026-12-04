@@ -99,7 +99,7 @@ const (
 	invalidParameterNameCause = "the name is not a PostgreSQL parameter name: " +
 		"use only lower-case letters, digits, and _, with at most one dot"
 	deniedParameterCause       = "the operator or the provider sets this parameter itself"
-	invalidParameterValueCause = "the value holds a control character, such as a line break"
+	invalidParameterValueCause = "the value holds a control character, such as a line break, or a backslash"
 )
 
 // Archive is the continuous archive a server asks for.

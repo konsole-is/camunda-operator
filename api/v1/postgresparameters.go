@@ -23,8 +23,9 @@ import (
 )
 
 // MaxPostgresParameters is the most PostgreSQL parameters that a
-// DatabaseServer and the CloudNativePG settings hold. The markers on both
-// fields state the same number.
+// DatabaseServer and the CloudNativePG settings each hold. The markers on
+// both fields state the same number. The limit is per field: a server runs
+// the parameters of both, so status.parameters has no limit.
 const MaxPostgresParameters = 64
 
 // PostgresParameterNamePattern is the pattern that the name of a PostgreSQL
@@ -45,13 +46,21 @@ const PostgresParameterNameMessage = "a parameter name holds only lower-case let
 
 // PostgresParameterValueRule is the CEL rule of a map of PostgreSQL
 // parameters that refuses a value with a control character, such as a line
-// break. A line break in a value can write a line of its own in the
-// configuration file of PostgreSQL. The CRDs cannot carry it for the same
-// reason as PostgresParameterNameRule.
-const PostgresParameterValueRule = "self.all(k, !self[k].matches('[[:cntrl:]]'))"
+// break, or a backslash. A line break in a value can write a line of its own
+// in the configuration file of PostgreSQL. CloudNativePG 1.29.0 writes a
+// value with a backslash in a form that PostgreSQL cannot read, and then
+// PostgreSQL applies nothing of the file. The CRDs cannot carry the rule for
+// the same reason as PostgresParameterNameRule.
+const PostgresParameterValueRule = `self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))`
 
 // PostgresParameterValueMessage is the message of PostgresParameterValueRule.
-const PostgresParameterValueMessage = "a parameter value must not hold a control character, such as a line break"
+const PostgresParameterValueMessage = "a parameter value must not hold a control character, " +
+	"such as a line break, or a backslash"
+
+// ReservedPostgresParameterPrefix starts the names that CloudNativePG keeps
+// for itself in the configuration file of PostgreSQL. No parameter of a
+// server can start with it.
+const ReservedPostgresParameterPrefix = "cnpg."
 
 // deniedPostgresParameters are the PostgreSQL parameters that the contract,
 // the archive, the replication, and the rollback of a server depend on.
@@ -81,18 +90,21 @@ var deniedPostgresParameters = []string{
 	"wal_level",
 }
 
-// deniedPostgresParametersList is the denied names as a CEL list literal.
-var deniedPostgresParametersList = "['" + strings.Join(deniedPostgresParameters, "', '") + "']"
+// deniedPostgresParametersTest is the CEL test of a key k that the denylist
+// refuses.
+var deniedPostgresParametersTest = "k in ['" + strings.Join(deniedPostgresParameters, "', '") +
+	"'] || k.startsWith('" + ReservedPostgresParameterPrefix + "')"
 
 // DeniedPostgresParametersRule is the CEL rule of a map of PostgreSQL
 // parameters that refuses each name that the operator or the provider sets
-// itself. The markers on DatabaseServerSpec.Parameters and on the settings
-// of the CloudNativePG class state the same literal.
-var DeniedPostgresParametersRule = "!self.exists(k, k in " + deniedPostgresParametersList + ")"
+// itself, and each name with ReservedPostgresParameterPrefix. The markers on
+// DatabaseServerSpec.Parameters and on the settings of the CloudNativePG
+// class state the same literal.
+var DeniedPostgresParametersRule = "!self.exists(k, " + deniedPostgresParametersTest + ")"
 
 // DeniedPostgresParametersMessage is the CEL message expression that goes
 // with DeniedPostgresParametersRule. It names the first denied key of the map.
-var DeniedPostgresParametersMessage = "'parameter ' + self.filter(k, k in " + deniedPostgresParametersList +
+var DeniedPostgresParametersMessage = "'parameter ' + self.filter(k, " + deniedPostgresParametersTest +
 	")[0] + ' belongs to the operator or the provider and cannot be set'"
 
 var postgresParameterName = regexp.MustCompile(PostgresParameterNamePattern)
@@ -100,7 +112,7 @@ var postgresParameterName = regexp.MustCompile(PostgresParameterNamePattern)
 // DeniedPostgresParameter reports whether DeniedPostgresParametersRule
 // refuses the parameter name.
 func DeniedPostgresParameter(name string) bool {
-	return slices.Contains(deniedPostgresParameters, name)
+	return slices.Contains(deniedPostgresParameters, name) || strings.HasPrefix(name, ReservedPostgresParameterPrefix)
 }
 
 // ValidPostgresParameterName reports whether name matches
@@ -110,7 +122,7 @@ func ValidPostgresParameterName(name string) bool {
 }
 
 // ValidPostgresParameterValue reports whether value holds no control
-// character, as PostgresParameterValueRule requires.
+// character and no backslash, as PostgresParameterValueRule requires.
 func ValidPostgresParameterValue(value string) bool {
-	return !strings.ContainsFunc(value, func(r rune) bool { return r < 0x20 || r == 0x7f })
+	return !strings.ContainsFunc(value, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '\\' })
 }

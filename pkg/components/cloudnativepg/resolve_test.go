@@ -365,6 +365,18 @@ func TestResolveRefusesANameOrValueThatCanWriteALineOfItsOwn(t *testing.T) {
 		{"two dots", map[string]string{"a.b.c": "1"}, "a.b.c", invalidParameterNameCause},
 		{"a denied name", map[string]string{"archive_command": "sh"}, "archive_command", deniedParameterCause},
 		{
+			"a name of CloudNativePG",
+			map[string]string{"cnpg.config_sha256": "x"},
+			"cnpg.config_sha256",
+			deniedParameterCause,
+		},
+		{
+			"a backslash in the value",
+			map[string]string{"search_path": `a\b`},
+			"search_path",
+			invalidParameterValueCause,
+		},
+		{
 			"a line break in the value",
 			map[string]string{"work_mem": "1MB'\narchive_command = 'sh"},
 			"work_mem",

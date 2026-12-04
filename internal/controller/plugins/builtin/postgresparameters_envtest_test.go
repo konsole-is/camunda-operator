@@ -92,6 +92,8 @@ func parameterEntries() []TableEntry {
 		Entry("a name with a leading digit", `{"1work_mem":"1MB"}`, true, false),
 		Entry("a name with an upper-case letter", `{"PORT":"5433"}`, true, false),
 		Entry("a value with a line break", `{"work_mem":"1MB'\narchive_command = 'sh"}`, true, false),
+		Entry("a value with a backslash", `{"search_path":"a\\b"}`, true, false),
+		Entry("a name of CloudNativePG", `{"cnpg.config_sha256":"x"}`, false, false),
 	}
 	for _, name := range deniedNames() {
 		entries = append(entries, Entry("the denied "+name, `{"work_mem":"16MB","`+name+`":"x"}`, false, false))

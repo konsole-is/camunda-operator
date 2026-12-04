@@ -227,6 +227,12 @@ var _ = Describe("DatabaseServer schema", func() {
 			}, "",
 		),
 		Entry(
+			"refuses a name of CloudNativePG, and names it",
+			realisticDatabaseServer, func(o *v1.DatabaseServer) {
+				o.Spec.Parameters = map[string]string{"cnpg.config_sha256": "x"}
+			}, "parameter cnpg.config_sha256 belongs to the operator or the provider and cannot be set",
+		),
+		Entry(
 			"accepts 64 parameters",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
 				o.Spec.Parameters = parameters(64)
@@ -357,6 +363,20 @@ var _ = Describe("DatabaseServer schema", func() {
 
 	// The name rule runs on create only. A name never changes on update, so an
 	// edit of any other field has to pass whatever the name is.
+	// The class defaults and the server each hold up to 64 parameters, and
+	// the server reports both. A status write must never fail for a legal
+	// spec, or the server stops reporting anything.
+	It("takes status.parameters of the class defaults and the server together", func() {
+		obj := createdDatabaseServer()
+
+		Eventually(func(g Gomega) {
+			var latest v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(obj), &latest)).To(Succeed())
+			latest.Status.Parameters = parameters(2 * v1.MaxPostgresParameters)
+			g.Expect(k8sClient.Status().Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("checks the name on create and leaves an update alone", func() {
 		obj := createdDatabaseServer()
 

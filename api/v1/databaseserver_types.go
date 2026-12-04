@@ -93,19 +93,21 @@ type DatabaseServerSpec struct {
 	//
 	// The API server refuses a name that the operator or the provider sets
 	// itself, such as port, wal_level, archive_mode, or the recovery_target
-	// names. A name must hold only lower-case letters, digits, and _, with at
-	// most one dot. A value must not hold a control character, such as a line
-	// break.
+	// names. It also refuses each name that starts with cnpg. The limit of 64
+	// is for this field, and the class defaults have a limit of their own.
 	//
-	// The server runs without a parameter that breaks these rules, and
-	// without one that the provider or PostgreSQL refuses. ParametersReady
-	// reports each of these parameters, and the other parameters still apply.
+	// A name must hold only lower-case letters, digits, and _, with at most
+	// one dot. A value must not hold a control character, such as a line
+	// break, or a backslash. The server runs without a parameter that breaks
+	// these rules, and without one that the provider or PostgreSQL refuses.
+	// ParametersReady reports each of these parameters, and the other
+	// parameters still apply.
 	//
 	// A change of some parameters restarts the instances. A server with one
 	// instance is down during the restart. A class that cannot set parameters
 	// lists this field in status.ignoredFields.
 	// +kubebuilder:validation:MaxProperties=64
-	// +kubebuilder:validation:XValidation:rule="!self.exists(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'])",messageExpression="'parameter ' + self.filter(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'])[0] + ' belongs to the operator or the provider and cannot be set'"
+	// +kubebuilder:validation:XValidation:rule="!self.exists(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'] || k.startsWith('cnpg.'))",messageExpression="'parameter ' + self.filter(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'] || k.startsWith('cnpg.'))[0] + ' belongs to the operator or the provider and cannot be set'"
 	// +optional
 	Parameters map[string]string `json:"parameters,omitempty"`
 	// DatabaseServerConfig names the DatabaseServerConfig that the server
@@ -389,7 +391,7 @@ type DatabaseServerStatus struct {
 	// Parameters are the PostgreSQL parameters that the controller of the
 	// class gives to its provider. They are the class defaults with
 	// spec.parameters over them, without the names that ParametersReady reports
-	// as refused or not applied.
+	// as refused or not applied. It can hold more names than spec.parameters.
 	// +optional
 	Parameters map[string]string `json:"parameters,omitempty"`
 	// ReachableFrom is the start of the latest span in which a point-in-time
