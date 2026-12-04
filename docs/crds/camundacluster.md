@@ -464,9 +464,9 @@ spec:
   # ... the rest of your cluster
 ```
 
-Each key of a listed Secret is one secret, and its value is the value of the secret. In a model, the expression `=camunda.secrets.partner_api_token` reads the key above. Camunda resolves only a name of letters, digits, `_`, and `-`, so a key such as `api.key` does not resolve. Keep each key unique across the listed Secrets.
+Each key of a listed Secret is one secret, and its value is the value of the secret. In a model, the expression `=camunda.secrets.partner_api_token` reads the key above. Camunda resolves only a name of letters, digits, `_`, and `-`, so a key such as `api.key` does not resolve. A key must be in one listed Secret only. When two listed Secrets hold the same key, `Ready` is `False` with reason `InvalidReference`, and the message names the key and both Secrets.
 
-A changed value takes effect without a restart of the pods. The cluster serves a resolved secret from its cache for the cache `ttl`, 20 minutes by default, so the new value can take that long to arrive. A new key works in the same way. A change of `spec.secrets` itself, for example one more Secret in the list, restarts every pod except the connectors.
+A changed value takes effect without a restart of the pods. The new value arrives after the kubelet updates the files in the pods, and after the cluster drops the old value from its cache. The cache keeps a value for the cache `ttl`, 20 minutes by default. A new key works in the same way. A change of `spec.secrets` itself, for example one more Secret in the list, restarts every pod except the connectors.
 
 While a listed Secret does not exist, `Ready` is `False` with reason `MissingSecret`. When you create the Secret, the cluster continues by itself.
 
@@ -481,7 +481,7 @@ status:
 
 ### AWS Secrets Manager and GCP Secret Manager
 
-The AWS and GCP stores accept no static credentials. The pods authenticate through the workload identity of `spec.serviceAccount`, see [Workload identity](#workload-identity). For AWS, give the role `secretsmanager:GetSecretValue` on the secrets:
+The AWS and GCP stores accept no static credentials. The pods authenticate through the workload identity of `spec.serviceAccount`, see [Workload identity](#workload-identity). For AWS, give the role `secretsmanager:GetSecretValue` on the secrets, and `secretsmanager:ListSecrets`:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -502,9 +502,9 @@ spec:
   # ... the rest of your cluster
 ```
 
-With this store, `camunda.secrets.partner_api_token` reads the AWS secret `camunda/my-cluster/partner_api_token`. `batch.enabled: true` reads several secrets in one call, and then the role also needs `secretsmanager:BatchGetSecretValue`. `containerSecretID` reads every secret as a key of one AWS secret that holds a JSON object. It cannot be set together with `batch.enabled: true`.
+With this store, `camunda.secrets.partner_api_token` reads the AWS secret `camunda/my-cluster/partner_api_token`. Set `region` when the pods have no `AWS_REGION` variable and the node gives no region in its instance metadata. `batch.enabled: true` reads several secrets in one call, and then the role also needs `secretsmanager:BatchGetSecretValue`. `containerSecretID` reads every secret as a key of one AWS secret that holds a JSON object. It cannot be set together with `batch.enabled: true`. With `containerSecretID`, the role needs only `secretsmanager:GetSecretValue` on that one secret. Without it, Camunda lists the secrets when it starts and when a client lists them, so it needs `secretsmanager:ListSecrets` too. With read access only, the pods log a failed connectivity check, and the list fails, but secrets still resolve.
 
-For GCP, give the Google service account the role `roles/secretmanager.secretAccessor`:
+For GCP, give the Google service account the role `roles/secretmanager.secretAccessor`, and the permission `secretmanager.secrets.list`, for example through `roles/secretmanager.viewer`. With `containerSecretID`, it needs read access to that one secret only:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -525,7 +525,7 @@ spec:
   # ... the rest of your cluster
 ```
 
-A GCP secret ID holds letters, digits, `_`, and `-` only, so use a prefix such as `camunda-`, not `camunda/`. `endpoint` and `containerSecretID` are optional, as on AWS. Camunda describes each setting of the two stores in the [property reference](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/configuration/properties/#secrets). To set a store setting that `spec.secrets` has no field for, such as a call timeout, put its environment variable in the top-level `extraEnv`.
+Set `projectID` unless the pods find a default project, for example from the GKE metadata server. Without a project, the pods do not start. They also do not start when they find no Google credentials, so a GCP store needs a workload with a cloud identity. An AWS store without credentials starts, and its secrets fail to resolve. A GCP secret ID holds letters, digits, `_`, and `-` only, so use a prefix such as `camunda-`, not `camunda/`. `endpoint` and `containerSecretID` are optional, as on AWS. Camunda describes each setting of the two stores in the [property reference](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/configuration/properties/#secrets). To set a store setting that `spec.secrets` has no field for, such as a call timeout, put its environment variable in the top-level `extraEnv`.
 
 ### Cache
 
@@ -748,7 +748,7 @@ Deleting the cluster removes every resource that the operator created for it, an
 | `Ready` | `Degraded` | A process is still not ready at the end of its grace period, but some of its replicas are ready. | Read the pods and events of the process that the message names. |
 | `Ready` | `Down` | A process is still not ready at the end of its grace period, and none of its replicas is ready. | Read the pods and events of the process that the message names. |
 | `Ready` | `Suspended` / `SuspensionHeld` / `StorageAlreadyAttached` / `WaitingForHandover` | Every workload is at zero. Only `Suspended` has `Ready: True`. | See [Why the cluster is at zero replicas](#why-the-cluster-is-at-zero-replicas). |
-| `Ready` | `InvalidReference` | A referenced resource does not exist, or the merged spec is invalid. Other causes are an absent ServiceAccount with `create: false`, two conflicting buckets, a shared Azure container, or a missing snapshot repository. A connectors ServiceAccount with the name of the cluster ServiceAccount is a cause too. So are connectors without their own ServiceAccount when the cluster ServiceAccount is `default`. A running cluster keeps its workloads. | Read the message. Create the missing resource or correct the named field. |
+| `Ready` | `InvalidReference` | A referenced resource does not exist, or the merged spec is invalid. Other causes are an absent ServiceAccount with `create: false`, two conflicting buckets, a shared Azure container, or a missing snapshot repository. A connectors ServiceAccount with the name of the cluster ServiceAccount is a cause too. So are connectors without their own ServiceAccount when the cluster ServiceAccount is `default`, and a key that two Secrets of the [file secret store](#kubernetes-secrets) hold. A running cluster keeps its workloads. | Read the message. Create the missing resource or correct the named field. |
 | `Ready` | `MissingSecret` | A referenced Secret or one of its keys is missing. A running cluster keeps its workloads. | Create the Secret with the named key. |
 | `Ready` | `ServerVersionUnknown` | The `SearchConfig` or the `DatabaseServerConfig` does not report the version of the server that its spec names yet. The message names it. A running cluster keeps its workloads. | Wait until the contract reports `Ready`. If it does not, read its conditions. |
 | `Ready` | `UnsupportedVersion` | The operator does not support the minor of the effective version, or the Elasticsearch or PostgreSQL server is below the floor of that minor. The message names the version and the limit. A running cluster keeps its workloads. | Set a version of a supported minor, or move the cluster to a newer server. |
@@ -880,7 +880,8 @@ The API server enforces these rules at admission:
 - `spec.secrets.store` sets exactly one of `file`, `aws`, and `gcp`. `file.secretRefs` lists 1 to 16 Secrets.
 - `spec.secrets.cache.ttl` is a whole number of minutes, at least `1m`. `90s` and `0m` are rejected.
 - `spec.secrets.store.aws.batch.size` is 1 to 20, and `batch.enabled: true` cannot be set together with `containerSecretID`.
-- `spec.secrets.store.gcp.pathPrefix` and `containerSecretID` hold letters, digits, `_`, and `-` only. `containerSecretID` is at most 255 characters.
+- `spec.secrets.store.gcp.pathPrefix` and `containerSecretID` hold letters, digits, `_`, and `-` only. Together they are at most 255 characters.
+- `spec.secrets.store.aws.containerSecretID`, `spec.secrets.store.gcp.projectID`, and `spec.secrets.store.gcp.endpoint` are not only whitespace.
 
 The operator checks these rules on the merged spec after the preset and the release are applied. When one fails, it reports `Ready: InvalidReference` with a message that starts with `invalid effective spec:`.
 
