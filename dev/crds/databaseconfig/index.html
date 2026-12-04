@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2213,6 +2213,8 @@
       
         
       
+        
+      
     
     
     
@@ -2337,6 +2339,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2353,6 +2383,8 @@
   
     
     
+      
+        
       
         
       
@@ -2471,6 +2503,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -2992,7 +3052,7 @@
 </tr>
 <tr>
 <td>Consumers</td>
-<td><a href="../camundacluster/">CamundaCluster</a> (through <code>spec.storage.database</code>), <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> (through the storage of its cluster, with <code>backupCredentialsSecretRef</code>)</td>
+<td><a href="../camundacluster/">CamundaCluster</a> (through <code>spec.storage.database</code>), <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> (through the storage of its cluster, with <code>backupCredentialsSecretRef</code>), <a href="../databasebackup/">DatabaseBackup</a> (through <code>databaseConfigRef</code>, with <code>backupCredentialsSecretRef</code>), <a href="../databaserestore/">DatabaseRestore</a> (through <code>databaseConfigRef</code>, with <code>credentialsSecretRef</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -3043,7 +3103,9 @@
     DBC -.-&gt;|serverRef| DBSC[DatabaseServerConfig]
     DBC -.-&gt;|credentialsSecretRef, backupCredentialsSecretRef| SEC[Secret]
     CC[CamundaCluster] -.-&gt;|storage.database| DBC
-    LBR[LogicalBackupRDBMS] -.-&gt;|through the storage of the cluster| DBC</code></pre> 
+    LBR[LogicalBackupRDBMS] -.-&gt;|through the storage of the cluster| DBC
+    DBB[DatabaseBackup] -.-&gt;|databaseConfigRef| DBC
+    DBR[DatabaseRestore] -.-&gt;|databaseConfigRef| DBC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
@@ -3124,6 +3186,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../database/">Database</a>: creates the logical database and its users, then creates this contract.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: connects to this database when its <code>spec.storage.database</code> names this contract.</li>
 <li><a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: dumps this database with <code>backupCredentialsSecretRef</code>.</li>
+<li><a href="../databasebackup/">DatabaseBackup</a>: dumps this database with <code>backupCredentialsSecretRef</code>, with no cluster.</li>
+<li><a href="../databaserestore/">DatabaseRestore</a>: writes a dump back into this database with <code>credentialsSecretRef</code>.</li>
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to set up a relational database for a cluster.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how to back up a relational cluster.</li>
 <li><a href="../../getting-started/">Getting started</a>: the order in which you create the resources.</li>

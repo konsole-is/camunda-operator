@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2540,6 +2540,8 @@
       
         
       
+        
+      
     
     
     
@@ -2664,6 +2666,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2680,6 +2710,8 @@
   
     
     
+      
+        
       
         
       
@@ -2798,6 +2830,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3848,7 +3908,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </ul>
 <h3 id="a-restore-that-is-gone-still-holds-the-backend">A restore that is gone still holds the backend<a class="headerlink" href="#a-restore-that-is-gone-still-holds-the-backend" title="Permanent link">&para;</a></h3>
 <p>This happens only when somebody removed the finalizers of a restore by hand. The restore is gone, but its hold stays, and nothing removes the hold for you. The hold is a Lease in the namespace of the operator, <code>camunda-operator-system</code> in the commands below.</p>
-<p>Before you remove it, make sure that the work of the restore has stopped. For a <code>LogicalRestoreRDBMS</code>, no pod with its storage claim label runs. For a <code>LogicalRestoreElasticsearch</code>, no index recovery is active. For a <code>PointInTimeRestore</code>, <code>spec.pitr.lastRecovery</code> on the <code>DatabaseServerConfig</code> answers its request.</p>
+<p>A <a href="../databaserestore/">DatabaseRestore</a> that no <code>core.camunda.io</code> resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a <code>LogicalRestoreRDBMS</code> or a <code>DatabaseRestore</code>, no pod with its storage claim label runs. For a <code>LogicalRestoreElasticsearch</code>, no index recovery is active. For a <code>PointInTimeRestore</code>, <code>spec.pitr.lastRecovery</code> on the <code>DatabaseServerConfig</code> answers its request.</p>
 <ol>
 <li>
 <p>List the Leases. The <code>WRITER</code> column shows the restore that the <code>WaitingForHandover</code> message names:</p>

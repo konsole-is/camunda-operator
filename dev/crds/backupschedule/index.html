@@ -16,7 +16,7 @@
         <link rel="prev" href="../logicalbackuprdbms/">
       
       
-        <link rel="next" href="../logicalrestoreelasticsearch/">
+        <link rel="next" href="../databasebackup/">
       
       
         
@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2089,6 +2089,8 @@
       
         
       
+        
+      
     
     
     
@@ -2381,6 +2383,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2397,6 +2427,8 @@
   
     
     
+      
+        
       
         
       
@@ -2515,6 +2547,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3181,7 +3241,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <p>The operator deletes the oldest completed backups beyond <code>retained.completed</code>, by completion time. It deletes the oldest failed backups beyond <code>retained.failed</code> the same way. A backup that is still <code>Pending</code> or <code>Running</code> is never deleted. A schedule that sets no bounds keeps 7 completed and 3 failed backups. If you lower a bound, the overflow is deleted at once.</p>
 <p>The operator deletes only the backups that carry the label <code>camunda.io/backup-schedule</code> of this schedule. A backup that you create by hand carries no such label, so no schedule deletes it, unless you add that label.</p>
-<p>A deleted backup takes its stored artifacts with it. For an Elasticsearch backup these are the snapshots and the partition backup. For a relational backup this is the database dump. If the cluster or a storage contract of the backup is gone, the artifacts stay in the bucket, and the backup records a Warning event. The Deletion section of <a href="../logicalbackupelasticsearch/#deletion">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/#deletion">LogicalBackupRDBMS</a> names the cases. Each deletion records the Normal event <code>BackupPruned</code>.</p>
+<p>A deleted backup takes its stored artifacts with it. For an Elasticsearch backup these are the snapshots and the partition backup. For a relational backup this is the database dump. The artifacts stay in the bucket when a storage contract of the backup is gone. They also stay when the cluster of an Elasticsearch backup is gone. A Warning event then names them. The Deletion section of <a href="../logicalbackupelasticsearch/#deletion">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/#deletion">LogicalBackupRDBMS</a> names the cases. Each deletion records the Normal event <code>BackupPruned</code>.</p>
 <h2 id="backups-that-outlive-the-primary-storage">Backups that outlive the primary storage<a class="headerlink" href="#backups-that-outlive-the-primary-storage" title="Permanent link">&para;</a></h2>
 <p>A <code>LogicalBackupRDBMS</code> is one database dump plus the Zeebe backup of its time. The two together are one restore point. Zeebe deletes the primary-storage backups that fall outside <code>spec.backup.primaryStorage.retention.window</code> of the cluster, <code>P7D</code> by default. A dump that is older than that window can no longer be restored.</p>
 <p>For a relational cluster the operator compares the age of the oldest retained dump with that window. The age is <code>retained.completed</code> times the interval between two triggers. If the dumps live longer than the window, the operator records the Warning event <code>RetentionWindowExceeded</code> at the trigger:</p>
@@ -3340,13 +3400,13 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
         
         
           
-          <a href="../logicalrestoreelasticsearch/" class="md-footer__link md-footer__link--next" aria-label="Next: LogicalRestoreElasticsearch">
+          <a href="../databasebackup/" class="md-footer__link md-footer__link--next" aria-label="Next: DatabaseBackup">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                LogicalRestoreElasticsearch
+                DatabaseBackup
               </div>
             </div>
             <div class="md-footer__button md-icon">

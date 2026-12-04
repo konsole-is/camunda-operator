@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1248,6 +1248,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#back-up-one-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Back up one database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-happens-during-a-backup" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2322,6 +2333,8 @@
       
         
       
+        
+      
     
     
     
@@ -2446,6 +2459,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2462,6 +2503,8 @@
   
     
     
+      
+        
       
         
       
@@ -2580,6 +2623,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3120,6 +3191,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#back-up-one-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Back up one database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-happens-during-a-backup" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3220,7 +3302,7 @@
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">        </span><span class="nt">roleArn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::123456789012:role/my-cluster-backup-role"</span>
 </span></code></pre></div>
 <p>The <a href="../../crds/objectstorageconfig/">ObjectStorageConfig reference</a> has examples for GCS, Azure Blob, and static credentials (MinIO, Ceph).</p>
-<p><code>basePath</code> is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, every backup of a cluster lands under <code>&lt;basePath&gt;/&lt;namespace&gt;/&lt;cluster&gt;/</code>, so two clusters can share one bucket. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one <code>ObjectStorageConfig</code> per cluster there.</p>
+<p><code>basePath</code> is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and Elasticsearch backups of a cluster land under <code>&lt;basePath&gt;/&lt;namespace&gt;/&lt;cluster&gt;/</code>, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under <code>&lt;basePath&gt;/&lt;namespace&gt;/_databases/&lt;databaseConfig&gt;/</code>. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one <code>ObjectStorageConfig</code> per cluster there.</p>
 <h3 id="point-the-cluster-at-it">Point the cluster at it<a class="headerlink" href="#point-the-cluster-at-it" title="Permanent link">&para;</a></h3>
 <p>Set <code>spec.backupStorageRef</code> on the <code>CamundaCluster</code> to the name of the <code>ObjectStorageConfig</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3399,13 +3481,14 @@
 </span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Completed</span>
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span><span class="nt">backupId</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1755640800000</span>
 </span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">  </span><span class="nt">zeebeBackupId</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1755640812345</span>
-</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span><span class="nt">objectKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">backups/my-cluster-ns/my-cluster/1755640800000/3f9c2a7e-2b1d-4f0e-9c1a-7d2f4b8e6a10/camunda.dump</span>
-</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="nt">bucketRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
-</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">  </span><span class="nt">completionTime</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-08-19T22:09:12Z"</span>
-</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
-</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
-</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Completed</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span><span class="nt">databaseBackup</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-backup</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="nt">objectKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">backups/my-cluster-ns/_databases/my-camunda-db/3f9c2a7e-2b1d-4f0e-9c1a-7d2f4b8e6a10/database.dump</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">  </span><span class="nt">bucketRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">  </span><span class="nt">completionTime</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-08-19T22:09:12Z"</span>
+</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
+</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Completed</span>
 </span></code></pre></div>
 <p>A restore reads what it needs from this status. The reference page of each kind lists the fields.</p>
 <p>If the phase is <code>Failed</code>, <code>failureMessage</code> names the step that failed and why. A failed Elasticsearch backup:</p>
@@ -3435,11 +3518,25 @@
 </span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">    </span><span class="nt">completed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">14</span>
 </span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">    </span><span class="nt">failed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 </span></code></pre></div>
-<p>On a PostgreSQL cluster, keep the retained dumps inside the primary-storage retention window of the cluster. A dump older than that window can no longer be restored. The schedule warns you with the event <code>RetentionWindowExceeded</code>.</p>
+<p>On a PostgreSQL cluster, a dump pairs with the Zeebe backups of its time. Zeebe deletes its backups when they are older than <code>spec.backup.primaryStorage.retention.window</code> of the cluster. So keep the retained dumps inside that window, because an older dump can no longer be restored. The schedule warns you with the event <code>RetentionWindowExceeded</code>.</p>
+<h2 id="back-up-one-database">Back up one database<a class="headerlink" href="#back-up-one-database" title="Permanent link">&para;</a></h2>
+<p>A backup of a cluster pairs the dump of its database with a Zeebe backup. A database that no cluster uses, such as a database of a management plane, has no Zeebe backup to pair with. Back it up on its own with a <a href="../../crds/databasebackup/">DatabaseBackup</a>. It needs only the <code>DatabaseConfig</code> of the database and an <code>ObjectStorageConfig</code> in its namespace:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseBackup</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db-20261203</span>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">  </span><span class="nt">storageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span></code></pre></div>
+<p>The <code>DatabaseConfig</code> needs <code>backupCredentialsSecretRef</code>, as in <a href="#postgresql-backup-credentials">PostgreSQL: backup credentials</a>. The backup is done when <code>kubectl get dbbackup my-keycloak-db-20261203 -n my-management-ns</code> shows <code>Completed</code>. A <a href="../../crds/databaserestore/">DatabaseRestore</a> writes the dump back into the database.</p>
+<p>A <code>BackupSchedule</code> does not create this kind. For backups on a schedule, a tool of your own, such as a CronJob, creates each <code>DatabaseBackup</code>.</p>
+<p>Do not use a <code>DatabaseBackup</code> for the database of a <code>CamundaCluster</code>. Its dump has no Zeebe backup, so a restore of the cluster cannot use it.</p>
 <h2 id="what-happens-during-a-backup">What happens during a backup<a class="headerlink" href="#what-happens-during-a-backup" title="Permanent link">&para;</a></h2>
 <ul>
 <li>On the Elasticsearch path, the operator soft pauses exporting on the cluster. Zeebe keeps processing, and broker disk usage grows while the backup runs. Camunda describes the mode in <a href="https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/operations/management-api/">Management API</a>. The operator resumes exporting when the set is written, and also when a step fails.</li>
-<li>On the PostgreSQL path, a Job named <code>&lt;backup&gt;-dump</code> runs in the namespace of the cluster, under the ServiceAccount of the cluster. The operator deletes the Job when the dump is uploaded. A Job that failed stays, so that you can read its logs.</li>
+<li>On the PostgreSQL path, the backup creates a <a href="../../crds/databasebackup/">DatabaseBackup</a> of its own name, and <code>status.databaseBackup</code> names it. Its Job <code>&lt;backup&gt;-dump</code> runs in the namespace of the cluster, under the ServiceAccount of the cluster. The operator deletes the Job when the dump is uploaded. A Job that failed stays, so that you can read its logs.</li>
 <li>A cluster holds one backup or one restore at a time. A second backup waits in <code>Pending</code> with reason <code>BackupInProgress</code>, and starts when the holder gives the cluster back. If the message names a claim Lease to delete, delete it.</li>
 <li>If the cluster is suspended, a backup that has not started waits with reason <code>ClusterSuspended</code>.</li>
 </ul>
@@ -3448,12 +3545,12 @@
 <p>You do not change <code>spec.version</code> by hand for a restore. <a href="../operations/#the-version-after-a-logical-restore">The version after a logical restore</a> says what the restore writes on the cluster and what you do after it.</p>
 <p><strong>Take a backup before every upgrade.</strong> The most common reason to restore is an upgrade that went wrong, and the backup you want is the one from just before it.</p>
 <h2 id="delete-a-backup">Delete a backup<a class="headerlink" href="#delete-a-backup" title="Permanent link">&para;</a></h2>
-<p>When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. If the cluster or a storage contract of the backup is gone, the operator cannot reach the artifacts. The resource then goes, the artifacts stay in the bucket, and a Warning event on the backup names what stays. The Deletion section of <a href="../../crds/logicalbackupelasticsearch/#deletion">LogicalBackupElasticsearch</a> and <a href="../../crds/logicalbackuprdbms/#deletion">LogicalBackupRDBMS</a> names the cases.</p>
+<p>When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. Sometimes the operator cannot reach the artifacts, for example when a storage contract of the backup is gone. The resource then goes, the artifacts stay in the bucket, and a Warning event names what stays. On the PostgreSQL path, that event is on the <code>DatabaseBackup</code> of the backup. The Deletion section of <a href="../../crds/logicalbackupelasticsearch/#deletion">LogicalBackupElasticsearch</a> and <a href="../../crds/logicalbackuprdbms/#deletion">LogicalBackupRDBMS</a> names the cases.</p>
 <ul>
 <li>On the Elasticsearch path, the operator deletes the snapshots that this backup created and the Zeebe backup under its id. If the backup still runs, the operator resumes exporting first.</li>
-<li>On the PostgreSQL path, the operator stops a running dump Job and deletes the dump object. It never deletes Zeebe backups. Zeebe keeps them under <code>spec.backup.primaryStorage.retention</code> of the cluster.</li>
+<li>On the PostgreSQL path, the operator deletes the <code>DatabaseBackup</code> of the backup, and the <code>DatabaseBackup</code> deletes the dump. On a bucket with workload identity, the cleanup needs the ServiceAccount of the cluster, which goes with the cluster. Delete such backups before the cluster, or the dump stays. While the backup waits for its <code>DatabaseBackup</code>, one Normal event <code>WaitingForChild</code> on the backup names it. The operator never deletes Zeebe backups. Zeebe keeps them under <code>spec.backup.primaryStorage.retention</code> of the cluster.</li>
 </ul>
-<p>On a bucket with workload identity, the PostgreSQL path runs a cleanup Job named <code>&lt;backup&gt;-cleanup</code> under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event <code>ArtifactCleanupFailed</code> on the backup names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one.</p>
+<p>On a bucket with workload identity, the <code>DatabaseBackup</code> runs a cleanup Job named <code>&lt;backup&gt;-cleanup</code> under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event <code>ArtifactCleanupFailed</code> on the <code>DatabaseBackup</code> names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one. The same event reason names the key of a dump that stays, see <a href="../../crds/databasebackup/#deletion">DatabaseBackup: Deletion</a>.</p>
 <h2 id="when-a-backup-fails">When a backup fails<a class="headerlink" href="#when-a-backup-fails" title="Permanent link">&para;</a></h2>
 <p>The <code>Ready</code> condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in <code>Pending</code>, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. An Elasticsearch backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails an Elasticsearch backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, an Elasticsearch backup waits in its step.</p>
 <p>A <code>Failed</code> backup does not run again. Read <code>status.failureMessage</code> and the events on the resource. On the PostgreSQL path, also read the logs of the dump Job. Correct the cause, then create a new backup with a new name. A <code>Failed</code> backup holds nothing that a restore can use. Delete it to remove what it wrote.</p>
@@ -3464,7 +3561,8 @@
 <li><a href="../../crds/logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup kind of an Elasticsearch cluster, with every status field.</li>
 <li><a href="../../crds/logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup kind of a PostgreSQL cluster, with <code>spec.dump</code> and every status field.</li>
 <li><a href="../../crds/backupschedule/">BackupSchedule</a>: backups on a cron schedule, with retention.</li>
-<li><a href="../../crds/objectstorageconfig/">ObjectStorageConfig</a>: the bucket contract, with examples for S3, GCS, Azure Blob, and static credentials.</li>
+<li><a href="../../crds/databasebackup/">DatabaseBackup</a> and <a href="../../crds/databaserestore/">DatabaseRestore</a>: the backup and the restore of one database, with no cluster.</li>
+<li><a href="../../crds/objectstorageconfig/">ObjectStorageConfig</a>: the bucket, with examples for S3, GCS, Azure Blob, and static credentials.</li>
 <li><a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a>: <code>spec.snapshotStorageRef</code> and the snapshot repository.</li>
 <li><a href="../../crds/camundacluster/">CamundaCluster</a>: <code>spec.backupStorageRef</code>, <code>spec.backup</code>, and <code>status.management</code>.</li>
 <li><a href="../secondary-storage/">Secondary storage</a>: how a cluster gets its Elasticsearch or PostgreSQL backend.</li>

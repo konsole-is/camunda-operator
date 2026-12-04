@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2089,6 +2089,8 @@
       
         
       
+        
+      
     
     
     
@@ -2370,6 +2372,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2386,6 +2416,8 @@
   
     
     
+      
+        
       
         
       
@@ -2504,6 +2536,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3051,8 +3111,8 @@
 <li>The <code>DatabaseServerConfig</code> is <code>Ready</code> and has <code>status.serverVersion</code>.</li>
 <li>The backup lives in the namespace of the cluster.</li>
 </ul>
-<p>A <code>LogicalBackupRDBMS</code> named <code>&lt;name&gt;</code> runs the Job <code>&lt;name&gt;-dump</code> in its namespace, under the ServiceAccount that the cluster publishes in <code>status.serviceAccountName</code>. The Job uploads the dump to the bucket of <code>spec.backupStorageRef</code> of the cluster, and <code>status.objectKey</code> records the key. Then the operator requests the Zeebe backup, which Camunda writes to the same bucket. <code>status.zeebeBackupId</code> records its ID.</p>
-<p>The Job and its pod carry the label <code>camunda.io/cluster: &lt;cluster&gt;</code>. The operator deletes the Job when the dump is uploaded. A Job that failed stays, so that you can read its logs, until you delete the backup.</p>
+<p>A <code>LogicalBackupRDBMS</code> named <code>&lt;name&gt;</code> creates a <a href="../databasebackup/">DatabaseBackup</a> named <code>&lt;name&gt;</code> in its namespace, and <code>status.databaseBackup</code> names it. The <code>DatabaseBackup</code> dumps the <code>DatabaseConfig</code> of the cluster to the bucket of <code>spec.backupStorageRef</code> of the cluster. Its pod runs under the ServiceAccount that the cluster publishes in <code>status.serviceAccountName</code>. When the dump is in the bucket, <code>status.objectKey</code> records its key. Then the operator requests the Zeebe backup, which Camunda writes to the same bucket. <code>status.zeebeBackupId</code> records its ID.</p>
+<p>The <code>DatabaseBackup</code> carries the labels <code>camunda.io/logical-backup-rdbms: &lt;name&gt;</code> and <code>camunda.io/cluster: &lt;cluster&gt;</code>. Its Job <code>&lt;name&gt;-dump</code> and the pod of the Job carry <code>camunda.io/database-backup: &lt;name&gt;</code>. The <a href="../databasebackup/">DatabaseBackup</a> page says when its Job goes and how to read its logs.</p>
 <p>The smallest backup names the cluster:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupRDBMS</span>
@@ -3085,8 +3145,8 @@
     CC -.-&gt;|storage.database| DBC[DatabaseConfig]
     DBC -.-&gt;|serverRef| DBS[DatabaseServerConfig]
     CC -.-&gt;|backupStorageRef| OSC[ObjectStorageConfig]
-    LB --&gt;|creates| JOB["Job &lt;name&gt;-dump"]
-    JOB --&gt;|uploads| BUCKET["Bucket (external)"]
+    LB --&gt;|creates| DB["DatabaseBackup &lt;name&gt;"]
+    DB --&gt;|uploads the dump| BUCKET["Bucket (external)"]
     LB --&gt;|requests Zeebe backup| CC
     OSC -.-&gt; BUCKET</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
@@ -3096,13 +3156,21 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="pod-settings">Pod settings<a class="headerlink" href="#pod-settings" title="Permanent link">&para;</a></h2>
 <p>The dump pod takes its settings from <code>spec.backup.dump</code> of the cluster. If this resource sets <code>spec.dump</code>, that block replaces the cluster block as a whole. The two never merge. The image that runs <code>pg_dump</code> always comes from the cluster: <code>spec.backup.dump.postgresImage</code>, or <code>postgres:&lt;serverVersion&gt;</code> by default. The <code>extraEnv</code> and <code>extraEnvFrom</code> of this resource reach the container that runs <code>pg_dump</code> only, never the container that uploads.</p>
 <h2 id="one-operation-at-a-time">One operation at a time<a class="headerlink" href="#one-operation-at-a-time" title="Permanent link">&para;</a></h2>
-<p>A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in <code>Pending</code> with reason <code>BackupInProgress</code>, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason <code>ClusterSuspended</code> instead. The backup starts on its own when the holder gives the cluster back.</p>
+<p>A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in <code>Pending</code> with reason <code>BackupInProgress</code>, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason <code>ClusterSuspended</code> instead. The backup starts on its own when the holder gives the cluster back. After a backup ends, no other backup or restore of the cluster starts until the Job of its <code>DatabaseBackup</code> has stopped. Its <code>Ready</code> message says so while it waits.</p>
 <h2 id="time-limits">Time limits<a class="headerlink" href="#time-limits" title="Permanent link">&para;</a></h2>
-<p>The dump Job fails after <code>activeDeadlineSeconds</code>, 24 hours by default. A dependency can stop resolving during the run. Examples are a deleted Secret, an image that does not pull, and a management API that does not answer. The backup then waits 10 minutes for it to recover. After that, the backup fails.</p>
+<p>The dump Job fails after <code>activeDeadlineSeconds</code>, 24 hours by default. A dependency can stop resolving during the run. Examples are a deleted Secret, an image that does not pull, and a management API that does not answer. The backup then waits 10 minutes for it to recover. After that, the backup fails. A <code>DatabaseBackup</code> that waits before its dump starts, for example with reason <code>DatabaseBusy</code>, also holds the backup for 10 minutes at most. Then the backup fails and deletes that <code>DatabaseBackup</code>.</p>
 <h2 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h2>
-<p>Do not change the backup storage of the cluster, or roll the cluster, while a backup runs. Before the Zeebe backup starts, the backup waits 10 minutes for the change to be reverted, then fails. After <code>status.zeebeBackupId</code> is set, a roll of Zeebe to another configuration fails the backup at once, also when the Zeebe backup completes. A dump and a Zeebe backup taken under different configurations do not form one restore point. A change of the Camunda version counts as a roll, also when it keeps the config hash of Zeebe. Its message names the version in <code>status.version</code> and the current version. A backup on a cluster that is still rolling out waits with reason <code>Progressing</code> before it starts. If you delete and recreate the cluster under the same name during the run, the backup fails at once.</p>
+<p>While a backup runs, do not roll the cluster. Also do not change its backup storage, its <code>DatabaseConfig</code>, or its <code>DatabaseServerConfig</code>. While the dump runs, the backup compares it with the cluster. If the <code>DatabaseBackup</code> dumps another database than Zeebe runs, the backup fails at once and deletes the <code>DatabaseBackup</code>. The backup does the same if the dump goes to another bucket location than the backup recorded at the start. Before the Zeebe backup starts, the backup waits 10 minutes for the change to be reverted, then fails. After <code>status.zeebeBackupId</code> is set, a roll of Zeebe to another configuration fails the backup at once, also when the Zeebe backup completes. A dump and a Zeebe backup taken under different configurations do not form one restore point. A change of the Camunda version counts as a roll. Its message names the version in <code>status.version</code> and the current version. A backup on a cluster that is still rolling out waits with reason <code>Progressing</code> before it starts. If you delete and recreate the cluster under the same name during the run, the backup fails at once.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
-<p>When you delete the backup, the operator deletes a Job that still runs, waits until its pods are gone, and then deletes the dump object. It never deletes Zeebe backups. If the bucket uses workload identity, the cleanup runs as the Job <code>&lt;name&gt;-cleanup</code> under the ServiceAccount of the cluster. A failed cleanup Job holds the deletion and records an event that names the Job. Read its logs, correct the cause, and delete the Job to retry. If the cluster, the bucket, or its credentials are gone, or the bucket now points at another location, the operator cannot reach the dump. The dump object then stays in the bucket, and the <code>LogicalBackupRDBMS</code> is deleted. The Warning event <code>ArtifactCleanupFailed</code> names the object that stays.</p>
+<p>When you delete the backup, the operator deletes its <code>DatabaseBackup</code> and waits until it is gone. The <code>DatabaseBackup</code> removes the dump from the bucket first. The operator never deletes Zeebe backups.</p>
+<p>The dump stays in the bucket in these cases:</p>
+<ul>
+<li>The <code>ObjectStorageConfig</code> of the backup, or its credentials Secret, is gone.</li>
+<li>The <code>ObjectStorageConfig</code> now points at another location.</li>
+<li>The bucket uses workload identity, and the ServiceAccount of the cluster is gone. The cluster deletes its ServiceAccount when you delete the cluster. So delete the backups of a cluster on workload identity before the cluster.</li>
+</ul>
+<p>Then the Warning event <code>ArtifactCleanupFailed</code> on the <code>DatabaseBackup</code> and on the backup names the key of the dump that stays, and both resources go. Delete the object from the bucket by hand, see <a href="../databasebackup/#deletion">DatabaseBackup: Deletion</a>. While the deletion waits for the <code>DatabaseBackup</code>, the backup records one Normal event <code>WaitingForChild</code> that names it. The events of the <code>DatabaseBackup</code> say what holds it. The <a href="../databasebackup/#deletion">Deletion section of DatabaseBackup</a> has the details.</p>
+<p>A <code>DatabaseBackup</code> of the same name that the backup did not create stays. A backup that finds one fails at once, before it takes the cluster, and its message names that <code>DatabaseBackup</code>.</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3141,7 +3209,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>BackupInProgress</code></td>
-<td>Another backup or a restore holds the cluster, or a claim Lease that no backup or restore holds. This one waits. The message names the holder or the claim Lease.</td>
+<td>Another backup or a restore holds the cluster. This one waits. The message names the holder, or a Lease in its place that no backup or restore of the operator holds.</td>
 <td>Wait for the named holder to give the cluster back. If the message names a claim Lease to delete, delete it.</td>
 </tr>
 <tr>
@@ -3153,20 +3221,26 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>InvalidReference</code></td>
-<td>The cluster, its <code>DatabaseConfig</code>, <code>DatabaseServerConfig</code>, or <code>ObjectStorageConfig</code> does not exist. Or the server has no current <code>status.serverVersion</code>, the dump pod cannot pull its image, or a <code>spec.dump.extraEnvFrom</code> source has no safe prefix.</td>
-<td>Read the message. Create the resource, or wait for the <code>DatabaseServerConfig</code> to become <code>Ready</code>. For an unsafe prefix, create a new backup with a safe one.</td>
+<td>The cluster, its <code>DatabaseConfig</code>, <code>DatabaseServerConfig</code>, or <code>ObjectStorageConfig</code> does not exist. Or the server has no current <code>status.serverVersion</code>, or a <code>spec.dump.extraEnvFrom</code> source has a prefix that can set a <code>PG</code> or <code>UPLOAD_</code> variable, see <a href="#validation-rules">Validation rules</a>. A message that starts with <code>DatabaseBackup &lt;name&gt;:</code> comes from the <code>DatabaseBackup</code>, for example when the dump pod cannot pull its image.</td>
+<td>Read the message. Create the resource, or wait for the <code>DatabaseServerConfig</code> to become <code>Ready</code>. For such a prefix, create a new backup with a prefix such as <code>MY_</code>.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>MissingSecret</code></td>
-<td>The <code>DatabaseConfig</code> has no <code>backupCredentialsSecretRef</code>, that Secret does not exist, or the dump pod cannot start for a missing Secret.</td>
+<td>The <code>DatabaseConfig</code> has no <code>backupCredentialsSecretRef</code>, or that Secret or one of its keys does not exist. The backup waits in <code>Pending</code>. A message that starts with <code>DatabaseBackup &lt;name&gt;:</code> comes from the <code>DatabaseBackup</code>, for example when the dump pod cannot start for a missing Secret.</td>
 <td>Set <code>backupCredentialsSecretRef</code> on the <code>DatabaseConfig</code> and create the Secret.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>MissingCredentials</code></td>
-<td>The static credentials of the bucket do not resolve.</td>
+<td>The static credentials of the bucket do not resolve. Before the backup starts, it waits in <code>Pending</code>.</td>
 <td>Create the Secret that the <code>ObjectStorageConfig</code> names, with all of its keys.</td>
+</tr>
+<tr>
+<td><code>Ready</code></td>
+<td><code>DatabaseBusy</code></td>
+<td>The <code>DatabaseBackup</code> waits because a restore writes the database. The message names the restore.</td>
+<td>Wait for the restore to end. After 10 minutes the backup fails.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
@@ -3185,7 +3259,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><code>status.version</code> is the Camunda version of the cluster when the backup started. A restore of this backup sets this version on the cluster.</li>
 <li><code>status.storageSizes.zeebe</code> is the recorded size of one Zeebe data volume, when the operator can compute it.</li>
 </ul>
-<p><code>status.jobName</code> names the dump Job while it exists. <code>status.bucketRef</code> and <code>status.bucketLocation</code> record the bucket that holds the dump. <code>status.failureMessage</code> says why a <code>Failed</code> backup failed. <code>status.completionTime</code> is when the backup ended. <code>status.observedGeneration</code> is the last generation that the operator reconciled.</p>
+<p><code>status.databaseBackup</code> names the <code>DatabaseBackup</code> of the backup. <code>status.bucketRef</code> and <code>status.bucketLocation</code> record the bucket that holds the dump. <code>status.failureMessage</code> says why a <code>Failed</code> backup failed. <code>status.completionTime</code> is when the backup ended. <code>status.observedGeneration</code> is the last generation that the operator reconciled.</p>
 <h2 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h2>
 <p>The <a href="../api-reference/#logicalbackuprdbms">API reference</a> lists every field of <code>LogicalBackupRDBMS</code>, with its type, whether it is required, its default, and its validation.</p>
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
@@ -3222,6 +3296,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>After the backup completes, <code>kubectl get lbrdbms -n my-cluster-ns</code> shows the phase <code>Completed</code> and the backup ID.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
+<li><a href="../databasebackup/">DatabaseBackup</a>: the dump that the backup creates, and the kind to back up a database without a cluster.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: the cluster that the backup references. Its <code>backupStorageRef</code> names the bucket, and its <code>spec.backup.dump</code> shapes the dump pod.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: names the database and the <code>backupCredentialsSecretRef</code> that the dump uses.</li>
 <li><a href="../databaseserverconfig/">DatabaseServerConfig</a>: names the server. Its <code>status.serverVersion</code> picks the <code>pg_dump</code> version.</li>

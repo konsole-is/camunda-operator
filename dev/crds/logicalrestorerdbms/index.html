@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2087,6 +2087,8 @@
       
         
       
+        
+      
     
     
     
@@ -2211,6 +2213,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2229,6 +2259,8 @@
   
     
     
+      
+        
       
         
       
@@ -2532,6 +2564,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3099,7 +3159,7 @@
 <h1 id="logicalrestorerdbms">LogicalRestoreRDBMS<a class="headerlink" href="#logicalrestorerdbms" title="Permanent link">&para;</a></h1>
 <p><code>LogicalRestoreRDBMS</code> restores one completed <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> into the <a href="../camundacluster/">CamundaCluster</a> that the backup was taken from. It writes the dump back into the logical database of the cluster with <code>pg_restore</code>. It also gives the brokers new data volumes, which the Camunda restore application fills. Use it to undo a destructive operation, or to rebuild a cluster on new infrastructure under its own name.</p>
 <p>One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. <code>kubectl get lrrdbms</code> lists the restores with their phase, backup, and target.</p>
-<p>Before you create the resource, make sure that the backup reports <code>status.phase: Completed</code>. You do not suspend the target, and you do not change its Camunda version. The restore does both, as <a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a> describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps.</p>
+<p>Before you create the resource, make sure that the backup reports <code>status.phase: Completed</code>. The <a href="../databasebackup/">DatabaseBackup</a> that its <code>status.databaseBackup</code> names must still exist, because it holds the dump. You do not suspend the target, and you do not change its Camunda version. The restore does both, as <a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a> describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps.</p>
 <p>The smallest restore names the backup and the target:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalRestoreRDBMS</span>
@@ -3134,8 +3194,9 @@
     LRR -.-&gt;|targetClusterRef| CC[CamundaCluster]
     CC -.-&gt;|storage.database| DBC[DatabaseConfig]
     DBC -.-&gt;|serverRef| DBS[DatabaseServerConfig]
-    LBR -.-&gt;|"pinned bucket"| OSC[ObjectStorageConfig]
-    LRR --&gt;|pg_restore Job| PG["PostgreSQL (external)"]
+    LBR -.-&gt;|"bucket of the backup"| OSC[ObjectStorageConfig]
+    LRR --&gt;|creates| DR["DatabaseRestore &lt;name&gt;"]
+    DR --&gt;|pg_restore| PG["PostgreSQL (external)"]
     LRR --&gt;|restore Job per broker| PVC[Broker data volumes]</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
@@ -3161,7 +3222,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>RestoringSecondaryStorage</code></td>
-<td>One Job downloads the dump from the backup bucket, drops the tables of the logical database of the target, and runs <code>pg_restore</code> against it.</td>
+<td>A <code>DatabaseRestore</code> downloads the dump from the backup bucket, drops the tables of the logical database of the target, and runs <code>pg_restore</code> against it.</td>
 </tr>
 <tr>
 <td><code>RestoringPrimaryStorage</code></td>
@@ -3209,7 +3270,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The restore can set a version below the one the brokers run. Camunda does not support a downgrade of a running cluster, but a restore is not one. No broker runs while the version changes, and the restore erases the broker volumes before a broker of the older version starts. Outside a restore, the cluster refuses a downgrade with <code>VersionDowngradeRefused</code>, see <a href="../camundacluster/#downgrade-on-purpose">CamundaCluster: Downgrade on purpose</a>. What stays on the cluster after the restore is in <a href="../../guides/operations/#the-version-after-a-logical-restore">The version after a logical restore</a>.</p>
 <h2 id="the-backend">The backend<a class="headerlink" href="#the-backend" title="Permanent link">&para;</a></h2>
 <p>The backend is the logical database that the <code>DatabaseConfig</code> of the target names. When the restore leaves <code>Pending</code>, it records the backend in <code>status.backend</code>, in the form <code>rdbms|&lt;host&gt;:&lt;port&gt;/&lt;database&gt;</code>.</p>
-<p>From then until <code>Completed</code> or <code>Failed</code>, no other <code>CamundaCluster</code> starts on that backend. The next cluster reports <code>WaitingForHandover</code>, and the message names this restore. <a href="../camundacluster/#secondary-storage">CamundaCluster: Secondary storage</a> describes that wait. The hold is on the <code>DatabaseServerConfig</code> and the database name, so it stays when that <code>DatabaseServerConfig</code> moves to another host or port. A restore that you delete keeps the backend until its Jobs and their pods are gone. The pod of the <code>pg_restore</code> Job carries the label <code>camunda.io/storage-claim</code> of the database. So when the restore fails while that pod runs, the next cluster also waits for the pod.</p>
+<p>From then until <code>Completed</code> or <code>Failed</code>, and until the <code>pg_restore</code> pod of its <code>DatabaseRestore</code> has stopped, no other <code>CamundaCluster</code> starts on that backend. The next cluster reports <code>WaitingForHandover</code>, and the message names this restore. <a href="../camundacluster/#secondary-storage">CamundaCluster: Secondary storage</a> describes that wait. A restore that you delete keeps other clusters off the backend until its <code>DatabaseRestore</code>, its Jobs, and their pods are gone. A restore that fails while its <code>DatabaseRestore</code> still runs deletes that <code>DatabaseRestore</code>. Until the <code>pg_restore</code> pod has stopped, no other cluster starts on the backend, and no other backup or restore of the target starts. Its <code>Ready</code> message says so while it waits.</p>
 <p>The restore writes the backend only while the target holds it. Until then it waits:</p>
 <table>
 <thead>
@@ -3235,23 +3296,27 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </table>
 <p>In <code>Pending</code> this wait has no limit. After <code>Pending</code>, these reasons hold the restore for 10 minutes, and then it fails. A target that now resolves to another backend than <code>status.backend</code> holds it with <code>InvalidReference</code> for the same time.</p>
 <h2 id="secondary-storage">Secondary storage<a class="headerlink" href="#secondary-storage" title="Permanent link">&para;</a></h2>
-<p>One Job downloads the dump from the backup bucket and runs <code>pg_restore --clean --if-exists --no-owner</code> on it. <code>status.secondaryJobName</code> names the Job while it exists.</p>
-<p><strong>After the restore, the application role owns the tables of the backup and no others.</strong> Before <code>pg_restore</code>, the Job drops every table, view, and sequence that the application role owns, in every schema. A table that a newer Camunda minor created after the backup does not stay. An object of another role stays, unless it depends on a dropped table. For example, a view of another role over a Camunda table goes with that table.</p>
-<p><strong>The Job connects as the application role of the target</strong>, the role in <code>DatabaseConfig.spec.credentialsSecretRef</code>. Only the owner of an object can drop it. The application role owns the database and its objects, and the backup role owns nothing.</p>
-<p>The Job takes its pod settings and its <code>postgres</code> image from <code>spec.backup.dump</code> of the target, through its preset when it names one. It runs under the ServiceAccount of the cluster. The restore resource carries no pod settings of its own.</p>
-<p>The Job needs these, and holds the restore until they exist:</p>
+<p>The restore creates a <a href="../databaserestore/">DatabaseRestore</a> of its own name, and <code>status.databaseRestore</code> names it. The <code>DatabaseRestore</code> reads the dump from the <code>DatabaseBackup</code> of the backup, and its Job runs <code>pg_restore --clean --if-exists --no-owner</code> on it. The Job runs under the ServiceAccount of the target, with the image and the pod settings of <code>spec.backup.dump</code> of the target. It carries the label <code>camunda.io/database-restore: &lt;restore name&gt;</code>:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>job<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-l<span class="w"> </span>camunda.io/database-restore<span class="o">=</span>my-cluster-restore
+</span></code></pre></div>
+<p>The restore reports the waits of its <code>DatabaseRestore</code> on its own <code>Ready</code> condition, with a message that starts with <code>DatabaseRestore &lt;name&gt;:</code>. A <code>DatabaseRestore</code> that has not started holds the restore for 10 minutes at most. Then the restore deletes it and fails. A failed <code>DatabaseRestore</code> fails the restore with its message. The restore also fails and deletes its <code>DatabaseRestore</code> in two cases. The <code>DatabaseRestore</code> writes another database than <code>status.backend</code>, or it reads the dump from another bucket location than the backup recorded.</p>
+<p>While a <code>DatabaseBackup</code> dumps the database, the restore waits with reason <code>DatabaseBusy</code> before it creates its <code>DatabaseRestore</code>, for 10 minutes at most. A dump that runs while the database is rewritten holds half of each.</p>
+<p>A <code>DatabaseRestore</code> of the same name that the restore did not create stays. A restore that finds one fails at once, before it takes or suspends the target, and its message names that <code>DatabaseRestore</code>.</p>
+<p><strong>After the restore, the application user owns the tables of the backup and no others.</strong> Before <code>pg_restore</code>, the <code>DatabaseRestore</code> drops every table, view, materialized view, sequence, and foreign table that the application user owns. The system schemas stay. A table that a newer Camunda minor created after the backup does not stay. An object of another user stays, unless it depends on a dropped table. For example, a view of another user over a Camunda table goes with that table.</p>
+<p><strong>The <code>DatabaseRestore</code> connects as the application user of the target</strong>, the user in <code>DatabaseConfig.spec.credentialsSecretRef</code>. Only the owner of an object can drop it. The application user owns the database and its objects, and the backup user owns nothing.</p>
+<p>The <code>DatabaseRestore</code> needs these. It waits without them, and it holds the restore for 10 minutes at most:</p>
 <ul>
 <li>The Secret of the database credentials in the namespace of the target. If it is missing or lacks a key, the reason is <code>MissingSecret</code>.</li>
 <li>The Secret of the bucket credentials in the namespace of the target. If it is missing or lacks a key, the reason is <code>MissingCredentials</code>.</li>
 <li><code>status.serverVersion</code> on the <code>DatabaseServerConfig</code>, for its current spec. The Job runs the client tools of that PostgreSQL major. If it is not there, the reason is <code>InvalidReference</code>.</li>
 </ul>
-<p>A failed Job fails the restore, and the message names the Job. So does a Job that disappears before it completes, and a Job of that name that belongs to another restore. The logical database then holds a partial restore, which only a new restore repairs. A new restore of the same backup gives the same database as a restore that did not fail.</p>
+<p>A <code>DatabaseRestore</code> that fails, or that disappears before it completes, fails the restore. The logical database then holds a partial restore, which only a new restore repairs. A new restore of the same backup gives the same database as a restore that did not fail.</p>
 <h2 id="primary-storage">Primary storage<a class="headerlink" href="#primary-storage" title="Permanent link">&para;</a></h2>
 <p>The operator deletes the data volume of every broker, creates it again, and runs the restore application once per broker, with no arguments. The restore application reads the exporter position from the restored database and selects the backups itself.</p>
 <p>The new volume takes the size that the backup recorded in <code>status.storageSizes.zeebe</code>. If the backup recorded none, it takes the size of the claim template of the broker StatefulSet. The storage class, the access modes, and the labels come from the claim template. The volumes belong to the broker StatefulSet, not to the restore. Deleting the restore leaves them in place.</p>
 <p>Every Job carries the labels <code>camunda.io/component: restore</code>, <code>camunda.io/logical-restore-rdbms: &lt;restore name&gt;</code>, and <code>camunda.io/cluster: &lt;target name&gt;</code>. Its name is <code>&lt;restore name&gt;-lrrdbms-&lt;broker&gt;</code>, for example <code>my-cluster-restore-lrrdbms-0</code>. A Job of that name from an earlier restore of the same name fails this restore, and the message names the Job. A failed restore keeps its Jobs, see <a href="../../guides/operations/#a-failed-restore-holds-the-broker-volumes">A failed restore holds the broker volumes</a>.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
-<p>Deleting the restore removes its Jobs and their pods. The broker volumes stay, and so does the restored database. The restore wrote nothing to the backup bucket. The restore removes its suspension hold from the target when the last Job pod is gone, and <code>spec.suspend</code> stays.</p>
+<p>Deleting the restore deletes its <code>DatabaseRestore</code> first and waits until it is gone. While it waits, it records one Normal event <code>WaitingForChild</code> that names the <code>DatabaseRestore</code>. Then the restore removes its Jobs and their pods. The broker volumes stay, and so does the restored database. The restore wrote nothing to the backup bucket. The restore removes its suspension hold from the target when the last pod is gone, and <code>spec.suspend</code> stays.</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3284,13 +3349,13 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>ClusterNotSuspended</code></td>
-<td>Somebody removed the suspension hold of the restore and cleared <code>spec.suspend</code>, after <code>Pending</code>.</td>
+<td>Somebody removed the <a href="../camundacluster/#suspension-holds">suspension hold</a> of the restore and cleared <code>spec.suspend</code>, after <code>Pending</code>.</td>
 <td>Suspend the target again. The restore fails 10 minutes after the first outage.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>ClusterClaimed</code></td>
-<td>Another backup or restore holds the cluster, or a claim Lease that no backup or restore holds. The message names it.</td>
+<td>Another backup or restore holds the cluster. The message names it, or a Lease in its place that no backup or restore of the operator holds.</td>
 <td>Wait. The restore starts when the holder gives the cluster back. If the message names a claim Lease to delete, delete it.</td>
 </tr>
 <tr>
@@ -3314,8 +3379,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>InvalidReference</code></td>
-<td>A referenced resource does not exist, or the backup is not <code>Completed</code>. Or the database server has no <code>status.serverVersion</code>.</td>
-<td>Correct what the message names.</td>
+<td>A referenced resource does not exist, or the backup is not <code>Completed</code>. Or the <code>DatabaseBackup</code> of the backup is gone, in deletion, or not <code>Completed</code>. Or the database server has no <code>status.serverVersion</code>.</td>
+<td>Correct what the message names. A backup whose <code>DatabaseBackup</code> is gone holds no dump, so restore another backup.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
@@ -3329,6 +3394,12 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td>The Secret of the bucket credentials is missing or lacks a key.</td>
 <td>Create the Secret that the message names.</td>
 </tr>
+<tr>
+<td><code>Ready</code></td>
+<td><code>DatabaseBusy</code></td>
+<td>A <code>DatabaseBackup</code> dumps the logical database of the target. The message names it.</td>
+<td>Wait for the backup to end. After 10 minutes the restore fails.</td>
+</tr>
 </tbody>
 </table>
 <p>After <code>Pending</code>, a restore that loses a dependency waits 10 minutes, then fails with the reason <code>Failed</code>. Once the restore has deleted a broker volume, the 10 minutes count from the first outage. A dependency that comes back in between does not reset them.</p>
@@ -3337,8 +3408,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><code>status.backupId</code> is the backup that the restore reads. The restore pins it when it starts. A backup that somebody deletes and creates again under the same name ends the restore.</li>
 <li><code>status.targetClusterUID</code> pins the target. A cluster that somebody deletes and creates again under the same name ends the restore.</li>
 <li><code>status.backend</code> is the logical database that the restore writes.</li>
-<li><code>status.contract</code> is the <code>DatabaseServerConfig</code> and the database name that the hold stays on when the address moves.</li>
-<li><code>status.secondaryJobName</code> is the <code>pg_restore</code> Job, while it exists.</li>
+<li><code>status.databaseRestore</code> names the <code>DatabaseRestore</code> that writes the logical database.</li>
 <li><code>status.clusterSuspended</code> is <code>true</code> when this restore suspended the target.</li>
 <li><code>status.brokers</code> is the broker count that the restore recorded before it deleted a volume.</li>
 <li><code>status.recreatedClaims</code> names the broker data volumes that the restore deleted and created again.</li>
@@ -3360,10 +3430,11 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a>: what every restore kind does to the cluster, and how to act on a failed restore.</li>
+<li><a href="../databaserestore/">DatabaseRestore</a>: writes the dump into the database for the restore, and restores a database without a cluster.</li>
 <li><a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup that this restore reads.</li>
-<li><a href="../camundacluster/">CamundaCluster</a>: referenced through <code>targetClusterRef</code>. The restore suspends it and sets its version. Its <code>spec.backup.dump</code> shapes the <code>pg_restore</code> Job.</li>
+<li><a href="../camundacluster/">CamundaCluster</a>: referenced through <code>targetClusterRef</code>. The restore suspends it and sets its version. Its <code>spec.backup.dump</code> shapes the <code>pg_restore</code> Job of the <code>DatabaseRestore</code>.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: named by <code>spec.storage.database</code> of the target. The target must name a <code>DatabaseConfig</code>.</li>
-<li><a href="../databaseconfig/">DatabaseConfig</a>: its <code>credentialsSecretRef</code> holds the application role that <code>pg_restore</code> connects as.</li>
+<li><a href="../databaseconfig/">DatabaseConfig</a>: its <code>credentialsSecretRef</code> holds the application user that <code>pg_restore</code> connects as.</li>
 <li><a href="../databaseserverconfig/">DatabaseServerConfig</a>: the endpoint and the PostgreSQL major of the server.</li>
 <li><a href="../objectstorageconfig/">ObjectStorageConfig</a>: the bucket that the backup wrote its dump to.</li>
 <li><a href="../pointintimerestore/">PointInTimeRestore</a>: rolls a relational cluster back to a point in time, without a backup resource.</li>

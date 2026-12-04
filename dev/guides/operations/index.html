@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2360,6 +2360,8 @@
       
         
       
+        
+      
     
     
     
@@ -2484,6 +2486,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2500,6 +2530,8 @@
   
     
     
+      
+        
       
         
       
@@ -2618,6 +2650,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3639,14 +3699,14 @@
 </span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">        </span><span class="no">a cluster runs at a time, so this restore starts when that operation</span>
 </span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">        </span><span class="no">no longer holds the cluster</span>
 </span></code></pre></div>
-<p>Nothing limits this wait, and usually you do not act. If the message names a claim Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed <code>LogicalRestoreElasticsearch</code> also keeps the cluster while its <code>status.recoveryHeld</code> is <code>true</code>.</p>
+<p>Nothing limits this wait, and usually you do not act. If the message names a Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed <code>LogicalRestoreElasticsearch</code> also keeps the cluster while its <code>status.recoveryHeld</code> is <code>true</code>. After a <code>LogicalBackupRDBMS</code> or a <code>LogicalRestoreRDBMS</code> ends, the next operation starts only when the Job of its <code>DatabaseBackup</code> or <code>DatabaseRestore</code> has stopped. Its <code>Ready</code> message says so while it waits.</p>
 <h3 id="a-failed-restore-holds-the-broker-volumes">A failed restore holds the broker volumes<a class="headerlink" href="#a-failed-restore-holds-the-broker-volumes" title="Permanent link">&para;</a></h3>
 <p>A restore runs the Camunda restore application once per broker, as a Job named <code>&lt;restore&gt;-&lt;short name&gt;-&lt;broker&gt;</code>. Each Job pod uses the data volume of its broker. When the restore reaches <code>Completed</code>, the operator deletes the Jobs and their pods. When it reaches <code>Failed</code>, it keeps them, because the pod logs name the cause.</p>
 <p>So a restore that failed while its Jobs ran holds the broker volumes. <code>status.primaryJobNames</code> lists those Jobs. If it is empty, the restore failed earlier and holds no volume. If it lists Jobs, read their logs, then delete the restore:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>job<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-l<span class="w"> </span>camunda.io/logical-restore-rdbms<span class="o">=</span>my-cluster-restore
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>job/my-cluster-restore-lrrdbms-0
 </span></code></pre></div>
-<p>The label key is <code>camunda.io/logical-restore-elasticsearch</code>, <code>camunda.io/logical-restore-rdbms</code>, or <code>camunda.io/point-in-time-restore</code>. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.</p>
+<p>The label key is <code>camunda.io/logical-restore-elasticsearch</code>, <code>camunda.io/logical-restore-rdbms</code>, or <code>camunda.io/point-in-time-restore</code>. The <code>pg_restore</code> Job of a <code>LogicalRestoreRDBMS</code> belongs to its <code>DatabaseRestore</code> and carries <code>camunda.io/database-restore</code> instead. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.</p>
 <h3 id="delete-a-restore">Delete a restore<a class="headerlink" href="#delete-a-restore" title="Permanent link">&para;</a></h3>
 <p>Deleting a restore removes its Jobs and their pods. The broker volumes stay, because they belong to the cluster, and so does the data that the restore wrote. The restore removes its hold from the cluster when its work has stopped, and <code>spec.suspend</code> stays as it is. Some kinds wait longer before they go:</p>
 <ul>

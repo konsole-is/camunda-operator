@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2246,6 +2246,8 @@
       
         
       
+        
+      
     
     
     
@@ -2370,6 +2372,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2386,6 +2416,8 @@
   
     
     
+      
+        
       
         
       
@@ -2504,6 +2536,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3057,7 +3117,7 @@
 </tr>
 <tr>
 <td>Consumers</td>
-<td><a href="../camundacluster/">CamundaCluster</a> (through <code>backupStorageRef</code> and <code>documentStorageRef</code>), <a href="../elasticsearchcluster/">ElasticsearchCluster</a> (through <code>snapshotStorageRef</code>), <a href="../databaseserver/">DatabaseServer</a> (through <code>backupStorage.objectStorageRef</code>), <a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> (through the <code>backupStorageRef</code> of the cluster they back up)</td>
+<td><a href="../camundacluster/">CamundaCluster</a> (through <code>backupStorageRef</code> and <code>documentStorageRef</code>), <a href="../elasticsearchcluster/">ElasticsearchCluster</a> (through <code>snapshotStorageRef</code>), <a href="../databaseserver/">DatabaseServer</a> (through <code>backupStorage.objectStorageRef</code>), <a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a> (through the <code>backupStorageRef</code> of the cluster they back up), <a href="../databasebackup/">DatabaseBackup</a> (through <code>storageRef</code>), <a href="../databaserestore/">DatabaseRestore</a> (through the bucket of its source)</td>
 </tr>
 </tbody>
 </table>
@@ -3252,6 +3312,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../camundacluster/">CamundaCluster</a>: consumes this contract through <code>backupStorageRef</code> for backups and <code>documentStorageRef</code> for document storage.</li>
 <li><a href="../elasticsearchcluster/">ElasticsearchCluster</a>: consumes this contract through <code>snapshotStorageRef</code> for its snapshot repository.</li>
 <li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: write to the bucket that the <code>backupStorageRef</code> of the cluster names.</li>
+<li><a href="../databasebackup/">DatabaseBackup</a> and <a href="../databaserestore/">DatabaseRestore</a>: write and read the dump of one database through this contract.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how to set up a backup bucket and take a backup.</li>
 <li><a href="../../getting-started/">Getting started</a>: the order in which you create the resources.</li>
 </ul>

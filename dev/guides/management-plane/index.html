@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -1253,6 +1253,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#back-up-and-restore-the-plane-databases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Back up and restore the plane databases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2311,6 +2322,8 @@
       
         
       
+        
+      
     
     
     
@@ -2435,6 +2448,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/databasebackup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseBackup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2451,6 +2492,8 @@
   
     
     
+      
+        
       
         
       
@@ -2569,6 +2612,34 @@
     
   
     PointInTimeRestore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/databaserestore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DatabaseRestore
   
 
     
@@ -3142,6 +3213,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#back-up-and-restore-the-plane-databases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Back up and restore the plane databases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3522,12 +3604,92 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><strong>Upgrade a component.</strong> Increase <code>identity.version</code>, <code>console.version</code>, <code>webModeler.version</code>, or <code>identityProvider.keycloak.version</code>. Each component rolls on its own. The realm, its clients, and its users stay.</li>
 <li><strong>Move to another identity provider.</strong> Change <code>spec.identityProvider</code>. The first administrator does not move with it. If the old mode is <code>externalKeycloak</code>, keep the old Keycloak and its Secrets until <code>status.callbackRealm</code> stops naming the old realm. See <a href="../../crds/camundamanagementcluster/#change-the-identity-provider">Change the identity provider</a>.</li>
 </ul>
+<h2 id="back-up-and-restore-the-plane-databases">Back up and restore the plane databases<a class="headerlink" href="#back-up-and-restore-the-plane-databases" title="Permanent link">&para;</a></h2>
+<p>The databases of the management plane belong to no orchestration cluster, so a cluster backup does not hold them. Back up each one with a <a href="../../crds/databasebackup/">DatabaseBackup</a>. It needs the <code>DatabaseConfig</code> of the database, with <code>backupCredentialsSecretRef</code>, as in <a href="../backup/#postgresql-backup-credentials">PostgreSQL: backup credentials</a>.</p>
+<p>The backup also needs an <a href="../../crds/objectstorageconfig/">ObjectStorageConfig</a> in the management namespace. A contract in the namespace of a cluster does not serve the plane:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ObjectStorageConfig</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">S3</span>
+</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">  </span><span class="nt">s3</span><span class="p">:</span>
+</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">    </span><span class="nt">bucketName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">    </span><span class="nt">basePath</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">backups</span>
+</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">    </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eu-west-1</span>
+</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">    </span><span class="nt">auth</span><span class="p">:</span>
+</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">workloadIdentity</span>
+</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">      </span><span class="nt">workloadIdentity</span><span class="p">:</span>
+</span><span id="__span-20-15"><a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="w">        </span><span class="nt">roleArn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::123456789012:role/my-management-backup-role"</span>
+</span></code></pre></div>
+<p>With workload identity, the backup and the restore run under a ServiceAccount that the role trusts, <code>my-backup-sa</code> in the examples below. See <a href="../../crds/databasebackup/#pod-and-permissions">DatabaseBackup: Pod and permissions</a>.</p>
+<p>To back up the databases:</p>
+<ol>
+<li>
+<p>Create one <code>DatabaseBackup</code> for each database:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseBackup</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db-20261203</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="nt">storageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">  </span><span class="nt">serviceAccountName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-sa</span>
+</span></code></pre></div>
+<p>Repeat it for <code>my-identity-db</code> and <code>my-web-modeler-db</code>. A plane that a <code>CamundaManagementClusterClaim</code> created names its databases <code>&lt;plane&gt;-keycloak</code>, <code>&lt;plane&gt;-identity</code>, and <code>&lt;plane&gt;-web-modeler</code>.</p>
+</li>
+<li>
+<p>Wait until each backup shows <code>Completed</code>:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>dbbackup<span class="w"> </span>-n<span class="w"> </span>my-management-ns
+</span></code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>NAME                          PHASE       DATABASE            STORAGE            AGE
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>my-identity-db-20261203       Completed   my-identity-db      my-backup-bucket   4m
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>my-keycloak-db-20261203       Completed   my-keycloak-db      my-backup-bucket   4m
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>my-web-modeler-db-20261203    Completed   my-web-modeler-db   my-backup-bucket   4m
+</span></code></pre></div>
+<p>A backup in <code>Failed</code> names the cause in <code>status.failureMessage</code>. Create a new backup after you correct it.</p>
+</li>
+</ol>
+<p>Camunda tells you to back up Management Identity and Web Modeler each on its own schedule. It does not ask that the databases come from backups of the same time. It asks that the user IDs of Keycloak stay the same. So restore Keycloak from a backup of its database, and do not create its users again. See <a href="https://docs.camunda.io/docs/self-managed/concepts/multi-region/dual-region/#protect-the-management-platform-with-backup-and-restore">Protect the management platform with backup and restore</a>.</p>
+<p>To restore one database:</p>
+<ol>
+<li>Stop every program that uses the database, because the restore does not stop them. Set <code>spec.suspend: true</code> on the <code>CamundaManagementCluster</code>, or on its <code>CamundaManagementClusterClaim</code> when a claim created it. This scales Management Identity, Console, Web Modeler, and the Keycloak that the operator runs to zero. Wait until the <code>CamundaManagementCluster</code> reads <code>Ready</code> with reason <code>Suspended</code>. If you run Keycloak yourself and restore its database, stop your Keycloak too.</li>
+<li>
+<p>Create a <a href="../../crds/databaserestore/">DatabaseRestore</a> of the backup:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseRestore</span>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db-restore</span>
+</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="w">  </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db</span>
+</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="w">  </span><span class="nt">serviceAccountName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-sa</span>
+</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="w">  </span><span class="nt">source</span><span class="p">:</span>
+</span><span id="__span-24-10"><a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="w">    </span><span class="nt">backupRef</span><span class="p">:</span>
+</span><span id="__span-24-11"><a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db-20261203</span>
+</span></code></pre></div>
+</li>
+<li>
+<p>Wait until the restore shows <code>Completed</code>:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>dbrestore<span class="w"> </span>-n<span class="w"> </span>my-management-ns
+</span></code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>NAME                     PHASE       BACKUP                    DATABASE         AGE
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>my-keycloak-db-restore   Completed   my-keycloak-db-20261203   my-keycloak-db   2m
+</span></code></pre></div>
+</li>
+<li>
+<p>Set <code>spec.suspend</code> back to <code>false</code>, and start your own Keycloak again if you stopped it.</p>
+</li>
+</ol>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../crds/camundamanagementcluster/">CamundaManagementCluster</a>: every condition and generated Secret, with a link to every field.</li>
 <li><a href="../../crds/camundaplatformconfig/">CamundaPlatformConfig</a>: the clients of the management plane and the image settings.</li>
 <li><a href="../../crds/managementauthconfig/">ManagementAuthConfig</a>: the contract that Optimize reads.</li>
 <li><a href="../../crds/camundaoptimize/">CamundaOptimize</a>: Optimize for one orchestration cluster.</li>
+<li><a href="../../crds/databasebackup/">DatabaseBackup</a> and <a href="../../crds/databaserestore/">DatabaseRestore</a>: the backup and the restore of one plane database.</li>
 <li><a href="../authentication/">Authentication guide</a>: how an orchestration cluster authenticates, which is a separate choice.</li>
 <li><a href="../../getting-started/">Getting started</a>: the first orchestration cluster.</li>
 </ul>
