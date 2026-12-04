@@ -186,8 +186,8 @@ func TestStageKeepsTheMessageWithinTheLimitOfTheCRD(t *testing.T) {
 	assert.LessOrEqual(t, len(parametersReady(t, server).Message), 32768)
 }
 
-// CloudNativePG writes extension_control_path merged with a value of its
-// own, so the file holds the value of the server as one item of a list.
+// CloudNativePG writes extension_control_path merged with paths of its own,
+// so the file holds the paths of the server at the end of a longer list.
 func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 	t.Parallel()
 
@@ -199,7 +199,7 @@ func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 	var stage parametersStage
 
 	stage.stage(server, values, appliedCell(values.Parameters), read(map[string]components.FileSetting{
-		"extension_control_path": {Value: "$system:/ext:/image", Error: "bad"},
+		"extension_control_path": {Value: "$system:/image:/ext", Error: "bad"},
 		"work_mem":               {Value: "16MB"},
 	}))
 

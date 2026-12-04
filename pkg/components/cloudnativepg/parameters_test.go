@@ -315,30 +315,90 @@ func TestCheckFileSettingsWaitsForTheFilesOfTheCurrentValues(t *testing.T) {
 
 // CloudNativePG merges extension_control_path with directories of its own,
 // so the file holds the value of the server as one item of a list.
-func TestCheckFileSettingsFindsTheValueOfTheServerInAMergedList(t *testing.T) {
+// CloudNativePG writes extension_control_path and dynamic_library_path as
+// $system or $libdir, then the paths of the extension images, then the paths
+// of the server without the empty ones.
+func TestCheckFileSettingsFindsThePathsOfTheServerAtTheEndOfAMergedList(t *testing.T) {
 	t.Parallel()
 
-	rejected, written := CheckFileSettings(
-		map[string]string{"extension_control_path": "/new"},
-		map[string]FileSetting{"extension_control_path": {Value: "$system:/new:/image", Error: "bad"}},
-	)
+	tests := []struct {
+		name, applied, inFile string
+		written               bool
+	}{
+		{"one path", "/new", "$system:/image:/new", true},
+		{"two paths in order", "/one:/two", "$system:/image:/one:/two", true},
+		{"empty entries that CloudNativePG drops", "/one::/two:", "$system:/one:/two", true},
+		{"the paths alone, without extension images", "/one:/two", "$system:/one:/two", true},
+		{"the paths in another order", "/one:/two", "$system:/image:/two:/one", false},
+		{"more paths after them, from before a change", "/one:/two", "$system:/one:/two:/three", false},
+		{"one path of the two", "/one:/two", "$system:/image:/two", false},
+	}
 
-	assert.True(t, written)
-	assert.Equal(t, map[string]string{"extension_control_path": "bad"}, rejected)
+	for _, tt := range tests {
+		for _, parameter := range []string{"extension_control_path", "dynamic_library_path"} {
+			rejected, written := CheckFileSettings(
+				map[string]string{parameter: tt.applied},
+				map[string]FileSetting{parameter: {Value: tt.inFile, Error: "bad"}},
+			)
 
-	_, written = CheckFileSettings(
+			assert.Equal(t, tt.written, written, "%s: %s", parameter, tt.name)
+			if tt.written {
+				assert.Equal(t, map[string]string{parameter: "bad"}, rejected, "%s: %s", parameter, tt.name)
+			} else {
+				assert.Empty(t, rejected, "%s: %s", parameter, tt.name)
+			}
+		}
+	}
+
+	_, written := CheckFileSettings(
 		map[string]string{"work_mem": "16MB"},
 		map[string]FileSetting{"work_mem": {Value: "8MB:16MB"}},
 	)
-	assert.False(t, written, "only a merged parameter holds a list")
+	assert.False(t, written, "only a path list of CloudNativePG is merged")
 }
 
-func TestRewrittenParameterNamesWhatCloudNativePGMergesWithItsOwnValue(t *testing.T) {
+// CloudNativePG replaces temp_tablespaces and the standby slot lists whole
+// with its own value when the cluster uses the matching feature. Without the
+// feature, the file holds the value of the server as it is.
+func TestCheckFileSettingsJudgesAReplacedListOnlyWhenTheFileHoldsTheServerValue(t *testing.T) {
 	t.Parallel()
 
-	assert.True(t, RewrittenParameter("extension_control_path"))
-	assert.True(t, RewrittenParameter("dynamic_library_path"))
-	assert.False(t, RewrittenParameter("work_mem"))
+	for _, parameter := range []string{
+		"temp_tablespaces", "synchronized_standby_slots", "pg_failover_slots.standby_slot_names",
+	} {
+		applied := map[string]string{parameter: "a, 'b'"}
+
+		rejected, written := CheckFileSettings(
+			applied,
+			map[string]FileSetting{parameter: {Value: "a, 'b'", Error: "bad"}},
+		)
+		assert.True(t, written, parameter)
+		assert.Equal(t, map[string]string{parameter: "bad"}, rejected, parameter)
+
+		rejected, written = CheckFileSettings(applied, map[string]FileSetting{parameter: {Value: "cnpg", Error: "bad"}})
+		assert.True(t, written, "%s: CloudNativePG replaced the value", parameter)
+		assert.Empty(t, rejected, "%s: the error is about the value of CloudNativePG", parameter)
+
+		_, written = CheckFileSettings(applied, map[string]FileSetting{})
+		assert.False(t, written, "%s: the files do not set it yet", parameter)
+	}
+}
+
+// One parameter whose files are not written yet must not hide what
+// PostgreSQL did not apply of another one.
+func TestCheckFileSettingsJudgesEachParameterOnItsOwn(t *testing.T) {
+	t.Parallel()
+
+	rejected, written := CheckFileSettings(
+		map[string]string{"work_mem": "lots", "dynamic_library_path": "/one:/two"},
+		map[string]FileSetting{
+			"work_mem":             {Value: "lots", Error: "setting could not be applied"},
+			"dynamic_library_path": {Value: "$libdir:/old"},
+		},
+	)
+
+	assert.False(t, written)
+	assert.Equal(t, map[string]string{"work_mem": "setting could not be applied"}, rejected)
 }
 
 func TestParametersNotCheckedConditionIsUnknown(t *testing.T) {

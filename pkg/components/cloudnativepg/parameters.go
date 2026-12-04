@@ -249,55 +249,71 @@ func clip(s string, n int) string {
 }
 
 // CheckFileSettings compares the parameters that the cluster carries with
-// what the configuration files hold. It reports whether the files hold each
-// value of applied, and only then the causes of the values that PostgreSQL
-// did not apply. Files that do not hold each value yet are from before the
-// last change, and an error in them says nothing about the values of applied.
+// what the configuration files hold, one name at a time. It returns the
+// cause of each value of applied that the files hold and that PostgreSQL did
+// not apply, and whether the files hold each value of applied. An entry with
+// another value is from before the last change, and its error says nothing
+// about the value of applied.
 func CheckFileSettings(applied map[string]string, files map[string]FileSetting) (map[string]string, bool) {
+	var rejected map[string]string
+	written := true
 	for name, value := range applied {
 		entry, ok := files[name]
-		if !ok || !fileHolds(name, entry.Value, value) {
-			return nil, false
+		switch {
+		case ok && fileHolds(name, entry.Value, value):
+			if entry.Error == "" || entry.PendingRestart {
+				continue
+			}
+			if rejected == nil {
+				rejected = map[string]string{}
+			}
+			rejected[name] = entry.Error
+		case ok && replacedParameter(name):
+			// CloudNativePG wrote a value of its own in place of the value
+			// of the server, so neither the value nor its error is the
+			// server's.
+		default:
+			written = false
 		}
 	}
 
-	var rejected map[string]string
-	for name := range applied {
-		entry := files[name]
-		if entry.Error == "" || entry.PendingRestart {
-			continue
-		}
-		if rejected == nil {
-			rejected = map[string]string{}
-		}
-		rejected[name] = entry.Error
-	}
-
-	return rejected, true
+	return rejected, written
 }
 
 // fileHolds reports whether the value in the file is the value of the server.
-// CloudNativePG writes a parameter of RewrittenParameter as a list that holds
-// the value of the server and values of its own.
+// CloudNativePG writes a path list of mergedPathParameter as its own entries
+// followed by the entries of the server, without the empty ones.
 func fileHolds(name, inFile, value string) bool {
 	if inFile == value {
 		return true
 	}
-	if !RewrittenParameter(name) {
+	if !mergedPathParameter(name) {
 		return false
 	}
 
-	return slices.Contains(strings.FieldsFunc(inFile, func(r rune) bool { return r == ':' || r == ',' }), value)
+	ours, theirs := pathEntries(value), pathEntries(inFile)
+
+	return len(ours) > 0 && len(theirs) >= len(ours) && slices.Equal(theirs[len(theirs)-len(ours):], ours)
 }
 
-// RewrittenParameter reports whether CloudNativePG writes a value of its own
-// for the parameter name into the configuration file of PostgreSQL, merged
-// with the value of the server, when the cluster uses the matching feature.
-// The file then does not hold the value of the server alone.
-func RewrittenParameter(name string) bool {
+// pathEntries returns the non-empty entries of a path list.
+func pathEntries(list string) []string {
+	return strings.FieldsFunc(list, func(r rune) bool { return r == ':' })
+}
+
+// mergedPathParameter reports whether CloudNativePG merges the path list of
+// the parameter name with paths of its own when the cluster uses extension
+// images.
+func mergedPathParameter(name string) bool {
+	return name == "extension_control_path" || name == "dynamic_library_path"
+}
+
+// replacedParameter reports whether CloudNativePG writes a value of its own in
+// place of the value of the server for the parameter name, when the cluster
+// uses the matching feature.
+func replacedParameter(name string) bool {
 	switch name {
-	case "extension_control_path", "dynamic_library_path", "temp_tablespaces",
-		"synchronized_standby_slots", "pg_failover_slots.standby_slot_names":
+	case "temp_tablespaces", "synchronized_standby_slots", "pg_failover_slots.standby_slot_names":
 		return true
 	}
 
