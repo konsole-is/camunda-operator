@@ -69,7 +69,7 @@ var _ = ginkgo.BeforeSuite(func() {
 	Expect(dir).NotTo(BeEmpty(), "no envtest binaries: run make setup-envtest")
 
 	env = &envtest.Environment{
-		CRDDirectoryPaths:     []string{filepath.Join("..", "config", "crd", "bases")},
+		CRDDirectoryPaths:     []string{filepath.Join("..", "config", "crd", "bases"), filepath.Join("echoclass", "testdata")},
 		ErrorIfCRDPathMissing: true,
 		BinaryAssetsDirectory: dir,
 	}
@@ -103,6 +103,7 @@ var _ = ginkgo.BeforeSuite(func() {
 	}
 
 	installGrantAdmissionPolicy()
+	installEchoClass()
 })
 
 var _ = ginkgo.AfterSuite(func() {
