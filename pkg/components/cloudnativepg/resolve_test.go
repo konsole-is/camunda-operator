@@ -339,6 +339,22 @@ func TestResolveRefusesAParameterNameWithAnUpperCaseLetter(t *testing.T) {
 	assert.Equal(t, invalidParameterNameCause, values.RefusedParameters["PORT"])
 }
 
+// ParametersReady carries the cause, so it must name the rule that a name
+// breaks, the first character too.
+func TestResolveNamesTheRuleThatARefusedNameBreaks(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"1work_mem", "pg_stat_statements.1max"} {
+		server := resolveServer()
+		server.Spec.Parameters = map[string]string{name: "1"}
+
+		values, err := Resolve(server, nil, nil)
+
+		require.NoError(t, err)
+		assert.Contains(t, values.RefusedParameters[name], "starts with a letter or _, also after the dot", name)
+	}
+}
+
 // CloudNativePG writes each name and value into the configuration file of
 // PostgreSQL, where a space, a tab, or a line break can write a line of its
 // own, and PostgreSQL trims "wal_level " to wal_level. None of them reaches

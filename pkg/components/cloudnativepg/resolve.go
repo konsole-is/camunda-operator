@@ -100,8 +100,7 @@ type Resolved struct {
 // The causes of RefusedParameters for a parameter that the server never gives
 // to its provider.
 const (
-	invalidParameterNameCause = "the name is not a PostgreSQL parameter name: " +
-		"use only lower-case letters, digits, and _, with at most one dot"
+	invalidParameterNameCause  = "the name is not a PostgreSQL parameter name: " + v1.PostgresParameterNameMessage
 	deniedParameterCause       = "the operator or the provider sets this parameter itself"
 	invalidParameterValueCause = "the value holds a control character, such as a line break, or a backslash"
 )

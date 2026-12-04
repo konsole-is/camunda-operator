@@ -29,8 +29,8 @@ import (
 const MaxPostgresParameters = 64
 
 // PostgresParameterNamePattern is the pattern that the name of a PostgreSQL
-// parameter must match: lower-case letters, digits, and _, with at most one
-// dot. The configuration file of PostgreSQL reads no other name, and a key
+// parameter must match, as PostgresParameterNameMessage says. The
+// configuration file of PostgreSQL reads no other name, and a key
 // that holds a space or a line break can write a line of its own there.
 const PostgresParameterNamePattern = `^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$`
 
@@ -42,7 +42,7 @@ const PostgresParameterNameRule = "self.all(k, k.matches('" + PostgresParameterN
 
 // PostgresParameterNameMessage is the message of PostgresParameterNameRule.
 const PostgresParameterNameMessage = "a parameter name holds only lower-case letters, digits, and _, " +
-	"with at most one dot, and starts with a letter or _"
+	"with at most one dot, and starts with a letter or _, also after the dot"
 
 // PostgresParameterValueRule is the CEL rule of a map of PostgreSQL
 // parameters that refuses a value with a control character, such as a line

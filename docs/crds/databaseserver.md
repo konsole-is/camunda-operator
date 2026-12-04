@@ -179,7 +179,7 @@ spec.parameters: Invalid value: "object": parameter port belongs to the operator
 
 Other refusals do not stop the server. The server gives PostgreSQL the other parameters, and `ParametersReady` names each refused parameter with the cause. `Ready` does not change. A parameter is refused in these cases:
 
-- The name is not a PostgreSQL parameter name. A name holds only lower-case letters, digits, and `_`, with at most one dot, as in `pg_stat_statements.max`. It starts with a letter or `_`. A space, a tab, or an upper-case letter refuses it.
+- The name is not a PostgreSQL parameter name. A name holds only lower-case letters, digits, and `_`, with at most one dot, as in `pg_stat_statements.max`. It starts with a letter or `_`, also after the dot, so `1work_mem` is refused. A space, a tab, or an upper-case letter refuses it.
 - The value holds a control character, such as a line break or a tab, or a backslash. CloudNativePG 1.29.0 writes a backslash in a form that PostgreSQL cannot read.
 - CloudNativePG refuses the name or the value. For example, CloudNativePG sets `shared_preload_libraries` and `log_destination` itself, and it refuses a `hot_standby_feedback` value that is not a boolean.
 

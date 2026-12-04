@@ -7586,7 +7586,8 @@ spec:
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
                 ''wal_level''] || k.startsWith(''cnpg.''))'
             - message: a parameter name holds only lower-case letters, digits, and
-                _, with at most one dot, and starts with a letter or _
+                _, with at most one dot, and starts with a letter or _, also after
+                the dot
               rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
             - message: a parameter value must not hold a control character, such as
                 a line break, or a backslash
@@ -7669,7 +7670,7 @@ spec:
             ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
             ''synchronous_standby_names'', ''wal_level''] || k.startsWith(''cnpg.''))'
         - message: a parameter name holds only lower-case letters, digits, and _,
-            with at most one dot, and starts with a letter or _
+            with at most one dot, and starts with a letter or _, also after the dot
           rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
         - message: a parameter value must not hold a control character, such as a
             line break, or a backslash
@@ -8799,7 +8800,8 @@ spec:
                 ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
                 ''wal_level''] || k.startsWith(''cnpg.''))'
             - message: a parameter name holds only lower-case letters, digits, and
-                _, with at most one dot, and starts with a letter or _
+                _, with at most one dot, and starts with a letter or _, also after
+                the dot
               rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
             - message: a parameter value must not hold a control character, such as
                 a line break, or a backslash
@@ -8874,7 +8876,7 @@ spec:
             ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
             ''synchronous_standby_names'', ''wal_level''] || k.startsWith(''cnpg.''))'
         - message: a parameter name holds only lower-case letters, digits, and _,
-            with at most one dot, and starts with a letter or _
+            with at most one dot, and starts with a letter or _, also after the dot
           rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
         - message: a parameter value must not hold a control character, such as a
             line break, or a backslash

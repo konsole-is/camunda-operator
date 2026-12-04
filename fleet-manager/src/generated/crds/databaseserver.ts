@@ -92,9 +92,9 @@ export interface DatabaseServerSpec {
    * names. It also refuses each name that starts with cnpg. The limit of 64
    * is for this field, and the class defaults have a limit of their own.
    *
-   * A name must hold only lower-case letters, digits, and _, with at most
-   * one dot. A value must not hold a control character, such as a line
-   * break, or a backslash. The server runs without a parameter that breaks
+   * A name holds only lower-case letters, digits, and _, with at most one
+   * dot, and starts with a letter or _, also after the dot. A value must not
+   * hold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks
    * these rules, and without one that the provider or PostgreSQL refuses.
    * ParametersReady reports each of these parameters, and the other
    * parameters still apply.
