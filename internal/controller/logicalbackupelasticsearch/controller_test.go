@@ -715,6 +715,33 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		Expect(r.management.Exporting()).To(Equal("running"))
 	})
 
+	It("waits out a partition in recovery at the runtime start, then completes", func() {
+		r := newRig()
+		// Camunda 8.10 answers 503 while a partition recovers. A start with
+		// the same id succeeds once the partition is back.
+		r.management.RecoverNext("runtimeStart", 2)
+
+		backup := r.newBackup()
+		id := backupID(backup)
+
+		Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
+		r.management.SetHistoryState(id, "COMPLETED", "")
+		name := logicalbackup.RecordsSnapshotName(id)
+		Eventually(func() int {
+			return r.search.SnapshotCreates(r.repository, name)
+		}, timeout, interval).Should(Equal(1))
+		r.search.SetSnapshotState(r.repository, name, "SUCCESS")
+
+		Eventually(func() int { return r.management.RuntimeStarts(id) }, timeout, interval).Should(Equal(1))
+		r.management.SetRuntimeState(id, "COMPLETED", "")
+
+		expectPhase(backup, v1.LogicalBackupCompleted)
+		final := currentBackup(backup)
+		Expect(final.Status.Runtime.State).To(Equal(v1.BackupPartCompleted))
+		Expect(final.Status.UnreachableSince).To(BeNil())
+		Expect(r.management.Exporting()).To(Equal("running"))
+	})
+
 	It("waits while the cluster rolls to a new storage contract, then starts on what Zeebe runs", func() {
 		r := newRig()
 		other := esadmintest.NewTLS()

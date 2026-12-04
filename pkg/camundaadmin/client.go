@@ -20,15 +20,11 @@ limitations under the License.
 // exactly the surface that backups need. UserClient calls the /v2 user API
 // on the gateway HTTP port, which is what a password rotation needs.
 //
-// The Camunda version of the binding selects the endpoint set at
-// construction. One set exists today, 8.9: the unified management API
-// (/actuator/exporting/*, /actuator/backupHistory, /actuator/backupRuntime).
-// An unknown version is a constructor error, never a guess.
-//
-// UserClient is the exception. It calls the /v2 user API on the gateway HTTP
-// port, and those endpoints keep their shape across minors. It checks its
-// version against a floor only, so it calls every version that the operator
-// accepts.
+// Client calls the unified management API (/actuator/exporting/*,
+// /actuator/backupHistory, /actuator/backupRuntime). Each Camunda minor that
+// the operator supports serves the endpoints of both clients with the fields
+// that they read. A version of any other minor is a constructor error, never
+// a guess.
 //
 // The exporting calls and the deletes are idempotent from the caller's
 // view: the backup state machine re-enters after a crash, so "already done"
@@ -51,13 +47,15 @@ import (
 	"strings"
 
 	"github.com/konsole-is/camunda-operator/pkg/adminhttp"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
 // ErrUnreachable, ErrRejected, and ErrConflict classify every failure of the
 // client. ErrUnreachable means the endpoint did not answer (connection,
-// timeout); the caller maps it to ConnectionFailed and retries. ErrRejected
-// means the endpoint answered with an error; the message carries the response
-// body.
+// timeout), or that Client got a 503: the cluster cannot serve the call now,
+// for example while a partition is in recovery. The caller maps it to
+// ConnectionFailed and retries. ErrRejected means the endpoint answered with
+// an error; the message carries the response body.
 //
 // ErrConflict is the one failure a caller must interpret itself: a runtime
 // backup with the same or a higher id already exists. Only the caller knows
@@ -90,7 +88,7 @@ var (
 // it.
 type State string
 
-// The states of the 8.9 backup endpoints. The history endpoint reports no
+// The states of the backup endpoints. The history endpoint reports no
 // DoesNotExist; a missing history backup is a 404, which the client maps to
 // StateDoesNotExist.
 const (
@@ -141,8 +139,8 @@ type Binding struct {
 	// http://my-cluster-zeebe.ns.svc:9600 (or the gateway Service when the
 	// topology runs one standalone).
 	Endpoint string
-	// Version is the Camunda version of the cluster, for example 8.9.9. Its
-	// minor selects the endpoint set.
+	// Version is the Camunda version of the cluster, for example 8.9.9. The
+	// operator must support its minor.
 	Version string
 	// Auth authenticates the calls.
 	Auth Auth
@@ -154,14 +152,14 @@ type Client struct {
 }
 
 // New builds a client for the cluster that binding describes. It returns an
-// error when the endpoint is empty or the Camunda version is not one the
-// client knows.
+// error when the endpoint is empty or the operator does not support the
+// Camunda version.
 func New(binding Binding) (*Client, error) {
 	if binding.Endpoint == "" {
 		return nil, errors.New("management binding has no endpoint")
 	}
 
-	if err := checkVersion(binding.Version); err != nil {
+	if err := camundaversion.Supported(binding.Version); err != nil {
 		return nil, err
 	}
 
@@ -170,22 +168,13 @@ func New(binding Binding) (*Client, error) {
 		Auth:        binding.Auth,
 		Unreachable: ErrUnreachable,
 		Rejected:    ErrRejected,
+		Unavailable: ErrUnreachable,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	return &Client{api: api}, nil
-}
-
-// checkVersion rejects a Camunda version that no endpoint set of this
-// package covers.
-func checkVersion(version string) error {
-	if !strings.HasPrefix(version, "8.9.") && version != "8.9" {
-		return fmt.Errorf("unsupported Camunda version %q: this client knows 8.9 only", version)
-	}
-
-	return nil
 }
 
 // PauseExporting pauses exporting on every partition. With soft, records

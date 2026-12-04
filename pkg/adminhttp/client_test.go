@@ -160,6 +160,41 @@ func TestRejectedCallReturnsTheBodyAndTheStatus(t *testing.T) {
 	assert.JSONEq(t, `{"error":"missing"}`, string(payload))
 }
 
+// An API whose 503 means "try again later" names a sentinel for it. The 503
+// then wraps that sentinel in place of the rejected one, and keeps the body
+// and the status.
+func TestUnavailableWrapsItsOwnSentinel(t *testing.T) {
+	t.Parallel()
+
+	errUnavailable := errors.New("the fake API cannot serve the call now")
+	client, _ := newRecordingClient(
+		t,
+		adminhttp.Config{Unavailable: errUnavailable},
+		http.StatusServiceUnavailable,
+		[]byte("partition 1 recovers"),
+	)
+
+	payload, status, err := client.Do(context.Background(), adminhttp.Request{Method: http.MethodGet, Path: "/x"})
+
+	require.ErrorIs(t, err, errUnavailable)
+	assert.NotErrorIs(t, err, errRejected)
+	assert.Equal(t, http.StatusServiceUnavailable, status)
+	assert.Equal(t, "partition 1 recovers", string(payload))
+	assert.Contains(t, err.Error(), "GET /x returned 503: partition 1 recovers")
+}
+
+// Without the sentinel, a 503 is a rejection like any other status that the
+// call does not accept.
+func TestUnavailableIsARejectionWithoutItsSentinel(t *testing.T) {
+	t.Parallel()
+
+	client, _ := newClient(t, http.StatusServiceUnavailable, []byte("busy"))
+
+	_, _, err := client.Do(context.Background(), adminhttp.Request{Method: http.MethodGet, Path: "/x"})
+
+	require.ErrorIs(t, err, errRejected)
+}
+
 func TestUnreachableEndpoint(t *testing.T) {
 	t.Parallel()
 
