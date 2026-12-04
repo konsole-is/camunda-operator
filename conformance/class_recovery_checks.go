@@ -45,9 +45,9 @@ const (
 // spec.recovery on the contract.
 const recoveryFieldManager = "plugin-conformance/recovery"
 
-// recoveryClockGap is the wait between the target time of a recovery
-// request and the request, so that the target lies in the past and the
-// provider can archive past it.
+// recoveryClockGap is the shortest wait between the target time of a
+// recovery request and the request, so that the target lies in the past. A
+// class that publishes status.reachableUntil can make the run wait longer.
 const recoveryClockGap = 10 * time.Second
 
 // clockSkew is how far the clock of the controller can run ahead of the
@@ -71,7 +71,8 @@ var classRecoveryChecks = []classCheck{
 		Check: Check{
 			ID: ClassRecovery,
 			Description: "A recovery request on the contract gets the answer Completed in spec.pitr.lastRecovery " +
-				"and in status.recovery. spec.recovery stays on the contract, and the server gets Ready=True again.",
+				"and in status.recovery. spec.recovery stays on the contract, and the server gets Ready=True again. " +
+				"When CLASS-CONTRACT-REACHABLE runs, the contract keeps its status.systemIdentifier.",
 			Skippable: true,
 		},
 		run: checkClassRecovery,
@@ -79,18 +80,14 @@ var classRecoveryChecks = []classCheck{
 }
 
 func checkClassRestoreSpan(ctx context.Context, s *classSuite) error {
-	o, err := s.objects(ctx)
+	server, err := s.waitReady(ctx)
 	if err != nil {
 		return err
 	}
 
-	if err := o.need(o.server); err != nil {
-		return err
-	}
-
-	what := fmt.Sprintf("a restore span on %s", describe(o.server))
+	what := fmt.Sprintf("a restore span on %s", describe(server))
 	return waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
-		server, err := s.server(ctx, o.server.Name)
+		server, err := s.server(ctx, server.Name)
 		if err != nil {
 			return err
 		}
@@ -140,20 +137,16 @@ func spanProblems(server *v1.DatabaseServer, now time.Time) []string {
 // checkClassRecovery asks for a recovery the way a PointInTimeRestore does,
 // and waits for the answer that the guide describes.
 func checkClassRecovery(ctx context.Context, s *classSuite) error {
-	o, err := s.objects(ctx)
+	server, err := s.waitReady(ctx)
 	if err != nil {
-		return err
-	}
-
-	if err := o.need(o.server); err != nil {
 		return err
 	}
 
 	// A class takes a request only once its backups can serve one.
 	if !s.cfg.skips(ClassRestoreSpan) {
-		what := fmt.Sprintf("status.reachableFrom on %s before the recovery", describe(o.server))
+		what := fmt.Sprintf("status.reachableFrom on %s before the recovery", describe(server))
 		err := waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
-			server, err := s.server(ctx, o.server.Name)
+			server, err := s.server(ctx, server.Name)
 			if err != nil {
 				return err
 			}
@@ -165,11 +158,6 @@ func checkClassRecovery(ctx context.Context, s *classSuite) error {
 		if err != nil {
 			return err
 		}
-	}
-
-	server, err := s.waitReady(ctx)
-	if err != nil {
-		return err
 	}
 
 	contract, err := s.contract(ctx, server.Spec.DatabaseServerConfig)
@@ -184,12 +172,20 @@ func checkClassRecovery(ctx context.Context, s *classSuite) error {
 		)
 	}
 
-	identity := contract.Status.SystemIdentifier
-	target := time.Now()
+	identity, err := s.identity(ctx, contract.Name)
+	if err != nil {
+		return err
+	}
+
+	target := time.Now().UTC().Truncate(time.Second)
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(recoveryClockGap):
+	case <-time.After(s.clockGap):
+	}
+
+	if err := s.waitReachableUntil(ctx, server.Name, target); err != nil {
+		return err
 	}
 
 	req := recoveryRequest(s.cfg.Namespace, target)
@@ -237,6 +233,49 @@ func checkClassRecovery(ctx context.Context, s *classSuite) error {
 		}
 
 		return reachable(contract, identity)
+	})
+}
+
+// identity waits within the Ready timeout for a reachable contract called
+// name, and returns its status.systemIdentifier. It returns an empty string
+// at once when the run skips CLASS-CONTRACT-REACHABLE.
+func (s *classSuite) identity(ctx context.Context, name string) (string, error) {
+	if s.cfg.skips(ClassContractReachable) {
+		return "", nil
+	}
+
+	var identity string
+	what := fmt.Sprintf("a reachable DatabaseServerConfig %s before the recovery", name)
+	err := waitFor(ctx, s.cfg.Timeouts.Ready, what, func(ctx context.Context) error {
+		contract, err := s.contract(ctx, name)
+		if err != nil {
+			return err
+		}
+
+		identity = contract.Status.SystemIdentifier
+		return reachable(contract, "")
+	})
+
+	return identity, err
+}
+
+// waitReachableUntil waits within the Recovery timeout until
+// status.reachableUntil of the server called name is unset, or not before
+// target. A class that restores only up to a time behind now publishes that
+// time there, and answers a request for a later point with Unavailable.
+func (s *classSuite) waitReachableUntil(ctx context.Context, name string, target time.Time) error {
+	what := fmt.Sprintf("status.reachableUntil at or after the target time %s", target.Format(time.RFC3339))
+	return waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
+		server, err := s.server(ctx, name)
+		if err != nil {
+			return err
+		}
+
+		if until := server.Status.ReachableUntil; until != nil && until.Time.Before(target) {
+			return fmt.Errorf("status.reachableUntil is %s", until.UTC().Format(time.RFC3339))
+		}
+
+		return nil
 	})
 }
 

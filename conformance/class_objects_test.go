@@ -49,11 +49,10 @@ func newClassTestSuite(t *testing.T, cfg ClassConfig, funcs interceptor.Funcs, o
 // server owns.
 func runObjects(namespace string) (*v1.DatabaseServerClass, *v1.DatabaseServer, *v1.DatabaseServerConfig) {
 	class := &v1.DatabaseServerClass{ObjectMeta: metav1.ObjectMeta{Name: "conformance-x7k2p-copy", UID: "class-uid"}}
-	server := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{
-		Namespace: namespace,
-		Name:      "conformance-x7k2p",
-		UID:       "server-uid",
-	}}
+	server := &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "conformance-x7k2p", UID: "server-uid"},
+		Spec:       v1.DatabaseServerSpec{DatabaseServerConfig: "conformance-x7k2p"},
+	}
 	contract := &v1.DatabaseServerConfig{ObjectMeta: metav1.ObjectMeta{
 		Namespace: namespace,
 		Name:      "conformance-x7k2p",
@@ -107,4 +106,21 @@ func TestDeleteRunNamesTheObjectsThatRemainAfterTheDeletionTimeout(t *testing.T)
 
 	assert.ErrorContains(t, err, "the servers of the run to be gone within 1s: "+describe(server)+" still exists")
 	assert.ErrorContains(t, err, "the classes of the run to be gone within 1s: "+describe(class)+" still exists")
+}
+
+func TestDeleteRunDeletesAContractOfANameOfTheRunWithoutAnOwner(t *testing.T) {
+	cfg := validClassConfig()
+	cfg.Timeouts.Deletion = time.Second
+	_, server, _ := runObjects(cfg.Namespace)
+	unowned := &v1.DatabaseServerConfig{ObjectMeta: metav1.ObjectMeta{
+		Namespace: cfg.Namespace,
+		Name:      server.Spec.DatabaseServerConfig + renamedSuffix,
+		UID:       "unowned-uid",
+	}}
+	s := newClassTestSuite(t, cfg, interceptor.Funcs{}, server, unowned)
+
+	require.NoError(t, s.deleteRun(t.Context(), []client.Object{server.DeepCopy()}))
+
+	err := s.client.Get(t.Context(), client.ObjectKeyFromObject(unowned), &v1.DatabaseServerConfig{})
+	assert.True(t, apierrors.IsNotFound(err), "got %v", err)
 }

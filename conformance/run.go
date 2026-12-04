@@ -97,8 +97,7 @@ func runChecks(
 }
 
 // runSubtests runs each of steps as a subtest of t named by its ID, with the
-// outcome that result reports, and then the cleanups of c. The registration
-// suite and the class suite share it.
+// outcome that result reports, and then the cleanups of c.
 func runSubtests[S interface{ checkID() CheckID }](
 	t *testing.T,
 	c *closer,
@@ -146,8 +145,7 @@ func execute(
 }
 
 // collectResults returns the outcome that result reports for each of steps,
-// and then runs the cleanups of c, also when ctx is done. The registration
-// suite and the class suite share it.
+// and then runs the cleanups of c, also when ctx is done.
 func collectResults[S any](
 	ctx context.Context,
 	c *closer,
@@ -253,8 +251,7 @@ func runStep(ctx context.Context, s *suite, st step) Result {
 }
 
 // resultOf runs the check id with run, unless the config skips it with
-// skipReason. The registration suite and the class suite report each check
-// through it, so both give a check the same outcome.
+// skipReason, and reports its outcome.
 func resultOf(ctx context.Context, id CheckID, skipReason string, run func(ctx context.Context) error) Result {
 	r := Result{ID: id}
 

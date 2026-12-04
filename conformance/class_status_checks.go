@@ -59,7 +59,8 @@ var classStatusChecks = []classCheck{
 		Check: Check{
 			ID: ClassAccepted,
 			Description: "The class gets Accepted=True for its generation. A copy of the class whose parametersRef " +
-				"names a missing object gets Accepted=False with the reason InvalidParameters.",
+				"names a missing object gets Accepted=False with the reason InvalidParameters. A class without " +
+				"parametersRef gets only the first half.",
 		},
 		run: checkClassAccepted,
 	},
@@ -173,29 +174,15 @@ func acceptedForGeneration(class *v1.DatabaseServerClass) error {
 	return nil
 }
 
-// class gets the DatabaseServerClass called name.
-func (s *classSuite) class(ctx context.Context, name string) (*v1.DatabaseServerClass, error) {
-	var class v1.DatabaseServerClass
-	if err := s.client.Get(ctx, client.ObjectKey{Name: name}, &class); err != nil {
-		return nil, fmt.Errorf("getting the DatabaseServerClass %s: %w", name, err)
-	}
-
-	return &class, nil
-}
-
 func checkClassServerReady(ctx context.Context, s *classSuite) error {
-	o, err := s.objects(ctx)
+	server, err := s.waitReady(ctx)
 	if err != nil {
 		return err
 	}
 
-	if err := o.need(o.server); err != nil {
-		return err
-	}
-
-	what := fmt.Sprintf("the status of %s for its generation", describe(o.server))
-	return waitFor(ctx, s.cfg.Timeouts.Ready, what, func(ctx context.Context) error {
-		server, err := s.server(ctx, o.server.Name)
+	what := fmt.Sprintf("the status of %s for its generation", describe(server))
+	return waitFor(ctx, s.cfg.Timeouts.Status, what, func(ctx context.Context) error {
+		server, err := s.server(ctx, server.Name)
 		if err != nil {
 			return err
 		}
@@ -243,25 +230,6 @@ func serverStatusProblems(server *v1.DatabaseServer, version string) []string {
 	return problems
 }
 
-// readyForGeneration says whether server has Ready=True for its generation.
-func readyForGeneration(server *v1.DatabaseServer) error {
-	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
-	switch {
-	case ready == nil:
-		return errors.New("the server has no Ready condition")
-	case ready.Status != metav1.ConditionTrue:
-		return fmt.Errorf("the server has Ready=%s with the reason %s: %s", ready.Status, ready.Reason, ready.Message)
-	case ready.ObservedGeneration != server.Generation:
-		return fmt.Errorf(
-			"the Ready condition has observedGeneration %d, and the server has generation %d",
-			ready.ObservedGeneration,
-			server.Generation,
-		)
-	}
-
-	return nil
-}
-
 // setPaths returns the path from spec of each field that spec sets, and of
 // each object that holds one, for example size and size.resources. It does
 // not go into lists.
@@ -293,16 +261,6 @@ func setPaths(spec v1.DatabaseServerSpec) []string {
 
 	slices.Sort(paths)
 	return paths
-}
-
-// server gets the DatabaseServer called name in the namespace of the run.
-func (s *classSuite) server(ctx context.Context, name string) (*v1.DatabaseServer, error) {
-	var server v1.DatabaseServer
-	if err := s.client.Get(ctx, client.ObjectKey{Namespace: s.cfg.Namespace, Name: name}, &server); err != nil {
-		return nil, fmt.Errorf("getting the DatabaseServer %s/%s: %w", s.cfg.Namespace, name, err)
-	}
-
-	return &server, nil
 }
 
 func checkClassSizeForm(ctx context.Context, s *classSuite) error {
@@ -398,32 +356,6 @@ func checkClassOwnOnly(ctx context.Context, s *classSuite) error {
 	return holdFor(ctx, s.cfg.Timeouts.Quiet, what, func(ctx context.Context) error {
 		return s.untouched(ctx, o.unserved, o.unservedServer, o.orphanServer)
 	})
-}
-
-// waitReady waits within the Ready timeout for Ready=True for its generation
-// on the server of the template, and returns the server as it read it last.
-func (s *classSuite) waitReady(ctx context.Context) (*v1.DatabaseServer, error) {
-	o, err := s.objects(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := o.need(o.server); err != nil {
-		return nil, err
-	}
-
-	var server *v1.DatabaseServer
-	what := fmt.Sprintf("Ready=True for its generation on %s", describe(o.server))
-	err = waitFor(ctx, s.cfg.Timeouts.Ready, what, func(ctx context.Context) error {
-		var err error
-		if server, err = s.server(ctx, o.server.Name); err != nil {
-			return err
-		}
-
-		return readyForGeneration(server)
-	})
-
-	return server, err
 }
 
 // untouched says whether class and servers have no status and no finalizer,

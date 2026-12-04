@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -45,13 +46,20 @@ type classSuite struct {
 	restConfig *rest.Config
 	client     client.Client
 	prepared   *classObjects
+	// everReady says that the server of the run got Ready once. neverReady
+	// holds the cause when the first wait for Ready timed out.
+	everReady  bool
+	neverReady error
+	// clockGap is the shortest wait between the target time of a recovery
+	// request and the request.
+	clockGap time.Duration
 	closer
 }
 
 func newClassSuite(cfg ClassConfig, restConfig *rest.Config, c client.Client) *classSuite {
 	cfg.Timeouts = cfg.Timeouts.withDefaults()
 
-	return &classSuite{cfg: cfg, restConfig: restConfig, client: c}
+	return &classSuite{cfg: cfg, restConfig: restConfig, client: c, clockGap: recoveryClockGap}
 }
 
 // classChecks is the class registry, in run order.

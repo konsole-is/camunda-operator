@@ -32,9 +32,6 @@ import (
 // The IDs of the lifecycle checks, which change and delete the objects of
 // the run.
 const (
-	// ClassContractRename checks that the contract moves with
-	// spec.databaseServerConfig.
-	ClassContractRename CheckID = "CLASS-CONTRACT-RENAME"
 	// ClassSuspend checks a suspend and a resume of the server.
 	ClassSuspend CheckID = "CLASS-SUSPEND"
 	// ClassFinalizer checks that a class stays while a server names it.
@@ -46,17 +43,8 @@ const (
 // reasonSuspended is the Ready reason of a suspended server.
 const reasonSuspended = "Suspended"
 
-// classLifecycleChecks run last, in this order. The rename runs after the
-// recovery checks, because a contract must stay while a recovery runs.
+// classLifecycleChecks run last, in this order.
 var classLifecycleChecks = []classCheck{
-	{
-		Check: Check{
-			ID: ClassContractRename,
-			Description: "After a change of spec.databaseServerConfig, the contract of the new name has the server " +
-				"as controller owner. The contract of the old name is gone.",
-		},
-		run: checkClassContractRename,
-	},
 	{
 		Check: Check{
 			ID: ClassSuspend,
@@ -81,47 +69,6 @@ var classLifecycleChecks = []classCheck{
 		},
 		run: checkClassDelete,
 	},
-}
-
-func checkClassContractRename(ctx context.Context, s *classSuite) error {
-	server, err := s.waitReady(ctx)
-	if err != nil {
-		return err
-	}
-
-	old := server.Spec.DatabaseServerConfig
-	renamed := old + "-renamed"
-	base := server.DeepCopy()
-	server.Spec.DatabaseServerConfig = renamed
-	if err := s.client.Patch(ctx, server, client.MergeFrom(base)); err != nil {
-		return fmt.Errorf("changing spec.databaseServerConfig of %s: %w", describe(server), err)
-	}
-
-	what := fmt.Sprintf("the DatabaseServerConfig %s of %s, and %s gone", renamed, describe(server), old)
-	return waitFor(ctx, s.cfg.Timeouts.Status, what, func(ctx context.Context) error {
-		var problems []string
-
-		contract, err := s.contract(ctx, renamed)
-		switch {
-		case apierrors.IsNotFound(err):
-			problems = append(problems, fmt.Sprintf("the DatabaseServerConfig %s does not exist", renamed))
-		case err != nil:
-			return err
-		default:
-			if err := ownedByServer(contract, server); err != nil {
-				problems = append(problems, err.Error())
-			}
-		}
-
-		switch _, err := s.contract(ctx, old); {
-		case err == nil:
-			problems = append(problems, fmt.Sprintf("the DatabaseServerConfig %s still exists", old))
-		case !apierrors.IsNotFound(err):
-			return err
-		}
-
-		return problemsError(problems)
-	})
 }
 
 func checkClassSuspend(ctx context.Context, s *classSuite) error {
@@ -280,16 +227,6 @@ func checkClassFinalizer(ctx context.Context, s *classSuite) error {
 
 		return nil
 	})
-}
-
-// deleteExact deletes obj when it still has its UID.
-func (s *classSuite) deleteExact(ctx context.Context, obj client.Object) error {
-	uid := obj.GetUID()
-	if err := s.client.Delete(ctx, obj, client.Preconditions{UID: &uid}); err != nil {
-		return fmt.Errorf("deleting %s: %w", describe(obj), err)
-	}
-
-	return nil
 }
 
 func checkClassDelete(ctx context.Context, s *classSuite) error {

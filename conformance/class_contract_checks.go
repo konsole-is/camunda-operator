@@ -38,9 +38,18 @@ const (
 	// ClassContractReachable checks that the operator reaches the server
 	// through the contract. It is skippable.
 	ClassContractReachable CheckID = "CLASS-CONTRACT-REACHABLE"
+	// ClassContractRename checks that the contract moves with
+	// spec.databaseServerConfig.
+	ClassContractRename CheckID = "CLASS-CONTRACT-RENAME"
 )
 
-// classContractChecks run after the status checks, in this order.
+// renamedSuffix ends the contract name that CLASS-CONTRACT-RENAME gives the
+// server of the template.
+const renamedSuffix = "-renamed"
+
+// classContractChecks run after the status checks, in this order. The rename
+// runs before the recovery checks, because a class keeps the contract that
+// answered a recovery, and the recovery then runs on the renamed contract.
 var classContractChecks = []classCheck{
 	{
 		Check: Check{
@@ -59,6 +68,14 @@ var classContractChecks = []classCheck{
 			Skippable: true,
 		},
 		run: checkClassContractReachable,
+	},
+	{
+		Check: Check{
+			ID: ClassContractRename,
+			Description: "After a change of spec.databaseServerConfig, the contract of the new name has the server " +
+				"as controller owner. The contract of the old name is gone.",
+		},
+		run: checkClassContractRename,
 	},
 }
 
@@ -91,17 +108,6 @@ func checkClassContract(ctx context.Context, s *classSuite) error {
 
 		return problemsError(contractProblems(server, contract, &secret))
 	})
-}
-
-// contract gets the DatabaseServerConfig called name in the namespace of the
-// run.
-func (s *classSuite) contract(ctx context.Context, name string) (*v1.DatabaseServerConfig, error) {
-	var contract v1.DatabaseServerConfig
-	if err := s.client.Get(ctx, client.ObjectKey{Namespace: s.cfg.Namespace, Name: name}, &contract); err != nil {
-		return nil, fmt.Errorf("getting the DatabaseServerConfig %s/%s: %w", s.cfg.Namespace, name, err)
-	}
-
-	return &contract, nil
 }
 
 // contractProblems lists where contract differs from what the guide asks of
@@ -139,27 +145,6 @@ func contractProblems(server *v1.DatabaseServer, contract *v1.DatabaseServerConf
 	}
 
 	return append(problems, pitrProblems(server.Spec.PITR, spec.PITR)...)
-}
-
-// ownedByServer says whether server is the controller owner of obj.
-func ownedByServer(obj client.Object, server *v1.DatabaseServer) error {
-	owner := metav1.GetControllerOf(obj)
-	switch {
-	case owner == nil:
-		return fmt.Errorf("%s has no controller owner reference", describe(obj))
-	case owner.UID != server.UID:
-		return fmt.Errorf(
-			"the controller owner of %s is the %s %s with the UID %s, not %s with the UID %s",
-			describe(obj),
-			owner.Kind,
-			owner.Name,
-			owner.UID,
-			describe(server),
-			server.UID,
-		)
-	}
-
-	return nil
 }
 
 // keyOr returns key, or def when key is empty, as the API server defaults a
@@ -244,4 +229,45 @@ func reachable(contract *v1.DatabaseServerConfig, identity string) error {
 	}
 
 	return nil
+}
+
+func checkClassContractRename(ctx context.Context, s *classSuite) error {
+	server, err := s.waitReady(ctx)
+	if err != nil {
+		return err
+	}
+
+	old := server.Spec.DatabaseServerConfig
+	renamed := old + renamedSuffix
+	base := server.DeepCopy()
+	server.Spec.DatabaseServerConfig = renamed
+	if err := s.client.Patch(ctx, server, client.MergeFrom(base)); err != nil {
+		return fmt.Errorf("changing spec.databaseServerConfig of %s: %w", describe(server), err)
+	}
+
+	what := fmt.Sprintf("the DatabaseServerConfig %s of %s, and %s gone", renamed, describe(server), old)
+	return waitFor(ctx, s.cfg.Timeouts.Status, what, func(ctx context.Context) error {
+		var problems []string
+
+		contract, err := s.contract(ctx, renamed)
+		switch {
+		case apierrors.IsNotFound(err):
+			problems = append(problems, fmt.Sprintf("the DatabaseServerConfig %s does not exist", renamed))
+		case err != nil:
+			return err
+		default:
+			if err := ownedByServer(contract, server); err != nil {
+				problems = append(problems, err.Error())
+			}
+		}
+
+		switch _, err := s.contract(ctx, old); {
+		case err == nil:
+			problems = append(problems, fmt.Sprintf("the DatabaseServerConfig %s still exists", old))
+		case !apierrors.IsNotFound(err):
+			return err
+		}
+
+		return problemsError(problems)
+	})
 }

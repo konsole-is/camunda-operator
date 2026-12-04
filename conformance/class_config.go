@@ -87,7 +87,7 @@ func (c ClassConfig) validate() error {
 	}
 
 	if c.Server.Suspend {
-		errs = append(errs, errors.New("server.suspend is true, and the server of the run starts running"))
+		errs = append(errs, errors.New("set server.suspend to false: the run suspends the server itself"))
 	}
 
 	if c.Server.Version == "" {

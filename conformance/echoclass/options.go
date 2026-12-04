@@ -35,6 +35,11 @@ type Options struct {
 	// ForeignDelay is the wait of DefectServesForeign after the first server
 	// of the controller is Ready, before it writes the foreign status.
 	ForeignDelay time.Duration
+	// RestoreLag makes the restore span end this long before now, as a
+	// provider whose backups lag behind. The controller then answers a
+	// request for a later point with Unavailable. Zero means that the span
+	// runs up to now.
+	RestoreLag time.Duration
 }
 
 // Defect makes the controller break one duty of a class controller. Each
@@ -107,6 +112,10 @@ func (o Options) validate() error {
 
 	if o.ForeignDelay < 0 {
 		errs = append(errs, fmt.Errorf("option ForeignDelay is negative: %s", o.ForeignDelay))
+	}
+
+	if o.RestoreLag < 0 {
+		errs = append(errs, fmt.Errorf("option RestoreLag is negative: %s", o.RestoreLag))
 	}
 
 	if !slices.Contains(defects, o.Defect) {

@@ -63,7 +63,7 @@ func TestClassConfigValidateRefusesEachBrokenField(t *testing.T) {
 			func(c *ClassConfig) { c.Server.DatabaseServerConfig = "orders" },
 			"server.databaseServerConfig",
 		},
-		{"a suspended server", func(c *ClassConfig) { c.Server.Suspend = true }, "server.suspend is true"},
+		{"a suspended server", func(c *ClassConfig) { c.Server.Suspend = true }, "set server.suspend to false"},
 		{"an empty version", func(c *ClassConfig) { c.Server.Version = "" }, "server.version is empty"},
 		{
 			"the size form resources without size.resources",

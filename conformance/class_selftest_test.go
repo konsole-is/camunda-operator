@@ -51,6 +51,15 @@ const classSelfTestTimeout = 10 * time.Second
 // classSelfTestQuiet is the quiet window of a class self-test run.
 const classSelfTestQuiet = 3 * time.Second
 
+// classSelfTestClockGap is the wait before the recovery request of a class
+// self-test run. The echoclass controller archives nothing, so a second
+// keeps the target in the past.
+const classSelfTestClockGap = time.Second
+
+// classSelfTestBucket is the ObjectStorageConfig that the server of each
+// class self-test run names.
+const classSelfTestBucket = "conformance-bucket"
+
 // sizeAdmissionMessage is the message of the admission policy that refuses
 // a server named *-size.
 const sizeAdmissionMessage = "the self-test refuses a server named *-size"
@@ -66,6 +75,29 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 		}
 		Expect(skippedIDs(got)).To(ConsistOf(ClassContractReachable))
 		Expect(got).To(HaveLen(len(ClassChecks())))
+	})
+
+	ginkgo.It("passes every class check when the restore span ends behind now", func() {
+		got := runAllClass(classRun(echoclass.Options{RestoreLag: 3 * time.Second}))
+
+		for id, o := range got {
+			Expect(o.err).NotTo(HaveOccurred(), "check %s", id)
+		}
+	})
+
+	ginkgo.It("fails CLASS-OWN-ONLY when a server of another class gets a status inside the quiet window", func() {
+		cfg := classRun(echoclass.Options{Defect: echoclass.DefectServesForeign, ForeignDelay: 2 * time.Second})
+		s := newClassSuite(cfg, restCfg, k8sClient)
+		_, err := s.waitReady(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		o, err := s.objects(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		unserved, err := s.server(ctx, o.unservedServer.Name)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(unserved.Status).To(Equal(v1.DatabaseServerStatus{}), "the foreign status comes after the window starts")
+
+		Expect(checkClassOwnOnly(ctx, s)).To(MatchError(ContainSubstring("has a status")))
+		closeClassRun(s)
 	})
 
 	ginkgo.DescribeTable(
@@ -158,9 +190,6 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 		"fails CLASS-SIZE-FORM at once with the message of the API server when admission refuses the server",
 		func() {
 			cfg := classRun(echoclass.Options{})
-			Expect(
-				k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: cfg.Namespace}}),
-			).To(Succeed())
 			refuseSizeServers(cfg.Namespace)
 			s := newClassSuite(cfg, restCfg, k8sClient)
 
@@ -227,15 +256,26 @@ func startEchoClass(opts echoclass.Options) {
 	})
 }
 
-// classRun starts an echoclass controller for opts, and returns the config
-// of a run against the class echo in a namespace of its own.
+// classRun starts an echoclass controller for opts, creates a namespace with
+// the bucket of the template, and returns the config of a run against the
+// class echo in that namespace.
 func classRun(opts echoclass.Options) ClassConfig {
 	opts.Controller = echoController
 	startEchoClass(opts)
 
+	namespace := fmt.Sprintf("class-run-%d", classRunSeq.Add(1))
+	Expect(k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})).To(Succeed())
+	Expect(k8sClient.Create(ctx, &v1.ObjectStorageConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: classSelfTestBucket},
+		Spec: v1.ObjectStorageConfigSpec{
+			Type: v1.ObjectStorageTypeS3,
+			S3:   &v1.S3Storage{BucketName: "conformance", Region: "eu-west-1"},
+		},
+	})).To(Succeed())
+
 	return ClassConfig{
 		Class:     echoClass,
-		Namespace: fmt.Sprintf("class-run-%d", classRunSeq.Add(1)),
+		Namespace: namespace,
 		Server: v1.DatabaseServerSpec{
 			Version: "17",
 			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
@@ -246,7 +286,7 @@ func classRun(opts echoclass.Options) ClassConfig {
 			}},
 			Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
-			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
+			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: classSelfTestBucket},
 		},
 		SizeForm: SizeFormResources,
 		Timeouts: ClassTimeouts{
@@ -270,6 +310,7 @@ func runAllClass(cfg ClassConfig) map[CheckID]outcome {
 	Expect(err).NotTo(HaveOccurred())
 
 	s := newClassSuite(cfg, restCfg, k8sClient)
+	s.clockGap = classSelfTestClockGap
 	got := make(map[CheckID]outcome, len(steps))
 	for _, st := range steps {
 		if st.skipReason != "" {

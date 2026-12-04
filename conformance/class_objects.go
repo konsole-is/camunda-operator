@@ -53,8 +53,7 @@ type classObjects struct {
 	// copy is a class of the controller under test whose settings are
 	// missing, and unserved is a class of unservedController.
 	copy, unserved *v1.DatabaseServerClass
-	// server is the one server of the run that starts a database. The others
-	// are refused by the class, or are not of the class.
+	// server is the server of the template, which starts a database.
 	server         *v1.DatabaseServer
 	settingsServer *v1.DatabaseServer
 	// sizeServer is nil when the class reads either size form.
@@ -80,14 +79,31 @@ func (s *classSuite) objects(ctx context.Context) (*classObjects, error) {
 	return s.prepared, s.prepared.err
 }
 
-// prepare reads the class under test, creates the namespace of the run when
-// it is missing, and creates each object of the run. An object that the API
-// server refuses does not stop the others: each check that needs it fails
-// with the refusal. The cleanups of the suite remove what it created.
+// prepare reads the class under test and the bucket of the template when it
+// names one, creates the namespace of the run when it is missing, and creates
+// each object of the run. An object that the API server refuses does not stop the
+// others: each check that needs it fails with the refusal. The cleanups of
+// the suite remove what it created.
 func (s *classSuite) prepare(ctx context.Context) (*classObjects, error) {
 	var class v1.DatabaseServerClass
 	if err := s.client.Get(ctx, types.NamespacedName{Name: s.cfg.Class}, &class); err != nil {
 		return nil, fmt.Errorf("DatabaseServerClass %q: %w", s.cfg.Class, err)
+	}
+
+	if bucket := s.cfg.Server.BackupStorage; bucket != nil {
+		key := types.NamespacedName{Namespace: s.cfg.Namespace, Name: bucket.ObjectStorageRef}
+		err := s.client.Get(ctx, key, &v1.ObjectStorageConfig{})
+		switch {
+		case apierrors.IsNotFound(err):
+			return nil, fmt.Errorf(
+				"server.backupStorage names the ObjectStorageConfig %s, which does not exist: "+
+					"create the namespace %s, the ObjectStorageConfig, and its Secret before the run",
+				key,
+				s.cfg.Namespace,
+			)
+		case err != nil:
+			return nil, fmt.Errorf("getting the ObjectStorageConfig %s: %w", key, err)
+		}
 	}
 
 	if err := ensureNamespace(ctx, s.client, s.cfg.Namespace, s.cfg.Timeouts.Deletion, &s.closer); err != nil {
@@ -219,10 +235,10 @@ func (o *classObjects) need(objs ...client.Object) error {
 }
 
 // deleteRun deletes the objects that the run created: first the servers,
-// then what a server left with an owner reference to it, then the classes.
-// A class can wait for its servers, so the servers must be gone first. Each
-// step waits within the Deletion timeout, and the error names each object
-// that is still there.
+// then what a server left with an owner reference to it and each contract of
+// a name of the run, then the classes. A class can wait for its servers, so
+// the servers must be gone first. Each step waits within the Deletion
+// timeout, and the error names each object that is still there.
 func (s *classSuite) deleteRun(ctx context.Context, created []client.Object) error {
 	var servers, classes []client.Object
 	uids := map[types.UID]bool{}
@@ -238,7 +254,18 @@ func (s *classSuite) deleteRun(ctx context.Context, created []client.Object) err
 	errs := []error{s.deleteAndWait(ctx, "the servers of the run to be gone", servers)}
 
 	owned, err := s.ownedObjects(ctx, uids)
-	errs = append(errs, err, s.deleteAndWait(ctx, "the objects of the servers of the run to be gone", owned))
+	named, namedErr := s.namedContracts(ctx, servers)
+	for _, contract := range named {
+		if !slices.ContainsFunc(owned, func(o client.Object) bool { return o.GetUID() == contract.GetUID() }) {
+			owned = append(owned, contract)
+		}
+	}
+	errs = append(
+		errs,
+		err,
+		namedErr,
+		s.deleteAndWait(ctx, "the objects of the servers of the run to be gone", owned),
+	)
 
 	errs = append(errs, s.deleteAndWait(ctx, "the classes of the run to be gone", classes))
 
@@ -284,23 +311,29 @@ func (s *classSuite) deleteAndWait(ctx context.Context, what string, objs []clie
 	return errors.Join(errs...)
 }
 
-// gone says whether obj is deleted, or replaced by an object of the same name
-// with another UID.
-func (s *classSuite) gone(ctx context.Context, obj client.Object) (bool, error) {
-	current, ok := obj.DeepCopyObject().(client.Object)
-	if !ok {
-		return false, fmt.Errorf("%s is not a client.Object", describe(obj))
+// namedContracts gets each DatabaseServerConfig that has a contract name of
+// one of servers, before or after CLASS-CONTRACT-RENAME.
+func (s *classSuite) namedContracts(ctx context.Context, servers []client.Object) ([]client.Object, error) {
+	var found []client.Object
+	for _, obj := range servers {
+		server, ok := obj.(*v1.DatabaseServer)
+		if !ok {
+			continue
+		}
+
+		for _, name := range []string{server.Spec.DatabaseServerConfig, server.Spec.DatabaseServerConfig + renamedSuffix} {
+			contract, err := s.contract(ctx, name)
+			switch {
+			case apierrors.IsNotFound(err):
+			case err != nil:
+				return found, err
+			default:
+				found = append(found, contract)
+			}
+		}
 	}
 
-	err := s.client.Get(ctx, client.ObjectKeyFromObject(obj), current)
-	switch {
-	case apierrors.IsNotFound(err):
-		return true, nil
-	case err != nil:
-		return false, fmt.Errorf("getting %s: %w", describe(obj), err)
-	}
-
-	return current.GetUID() != obj.GetUID(), nil
+	return found, nil
 }
 
 // ownedObjects lists the Secrets and the DatabaseServerConfigs in the
@@ -339,26 +372,4 @@ func (s *classSuite) ownedObjects(ctx context.Context, uids map[types.UID]bool) 
 	}
 
 	return owned, nil
-}
-
-// describe names obj with its kind, and with its namespace when it has one,
-// for example "the DatabaseServer orders/conformance-x7k2p".
-func describe(obj client.Object) string {
-	kind := "object"
-	switch obj.(type) {
-	case *v1.DatabaseServerClass:
-		kind = "DatabaseServerClass"
-	case *v1.DatabaseServer:
-		kind = "DatabaseServer"
-	case *v1.DatabaseServerConfig:
-		kind = "DatabaseServerConfig"
-	case *corev1.Secret:
-		kind = "Secret"
-	}
-
-	if obj.GetNamespace() == "" {
-		return "the " + kind + " " + obj.GetName()
-	}
-
-	return "the " + kind + " " + obj.GetNamespace() + "/" + obj.GetName()
 }

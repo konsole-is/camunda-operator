@@ -180,7 +180,7 @@ Set `status.reachableFrom` and `status.reachableUntil` to the latest span in whi
 
 In the fleet manager, [Restore to a point in time](../fleet-manager/backups.md#restore-to-a-point-in-time) offers only the points in this span. Set `status.objectStorageRefs` to the `ObjectStorageConfig` objects whose buckets hold backups of the server. A class that keeps its backups in the cloud and not in a bucket lists `backupStorage` in `status.ignoredFields`.
 
-The answer must repeat `requestID`, `requestedBy`, and `targetTime` of the request exactly. After `result: Completed`, the restore continues only when the contract is `Ready` for its current generation and has `status.systemIdentifier`. So point `spec.host` at the recovered server, with admin credentials that work there. Until then, the restore waits, as [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back) describes.
+The answer must repeat `requestID`, `requestedBy`, and `targetTime` of the request exactly. After `result: Completed`, the restore continues only when the contract is `Ready` for its current generation and has `status.systemIdentifier`. So point `spec.host` at the recovered server, with admin credentials that work there. Until then, the restore waits, as [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back) describes. The recovered server must report the same `status.systemIdentifier` as before.
 
 Checks: `CLASS-RESTORE-SPAN`, `CLASS-RECOVERY`
 
@@ -218,8 +218,9 @@ The checks run against a cluster that has these parts:
 
 - The operator chart of the same release.
 - Your controller, your class, and the settings that the class names.
-- When your server template sets `backupStorage`, the `ObjectStorageConfig` of that bucket and its Secret, in the namespace of the run.
+- When your server template sets `backupStorage`, the namespace of the run, with the `ObjectStorageConfig` of that bucket and its Secret. Without them, every check fails at once.
 - For `CLASS-CONTRACT-REACHABLE`, a network path from the operator to your database.
+- When your class reads either size form and has no `parametersRef`, room for a second database. The server of the copy of your class then starts one too.
 
 The run creates one server from your template, and that server starts a database. It also creates a copy of your class with missing settings, and a class of the controller `conformance.camunda.io/unserved`. The other servers of the run are servers that your class must refuse or leave alone. Each object carries the label `conformance.camunda.io/run`. At the end, the run deletes every object that it created. When the namespace is missing, the run creates it and deletes it at the end. A namespace that exists stays.
 
@@ -282,7 +283,7 @@ The `timeouts` are optional. Without them, the run waits for these times:
 | --- | --- | --- |
 | `status` | For a status that needs no database, such as `Accepted` or a refusal. | 2 minutes |
 | `ready` | For `Ready=True` on the server, and for a reachable contract. | 20 minutes |
-| `recovery` | For the restore span, and for the answer to the recovery request. | 30 minutes |
+| `recovery` | For the restore span, for `status.reachableUntil` to reach the target time of the recovery, and for the answer. | 30 minutes |
 | `suspend` | For each half of the suspend and the resume. | 15 minutes |
 | `deletion` | For each deletion, the cleanup at the end included. | 15 minutes |
 | `quiet` | For a write that must not happen. | 30 seconds |
@@ -349,16 +350,16 @@ The run runs the checks in this order:
 
 | Check | What it checks | Skippable |
 | --- | --- | --- |
-| `CLASS-ACCEPTED` | The class gets Accepted=True for its generation. A copy of the class whose `parametersRef` names a missing object gets Accepted=False with the reason InvalidParameters. | No |
+| `CLASS-ACCEPTED` | The class gets Accepted=True for its generation. A copy of the class whose `parametersRef` names a missing object gets Accepted=False with the reason InvalidParameters. A class without `parametersRef` gets only the first half. | No |
 | `CLASS-SERVER-READY` | A server of the template gets Ready=True and `status.observedGeneration` for its generation, and the `status.version` of `spec.version`. Each entry of `status.ignoredFields` is a field that the server sets. | No |
 | `CLASS-SIZE-FORM` | A server that sets only the other size form gets Ready=False with the reason SizeFormMissing, and the message names the size form of the class. | Yes |
 | `CLASS-SETTINGS-MISSING` | A server of the copy of the class, whose settings are missing, gets Ready=False with the reason ClassNotAccepted. | Yes |
 | `CLASS-OWN-ONLY` | A class of another controller, its server, and a server of a missing class get no status, finalizer, contract, or event in the quiet window. | No |
 | `CLASS-CONTRACT` | The DatabaseServerConfig of `spec.databaseServerConfig` has the server as controller owner, engine postgres, a host, a port, and a Secret with the admin credentials. Its `pitr` matches `spec.pitr`. | No |
 | `CLASS-CONTRACT-REACHABLE` | The operator reaches the server through the contract: the contract gets Ready=True for its generation, and a `status.systemIdentifier`. | Yes |
-| `CLASS-RESTORE-SPAN` | `status.reachableFrom` is set and not later than now, and `status.reachableUntil` is not before it. `status.objectStorageRefs` holds the bucket of `spec.backupStorage`, or `status.ignoredFields` holds `backupStorage`. | Yes |
-| `CLASS-RECOVERY` | A recovery request on the contract gets the answer Completed in `spec.pitr.lastRecovery` and in `status.recovery`. `spec.recovery` stays on the contract, and the server gets Ready=True again. | Yes |
 | `CLASS-CONTRACT-RENAME` | After a change of `spec.databaseServerConfig`, the contract of the new name has the server as controller owner. The contract of the old name is gone. | No |
+| `CLASS-RESTORE-SPAN` | `status.reachableFrom` is set and not later than now, and `status.reachableUntil` is not before it. `status.objectStorageRefs` holds the bucket of `spec.backupStorage`, or `status.ignoredFields` holds `backupStorage`. | Yes |
+| `CLASS-RECOVERY` | A recovery request on the contract gets the answer Completed in `spec.pitr.lastRecovery` and in `status.recovery`. `spec.recovery` stays on the contract, and the server gets Ready=True again. When `CLASS-CONTRACT-REACHABLE` runs, the contract keeps its `status.systemIdentifier`. | Yes |
 | `CLASS-SUSPEND` | With `spec.suspend` true, the server gets Ready=True with the reason Suspended and keeps its contract. With `spec.suspend` false again, it gets Ready=True with another reason. | No |
 | `CLASS-FINALIZER` | A deleted class that a server names stays for the quiet window. It is gone after the server is gone. | No |
 | `CLASS-DELETE` | After the server is deleted, the server and its contract are gone, and no Secret or DatabaseServerConfig has an owner reference to it. | No |
@@ -369,7 +370,7 @@ The run runs the checks in this order:
 - The checks do not connect to PostgreSQL. They cannot prove that a recovered server holds the data of the target time, or that the whole server went back.
 - The checks do not ask for a point outside the restore span, so they do not prove that such a request fails.
 - The checks do not reach your provider. They cannot prove that a deleted server left nothing behind there.
-- When your class reads either size form and has no `parametersRef`, the server of the copy class starts a second database.
+- `CLASS-SUSPEND` reads only `Ready`. It cannot prove that the database stopped, or that it kept its data.
 
 ## Give the controller its rights
 

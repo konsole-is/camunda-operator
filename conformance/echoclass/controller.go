@@ -344,16 +344,25 @@ func (c *Controller) reconcileServer(ctx context.Context, key ctrl.Request) (ctr
 	}
 	meta.SetStatusCondition(&status.Conditions, ready)
 
+	// A lagging restore span moves with the clock, and no event comes for it.
+	var next ctrl.Result
 	if ready.Status == metav1.ConditionTrue {
 		c.readyAt.CompareAndSwap(0, time.Now().UnixNano())
+		if c.opts.RestoreLag > 0 {
+			next.RequeueAfter = requeueDelay
+		}
 	}
 
 	if equality.Semantic.DeepEqual(*status, server.Status) {
-		return ctrl.Result{}, nil
+		return next, nil
 	}
 
 	server.Status = *status
-	return requeueOnConflict(c.client.Status().Update(ctx, &server))
+	if err := c.client.Status().Update(ctx, &server); err != nil {
+		return requeueOnConflict(err)
+	}
+
+	return next, nil
 }
 
 // classOf gets the class of server, or nil when it does not exist.
@@ -469,7 +478,11 @@ func (c *Controller) serve(
 	}
 
 	name := server.Spec.DatabaseServerConfig
-	if old := publishedContract(status); old != "" && old != name && c.opts.Defect != DefectKeepsOldContract {
+	// The guide keeps the contract that answered a recovery: a
+	// PointInTimeRestore reads the answer there.
+	old := publishedContract(status)
+	answered := status.Recovery != nil && status.Recovery.Contract == old
+	if old != "" && old != name && !answered && c.opts.Defect != DefectKeepsOldContract {
 		old := &v1.DatabaseServerConfig{ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: old}}
 		if err := c.client.Delete(ctx, old); client.IgnoreNotFound(err) != nil {
 			return ready, fmt.Errorf("deleting the old DatabaseServerConfig %s: %w", old.Name, err)
@@ -486,6 +499,7 @@ func (c *Controller) serve(
 	}
 
 	status.ReachableFrom = new(server.CreationTimestamp)
+	status.ReachableUntil = c.reachableUntil(server)
 	status.ObjectStorageRefs = nil
 	if bucket := server.Spec.BackupStorage; bucket != nil && c.opts.Defect != DefectUnlistedBucket {
 		status.ObjectStorageRefs = []string{bucket.ObjectStorageRef}
@@ -502,6 +516,22 @@ func (c *Controller) serve(
 	}
 
 	return ready, nil
+}
+
+// reachableUntil is the end of the restore span of server: RestoreLag before
+// now, but not before the creation of the server. It is nil without
+// RestoreLag.
+func (c *Controller) reachableUntil(server *v1.DatabaseServer) *metav1.Time {
+	if c.opts.RestoreLag == 0 {
+		return nil
+	}
+
+	until := time.Now().Add(-c.opts.RestoreLag)
+	if until.Before(server.CreationTimestamp.Time) {
+		until = server.CreationTimestamp.Time
+	}
+
+	return new(metav1.NewTime(until.Truncate(time.Second)))
 }
 
 // secret is the Secret with the admin credentials of server.
@@ -596,9 +626,19 @@ func (c *Controller) answerRecovery(
 		CompletedAt: metav1.Now(),
 		Result:      v1.RecoveryResultCompleted,
 	}
-	if server.Spec.Suspend {
+	target, err := time.Parse(time.RFC3339, req.TargetTime)
+	if err != nil {
+		return fmt.Errorf("reading the targetTime of the recovery request: %w", err)
+	}
+
+	until := c.reachableUntil(server)
+	switch {
+	case server.Spec.Suspend:
 		answer.Result = v1.RecoveryResultFailed
 		answer.Message = "The server is suspended, so it cannot roll back"
+	case until != nil && target.After(until.Time):
+		answer.Result = v1.RecoveryResultUnavailable
+		answer.Message = "The server can restore only up to " + until.UTC().Format(time.RFC3339)
 	}
 
 	if err := c.publishAnswer(ctx, contract, answer); err != nil {

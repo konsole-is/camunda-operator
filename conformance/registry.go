@@ -61,8 +61,7 @@ func newSuite(cfg Config, restConfig *rest.Config, c client.Client) *suite {
 	return &suite{cfg: cfg, restConfig: restConfig, client: c}
 }
 
-// closer holds the cleanups of a run. The registration suite and the class
-// suite share it.
+// closer holds the cleanups of a run.
 type closer struct {
 	cleanups []func(ctx context.Context) error
 }
