@@ -72,11 +72,11 @@ func TestCamundaManagementClusterGoldens(t *testing.T) {
 }
 
 // The oidc mode renders the ServiceAccounts and Management Identity alone. The copies of referenced
-// Secrets, the generated Secrets, the Keycloak, Console, and Web Modeler are
-// built either way, so a reference that moved into the management namespace,
-// a credential that a Keycloak mode published, a Keycloak the spec moved off,
-// and a Console or a Web Modeler that the spec dropped, have what they left
-// behind deleted. Each takes part in Ready only while there is something to
+// Secrets, the generated Secrets, the Keycloak, Console, Web Modeler, and Hub
+// are built either way, so a reference that moved into the management
+// namespace, a credential that a Keycloak mode published, a Keycloak the spec
+// moved off, and a Console, a Web Modeler, or a Hub that the spec dropped,
+// have what they left behind deleted. Each takes part in Ready only while there is something to
 // render.
 func TestBuildRendersIdentityAndTheCopiesOfReferencedSecrets(t *testing.T) {
 	t.Parallel()
@@ -93,6 +93,7 @@ func TestBuildRendersIdentityAndTheCopiesOfReferencedSecrets(t *testing.T) {
 			ComponentIdentity,
 			ComponentConsole,
 			ComponentWebModeler,
+			ComponentHub,
 		},
 		componentNames(minimal.Components),
 	)

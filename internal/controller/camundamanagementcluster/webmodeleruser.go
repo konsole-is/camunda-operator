@@ -105,15 +105,16 @@ var webModelerAuthorizations = []camundaadmin.Authorization{
 	},
 }
 
-// syncWebModelerUsers gives Web Modeler a user of its own on every attached
-// basic-auth cluster, publishes its password in a Secret of the management
-// namespace, and withdraws the user from every cluster the management plane
-// no longer serves.
+// syncWebModelerUsers gives Web Modeler or Hub a user of its own on every
+// attached basic-auth cluster, publishes its password in a Secret of the
+// management namespace, and withdraws the user from every cluster the
+// management plane no longer serves. Hub replaces Web Modeler and keeps its
+// user, so a plane that moves from one to the other keeps the user too.
 //
-// Web Modeler asks a person for the credentials of a basic-auth cluster in its
-// deploy dialog: no setting of Web Modeler carries them. This user is what
-// they type, so that deploying from Web Modeler never needs the administrator
-// of the orchestration cluster.
+// Web Modeler and Hub ask a person for the credentials of a basic-auth
+// cluster in their deploy dialog: no setting carries them. This user is what
+// they type, so that a deployment never needs the administrator of the
+// orchestration cluster.
 //
 // What one cluster answers is not an error: a refused call reports
 // BasicAuthUserFailed in status.clusters, a refused removal is a warning event
@@ -129,7 +130,7 @@ func (r *Reconciler) syncWebModelerUsers(
 	served := map[types.UID]bool{}
 
 	var errs []error
-	if mc.Spec.WebModeler != nil {
+	if deploysToClusters(mc) {
 		for _, cluster := range attached {
 			if cluster.AuthMethod != v1.AuthenticationMethodBasic {
 				continue
@@ -149,6 +150,12 @@ func (r *Reconciler) syncWebModelerUsers(
 	refused, err := r.withdrawUnservedUsers(ctx, mc, clusters, served, false)
 
 	return refused, errors.Join(append(errs, err)...)
+}
+
+// deploysToClusters reports whether mc runs an app that deploys to the
+// attached clusters: Web Modeler or Hub.
+func deploysToClusters(mc *v1.CamundaManagementCluster) bool {
+	return mc.Spec.WebModeler != nil || mc.Spec.Hub != nil
 }
 
 // webModelerUser converges the user on one cluster. It returns the message of
@@ -463,7 +470,7 @@ func markCluster(
 // converging. Nothing watches the user API of a cluster, so a user that
 // somebody removed there is found by the next read and by nothing else.
 func convergesUsers(mc *v1.CamundaManagementCluster, attached []components.AttachedCluster) bool {
-	if mc.Spec.WebModeler == nil {
+	if !deploysToClusters(mc) {
 		return false
 	}
 

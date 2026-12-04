@@ -32,6 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 )
 
@@ -142,6 +143,16 @@ func (r *Reconciler) attach(
 		}
 	}
 
+	version := clusterVersion(cluster)
+	if newerThanPlane(version, mc.Spec.Identity.Version) {
+		row.Reason = v1.ReasonUnsupportedVersion
+		row.Message = fmt.Sprintf(
+			"Camunda %s is newer than the management plane (%s)", version, mc.Spec.Identity.Version,
+		)
+
+		return row, nil
+	}
+
 	if cluster.Status.Gateway == nil {
 		row.Reason = v1.ReasonNotReady
 		row.Message = "The cluster publishes no gateway endpoints yet"
@@ -165,10 +176,11 @@ func (r *Reconciler) attach(
 		Name:         cluster.Name,
 		Namespace:    cluster.Namespace,
 		UID:          cluster.UID,
-		Version:      clusterVersion(cluster),
+		Version:      version,
 		ExternalURL:  cluster.Spec.ExternalURL,
 		GRPCEndpoint: cluster.Status.Gateway.GRPCEndpoint,
 		RESTEndpoint: cluster.Status.Gateway.RESTEndpoint,
+		Endpoints:    slices.Clone(cluster.Status.Endpoints),
 		AuthMethod:   method,
 		// The name follows from the cluster UID, so it is known before the
 		// Secret exists. The Web Modeler user hook publishes it later in the
@@ -177,6 +189,25 @@ func (r *Reconciler) attach(
 	})
 
 	return row, nil
+}
+
+// newerThanPlane reports whether a cluster of clusterVersion runs a newer
+// Camunda minor than a management plane whose Management Identity runs
+// identityVersion. Hub and Console list clusters of their own minor and of
+// older ones. A version that does not parse, such as the empty version of a
+// cluster that publishes none yet, is not refused here.
+func newerThanPlane(clusterVersion, identityVersion string) bool {
+	cluster, err := camundaversion.MinorOf(clusterVersion)
+	if err != nil {
+		return false
+	}
+	plane, err := camundaversion.MinorOf(identityVersion)
+	if err != nil {
+		return false
+	}
+	order, err := cluster.Compare(plane)
+
+	return err == nil && order > 0
 }
 
 // claim puts the claim of mc on one cluster.
@@ -278,14 +309,15 @@ func clusterVersion(cluster *v1.CamundaCluster) string {
 }
 
 // basicUserSecret returns the name of the Secret that holds the password of
-// the Web Modeler user on a basic-auth cluster. An oidc cluster needs no user
-// of its own, so it gets no name.
+// the user that Web Modeler or Hub deploys with on a basic-auth cluster. An
+// oidc cluster needs no user of its own, and a plane that deploys neither
+// needs none at all, so they get no name.
 func basicUserSecret(
 	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
 	method v1.AuthenticationMethod,
 ) string {
-	if method != v1.AuthenticationMethodBasic || mc.Spec.WebModeler == nil {
+	if method != v1.AuthenticationMethodBasic || !deploysToClusters(mc) {
 		return ""
 	}
 

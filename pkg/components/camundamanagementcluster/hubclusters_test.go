@@ -1,0 +1,176 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package camundamanagementcluster
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+)
+
+// An oidc cluster with an external URL, connectors, and an Optimize lists
+// every component that Hub knows, in a fixed order. The orchestration
+// cluster carries its client APIs and the readiness of the gateway, each web
+// application its browser URL and the readiness of the process behind it.
+func TestHubClustersEnvRendersEveryComponent(t *testing.T) {
+	t.Parallel()
+
+	env := envMap(hubClustersEnv(fixtureHubAttachedClusters()[:1]))
+
+	readiness := "http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness"
+	assert.Equal(
+		t, map[string]string{
+			"CAMUNDA_HUB_CLUSTERS_0_ID":                          string(fixtureClusterOIDCUID),
+			"CAMUNDA_HUB_CLUSTERS_0_NAME":                        "prod-ns/prod",
+			"CAMUNDA_HUB_CLUSTERS_0_VERSION":                     "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_AUTHENTICATION":              "BEARER_TOKEN",
+			"CAMUNDA_HUB_CLUSTERS_0_AUTHORIZATIONS_ENABLED":      "true",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_NAME":           "Orchestration Cluster",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_TYPE":           "orchestration",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_VERSION":        "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_GRPC":      "grpc://prod-gateway.prod-ns.svc:26500",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_REST":      "http://prod-gateway.prod-ns.svc:8080",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_READINESS": readiness,
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_NAME":           "Admin",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_TYPE":           "admin",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_VERSION":        "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_URLS_WEBAPP":    "https://prod.example.com/admin",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_URLS_READINESS": readiness,
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_NAME":           "Operate",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_TYPE":           "operate",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_VERSION":        "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_WEBAPP":    "https://prod.example.com/operate",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_READINESS": readiness,
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_NAME":           "Tasklist",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_TYPE":           "tasklist",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_VERSION":        "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_WEBAPP":    "https://prod.example.com/tasklist",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_READINESS": readiness,
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_NAME":           "Connectors",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE":           "connectors",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_VERSION":        "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_REST":      "http://prod-connectors.prod-ns.svc:8080",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_READINESS": "http://prod-connectors.prod-ns.svc:8080" +
+				"/actuator/health/readiness",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_NAME":        "Optimize",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_TYPE":        "optimize",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_VERSION":     "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_URLS_WEBAPP": fixtureOptimize,
+		}, env,
+	)
+}
+
+// A basic-auth cluster without an external URL, connectors, or an Optimize
+// takes a user and a password, and lists its web applications with their
+// readiness alone.
+func TestHubClustersEnvRendersABasicAuthClusterWithoutAnExternalURL(t *testing.T) {
+	t.Parallel()
+
+	env := envMap(hubClustersEnv(fixtureHubAttachedClusters()[1:2]))
+
+	assert.Equal(t, "BASIC", env["CAMUNDA_HUB_CLUSTERS_0_AUTHENTICATION"])
+	assert.Equal(t, "operate", env["CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_TYPE"])
+	assert.NotContains(t, env, "CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_WEBAPP")
+	assert.Contains(t, env, "CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_READINESS")
+	assert.NotContains(t, env, "CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE")
+}
+
+// Hub reads the list only when it starts, and a pod template that changes
+// rolls the pods. The same clusters give the same list, and a cluster that
+// publishes no gateway endpoints leaves no gap in the numbering, because Hub
+// stops reading at the first index that it does not find.
+func TestHubClustersEnvIsStable(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, hubClustersEnv(fixtureHubAttachedClusters()), hubClustersEnv(fixtureHubAttachedClusters()))
+	assert.Equal(
+		t,
+		ConfigHash(fixtureHubRealistic(t), ComponentHubRestapi),
+		ConfigHash(fixtureHubRealistic(t), ComponentHubRestapi),
+	)
+
+	starting := fixtureHubAttachedClusters()[2]
+	clusters := []AttachedCluster{starting, fixtureHubAttachedClusters()[0], starting, fixtureHubAttachedClusters()[1]}
+	env := envMap(hubClustersEnv(clusters))
+
+	assert.Equal(t, "prod-ns/prod", env["CAMUNDA_HUB_CLUSTERS_0_NAME"])
+	assert.Equal(t, "staging-ns/staging", env["CAMUNDA_HUB_CLUSTERS_1_NAME"])
+	assert.NotContains(t, env, "CAMUNDA_HUB_CLUSTERS_2_NAME")
+}
+
+// Hub refuses to start with a console or a keycloak component, so no cluster
+// entry carries one.
+func TestHubClustersEnvNamesNoConsoleOrKeycloakComponent(t *testing.T) {
+	t.Parallel()
+
+	for name, value := range envMap(hubClustersEnv(fixtureHubAttachedClusters())) {
+		if strings.HasSuffix(name, "_TYPE") {
+			assert.NotContains(t, []string{"console", "keycloak"}, value, name)
+		}
+	}
+}
+
+// A cluster whose gateway the brokers run publishes its routes on the client
+// Service of the brokers, and the readiness follows that Service.
+func TestHubClustersEnvFollowsTheServiceOfTheRoute(t *testing.T) {
+	t.Parallel()
+
+	cluster := fixtureHubAttachedClusters()[0]
+	for i := range cluster.Endpoints {
+		cluster.Endpoints[i].Service = "prod-zeebe-client"
+	}
+
+	env := envMap(hubClustersEnv([]AttachedCluster{cluster}))
+
+	assert.Equal(
+		t,
+		"http://prod-zeebe-client.prod-ns.svc:9600/actuator/health/readiness",
+		env["CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_READINESS"],
+	)
+}
+
+// An Optimize links to the cluster it reads, in its own namespace. Of two
+// that read one cluster the first in namespace and name order wins, and one
+// without a URL links nothing.
+func TestLinkOptimizes(t *testing.T) {
+	t.Parallel()
+
+	optimize := func(namespace, name, cluster, url string) v1.CamundaOptimize {
+		o := v1.CamundaOptimize{}
+		o.Namespace, o.Name = namespace, name
+		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
+		o.Spec.ExternalURL = url
+
+		return o
+	}
+	clusters := fixtureAttachedClusters()
+
+	linked := LinkOptimizes(clusters, []v1.CamundaOptimize{
+		optimize("prod-ns", "z-optimize", "prod", "https://z.example.com"),
+		optimize("prod-ns", "a-optimize", "prod", "https://a.example.com"),
+		optimize("other-ns", "optimize", "staging", "https://other.example.com"),
+		optimize("staging-ns", "optimize", "staging", ""),
+	})
+
+	assert.Equal(t, "https://a.example.com", linked[0].OptimizeURL)
+	assert.Empty(t, linked[1].OptimizeURL)
+	assert.Empty(t, linked[2].OptimizeURL)
+	assert.Empty(t, clusters[0].OptimizeURL, "the input is left as it was")
+}

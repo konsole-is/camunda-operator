@@ -65,26 +65,30 @@ const rollingOut = "Management Identity is rolling out, and it owns the Optimize
 
 // discoverOptimizes finds the Optimize instances that this management plane
 // serves, records them in status.optimize, and puts their URLs in the render
-// input.
+// input. Each attached cluster of the input gets the URL of the Optimize that
+// reads it, which Hub lists, in every mode.
 //
-// The oidc mode discovers none. The identity provider of the platform config
-// holds the callback URLs there, so the management plane does nothing with
-// spec.externalUrl of a CamundaOptimize, and a row would say that it did.
+// The oidc mode records no Optimize and registers no callback. The identity
+// provider of the platform config holds the callback URLs there, so the
+// management plane does nothing with the URL for the login, and a row would
+// say that it did.
 func (r *Reconciler) discoverOptimizes(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	res *resolved,
 ) error {
+	optimizes, err := r.listOptimizes(ctx, res.ContractName)
+	if err != nil {
+		return err
+	}
+	res.Input.Clusters = components.LinkOptimizes(res.Input.Clusters, optimizes)
+
 	if res.Input.Provider.Mode == components.ModeOIDC {
 		mc.Status.Optimize = nil
 
 		return nil
 	}
 
-	optimizes, err := r.listOptimizes(ctx, res.ContractName)
-	if err != nil {
-		return err
-	}
 	mc.Status.Optimize = components.AttachedOptimizes(optimizes)
 	res.Input.OptimizeURLs = components.OptimizeURLs(mc.Status.Optimize)
 

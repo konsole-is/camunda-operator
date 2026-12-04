@@ -493,6 +493,7 @@ func TestBuildRendersTheGeneratedSecretsOfTheKeycloakModesOnly(t *testing.T) {
 			ComponentIdentity,
 			ComponentConsole,
 			ComponentWebModeler,
+			ComponentHub,
 		},
 		componentNames(keycloak.Components),
 	)

@@ -145,6 +145,13 @@ const (
 	portHTTP    = 80
 )
 
+// providerEnvNames are the names under which Web Modeler or Hub reads each
+// setting of the identity provider.
+type providerEnvNames struct {
+	clientID, identityBaseURL, audienceInternal, audiencePublic string
+	issuerURI, issuerBackendURL, jwkSetURI, usernameClaim       string
+}
+
 // webModelerComponents renders Web Modeler as one component under
 // WebModelerReady: the Secret that pairs the two processes, then the restapi
 // and the websockets Deployment with their Services. Both processes have to
@@ -401,24 +408,39 @@ func webModelerServerEnv(spec v1.WebModelerSpec) []corev1.EnvVar {
 
 // webModelerProviderEnv renders the identity provider and Management Identity.
 func webModelerProviderEnv(in Input) []corev1.EnvVar {
+	return providerEnv(in, providerEnvNames{
+		clientID:         webModelerEnvClientID,
+		identityBaseURL:  webModelerEnvIdentityBaseURL,
+		audienceInternal: webModelerEnvAudienceInternalAPI,
+		audiencePublic:   webModelerEnvAudiencePublicAPI,
+		issuerURI:        webModelerEnvIssuerURI,
+		issuerBackendURL: webModelerEnvIssuerBackendURL,
+		jwkSetURI:        webModelerEnvJWKSetURI,
+		usernameClaim:    webModelerEnvUsernameClaim,
+	})
+}
+
+// providerEnv renders the identity provider and Management Identity under the
+// given names. Web Modeler and Hub read the same settings and authenticate
+// with the same clients. The JWK set and the username claim are left out
+// while the provider names none.
+func providerEnv(in Input, names providerEnvNames) []corev1.EnvVar {
 	provider := in.Provider
 
 	env := []corev1.EnvVar{
-		{Name: webModelerEnvClientID, Value: provider.Clients.WebModeler.ID},
-		{Name: webModelerEnvIdentityBaseURL, Value: identityInternalURL(in.Cluster)},
+		{Name: names.clientID, Value: provider.Clients.WebModeler.ID},
+		{Name: names.identityBaseURL, Value: identityInternalURL(in.Cluster)},
 		{Name: identityEnvType, Value: provider.Type},
-		{Name: webModelerEnvAudienceInternalAPI, Value: provider.Clients.WebModelerAPI.Audience},
-		{Name: webModelerEnvAudiencePublicAPI, Value: provider.Clients.WebModelerPublicAPIAudience},
-		{Name: webModelerEnvIssuerURI, Value: provider.IssuerURL},
-		{Name: webModelerEnvIssuerBackendURL, Value: provider.IssuerBackendURL},
+		{Name: names.audienceInternal, Value: provider.Clients.WebModelerAPI.Audience},
+		{Name: names.audiencePublic, Value: provider.Clients.WebModelerPublicAPIAudience},
+		{Name: names.issuerURI, Value: provider.IssuerURL},
+		{Name: names.issuerBackendURL, Value: provider.IssuerBackendURL},
 	}
 	if provider.JwksURL != "" {
-		env = append(env, corev1.EnvVar{Name: webModelerEnvJWKSetURI, Value: provider.JwksURL})
+		env = append(env, corev1.EnvVar{Name: names.jwkSetURI, Value: provider.JwksURL})
 	}
 	if provider.UsernameClaim != "" {
-		env = append(
-			env, corev1.EnvVar{Name: webModelerEnvUsernameClaim, Value: provider.UsernameClaim},
-		)
+		env = append(env, corev1.EnvVar{Name: names.usernameClaim, Value: provider.UsernameClaim})
 	}
 
 	return env

@@ -482,6 +482,11 @@ export function contractUsage(
         name: plane.spec.webModeler?.databaseConfigRef,
         field: "spec.webModeler.databaseConfigRef",
       },
+      {
+        kind: "DatabaseConfig",
+        name: plane.spec.hub?.databaseConfigRef,
+        field: "spec.hub.databaseConfigRef",
+      },
     ]);
   }
   for (const claim of sources.clusterClaims) {

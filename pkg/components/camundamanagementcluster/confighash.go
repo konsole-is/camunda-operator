@@ -80,6 +80,10 @@ func componentEnv(in Input, comp string) []corev1.EnvVar {
 		return webModelerRestapiEnv(in)
 	case ComponentWebModelerWebsockets:
 		return webModelerWebsocketsEnv(in)
+	case ComponentHubRestapi:
+		return hubRestapiEnv(in)
+	case ComponentHubWebsockets:
+		return hubWebsocketsEnv(in)
 	}
 
 	return nil
@@ -103,9 +107,10 @@ func envValue(e corev1.EnvVar) string {
 // componentInputs returns the hash inputs of one component alone: what the
 // controller resolved under that component, the credentials that Management
 // Identity creates the clients and the first user with, and the pusher
-// credentials of the two Web Modeler processes. A credential that one
-// component alone reads belongs here rather than in in.HashInputs, so that
-// rotating it rolls the pods that read it and no others.
+// credentials of the two Web Modeler processes and of the two Hub processes.
+// A credential that one component alone reads belongs here rather than in
+// in.HashInputs, so that rotating it rolls the pods that read it and no
+// others.
 //
 // The operator writes these Secrets itself, so the source of a reused
 // credential is what a regeneration changes: the Secret is deleted, the next
@@ -129,6 +134,12 @@ func componentInputs(in Input, comp string) []string {
 			inputs,
 			"pusherKey="+string(in.Pusher.Key.SourceUID),
 			"pusherSecret="+string(in.Pusher.Secret.SourceUID),
+		)
+	case ComponentHubRestapi, ComponentHubWebsockets:
+		inputs = append(
+			inputs,
+			"pusherKey="+string(in.HubPusher.Key.SourceUID),
+			"pusherSecret="+string(in.HubPusher.Secret.SourceUID),
 		)
 	}
 
