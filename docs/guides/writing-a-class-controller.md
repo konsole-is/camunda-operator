@@ -26,11 +26,28 @@ spec:
 
 Name the controller with a domain that you own. `spec.controller` cannot change after the class is created.
 
+## Duties and their checks
+
+Each duty of a class controller has a conformance check. [Run the conformance checks](#run-the-conformance-checks) tells you how to run them against your controller.
+
+| Duty | Checks |
+| --- | --- |
+| [Serve only your classes and their servers](#serve-only-your-classes-and-their-servers) | `CLASS-OWN-ONLY` |
+| [Write Accepted on each class](#write-accepted-on-each-class) | `CLASS-ACCEPTED` |
+| [Keep a class while a server names it](#keep-a-class-while-a-server-names-it) | `CLASS-FINALIZER` |
+| [Report the status of each server](#report-the-status-of-each-server) | `CLASS-SERVER-READY`, `CLASS-SIZE-FORM`, `CLASS-SETTINGS-MISSING` |
+| [Publish the DatabaseServerConfig](#publish-the-databaseserverconfig) | `CLASS-CONTRACT`, `CLASS-CONTRACT-REACHABLE`, `CLASS-CONTRACT-RENAME` |
+| [Serve a recovery request](#serve-a-recovery-request) | `CLASS-RESTORE-SPAN`, `CLASS-RECOVERY` |
+| [Suspend](#suspend) | `CLASS-SUSPEND` |
+| [Delete](#delete) | `CLASS-DELETE` |
+
 ## Serve only your classes and their servers
 
 A class is yours when its `spec.controller` is your name. A server is yours when the class that its `spec.class` names is yours. Leave every other class and server alone. Write no status, no event, and no object for them. Also leave a server alone when its class does not exist.
 
 A person sees the result in the status. Each class and each server has the status of one controller only. A server of a class that no controller serves has no status at all.
+
+Check: `CLASS-OWN-ONLY`
 
 ## Write Accepted on each class
 
@@ -51,11 +68,15 @@ managed-postgres   False      InvalidParameters   example.com/managed-postgres  
 
 A server never reads the size offers of its class. So an offer that you refuse does not stop the servers of the class. The controller `camunda.io/cloudnative-pg` works this way.
 
+Check: `CLASS-ACCEPTED`
+
 ## Keep a class while a server names it
 
 Put a finalizer with the name of your controller, here `example.com/managed-postgres`, on each of your classes. When a person deletes the class, remove the finalizer only when no `DatabaseServer` names the class. Read the servers live for this check. A cache can miss a server that was just created.
 
 A person sees that the deletion of the class waits while a server names it. The controller `camunda.io/cloudnative-pg` holds the finalizer `camunda.io/cloudnative-pg`.
+
+Check: `CLASS-FINALIZER`
 
 ## Report the status of each server
 
@@ -71,7 +92,7 @@ When a check of the server fails, set `Ready` to `False` with a reason of the AP
 
 | Reason | When |
 | --- | --- |
-| `ClassNotAccepted` | The settings of the class do not resolve, for example because they are missing. Do not change what runs. An invalid size offer is not a reason to stop a server. |
+| `ClassNotAccepted` | The settings of the class do not resolve, for example because they are missing. Do not change what runs. A new server gets the same reason and starts nothing. An invalid size offer is not a reason to stop a server. |
 | `SizeFormMissing` | The server does not set the form of `size` that your class reads. A managed database reads `size.instanceClass`. |
 | `StorageSizeMissing` | Your class needs `storage.size`, and the server sets none. |
 | `BackupStorageMissing` | The server sets `pitr`, your class needs `backupStorage` for it, and the server sets none. |
@@ -95,6 +116,8 @@ status:
 ```
 
 The built-in options of a claim read the same status. The summary of the request shows `orders-pg, PostgreSQL 17, Ready`, or `orders-pg, updating` while the `observedGeneration` of the server or of `Ready` is behind. See [PostgreSQL](../crds/pluginrequest.md#postgresql).
+
+Checks: `CLASS-SERVER-READY`, `CLASS-SIZE-FORM`, `CLASS-SETTINGS-MISSING`
 
 ## Keep your own state in status.provider
 
@@ -123,6 +146,8 @@ spec:
 Do not write a contract of that name that another owner holds. The class `cloudnative-pg` then reports the reason `ContractTaken`. When `spec.databaseServerConfig` changes, publish the contract under the new name and remove the old one. Do not remove a contract while a recovery runs. After the recovery, keep the contract that `status.recovery.contract` names, because a `PointInTimeRestore` reads the answer from it.
 
 The operator checks each contract: it connects to the host and port with the admin credentials and reports `Ready` on the contract. So the operator must be able to reach that host over the network. A person sees the result with `kubectl get databaseserverconfig`. A `Database` on the contract waits with reason `ServerIdentityUnknown` until the check passes.
+
+Checks: `CLASS-CONTRACT`, `CLASS-CONTRACT-REACHABLE`, `CLASS-CONTRACT-RENAME`
 
 ## Serve a recovery request
 
@@ -157,13 +182,19 @@ In the fleet manager, [Restore to a point in time](../fleet-manager/backups.md#r
 
 The answer must repeat `requestID`, `requestedBy`, and `targetTime` of the request exactly. After `result: Completed`, the restore continues only when the contract is `Ready` for its current generation and has `status.systemIdentifier`. So point `spec.host` at the recovered server, with admin credentials that work there. Until then, the restore waits, as [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back) describes.
 
+Checks: `CLASS-RESTORE-SPAN`, `CLASS-RECOVERY`
+
 ## Suspend
 
-`spec.suspend: true` asks you to stop the server and keep its data. When it is stopped, set `Ready` to `True` with reason `Suspended`. When the field goes back to `false`, start the server on the same data. The class `cloudnative-pg` also refuses a recovery request with `result: Failed` while the server is suspended.
+`spec.suspend: true` asks you to stop the server and keep its data. When it is stopped, set `Ready` to `True` with reason `Suspended`. Keep the contract published while the server is suspended. When the field goes back to `false`, start the server on the same data. Then give `Ready` another reason, such as `Healthy`. The class `cloudnative-pg` also refuses a recovery request with `result: Failed` while the server is suspended.
+
+Check: `CLASS-SUSPEND`
 
 ## Delete
 
 When a person deletes a server, remove what you created for it, the contract included. Give each object that you create in Kubernetes an owner reference to the server. Kubernetes then removes these objects with the server. The class `cloudnative-pg` works this way. A resource outside Kubernetes, such as a database at a cloud, needs a finalizer on the server. Name it after your controller. Remove the resource first, then the finalizer. Say in the docs of your plugin what happens to the data at the provider. The class `cloudnative-pg` removes the instances and their volumes, and keeps the objects in the bucket.
+
+Check: `CLASS-DELETE`
 
 ## What the API server refuses
 
@@ -176,6 +207,169 @@ The API server checks these rules before your controller sees a change, so you d
 - `size` needs `resources`, `instanceClass`, or both, with no negative amount and no limit below its request.
 
 A change that the API server accepts and that your provider cannot do is yours to refuse on `Ready`. For example, the class `cloudnative-pg` refuses another PostgreSQL major with reason `VersionChangeRefused`.
+
+## Run the conformance checks
+
+The class checks tell you whether your controller does each duty of this guide. They run against a live cluster and use only the Kubernetes API, so they work with any provider. The conformance suite of plugins publishes them, as the module, the binary `plugin-conformance`, and the image of [Run the conformance suite](writing-a-plugin.md#run-the-conformance-suite). Use the release of the operator that your controller builds against.
+
+### What the cluster needs
+
+The checks run against a cluster that has these parts:
+
+- The operator chart of the same release.
+- Your controller, your class, and the settings that the class names.
+- When your server template sets `backupStorage`, the `ObjectStorageConfig` of that bucket and its Secret, in the namespace of the run.
+- For `CLASS-CONTRACT-REACHABLE`, a network path from the operator to your database.
+
+The run creates one server from your template, and that server starts a database. It also creates a copy of your class with missing settings, and a class of the controller `conformance.camunda.io/unserved`. The other servers of the run are servers that your class must refuse or leave alone. Each object carries the label `conformance.camunda.io/run`. At the end, the run deletes every object that it created. When the namespace is missing, the run creates it and deletes it at the end. A namespace that exists stays.
+
+The checks write a recovery request on the contract of the server, under the field manager `plugin-conformance/recovery`. They read the Secret of the contract, and they delete what a deleted server of the run left behind. They use these rights, which a cluster admin has:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: class-conformance
+rules:
+- apiGroups: ["core.camunda.io"]
+  resources: ["databaseserverclasses", "databaseservers"]
+  verbs: ["get", "list", "create", "patch", "delete"]
+- apiGroups: ["core.camunda.io"]
+  resources: ["databaseserverconfigs"]
+  verbs: ["get", "list", "patch", "delete"]
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list", "delete"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["list"]
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "create", "delete"]
+```
+
+### Run the binary
+
+Write a config file with the key `class`, for example `class-conformance.yaml`:
+
+```yaml
+class: managed-postgres
+namespace: conformance-managed-postgres
+server:
+  version: "17"
+  size:
+    instanceClass: db.t4g.medium
+  storage:
+    size: 20Gi
+  pitr:
+    retentionDays: 1
+  backupStorage:
+    objectStorageRef: conformance-bucket
+sizeForm: instanceClass
+timeouts:
+  ready: 30m
+  recovery: 45m
+skip:
+  - id: CLASS-CONTRACT-REACHABLE
+    reason: The cluster of the test cannot reach the database network.
+```
+
+`class` is the name of your class. `server` is the spec of the server that starts a database, without `class` and `databaseServerConfig`. It needs `version`. It needs `pitr` too, unless the run skips both `CLASS-RESTORE-SPAN` and `CLASS-RECOVERY`. `sizeForm` is the form of `size` that your class reads: `resources` or `instanceClass`. Leave it out when your class reads either form. A file holds `class` or `registration`, never both.
+
+The `timeouts` are optional. Without them, the run waits for these times:
+
+| Key | Wait | Default |
+| --- | --- | --- |
+| `status` | For a status that needs no database, such as `Accepted` or a refusal. | 2 minutes |
+| `ready` | For `Ready=True` on the server, and for a reachable contract. | 20 minutes |
+| `recovery` | For the restore span, and for the answer to the recovery request. | 30 minutes |
+| `suspend` | For each half of the suspend and the resume. | 15 minutes |
+| `deletion` | For each deletion, the cleanup at the end included. | 15 minutes |
+| `quiet` | For a write that must not happen. | 30 seconds |
+
+Run the binary as for a plugin. It prints the same lines, writes the same report, and exits with the same codes:
+
+```bash
+plugin-conformance --config class-conformance.yaml --report class-conformance-report.xml
+```
+
+### Run the checks from Go
+
+`conformance.RunClass` runs each check as a subtest of your test, named by the check ID:
+
+```go
+package plugin_test
+
+import (
+	"testing"
+	"time"
+
+	"k8s.io/apimachinery/pkg/api/resource"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/conformance"
+)
+
+func TestClassConformance(t *testing.T) {
+	storage := resource.MustParse("20Gi")
+
+	conformance.RunClass(t, conformance.ClassConfig{
+		Class:     "managed-postgres",
+		Namespace: "conformance-managed-postgres",
+		Server: v1.DatabaseServerSpec{
+			Version: "17",
+			Size:    &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"},
+			Storage: &v1.DatabaseServerStorage{Size: &storage},
+			PITR:    &v1.DatabaseServerPITR{RetentionDays: 1},
+			BackupStorage: &v1.DatabaseServerBackupStorage{
+				ObjectStorageRef: "conformance-bucket",
+			},
+		},
+		SizeForm: conformance.SizeFormInstanceClass,
+		Timeouts: conformance.ClassTimeouts{Ready: 30 * time.Minute, Recovery: 45 * time.Minute},
+		Skip: []conformance.Skip{{
+			ID:     conformance.ClassContractReachable,
+			Reason: "The cluster of the test cannot reach the database network.",
+		}},
+	})
+}
+```
+
+The fields of `ClassConfig` are the keys of the config file. `conformance.ExecuteClass` runs the same checks outside a test and returns one result for each check.
+
+### Skip a check
+
+A run can skip only a check that has `Yes` in the column "Skippable" of [The checks](#the-checks). Each skip needs a reason, and the report shows it. Skip `CLASS-CONTRACT-REACHABLE` when the operator cannot reach your database from the cluster of the test. Skip `CLASS-RECOVERY` when your contract publishes `recovery: external`. Skip `CLASS-RESTORE-SPAN` too when your class reports no restore span.
+
+Two checks skip themselves. `CLASS-SIZE-FORM` skips itself when `sizeForm` is empty. `CLASS-SETTINGS-MISSING` skips itself when your class has no `parametersRef`.
+
+### The checks
+
+The run runs the checks in this order:
+
+| Check | What it checks | Skippable |
+| --- | --- | --- |
+| `CLASS-ACCEPTED` | The class gets Accepted=True for its generation. A copy of the class whose `parametersRef` names a missing object gets Accepted=False with the reason InvalidParameters. | No |
+| `CLASS-SERVER-READY` | A server of the template gets Ready=True and `status.observedGeneration` for its generation, and the `status.version` of `spec.version`. Each entry of `status.ignoredFields` is a field that the server sets. | No |
+| `CLASS-SIZE-FORM` | A server that sets only the other size form gets Ready=False with the reason SizeFormMissing, and the message names the size form of the class. | Yes |
+| `CLASS-SETTINGS-MISSING` | A server of the copy of the class, whose settings are missing, gets Ready=False with the reason ClassNotAccepted. | Yes |
+| `CLASS-OWN-ONLY` | A class of another controller, its server, and a server of a missing class get no status, finalizer, contract, or event in the quiet window. | No |
+| `CLASS-CONTRACT` | The DatabaseServerConfig of `spec.databaseServerConfig` has the server as controller owner, engine postgres, a host, a port, and a Secret with the admin credentials. Its `pitr` matches `spec.pitr`. | No |
+| `CLASS-CONTRACT-REACHABLE` | The operator reaches the server through the contract: the contract gets Ready=True for its generation, and a `status.systemIdentifier`. | Yes |
+| `CLASS-RESTORE-SPAN` | `status.reachableFrom` is set and not later than now, and `status.reachableUntil` is not before it. `status.objectStorageRefs` holds the bucket of `spec.backupStorage`, or `status.ignoredFields` holds `backupStorage`. | Yes |
+| `CLASS-RECOVERY` | A recovery request on the contract gets the answer Completed in `spec.pitr.lastRecovery` and in `status.recovery`. `spec.recovery` stays on the contract, and the server gets Ready=True again. | Yes |
+| `CLASS-CONTRACT-RENAME` | After a change of `spec.databaseServerConfig`, the contract of the new name has the server as controller owner. The contract of the old name is gone. | No |
+| `CLASS-SUSPEND` | With `spec.suspend` true, the server gets Ready=True with the reason Suspended and keeps its contract. With `spec.suspend` false again, it gets Ready=True with another reason. | No |
+| `CLASS-FINALIZER` | A deleted class that a server names stays for the quiet window. It is gone after the server is gone. | No |
+| `CLASS-DELETE` | After the server is deleted, the server and its contract are gone, and no Secret or DatabaseServerConfig has an owner reference to it. | No |
+
+### What the checks cannot prove
+
+- A check that waits for a write that must not happen sees only its quiet window. `CLASS-OWN-ONLY` and `CLASS-FINALIZER` pass for a controller that writes later.
+- The checks do not connect to PostgreSQL. They cannot prove that a recovered server holds the data of the target time, or that the whole server went back.
+- The checks do not ask for a point outside the restore span, so they do not prove that such a request fails.
+- The checks do not reach your provider. They cannot prove that a deleted server left nothing behind there.
+- When your class reads either size form and has no `parametersRef`, the server of the copy class starts a second database.
 
 ## Give the controller its rights
 

@@ -34,7 +34,20 @@ import (
 // of the registry, in run order, with its description and whether a run can
 // skip it.
 func TestPluginGuideListsEveryCheckOfTheRegistry(t *testing.T) {
-	page, err := os.ReadFile("../docs/guides/writing-a-plugin.md")
+	assert.Equal(t, checkRows(conformance.Checks()), guideRows(t, "../docs/guides/writing-a-plugin.md"))
+}
+
+// The guide for class controllers lists the class checks in the same form.
+func TestClassGuideListsEveryClassCheck(t *testing.T) {
+	assert.Equal(t, checkRows(conformance.ClassChecks()), guideRows(t, "../docs/guides/writing-a-class-controller.md"))
+}
+
+// guideRows reads the rows of the checks table of the guide at path, as
+// "<ID> | <description without backticks> | <Yes or No>".
+func guideRows(t *testing.T, path string) []string {
+	t.Helper()
+
+	page, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skip("the guide is outside this module, so only a checkout of the repository has it")
 	}
@@ -47,7 +60,11 @@ func TestPluginGuideListsEveryCheckOfTheRegistry(t *testing.T) {
 		got = append(got, m[1]+" | "+strings.ReplaceAll(m[2], "`", "")+" | "+m[3])
 	}
 
-	checks := conformance.Checks()
+	return got
+}
+
+// checkRows gives each of checks a row in the form of guideRows.
+func checkRows(checks []conformance.Check) []string {
 	want := make([]string, 0, len(checks))
 	for _, c := range checks {
 		skippable := "No"
@@ -57,5 +74,5 @@ func TestPluginGuideListsEveryCheckOfTheRegistry(t *testing.T) {
 		want = append(want, string(c.ID)+" | "+c.Description+" | "+skippable)
 	}
 
-	assert.Equal(t, want, got)
+	return want
 }
