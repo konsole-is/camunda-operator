@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -254,51 +255,96 @@ func (c *objectStoreApplyBlocker) refusedParameters(cluster *cnpgv1.Cluster, opt
 	return apierrors.NewInvalid(cnpgv1.SchemeGroupVersion.WithKind("Cluster").GroupKind(), cluster.Name, errs)
 }
 
-// fakeSettings stands in for PostgreSQL on what it made of the parameters of
-// its configuration files. It answers by the namespace of the host.
+// fakeSettings stands in for PostgreSQL on what its configuration files hold.
+// It answers by the namespace of the host. Its files hold the parameters of
+// the CloudNativePG cluster that the host names, as CloudNativePG writes
+// them, unless a spec froze them.
 type fakeSettings struct {
 	mu sync.Mutex
-	// rejected holds, by namespace, the parameters whose value the fake
-	// PostgreSQL did not apply, with that value and the cause.
-	rejected map[string]map[string]components.RejectedParameter
+	// reader reads the CloudNativePG clusters.
+	reader client.Reader
+	// rejected holds, by namespace, the value of each parameter that the fake
+	// PostgreSQL does not apply.
+	rejected map[string]map[string]string
+	// frozen holds, by namespace, the files that the fake PostgreSQL keeps
+	// whatever the cluster carries, as before CloudNativePG writes a change.
+	frozen map[string]map[string]string
+	// failing holds the namespaces whose fake PostgreSQL does not answer.
+	failing map[string]bool
 	// asked counts, by namespace, the looks at the fake PostgreSQL.
 	asked map[string]int
 }
 
-// Rejected implements PostgresSettings. The fake PostgreSQL reports a
-// rejected parameter only while the cluster asks about it, as PostgreSQL
-// reports only the names in its files.
-func (f *fakeSettings) Rejected(
-	_ context.Context,
-	conn pgbootstrap.Connection,
-	names []string,
-) (RejectedSettings, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
+// Read implements PostgresSettings.
+func (f *fakeSettings) Read(ctx context.Context, conn pgbootstrap.Connection, names []string) (FileSettings, error) {
 	namespace := hostNamespace(conn.Host)
-	f.asked[namespace]++
 
-	rejected := RejectedSettings{Parameters: map[string]components.RejectedParameter{}}
-	for _, name := range names {
-		if record, ok := f.rejected[namespace][name]; ok {
-			rejected.Parameters[name] = record
-		}
+	f.mu.Lock()
+	f.asked[namespace]++
+	failing, frozen, rejected := f.failing[namespace], maps.Clone(
+		f.frozen[namespace],
+	), maps.Clone(
+		f.rejected[namespace],
+	)
+	f.mu.Unlock()
+
+	if failing {
+		return FileSettings{}, errors.New("the spec silences this primary")
 	}
 
-	return rejected, nil
+	file := frozen
+	if file == nil {
+		var cluster cnpgv1.Cluster
+		key := client.ObjectKey{Namespace: namespace, Name: strings.TrimSuffix(strings.Split(conn.Host, ".")[0], "-rw")}
+		if err := f.reader.Get(ctx, key, &cluster); err != nil {
+			return FileSettings{}, err
+		}
+		file = cluster.Spec.PostgresConfiguration.Parameters
+	}
+
+	files := FileSettings{Parameters: map[string]components.FileSetting{}}
+	for _, name := range names {
+		value, ok := file[name]
+		if !ok {
+			continue
+		}
+		entry := components.FileSetting{Value: value}
+		if bad, ok := rejected[name]; ok && bad == value {
+			entry.Error = "setting could not be applied"
+		}
+		files.Parameters[name] = entry
+	}
+
+	return files, nil
 }
 
-// reject makes the fake PostgreSQL of namespace reject value of the parameter
+// reject makes the fake PostgreSQL of namespace refuse value of the parameter
 // name.
 func (f *fakeSettings) reject(namespace, name, value string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	if f.rejected[namespace] == nil {
-		f.rejected[namespace] = map[string]components.RejectedParameter{}
+		f.rejected[namespace] = map[string]string{}
 	}
-	f.rejected[namespace][name] = components.RejectedParameter{Value: value, Cause: "setting could not be applied"}
+	f.rejected[namespace][name] = value
+}
+
+// freeze makes the files of namespace hold file whatever the cluster carries,
+// and a nil file lets them follow the cluster again.
+func (f *fakeSettings) freeze(namespace string, file map[string]string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.frozen[namespace] = file
+}
+
+// fail makes the fake PostgreSQL of namespace stop or start answering.
+func (f *fakeSettings) fail(namespace string, failing bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.failing[namespace] = failing
 }
 
 // askedIn returns how often the server of namespace looked at the fake
@@ -511,7 +557,10 @@ var _ = BeforeSuite(func() {
 			dryRunManagers:  map[string][]string{},
 		}
 		postgresSettings = &fakeSettings{
-			rejected: map[string]map[string]components.RejectedParameter{},
+			reader:   mgr.GetAPIReader(),
+			rejected: map[string]map[string]string{},
+			frozen:   map[string]map[string]string{},
+			failing:  map[string]bool{},
 			asked:    map[string]int{},
 		}
 

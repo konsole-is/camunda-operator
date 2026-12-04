@@ -17,11 +17,15 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 )
 
 // CloudNativePG writes the parameters of a cluster into the configuration
@@ -41,47 +45,46 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 
 	names := []string{"work_mem", "maintenance_work_mem", "max_connections", "statement_timeout"}
 
-	t.Run("names a value that PostgreSQL did not apply", func(t *testing.T) {
-		var rejected RejectedSettings
+	t.Run("gives the value in the file and why PostgreSQL did not apply it", func(t *testing.T) {
+		var files FileSettings
 		require.Eventually(
 			t, func() bool {
 				var err error
-				rejected, err = settings.Rejected(ctx, conn, names)
+				files, err = settings.Read(ctx, conn, names)
 
-				return err == nil && len(rejected.Parameters) > 0
+				return err == nil && files.Parameters["work_mem"].Error != ""
 			}, 30*time.Second, 200*time.Millisecond,
 		)
 
-		require.Contains(t, rejected.Parameters, "work_mem")
-		assert.Equal(t, "lots", rejected.Parameters["work_mem"].Value, "the value is the one in the file")
-		assert.NotEmpty(t, rejected.Parameters["work_mem"].Cause)
-		assert.Empty(t, rejected.FileErrors)
+		assert.Equal(t, "lots", files.Parameters["work_mem"].Value, "the value is the one in the file")
+		assert.False(t, files.Parameters["work_mem"].PendingRestart)
+		assert.Empty(t, files.FileErrors)
 	})
 
-	t.Run("leaves out a value that waits for a restart, and a value that applied", func(t *testing.T) {
-		// PostgreSQL marks the new max_connections with an error too, so
-		// the case holds only while it does.
-		pending := inContainer(
-			t, container, "gosu", "postgres", "psql", "-h", "/var/run/postgresql", "-At", "-c",
-			"SELECT error IS NOT NULL FROM pg_file_settings WHERE name = 'max_connections' ORDER BY seqno DESC LIMIT 1",
-		)
-		require.Contains(t, pending, "t")
-
-		rejected, err := settings.Rejected(ctx, conn, names)
+	t.Run("marks a value that waits for a restart, and a value that applied", func(t *testing.T) {
+		files, err := settings.Read(ctx, conn, names)
 
 		require.NoError(t, err)
-		assert.NotContains(t, rejected.Parameters, "max_connections")
-		assert.NotContains(t, rejected.Parameters, "maintenance_work_mem")
-		assert.NotContains(
-			t, rejected.Parameters, "statement_timeout", "a name that the files do not set is not rejected",
+		// PostgreSQL marks the new max_connections with an error too, so
+		// the case holds only while it does.
+		assert.NotEmpty(t, files.Parameters["max_connections"].Error)
+		assert.True(t, files.Parameters["max_connections"].PendingRestart)
+		assert.Equal(t, components.FileSetting{Value: "64MB"}, files.Parameters["maintenance_work_mem"])
+		assert.NotContains(t, files.Parameters, "statement_timeout", "the files do not set it")
+
+		rejected, written := components.CheckFileSettings(
+			map[string]string{"work_mem": "lots", "max_connections": "150", "maintenance_work_mem": "64MB"},
+			files.Parameters,
 		)
+		assert.True(t, written)
+		assert.Equal(t, []string{"work_mem"}, slices.Collect(maps.Keys(rejected)))
 	})
 
 	t.Run("credentials that the server rejects are an error", func(t *testing.T) {
 		wrong := conn
 		wrong.Password = "wrong"
 
-		_, err := settings.Rejected(ctx, wrong, names)
+		_, err := settings.Read(ctx, wrong, names)
 
 		assert.Error(t, err)
 	})
@@ -97,11 +100,11 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 			t, container, "gosu", "postgres", "psql", "-h", "/var/run/postgresql", "-c", "SELECT pg_reload_conf()",
 		)
 
-		var rejected RejectedSettings
+		var rejected FileSettings
 		require.Eventually(
 			t, func() bool {
 				var err error
-				rejected, err = settings.Rejected(ctx, conn, names)
+				rejected, err = settings.Read(ctx, conn, names)
 
 				return err == nil && len(rejected.FileErrors) > 0
 			}, 30*time.Second, 200*time.Millisecond,

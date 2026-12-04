@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -84,16 +85,88 @@ func TestFinishIsUnknownWithoutARefusal(t *testing.T) {
 	}
 }
 
+// appliedCell returns the cell of the parameters that the cluster component
+// applied, set to parameters, or unset when parameters is nil.
+func appliedCell(parameters map[string]string) *concepts.Data[map[string]string] {
+	cell := concepts.NewData[map[string]string]("applied")
+	if parameters != nil {
+		cell.Set(parameters)
+	}
+
+	return cell
+}
+
+// read returns the look that read files from PostgreSQL.
+func read(files map[string]components.FileSetting) parametersLook {
+	return parametersLook{files: &FileSettings{Parameters: files}}
+}
+
 func TestFinishLeavesAStagedConditionAlone(t *testing.T) {
 	t.Parallel()
 
 	server := stageServer()
 	var stage parametersStage
-	stage.stage(server, components.Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, RejectedSettings{}, "")
+	stage.stage(
+		server, components.Resolved{Parameters: map[string]string{"work_mem": "16MB"}},
+		appliedCell(nil), read(map[string]components.FileSetting{"work_mem": {Value: "16MB"}}),
+	)
 
 	stage.finish(server)
 
 	assert.Equal(t, v1.ReasonHealthy, parametersReady(t, server).Reason)
+}
+
+// status.parameters says what the provider got. A cluster whose apply did not
+// happen, such as one of a name that another owner holds, still runs the
+// parameters of the last apply.
+func TestStageWritesStatusParametersOnlyAfterTheClusterApply(t *testing.T) {
+	t.Parallel()
+
+	values := components.Resolved{Parameters: map[string]string{"work_mem": "16MB"}}
+
+	server := stageServer()
+	server.Status.Parameters = map[string]string{"work_mem": "8MB"}
+	var notApplied parametersStage
+	notApplied.stage(server, values, appliedCell(nil), parametersLook{unchecked: "taken"})
+	assert.Equal(t, map[string]string{"work_mem": "8MB"}, server.Status.Parameters)
+
+	var applied parametersStage
+	applied.stage(server, values, appliedCell(map[string]string{"work_mem": "16MB"}), parametersLook{unchecked: "x"})
+	assert.Equal(t, map[string]string{"work_mem": "16MB"}, server.Status.Parameters)
+}
+
+// The files of a change come after the apply, and a read can fail. Either way
+// nothing that the server watches reports the moment a new read can answer.
+func TestStageAsksAgainUntilPostgreSQLConfirmsTheCurrentValues(t *testing.T) {
+	t.Parallel()
+
+	values := components.Resolved{Version: "17", Parameters: map[string]string{"work_mem": "16MB"}}
+	tests := []struct {
+		name   string
+		look   parametersLook
+		again  bool
+		status metav1.ConditionStatus
+	}{
+		{"the files hold the values", read(map[string]components.FileSetting{"work_mem": {Value: "16MB"}}),
+			false, metav1.ConditionTrue},
+		{"the files hold the values before the change",
+			read(map[string]components.FileSetting{"work_mem": {Value: "8MB"}}), true, metav1.ConditionUnknown},
+		{"the read failed", parametersLook{unchecked: "no answer", again: true}, true, metav1.ConditionUnknown},
+		{"the cluster is not ready", parametersLook{unchecked: "not ready"}, false, metav1.ConditionUnknown},
+		{"PostgreSQL rejected the value",
+			read(map[string]components.FileSetting{"work_mem": {Value: "16MB", Error: "bad"}}),
+			true, metav1.ConditionFalse},
+	}
+
+	for _, tt := range tests {
+		server := stageServer()
+		var stage parametersStage
+
+		again := stage.stage(server, values, appliedCell(values.Parameters), tt.look)
+
+		assert.Equal(t, tt.again, again, tt.name)
+		assert.Equal(t, tt.status, parametersReady(t, server).Status, tt.name)
+	}
 }
 
 // A name of any length reaches the message. The CRD stores at most 32768
@@ -108,13 +181,13 @@ func TestStageKeepsTheMessageWithinTheLimitOfTheCRD(t *testing.T) {
 	}
 	var stage parametersStage
 
-	stage.stage(server, components.Resolved{RefusedParameters: refused}, RejectedSettings{}, "")
+	stage.stage(server, components.Resolved{RefusedParameters: refused}, appliedCell(nil), read(nil))
 
 	assert.LessOrEqual(t, len(parametersReady(t, server).Message), 32768)
 }
 
 // CloudNativePG writes extension_control_path merged with a value of its
-// own, so the file never holds the value of the server.
+// own, so the file holds the value of the server as one item of a list.
 func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 	t.Parallel()
 
@@ -123,17 +196,39 @@ func TestStageRecordsARejectedValueThatCloudNativePGRewrote(t *testing.T) {
 		Version:    "18",
 		Parameters: map[string]string{"extension_control_path": "/ext", "work_mem": "16MB"},
 	}
-	found := RejectedSettings{Parameters: map[string]components.RejectedParameter{
-		"extension_control_path": {Value: "$system:/ext:/image", Cause: "bad"},
-		"work_mem":               {Value: "8MB", Cause: "stale"},
-	}}
 	var stage parametersStage
 
-	stage.stage(server, values, found, "")
+	stage.stage(server, values, appliedCell(values.Parameters), read(map[string]components.FileSetting{
+		"extension_control_path": {Value: "$system:/ext:/image", Error: "bad"},
+		"work_mem":               {Value: "16MB"},
+	}))
 
 	assert.Equal(
 		t, map[string]components.RejectedParameter{
 			"extension_control_path": {Value: "/ext", Major: "18", Cause: "bad"},
-		}, server.RejectedParameters, "a value of work_mem from before this apply is not recorded",
+		}, server.RejectedParameters,
 	)
+}
+
+// After a correction, PostgreSQL still reports the old file until
+// CloudNativePG writes the new one. The error of the old value must not count
+// against the corrected one.
+func TestStageRecordsNoErrorOfTheFilesBeforeACorrection(t *testing.T) {
+	t.Parallel()
+
+	server := stageServer()
+	values := components.Resolved{
+		Version:    "18",
+		Parameters: map[string]string{"extension_control_path": "/new", "work_mem": "16MB"},
+	}
+	var stage parametersStage
+
+	again := stage.stage(server, values, appliedCell(values.Parameters), read(map[string]components.FileSetting{
+		"extension_control_path": {Value: "$system:/old", Error: "bad"},
+		"work_mem":               {Value: "lots", Error: "setting could not be applied"},
+	}))
+
+	assert.Empty(t, server.RejectedParameters)
+	assert.True(t, again)
+	assert.Equal(t, v1.ReasonParametersNotChecked, parametersReady(t, server).Reason)
 }

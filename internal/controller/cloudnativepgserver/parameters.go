@@ -24,6 +24,7 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
@@ -39,21 +40,33 @@ import (
 // PostgresSettings reads what PostgreSQL made of the parameters in its
 // configuration files.
 type PostgresSettings interface {
-	// Rejected returns what PostgreSQL did not apply of its configuration
-	// files for the parameters of names. It leaves out a parameter whose new
-	// value waits for a restart. The server must be reachable as a superuser.
-	Rejected(ctx context.Context, conn pgbootstrap.Connection, names []string) (RejectedSettings, error)
+	// Read returns the last entry of each parameter of names in the
+	// configuration files, and the errors of lines that name no parameter.
+	// The server must be reachable as a superuser.
+	Read(ctx context.Context, conn pgbootstrap.Connection, names []string) (FileSettings, error)
 }
 
-// RejectedSettings is what PostgreSQL did not apply of its configuration
-// files.
-type RejectedSettings struct {
-	// Parameters holds each parameter whose value PostgreSQL did not apply,
-	// with the value in the file and the cause.
-	Parameters map[string]components.RejectedParameter
+// FileSettings is what the configuration files of PostgreSQL hold.
+type FileSettings struct {
+	// Parameters holds the last entry of each named parameter that the files
+	// set.
+	Parameters map[string]components.FileSetting
 	// FileErrors are the errors of lines that name no parameter, each with its
 	// file and line. PostgreSQL applies nothing of a file with such a line.
 	FileErrors []string
+}
+
+// parametersLook is what one reconcile learned from PostgreSQL about the
+// parameters of the cluster.
+type parametersLook struct {
+	// files is what the configuration files hold. It is nil when the server
+	// did not read them.
+	files *FileSettings
+	// unchecked is why the server did not read them, for ParametersReady.
+	unchecked string
+	// again says that the server must read them again later, because nothing
+	// it watches reports the moment the read can succeed.
+	again bool
 }
 
 // parametersStage tracks what one reconcile staged of ParametersReady and
@@ -136,26 +149,29 @@ func clusterFieldManager(server *components.Server) string {
 	return server.GetKind() + "/" + components.ClusterComponentName + "/" + string(server.UID)
 }
 
-// rejectedParameters returns what PostgreSQL did not apply of the parameters
-// of the cluster, and why it could not look. The reason is empty when it
-// looked, and when the cluster carries no parameter. It looks once, on the
-// primary instance, only while the cluster that the server holds is up.
-func (r *Reconciler) rejectedParameters(
+// lookAtParameters reads the configuration files of the primary instance for
+// the parameters of the cluster, once, while the cluster that the server holds
+// is up. A cluster with no parameter needs no read.
+func (r *Reconciler) lookAtParameters(
 	ctx context.Context,
 	server *components.Server,
 	resolved resolvedSpec,
 	cluster *component.Component,
-) (RejectedSettings, string) {
+) parametersLook {
 	values := resolved.values
 	switch {
 	case len(values.Parameters) == 0:
-		return RejectedSettings{}, ""
+		return parametersLook{files: &FileSettings{}}
 	case values.Suspend:
-		return RejectedSettings{}, "The instances are suspended, so the server cannot ask PostgreSQL about its parameters."
+		return parametersLook{
+			unchecked: "The instances are suspended, so the server cannot ask PostgreSQL about its parameters.",
+		}
 	case resolved.clusterTaken != "":
-		return RejectedSettings{}, "Another owner holds the cluster of the server. ClusterReady names it."
+		return parametersLook{unchecked: "Another owner holds the cluster of the server. ClusterReady names it."}
 	case cluster.GetCondition(server.DatabaseServer).Status != metav1.ConditionTrue:
-		return RejectedSettings{}, "The server asks PostgreSQL about its parameters once ClusterReady is True."
+		return parametersLook{
+			unchecked: "The server asks PostgreSQL about its parameters once ClusterReady is True.",
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, walTimeout)
@@ -163,56 +179,65 @@ func (r *Reconciler) rejectedParameters(
 
 	conn, err := r.primaryConnection(ctx, server)
 	if err != nil {
-		return RejectedSettings{}, notAnswered(ctx, err)
+		return notAnswered(ctx, err)
 	}
 
-	rejected, err := r.settings().Rejected(ctx, conn, slices.Sorted(maps.Keys(values.Parameters)))
+	files, err := r.settings().Read(ctx, conn, slices.Sorted(maps.Keys(values.Parameters)))
 	if err != nil {
-		return RejectedSettings{}, notAnswered(ctx, err)
+		return notAnswered(ctx, err)
 	}
 
-	return rejected, ""
+	return parametersLook{files: &files}
 }
 
-// notAnswered logs a look at the primary instance that failed, and returns the
-// message of ParametersReady for it.
-func notAnswered(ctx context.Context, err error) string {
+// notAnswered logs a read of the primary instance that failed, and returns
+// the look that asks for another read.
+func notAnswered(ctx context.Context, err error) parametersLook {
 	logf.FromContext(ctx).V(1).Info("Could not read the parameters of the primary instance", "error", err.Error())
 
-	return "The primary instance did not answer the question about the parameters. The server asks again."
+	return parametersLook{
+		unchecked: "The primary instance did not answer the question about the parameters. The server asks again.",
+		again:     true,
+	}
 }
 
 // stage stages status.parameters and ParametersReady from the resolved values,
-// what the look at PostgreSQL found, and why it could not look. It records
-// each value that the look found as not applied in the provider state of the
-// server. It reports whether the parameters changed in this pass, so a later
-// look can read what CloudNativePG writes after the apply.
+// what the look at PostgreSQL found, and applied, the parameters that the
+// cluster component applied in this pass. status.parameters changes only when
+// applied is set. stage records each value that the files show as not
+// applied in the provider state of the server. It reports whether the server
+// must look again later, because PostgreSQL has not confirmed the current
+// values yet.
 func (p *parametersStage) stage(
 	server *components.Server,
 	values components.Resolved,
-	found RejectedSettings,
-	unchecked string,
+	applied *concepts.Data[map[string]string],
+	look parametersLook,
 ) bool {
 	p.staged = true
 
-	// A value in the files that is not the one the cluster carries now is
-	// from before this apply, and the next look reads the new one. A name that
-	// CloudNativePG merges with a value of its own never holds the value of the
-	// server in the file.
-	current := map[string]string{}
-	for name, record := range found.Parameters {
-		if values.Parameters[name] == record.Value || components.RewrittenParameter(name) {
-			current[name] = record.Cause
+	if parameters, ok := applied.Get(); ok {
+		server.Status.Parameters = parameters
+	}
+
+	unchecked, again := look.unchecked, look.again
+	var fileErrors []string
+	if look.files != nil {
+		rejected, written := components.CheckFileSettings(values.Parameters, look.files.Parameters)
+		fileErrors = look.files.FileErrors
+		server.RejectedParameters = values.RejectParameters(server.RejectedParameters, rejected)
+		// A rejected value comes off the cluster on the next pass, and the
+		// files of a change come after the apply.
+		again = again || len(rejected) > 0 || !written
+		if !written {
+			unchecked = "CloudNativePG has not written the current parameters for PostgreSQL yet. " +
+				"The server asks again."
 		}
 	}
-	server.RejectedParameters = values.RejectParameters(server.RejectedParameters, current)
 
-	changed := !maps.Equal(server.Status.Parameters, values.Parameters) || len(current) > 0
-	server.Status.Parameters = maps.Clone(values.Parameters)
+	setParametersReady(server, components.ParametersCondition(values, fileErrors, unchecked))
 
-	setParametersReady(server, components.ParametersCondition(values, found.FileErrors, unchecked))
-
-	return changed
+	return again
 }
 
 // finish stages ParametersReady when the reconcile stopped before stage.
@@ -251,66 +276,62 @@ func (r *Reconciler) settings() PostgresSettings {
 // primarySettings is the production PostgresSettings over pgx.
 type primarySettings struct{}
 
-// rejectedSettingsQuery reads the last entry of each named parameter in the
+// fileSettingsQuery reads the last entry of each named parameter in the
 // configuration files, and a line with an error that names no parameter.
 // PostgreSQL applies the last entry of a name, and nothing of a file with a
 // line that it cannot read. pg_file_settings marks an entry that it did not
 // apply with an error, also when the new value of a parameter only waits for a
 // restart, so pending_restart tells the two apart.
-const rejectedSettingsQuery = `SELECT DISTINCT ON (f.name) f.name, f.setting, f.error,
+const fileSettingsQuery = `SELECT DISTINCT ON (f.name) f.name, f.setting, f.error,
        COALESCE(s.pending_restart, false), f.sourcefile, f.sourceline
   FROM pg_catalog.pg_file_settings f
   LEFT JOIN pg_catalog.pg_settings s ON s.name = f.name
  WHERE f.name = ANY($1) OR (f.name IS NULL AND f.error IS NOT NULL)
  ORDER BY f.name, f.seqno DESC`
 
-// Rejected implements PostgresSettings.
-func (primarySettings) Rejected(
+// Read implements PostgresSettings.
+func (primarySettings) Read(
 	ctx context.Context,
 	conn pgbootstrap.Connection,
 	names []string,
-) (RejectedSettings, error) {
+) (FileSettings, error) {
 	db, err := pgbootstrap.Open(ctx, conn, maintenanceDatabase)
 	if err != nil {
-		return RejectedSettings{}, err
+		return FileSettings{}, err
 	}
 	defer func() { _ = db.Close(context.Background()) }()
 
-	rows, err := db.Query(ctx, rejectedSettingsQuery, names)
+	rows, err := db.Query(ctx, fileSettingsQuery, names)
 	if err != nil {
-		return RejectedSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
+		return FileSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 	}
 	defer rows.Close()
 
-	var rejected RejectedSettings
+	files := FileSettings{Parameters: map[string]components.FileSetting{}}
 	for rows.Next() {
 		var name, setting, cause, file *string
 		var line *int32
 		var pendingRestart bool
 		if err := rows.Scan(&name, &setting, &cause, &pendingRestart, &file, &line); err != nil {
-			return RejectedSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
+			return FileSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 		}
-		switch {
-		case cause == nil || pendingRestart:
-			continue
-		case name == nil:
-			rejected.FileErrors = append(rejected.FileErrors, fmt.Sprintf(
-				"%s line %d: %s", ptr.Deref(file, "a configuration file"), ptr.Deref(line, 0), *cause,
+		if name == nil {
+			files.FileErrors = append(files.FileErrors, fmt.Sprintf(
+				"%s line %d: %s", ptr.Deref(file, "a configuration file"), ptr.Deref(line, 0), ptr.Deref(cause, ""),
 			))
 			continue
 		}
-		if rejected.Parameters == nil {
-			rejected.Parameters = map[string]components.RejectedParameter{}
+
+		entry := components.FileSetting{Value: ptr.Deref(setting, ""), PendingRestart: pendingRestart}
+		if cause != nil {
+			entry.Error = *cause + ", and the log of the instance gives the cause"
 		}
-		rejected.Parameters[*name] = components.RejectedParameter{
-			Value: ptr.Deref(setting, ""),
-			Cause: *cause + ", and the log of the instance gives the cause",
-		}
+		files.Parameters[*name] = entry
 	}
 
 	if err := rows.Err(); err != nil {
-		return RejectedSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
+		return FileSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 	}
 
-	return rejected, nil
+	return files, nil
 }

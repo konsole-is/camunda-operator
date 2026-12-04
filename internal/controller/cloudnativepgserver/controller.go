@@ -146,9 +146,10 @@ type serverComponents struct {
 	// observes the server rather than runs it. ElasticsearchCluster keeps its
 	// metrics exporter out of Ready for the same reason.
 	ready []*component.Component
-	// systemIdentifier holds the PostgreSQL system identifier once the cluster
-	// component has reconciled, and the reconcile mirrors it to status.
-	systemIdentifier *concepts.Data[string]
+	// clusterData holds what the cluster component read off the cluster that
+	// it applied: the PostgreSQL system identifier, which the reconcile
+	// mirrors to status, and the parameters that the cluster carries.
+	clusterData components.ClusterData
 	// archiveDestination is the destination path the archive component applied
 	// on its ObjectStore: the bucket URL that holds the archives of this
 	// server, prefix included. It is unset when that apply did not happen:
@@ -402,7 +403,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, errors.Join(reconcileErr, err)
 	}
 
-	if identifier, ok := built.systemIdentifier.Get(); ok && identifier != "" {
+	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
 		server.SystemIdentifier = identifier
 	}
 	// The clock is read here, after the ObjectStore of the new location is
@@ -449,8 +450,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	// After the cluster component reconciled: PostgreSQL is read only on a
 	// cluster that is up. ParametersReady takes no part in Ready.
-	found, unchecked := r.rejectedParameters(ctx, server, resolved, built.cluster)
-	parametersChanged := parameters.stage(server, resolved.values, found, unchecked)
+	look := r.lookAtParameters(ctx, server, resolved, built.cluster)
+	parametersPending := parameters.stage(server, resolved.values, built.clusterData.Applied, look)
 
 	conditions.Stage(server, conditions.Aggregate(server, built.ready...))
 
@@ -471,7 +472,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	return ctrl.Result{
-		RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, parametersChanged, built.cluster),
+		RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, parametersPending, built.cluster),
 	}, nil
 }
 
@@ -510,7 +511,7 @@ func (r *Reconciler) buildComponents(
 	values := resolved.values
 	var built serverComponents
 
-	cluster, systemIdentifier, err := components.ClusterComponent(
+	cluster, clusterData, err := components.ClusterComponent(
 		server, values, resolved.requested, resolved.archive, resolved.archiveTaken,
 		resolved.clusterBlocked, r.GracePeriods.Datastore,
 	)
@@ -518,7 +519,7 @@ func (r *Reconciler) buildComponents(
 		return built, fmt.Errorf("building cluster component: %w", err)
 	}
 	built.cluster = cluster
-	built.systemIdentifier = systemIdentifier
+	built.clusterData = clusterData
 
 	archive, destination, err := components.ArchiveComponent(
 		server, values, resolved.archive, archiveStart, resolved.archiveOutage,
@@ -580,7 +581,7 @@ func (r *Reconciler) requeueAfter(
 	resolved resolvedSpec,
 	derived derivedCluster,
 	recovering bool,
-	parametersChanged bool,
+	parametersPending bool,
 	cluster *component.Component,
 ) time.Duration {
 	var waits []time.Duration
@@ -606,10 +607,11 @@ func (r *Reconciler) requeueAfter(
 		waits = append(waits, r.retryInterval())
 	}
 
-	// Parameters that this pass changed ask for one look after a while.
+	// Parameters that PostgreSQL has not confirmed yet ask for another look.
 	// CloudNativePG writes them to the configuration files of PostgreSQL after
-	// the apply, and nothing that this controller watches reports that write.
-	if parametersChanged {
+	// the apply, and nothing that this controller watches reports that write
+	// or a read of PostgreSQL that failed.
+	if parametersPending {
 		waits = append(waits, r.retryInterval())
 	}
 

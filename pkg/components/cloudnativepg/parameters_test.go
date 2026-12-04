@@ -273,6 +273,66 @@ func TestParametersConditionShortensLongNamesAndValues(t *testing.T) {
 	assert.Contains(t, condition.Message, strings.Repeat("x", maxShownName)+"...")
 }
 
+func TestCheckFileSettingsReportsAValueThatPostgreSQLDidNotApply(t *testing.T) {
+	t.Parallel()
+
+	rejected, written := CheckFileSettings(
+		map[string]string{"work_mem": "lots", "max_connections": "300", "shared_buffers": "1GB"},
+		map[string]FileSetting{
+			"work_mem":        {Value: "lots", Error: "setting could not be applied"},
+			"max_connections": {Value: "300", Error: "setting could not be applied", PendingRestart: true},
+			"shared_buffers":  {Value: "1GB"},
+		},
+	)
+
+	assert.True(t, written)
+	assert.Equal(
+		t, map[string]string{"work_mem": "setting could not be applied"}, rejected,
+		"a value that waits for a restart is not rejected",
+	)
+}
+
+// CloudNativePG writes the files after the apply. Until then an error in them
+// is about the values before the change, and must not count against the new
+// ones.
+func TestCheckFileSettingsWaitsForTheFilesOfTheCurrentValues(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]map[string]FileSetting{
+		"an old value":     {"work_mem": {Value: "lots", Error: "setting could not be applied"}},
+		"no entry yet":     {},
+		"an old list item": {"extension_control_path": {Value: "$system:/old", Error: "bad"}},
+	}
+	applied := map[string]string{"work_mem": "16MB", "extension_control_path": "/new"}
+
+	for name, files := range tests {
+		rejected, written := CheckFileSettings(applied, files)
+
+		assert.False(t, written, name)
+		assert.Empty(t, rejected, name)
+	}
+}
+
+// CloudNativePG merges extension_control_path with directories of its own,
+// so the file holds the value of the server as one item of a list.
+func TestCheckFileSettingsFindsTheValueOfTheServerInAMergedList(t *testing.T) {
+	t.Parallel()
+
+	rejected, written := CheckFileSettings(
+		map[string]string{"extension_control_path": "/new"},
+		map[string]FileSetting{"extension_control_path": {Value: "$system:/new:/image", Error: "bad"}},
+	)
+
+	assert.True(t, written)
+	assert.Equal(t, map[string]string{"extension_control_path": "bad"}, rejected)
+
+	_, written = CheckFileSettings(
+		map[string]string{"work_mem": "16MB"},
+		map[string]FileSetting{"work_mem": {Value: "8MB:16MB"}},
+	)
+	assert.False(t, written, "only a merged parameter holds a list")
+}
+
 func TestRewrittenParameterNamesWhatCloudNativePGMergesWithItsOwnValue(t *testing.T) {
 	t.Parallel()
 

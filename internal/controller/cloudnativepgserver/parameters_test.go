@@ -17,6 +17,8 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"time"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -182,6 +184,54 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 		expectClusterParameters(server, map[string]string{"work_mem": "16MB", "max_connections": "300"})
 		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
 		Expect(providerState(reconciledServer(server)).RejectedParameters).To(BeEmpty())
+	})
+
+	// Nothing that the server watches reports the moment a read of PostgreSQL
+	// can answer again, so the server asks again on its own.
+	It("asks PostgreSQL again after a read that failed", func() {
+		server := serverInNamespace(nil)
+		writeSuperuserSecret(server)
+		makeClusterHealthy(server, "7000000000000000106")
+		postgresSettings.fail(server.Namespace, true)
+		DeferCleanup(postgresSettings.fail, server.Namespace, false)
+
+		setParameters(server, map[string]string{"work_mem": "16MB"})
+		condition := expectConditionReason(
+			server, v1.ConditionParametersReady, metav1.ConditionUnknown, v1.ReasonParametersNotChecked,
+		)
+		Expect(condition.Message).To(ContainSubstring("did not answer"))
+
+		postgresSettings.fail(server.Namespace, false)
+		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
+	})
+
+	// PostgreSQL reports the old files until CloudNativePG writes the new
+	// ones, and their error is about the old value.
+	It("waits for the files of a correction before it judges the new value", func() {
+		server := serverInNamespace(nil)
+		writeSuperuserSecret(server)
+		makeClusterHealthy(server, "7000000000000000107")
+		postgresSettings.reject(server.Namespace, "work_mem", "lots")
+		setParameters(server, map[string]string{"work_mem": "lots"})
+		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionFalse, v1.ReasonParameterNotApplied)
+
+		By("correcting the value while PostgreSQL still reports the old files")
+		postgresSettings.freeze(server.Namespace, map[string]string{"work_mem": "lots"})
+		DeferCleanup(postgresSettings.freeze, server.Namespace, map[string]string(nil))
+		setParameters(server, map[string]string{"work_mem": "16MB"})
+
+		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
+		expectConditionReason(
+			server, v1.ConditionParametersReady, metav1.ConditionUnknown, v1.ReasonParametersNotChecked,
+		)
+		Consistently(func(g Gomega) {
+			g.Expect(providerState(reconciledServer(server)).RejectedParameters).To(BeEmpty())
+		}, 2*time.Second, interval).Should(Succeed())
+
+		By("judging the value once CloudNativePG wrote it")
+		postgresSettings.freeze(server.Namespace, nil)
+		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
+		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
 	})
 
 	It("keeps a value that PostgreSQL did not apply on the condition while it cannot look", func() {

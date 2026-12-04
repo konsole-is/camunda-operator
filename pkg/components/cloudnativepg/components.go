@@ -89,6 +89,13 @@ const (
 	serviceAccountSuffix = "-postgres"
 )
 
+// ClusterData holds the values that the cluster component reads off the
+// cluster that it applied.
+type ClusterData struct {
+	SystemIdentifier *concepts.Data[string]
+	Applied          *concepts.Data[map[string]string]
+}
+
 // RequestedStorage is the volume sizes that the server asks for, before
 // the controller raises them to the volumes that are already there. A nil WAL
 // asks for no write-ahead log volume.
@@ -115,9 +122,11 @@ func (r RequestedStorage) annotations() map[string]string {
 // runs the PostgreSQL instances. spec.suspend suspends the component, which
 // hibernates the cluster and keeps its volumes.
 //
-// The returned data cell holds the PostgreSQL system identifier that
-// CloudNativePG reports, empty until it has detected one. It is set after the
-// component reconciles, and the controller mirrors it to status.
+// The returned data cells are set only when the component applied the
+// cluster. SystemIdentifier holds the PostgreSQL system identifier that
+// CloudNativePG reports, empty until it has detected one, and the controller
+// mirrors it to status. Applied holds the parameters that the applied cluster
+// carries.
 //
 // blocked is why a cluster of that name is not this component's to apply, from
 // ClusterTakenMessage or RecoveryHoldsClusterMessage, and it is empty when the
@@ -156,23 +165,31 @@ func ClusterComponent(
 	archiveTaken string,
 	blocked string,
 	gracePeriod time.Duration,
-) (*component.Component, *concepts.Data[string], error) {
-	systemIdentifier := concepts.NewData[string]("postgres-system-identifier")
+) (*component.Component, ClusterData, error) {
+	data := ClusterData{
+		SystemIdentifier: concepts.NewData[string]("postgres-system-identifier"),
+		Applied:          concepts.NewData[map[string]string]("postgres-applied-parameters"),
+	}
 
 	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, archive)).Build()
 	if err != nil {
-		return nil, nil, err
+		return nil, ClusterData{}, err
 	}
 
 	builder := clusterBuilder(server, values, requested, archive, archiveTaken).
 		WithGuard(takenGuard[cnpgv1.Cluster](blocked))
-	cnpgcluster.ExtractInto(builder, systemIdentifier, func(c cnpgv1.Cluster) (string, error) {
+	cnpgcluster.ExtractInto(builder, data.SystemIdentifier, func(c cnpgv1.Cluster) (string, error) {
 		return c.Status.SystemID, nil
+	})
+	// The values of this render, not the ones the API server returns: another
+	// field manager can write parameters of its own on the cluster.
+	cnpgcluster.ExtractInto(builder, data.Applied, func(cnpgv1.Cluster) (map[string]string, error) {
+		return maps.Clone(values.Parameters), nil
 	})
 
 	postgres, err := builder.Build()
 	if err != nil {
-		return nil, nil, err
+		return nil, ClusterData{}, err
 	}
 
 	comp, err := component.NewComponentBuilder().
@@ -186,10 +203,10 @@ func ClusterComponent(
 		Suspend(values.Suspend && blocked == "").
 		Build()
 	if err != nil {
-		return nil, nil, err
+		return nil, ClusterData{}, err
 	}
 
-	return comp, systemIdentifier, nil
+	return comp, data, nil
 }
 
 // clusterBuilder returns the builder of the CloudNativePG cluster that

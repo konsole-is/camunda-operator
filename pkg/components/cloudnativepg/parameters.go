@@ -33,6 +33,19 @@ import (
 // PostgreSQL parameters, as the webhook of CloudNativePG names it in a cause.
 const parametersField = "spec.postgresql.parameters"
 
+// FileSetting is the last entry of a parameter in the configuration files of
+// PostgreSQL, which is the entry that PostgreSQL applies.
+type FileSetting struct {
+	// Value is the value in the file.
+	Value string
+	// Error is why PostgreSQL did not apply the value, and it is empty when
+	// PostgreSQL applied it.
+	Error string
+	// PendingRestart says that the value is new and waits for a restart of
+	// PostgreSQL. PostgreSQL then reports an error for it too.
+	PendingRestart bool
+}
+
 // RefusedParameters returns each PostgreSQL parameter that err refuses, with
 // the cause, for RefuseParameters. err is the answer of the API server to an
 // apply of the cluster. Any other error, and an invalid cluster whose causes
@@ -235,10 +248,52 @@ func clip(s string, n int) string {
 	return string(runes[:n]) + "..."
 }
 
+// CheckFileSettings compares the parameters that the cluster carries with
+// what the configuration files hold. It reports whether the files hold each
+// value of applied, and only then the causes of the values that PostgreSQL
+// did not apply. Files that do not hold each value yet are from before the
+// last change, and an error in them says nothing about the values of applied.
+func CheckFileSettings(applied map[string]string, files map[string]FileSetting) (map[string]string, bool) {
+	for name, value := range applied {
+		entry, ok := files[name]
+		if !ok || !fileHolds(name, entry.Value, value) {
+			return nil, false
+		}
+	}
+
+	var rejected map[string]string
+	for name := range applied {
+		entry := files[name]
+		if entry.Error == "" || entry.PendingRestart {
+			continue
+		}
+		if rejected == nil {
+			rejected = map[string]string{}
+		}
+		rejected[name] = entry.Error
+	}
+
+	return rejected, true
+}
+
+// fileHolds reports whether the value in the file is the value of the server.
+// CloudNativePG writes a parameter of RewrittenParameter as a list that holds
+// the value of the server and values of its own.
+func fileHolds(name, inFile, value string) bool {
+	if inFile == value {
+		return true
+	}
+	if !RewrittenParameter(name) {
+		return false
+	}
+
+	return slices.Contains(strings.FieldsFunc(inFile, func(r rune) bool { return r == ':' || r == ',' }), value)
+}
+
 // RewrittenParameter reports whether CloudNativePG writes a value of its own
 // for the parameter name into the configuration file of PostgreSQL, merged
 // with the value of the server, when the cluster uses the matching feature.
-// The file then does not hold the value of the server.
+// The file then does not hold the value of the server alone.
 func RewrittenParameter(name string) bool {
 	switch name {
 	case "extension_control_path", "dynamic_library_path", "temp_tablespaces",
