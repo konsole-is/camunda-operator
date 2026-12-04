@@ -28,9 +28,8 @@ limitations under the License.
 // The files follow the phases. admit.go resolves the source and the database,
 // registers the writer, and starts the restore. restore.go creates and tracks
 // the pg_restore Job. finalizer.go stops the Job of an ended restore and
-// removes the Job and the writer Lease of a deleted one. This
-// file holds what every phase shares: Reconcile, the terminal phases, and the
-// wiring.
+// removes the Job and the writer Lease of a deleted one. This file holds what
+// every phase shares: Reconcile, the terminal phases, and the wiring.
 package databaserestore
 
 import (

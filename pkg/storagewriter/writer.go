@@ -53,11 +53,14 @@ import (
 const (
 	// Component is the component label value of a writer Lease.
 	Component = "storage-writer"
-	// KeyAnnotation holds the claim key of the backend that the writer writes.
+	// KeyAnnotation holds the claim key of the backend that the registration
+	// names.
 	KeyAnnotation = "camunda.io/storage-writer-key"
-	// WriterAnnotation holds the writer as "Kind namespace/name".
-	WriterAnnotation = "camunda.io/storage-writer"
-	// ContractAnnotation holds the contract of the writer, see Writer.Contract.
+	// HolderAnnotation holds the writer or the reader of the registration as
+	// "Kind namespace/name".
+	HolderAnnotation = "camunda.io/storage-writer"
+	// ContractAnnotation holds the contract of the registration, see
+	// Writer.Contract.
 	ContractAnnotation = "camunda.io/storage-writer-contract"
 )
 
@@ -169,7 +172,7 @@ func newLease(namespace, key, claim string, w Writer, r role) *coordinationv1.Le
 	identity := labels.BoundedName(w.String(), 128)
 	annotations := map[string]string{
 		KeyAnnotation:    key,
-		WriterAnnotation: w.String(),
+		HolderAnnotation: w.String(),
 	}
 	if w.Contract != "" {
 		annotations[ContractAnnotation] = w.Contract
@@ -191,11 +194,11 @@ func newLease(namespace, key, claim string, w Writer, r role) *coordinationv1.Le
 
 func leaseLabels(claim string, w Writer, r role) map[string]string {
 	out := map[string]string{
-		labels.ManagedByKey:    labels.ManagedBy,
-		labels.ComponentKey:    r.component,
-		labels.StorageClaimKey: labels.OwnerName(claim),
-		labels.ClusterUIDKey:   string(w.ClusterUID),
-		labels.WriterUIDKey:    string(w.UID),
+		labels.ManagedByKey:        labels.ManagedBy,
+		labels.ComponentKey:        r.component,
+		labels.StorageClaimKey:     labels.OwnerName(claim),
+		labels.ClusterUIDKey:       string(w.ClusterUID),
+		labels.StorageHolderUIDKey: string(w.UID),
 	}
 	if w.Contract != "" {
 		out[labels.StorageContractKey] = contractLabel(w.Contract)
@@ -247,9 +250,9 @@ func releaseAll(
 		&leases,
 		client.InNamespace(namespace),
 		client.MatchingLabels{
-			labels.ManagedByKey: labels.ManagedBy,
-			labels.ComponentKey: r.component,
-			labels.WriterUIDKey: string(uid),
+			labels.ManagedByKey:        labels.ManagedBy,
+			labels.ComponentKey:        r.component,
+			labels.StorageHolderUIDKey: string(uid),
 		},
 	)
 	if err != nil {
@@ -288,7 +291,7 @@ func Live(
 		if lease.Labels[labels.ClusterUIDKey] == string(self) {
 			continue
 		}
-		writers = append(writers, lease.Annotations[WriterAnnotation])
+		writers = append(writers, lease.Annotations[HolderAnnotation])
 	}
 	slices.Sort(writers)
 
@@ -312,10 +315,10 @@ func LiveExcept(
 
 	var writers []string
 	for _, lease := range leases {
-		if lease.Labels[labels.WriterUIDKey] == string(w.UID) {
+		if lease.Labels[labels.StorageHolderUIDKey] == string(w.UID) {
 			continue
 		}
-		writers = append(writers, lease.Annotations[WriterAnnotation])
+		writers = append(writers, lease.Annotations[HolderAnnotation])
 	}
 	slices.Sort(writers)
 

@@ -353,7 +353,7 @@ func markJob(job *batchv1.Job, kind batchv1.JobConditionType) {
 func writerLeases(g Gomega, restore *v1.DatabaseRestore) []coordinationv1.Lease {
 	var leases coordinationv1.LeaseList
 	g.Expect(k8sClient.List(ctx, &leases, client.InNamespace(claimNamespace), client.MatchingLabels{
-		labels.WriterUIDKey: string(restore.UID),
+		labels.StorageHolderUIDKey: string(restore.UID),
 	})).To(Succeed())
 
 	return leases.Items

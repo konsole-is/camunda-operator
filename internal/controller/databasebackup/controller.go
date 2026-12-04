@@ -22,9 +22,10 @@ limitations under the License.
 // Admission and runtime are split. Admission holds the backup in Pending
 // until its references resolve and no writer holds the database, with no
 // bound. A started backup holds a reader Lease of pkg/storagewriter until no
-// pod of its dump runs, so a restore of the database waits for it. A running backup resolves its references again before it creates the
-// Job. A reference that breaks after the start holds it for the mid-run
-// grace, then fails it.
+// pod of its dump runs, so a restore of the database waits for it. A running
+// backup resolves its references again before it creates the Job. A
+// reference that breaks after the start holds it for the mid-run grace, then
+// fails it.
 //
 // The files follow the steps. admit.go admits and starts a backup. dump.go
 // creates and tracks the dump Job. finalizer.go removes the Job and the dump.

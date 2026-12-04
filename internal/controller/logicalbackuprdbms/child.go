@@ -35,6 +35,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 )
 
 // errClusterReplaced reports that the cluster of a started backup is not the
@@ -52,13 +53,16 @@ func (r *LogicalBackupRDBMSReconciler) dump(
 	// The read is live. A cache that missed the creation must not make a
 	// recorded child look gone, and a second create must not race a stale
 	// view.
-	var child v1.DatabaseBackup
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(backup), &child)
+	child, controlled, err := ownedchild.Read[v1.DatabaseBackup](ctx, r.APIReader, backup)
 	switch {
-	case err == nil:
-		return r.adopt(ctx, backup, &child)
-	case !apierrors.IsNotFound(err):
-		return settle, fmt.Errorf("reading the DatabaseBackup: %w", err)
+	case err != nil:
+		return settle, err
+	case child != nil && !controlled:
+		r.failForeign(backup, child)
+
+		return settle, nil
+	case child != nil:
+		return r.adopt(ctx, backup, child)
 	case backup.Status.DatabaseBackup != "":
 		// The recorded child is gone before it reported, so someone deleted
 		// it. The controller cannot trust that the dump uploaded.
@@ -259,18 +263,28 @@ func (r *LogicalBackupRDBMSReconciler) adopt(
 	return r.trackChild(ctx, backup, child)
 }
 
+// childFailed fails the backup with the failure message of its
+// DatabaseBackup.
+func (r *LogicalBackupRDBMSReconciler) childFailed(backup *v1.LogicalBackupRDBMS, child *v1.DatabaseBackup) {
+	r.fail(backup, fmt.Sprintf(
+		"the DatabaseBackup %s failed: %s", child.Name, child.Status.FailureMessage,
+	))
+}
+
 // failForeign fails the backup on a DatabaseBackup of its name that it does
 // not control, and leaves that DatabaseBackup alone.
 func (r *LogicalBackupRDBMSReconciler) failForeign(backup *v1.LogicalBackupRDBMS, child *v1.DatabaseBackup) {
 	r.fail(backup, fmt.Sprintf(
-		"DatabaseBackup %s/%s exists, and this backup does not control it; this backup cannot "+
-			"track it and will not create a second DatabaseBackup under the same name",
+		"DatabaseBackup %s/%s exists, and this backup does not control it. This backup does not "+
+			"track it and does not create a second DatabaseBackup of the same name",
 		child.Namespace, child.Name,
 	))
 }
 
 // trackChild mirrors the DatabaseBackup onto the backup: its message, and the
-// reason of a child that waits. A child that has not started its dump holds
+// reason of a child that waits. A child that dumps another database than
+// Zeebe runs, or writes to another bucket location than the backup pinned, is
+// deleted, and the backup fails. A child that has not started its dump holds
 // the backup for the mid-run grace, also when it reports nothing yet. A
 // running child bounds its own waits.
 func (r *LogicalBackupRDBMSReconciler) trackChild(
@@ -278,18 +292,33 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 	backup *v1.LogicalBackupRDBMS,
 	child *v1.DatabaseBackup,
 ) (hold, error) {
-	switch child.Status.Phase {
-	case v1.DatabaseBackupCompleted:
-		return r.childCompleted(ctx, backup, child)
-	case v1.DatabaseBackupFailed:
-		r.fail(backup, fmt.Sprintf(
-			"the DatabaseBackup %s failed: %s", child.Name, child.Status.FailureMessage,
-		))
+	if child.Status.Phase == v1.DatabaseBackupFailed {
+		r.childFailed(backup, child)
 
 		return settle, nil
 	}
 
-	failure := &conditions.PreCheckFailure{
+	moved, failure, err := r.movedChild(ctx, backup, child)
+	if err != nil {
+		return settle, err
+	}
+	if moved != "" {
+		return r.endChild(ctx, backup, child, moved)
+	}
+	if failure != nil {
+		return r.holdRunning(backup, failure)
+	}
+
+	if child.Status.Phase == v1.DatabaseBackupCompleted {
+		r.recovered(backup)
+		backup.Status.ObjectKey = child.Status.ObjectKey
+		backup.Status.Step = v1.StepZeebeBackup
+		conditions.Stage(backup, progressing(backup, "the dump uploaded. The Zeebe backup starts"))
+
+		return shortly, nil
+	}
+
+	failure = &conditions.PreCheckFailure{
 		Reason:  v1.ReasonProgressing,
 		Message: "the DatabaseBackup " + child.Name + " has not started",
 	}
@@ -310,90 +339,81 @@ func (r *LogicalBackupRDBMSReconciler) trackChild(
 		return hold{after: r.opts.RetryInterval}, nil
 	}
 
-	// The waiting child goes before the backup fails. A failed backup is not
-	// looked at again, and a child left behind starts its dump later.
 	if r.pastGrace(backup) {
-		if err := r.deleteWaitingChild(ctx, child); err != nil {
-			return settle, err
-		}
+		return r.endChild(ctx, backup, child, graceMessage(failure))
 	}
 
 	return r.holdRunning(backup, failure)
 }
 
-// deleteWaitingChild deletes a DatabaseBackup that never started its dump
-// Job. Nothing would pair the dump of such a child with a Zeebe backup. The
-// UID precondition keeps a same-named stranger that lands in between. A nil
-// error means that the child is gone or goes.
-func (r *LogicalBackupRDBMSReconciler) deleteWaitingChild(ctx context.Context, child *v1.DatabaseBackup) error {
-	if child.Status.JobName != "" {
-		return nil
-	}
-
-	return r.deleteExact(ctx, child)
-}
-
-// childCompleted moves the backup to the Zeebe step once the DatabaseBackup
-// completed. The child resolved the DatabaseConfig and the bucket again, and
-// they can have moved since the admission of the backup. So the database
-// that the child dumped must be the one that the Zeebe pod template runs,
-// and the bucket location must be the pinned one. A mismatch fails the
-// backup before any Zeebe request: no grace can make the dump match again.
-func (r *LogicalBackupRDBMSReconciler) childCompleted(
+// movedChild returns why the DatabaseBackup of backup does not dump what the
+// backup pairs with its Zeebe backup, or "": it writes the dump to another
+// bucket location than the backup pinned, or it dumps another database than
+// Zeebe of the cluster runs. Each fact counts once the child records it, and
+// a completed child that did not record both does not prove its dump. A
+// cluster that does not resolve returns a failure for the mid-run grace.
+func (r *LogicalBackupRDBMSReconciler) movedChild(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
 	child *v1.DatabaseBackup,
-) (hold, error) {
-	if child.Status.BucketLocation != backup.Status.BucketLocation {
-		r.fail(backup, fmt.Sprintf(
-			"the DatabaseBackup %s wrote the dump to %s, but the backup was pinned to %s, so a Zeebe "+
-				"backup taken now would land in a different bucket",
-			child.Name, child.Status.BucketLocation, backup.Status.BucketLocation,
-		))
-
-		return settle, nil
+) (string, *conditions.PreCheckFailure, error) {
+	if child.Status.Phase == v1.DatabaseBackupCompleted &&
+		(child.Status.Database == nil || child.Status.BucketLocation == "") {
+		return fmt.Sprintf(
+			"the DatabaseBackup %s completed and does not record its database and its bucket location, "+
+				"so the backup cannot pair its dump with a Zeebe backup",
+			child.Name,
+		), nil, nil
+	}
+	if location := child.Status.BucketLocation; location != "" && location != backup.Status.BucketLocation {
+		return fmt.Sprintf(
+			"the DatabaseBackup %s writes the dump to %s, and the backup pinned %s. A Zeebe backup "+
+				"taken now would land in another bucket",
+			child.Name, location, backup.Status.BucketLocation,
+		), nil, nil
+	}
+	db := child.Status.Database
+	if db == nil {
+		return "", nil, nil
 	}
 
 	cluster, failure, err := r.runningCluster(ctx, backup)
 	if errors.Is(err, errClusterReplaced) {
-		r.fail(backup, err.Error())
-
-		return settle, nil
+		return err.Error(), nil, nil
 	}
-	if err != nil {
-		return settle, err
-	}
-	if failure != nil {
-		return r.holdRunning(backup, failure)
+	if err != nil || failure != nil {
+		return "", failure, err
 	}
 	running, failure, err := r.zeebeDatabase(ctx, cluster)
-	if err != nil {
-		return settle, err
+	if err != nil || failure != nil {
+		return "", failure, err
 	}
-	if failure != nil {
-		return r.holdRunning(backup, failure)
-	}
-
-	var dumped string
-	if db := child.Status.Database; db != nil {
-		dumped = camundacluster.RDBMSURL(db.Host, db.Port, db.Name)
-	}
-	if dumped != running {
-		r.fail(backup, fmt.Sprintf(
-			"the DatabaseBackup %s dumped %q, but Zeebe of CamundaCluster %s/%s runs %s, so the dump "+
+	if dumped := camundacluster.RDBMSURL(db.Host, db.Port, db.Name); dumped != running {
+		return fmt.Sprintf(
+			"the DatabaseBackup %s dumps %q, and Zeebe of CamundaCluster %s/%s runs %s. The dump "+
 				"and a Zeebe backup would not be one restore point",
 			child.Name, dumped, cluster.Namespace, cluster.Name, running,
-		))
-
-		return settle, nil
+		), nil, nil
 	}
 
-	r.recovered(backup)
-	backup.Status.ObjectKey = child.Status.ObjectKey
-	backup.Status.Step = v1.StepZeebeBackup
-	conditions.Stage(backup, progressing(backup, "the dump uploaded; the Zeebe backup starts"))
+	return "", nil, nil
+}
 
-	return shortly, nil
+// endChild deletes the DatabaseBackup, then fails the backup with message.
+// A child left behind would read the database after the backup ended. When
+// the delete fails, the backup stays where it is and tries again.
+func (r *LogicalBackupRDBMSReconciler) endChild(
+	ctx context.Context,
+	backup *v1.LogicalBackupRDBMS,
+	child *v1.DatabaseBackup,
+	message string,
+) (hold, error) {
+	if err := ownedchild.DeleteExact(ctx, r.Client, child); err != nil {
+		return settle, err
+	}
+	r.fail(backup, message)
+
+	return settle, nil
 }
 
 // holdRunning stages a mid-run failure and decides its fate. Within the
@@ -406,9 +426,7 @@ func (r *LogicalBackupRDBMSReconciler) holdRunning(
 	failure *conditions.PreCheckFailure,
 ) (hold, error) {
 	if r.pastGrace(backup) {
-		r.fail(backup, fmt.Sprintf(
-			"a dependency stopped resolving and did not recover: %s", failure.Message,
-		))
+		r.fail(backup, graceMessage(failure))
 
 		return settle, nil
 	}
@@ -416,6 +434,12 @@ func (r *LogicalBackupRDBMSReconciler) holdRunning(
 	conditions.Stage(backup, conditions.Failed(backup, failure))
 
 	return hold{after: r.opts.RetryInterval}, nil
+}
+
+// graceMessage is the failure message of a backup whose grace ended on
+// failure.
+func graceMessage(failure *conditions.PreCheckFailure) string {
+	return "a dependency stopped resolving and did not recover: " + failure.Message
 }
 
 // pastGrace starts the mid-run failure clock of backup when it does not run

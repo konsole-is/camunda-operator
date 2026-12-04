@@ -226,7 +226,7 @@ func TestKeysThatTheUserDocsSelectOnAreStable(t *testing.T) {
 	assert.Equal(t, "camunda.io/management-cluster-namespace", ManagementClusterNamespaceKey)
 	assert.Equal(t, "camunda.io/cluster-namespace", ClusterNamespaceKey)
 	assert.Equal(t, "camunda.io/storage-claim", StorageClaimKey)
-	assert.Equal(t, "camunda.io/writer-uid", WriterUIDKey)
+	assert.Equal(t, "camunda.io/writer-uid", StorageHolderUIDKey)
 	assert.Equal(t, "camunda.io/backup-schedule", BackupScheduleKey)
 	assert.Equal(t, "camunda.io/logical-restore-elasticsearch", LogicalRestoreElasticsearchKey)
 	assert.Equal(t, "camunda.io/logical-restore-rdbms", LogicalRestoreRDBMSKey)

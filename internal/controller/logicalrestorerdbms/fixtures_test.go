@@ -540,7 +540,7 @@ func deleteAtSpecEnd(lrr *v1.LogicalRestoreRDBMS) {
 			ctx,
 			&coordinationv1.Lease{},
 			client.InNamespace(claimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 	})
 }
@@ -941,7 +941,7 @@ func writersNaming(restore *v1.LogicalRestoreRDBMS) []string {
 
 	var writers []string
 	for i := range leases.Items {
-		writer := leases.Items[i].Annotations[storagewriter.WriterAnnotation]
+		writer := leases.Items[i].Annotations[storagewriter.HolderAnnotation]
 		if writer == "LogicalRestoreRDBMS "+restore.Namespace+"/"+restore.Name {
 			writers = append(writers, writer)
 		}
@@ -1102,7 +1102,8 @@ func setChildStatus(lrr *v1.LogicalRestoreRDBMS, mutate func(*v1.DatabaseRestore
 }
 
 // completeChild reports the DatabaseRestore of lrr Completed on the database
-// and the bucket of the world.
+// and the bucket of the world, with the dump that its backupRef names, as its
+// controller records them.
 func completeChild(w *world, lrr *v1.LogicalRestoreRDBMS) {
 	GinkgoHelper()
 	completeChildAs(w, lrr, func(*v1.DatabaseRestoreStatus) {})
@@ -1112,8 +1113,16 @@ func completeChild(w *world, lrr *v1.LogicalRestoreRDBMS) {
 func completeChildAs(w *world, lrr *v1.LogicalRestoreRDBMS, mutate func(*v1.DatabaseRestoreStatus)) {
 	GinkgoHelper()
 	setChildStatus(lrr, func(child *v1.DatabaseRestore) {
+		var dump v1.DatabaseBackup
+		Expect(k8sClient.Get(
+			ctx, types.NamespacedName{
+				Namespace: child.Namespace, Name: child.Spec.Source.BackupRef.Name,
+			}, &dump,
+		)).To(Succeed())
 		now := metav1.Now()
 		child.Status.Phase = v1.DatabaseRestoreCompleted
+		child.Status.BackupUID = dump.UID
+		child.Status.ObjectKey = dump.Status.ObjectKey
 		child.Status.BucketRef = w.bucket.Name
 		child.Status.BucketLocation = w.bucket.Location()
 		child.Status.Database = w.recordedDatabase()
@@ -1150,7 +1159,7 @@ func ageWriterLeases(uid types.UID) {
 			ctx,
 			&leases,
 			client.InNamespace(claimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 		g.Expect(leases.Items).NotTo(BeEmpty())
 		for i := range leases.Items {

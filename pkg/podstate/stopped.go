@@ -41,7 +41,7 @@ func Stopped(
 		return false, fmt.Errorf("listing the Jobs in %s: %w", namespace, err)
 	}
 	for i := range jobs.Items {
-		if !finished(&jobs.Items[i]) {
+		if !JobFinished(&jobs.Items[i]) {
 			return false, nil
 		}
 	}
@@ -59,8 +59,8 @@ func Stopped(
 	return true, nil
 }
 
-// finished reports whether job reached its Complete or Failed condition.
-func finished(job *batchv1.Job) bool {
+// JobFinished reports whether job reached its Complete or Failed condition.
+func JobFinished(job *batchv1.Job) bool {
 	for _, condition := range job.Status.Conditions {
 		done := condition.Type == batchv1.JobComplete || condition.Type == batchv1.JobFailed
 		if done && condition.Status == corev1.ConditionTrue {

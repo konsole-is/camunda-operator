@@ -28,7 +28,9 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
@@ -300,6 +302,29 @@ var _ = Describe("DatabaseBackup deletion", func() {
 		}, timeout, interval).Should(ContainElement("ArtifactCleanupFailed"))
 	})
 
+	// The owner can outlive the backup, so the key stays readable there.
+	It("records the key that stays on the controller owner too", func() {
+		w := createWorld()
+		owner := &v1.LogicalBackupRDBMS{
+			ObjectMeta: metav1.ObjectMeta{Name: "owner-" + utilrand.String(6), Namespace: w.namespace},
+			Spec:       v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: "my-cluster"}},
+		}
+		Expect(k8sClient.Create(ctx, owner)).To(Succeed())
+		backup := completeBackup(createBackup(w, func(b *v1.DatabaseBackup) {
+			Expect(controllerutil.SetControllerReference(owner, b, k8sClient.Scheme())).To(Succeed())
+		}))
+		Expect(k8sClient.Delete(ctx, w.bucket)).To(Succeed())
+
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+
+		expectGone(backup)
+		Eventually(func() []string {
+			return eventNotes(w.namespace, owner.Name)
+		}, timeout, interval).Should(ContainElement(SatisfyAll(
+			ContainSubstring(backup.Status.ObjectKey), ContainSubstring("DatabaseBackup "+backup.Name),
+		)))
+	})
+
 	It("leaves the object when the contract points at another location", func() {
 		w := createWorld()
 		backup := completeBackup(createBackup(w))
@@ -370,8 +395,8 @@ var _ = Describe("DatabaseBackup deletion", func() {
 
 		var leases coordinationv1.LeaseList
 		Expect(k8sClient.List(ctx, &leases, client.InNamespace(claimNamespace), client.MatchingLabels{
-			labels.WriterUIDKey: string(backup.UID),
-			labels.ComponentKey: storagewriter.Component,
+			labels.StorageHolderUIDKey: string(backup.UID),
+			labels.ComponentKey:        storagewriter.Component,
 		})).To(Succeed())
 		Expect(leases.Items).To(BeEmpty())
 	})

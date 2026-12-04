@@ -839,6 +839,46 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	// The comparison of the dump needs the cluster. A failed child does not
+	// wait for it.
+	It("fails at once with the failure message of a failed child that recorded its database, "+
+		"also when the cluster is gone", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+		Expect(k8sClient.Delete(ctx, w.cluster)).To(Succeed())
+
+		setChildStatus(backup, func(child *v1.DatabaseBackup) {
+			child.Status.Phase = v1.DatabaseBackupFailed
+			child.Status.FailureMessage = "the dump Job failed: BackoffLimitExceeded"
+			child.Status.Database = &v1.RecordedDatabase{
+				Server: w.server.Name, Host: worldHost, Port: worldPort, Name: worldDatabase, ServerVersion: "17",
+			}
+		})
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(Equal(
+				"the DatabaseBackup " + backup.Name + " failed: the dump Job failed: BackoffLimitExceeded",
+			))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("fails and deletes a completed child that does not record its database", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		completeChildAs(backup, w, func(status *v1.DatabaseBackupStatus) { status.Database = nil })
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("does not record its database"))
+		}, timeout, interval).Should(Succeed())
+		Expect(backup.Status.ZeebeBackupID).To(BeNil(), "no Zeebe backup is requested")
+		expectGone(&v1.DatabaseBackup{ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace}})
+	})
+
 	It("creates a DatabaseBackup with its own name, a controller owner reference, the owner and cluster labels, "+
 		"and no schedule label", func() {
 		w := createWorld()
@@ -912,13 +952,16 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("mirrors a waiting reason with the name of the child, then fails after the grace and deletes a child "+
-		"without a Job", func() {
+	// A waiting child that already created its Job can still start a dump
+	// that nothing pairs with a Zeebe backup.
+	It("mirrors a waiting reason with the name of the child, then fails after the grace and deletes the child, "+
+		"also one with a Job", func() {
 		w := createWorld()
 		backup := createBackup(w)
 		childOf(backup)
 
 		stageChild(backup, v1.DatabaseBackupPending, v1.ReasonMissingSecret, "no backup user")
+		setChildStatus(backup, func(child *v1.DatabaseBackup) { child.Status.JobName = backup.Name + "-dump" })
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupRunning))
@@ -1017,6 +1060,31 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring(worldRDBMSURL))
 		}, timeout, interval).Should(Succeed())
 		Expect(backup.Status.ZeebeBackupID).To(BeNil(), "no Zeebe backup is requested")
+		expectGone(&v1.DatabaseBackup{ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace}})
+	})
+
+	// The child records the database when it starts, so the backup ends a
+	// dump of the wrong database before it completes.
+	It("fails and deletes a running child that dumps another database than Zeebe runs", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		setChildStatus(backup, func(child *v1.DatabaseBackup) {
+			child.Status.Phase = v1.DatabaseBackupRunning
+			child.Status.Database = &v1.RecordedDatabase{
+				Server: w.server.Name, Host: worldHost, Port: worldPort, Name: "camunda-next", ServerVersion: "17",
+			}
+		})
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("camunda-next"))
+			g.Expect(backup.Status.FailureMessage).NotTo(
+				ContainSubstring("did not recover"), "the failure comes at once, not after the grace",
+			)
+		}, timeout, interval).Should(Succeed())
+		expectGone(&v1.DatabaseBackup{ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace}})
 	})
 
 	It("fails before the Zeebe request when the child wrote to another bucket location", func() {
@@ -1244,6 +1312,10 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(readyCondition(backup).Message).To(Equal(
+				"the DatabaseBackup " + backup.Name + " failed: the dump Job failed: DeadlineExceeded. " +
+					"The backup keeps the cluster until DatabaseBackup " + backup.Name + " has stopped",
+			))
 		}, timeout, interval).Should(Succeed())
 
 		By("holding a second backup while the Job runs")
@@ -1265,6 +1337,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 		Expect(backup.Annotations).NotTo(HaveKey(clusterclaim.KeepClaimAnnotation))
+		Expect(readyCondition(backup).Message).NotTo(ContainSubstring("keeps the cluster"))
 	})
 
 	// The claim on a cluster is a Lease. A foreign holder blocks. A foreign

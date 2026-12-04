@@ -23,15 +23,14 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 )
 
@@ -99,12 +98,12 @@ func (r *Reconciler) admit(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
-	foreign, err := r.foreignChild(ctx, lrr)
+	child, controlled, err := ownedchild.Read[v1.DatabaseRestore](ctx, r.APIReader, lrr)
 	if err != nil {
 		return restore.Outcome{}, err
 	}
-	if foreign != nil {
-		r.failForeign(lrr, foreign)
+	if child != nil && !controlled {
+		r.failForeign(lrr, child)
 
 		return restore.Outcome{}, nil
 	}
@@ -239,23 +238,6 @@ func (r *Reconciler) admit(
 	r.start(lrr, cluster, source)
 
 	return restore.Outcome{Wait: restore.Shortly}, nil
-}
-
-// foreignChild reads the DatabaseRestore of the name of lrr from the live API
-// and returns it when lrr does not control it, or nil.
-func (r *Reconciler) foreignChild(ctx context.Context, lrr *v1.LogicalRestoreRDBMS) (*v1.DatabaseRestore, error) {
-	var child v1.DatabaseRestore
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
-	switch {
-	case apierrors.IsNotFound(err):
-		return nil, nil
-	case err != nil:
-		return nil, fmt.Errorf("reading the DatabaseRestore: %w", err)
-	case metav1.IsControlledBy(&child, lrr):
-		return nil, nil
-	}
-
-	return &child, nil
 }
 
 // start moves the restore into the validation phase. The caller pins what it

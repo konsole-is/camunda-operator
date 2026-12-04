@@ -35,6 +35,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/logicalrestorerdbms"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
@@ -48,19 +49,23 @@ func (r *Reconciler) restoreDatabase(
 	ctx context.Context,
 	lrr *v1.LogicalRestoreRDBMS,
 ) (restore.Outcome, error) {
-	var child v1.DatabaseRestore
-	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(lrr), &child)
-	found := err == nil
-	if err != nil && !apierrors.IsNotFound(err) {
-		return restore.Outcome{}, fmt.Errorf("reading the DatabaseRestore: %w", err)
+	child, controlled, err := ownedchild.Read[v1.DatabaseRestore](ctx, r.APIReader, lrr)
+	if err != nil {
+		return restore.Outcome{}, err
 	}
-	if found && !metav1.IsControlledBy(&child, lrr) {
-		r.failForeign(lrr, &child)
+	if child != nil && !controlled {
+		r.failForeign(lrr, child)
+
+		return restore.Outcome{}, nil
+	}
+	// A failed child ends the restore, whatever the target looks like now.
+	if child != nil && child.Status.Phase == v1.DatabaseRestoreFailed {
+		r.childFailed(lrr, child)
 
 		return restore.Outcome{}, nil
 	}
 	var own types.UID
-	if found {
+	if child != nil {
 		own = child.UID
 	}
 
@@ -78,8 +83,8 @@ func (r *Reconciler) restoreDatabase(
 	}
 
 	switch {
-	case found:
-		return r.adopt(ctx, lrr, resolved, &child)
+	case child != nil:
+		return r.adopt(ctx, lrr, resolved, child)
 	case lrr.Status.DatabaseRestore != "":
 		// The recorded child is gone before it reported, so someone deleted
 		// it. The database can hold a part of the dump.
@@ -211,12 +216,20 @@ func (r *Reconciler) adopt(
 	return r.trackChild(ctx, lrr, resolved, child)
 }
 
+// childFailed fails the restore with the failure message of its
+// DatabaseRestore.
+func (r *Reconciler) childFailed(lrr *v1.LogicalRestoreRDBMS, child *v1.DatabaseRestore) {
+	r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
+		"the DatabaseRestore %s failed: %s", child.Name, child.Status.FailureMessage,
+	))
+}
+
 // failForeign fails the restore on a DatabaseRestore of its name that it does
 // not control, and leaves that DatabaseRestore alone.
 func (r *Reconciler) failForeign(lrr *v1.LogicalRestoreRDBMS, child *v1.DatabaseRestore) {
 	r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-		"DatabaseRestore %s/%s exists, and this restore does not control it. This restore cannot "+
-			"track it and will not create a second DatabaseRestore under the same name",
+		"DatabaseRestore %s/%s exists, and this restore does not control it. This restore does not "+
+			"track it and does not create a second DatabaseRestore of the same name",
 		child.Namespace, child.Name,
 	))
 }
@@ -232,23 +245,22 @@ func (r *Reconciler) trackChild(
 	resolved *resolution,
 	child *v1.DatabaseRestore,
 ) (restore.Outcome, error) {
+	if child.Status.Phase == v1.DatabaseRestoreFailed {
+		r.childFailed(lrr, child)
+
+		return restore.Outcome{}, nil
+	}
+
 	if moved := movedChild(lrr, resolved.backup, child); moved != "" {
 		return r.endChild(ctx, lrr, child, moved)
 	}
 
-	switch child.Status.Phase {
-	case v1.DatabaseRestoreCompleted:
+	if child.Status.Phase == v1.DatabaseRestoreCompleted {
 		restore.Recovered(&lrr.Status.RestoreProgress)
 		lrr.Status.Phase = v1.LogicalRestoreRestoringPrimaryStorage
 		r.progressing(lrr, "the logical database is restored. The broker volumes come next")
 
 		return restore.Outcome{Wait: restore.Shortly}, nil
-	case v1.DatabaseRestoreFailed:
-		r.fail(lrr, v1.ReasonFailed, fmt.Sprintf(
-			"the DatabaseRestore %s failed: %s", child.Name, child.Status.FailureMessage,
-		))
-
-		return restore.Outcome{}, nil
 	}
 
 	failure := &conditions.PreCheckFailure{
@@ -285,8 +297,18 @@ func (r *Reconciler) trackChild(
 // movedChild returns why the DatabaseRestore of lrr does not restore what lrr
 // holds, or "": it writes another database than status.backend, or it reads
 // another dump, or the dump from another bucket location, than the backup
-// recorded.
+// recorded. Each fact counts once the child records it, and a completed child
+// that did not record all of them does not prove what it restored.
 func movedChild(lrr *v1.LogicalRestoreRDBMS, source *backup, child *v1.DatabaseRestore) string {
+	status := child.Status
+	if status.Phase == v1.DatabaseRestoreCompleted &&
+		(status.Database == nil || status.BackupUID == "" || status.ObjectKey == "" || status.BucketLocation == "") {
+		return fmt.Sprintf(
+			"the DatabaseRestore %s completed and does not record its database, its dump, and its bucket "+
+				"location, so the restore cannot tell what it restored",
+			child.Name,
+		)
+	}
 	if db := child.Status.Database; db != nil {
 		if key := clusterstorage.DatabaseClaimKey(
 			child.Namespace,
@@ -331,7 +353,7 @@ func (r *Reconciler) endChild(
 	child *v1.DatabaseRestore,
 	message string,
 ) (restore.Outcome, error) {
-	if err := r.deleteExact(ctx, child); err != nil {
+	if err := ownedchild.DeleteExact(ctx, r.Client, child); err != nil {
 		return restore.Outcome{}, err
 	}
 	r.fail(lrr, v1.ReasonFailed, message)
