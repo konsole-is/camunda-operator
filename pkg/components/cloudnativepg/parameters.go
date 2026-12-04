@@ -52,7 +52,7 @@ func RefusedParameters(err error) map[string]string {
 		if refused == nil {
 			refused = map[string]string{}
 		}
-		refused[name] = "CloudNativePG refused it: " + cause.Message
+		refused[name] = "CloudNativePG refused it: " + clip(cause.Message, maxShownCause)
 	}
 
 	return refused
@@ -89,15 +89,16 @@ func (r *Resolved) RefuseParameters(refused map[string]string) {
 }
 
 // HoldRejectedParameters keeps each parameter of rejected off Parameters while
-// its resolved value is still the value that PostgreSQL did not apply, and
-// records its cause in NotAppliedParameters. It returns the records that still
-// hold. A record whose parameter has another value now, or none, is dropped,
-// so the next value reaches the cluster.
+// its resolved value and the PostgreSQL major are still the ones that
+// PostgreSQL did not apply, and records its cause in NotAppliedParameters. It
+// returns the records that still hold. A record whose parameter has another
+// value now, or none, or another major, is dropped, so the parameter reaches
+// the cluster again.
 func (r *Resolved) HoldRejectedParameters(rejected map[string]RejectedParameter) map[string]RejectedParameter {
 	var held map[string]RejectedParameter
 	for name, record := range rejected {
 		value, ok := r.Parameters[name]
-		if !ok || value != record.Value {
+		if !ok || value != record.Value || record.Major != r.Version {
 			continue
 		}
 
@@ -114,15 +115,16 @@ func (r *Resolved) HoldRejectedParameters(rejected map[string]RejectedParameter)
 }
 
 // RejectParameters records each parameter of found, with its value in
-// Parameters and the cause that found gives, in rejected and in
-// NotAppliedParameters, and returns rejected. The cluster still carries these
-// parameters, and HoldRejectedParameters takes them off on the next pass.
+// Parameters, the PostgreSQL major, and the cause that found gives, in
+// rejected and in NotAppliedParameters, and returns rejected. The cluster
+// still carries these parameters, and HoldRejectedParameters takes them off on
+// the next pass.
 func (r *Resolved) RejectParameters(
 	rejected map[string]RejectedParameter,
 	found map[string]string,
 ) map[string]RejectedParameter {
 	for name, cause := range found {
-		record := RejectedParameter{Value: r.Parameters[name], Cause: cause}
+		record := RejectedParameter{Value: r.Parameters[name], Major: r.Version, Cause: cause}
 		if rejected == nil {
 			rejected = map[string]RejectedParameter{}
 		}
@@ -138,16 +140,18 @@ func (r *Resolved) RejectParameters(
 
 // rejectedCause returns the cause of a record for ParametersReady.
 func rejectedCause(record RejectedParameter) string {
-	return fmt.Sprintf("value %q: %s", record.Value, record.Cause)
+	return fmt.Sprintf("value %q: %s", clip(record.Value, maxShownValue), record.Cause)
 }
 
 // ParametersCondition returns the ParametersReady condition of values: the
 // parameters that the server refused, and the ones whose value PostgreSQL did
-// not apply. unchecked is why the server could not ask PostgreSQL, and it is
-// empty when it did, or when there was nothing to ask. A refusal wins the
-// reason, then a value that PostgreSQL did not apply, then an unchecked look.
-// The caller sets the observed generation.
-func ParametersCondition(values Resolved, unchecked string) metav1.Condition {
+// not apply. fileErrors are the errors of the configuration files of
+// PostgreSQL that name no parameter. unchecked is why the server could not ask
+// PostgreSQL, and it is empty when it did, or when there was nothing to ask. A
+// refusal wins the reason, then what PostgreSQL did not apply, then an
+// unchecked look. The message can be long: the caller bounds it and sets the
+// observed generation.
+func ParametersCondition(values Resolved, fileErrors []string, unchecked string) metav1.Condition {
 	var parts []string
 	if len(values.RefusedParameters) > 0 {
 		parts = append(parts, "The server does not give these parameters to PostgreSQL: "+
@@ -155,7 +159,16 @@ func ParametersCondition(values Resolved, unchecked string) metav1.Condition {
 	}
 	if len(values.NotAppliedParameters) > 0 {
 		parts = append(parts, "PostgreSQL did not apply these values, and the server runs without these "+
-			"parameters until their values change: "+causes(values.NotAppliedParameters)+".")
+			"parameters until the value or the PostgreSQL major version changes: "+
+			causes(values.NotAppliedParameters)+".")
+	}
+	if len(fileErrors) > 0 {
+		shown := make([]string, 0, len(fileErrors))
+		for _, e := range fileErrors {
+			shown = append(shown, clip(e, maxShownValue))
+		}
+		parts = append(parts, "PostgreSQL applies nothing of a configuration file with an error: "+
+			strings.Join(shown, ", ")+".")
 	}
 
 	condition := metav1.Condition{
@@ -166,7 +179,7 @@ func ParametersCondition(values Resolved, unchecked string) metav1.Condition {
 	switch {
 	case len(values.RefusedParameters) > 0:
 		condition.Reason = v1.ReasonParameterRefused
-	case len(values.NotAppliedParameters) > 0:
+	case len(values.NotAppliedParameters) > 0 || len(fileErrors) > 0:
 		condition.Reason = v1.ReasonParameterNotApplied
 	case unchecked != "":
 		condition.Status = metav1.ConditionUnknown
@@ -193,12 +206,45 @@ func ParametersNotCheckedCondition() metav1.Condition {
 	}
 }
 
-// causes returns each name of byName with its cause, sorted by name.
+// causes returns each name of byName with its cause, sorted by name, each
+// clipped to a length that a condition message can carry.
 func causes(byName map[string]string) string {
 	parts := make([]string, 0, len(byName))
 	for _, name := range slices.Sorted(maps.Keys(byName)) {
-		parts = append(parts, name+": "+byName[name])
+		parts = append(parts, clip(name, maxShownName)+": "+clip(byName[name], maxShownCause))
 	}
 
 	return strings.Join(parts, ", ")
+}
+
+// The most characters of a name, a value, and a cause that a message shows. A
+// map key has no length limit, and a condition message has one.
+const (
+	maxShownName  = 64
+	maxShownValue = 64
+	maxShownCause = 256
+)
+
+// clip returns s, or its first n characters and "..." when it is longer.
+func clip(s string, n int) string {
+	runes := []rune(s)
+	if len(runes) <= n {
+		return s
+	}
+
+	return string(runes[:n]) + "..."
+}
+
+// RewrittenParameter reports whether CloudNativePG writes a value of its own
+// for the parameter name into the configuration file of PostgreSQL, merged
+// with the value of the server, when the cluster uses the matching feature.
+// The file then does not hold the value of the server.
+func RewrittenParameter(name string) bool {
+	switch name {
+	case "extension_control_path", "dynamic_library_path", "temp_tablespaces",
+		"synchronized_standby_slots", "pg_failover_slots.standby_slot_names":
+		return true
+	}
+
+	return false
 }

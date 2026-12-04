@@ -22,8 +22,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 )
 
 // CloudNativePG writes the parameters of a cluster into the configuration
@@ -44,19 +42,20 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 	names := []string{"work_mem", "maintenance_work_mem", "max_connections", "statement_timeout"}
 
 	t.Run("names a value that PostgreSQL did not apply", func(t *testing.T) {
-		var rejected map[string]components.RejectedParameter
+		var rejected RejectedSettings
 		require.Eventually(
 			t, func() bool {
 				var err error
 				rejected, err = settings.Rejected(ctx, conn, names)
 
-				return err == nil && len(rejected) > 0
+				return err == nil && len(rejected.Parameters) > 0
 			}, 30*time.Second, 200*time.Millisecond,
 		)
 
-		require.Contains(t, rejected, "work_mem")
-		assert.Equal(t, "lots", rejected["work_mem"].Value, "the value is the one in the file")
-		assert.NotEmpty(t, rejected["work_mem"].Cause)
+		require.Contains(t, rejected.Parameters, "work_mem")
+		assert.Equal(t, "lots", rejected.Parameters["work_mem"].Value, "the value is the one in the file")
+		assert.NotEmpty(t, rejected.Parameters["work_mem"].Cause)
+		assert.Empty(t, rejected.FileErrors)
 	})
 
 	t.Run("leaves out a value that waits for a restart, and a value that applied", func(t *testing.T) {
@@ -71,9 +70,11 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 		rejected, err := settings.Rejected(ctx, conn, names)
 
 		require.NoError(t, err)
-		assert.NotContains(t, rejected, "max_connections")
-		assert.NotContains(t, rejected, "maintenance_work_mem")
-		assert.NotContains(t, rejected, "statement_timeout", "a name that the files do not set is not rejected")
+		assert.NotContains(t, rejected.Parameters, "max_connections")
+		assert.NotContains(t, rejected.Parameters, "maintenance_work_mem")
+		assert.NotContains(
+			t, rejected.Parameters, "statement_timeout", "a name that the files do not set is not rejected",
+		)
 	})
 
 	t.Run("credentials that the server rejects are an error", func(t *testing.T) {
@@ -83,5 +84,30 @@ func TestPrimarySettingsAgainstPostgres(t *testing.T) {
 		_, err := settings.Rejected(ctx, wrong, names)
 
 		assert.Error(t, err)
+	})
+
+	// CloudNativePG 1.29.0 writes a value with a backslash as E'...', which
+	// the lexer of the configuration file cannot read. The row of that line
+	// names no parameter, and PostgreSQL applies nothing of the file.
+	t.Run("reports a line that names no parameter", func(t *testing.T) {
+		inContainer(
+			t, container, "sh", "-c", `printf "%s\n" "work_mem =  E'1\\\\MB'" >> "$PGDATA/postgresql.conf"`,
+		)
+		inContainer(
+			t, container, "gosu", "postgres", "psql", "-h", "/var/run/postgresql", "-c", "SELECT pg_reload_conf()",
+		)
+
+		var rejected RejectedSettings
+		require.Eventually(
+			t, func() bool {
+				var err error
+				rejected, err = settings.Rejected(ctx, conn, names)
+
+				return err == nil && len(rejected.FileErrors) > 0
+			}, 30*time.Second, 200*time.Millisecond,
+		)
+
+		assert.Contains(t, rejected.FileErrors[0], "postgresql.conf line")
+		assert.Contains(t, rejected.FileErrors[0], "syntax error")
 	})
 }

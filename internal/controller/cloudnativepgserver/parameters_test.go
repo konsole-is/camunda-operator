@@ -172,7 +172,9 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 		By("taking the value off the cluster, so the next start of PostgreSQL does not fail on it")
 		expectClusterParameters(server, map[string]string{"max_connections": "300"})
 		Expect(providerState(reconciledServer(server)).RejectedParameters).To(Equal(
-			map[string]components.RejectedParameter{"work_mem": {Value: "lots", Cause: "setting could not be applied"}},
+			map[string]components.RejectedParameter{
+				"work_mem": {Value: "lots", Major: "17", Cause: "setting could not be applied"},
+			},
 		))
 
 		By("giving PostgreSQL the next value of the parameter")

@@ -57,6 +57,9 @@ type ProviderStatus struct {
 type RejectedParameter struct {
 	// Value is the value that PostgreSQL did not apply.
 	Value string `json:"value"`
+	// Major is the PostgreSQL major version that did not apply it. Another
+	// major can take the same value.
+	Major string `json:"major,omitempty"`
 	// Cause is what PostgreSQL reported, for ParametersReady.
 	Cause string `json:"cause"`
 }

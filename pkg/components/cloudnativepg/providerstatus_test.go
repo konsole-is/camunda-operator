@@ -70,7 +70,7 @@ func fullProviderStatus() ProviderStatus {
 			ClosedSegment: "000000010000000000000003",
 		},
 		RejectedParameters: map[string]RejectedParameter{
-			"work_mem": {Value: "lots", Cause: "setting could not be applied"},
+			"work_mem": {Value: "lots", Major: "17", Cause: "setting could not be applied"},
 		},
 	}
 }
@@ -95,7 +95,7 @@ func TestProviderStatusRoundTrips(t *testing.T) {
 		mapKeys(keys),
 	)
 	assert.ElementsMatch(
-		t, []string{"value", "cause"},
+		t, []string{"value", "major", "cause"},
 		mapKeys(keys["rejectedParameters"].(map[string]any)["work_mem"].(map[string]any)),
 	)
 	assert.ElementsMatch(

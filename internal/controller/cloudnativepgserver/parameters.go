@@ -32,40 +32,53 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/pgbootstrap"
 )
 
 // PostgresSettings reads what PostgreSQL made of the parameters in its
 // configuration files.
 type PostgresSettings interface {
-	// Rejected returns each parameter of names whose value in the
-	// configuration files PostgreSQL did not apply, with that value and the
-	// cause. It leaves out a parameter whose new value waits for a restart.
-	// The server must be reachable as a superuser.
-	Rejected(
-		ctx context.Context,
-		conn pgbootstrap.Connection,
-		names []string,
-	) (map[string]components.RejectedParameter, error)
+	// Rejected returns what PostgreSQL did not apply of its configuration
+	// files for the parameters of names. It leaves out a parameter whose new
+	// value waits for a restart. The server must be reachable as a superuser.
+	Rejected(ctx context.Context, conn pgbootstrap.Connection, names []string) (RejectedSettings, error)
 }
 
-// parametersStage tracks whether one reconcile staged ParametersReady and
+// RejectedSettings is what PostgreSQL did not apply of its configuration
+// files.
+type RejectedSettings struct {
+	// Parameters holds each parameter whose value PostgreSQL did not apply,
+	// with the value in the file and the cause.
+	Parameters map[string]components.RejectedParameter
+	// FileErrors are the errors of lines that name no parameter, each with its
+	// file and line. PostgreSQL applies nothing of a file with such a line.
+	FileErrors []string
+}
+
+// parametersStage tracks what one reconcile staged of ParametersReady and
 // status.parameters, so that every exit of the reconcile stages a true value.
 type parametersStage struct {
-	staged bool
+	// settled are the resolved values once settleParameters ran, and nil
+	// before.
+	settled *components.Resolved
+	staged  bool
 }
 
 // settleParameters takes off the resolved values each parameter that the
 // cluster must not carry: a value that PostgreSQL did not apply before and
 // that the server still asks for, and a parameter that CloudNativePG refuses.
-// It keeps the records of the provider state that still hold.
+// It keeps the records of the provider state that still hold, and gives stage
+// the values, so that an exit before the check still reports what is known.
 func (r *Reconciler) settleParameters(
 	ctx context.Context,
 	server *components.Server,
 	resolved *resolvedSpec,
+	stage *parametersStage,
 ) {
 	server.RejectedParameters = resolved.values.HoldRejectedParameters(server.RejectedParameters)
 	r.refuseProviderParameters(ctx, server, resolved)
+	stage.settled = &resolved.values
 }
 
 // refuseProviderParameters takes the parameters that CloudNativePG refuses
@@ -123,27 +136,26 @@ func clusterFieldManager(server *components.Server) string {
 	return server.GetKind() + "/" + components.ClusterComponentName + "/" + string(server.UID)
 }
 
-// rejectedParameters returns each parameter of the cluster whose value
-// PostgreSQL did not apply, with that value, and why it could not look. The
-// reason is empty when it looked, and when the cluster carries no parameter.
-// It looks once, on the primary instance, only while the cluster that the
-// server holds is up.
+// rejectedParameters returns what PostgreSQL did not apply of the parameters
+// of the cluster, and why it could not look. The reason is empty when it
+// looked, and when the cluster carries no parameter. It looks once, on the
+// primary instance, only while the cluster that the server holds is up.
 func (r *Reconciler) rejectedParameters(
 	ctx context.Context,
 	server *components.Server,
 	resolved resolvedSpec,
 	cluster *component.Component,
-) (map[string]components.RejectedParameter, string) {
+) (RejectedSettings, string) {
 	values := resolved.values
 	switch {
 	case len(values.Parameters) == 0:
-		return nil, ""
+		return RejectedSettings{}, ""
 	case values.Suspend:
-		return nil, "The instances are suspended, so the server cannot ask PostgreSQL about its parameters."
+		return RejectedSettings{}, "The instances are suspended, so the server cannot ask PostgreSQL about its parameters."
 	case resolved.clusterTaken != "":
-		return nil, "Another owner holds the cluster of the server. ClusterReady names it."
+		return RejectedSettings{}, "Another owner holds the cluster of the server. ClusterReady names it."
 	case cluster.GetCondition(server.DatabaseServer).Status != metav1.ConditionTrue:
-		return nil, "The server asks PostgreSQL about its parameters once ClusterReady is True."
+		return RejectedSettings{}, "The server asks PostgreSQL about its parameters once ClusterReady is True."
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, walTimeout)
@@ -151,12 +163,12 @@ func (r *Reconciler) rejectedParameters(
 
 	conn, err := r.primaryConnection(ctx, server)
 	if err != nil {
-		return nil, notAnswered(ctx, err)
+		return RejectedSettings{}, notAnswered(ctx, err)
 	}
 
 	rejected, err := r.settings().Rejected(ctx, conn, slices.Sorted(maps.Keys(values.Parameters)))
 	if err != nil {
-		return nil, notAnswered(ctx, err)
+		return RejectedSettings{}, notAnswered(ctx, err)
 	}
 
 	return rejected, ""
@@ -178,16 +190,18 @@ func notAnswered(ctx context.Context, err error) string {
 func (p *parametersStage) stage(
 	server *components.Server,
 	values components.Resolved,
-	found map[string]components.RejectedParameter,
+	found RejectedSettings,
 	unchecked string,
 ) bool {
 	p.staged = true
 
 	// A value in the files that is not the one the cluster carries now is
-	// from before this apply. The next look reads the new one.
+	// from before this apply, and the next look reads the new one. A name that
+	// CloudNativePG merges with a value of its own never holds the value of the
+	// server in the file.
 	current := map[string]string{}
-	for name, record := range found {
-		if values.Parameters[name] == record.Value {
+	for name, record := range found.Parameters {
+		if values.Parameters[name] == record.Value || components.RewrittenParameter(name) {
 			current[name] = record.Cause
 		}
 	}
@@ -196,22 +210,31 @@ func (p *parametersStage) stage(
 	changed := !maps.Equal(server.Status.Parameters, values.Parameters) || len(current) > 0
 	server.Status.Parameters = maps.Clone(values.Parameters)
 
-	condition := components.ParametersCondition(values, unchecked)
-	condition.ObservedGeneration = server.Generation
-	meta.SetStatusCondition(&server.Status.Conditions, condition)
+	setParametersReady(server, components.ParametersCondition(values, found.FileErrors, unchecked))
 
 	return changed
 }
 
-// finish stages ParametersReady as not checked when the reconcile stopped
-// before stage. status.parameters keeps what the last pass gave the provider,
-// because this pass applied nothing.
+// finish stages ParametersReady when the reconcile stopped before stage.
+// Once settleParameters ran, the refusals that it found still stand, and only
+// the look at PostgreSQL is missing. status.parameters keeps what the last
+// pass gave the provider, because this pass applied nothing.
 func (p *parametersStage) finish(server *components.Server) {
 	if p.staged {
 		return
 	}
 
 	condition := components.ParametersNotCheckedCondition()
+	if p.settled != nil {
+		condition = components.ParametersCondition(*p.settled, nil, condition.Message)
+	}
+	setParametersReady(server, condition)
+}
+
+// setParametersReady stages condition on server, with a message that the CRD
+// can store.
+func setParametersReady(server *components.Server, condition metav1.Condition) {
+	condition.Message = conditions.BoundMessage(condition.Message)
 	condition.ObservedGeneration = server.Generation
 	meta.SetStatusCondition(&server.Status.Conditions, condition)
 }
@@ -229,15 +252,16 @@ func (r *Reconciler) settings() PostgresSettings {
 type primarySettings struct{}
 
 // rejectedSettingsQuery reads the last entry of each named parameter in the
-// configuration files. PostgreSQL applies the last entry of a name.
-// pg_file_settings marks an entry that it did not apply with an error, also
-// when the new value of a parameter only waits for a restart, so
-// pending_restart tells the two apart.
+// configuration files, and a line with an error that names no parameter.
+// PostgreSQL applies the last entry of a name, and nothing of a file with a
+// line that it cannot read. pg_file_settings marks an entry that it did not
+// apply with an error, also when the new value of a parameter only waits for a
+// restart, so pending_restart tells the two apart.
 const rejectedSettingsQuery = `SELECT DISTINCT ON (f.name) f.name, f.setting, f.error,
-       COALESCE(s.pending_restart, false)
+       COALESCE(s.pending_restart, false), f.sourcefile, f.sourceline
   FROM pg_catalog.pg_file_settings f
   LEFT JOIN pg_catalog.pg_settings s ON s.name = f.name
- WHERE f.name = ANY($1)
+ WHERE f.name = ANY($1) OR (f.name IS NULL AND f.error IS NOT NULL)
  ORDER BY f.name, f.seqno DESC`
 
 // Rejected implements PostgresSettings.
@@ -245,41 +269,47 @@ func (primarySettings) Rejected(
 	ctx context.Context,
 	conn pgbootstrap.Connection,
 	names []string,
-) (map[string]components.RejectedParameter, error) {
+) (RejectedSettings, error) {
 	db, err := pgbootstrap.Open(ctx, conn, maintenanceDatabase)
 	if err != nil {
-		return nil, err
+		return RejectedSettings{}, err
 	}
 	defer func() { _ = db.Close(context.Background()) }()
 
 	rows, err := db.Query(ctx, rejectedSettingsQuery, names)
 	if err != nil {
-		return nil, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
+		return RejectedSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 	}
 	defer rows.Close()
 
-	var rejected map[string]components.RejectedParameter
+	var rejected RejectedSettings
 	for rows.Next() {
-		var name string
-		var setting, cause *string
+		var name, setting, cause, file *string
+		var line *int32
 		var pendingRestart bool
-		if err := rows.Scan(&name, &setting, &cause, &pendingRestart); err != nil {
-			return nil, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
+		if err := rows.Scan(&name, &setting, &cause, &pendingRestart, &file, &line); err != nil {
+			return RejectedSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 		}
-		if cause == nil || pendingRestart {
+		switch {
+		case cause == nil || pendingRestart:
+			continue
+		case name == nil:
+			rejected.FileErrors = append(rejected.FileErrors, fmt.Sprintf(
+				"%s line %d: %s", ptr.Deref(file, "a configuration file"), ptr.Deref(line, 0), *cause,
+			))
 			continue
 		}
-		if rejected == nil {
-			rejected = map[string]components.RejectedParameter{}
+		if rejected.Parameters == nil {
+			rejected.Parameters = map[string]components.RejectedParameter{}
 		}
-		rejected[name] = components.RejectedParameter{
+		rejected.Parameters[*name] = components.RejectedParameter{
 			Value: ptr.Deref(setting, ""),
 			Cause: *cause + ", and the log of the instance gives the cause",
 		}
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
+		return RejectedSettings{}, fmt.Errorf("reading the configuration files of %s: %w", conn.Host, err)
 	}
 
 	return rejected, nil

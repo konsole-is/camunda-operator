@@ -272,17 +272,17 @@ func (f *fakeSettings) Rejected(
 	_ context.Context,
 	conn pgbootstrap.Connection,
 	names []string,
-) (map[string]components.RejectedParameter, error) {
+) (RejectedSettings, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	namespace := hostNamespace(conn.Host)
 	f.asked[namespace]++
 
-	rejected := map[string]components.RejectedParameter{}
+	rejected := RejectedSettings{Parameters: map[string]components.RejectedParameter{}}
 	for _, name := range names {
 		if record, ok := f.rejected[namespace][name]; ok {
-			rejected[name] = record
+			rejected.Parameters[name] = record
 		}
 	}
 

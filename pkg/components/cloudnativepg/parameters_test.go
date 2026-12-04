@@ -113,16 +113,16 @@ func TestRefuseParametersOfNothingChangesNothing(t *testing.T) {
 func TestHoldRejectedParametersKeepsTheSameValueOffTheCluster(t *testing.T) {
 	t.Parallel()
 
-	values := Resolved{Parameters: map[string]string{"work_mem": "lots", "max_connections": "300"}}
+	values := Resolved{Version: "17", Parameters: map[string]string{"work_mem": "lots", "max_connections": "300"}}
 
 	held := values.HoldRejectedParameters(map[string]RejectedParameter{
-		"work_mem": {Value: "lots", Cause: "setting could not be applied"},
+		"work_mem": {Value: "lots", Major: "17", Cause: "setting could not be applied"},
 	})
 
 	assert.Equal(t, map[string]string{"max_connections": "300"}, values.Parameters)
 	assert.Equal(
 		t, map[string]RejectedParameter{
-			"work_mem": {Value: "lots", Cause: "setting could not be applied"},
+			"work_mem": {Value: "lots", Major: "17", Cause: "setting could not be applied"},
 		}, held,
 	)
 	assert.Equal(
@@ -135,11 +135,11 @@ func TestHoldRejectedParametersKeepsTheSameValueOffTheCluster(t *testing.T) {
 func TestHoldRejectedParametersDropsARecordOfAChangedOrRemovedValue(t *testing.T) {
 	t.Parallel()
 
-	values := Resolved{Parameters: map[string]string{"work_mem": "16MB"}}
+	values := Resolved{Version: "17", Parameters: map[string]string{"work_mem": "16MB"}}
 
 	held := values.HoldRejectedParameters(map[string]RejectedParameter{
-		"work_mem":        {Value: "lots", Cause: "setting could not be applied"},
-		"max_connections": {Value: "many", Cause: "setting could not be applied"},
+		"work_mem":        {Value: "lots", Major: "17", Cause: "setting could not be applied"},
+		"max_connections": {Value: "many", Major: "17", Cause: "setting could not be applied"},
 	})
 
 	assert.Empty(t, held)
@@ -147,18 +147,34 @@ func TestHoldRejectedParametersDropsARecordOfAChangedOrRemovedValue(t *testing.T
 	assert.Empty(t, values.NotAppliedParameters)
 }
 
+// io_method does not exist before PostgreSQL 18. A rejection on 17 must not
+// keep it off a server that runs 18 now.
+func TestHoldRejectedParametersDropsARecordOfAnotherMajor(t *testing.T) {
+	t.Parallel()
+
+	values := Resolved{Version: "18", Parameters: map[string]string{"io_method": "worker"}}
+
+	held := values.HoldRejectedParameters(map[string]RejectedParameter{
+		"io_method": {Value: "worker", Major: "17", Cause: "unrecognized configuration parameter"},
+	})
+
+	assert.Empty(t, held)
+	assert.Equal(t, map[string]string{"io_method": "worker"}, values.Parameters)
+	assert.Empty(t, values.NotAppliedParameters)
+}
+
 func TestRejectParametersRecordsTheValueThatPostgreSQLDidNotApply(t *testing.T) {
 	t.Parallel()
 
-	values := Resolved{Parameters: map[string]string{"work_mem": "lots", "max_connections": "300"}}
-	rejected := map[string]RejectedParameter{"shared_buffers": {Value: "x", Cause: "c"}}
+	values := Resolved{Version: "17", Parameters: map[string]string{"work_mem": "lots", "max_connections": "300"}}
+	rejected := map[string]RejectedParameter{"shared_buffers": {Value: "x", Major: "17", Cause: "c"}}
 
 	rejected = values.RejectParameters(rejected, map[string]string{"work_mem": "setting could not be applied"})
 
 	assert.Equal(
 		t, map[string]RejectedParameter{
-			"shared_buffers": {Value: "x", Cause: "c"},
-			"work_mem":       {Value: "lots", Cause: "setting could not be applied"},
+			"shared_buffers": {Value: "x", Major: "17", Cause: "c"},
+			"work_mem":       {Value: "lots", Major: "17", Cause: "setting could not be applied"},
 		}, rejected,
 	)
 	assert.Equal(
@@ -172,7 +188,7 @@ func TestRejectParametersRecordsTheValueThatPostgreSQLDidNotApply(t *testing.T) 
 func TestParametersConditionIsHealthyWhenPostgreSQLRunsEachParameter(t *testing.T) {
 	t.Parallel()
 
-	condition := ParametersCondition(Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, "")
+	condition := ParametersCondition(Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, nil, "")
 
 	assert.Equal(t, v1.ConditionParametersReady, condition.Type)
 	assert.Equal(t, metav1.ConditionTrue, condition.Status)
@@ -185,7 +201,7 @@ func TestParametersConditionIsUnknownWhenTheServerCouldNotAsk(t *testing.T) {
 	t.Parallel()
 
 	condition := ParametersCondition(
-		Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, "The instances are suspended.",
+		Resolved{Parameters: map[string]string{"work_mem": "16MB"}}, nil, "The instances are suspended.",
 	)
 
 	assert.Equal(t, metav1.ConditionUnknown, condition.Status)
@@ -201,7 +217,7 @@ func TestParametersConditionNamesEachRefusedParameter(t *testing.T) {
 			"log_destination": "CloudNativePG refused it: fixed", "PORT": invalidParameterNameCause,
 		},
 		NotAppliedParameters: map[string]string{"work_mem": `value "lots": setting could not be applied`},
-	}, "The instances are suspended.")
+	}, nil, "The instances are suspended.")
 
 	assert.Equal(t, metav1.ConditionFalse, condition.Status, "a refusal is known without asking PostgreSQL")
 	assert.Equal(t, v1.ReasonParameterRefused, condition.Reason, "a refusal goes first")
@@ -219,12 +235,50 @@ func TestParametersConditionReportsAValueThatPostgreSQLRejected(t *testing.T) {
 
 	condition := ParametersCondition(Resolved{
 		NotAppliedParameters: map[string]string{"work_mem": `value "lots": setting could not be applied`},
-	}, "The instances are suspended.")
+	}, nil, "The instances are suspended.")
 
 	assert.Equal(t, metav1.ConditionFalse, condition.Status)
 	assert.Equal(t, v1.ReasonParameterNotApplied, condition.Reason)
 	assert.Contains(t, condition.Message, `work_mem: value "lots": setting could not be applied`)
 	assert.Contains(t, condition.Message, "runs without these parameters")
+}
+
+// A line that PostgreSQL cannot read names no parameter, and PostgreSQL then
+// applies nothing of that file.
+func TestParametersConditionReportsAConfigurationFileThatPostgreSQLCannotRead(t *testing.T) {
+	t.Parallel()
+
+	condition := ParametersCondition(
+		Resolved{Parameters: map[string]string{"work_mem": "16MB"}},
+		[]string{"/var/lib/postgresql/data/custom.conf line 3: syntax error"}, "",
+	)
+
+	assert.Equal(t, metav1.ConditionFalse, condition.Status)
+	assert.Equal(t, v1.ReasonParameterNotApplied, condition.Reason)
+	assert.Contains(t, condition.Message, "custom.conf line 3: syntax error")
+}
+
+// A map key and a value have no length limit, and a condition message must
+// stay under the limit of the CRD, or every status write fails.
+func TestParametersConditionShortensLongNamesAndValues(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("x", 40000)
+	condition := ParametersCondition(Resolved{
+		RefusedParameters:    map[string]string{long: invalidParameterNameCause},
+		NotAppliedParameters: map[string]string{"work_mem": rejectedCause(RejectedParameter{Value: long, Cause: "c"})},
+	}, []string{long}, "")
+
+	assert.Less(t, len(condition.Message), 2000)
+	assert.Contains(t, condition.Message, strings.Repeat("x", maxShownName)+"...")
+}
+
+func TestRewrittenParameterNamesWhatCloudNativePGMergesWithItsOwnValue(t *testing.T) {
+	t.Parallel()
+
+	assert.True(t, RewrittenParameter("extension_control_path"))
+	assert.True(t, RewrittenParameter("dynamic_library_path"))
+	assert.False(t, RewrittenParameter("work_mem"))
 }
 
 func TestParametersNotCheckedConditionIsUnknown(t *testing.T) {
