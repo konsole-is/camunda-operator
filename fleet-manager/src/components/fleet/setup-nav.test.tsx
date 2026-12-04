@@ -18,6 +18,7 @@ describe("SetupNav", () => {
     ).toEqual([
       "Environments",
       "Presets",
+      "Database classes",
       "Releases",
       "Platform",
       "Connections",
