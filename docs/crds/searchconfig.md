@@ -129,7 +129,7 @@ Deleting the contract removes nothing from the search engine. A `CamundaCluster`
 | `Ready` | `Healthy` | All referenced Secrets exist and hold the required keys, and the server answered with its version. | Nothing. |
 | `Ready` | `MissingSecret` | A Secret named by `credentialsSecretRef` or `caSecretRef` is missing, or it lacks a configured key. | Create the Secret, or add the key. The message names the Secret and the key. |
 | `Ready` | `InvalidReference` | The key of `caSecretRef` holds no PEM certificate. The message names the Secret and the key. | Put the PEM bundle of the CA in the key. |
-| `Ready` | `ConnectionFailed` | The server did not answer, or it refused the credentials. The message names the endpoint and the error. | Make sure that the endpoint is correct and that the server is up. Make sure that the network allows the connection, that the credentials are valid, and that the CA signed the certificate of the server. |
+| `Ready` | `ConnectionFailed` | The server did not answer, or it refused the credentials. The message names the endpoint and the error. | Make sure that the endpoint is correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. Make sure that the CA signed the certificate of the server. |
 
 A missing Secret reads:
 
