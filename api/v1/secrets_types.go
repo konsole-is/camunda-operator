@@ -50,10 +50,11 @@ type SecretStoreSpec struct {
 type FileSecretStoreSpec struct {
 	// SecretRefs names the Secrets, in the namespace of the cluster, that
 	// hold the secrets. Each key of a Secret is one secret: the key is the
-	// name of the secret, and the value is its value. Keep each key unique
-	// across the listed Secrets. A missing Secret sets Ready to False with
-	// reason MissingSecret. A changed value takes effect without a restart
-	// of the pods, after the cache ttl.
+	// name of the secret, and the value is its value. Camunda resolves only
+	// a name of letters, digits, _ and -, so a key such as api.key does not
+	// resolve. Keep each key unique across the listed Secrets. A missing
+	// Secret sets Ready to False with reason MissingSecret. A changed value
+	// takes effect without a restart of the pods, after the cache ttl.
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=16
 	// +listType=map
