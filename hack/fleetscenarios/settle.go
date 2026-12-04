@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	ctrlmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
@@ -67,7 +68,6 @@ func settle(
 	quietSince := time.Now()
 	objectChanged := map[string]time.Time{}
 	controllerChanged := map[string]time.Time{}
-	var versions map[string]string
 	totals := before
 	var unobserved []string
 	retrying := map[string]bool{}
@@ -101,14 +101,15 @@ func settle(
 		)
 	}
 
-	// A pod template can hold the UID of an object made before this settle,
-	// so the first pass needs the UIDs too.
+	// A pod template can hold the UID of an object made before this settle, so
+	// the first pass needs the UIDs, and the first tick needs the versions.
 	objs, err := sc.list(ctx)
 	if err != nil {
 		return notSettled(err)
 	}
 	sim.recordUIDs(objs)
 	sim.conflict = nil
+	versions := resourceVersions(objs)
 
 	for {
 		now := time.Now()
@@ -123,10 +124,7 @@ func settle(
 			return notSettled(err)
 		}
 		sim.recordUIDs(objs)
-		current := map[string]string{}
-		for i := range objs {
-			current[objs[i].GetAPIVersion()+" "+describe(&objs[i])] = objs[i].GetResourceVersion()
-		}
+		current := resourceVersions(objs)
 		for _, key := range changedKeys(versions, current) {
 			objectChanged[key] = now
 			busy = true
@@ -164,6 +162,16 @@ func settle(
 		case <-time.After(settleTick):
 		}
 	}
+}
+
+// resourceVersions returns the resource version of each object of objs, by
+// its apiVersion and description.
+func resourceVersions(objs []unstructured.Unstructured) map[string]string {
+	versions := make(map[string]string, len(objs))
+	for i := range objs {
+		versions[objs[i].GetAPIVersion()+" "+describe(&objs[i])] = objs[i].GetResourceVersion()
+	}
+	return versions
 }
 
 // changedKeys returns each key that is in only one of before and after, or
