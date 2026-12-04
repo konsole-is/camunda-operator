@@ -30,6 +30,7 @@ const item = (slug: string, label: string, kind?: string): SetupItem => ({
 export const SETUP_ITEMS: readonly SetupItem[] = [
   item("environments", "Environments", "environment"),
   item("presets", "Presets", "preset"),
+  item("database-classes", "Database classes"),
   item("releases", "Releases", "release"),
   item("platform", "Platform", "platform-config"),
   item("connections", "Connections", "connection-contract"),
