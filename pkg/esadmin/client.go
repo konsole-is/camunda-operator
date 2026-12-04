@@ -14,10 +14,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package esadmin is the Elasticsearch administration client of the backup
-// and restore flows: snapshot repositories, snapshots, snapshot restores,
-// index resolution and deletion, index recovery, secure-settings reload, and
-// node filesystem statistics. It is pure HTTP with no Kubernetes types; the
+// Package esadmin is the Elasticsearch administration client of the operator:
+// the server version, and for the backup and restore flows snapshot
+// repositories, snapshots, snapshot restores, index resolution and deletion,
+// index recovery, secure-settings reload, and node filesystem statistics. It is pure HTTP with no Kubernetes types; the
 // caller resolves the endpoint, the CA, and the credentials from the
 // SearchConfig contract and passes them in.
 //
@@ -151,6 +151,30 @@ func New(endpoint, user, pass string, ca []byte) (*Client, error) {
 	}
 
 	return &Client{api: api}, nil
+}
+
+// ServerVersion returns the version that the server reports, such as
+// "9.4.10". The user needs the monitor cluster privilege. An answer without a
+// version is an error.
+func (c *Client) ServerVersion(ctx context.Context) (string, error) {
+	payload, _, err := c.api.Do(ctx, adminhttp.Request{Method: http.MethodGet, Path: "/"})
+	if err != nil {
+		return "", err
+	}
+
+	var response struct {
+		Version struct {
+			Number string `json:"number"`
+		} `json:"version"`
+	}
+	if err := json.Unmarshal(payload, &response); err != nil {
+		return "", fmt.Errorf("decoding the server info: %w", err)
+	}
+	if response.Version.Number == "" {
+		return "", errors.New("the server info holds no version number")
+	}
+
+	return response.Version.Number, nil
 }
 
 // EnsureSnapshotRepository registers the repository name with cfg, converging

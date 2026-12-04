@@ -98,8 +98,30 @@ type SearchConfigStatus struct {
 	// ObservedGeneration is the last generation that the operator processed.
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+	// ServerVersion is the version that the Elasticsearch server reported the
+	// last time that the operator reached it, for example "9.4.10". A
+	// CamundaCluster on this contract compares it with the Elasticsearch
+	// floor of its Camunda minor. The cluster waits while the version is
+	// empty.
+	// +optional
+	ServerVersion string `json:"serverVersion,omitempty"`
+	// ProbedAt is when the operator last reached the server and read
+	// ServerVersion. The operator reaches the server again after a change to
+	// the spec or to its Secrets, and at a regular interval. A failed attempt
+	// does not change this field.
+	//
+	// A change to the endpoint clears this field, ServerVersion, and
+	// ProbedEndpoint, because they describe the server of the old endpoint. A
+	// change to another field does not clear them.
+	// +optional
+	ProbedAt *metav1.Time `json:"probedAt,omitempty"`
+	// ProbedEndpoint is the endpoint that the last probe reached. With it,
+	// the operator knows whether a spec change moves the server.
+	// +optional
+	ProbedEndpoint string `json:"probedEndpoint,omitempty"`
 	// Conditions represent the current validation state. The Ready condition
-	// has the reasons Healthy or MissingSecret.
+	// has the reasons Healthy, MissingSecret, InvalidReference, or
+	// ConnectionFailed.
 	// +listType=map
 	// +listMapKey=type
 	// +optional
@@ -111,6 +133,7 @@ type SearchConfigStatus struct {
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
 // +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
 // +kubebuilder:printcolumn:name="Engine",type=string,JSONPath=`.spec.engine`
+// +kubebuilder:printcolumn:name="Version",type=string,JSONPath=`.status.serverVersion`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // SearchConfig is the namespaced contract CRD that tells a consumer where a
@@ -130,6 +153,16 @@ type SearchConfig struct {
 	// status defines the observed state of SearchConfig
 	// +optional
 	Status SearchConfigStatus `json:"status,omitzero"`
+}
+
+// ProbedForCurrentSpec reports whether the record of the last probe describes
+// the server at the endpoint that the spec names now. After a change of the
+// endpoint, the record stays as it was until the contract controller notices
+// the change and clears it, and it stays empty until the next probe succeeds.
+// In both windows ServerVersion does not describe the server that the spec
+// names. A consumer that reads ServerVersion waits until this reports true.
+func (in *SearchConfig) ProbedForCurrentSpec() bool {
+	return in.Status.ProbedAt != nil && in.Status.ProbedEndpoint == in.Spec.Endpoint
 }
 
 // GetStatusConditions returns a pointer to the status conditions. The

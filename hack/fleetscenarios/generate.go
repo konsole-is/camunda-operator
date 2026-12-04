@@ -37,11 +37,13 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
 	"github.com/konsole-is/camunda-operator/internal/manager"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/internal/reconcilers"
 	"github.com/konsole-is/camunda-operator/internal/version"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
@@ -64,6 +66,11 @@ const (
 )
 
 var operatorAccount = pluginsv1alpha1.ServiceAccountRef{Namespace: operatorNamespace, Name: operatorServiceAccount}
+
+// scenarioElasticsearchVersion is the version that every SearchConfig of a
+// scenario reports. A scenario reaches no Elasticsearch, and the cluster on a
+// SearchConfig waits until it reports a version.
+const scenarioElasticsearchVersion = "9.4.10"
 
 // objectsFile is the output file of the state after the seed.
 const objectsFile = "objects.yaml"
@@ -313,6 +320,7 @@ func runReconcilers(
 		// with the release.
 		OperatorVersion: version.Version(),
 		ServiceAccount:  operatorAccount,
+		SearchProbe:     scenarioSearchProbe,
 	}); err != nil {
 		return err
 	}
@@ -337,6 +345,12 @@ func runReconcilers(
 	cancel()
 
 	return errors.Join(err, <-done)
+}
+
+// scenarioSearchProbe answers the version probe of a SearchConfig in place of
+// the server.
+func scenarioSearchProbe(context.Context, *v1.SearchConfig, *esadmin.Client) (string, error) {
+	return scenarioElasticsearchVersion, nil
 }
 
 // waitForReconcile returns nil once a controller has finished a reconcile

@@ -18,7 +18,9 @@ package searchconfig
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,12 +31,30 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
 )
+
+// probeAnswers is a Probe that reports version, or fails with err when err is
+// set. It counts its calls.
+type probeAnswers struct {
+	version string
+	err     error
+	calls   int
+}
+
+func (p *probeAnswers) probe(context.Context, *v1.SearchConfig, *esadmin.Client) (string, error) {
+	p.calls++
+	return p.version, p.err
+}
 
 func TestSearchConfigValidate(t *testing.T) {
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
+
+	tlsServer := esadmintest.NewTLS()
+	t.Cleanup(tlsServer.Close)
 
 	credentialsSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "es-credentials", Namespace: "camunda"},
@@ -46,11 +66,15 @@ func TestSearchConfigValidate(t *testing.T) {
 	}
 	caSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: "camunda"},
-		Data:       map[string][]byte{"ca.crt": []byte("pem")},
+		Data:       map[string][]byte{"ca.crt": tlsServer.CertificatePEM()},
 	}
 	caSecretNoKey := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: "camunda"},
-		Data:       map[string][]byte{"tls.crt": []byte("pem")},
+		Data:       map[string][]byte{"tls.crt": tlsServer.CertificatePEM()},
+	}
+	caSecretNoCertificate := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: "camunda"},
+		Data:       map[string][]byte{"ca.crt": []byte("pem")},
 	}
 
 	plain := v1.SearchConfigSpec{
@@ -68,17 +92,32 @@ func TestSearchConfigValidate(t *testing.T) {
 		name        string
 		spec        v1.SearchConfigSpec
 		objects     []client.Object
+		probeErr    error
 		wantStatus  metav1.ConditionStatus
 		wantReason  string
 		wantMessage string
+		wantNext    time.Duration
+		wantVersion string
 	}{
 		{
-			name:        "a complete credentials Secret is healthy",
+			name:        "a reachable server is healthy and reports its version",
 			spec:        plain,
 			objects:     []client.Object{credentialsSecret},
 			wantStatus:  metav1.ConditionTrue,
 			wantReason:  v1.ReasonHealthy,
-			wantMessage: "All checks passed",
+			wantMessage: "Reached the server. It runs Elasticsearch 9.4.10",
+			wantNext:    probeInterval,
+			wantVersion: "9.4.10",
+		},
+		{
+			name:        "a server that does not answer reports ConnectionFailed",
+			spec:        plain,
+			objects:     []client.Object{credentialsSecret},
+			probeErr:    errors.New("connection refused"),
+			wantStatus:  metav1.ConditionFalse,
+			wantReason:  v1.ReasonConnectionFailed,
+			wantMessage: "Connecting to https://es:9200: connection refused",
+			wantNext:    connectionRetryInterval,
 		},
 		{
 			name:        "a missing credentials Secret reports MissingSecret",
@@ -101,7 +140,9 @@ func TestSearchConfigValidate(t *testing.T) {
 			objects:     []client.Object{credentialsSecret, caSecret},
 			wantStatus:  metav1.ConditionTrue,
 			wantReason:  v1.ReasonHealthy,
-			wantMessage: "All checks passed",
+			wantMessage: "Reached the server. It runs Elasticsearch 9.4.10",
+			wantNext:    probeInterval,
+			wantVersion: "9.4.10",
 		},
 		{
 			name:        "a missing CA Secret reports MissingSecret",
@@ -119,17 +160,27 @@ func TestSearchConfigValidate(t *testing.T) {
 			wantReason:  v1.ReasonMissingSecret,
 			wantMessage: `Secret camunda/es-ca is missing key "ca.crt"`,
 		},
+		{
+			name:       "a CA Secret without a certificate reports InvalidReference",
+			spec:       withCA,
+			objects:    []client.Object{credentialsSecret, caSecretNoCertificate},
+			wantStatus: metav1.ConditionFalse,
+			wantReason: v1.ReasonInvalidReference,
+			wantMessage: `Secret camunda/es-ca key "ca.crt" of SearchConfig camunda/storage is not a usable ` +
+				`CA bundle: the CA bundle holds no PEM certificate`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt.objects...).Build()
-			r := &SearchConfigReconciler{Client: c, APIReader: c, Scheme: scheme}
+			answers := &probeAnswers{version: "9.4.10", err: tt.probeErr}
+			r := &SearchConfigReconciler{Client: c, APIReader: c, Scheme: scheme, Probe: answers.probe}
 			search := &v1.SearchConfig{
 				ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "camunda", Generation: 3},
 				Spec:       tt.spec,
 			}
 
-			cond, err := r.validate(context.Background(), search)
+			cond, next, err := r.validate(context.Background(), search)
 			require.NoError(t, err)
 
 			assert.Equal(t, v1.ConditionReady, cond.Type)
@@ -137,6 +188,94 @@ func TestSearchConfigValidate(t *testing.T) {
 			assert.Equal(t, tt.wantReason, cond.Reason)
 			assert.Equal(t, tt.wantMessage, cond.Message)
 			assert.Equal(t, search.Generation, cond.ObservedGeneration)
+			assert.Equal(t, tt.wantNext, next)
+			assert.Equal(t, tt.wantVersion, search.Status.ServerVersion)
+			assert.Equal(t, tt.wantVersion != "", search.ProbedForCurrentSpec())
 		})
 	}
+}
+
+// probedSearchConfig returns a contract whose status records a probe of its
+// endpoint that reported 9.2.8.
+func probedSearchConfig() *v1.SearchConfig {
+	at := metav1.NewTime(time.Now().Add(-time.Hour))
+
+	return &v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "storage", Namespace: "camunda", Generation: 3},
+		Spec: v1.SearchConfigSpec{
+			Engine:   v1.SearchEngineElasticsearch,
+			Endpoint: "https://es:9200",
+			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+				Name:        "es-credentials",
+				UsernameKey: "username", PasswordKey: "password",
+			},
+		},
+		Status: v1.SearchConfigStatus{
+			ServerVersion:  "9.2.8",
+			ProbedAt:       &at,
+			ProbedEndpoint: "https://es:9200",
+		},
+	}
+}
+
+func TestSearchConfigValidateKeepsTheRecordWhenAProbeFails(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, v1.AddToScheme(scheme))
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "es-credentials", Namespace: "camunda"},
+		Data:       map[string][]byte{"username": []byte("u"), "password": []byte("p")},
+	}).Build()
+	answers := &probeAnswers{err: errors.New("connection refused")}
+	r := &SearchConfigReconciler{Client: c, APIReader: c, Scheme: scheme, Probe: answers.probe}
+	search := probedSearchConfig()
+	probedAt := search.Status.ProbedAt.DeepCopy()
+
+	cond, _, err := r.validate(context.Background(), search)
+	require.NoError(t, err)
+
+	assert.Equal(t, v1.ReasonConnectionFailed, cond.Reason)
+	assert.Equal(t, "9.2.8", search.Status.ServerVersion)
+	assert.True(t, search.Status.ProbedAt.Equal(probedAt))
+	assert.True(t, search.ProbedForCurrentSpec(), "the record still describes the server of the spec")
+}
+
+func TestSearchConfigValidateClearsTheRecordOfAnotherEndpoint(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, v1.AddToScheme(scheme))
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "es-credentials", Namespace: "camunda"},
+		Data:       map[string][]byte{"username": []byte("u"), "password": []byte("p")},
+	}).Build()
+
+	t.Run("and records the new server when it answers", func(t *testing.T) {
+		answers := &probeAnswers{version: "9.4.10"}
+		r := &SearchConfigReconciler{Client: c, APIReader: c, Scheme: scheme, Probe: answers.probe}
+		search := probedSearchConfig()
+		search.Spec.Endpoint = "https://es-new:9200"
+
+		_, _, err := r.validate(context.Background(), search)
+		require.NoError(t, err)
+
+		assert.Equal(t, 1, answers.calls)
+		assert.Equal(t, "9.4.10", search.Status.ServerVersion)
+		assert.Equal(t, "https://es-new:9200", search.Status.ProbedEndpoint)
+		assert.True(t, search.ProbedForCurrentSpec())
+	})
+
+	t.Run("and keeps no record when the new server does not answer", func(t *testing.T) {
+		answers := &probeAnswers{err: errors.New("connection refused")}
+		r := &SearchConfigReconciler{Client: c, APIReader: c, Scheme: scheme, Probe: answers.probe}
+		search := probedSearchConfig()
+		search.Spec.Endpoint = "https://es-new:9200"
+
+		_, _, err := r.validate(context.Background(), search)
+		require.NoError(t, err)
+
+		assert.Empty(t, search.Status.ServerVersion)
+		assert.Nil(t, search.Status.ProbedAt)
+		assert.Empty(t, search.Status.ProbedEndpoint)
+		assert.False(t, search.ProbedForCurrentSpec())
+	})
 }

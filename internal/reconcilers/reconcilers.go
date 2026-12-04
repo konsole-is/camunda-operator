@@ -22,12 +22,14 @@ limitations under the License.
 package reconcilers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/backupschedule"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundacluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundamanagementcluster"
@@ -54,6 +56,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/pointintimerestore"
 	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 )
 
@@ -76,6 +79,10 @@ type Options struct {
 	// ServiceAccount is the ServiceAccount of the operator. The built-in
 	// PluginRegistrations name it.
 	ServiceAccount pluginsv1alpha1.ServiceAccountRef
+	// SearchProbe answers the version probe of the SearchConfig controller
+	// in place of the server. Nil means that the controller asks the server.
+	// A run that reaches no Elasticsearch sets it.
+	SearchProbe func(ctx context.Context, cfg *v1.SearchConfig, admin *esadmin.Client) (string, error)
 }
 
 // Setup registers every reconciler of the operator with mgr. It stops at the
@@ -170,6 +177,7 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				Client:    c,
 				APIReader: reader,
 				Scheme:    scheme,
+				Probe:     opts.SearchProbe,
 			}).SetupWithManager(mgr)
 		}},
 		{"ObjectStorageConfig", func() error {
