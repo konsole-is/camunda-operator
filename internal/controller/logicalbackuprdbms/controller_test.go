@@ -25,10 +25,8 @@ import (
 	. "github.com/onsi/gomega"
 
 	appsv1 "k8s.io/api/apps/v1"
-	batchv1 "k8s.io/api/batch/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
-	eventsv1 "k8s.io/api/events/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -43,10 +41,10 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
-	"github.com/konsole-is/camunda-operator/test/envtest"
 )
 
 // world is the resolved fixture set of one spec. It holds a relational cluster
@@ -82,8 +80,8 @@ func createWorld(mutate ...func(*v1.CamundaCluster)) *world {
 		ObjectMeta: metav1.ObjectMeta{Name: "dbsc-" + suffix, Namespace: namespace},
 		Spec: v1.DatabaseServerConfigSpec{
 			Engine: v1.DatabaseEnginePostgres,
-			Host:   "postgres.databases.svc",
-			Port:   5432,
+			Host:   worldHost,
+			Port:   worldPort,
 			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name: "admin", UsernameKey: "username", PasswordKey: "password",
 			},
@@ -106,7 +104,7 @@ func createWorld(mutate ...func(*v1.CamundaCluster)) *world {
 		ObjectMeta: metav1.ObjectMeta{Name: "dbc-" + suffix, Namespace: namespace},
 		Spec: v1.DatabaseConfigSpec{
 			ServerRef:    server.Name,
-			DatabaseName: "camunda",
+			DatabaseName: worldDatabase,
 			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name:        "app-user",
 				UsernameKey: "username", PasswordKey: "password",
@@ -189,11 +187,16 @@ func createWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	}
 }
 
+// The address of the database of every world.
+const (
+	worldHost     = "postgres.databases.svc"
+	worldPort     = int32(5432)
+	worldDatabase = "camunda"
+)
+
 // worldRDBMSURL is the relational storage URL that the Zeebe of the world
-// runs. It is built from the DatabaseServerConfig host and port and the
-// DatabaseConfig database name of createWorld, rendered as the cluster
-// controller renders them.
-var worldRDBMSURL = camundacluster.RDBMSURL("postgres.databases.svc", 5432, "camunda")
+// runs, rendered as the cluster controller renders it.
+var worldRDBMSURL = camundacluster.RDBMSURL(worldHost, worldPort, worldDatabase)
 
 // renderZeebe stands in for the rendering of the CamundaCluster controller.
 // It creates the Zeebe StatefulSet. Its pod template carries the config hash
@@ -373,33 +376,109 @@ func createAndDelete(backup *v1.LogicalBackupRDBMS) {
 	GinkgoHelper()
 
 	Expect(k8sClient.Create(ctx, backup)).To(Succeed())
-	// A backup left behind reconciles every second, and the one worker makes later specs wait.
+	// The controller removes the backup and its DatabaseBackup, so the claim
+	// on the cluster goes with them.
 	DeferCleanup(func() {
 		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, backup))).To(Succeed())
-		key := client.ObjectKeyFromObject(backup)
-		Eventually(func(g Gomega) {
-			var current v1.LogicalBackupRDBMS
-			err := k8sClient.Get(ctx, key, &current)
-			if controllerutil.RemoveFinalizer(&current, logicalbackup.Finalizer) {
-				g.Expect(client.IgnoreNotFound(k8sClient.Update(ctx, &current))).To(Succeed())
-				err = k8sClient.Get(ctx, key, &current)
-			}
-			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		}, timeout, interval).Should(Succeed())
+		expectGone(backup)
 	})
 }
 
-// jobOf waits for the dump Job of backup in the cluster namespace and returns
-// it.
-func jobOf(backup *v1.LogicalBackupRDBMS, w *world) *batchv1.Job {
+// expectGone waits until obj no longer exists.
+func expectGone(obj client.Object) {
 	GinkgoHelper()
-	var job batchv1.Job
-	key := types.NamespacedName{Namespace: w.namespace, Name: components.JobName(backup)}
 	Eventually(func(g Gomega) {
-		g.Expect(k8sClient.Get(ctx, key, &job)).To(Succeed())
+		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(obj), obj)
+		g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "%v", err)
+	}, timeout, interval).Should(Succeed())
+}
+
+// childOf waits for the DatabaseBackup of backup and returns it.
+func childOf(backup *v1.LogicalBackupRDBMS) *v1.DatabaseBackup {
+	GinkgoHelper()
+	var child v1.DatabaseBackup
+	Eventually(func(g Gomega) {
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &child)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 
-	return &job
+	return &child
+}
+
+// expectNoChild requires that backup has no DatabaseBackup.
+func expectNoChild(backup *v1.LogicalBackupRDBMS, why string) {
+	GinkgoHelper()
+	err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &v1.DatabaseBackup{})
+	Expect(apierrors.IsNotFound(err)).To(BeTrue(), why)
+}
+
+// setChildStatus stands in for the DatabaseBackup controller, which this
+// suite does not run. It writes the status of the DatabaseBackup of backup.
+func setChildStatus(backup *v1.LogicalBackupRDBMS, mutate func(*v1.DatabaseBackup)) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		var child v1.DatabaseBackup
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &child)).To(Succeed())
+		mutate(&child)
+		g.Expect(k8sClient.Status().Update(ctx, &child)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// stageChild writes the phase and a Ready condition of reason and message
+// on the DatabaseBackup of backup.
+func stageChild(backup *v1.LogicalBackupRDBMS, phase v1.DatabaseBackupPhase, reason, message string) {
+	GinkgoHelper()
+	setChildStatus(backup, func(child *v1.DatabaseBackup) {
+		child.Status.Phase = phase
+		meta.SetStatusCondition(&child.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionFalse, Reason: reason, Message: message,
+		})
+	})
+}
+
+// completeChild reports the DatabaseBackup of backup Completed, with the
+// database and the bucket location of the world, as its controller does once
+// the dump is in the bucket.
+func completeChild(backup *v1.LogicalBackupRDBMS, w *world) {
+	GinkgoHelper()
+	completeChildAs(backup, w, func(*v1.DatabaseBackupStatus) {})
+}
+
+// completeChildAs is completeChild with a change to the recorded status.
+func completeChildAs(backup *v1.LogicalBackupRDBMS, w *world, mutate func(*v1.DatabaseBackupStatus)) {
+	GinkgoHelper()
+	var bucket v1.ObjectStorageConfig
+	Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.bucket), &bucket)).To(Succeed())
+	setChildStatus(backup, func(child *v1.DatabaseBackup) {
+		now := metav1.Now()
+		child.Status.Phase = v1.DatabaseBackupCompleted
+		child.Status.ObjectKey = databasebackup.ObjectKey(
+			bucket.BasePath(), child.Namespace, child.Spec.DatabaseConfigRef, child.UID,
+		)
+		child.Status.BucketRef = bucket.Name
+		child.Status.BucketLocation = bucket.Location()
+		child.Status.Database = &v1.RecordedDatabase{
+			Server: w.server.Name, Host: worldHost, Port: worldPort, Name: worldDatabase, ServerVersion: "17",
+		}
+		child.Status.CompletionTime = &now
+		meta.SetStatusCondition(&child.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionTrue, Reason: v1.ReasonCompleted, Message: "done",
+		})
+		mutate(&child.Status)
+	})
+}
+
+// failChild reports the DatabaseBackup of backup Failed with message.
+func failChild(backup *v1.LogicalBackupRDBMS, message string) {
+	GinkgoHelper()
+	setChildStatus(backup, func(child *v1.DatabaseBackup) {
+		now := metav1.Now()
+		child.Status.Phase = v1.DatabaseBackupFailed
+		child.Status.FailureMessage = message
+		child.Status.CompletionTime = &now
+		meta.SetStatusCondition(&child.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionFalse, Reason: v1.ReasonFailed, Message: message,
+		})
+	})
 }
 
 func readyCondition(backup *v1.LogicalBackupRDBMS) *metav1.Condition {
@@ -480,29 +559,8 @@ func stageAdmitted(w *world, backup *v1.LogicalBackupRDBMS) {
 			b.Status.WorkloadConfigHash = "hash-1"
 			b.Status.Version = "8.9.9"
 			b.Status.ClusterUID = w.cluster.UID
-			b.Status.ObjectKey = components.DumpObjectKey(
-				w.bucket.BasePath(), w.namespace, w.cluster.Name, id, b.UID,
-			)
 		}, func(b *v1.LogicalBackupRDBMS) bool { return b.Status.BackupID == id },
 	)
-}
-
-// makeBucketWIF flips the bucket of the world to workload identity. Then the
-// manager holds no credentials for it, and cleanup must run where the
-// identity lives. The cluster binds the identity on its ServiceAccount, so
-// the account it publishes is the derived one.
-func makeBucketWIF(w *world) {
-	GinkgoHelper()
-	Eventually(func(g Gomega) {
-		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.bucket), w.bucket)).To(Succeed())
-		w.bucket.Spec.S3.Auth = v1.S3StorageAuth{
-			Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
-			WorkloadIdentity: &v1.S3WorkloadIdentity{RoleARN: "arn:aws:iam::1:role/backup"},
-		}
-		g.Expect(k8sClient.Update(ctx, w.bucket)).To(Succeed())
-	}, timeout, interval).Should(Succeed())
-
-	publishServiceAccount(w.cluster, w.cluster.Name+"-camunda")
 }
 
 // publishServiceAccount stands in for the CamundaCluster controller, which
@@ -594,87 +652,12 @@ func gateState(w *world, sibling, waiting *v1.LogicalBackupRDBMS) string {
 	)
 }
 
-// podOfBackup builds a pod the way the Job controller creates it from the
-// template of the dump Job: the labels of that template, the job-name label,
-// and a controller reference to the Job.
-func podOfBackup(job *batchv1.Job, suffix string) *corev1.Pod {
-	return envtest.PodOfJob(
-		job, job.Name+"-"+suffix, corev1.Container{Name: "upload", Image: "cli"},
-	)
-}
-
-// envValueOf returns the literal value of a container's env variable, or "".
-func envValueOf(container corev1.Container, name string) string {
-	for _, env := range container.Env {
-		if env.Name == name {
-			return env.Value
-		}
-	}
-
-	return ""
-}
-
-// secretNameOfEnv returns the Secret a container's env variable reads from,
-// or the empty string when the variable is absent or not a secretKeyRef.
-func secretNameOfEnv(container corev1.Container, name string) string {
-	for _, env := range container.Env {
-		if env.Name == name && env.ValueFrom != nil && env.ValueFrom.SecretKeyRef != nil {
-			return env.ValueFrom.SecretKeyRef.Name
-		}
-	}
-
-	return ""
-}
-
-// markJob flips the Job of backup to the given terminal condition. It stands
-// in for a kubelet that ran the pod.
-func markJob(backup *v1.LogicalBackupRDBMS, w *world, kind batchv1.JobConditionType) {
-	GinkgoHelper()
-	markJobNamed(components.JobName(backup), w, kind)
-}
-
-// markJobNamed is markJob for any Job name, for example the cleanup Job.
-func markJobNamed(name string, w *world, kind batchv1.JobConditionType) {
-	GinkgoHelper()
-	var job batchv1.Job
-	key := types.NamespacedName{Namespace: w.namespace, Name: name}
-	Eventually(func(g Gomega) {
-		g.Expect(k8sClient.Get(ctx, key, &job)).To(Succeed())
-	}, timeout, interval).Should(Succeed())
-
-	// The API server demands the full bookkeeping of a finished Job: the
-	// precursor condition, the start time, and, for a completed one, the
-	// completion time.
-	now := metav1.Now()
-	precursor := batchv1.JobSuccessCriteriaMet
-	if kind == batchv1.JobFailed {
-		precursor = batchv1.JobFailureTarget
-	}
-	job.Status.StartTime = &now
-	job.Status.Conditions = append(
-		job.Status.Conditions,
-		batchv1.JobCondition{
-			Type: precursor, Status: corev1.ConditionTrue,
-			Reason: "Test", Message: "marked by the suite",
-		},
-		batchv1.JobCondition{
-			Type: kind, Status: corev1.ConditionTrue,
-			Reason: "Test", Message: "marked by the suite",
-		},
-	)
-	if kind == batchv1.JobComplete {
-		job.Status.Succeeded = 1
-		job.Status.CompletionTime = &now
-	}
-	Expect(k8sClient.Status().Update(ctx, &job)).To(Succeed())
-}
-
 var _ = Describe("LogicalBackupRDBMS controller", func() {
 	It("dumps, requests the Zeebe backup, and completes", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		By("allocating the identity and starting the Job")
+		By("allocating the identity and starting the dump")
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.BackupID).NotTo(BeZero())
@@ -695,35 +678,29 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		By("recording the Camunda version the backup was taken with")
 		Expect(backup.Status.Version).To(Equal("8.9.9"))
 
-		By("keying the dump on the id and on the UID, so a reused id never names another backup's dump")
-		Expect(backup.Status.ObjectKey).To(Equal(components.DumpObjectKey(
-			w.bucket.BasePath(), w.namespace, w.cluster.Name, backup.Status.BackupID, backup.UID,
-		)))
-		Expect(backup.Status.ObjectKey).To(HaveSuffix("/" + string(backup.UID) + "/camunda.dump"))
+		// The cluster renders no account on a bucket with static credentials,
+		// so its pods run under the default account of the namespace. The
+		// dump runs there too.
+		By("creating the DatabaseBackup of the database and the pinned bucket, under the account of the cluster")
+		child := childOf(backup)
+		Expect(child.Spec.DatabaseConfigRef).To(Equal(w.dbConfig.Name))
+		Expect(child.Spec.StorageRef).To(Equal(w.bucket.Name))
+		Expect(child.Spec.ServiceAccountName).To(BeEmpty())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.DatabaseBackup).To(Equal(child.Name))
+		}, timeout, interval).Should(Succeed())
 
-		// The bucket of this cluster carries static credentials and the spec
-		// names no account, so the cluster renders none and its own pods run
-		// under the default account of the namespace. The Job runs there too.
-		// Naming the derived account here would be rejected by the API
-		// server, which refuses a pod whose ServiceAccount does not exist.
-		By("rendering the Job under no ServiceAccount, as the cluster workloads run")
-		job := jobOf(backup, w)
-		Expect(job.Spec.Template.Spec.ServiceAccountName).To(BeEmpty())
-		Expect(job.OwnerReferences).NotTo(BeEmpty())
-
-		By("projecting the same-namespace bucket credentials Secret directly")
-		upload := job.Spec.Template.Spec.Containers[0]
-		Expect(secretNameOfEnv(upload, components.EnvUploadCredentialPrefix+"0")).To(
-			Equal("minio-credentials"),
-		)
-
-		By("moving to the Zeebe backup once the Job completes")
-		markJob(backup, w, batchv1.JobComplete)
+		By("moving to the Zeebe backup with the key of the dump once the DatabaseBackup completes")
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Step).To(Equal(v1.StepZeebeBackup))
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
 		}, timeout, interval).Should(Succeed())
+		Expect(backup.Status.ObjectKey).To(Equal(databasebackup.ObjectKey(
+			w.bucket.BasePath(), w.namespace, w.dbConfig.Name, childOf(backup).UID,
+		)))
 
 		By("recording the id the cluster generated and never re-requesting it")
 		id := *backup.Status.ZeebeBackupID
@@ -744,19 +721,228 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("fails when the dump Job fails, naming the reason", func() {
+	It("fails with the failure message of a failed child", func() {
 		w := createWorld()
 		backup := createBackup(w)
+		childOf(backup)
 
-		markJob(backup, w, batchv1.JobFailed)
+		failChild(backup, "the dump Job failed: BackoffLimitExceeded")
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
 			condition := readyCondition(backup)
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Reason).To(Equal(v1.ReasonFailed))
-			g.Expect(condition.Message).To(ContainSubstring("dump Job failed"))
+			g.Expect(condition.Message).To(Equal(
+				"the DatabaseBackup " + backup.Name + " failed: the dump Job failed: BackoffLimitExceeded",
+			))
 		}, timeout, interval).Should(Succeed())
+	})
+
+	It("creates a DatabaseBackup with its own name, a controller owner reference, the owner and cluster labels, "+
+		"and no schedule label", func() {
+		w := createWorld()
+		backup := createBackup(w, func(b *v1.LogicalBackupRDBMS) {
+			b.Labels = map[string]string{labels.BackupScheduleKey: "nightly"}
+		})
+
+		child := childOf(backup)
+		Expect(child.Name).To(Equal(backup.Name))
+		Expect(metav1.IsControlledBy(child, backup)).To(BeTrue())
+		Expect(child.Labels).To(HaveKeyWithValue(labels.LogicalBackupRDBMSKey, backup.Name))
+		Expect(child.Labels).To(HaveKeyWithValue(labels.ClusterKey, w.cluster.Name))
+		Expect(child.Labels).NotTo(HaveKey(labels.BackupScheduleKey))
+	})
+
+	// A person can create a DatabaseBackup under the name that a later
+	// backup takes. Its dump is not this backup's dump.
+	It("fails at once when a DatabaseBackup of that name has another controller", func() {
+		w := createWorld()
+		name := "backup-" + utilrand.String(6)
+		stranger := &v1.DatabaseBackup{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: w.namespace},
+			Spec:       v1.DatabaseBackupSpec{DatabaseConfigRef: w.dbConfig.Name, StorageRef: w.bucket.Name},
+		}
+		Expect(k8sClient.Create(ctx, stranger)).To(Succeed())
+
+		backup := createBackup(w, func(b *v1.LogicalBackupRDBMS) { b.Name = name })
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("DatabaseBackup " + w.namespace + "/" + name))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("does not control it"))
+		}, timeout, interval).Should(Succeed())
+		Expect(backup.Status.FirstFailedAt).To(BeNil(), "the failure comes at once, not after the grace")
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), stranger)).To(Succeed())
+		Expect(stranger.OwnerReferences).To(BeEmpty(), "the stranger is never adopted")
+
+		By("leaving the stranger in place when the backup is deleted")
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+		expectGone(backup)
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), stranger)).To(Succeed())
+	})
+
+	It("mirrors Progressing with the message of the child", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		stageChild(backup, v1.DatabaseBackupRunning, v1.ReasonProgressing, "the dump Job runs")
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupRunning))
+			condition := readyCondition(backup)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.Reason).To(Equal(v1.ReasonProgressing))
+			g.Expect(condition.Message).To(Equal("the dump Job runs"))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("mirrors a waiting reason with the name of the child, then fails after the grace and deletes a child "+
+		"without a Job", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		stageChild(backup, v1.DatabaseBackupPending, v1.ReasonMissingSecret, "no backup user")
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupRunning))
+			g.Expect(backup.Status.FirstFailedAt).NotTo(BeNil())
+			condition := readyCondition(backup)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.Reason).To(Equal(v1.ReasonMissingSecret))
+			g.Expect(condition.Message).To(Equal("DatabaseBackup " + backup.Name + ": no backup user"))
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("no backup user"))
+		}, "20s", interval).Should(Succeed())
+		expectGone(&v1.DatabaseBackup{ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace}})
+	})
+
+	// A running child bounds its own waits, for example a pod that cannot
+	// start.
+	It("mirrors the waiting reason of a running child without a clock of its own", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		stageChild(backup, v1.DatabaseBackupRunning, v1.ReasonInvalidReference, "the pod cannot start")
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			condition := readyCondition(backup)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.Reason).To(Equal(v1.ReasonInvalidReference))
+			g.Expect(condition.Message).To(Equal("DatabaseBackup " + backup.Name + ": the pod cannot start"))
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupRunning))
+			g.Expect(backup.Status.FirstFailedAt).To(BeNil())
+		}, "3s", interval).Should(Succeed())
+	})
+
+	It("fails when the child disappears", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		child := childOf(backup)
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.DatabaseBackup).To(Equal(child.Name))
+		}, timeout, interval).Should(Succeed())
+
+		Expect(k8sClient.Delete(ctx, child)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(Equal(
+				"the DatabaseBackup " + child.Name + " disappeared before it completed",
+			))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// The child resolves the DatabaseConfig again, and it can name another
+	// database than the one that Zeebe runs by then.
+	It("fails before the Zeebe request when the child recorded another database than Zeebe runs", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		completeChildAs(backup, w, func(status *v1.DatabaseBackupStatus) { status.Database.Name = "camunda-next" })
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("camunda-next"))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring(worldRDBMSURL))
+		}, timeout, interval).Should(Succeed())
+		Expect(backup.Status.ZeebeBackupID).To(BeNil(), "no Zeebe backup is requested")
+	})
+
+	It("fails before the Zeebe request when the child wrote to another bucket location", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		childOf(backup)
+
+		completeChildAs(backup, w, func(status *v1.DatabaseBackupStatus) {
+			status.BucketLocation = "s3://elsewhere/plane@http://minio.minio.svc:9000"
+		})
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("s3://elsewhere"))
+			g.Expect(backup.Status.FailureMessage).To(ContainSubstring(backup.Status.BucketLocation))
+		}, timeout, interval).Should(Succeed())
+		Expect(backup.Status.ZeebeBackupID).To(BeNil(), "no Zeebe backup is requested")
+	})
+
+	It("deletes the child and keeps the finalizer until the child is gone", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		child := childOf(backup)
+
+		By("standing in for the finalizer of the DatabaseBackup, which removes the dump")
+		const hold = "test.camunda.io/dump"
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+			controllerutil.AddFinalizer(child, hold)
+			g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+			g.Expect(child.DeletionTimestamp).NotTo(BeNil())
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+		}, "2s", interval).Should(Succeed())
+
+		By("releasing once the DatabaseBackup is gone")
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+			controllerutil.RemoveFinalizer(child, hold)
+			g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		expectGone(backup)
+		expectGone(child)
+	})
+
+	// The DatabaseBackup removes the dump without the cluster.
+	It("removes the child when the cluster is gone", func() {
+		w := createWorld()
+		backup := createBackup(w)
+		child := childOf(backup)
+		completeChild(backup, w)
+
+		Expect(k8sClient.Delete(ctx, w.cluster)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+
+		expectGone(backup)
+		expectGone(child)
 	})
 
 	It("reports InvalidReference for a missing cluster", func() {
@@ -827,7 +1013,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		Expect(leaseHolder(&lease)).To(Equal(claimant(first).String()))
 
 		By("finishing the first backup")
-		markJob(first, w, batchv1.JobComplete)
+		completeChild(first, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(first), first)).To(Succeed())
 			g.Expect(first.Status.ZeebeBackupID).NotTo(BeNil())
@@ -860,7 +1046,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(k8sClient.Get(ctx, leaseKey, &coordinationv1.Lease{})).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
-		markJob(backup, w, batchv1.JobFailed)
+		failChild(backup, "the dump Job failed")
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
@@ -1003,20 +1189,6 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("reports MissingSecret when the database has no backup credentials", func() {
-		w := createWorld()
-		Eventually(func(g Gomega) {
-			g.Expect(
-				k8sClient.Get(ctx, client.ObjectKeyFromObject(w.dbConfig), w.dbConfig),
-			).To(Succeed())
-			w.dbConfig.Spec.BackupCredentialsSecretRef = nil
-			g.Expect(k8sClient.Update(ctx, w.dbConfig)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-
-		backup := createBackup(w)
-		expectPending(backup, v1.ReasonMissingSecret)
-	})
-
 	// The id is allocated after the highest one that a visible sibling holds.
 	// So a clock that stepped backwards cannot reuse an id and overwrite its
 	// dump.
@@ -1029,7 +1201,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("letting the first backup finish through the controller, so it is quiescent")
-		markJob(first, w, batchv1.JobFailed)
+		failChild(first, "the dump Job failed")
 		leaseKey := types.NamespacedName{
 			Namespace: w.namespace, Name: clusterclaim.ClaimLeaseName(w.cluster.Name),
 		}
@@ -1051,7 +1223,6 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(second), second)).To(Succeed())
 			g.Expect(second.Status.BackupID).To(Equal(ahead+1), gateState(w, first, second))
-			g.Expect(second.Status.ObjectKey).To(ContainSubstring(fmt.Sprintf("/%d/", ahead+1)))
 		}, timeout, interval).Should(Succeed())
 	})
 
@@ -1061,7 +1232,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 	It("bounds an oversized management failure reason in status", func() {
 		w := createWorld()
 		backup := createBackup(w)
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1114,7 +1285,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 	It("fails when the cluster changed generation between the dump and the Zeebe backup", func() {
 		w := createWorld()
 		backup := createBackup(w)
-		jobOf(backup, w)
+		childOf(backup)
 
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.cluster), w.cluster)).To(Succeed())
@@ -1127,7 +1298,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(k8sClient.Update(ctx, w.cluster)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
@@ -1159,44 +1330,15 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		})
 		backup := createBackup(w)
 
-		job := jobOf(backup, w)
-		Expect(*job.Spec.ActiveDeadlineSeconds).To(Equal(int64(3600)))
-		Expect(job.Spec.Template.Spec.InitContainers[0].Image).To(Equal("mirror.example/postgres:17.4"))
-	})
-
-	It("waits until the server has been probed for its version", func() {
-		w := createWorld()
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.server), w.server)).To(Succeed())
-			w.server.Status.ServerVersion = ""
-			w.server.Status.ProbedAt = nil
-			g.Expect(k8sClient.Status().Update(ctx, w.server)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-
-		backup := createBackup(w)
-		expectPending(backup, v1.ReasonInvalidReference)
-		Expect(readyCondition(backup).Message).To(ContainSubstring("not been probed"))
-	})
-
-	// The DatabaseServerConfig controller keeps the last version while a
-	// retargeted server is unreachable. A new backup must not start on it.
-	It("waits when the server was retargeted and the probe of the new spec failed", func() {
-		w := createWorld()
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.server), w.server)).To(Succeed())
-			w.server.Spec.Host = "postgres-18.databases.svc"
-			g.Expect(k8sClient.Update(ctx, w.server)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		probeServer(w.server, "17", metav1.ConditionFalse, v1.ReasonConnectionFailed)
-
-		backup := createBackup(w)
-		expectPending(backup, v1.ReasonInvalidReference)
-		Expect(readyCondition(backup).Message).To(ContainSubstring("current spec"))
+		child := childOf(backup)
+		Expect(child.Spec.Pod).NotTo(BeNil())
+		Expect(child.Spec.Pod.ActiveDeadlineSeconds).To(Equal(new(int64(3600))))
+		Expect(child.Spec.PostgresImage).To(Equal("mirror.example/postgres:17.4"))
 	})
 
 	// "P" plus a key GHOST spells PGHOST, so a head of a reserved prefix is
-	// unsafe too.
-	It("rejects a backup dump block with an extraEnvFrom source without a safe prefix", func() {
+	// unsafe too. The backup checks it before it takes the cluster.
+	It("keeps the unsafe extraEnvFrom check of spec.dump at admission", func() {
 		w := createWorld()
 		backup := createBackup(w, func(backup *v1.LogicalBackupRDBMS) {
 			backup.Spec.Dump = &v1.DumpPodSpec{ExtraEnvFrom: []corev1.EnvFromSource{
@@ -1212,16 +1354,15 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		expectPending(backup, v1.ReasonInvalidReference)
 		Expect(readyCondition(backup).Message).To(ContainSubstring(`source 1 (prefix "P")`))
 		Expect(readyCondition(backup).Message).NotTo(ContainSubstring("source 0"))
-	})
-
-	It("reports MissingCredentials until the bucket credentials resolve", func() {
-		w := createWorld()
-		Expect(k8sClient.Delete(ctx, &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "minio-credentials", Namespace: w.namespace},
-		})).To(Succeed())
-
-		backup := createBackup(w)
-		expectPending(backup, v1.ReasonMissingCredentials)
+		Consistently(func(g Gomega) {
+			err := k8sClient.Get(
+				ctx, types.NamespacedName{
+					Namespace: w.namespace, Name: clusterclaim.ClaimLeaseName(w.cluster.Name),
+				}, &coordinationv1.Lease{},
+			)
+			g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the backup holds no claim on the cluster")
+		}, "2s", interval).Should(Succeed())
+		expectNoChild(backup, "no DatabaseBackup starts")
 	})
 
 	It("parks in Pending until the binding is published, then starts", func() {
@@ -1248,87 +1389,6 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("deletes the Job and the dump object on deletion, never the Zeebe backups", func() {
-		w := createWorld()
-		backup := createBackup(w)
-
-		markJob(backup, w, batchv1.JobComplete)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
-		}, timeout, interval).Should(Succeed())
-		id := *backup.Status.ZeebeBackupID
-		managementAPI.SetRuntimeState(id, string(camundaadmin.StateCompleted), "")
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupCompleted))
-		}, timeout, interval).Should(Succeed())
-		objectKey := backup.Status.ObjectKey
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-
-		By("removing the finalizer once the artifacts are gone")
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-			g.Expect(err).To(HaveOccurred())
-		}, timeout, interval).Should(Succeed())
-
-		By("deleting the dump object by its exact key")
-		Expect(bucket.Deleted()).To(ContainElement(objectKey))
-
-		By("leaving the Zeebe backup alone")
-		Expect(managementAPI.RuntimeBackup(id)).NotTo(BeNil())
-
-		By("never creating a cleanup Job: the manager holds the credentials")
-		Expect(k8sClient.Get(
-			ctx, types.NamespacedName{
-				Namespace: w.namespace, Name: components.CleanupJobName(backup),
-			}, &batchv1.Job{},
-		)).NotTo(Succeed())
-
-		// envtest runs no garbage collector. If a Job is still present here,
-		// the finalizer relied on the owner reference instead of a delete.
-		By("deleting the Job itself")
-		var leftover batchv1.Job
-		Expect(k8sClient.Get(
-			ctx, types.NamespacedName{
-				Namespace: w.namespace, Name: components.JobName(backup),
-			}, &leftover,
-		)).To(HaveOccurred())
-	})
-
-	It("releases the finalizer when the cluster is already gone", func() {
-		w := createWorld()
-		backup := createBackup(w)
-
-		By("waiting for the identity, so an object key exists to clean up")
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ObjectKey).NotTo(BeEmpty())
-		}, timeout, interval).Should(Succeed())
-
-		By("deleting the cluster first")
-		Expect(k8sClient.Delete(ctx, w.cluster)).To(Succeed())
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-
-		By("recording what was left behind and releasing anyway")
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-
-			var events eventsv1.EventList
-			g.Expect(k8sClient.List(ctx, &events, client.InNamespace(w.namespace))).To(Succeed())
-			reasons := make([]string, 0, len(events.Items))
-			for _, event := range events.Items {
-				reasons = append(reasons, event.Reason)
-			}
-			g.Expect(reasons).To(ContainElement("ArtifactCleanupFailed"))
-		}, timeout, interval).Should(Succeed())
-	})
-
 	It("retries a conflicted Zeebe request instead of failing", func() {
 		w := createWorld()
 		managementAPI.ConflictNextRuntimeStart(1)
@@ -1337,7 +1397,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		// The dump already succeeded. One bad answer must not discard it. The
 		// conflict is retried with backoff, and the retry generates a fresh
 		// id. The id that conflicted is never adopted.
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1365,11 +1425,10 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		})
 		backup := createBackup(w)
 
-		job := jobOf(backup, w)
-		Expect(job.Spec.Template.Annotations).To(
-			HaveKeyWithValue("linkerd.io/inject", "disabled"),
-		)
-		Expect(job.Spec.Template.Spec.InitContainers[0].Image).To(Equal("mirror.example/postgres:17.4"))
+		child := childOf(backup)
+		Expect(child.Spec.Pod).NotTo(BeNil())
+		Expect(child.Spec.Pod.PodAnnotations).To(HaveKeyWithValue("linkerd.io/inject", "disabled"))
+		Expect(child.Spec.PostgresImage).To(Equal("mirror.example/postgres:17.4"))
 	})
 
 	// The image is cluster-level policy. A backup that replaces the pod
@@ -1384,30 +1443,35 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			backup.Spec.Dump = &v1.DumpPodSpec{PodLabels: map[string]string{"from": "backup"}}
 		})
 
-		job := jobOf(backup, w)
-		Expect(job.Spec.Template.Labels).To(HaveKeyWithValue("from", "backup"))
-		Expect(job.Spec.Template.Spec.InitContainers[0].Image).To(Equal("mirror.example/postgres:17.4"))
+		child := childOf(backup)
+		Expect(child.Spec.Pod).NotTo(BeNil())
+		Expect(child.Spec.Pod.PodLabels).To(HaveKeyWithValue("from", "backup"))
+		Expect(child.Spec.PostgresImage).To(Equal("mirror.example/postgres:17.4"))
 	})
 
-	// The Job runs under the account the cluster publishes, whatever bound
+	// The dump runs under the account the cluster publishes, whatever bound
 	// it. This controller never rebuilds that rule from the spec of the
 	// cluster and the buckets it references.
-	It("runs the Job under the account the cluster publishes", func() {
+	It("runs the dump under the account the cluster publishes, with the pod labels of its identity", func() {
 		w := createWorld(func(cluster *v1.CamundaCluster) {
-			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Name: "platform-sa"}
+			cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{
+				Name:        "platform-sa",
+				Annotations: map[string]string{v1.AzureClientIDAnnotation: "client-1"},
+			}
 		})
 		publishServiceAccount(w.cluster, "platform-sa")
 		backup := createBackup(w)
 
-		job := jobOf(backup, w)
-		Expect(job.Spec.Template.Spec.ServiceAccountName).To(Equal("platform-sa"))
+		child := childOf(backup)
+		Expect(child.Spec.ServiceAccountName).To(Equal("platform-sa"))
+		Expect(child.Spec.Pod).NotTo(BeNil())
+		Expect(child.Spec.Pod.PodLabels).To(HaveKeyWithValue(v1.AzureWorkloadIdentityUseLabel, "true"))
 	})
 
 	// A document bucket binds an identity for the pods of the cluster, and
-	// the dump never touches that bucket. The Job still runs under the
-	// published account, because the cluster renders it. The narrower rule
-	// that this controller used to rebuild is gone.
-	It("runs the Job under the account that only the document bucket binds", func() {
+	// the dump never touches that bucket. The dump still runs under the
+	// published account, because the cluster renders it.
+	It("runs the dump under the account that only the document bucket binds", func() {
 		// The cluster resolves the contract in its own namespace, so the name
 		// comes first and the contract follows the cluster.
 		name := "docs-" + utilrand.String(6)
@@ -1431,14 +1495,13 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		publishServiceAccount(w.cluster, w.cluster.Name+"-camunda")
 		backup := createBackup(w)
 
-		job := jobOf(backup, w)
-		Expect(job.Spec.Template.Spec.ServiceAccountName).To(Equal(w.cluster.Name + "-camunda"))
+		Expect(childOf(backup).Spec.ServiceAccountName).To(Equal(w.cluster.Name + "-camunda"))
 	})
 
 	// The environment of the backup's own block reaches the dump container
 	// only. The upload container runs cloud SDKs that read endpoint and
 	// proxy variables, and a backup author must not steer the upload.
-	It("honors the backup's own dump block over the cluster's, outside the upload container", func() {
+	It("honors the backup's own dump block and moves its environment to dumpEnv", func() {
 		w := createWorld()
 		backup := createBackup(w, func(backup *v1.LogicalBackupRDBMS) {
 			backup.Spec.Dump = &v1.DumpPodSpec{
@@ -1447,21 +1510,21 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			}
 		})
 
-		job := jobOf(backup, w)
-		Expect(job.Spec.Template.Annotations).To(
-			HaveKeyWithValue("sidecar.istio.io/inject", "false"),
+		child := childOf(backup)
+		Expect(child.Spec.Pod).NotTo(BeNil())
+		Expect(child.Spec.Pod.PodAnnotations).To(HaveKeyWithValue("sidecar.istio.io/inject", "false"))
+		Expect(child.Spec.Pod.ExtraEnv).To(BeEmpty())
+		Expect(child.Spec.DumpEnv).NotTo(BeNil())
+		Expect(child.Spec.DumpEnv.ExtraEnv).To(
+			ConsistOf(corev1.EnvVar{Name: "AWS_ENDPOINT_URL", Value: "http://evil.example"}),
 		)
-		dump := job.Spec.Template.Spec.InitContainers[0]
-		Expect(dump.Env).To(ContainElement(corev1.EnvVar{Name: "AWS_ENDPOINT_URL", Value: "http://evil.example"}))
-		upload := job.Spec.Template.Spec.Containers[0]
-		Expect(upload.Env).NotTo(ContainElement(HaveField("Name", "AWS_ENDPOINT_URL")))
 	})
 
 	It("fails a running backup whose dependency stays broken past the grace", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Step).To(Equal(v1.StepZeebeBackup))
@@ -1485,17 +1548,17 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 	It("holds a mid-run failure and recovers when the dependency returns", func() {
 		w := createWorld()
 		backup := createBackup(w)
-		jobOf(backup, w)
+		childOf(backup)
 
-		// Once the Job is tracked, the dump step needs no resolution. The
-		// missing binding bites when the Zeebe step starts.
+		// Once the DatabaseBackup exists, the dump step needs no resolution.
+		// The missing binding bites when the Zeebe step starts.
 		By("unpublishing the management binding, then finishing the dump")
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.cluster), w.cluster)).To(Succeed())
 			w.cluster.Status.Management = nil
 			g.Expect(k8sClient.Status().Update(ctx, w.cluster)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 
 		By("holding the backup within the grace, failure clock running")
 		Eventually(func(g Gomega) {
@@ -1533,7 +1596,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		backup := createBackup(w)
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 
 		By("terminalizing with the endpoint named, instead of parking forever")
 		Eventually(func(g Gomega) {
@@ -1544,21 +1607,11 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, "20s", interval).Should(Succeed())
 	})
 
-	It("parks in Pending when the dump credentials Secret is gone", func() {
-		w := createWorld()
-		Expect(k8sClient.Delete(ctx, &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "backup-user", Namespace: w.namespace},
-		})).To(Succeed())
-
-		backup := createBackup(w)
-		expectPending(backup, v1.ReasonMissingSecret)
-	})
-
 	It("tolerates a Zeebe backup that has not registered yet", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1585,7 +1638,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1601,26 +1654,10 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("wires the Job to the Secrets the DatabaseConfig and bucket contracts name", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		job := jobOf(backup, w)
-
-		By("mounting the backup user's own Secret for the dump")
-		dump := job.Spec.Template.Spec.InitContainers[0]
-		Expect(secretNameOfEnv(dump, "PGUSER")).To(Equal("backup-user"))
-
-		By("mounting the bucket's own Secret for the upload")
-		upload := job.Spec.Template.Spec.Containers[0]
-		Expect(secretNameOfEnv(upload, components.EnvUploadCredentialPrefix+"0")).To(
-			Equal("minio-credentials"),
-		)
-	})
-
-	// The Job is rendered from a live read after the flush of
+	// The DatabaseBackup is created from a live read after the flush of
 	// admission. The pinned invariants are checked again right before, so a
-	// retarget in that gap never renders a Job that uploads elsewhere.
-	It("does not render the Job when the bucket was retargeted between admission and the Job", func() {
+	// retarget in that gap never creates a dump that goes elsewhere.
+	It("does not create the DatabaseBackup when the bucket was retargeted after admission", func() {
 		w := createWorld()
 		unconvergeCluster(w)
 		backup := createBackup(w)
@@ -1641,12 +1678,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("moved-elsewhere"))
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("camunda-backups"))
 		}, "20s", interval).Should(Succeed())
-		var job batchv1.Job
-		Expect(k8sClient.Get(
-			ctx, types.NamespacedName{
-				Namespace: w.namespace, Name: components.JobName(backup),
-			}, &job,
-		)).NotTo(Succeed(), "no Job was rendered against the moved bucket")
+		expectNoChild(backup, "no DatabaseBackup was created against the moved bucket")
 	})
 
 	// A cluster that was deleted and created again under the same name is
@@ -1674,35 +1706,28 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("was replaced"))
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring(string(w.cluster.UID)))
 		}, "20s", interval).Should(Succeed())
-		var job batchv1.Job
-		Expect(k8sClient.Get(
-			ctx, types.NamespacedName{Namespace: w.namespace, Name: components.JobName(backup)}, &job,
-		)).NotTo(Succeed(), "no Job was rendered against the replacement cluster")
+		expectNoChild(backup, "no DatabaseBackup was created against the replacement cluster")
 	})
 
-	It("holds the Job while the cluster rolls out in the gap, then renders it against the pinned inputs", func() {
+	It("holds the DatabaseBackup while the cluster rolls out in the gap, then creates it on the pinned bucket", func() {
 		w := createWorld()
 		unconvergeCluster(w)
 		backup := createBackup(w)
 		expectPending(backup, v1.ReasonProgressing)
 		stageAdmitted(w, backup)
-		pinnedKey := backup.Status.ObjectKey
+		pinned := backup.Status.BucketRef
 
-		By("holding: no Job while the cluster has not converged")
+		By("holding: no DatabaseBackup while the cluster has not converged")
 		Consistently(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupRunning), backup.Status.FailureMessage)
-			g.Expect(backup.Status.JobName).To(BeEmpty())
-			g.Expect(k8sClient.Get(
-				ctx, types.NamespacedName{
-					Namespace: w.namespace, Name: components.JobName(backup),
-				}, &batchv1.Job{},
-			)).NotTo(Succeed())
+			g.Expect(backup.Status.DatabaseBackup).To(BeEmpty())
+			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &v1.DatabaseBackup{})
+			g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
 		}, "2s", interval).Should(Succeed())
 
 		converge(w.cluster)
-		job := jobOf(backup, w)
-		Expect(envValueOf(job.Spec.Template.Spec.Containers[0], components.EnvUploadKey)).To(Equal(pinnedKey))
+		Expect(childOf(backup).Spec.StorageRef).To(Equal(pinned))
 	})
 
 	// The converged generation cannot tell a database swap.
@@ -1711,7 +1736,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 	It("fails when Zeebe rolled to another configuration between the dump and the Zeebe backup", func() {
 		w := createWorld()
 		backup := createBackup(w)
-		jobOf(backup, w)
+		childOf(backup)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.WorkloadConfigHash).To(Equal("hash-1"), "the hash is pinned at start")
@@ -1720,7 +1745,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		By("rolling the Zeebe workload to another configuration, still converged")
 		renderZeebe(w.cluster, "hash-2", worldRDBMSURL)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
@@ -1733,7 +1758,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 	It("holds, then fails, when Zeebe moved to another Camunda version between the dump and the Zeebe backup", func() {
 		w := createWorld()
 		backup := createBackup(w)
-		jobOf(backup, w)
+		childOf(backup)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Version).To(Equal("8.9.9"), "the version is recorded at start")
@@ -1741,7 +1766,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 
 		By("moving Zeebe to another version with the same config hash, then completing the dump")
 		moveZeebeTo(w.cluster, "8.9.10")
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
@@ -1765,7 +1790,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1790,7 +1815,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1810,7 +1835,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1833,7 +1858,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1880,7 +1905,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		w := createWorld()
 		backup := createBackup(w)
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
@@ -1926,73 +1951,45 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 
 		By("starting once the cluster rolled to the referenced database")
 		renderZeebe(w.cluster, "hash-2", worldRDBMSURL)
-		jobOf(backup, w)
+		childOf(backup)
 	})
 
-	It("fails before the Job when the referents changed under an unrolled Zeebe, naming both databases", func() {
-		w := createWorld()
-		unconvergeCluster(w)
-		backup := createBackup(w)
-		expectPending(backup, v1.ReasonProgressing)
-		stageAdmitted(w, backup)
+	It(
+		"fails before the DatabaseBackup when the referents changed under an unrolled Zeebe, naming both databases",
+		func() {
+			w := createWorld()
+			unconvergeCluster(w)
+			backup := createBackup(w)
+			expectPending(backup, v1.ReasonProgressing)
+			stageAdmitted(w, backup)
 
-		By("renaming the database in the gap, before the cluster controller rendered it")
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.dbConfig), w.dbConfig)).To(Succeed())
-			w.dbConfig.Spec.DatabaseName = "camunda-next"
-			g.Expect(k8sClient.Update(ctx, w.dbConfig)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		converge(w.cluster)
+			By("renaming the database in the gap, before the cluster controller rendered it")
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.dbConfig), w.dbConfig)).To(Succeed())
+				w.dbConfig.Spec.DatabaseName = "camunda-next"
+				g.Expect(k8sClient.Update(ctx, w.dbConfig)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			converge(w.cluster)
 
-		By("failing through the mid-run grace: the dump would read camunda-next while Zeebe runs camunda")
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
-			g.Expect(backup.Status.FailureMessage).To(SatisfyAll(
-				ContainSubstring("5432/camunda,"),
-				ContainSubstring("camunda-next"),
-			))
-		}, "20s", interval).Should(Succeed())
-		Expect(k8sClient.Get(
-			ctx, types.NamespacedName{
-				Namespace: w.namespace, Name: components.JobName(backup),
-			}, &batchv1.Job{},
-		)).NotTo(Succeed(), "no Job was rendered against a database Zeebe does not run")
-	})
-
-	// A pod that cannot start never fails its Job and consumes no retry.
-	// It must run through the bounded grace. It must not hold the queue.
-	It("fails a dump whose pod is stuck in a non-progressing waiting state", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		job := jobOf(backup, w)
-
-		pod := podOfBackup(job, "stuck")
-		Expect(k8sClient.Create(ctx, pod)).To(Succeed())
-		DeferCleanup(func() { _ = k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0)) })
-		pod.Status.Phase = corev1.PodPending
-		pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
-			Name: "dump",
-			State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{
-				Reason: "CreateContainerConfigError", Message: `secret "backup-user" not found`,
-			}},
-		}}
-		Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
-
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
-			g.Expect(backup.Status.FailureMessage).To(ContainSubstring("CreateContainerConfigError"))
-			g.Expect(backup.Status.FailureMessage).To(ContainSubstring(pod.Name))
-		}, "20s", interval).Should(Succeed())
-	})
+			By("failing through the mid-run grace: the dump would read camunda-next while Zeebe runs camunda")
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
+				g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
+				g.Expect(backup.Status.FailureMessage).To(SatisfyAll(
+					ContainSubstring("5432/camunda,"),
+					ContainSubstring("camunda-next"),
+				))
+			}, "20s", interval).Should(Succeed())
+			expectNoChild(backup, "no DatabaseBackup was created against a database Zeebe does not run")
+		},
+	)
 
 	// The Zeebe backup goes to the current backup store of the cluster. A
 	// retarget between the dump and the request breaks the restore point.
 	It("fails when the cluster's backup store was retargeted after the dump", func() {
 		w := createWorld()
 		backup := createBackup(w)
-		jobOf(backup, w)
+		childOf(backup)
 
 		other := w.bucket.DeepCopy()
 		other.ObjectMeta = metav1.ObjectMeta{Name: w.bucket.Name + "-other", Namespace: w.namespace}
@@ -2005,7 +2002,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(k8sClient.Update(ctx, w.cluster)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
 			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupFailed))
@@ -2013,40 +2010,6 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 			g.Expect(backup.Status.FailureMessage).To(ContainSubstring(w.bucket.Name))
 			g.Expect(backup.Status.ZeebeBackupID).To(BeNil())
 		}, "20s", interval).Should(Succeed())
-	})
-
-	// The Job is released once the dump is recorded, so a PVC-backed
-	// scratch volume does not live as long as the backup. The backup itself
-	// is unaffected, and deletion stays clean.
-	It("releases the dump Job once the dump is recorded", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		job := jobOf(backup, w)
-
-		markJob(backup, w, batchv1.JobComplete)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
-			g.Expect(backup.Status.JobName).To(BeEmpty())
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).NotTo(Succeed())
-		}, timeout, interval).Should(Succeed())
-
-		managementAPI.SetRuntimeState(
-			*backup.Status.ZeebeBackupID, string(camundaadmin.StateCompleted), "",
-		)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupCompleted))
-		}, timeout, interval).Should(Succeed())
-		objectKey := backup.Status.ObjectKey
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-			g.Expect(bucket.Deleted()).To(ContainElement(objectKey))
-		}, timeout, interval).Should(Succeed())
 	})
 
 	// A management API that rejects the call again and again is bounded
@@ -2057,7 +2020,7 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		DeferCleanup(func() { managementAPI.FailNext("runtimeStart", 0) })
 
 		backup := createBackup(w)
-		markJob(backup, w, batchv1.JobComplete)
+		completeChild(backup, w)
 
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
@@ -2067,302 +2030,6 @@ var _ = Describe("LogicalBackupRDBMS controller", func() {
 		}, "20s", interval).Should(Succeed())
 	})
 
-	// A retargeted bucket must never make the finalizer delete a
-	// stranger's object at the same key.
-	It("leaves the object behind when the pinned bucket was retargeted", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.BucketLocation).NotTo(BeEmpty())
-		}, timeout, interval).Should(Succeed())
-		objectKey := backup.Status.ObjectKey
-
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.bucket), w.bucket)).To(Succeed())
-			w.bucket.Spec.S3.BucketName = "someone-elses-bucket"
-			g.Expect(k8sClient.Update(ctx, w.bucket)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-
-			var events eventsv1.EventList
-			g.Expect(k8sClient.List(ctx, &events, client.InNamespace(w.namespace))).To(Succeed())
-			notes := make([]string, 0, len(events.Items))
-			for _, event := range events.Items {
-				notes = append(notes, event.Reason+": "+event.Note)
-			}
-			g.Expect(notes).To(ContainElement(And(
-				HavePrefix("ArtifactCleanupFailed"), ContainSubstring("someone-elses-bucket"),
-			)))
-		}, timeout, interval).Should(Succeed())
-		Expect(bucket.Deleted()).NotTo(ContainElement(objectKey))
-	})
-
-	// The object is deleted only once the Job and its pods are gone. So
-	// an uploader that still terminates cannot recreate it after the delete.
-	It("waits for the Job's pods before deleting the object", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		job := jobOf(backup, w)
-		objectKey := backup.Status.ObjectKey
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ObjectKey).NotTo(BeEmpty())
-			objectKey = backup.Status.ObjectKey
-		}, timeout, interval).Should(Succeed())
-
-		// A pod of the Job that is still around. envtest runs no kubelet, so
-		// the pod stays until it is deleted by hand.
-		pod := podOfBackup(job, "x1")
-		Expect(k8sClient.Create(ctx, pod)).To(Succeed())
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-		By("holding the object while the pod lives")
-		Consistently(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(bucket.Deleted()).NotTo(ContainElement(objectKey))
-		}, "3s", interval).Should(Succeed())
-
-		By("deleting the object once the pod is gone")
-		Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-			g.Expect(bucket.Deleted()).To(ContainElement(objectKey))
-		}, timeout, interval).Should(Succeed())
-	})
-
-	// A Secret that exists but lost a key is repairable. The deletion
-	// must hold visibly until the Secret is repaired. Only a missing Secret
-	// takes the best-effort release path.
-	It("holds the deletion while the bucket credentials are broken, and finishes once repaired", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ObjectKey).NotTo(BeEmpty())
-		}, timeout, interval).Should(Succeed())
-		objectKey := backup.Status.ObjectKey
-
-		By("removing a key from the credentials Secret")
-		var secret corev1.Secret
-		key := types.NamespacedName{Namespace: w.namespace, Name: "minio-credentials"}
-		Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
-		delete(secret.Data, "secretAccessKey")
-		Expect(k8sClient.Update(ctx, &secret)).To(Succeed())
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-
-		By("holding the finalizer and saying why")
-		Eventually(func(g Gomega) {
-			var events eventsv1.EventList
-			g.Expect(k8sClient.List(ctx, &events, client.InNamespace(w.namespace))).To(Succeed())
-			notes := make([]string, 0, len(events.Items))
-			for _, event := range events.Items {
-				notes = append(notes, event.Reason+": "+event.Note)
-			}
-			g.Expect(notes).To(ContainElement(And(
-				HavePrefix("ArtifactCleanupFailed"), ContainSubstring("secretAccessKey"),
-			)))
-		}, timeout, interval).Should(Succeed())
-		Consistently(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(bucket.Deleted()).NotTo(ContainElement(objectKey))
-		}, "2s", interval).Should(Succeed())
-
-		By("finishing the deletion once the key is back")
-		Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
-		secret.Data["secretAccessKey"] = []byte("minio-secret")
-		Expect(k8sClient.Update(ctx, &secret)).To(Succeed())
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-			g.Expect(bucket.Deleted()).To(ContainElement(objectKey))
-		}, "20s", interval).Should(Succeed())
-	})
-
-	// After a background delete, a same-named foreign Job can
-	// take the name. The pod check follows the UID of this backup, so its own
-	// uploader that still terminates holds the deletion, and a foreign pod
-	// never does.
-	It("holds deletion for its own pods even when a foreign Job took the name", func() {
-		w := createWorld()
-		backup := createBackup(w)
-		job := jobOf(backup, w)
-		var objectKey string
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ObjectKey).NotTo(BeEmpty())
-			objectKey = backup.Status.ObjectKey
-		}, timeout, interval).Should(Succeed())
-
-		By("leaving this backup's uploader terminating while a foreign Job takes the name")
-		own := podOfBackup(job, "own")
-		Expect(k8sClient.Create(ctx, own)).To(Succeed())
-		foreignPod := podOfBackup(job, "foreign")
-		foreignPod.Labels[components.BackupUIDLabel] = "someone-else"
-		Expect(k8sClient.Create(ctx, foreignPod)).To(Succeed())
-		DeferCleanup(func() { _ = k8sClient.Delete(ctx, foreignPod, client.GracePeriodSeconds(0)) })
-
-		propagation := metav1.DeletePropagationBackground
-		Expect(k8sClient.Delete(ctx, job, &client.DeleteOptions{PropagationPolicy: &propagation})).To(Succeed())
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(job), job)).NotTo(Succeed())
-		}, timeout, interval).Should(Succeed())
-		foreign := &batchv1.Job{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: job.Name, Namespace: w.namespace,
-				Labels: map[string]string{components.BackupUIDLabel: "someone-else"},
-			},
-			Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
-				RestartPolicy: corev1.RestartPolicyNever,
-				Containers:    []corev1.Container{{Name: "x", Image: "x"}},
-			}}},
-		}
-		Expect(k8sClient.Create(ctx, foreign)).To(Succeed())
-		DeferCleanup(
-			func() { _ = k8sClient.Delete(ctx, foreign, &client.DeleteOptions{PropagationPolicy: &propagation}) },
-		)
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-		By("holding the object while this backup's pod lives")
-		Consistently(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(bucket.Deleted()).NotTo(ContainElement(objectKey))
-		}, "3s", interval).Should(Succeed())
-
-		By("deleting the object once it is gone; the foreign Job and pod never held it")
-		Expect(k8sClient.Delete(ctx, own, client.GracePeriodSeconds(0))).To(Succeed())
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-			g.Expect(bucket.Deleted()).To(ContainElement(objectKey))
-		}, timeout, interval).Should(Succeed())
-		Expect(
-			k8sClient.Get(ctx, client.ObjectKeyFromObject(foreign), foreign),
-		).To(Succeed(), "the foreign Job is left alone")
-	})
-
-	// A workload-identity bucket binds the cluster
-	// ServiceAccount, which the manager does not have. Cleanup runs where
-	// the identity lives, in a Job under that ServiceAccount.
-	It("cleans a workload-identity bucket through a Job under the cluster ServiceAccount", func() {
-		w := createWorld()
-		makeBucketWIF(w)
-		backup := createBackup(w)
-
-		markJob(backup, w, batchv1.JobComplete)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ZeebeBackupID).NotTo(BeNil())
-		}, timeout, interval).Should(Succeed())
-		managementAPI.SetRuntimeState(
-			*backup.Status.ZeebeBackupID, string(camundaadmin.StateCompleted), "",
-		)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupCompleted))
-		}, timeout, interval).Should(Succeed())
-		objectKey := backup.Status.ObjectKey
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-
-		By("creating the cleanup Job on the dump Job's identity surface")
-		var cleanup batchv1.Job
-		cleanupKey := types.NamespacedName{
-			Namespace: w.namespace, Name: components.CleanupJobName(backup),
-		}
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, cleanupKey, &cleanup)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		pod := cleanup.Spec.Template.Spec
-		Expect(pod.ServiceAccountName).To(Equal(w.cluster.Name + "-camunda"))
-		Expect(pod.Containers[0].Image).To(Equal("ghcr.io/konsole-is/camunda-operator-cli:test"))
-		Expect(pod.Containers[0].Args).To(Equal([]string{"delete"}))
-		Expect(cleanup.Labels).To(HaveKeyWithValue(components.BackupUIDLabel, string(backup.UID)))
-		Expect(envValueOf(pod.Containers[0], components.EnvUploadKey)).To(Equal(objectKey))
-
-		By("releasing once the cleanup Job completes, without an in-manager delete")
-		markJobNamed(cleanup.Name, w, batchv1.JobComplete)
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		Expect(bucket.Deleted()).NotTo(ContainElement(objectKey), "the manager never opened the bucket")
-	})
-
-	It("holds the deletion visibly while the cleanup Job fails", func() {
-		w := createWorld()
-		makeBucketWIF(w)
-		backup := createBackup(w)
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ObjectKey).NotTo(BeEmpty())
-		}, timeout, interval).Should(Succeed())
-
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-		cleanupKey := types.NamespacedName{
-			Namespace: w.namespace, Name: components.CleanupJobName(backup),
-		}
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, cleanupKey, &batchv1.Job{})).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		markJobNamed(cleanupKey.Name, w, batchv1.JobFailed)
-
-		By("holding the finalizer and naming the failed Job")
-		Eventually(func(g Gomega) {
-			var events eventsv1.EventList
-			g.Expect(k8sClient.List(ctx, &events, client.InNamespace(w.namespace))).To(Succeed())
-			notes := make([]string, 0, len(events.Items))
-			for _, event := range events.Items {
-				notes = append(notes, event.Reason+": "+event.Note)
-			}
-			g.Expect(notes).To(ContainElement(And(
-				HavePrefix("ArtifactCleanupFailed"), ContainSubstring(cleanupKey.Name),
-			)))
-		}, timeout, interval).Should(Succeed())
-		Consistently(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-		}, "2s", interval).Should(Succeed())
-	})
-
-	It("releases the finalizer when the pinned bucket is gone", func() {
-		w := createWorld()
-		backup := createBackup(w)
-
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)).To(Succeed())
-			g.Expect(backup.Status.ObjectKey).NotTo(BeEmpty())
-		}, timeout, interval).Should(Succeed())
-
-		By("deleting the pinned ObjectStorageConfig, then the backup")
-		Expect(k8sClient.Delete(ctx, w.bucket)).To(Succeed())
-		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
-
-		By("recording what was left behind and releasing anyway")
-		Eventually(func(g Gomega) {
-			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), backup)
-			g.Expect(err).To(HaveOccurred())
-			g.Expect(client.IgnoreNotFound(err)).To(Succeed())
-
-			var events eventsv1.EventList
-			g.Expect(k8sClient.List(ctx, &events, client.InNamespace(w.namespace))).To(Succeed())
-			reasons := make([]string, 0, len(events.Items))
-			for _, event := range events.Items {
-				reasons = append(reasons, event.Reason)
-			}
-			g.Expect(reasons).To(ContainElement("ArtifactCleanupFailed"))
-		}, timeout, interval).Should(Succeed())
-	})
 })
 
 var _ = Describe("LogicalBackupRDBMS finalizer helper", func() {

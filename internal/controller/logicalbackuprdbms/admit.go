@@ -24,7 +24,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -33,30 +32,18 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/management"
-	"github.com/konsole-is/camunda-operator/pkg/mirror"
 )
 
-// dumpResolution is what the Dumping step needs to render its Job.
+// dumpResolution is what the Dumping step needs to create its DatabaseBackup.
 type dumpResolution struct {
 	cluster *v1.CamundaCluster
-	bucket  *v1.ObjectStorageConfig
-	// pod shapes the pod of the Job, and image runs its dump container. They
-	// come from different owners. The pod settings can come from the backup,
-	// but the image always comes from the cluster. podOwned reports that
-	// they come from the backup.
-	pod           *v1.DumpPodSpec
-	podOwned      bool
-	image         string
-	account       string
-	accountLabels map[string]string
-	bucketSecret  string
-	dbSecret      v1.LocalCredentialsSecretRef
-	server        *v1.DatabaseServerConfig
-	dbConfig      *v1.DatabaseConfig
+	// clusterDump is the spec.backup.dump block of the cluster through its
+	// preset, or nil.
+	clusterDump *v1.BackupDumpSpec
 }
 
 // admit runs the full pre-checks and starts the backup when they pass. The
@@ -144,9 +131,9 @@ func (r *LogicalBackupRDBMSReconciler) admit(
 	r.start(backup, precheck, highest, hash)
 	started = true
 
-	// The identity must be in status before the Job exists. Otherwise a
-	// crash between the two allocates a second id against an immutable Job
-	// template. The deferred flush writes the identity, and the requeue
+	// The identity must be in status before the DatabaseBackup exists.
+	// Otherwise a crash between the two allocates a second id and pins a
+	// second bucket. The deferred flush writes the identity, and the requeue
 	// re-enters with it recorded.
 	return shortly, nil
 }
@@ -164,10 +151,12 @@ func (r *LogicalBackupRDBMSReconciler) parkPending(
 	return hold{after: r.opts.RetryInterval}
 }
 
-// resolveDump resolves everything that the dump Job renders from. A missing
-// object of the database chain reports InvalidReference before any check of
-// what the chain holds. It returns a failure that the user must see, or an
-// error to retry.
+// resolveDump resolves what the DatabaseBackup of the backup is created
+// from, and checks what a dump must agree with before it starts: the
+// database that Zeebe runs, and the environment of spec.dump. A missing
+// object of the database chain reports InvalidReference. It returns a
+// failure that the user must see, or an error to retry. The DatabaseBackup
+// checks the backup user, the server version, and the Secrets itself.
 func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
@@ -180,94 +169,21 @@ func (r *LogicalBackupRDBMSReconciler) resolveDump(
 	if unresolved != nil {
 		return nil, unresolved.PreCheck(v1.ReasonInvalidReference), nil
 	}
-	dbConfig := storage.Read.DatabaseConfig
-	server := storage.Read.DatabaseServerConfig
-
-	if failure := requireBackupUser(dbConfig); failure != nil {
-		return nil, failure, nil
-	}
-
-	if failure := requireProbedServer(server); failure != nil {
-		return nil, failure, nil
-	}
 
 	if failure, err := r.zeebeRunsDatabase(ctx, precheck.Cluster, storage); err != nil || failure != nil {
 		return nil, failure, err
 	}
 
-	bucketSecret, failure, err := r.resolveCredentials(
-		ctx, precheck.Cluster, precheck.Bucket, *dbConfig.Spec.BackupCredentialsSecretRef,
-	)
+	if failure := checkDumpEnv(backup); failure != nil {
+		return nil, failure, nil
+	}
+
+	clusterDump, failure, err := r.clusterDump(ctx, precheck.Cluster)
 	if err != nil || failure != nil {
 		return nil, failure, err
 	}
 
-	pod, failure, err := r.resolvePod(ctx, precheck.Cluster, backup)
-	if err != nil || failure != nil {
-		return nil, failure, err
-	}
-
-	return &dumpResolution{
-		cluster:       precheck.Cluster,
-		bucket:        precheck.Bucket,
-		pod:           pod.settings,
-		podOwned:      pod.owned,
-		image:         pod.image,
-		account:       pod.account,
-		accountLabels: pod.accountLabels,
-		bucketSecret:  bucketSecret,
-		dbSecret:      *dbConfig.Spec.BackupCredentialsSecretRef,
-		server:        server,
-		dbConfig:      dbConfig,
-	}, nil, nil
-}
-
-// requireBackupUser requires the backup user that a dump runs as.
-func requireBackupUser(dbConfig *v1.DatabaseConfig) *conditions.PreCheckFailure {
-	if dbConfig.Spec.BackupCredentialsSecretRef != nil {
-		return nil
-	}
-
-	return &conditions.PreCheckFailure{
-		Reason: v1.ReasonMissingSecret,
-		Message: fmt.Sprintf(
-			"DatabaseConfig %s has no backupCredentialsSecretRef, which a dump needs",
-			client.ObjectKeyFromObject(dbConfig),
-		),
-	}
-}
-
-// requireProbedServer requires the major version that the controller of the
-// server probed. The dump runs client tools of that major. A guessed major
-// risks a pg_dump that is older than the server.
-func requireProbedServer(server *v1.DatabaseServerConfig) *conditions.PreCheckFailure {
-	if serverProbedForCurrentSpec(server) {
-		return nil
-	}
-
-	return logicalbackup.InvalidReference(
-		"DatabaseServerConfig %s has not been probed for its current spec: its controller "+
-			"publishes status.serverVersion once it reaches the server as declared, and the "+
-			"dump needs it to run matching client tools",
-		client.ObjectKeyFromObject(server),
-	)
-}
-
-// serverProbedForCurrentSpec reports whether the version that the server
-// publishes belongs to the spec that it has now. That is the case when Ready
-// is True for the current generation and a version is recorded. The
-// controller keeps the last version while a retargeted server is unreachable,
-// so the version alone can belong to the old server. Only a current Ready
-// proves that it belongs to this one.
-func serverProbedForCurrentSpec(server *v1.DatabaseServerConfig) bool {
-	if server.Status.ServerVersion == "" {
-		return false
-	}
-	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
-
-	return ready != nil &&
-		ready.Status == metav1.ConditionTrue &&
-		ready.ObservedGeneration == server.Generation
+	return &dumpResolution{cluster: precheck.Cluster, clusterDump: clusterDump}, nil, nil
 }
 
 // zeebeRunsDatabase requires the database that a dump captures to be the one
@@ -286,20 +202,9 @@ func (r *LogicalBackupRDBMSReconciler) zeebeRunsDatabase(
 	cluster *v1.CamundaCluster,
 	storage *clusterstorage.Storage,
 ) (*conditions.PreCheckFailure, error) {
-	workload, failure, err := camundacluster.LiveZeebeWorkload(ctx, r.APIReader, cluster)
+	running, failure, err := r.zeebeDatabase(ctx, cluster)
 	if err != nil || failure != nil {
 		return failure, err
-	}
-
-	running, ok := camundacluster.TemplateEnvValue(&workload.Spec.Template, camundaconfig.KeyRDBMSURL.Env())
-	if !ok {
-		return &conditions.PreCheckFailure{
-			Reason: v1.ReasonProgressing,
-			Message: fmt.Sprintf(
-				"the Zeebe workload %s/%s carries no relational storage URL yet; the backup needs "+
-					"the database it runs to compare against", workload.Namespace, workload.Name,
-			),
-		}, nil
 	}
 
 	db := storage.Database
@@ -320,68 +225,68 @@ func (r *LogicalBackupRDBMSReconciler) zeebeRunsDatabase(
 	return nil, nil
 }
 
-// resolveCredentials checks the two Secrets that the Job mounts. Both
-// contracts live in the namespace of the cluster and name their Secrets
-// there, so the Job mounts them where they are. It returns the name of the
-// bucket credentials Secret, which is empty for workload identity.
-func (r *LogicalBackupRDBMSReconciler) resolveCredentials(
+// zeebeDatabase returns the relational storage URL in the live Zeebe pod
+// template of cluster. A workload that carries no URL yet is a failure with
+// reason Progressing.
+func (r *LogicalBackupRDBMSReconciler) zeebeDatabase(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-	bucket *v1.ObjectStorageConfig,
-	dbSecret v1.LocalCredentialsSecretRef,
 ) (string, *conditions.PreCheckFailure, error) {
-	failure, err := mirror.CheckLocalSecret(
-		ctx, r.APIReader, cluster.Namespace, dbSecret.Name, v1.ReasonMissingSecret, "dump",
-		dbSecret.UsernameKey, dbSecret.PasswordKey,
-	)
+	workload, failure, err := camundacluster.LiveZeebeWorkload(ctx, r.APIReader, cluster)
 	if err != nil || failure != nil {
 		return "", failure, err
 	}
 
-	credentials := bucket.CredentialsSecret()
-	if credentials == nil {
-		return "", nil, nil
+	running, ok := camundacluster.TemplateEnvValue(&workload.Spec.Template, camundaconfig.KeyRDBMSURL.Env())
+	if !ok {
+		return "", &conditions.PreCheckFailure{
+			Reason: v1.ReasonProgressing,
+			Message: fmt.Sprintf(
+				"the Zeebe workload %s/%s carries no relational storage URL yet; the backup needs "+
+					"the database it runs to compare against", workload.Namespace, workload.Name,
+			),
+		}, nil
 	}
 
-	failure, err = mirror.CheckLocalSecret(
-		ctx, r.APIReader, cluster.Namespace, credentials.Name, v1.ReasonMissingCredentials, "bucket",
-		credentials.Keys...,
-	)
-	if err != nil || failure != nil {
-		return "", failure, err
+	return running, nil, nil
+}
+
+// checkDumpEnv applies the environment bound to the spec.dump of the backup.
+// The spec.backup.dump of the cluster is the policy of its owner inside
+// their own boundary, so it has no bound. The CRD schema enforces the
+// extraEnv rule too. The DatabaseBackup checks the same bound again, but the
+// backup checks it here so that a backup with an unsafe source never takes
+// the cluster.
+func checkDumpEnv(backup *v1.LogicalBackupRDBMS) *conditions.PreCheckFailure {
+	if backup.Spec.Dump == nil {
+		return nil
+	}
+	env := &v1.DumpEnvSpec{ExtraEnv: backup.Spec.Dump.ExtraEnv, ExtraEnvFrom: backup.Spec.Dump.ExtraEnvFrom}
+
+	if reserved := databasebackup.ReservedEnv(env); len(reserved) > 0 {
+		return logicalbackup.InvalidReference(
+			"the backup's dump block sets %s in extraEnv; every name under PG or UPLOAD_ is "+
+				"reserved, so a dump cannot be redirected or run as someone else",
+			strings.Join(reserved, ", "),
+		)
+	}
+	if unsafe := databasebackup.UnsafeEnvFrom(env); len(unsafe) > 0 {
+		return logicalbackup.InvalidReference(
+			"the backup's dump block has extraEnvFrom %s without a safe prefix; a source "+
+				"could otherwise supply PGHOSTADDR and redirect the dump",
+			strings.Join(unsafe, ", "),
+		)
 	}
 
-	return credentials.Name, nil, nil
+	return nil
 }
 
-// podResolution is what resolvePod produces: the pod settings, the image, and
-// the ServiceAccount of the Job.
-type podResolution struct {
-	settings *v1.DumpPodSpec
-	// owned reports that settings is the backup's own block. The builders
-	// keep its environment out of the CLI containers.
-	owned         bool
-	image         string
-	account       string
-	accountLabels map[string]string
-}
-
-// resolvePod resolves the pod of the Job through the preset of the cluster
-// when it names one. It resolves the pod settings, the ServiceAccount with
-// the pod labels of its identity, and the image. The pod settings are the backup's own block, which replaces the
-// cluster's as a whole, or else the cluster's block. The image is always the
-// cluster's: the Job runs with the credentials of the cluster, so the
-// executable stays the choice of the cluster owner.
-//
-// The account is the one the cluster publishes on status.serviceAccountName,
-// so the Job runs under the account its pods run under, and under none when
-// the cluster names none. The account is read, never rebuilt: an account the
-// cluster never rendered makes the API server refuse the pod of the Job.
-func (r *LogicalBackupRDBMSReconciler) resolvePod(
+// clusterDump returns the spec.backup.dump block of the cluster, merged with
+// the preset of the cluster when it names one, or nil when neither sets it.
+func (r *LogicalBackupRDBMSReconciler) clusterDump(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
-	backup *v1.LogicalBackupRDBMS,
-) (*podResolution, *conditions.PreCheckFailure, error) {
+) (*v1.BackupDumpSpec, *conditions.PreCheckFailure, error) {
 	merged := cluster.Spec
 	if cluster.Spec.PresetRef != "" {
 		var preset v1.CamundaClusterPreset
@@ -401,59 +306,11 @@ func (r *LogicalBackupRDBMSReconciler) resolvePod(
 		merged = camundacluster.MergeSpec(cluster.Spec, &preset.Spec, nil)
 	}
 
-	settings, owned, image := dumpBlock(merged, backup)
-	// The environment bound applies to the backup's own block only. The
-	// spec.backup.dump of the cluster is the policy of its owner inside
-	// their own boundary. The CRD schema enforces the extraEnv rule too.
-	if backup != nil && backup.Spec.Dump != nil {
-		if reserved := components.ReservedEnv(backup.Spec.Dump); len(reserved) > 0 {
-			return nil, logicalbackup.InvalidReference(
-				"the backup's dump block sets %s in extraEnv; every name under PG or UPLOAD_ is "+
-					"reserved, so a dump cannot be redirected or run as someone else",
-				strings.Join(reserved, ", "),
-			), nil
-		}
-		if unsafe := components.UnsafeEnvFrom(backup.Spec.Dump); len(unsafe) > 0 {
-			return nil, logicalbackup.InvalidReference(
-				"the backup's dump block has extraEnvFrom %s without a safe prefix; a source "+
-					"could otherwise supply PGHOSTADDR and redirect the dump",
-				strings.Join(unsafe, ", "),
-			), nil
-		}
+	if merged.Backup == nil {
+		return nil, nil, nil
 	}
 
-	return &podResolution{
-		settings:      settings,
-		owned:         owned,
-		image:         image,
-		account:       cluster.Status.ServiceAccountName,
-		accountLabels: camundacluster.ClusterAccountPodLabels(cluster),
-	}, nil, nil
-}
-
-// dumpBlock returns the pod settings and the image of the Job of one backup.
-// The settings are the backup's own block, which replaces the cluster's as a
-// whole, or else the cluster's block. owned reports the first case. The image
-// is the cluster's, or empty for the default.
-func dumpBlock(
-	merged v1.CamundaClusterSpec,
-	backup *v1.LogicalBackupRDBMS,
-) (settings *v1.DumpPodSpec, owned bool, image string) {
-	var cluster *v1.BackupDumpSpec
-	if merged.Backup != nil {
-		cluster = merged.Backup.Dump
-	}
-	if cluster != nil {
-		image = cluster.PostgresImage
-	}
-	if backup != nil && backup.Spec.Dump != nil {
-		return backup.Spec.Dump, true, image
-	}
-	if cluster != nil {
-		return &cluster.DumpPodSpec, false, image
-	}
-
-	return nil, false, image
+	return merged.Backup.Dump, nil, nil
 }
 
 // checkManagement checks that the management binding is usable at admission,
@@ -509,11 +366,8 @@ func (r *LogicalBackupRDBMSReconciler) rolledOutConfigHash(
 // backups of this kind that name the same cluster, terminal ones included, or
 // zero. It arbitrates the ID allocation against the siblings that this
 // controller can see. A clock that stepped backwards then cannot hand out an
-// ID that one of them holds. Nothing arbitrates the IDs of deleted resources
-// for the dump. The Zeebe request carries no id, so the cluster answers no
-// conflict for it. That is why the dump key carries the UID of the backup
-// (components.DumpObjectKey). A reused id can never name the object of
-// another backup.
+// ID that one of them holds. The id does not name the dump: the key of the
+// dump carries the UID of the DatabaseBackup.
 func (r *LogicalBackupRDBMSReconciler) highestSiblingBackupID(
 	ctx context.Context,
 	backup *v1.LogicalBackupRDBMS,
@@ -551,9 +405,6 @@ func (r *LogicalBackupRDBMSReconciler) start(
 	cluster := precheck.Cluster
 
 	backup.Status.BackupID = id
-	backup.Status.ObjectKey = components.DumpObjectKey(
-		precheck.Bucket.BasePath(), cluster.Namespace, cluster.Name, id, backup.UID,
-	)
 	backup.Status.BucketRef = precheck.Bucket.Name
 	backup.Status.BucketGeneration = precheck.Bucket.Generation
 	backup.Status.BucketLocation = precheck.Bucket.Location()
@@ -568,7 +419,7 @@ func (r *LogicalBackupRDBMSReconciler) start(
 		Zeebe: logicalbackup.ZeebeSize(cluster.Status.Volumes),
 	})
 
-	conditions.Stage(backup, progressing(backup, "the dump Job starts"))
+	conditions.Stage(backup, progressing(backup, "the DatabaseBackup starts"))
 	r.EventRecorder.Eventf(
 		backup,
 		nil,
@@ -621,8 +472,8 @@ func (r *LogicalBackupRDBMSReconciler) workloadUnchanged(
 // without a bump of the cluster generation. So the converged generation
 // alone cannot prove that Zeebe still runs the database that a dump
 // captures. The backup pins both at start and requires them unchanged
-// before the Job, before the Zeebe request, and on each poll of the Zeebe
-// backup.
+// before the DatabaseBackup, before the Zeebe request, and on each poll of
+// the Zeebe backup.
 func (r *LogicalBackupRDBMSReconciler) runningZeebe(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,

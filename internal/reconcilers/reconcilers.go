@@ -128,7 +128,7 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				Client:    c,
 				APIReader: reader,
 				Scheme:    scheme,
-			}).SetupWithManager(mgr, logicalbackuprdbms.Options{CLIImage: opts.CLIImage})
+			}).SetupWithManager(mgr, logicalbackuprdbms.Options{})
 		}},
 		{"Database", func() error {
 			return (&database.DatabaseReconciler{

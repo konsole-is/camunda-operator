@@ -31,10 +31,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 )
 
-// The dump resolves the whole database chain before it checks what the chain
-// holds, so a chain that ends at a missing server reports that reference
-// first, also when the database names no backup user.
-func TestResolveDumpReportsAMissingServerBeforeAMissingBackupUser(t *testing.T) {
+// A database chain that ends at a missing server reports that reference.
+func TestResolveDumpReportsAMissingServer(t *testing.T) {
 	scheme := runtime.NewScheme()
 	require.NoError(t, v1.AddToScheme(scheme))
 

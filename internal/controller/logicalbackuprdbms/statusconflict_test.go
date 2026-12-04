@@ -21,7 +21,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	batchv1 "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
@@ -51,7 +50,7 @@ var _ = Describe("LogicalBackupRDBMS status write that loses a conflict", func()
 			})
 			DeferCleanup(func() { managementAPI.BeforeNextRuntimeAnswer(nil) })
 
-			markJob(backup, w, batchv1.JobComplete)
+			completeChild(backup, w)
 			Eventually(touched, timeout, interval).Should(Receive(Succeed()))
 
 			Eventually(func(g Gomega) {
