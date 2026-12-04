@@ -25,8 +25,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/conformance"
 )
 
@@ -80,16 +82,19 @@ func TestParseConfigReadsTheSampleIntoTheLibraryConfig(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "config.yaml"))
 	require.NoError(t, err)
 
-	got, err := parseConfig(data)
+	got, err := parseFile(data)
 	require.NoError(t, err)
 
-	assertSampleConfig(t, got)
+	require.NotNil(t, got.registration)
+	assert.Nil(t, got.class)
+	assertSampleConfig(t, *got.registration)
 }
 
 func TestParseConfigLeavesMissingTimeoutsForTheDefaults(t *testing.T) {
-	got, err := parseConfig([]byte("registration: echo\ncases:\n  - name: default\n"))
+	file, err := parseFile([]byte("registration: echo\ncases:\n  - name: default\n"))
 	require.NoError(t, err)
 
+	got := file.registration
 	assert.Equal(t, conformance.Timeouts{}, got.Timeouts)
 	require.Len(t, got.Cases, 1)
 	assert.Nil(t, got.Cases[0].Parameters, "a case without parameters has none")
@@ -108,7 +113,7 @@ func TestParseConfigRefusesUnknownAndMiscasedKeys(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := parseConfig([]byte(tt.yaml))
+			_, err := parseFile([]byte(tt.yaml))
 
 			assert.ErrorContains(t, err, tt.key)
 		})
@@ -116,7 +121,7 @@ func TestParseConfigRefusesUnknownAndMiscasedKeys(t *testing.T) {
 }
 
 func TestParseConfigRefusesDuplicateKeys(t *testing.T) {
-	_, err := parseConfig([]byte("registration: echo\nregistration: other\n"))
+	_, err := parseFile([]byte("registration: echo\nregistration: other\n"))
 
 	assert.ErrorContains(t, err, "registration")
 }
@@ -124,9 +129,85 @@ func TestParseConfigRefusesDuplicateKeys(t *testing.T) {
 func TestParseConfigRefusesATimeoutThatIsNotADuration(t *testing.T) {
 	for _, value := range []string{"300", "5 minutes"} {
 		t.Run(value, func(t *testing.T) {
-			_, err := parseConfig([]byte("timeouts:\n  ready: " + value + "\n"))
+			_, err := parseFile([]byte("timeouts:\n  ready: " + value + "\n"))
 
 			assert.ErrorContains(t, err, "timeouts.ready")
 		})
 	}
+}
+
+// sampleClassConfig is the library config of testdata/class.yaml.
+func sampleClassConfig() conformance.ClassConfig {
+	return conformance.ClassConfig{
+		Class:     "managed-postgres",
+		Namespace: "conformance-managed-postgres",
+		Server: v1.DatabaseServerSpec{
+			Version:       "17",
+			Size:          &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"},
+			Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
+			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
+			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
+		},
+		SizeForm: conformance.SizeFormInstanceClass,
+		Timeouts: conformance.ClassTimeouts{Ready: 30 * time.Minute, Recovery: 45 * time.Minute},
+		Skip: []conformance.Skip{{
+			ID:     conformance.ClassContractReachable,
+			Reason: "The cluster of the test cannot reach the database network.",
+		}},
+	}
+}
+
+func TestParseFileReadsTheClassSampleIntoTheClassConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "class.yaml"))
+	require.NoError(t, err)
+
+	got, err := parseFile(data)
+	require.NoError(t, err)
+
+	assert.Nil(t, got.registration)
+	require.NotNil(t, got.class)
+	assert.Equal(t, "managed-postgres", got.name())
+
+	// A quantity keeps the text it was parsed from, which is not part of
+	// the contract.
+	want := sampleClassConfig()
+	cfg := *got.class
+	if assert.NotNil(t, cfg.Server.Storage) && assert.NotNil(t, cfg.Server.Storage.Size) {
+		assert.Zero(t, want.Server.Storage.Size.Cmp(*cfg.Server.Storage.Size))
+		want.Server.Storage, cfg.Server.Storage = nil, nil
+	}
+	assert.Equal(t, want, cfg)
+}
+
+func TestParseFileRefusesAFileWithBothRegistrationAndClass(t *testing.T) {
+	_, err := parseFile([]byte("registration: echo\nclass: managed-postgres\n"))
+
+	assert.EqualError(t, err, "set exactly one of registration and class")
+}
+
+func TestParseFileRefusesTheKeysOfTheOtherMode(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+		key  string
+	}{
+		{"cases in a class file", "class: managed-postgres\ncases:\n  - name: default\n", "cases"},
+		{"server in a registration file", "registration: echo\nserver:\n  version: \"17\"\n", "server"},
+		{"a timeout of the other mode", "class: managed-postgres\ntimeouts:\n  outputsReady: 5m\n", "outputsReady"},
+		{"an unknown field of the server", "class: managed-postgres\nserver:\n  versoin: \"17\"\n", "versoin"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseFile([]byte(tt.yaml))
+
+			assert.ErrorContains(t, err, tt.key)
+		})
+	}
+}
+
+func TestParseFileRefusesAClassTimeoutThatIsNotADuration(t *testing.T) {
+	_, err := parseFile([]byte("class: managed-postgres\ntimeouts:\n  quiet: 30\n"))
+
+	assert.ErrorContains(t, err, "timeouts.quiet")
 }
