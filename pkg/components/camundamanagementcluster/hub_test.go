@@ -151,7 +151,9 @@ func hubDatabase() *Database {
 func fixtureHubAttachedClusters() []AttachedCluster {
 	clusters := fixtureAttachedClusters()
 	clusters[0].Endpoints = clusterRoutes("prod", true)
+	clusters[0].ConnectorsVersion = "8.9.22"
 	clusters[0].OptimizeURL = fixtureOptimize
+	clusters[0].OptimizeVersion = "8.9.30"
 	clusters[1].Endpoints = clusterRoutes("staging", false)
 
 	return clusters

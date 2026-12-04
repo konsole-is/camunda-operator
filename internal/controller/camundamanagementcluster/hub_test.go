@@ -21,6 +21,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -124,8 +125,9 @@ var _ = Describe("Hub", func() {
 	})
 
 	// Hub replaces Web Modeler and deploys with the same user, so a plane
-	// that moves from one to the other keeps the user and its password.
-	It("keeps the user of a basic-auth cluster when the plane moves from Web Modeler to Hub", func() {
+	// that replaces Web Modeler with Hub on a database of its own keeps the
+	// user and its password.
+	It("keeps the user of a basic-auth cluster when the plane replaces Web Modeler with Hub", func() {
 		api := newClusterUserAPI()
 		s := newScenario(withWebModeler, withSelector(map[string]string{}))
 		cluster := createBasicCluster(s, api.URL())
@@ -151,6 +153,44 @@ var _ = Describe("Hub", func() {
 				To(Equal(password))
 			g.Expect(rowOf(g, s.mc, cluster).Attached).To(BeTrue())
 		}, "3s", interval).Should(Succeed())
+	})
+
+	// A plane of 8.9 takes no claim on a cluster of 8.10, so a Hub plane that
+	// selects the cluster too can serve it.
+	It("leaves a cluster of 8.10 that an 8.9 plane also selects to a Hub plane", func() {
+		shared := map[string]string{"camunda.io/test-tier": utilrand.String(8)}
+		old := newScenario(withSelector(shared))
+		cluster := createOrchestrationCluster(old, shared, true)
+		publishVersion(cluster, "8.10.13")
+
+		Eventually(func(g Gomega) {
+			g.Expect(rowOf(g, old.mc, cluster).Reason).To(Equal(v1.ReasonUnsupportedVersion))
+		}, timeout, interval).Should(Succeed())
+
+		hub := newScenario(withHub, withSelector(shared))
+
+		expectAttached(hub.mc, cluster)
+		Consistently(func(g Gomega) {
+			g.Expect(rowOf(g, old.mc, cluster).Attached).To(BeFalse())
+			g.Expect(readOrchestrationCluster(g, cluster).Annotations).To(
+				HaveKeyWithValue(components.ClaimAnnotation, ClaimValue(hub.mc)),
+			)
+		}, "3s", interval).Should(Succeed())
+	})
+
+	// A cluster that moves to a newer minor than its plane leaves the plane,
+	// and the plane gives back its claim.
+	It("gives back the claim on a cluster that moves to a newer minor", func() {
+		s := newScenario(withSelector(map[string]string{}))
+		cluster := createOrchestrationCluster(s, nil, true)
+		expectAttached(s.mc, cluster)
+
+		publishVersion(cluster, "8.10.13")
+
+		expectClaimWithdrawn(cluster)
+		Eventually(func(g Gomega) {
+			g.Expect(rowOf(g, s.mc, cluster).Reason).To(Equal(v1.ReasonUnsupportedVersion))
+		}, timeout, interval).Should(Succeed())
 	})
 
 	DescribeTable(
@@ -229,10 +269,11 @@ func withHubClients(f *fixture) {
 }
 
 // moveToHub moves a Web Modeler plane to Hub: Management Identity 8.10, no
-// Console and no Web Modeler, and Hub on the database of Web Modeler.
+// Console and no Web Modeler, and Hub on a database of its own.
 func moveToHub(mc *v1.CamundaManagementCluster) {
 	GinkgoHelper()
 
+	database := createWebModelerDatabase(mc.Namespace)
 	Eventually(func() error {
 		var latest v1.CamundaManagementCluster
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(mc), &latest); err != nil {
@@ -246,7 +287,7 @@ func moveToHub(mc *v1.CamundaManagementCluster) {
 			Version:               "8.10.9",
 			ExternalURL:           modeler.ExternalURL,
 			WebsocketsExternalURL: modeler.WebsocketsExternalURL,
-			DatabaseConfigRef:     modeler.DatabaseConfigRef,
+			DatabaseConfigRef:     database,
 			Mail:                  modeler.Mail,
 		}
 

@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
@@ -60,41 +61,22 @@ const (
 	hubComponentOptimize      = "optimize"
 )
 
-// hubClusterReadinessPath is the readiness endpoint of the orchestration
-// cluster and of connectors
-// (https://docs.camunda.io/docs/self-managed/deployment/helm/configure/health-probes/).
-const hubClusterReadinessPath = "/actuator/health/readiness"
-
 // hubComponent is one entry of the component list of a cluster.
 type hubComponent struct {
-	name, kind                    string
+	name, kind, version           string
 	grpc, rest, webapp, readiness string
 }
 
 // hubClustersEnv renders the cluster list of Hub: one numbered block per
-// cluster that Hub can deploy to, in the order of clusters. The same clusters
-// give the same list, so the pods roll only when a cluster changes.
-//
-// A cluster that publishes no gateway endpoints is left out, and the numbering
-// closes over it, because Hub stops reading at the first index it does not
-// find. Such a cluster appears in status.clusters with the reason NotReady
-// instead.
+// cluster that Hub can deploy to, in the order of clusters, with the rules of
+// numberClusters. The same clusters give the same list, so the pods roll only
+// when a cluster changes.
 //
 // An oidc cluster takes the token of the person who is signed in. A basic-auth
 // cluster takes a user name and a password that Hub asks the person for. The
 // operator publishes a user for that in WebModelerClusterUserSecretName.
 func hubClustersEnv(clusters []AttachedCluster) []corev1.EnvVar {
-	var env []corev1.EnvVar
-	index := 0
-	for _, cluster := range clusters {
-		if cluster.GRPCEndpoint == "" || cluster.RESTEndpoint == "" {
-			continue
-		}
-		env = append(env, hubClusterEnv(cluster, index)...)
-		index++
-	}
-
-	return env
+	return numberClusters(clusters, hubClusterEnv)
 }
 
 // hubClusterEnv renders one numbered block of the cluster list.
@@ -109,18 +91,22 @@ func hubClusterEnv(cluster AttachedCluster, index int) []corev1.EnvVar {
 		{Name: prefix + hubClusterEnvAuthorizationsEnabled, Value: strconv.FormatBool(true)},
 	}
 	for i, comp := range hubClusterComponents(cluster) {
-		env = append(env, hubComponentEnv(prefix+hubClusterEnvComponents+strconv.Itoa(i), cluster.Version, comp)...)
+		env = append(env, hubComponentEnv(prefix+hubClusterEnvComponents+strconv.Itoa(i), comp)...)
 	}
 
 	return env
 }
 
-// hubClusterComponents returns the components of one cluster that Hub lists: the
-// orchestration cluster always, each web application and connectors when the
-// cluster routes them, and the Optimize that reads the cluster. A browser
-// reaches a web application under the external URL of the cluster, so a
-// cluster without one lists its web applications with their readiness alone.
+// hubClusterComponents returns the components of one cluster that Hub lists:
+// the orchestration cluster always, and each web application and connectors
+// when the cluster routes them. The Optimize that runs for the cluster joins
+// them. A browser reaches a web application under the external URL of the
+// cluster, so a cluster without one lists its web applications with their
+// readiness alone. Hub refuses a component without a version, so connectors
+// and Optimize are left out while their version is unknown.
 func hubClusterComponents(cluster AttachedCluster) []hubComponent {
+	// The names of the Services of a cluster follow from its name alone.
+	owner := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Name: cluster.Name, Namespace: cluster.Namespace}}
 	routes := map[string]v1.Endpoint{}
 	for _, endpoint := range cluster.Endpoints {
 		routes[endpoint.Name] = endpoint
@@ -128,13 +114,14 @@ func hubClusterComponents(cluster AttachedCluster) []hubComponent {
 	external := strings.TrimRight(cluster.ExternalURL, "/")
 
 	orchestration := hubComponent{
-		name: "Orchestration Cluster",
-		kind: hubComponentOrchestration,
-		grpc: grpcURL(cluster.GRPCEndpoint),
-		rest: cluster.RESTEndpoint,
+		name:    "Orchestration Cluster",
+		kind:    hubComponentOrchestration,
+		version: cluster.Version,
+		grpc:    grpcURL(cluster.GRPCEndpoint),
+		rest:    cluster.RESTEndpoint,
 	}
 	if route, ok := routes[v1.EndpointREST]; ok {
-		orchestration.readiness = managementReadinessURL(cluster, route)
+		orchestration.readiness = clustercomponents.ReadinessURL(owner, route)
 	}
 	comps := []hubComponent{orchestration}
 
@@ -147,44 +134,47 @@ func hubClusterComponents(cluster AttachedCluster) []hubComponent {
 		if !ok {
 			continue
 		}
-		comp := hubComponent{name: app.name, kind: app.kind, readiness: managementReadinessURL(cluster, route)}
+		comp := hubComponent{
+			name:      app.name,
+			kind:      app.kind,
+			version:   cluster.Version,
+			readiness: clustercomponents.ReadinessURL(owner, route),
+		}
 		if external != "" {
 			comp.webapp = external + route.PathPrefix
 		}
 		comps = append(comps, comp)
 	}
 
-	if route, ok := routes[v1.EndpointConnectors]; ok {
-		rest := serviceURL(route.Service, cluster.Namespace, route.Port)
+	if route, ok := routes[v1.EndpointConnectors]; ok && cluster.ConnectorsVersion != "" {
 		comps = append(comps, hubComponent{
 			name:      "Connectors",
 			kind:      hubComponentConnectors,
-			rest:      rest,
-			readiness: rest + hubClusterReadinessPath,
+			version:   cluster.ConnectorsVersion,
+			rest:      serviceURL(route.Service, cluster.Namespace, route.Port),
+			readiness: clustercomponents.ReadinessURL(owner, route),
 		})
 	}
 
-	if cluster.OptimizeURL != "" {
-		comps = append(comps, hubComponent{name: "Optimize", kind: hubComponentOptimize, webapp: cluster.OptimizeURL})
+	if cluster.OptimizeURL != "" && cluster.OptimizeVersion != "" {
+		comps = append(comps, hubComponent{
+			name:    "Optimize",
+			kind:    hubComponentOptimize,
+			version: cluster.OptimizeVersion,
+			webapp:  cluster.OptimizeURL,
+		})
 	}
 
 	return comps
 }
 
-// managementReadinessURL returns the readiness endpoint of the process behind
-// a route of the orchestration cluster, on the management port of its
-// Service.
-func managementReadinessURL(cluster AttachedCluster, route v1.Endpoint) string {
-	return serviceURL(route.Service, cluster.Namespace, clustercomponents.PortManagement) + hubClusterReadinessPath
-}
-
 // hubComponentEnv renders one numbered component of a cluster. A URL that the
 // component does not have is left out.
-func hubComponentEnv(prefix, version string, comp hubComponent) []corev1.EnvVar {
+func hubComponentEnv(prefix string, comp hubComponent) []corev1.EnvVar {
 	env := []corev1.EnvVar{
 		{Name: prefix + hubComponentEnvName, Value: comp.name},
 		{Name: prefix + hubComponentEnvType, Value: comp.kind},
-		{Name: prefix + hubComponentEnvVersion, Value: version},
+		{Name: prefix + hubComponentEnvVersion, Value: comp.version},
 	}
 	for _, url := range []struct{ suffix, value string }{
 		{hubComponentEnvURLGRPC, comp.grpc},

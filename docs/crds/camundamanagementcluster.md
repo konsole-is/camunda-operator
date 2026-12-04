@@ -253,7 +253,7 @@ spec:
 
 The operator supports `version` `8.9.0` and later.
 
-Management Identity needs a PostgreSQL database of its own. Management Identity, Keycloak, and Web Modeler must each name a different [DatabaseConfig](databaseconfig.md). Two components that name one report `InvalidReference`.
+Management Identity needs a PostgreSQL database of its own. Management Identity, Keycloak, Web Modeler, and Hub must each name a different [DatabaseConfig](databaseconfig.md). Two components that name one report `InvalidReference`.
 
 ### One host for the management plane
 
@@ -465,7 +465,7 @@ spec:
   # ... the rest of your management cluster
 ```
 
-Route `externalUrl` to `my-management-hub-restapi` and `websocketsExternalUrl` to `my-management-hub-websockets`. A browser opens both. The `hub` and `hub-websockets` entries of `status.endpoints` name the two routes. See [Routes](#routes).
+Route `externalUrl` to `my-management-hub-restapi` and `websocketsExternalUrl` to `my-management-hub-websockets`. The images are `camunda/hub` and `camunda/hub-websockets`, which `hubRestapi` and `hubWebsockets` in `spec.images` of the [CamundaPlatformConfig](camundaplatformconfig.md#images) rename. A browser opens both. The `hub` and `hub-websockets` entries of `status.endpoints` name the two routes. See [Routes](#routes).
 
 Hub needs a PostgreSQL database of its own, named by `databaseConfigRef`, and an SMTP server. Hub does not start without `mail.fromAddress`. `mail` takes the same fields as for Web Modeler, `fromName` included. Leave `credentialsSecretRef` unset for a server that needs no credentials. In the two Keycloak modes, `spec.identity.admin.email` is required.
 
@@ -473,7 +473,7 @@ Hub signs people in with the clients of Web Modeler. In the two Keycloak modes, 
 
 The two processes authenticate to each other with credentials in the generated Secret `my-management-hub-pusher`. Delete that Secret to rotate them. Both processes then roll together.
 
-Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that reads a cluster and sets `spec.externalUrl`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
+Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that runs for a cluster, when it names this plane in `spec.managementAuthRef` and sets `spec.externalUrl`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
 
 Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user on a basic-auth cluster. See [Deploy to a cluster](#deploy-to-a-cluster).
 
@@ -527,12 +527,12 @@ status:
 | `ClaimedElsewhere` | Another management plane already serves this cluster. The message names it. | One cluster answers to one management plane. Remove the cluster from one of the two selectors. |
 | `InvalidReference` | The `platformConfigRef` of the cluster does not resolve, or the cluster uses OIDC with another issuer than the management plane. The message says which. | Correct the reference on the cluster, or point the cluster at the issuer of the management plane. See [An OIDC cluster must name the same issuer](#an-oidc-cluster-must-name-the-same-issuer). |
 | `WriteFailed` | The operator failed to write the Console settings on the cluster. | Read the message. The operator tries again. |
-| `UnsupportedVersion` | The cluster runs a newer Camunda minor than the Management Identity of this plane. The message names both versions. | Move the plane to the minor of the cluster. A plane of 8.10 runs Hub. See [Hub](#hub). |
+| `UnsupportedVersion` | The cluster runs a newer Camunda minor than the Management Identity of this plane. The message names both versions. The plane does not claim the cluster, so a plane of that minor can serve it. | Select the cluster with a plane of its minor. A plane of 8.10 runs Hub. See [Hub](#hub). |
 | `BasicAuthUserFailed` | The operator failed to create the `web-modeler` user on this basic-auth cluster. `attached` stays true. | Read the message. It usually names a missing administrator Secret or a cluster that does not answer. |
 
 A problem of one cluster shows only in its row. It never holds `Ready` back.
 
-A selected cluster carries the annotation `camunda.io/management-cluster: my-management-ns/my-management`. The operator removes it when the cluster leaves the selectors, and when you delete this resource.
+A selected cluster carries the annotation `camunda.io/management-cluster: my-management-ns/my-management`. The operator removes it when the cluster leaves the selectors and when you delete this resource. It also removes it when the cluster moves to a newer minor than the plane.
 
 ### An OIDC cluster must name the same issuer
 

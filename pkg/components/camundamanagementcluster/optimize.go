@@ -17,11 +17,11 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	optimizecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 )
 
 // OptimizeCallbackPath is the path that Optimize completes an OIDC login at.
@@ -80,31 +80,27 @@ func OptimizeURLs(rows []v1.AttachedOptimizeStatus) []string {
 	return urls
 }
 
-// LinkOptimizes returns clusters with the OptimizeURL of each cluster set: the
-// spec.externalUrl of the CamundaOptimize that reads it. Of two Optimize
-// instances that read one cluster, the first in namespace and name order
-// wins. A CamundaOptimize reads a cluster of its own namespace. clusters
-// itself is not changed.
+// LinkOptimizes returns clusters with the OptimizeURL and the OptimizeVersion
+// of each cluster set, from the CamundaOptimize that runs for it: the holder
+// that optimizecomponents.AttachmentHolder elects. A cluster whose holder
+// names another ManagementAuthConfig than contract, or names no URL, links
+// nothing. clusters itself is not changed.
 //
-// The caller passes the CamundaOptimizes that name the ManagementAuthConfig of
-// this management cluster, as for AttachedOptimizes.
-func LinkOptimizes(clusters []AttachedCluster, discovered []v1.CamundaOptimize) []AttachedCluster {
-	sorted := slices.Clone(discovered)
-	slices.SortFunc(sorted, func(a, b v1.CamundaOptimize) int {
-		return cmp.Or(strings.Compare(a.Namespace, b.Namespace), strings.Compare(a.Name, b.Name))
-	})
-
-	byCluster := map[string]string{}
-	for _, optimize := range sorted {
-		key := optimize.Namespace + "/" + optimize.Spec.ClusterRef.Name
-		if _, taken := byCluster[key]; optimize.Spec.ExternalURL != "" && !taken {
-			byCluster[key] = optimize.Spec.ExternalURL
-		}
+// optimizes are every CamundaOptimize of the namespaces of clusters, because
+// one that names another contract can still hold the attachment.
+func LinkOptimizes(clusters []AttachedCluster, optimizes []v1.CamundaOptimize, contract string) []AttachedCluster {
+	byNamespace := map[string][]v1.CamundaOptimize{}
+	for _, optimize := range optimizes {
+		byNamespace[optimize.Namespace] = append(byNamespace[optimize.Namespace], optimize)
 	}
 
 	linked := slices.Clone(clusters)
 	for i := range linked {
-		linked[i].OptimizeURL = byCluster[linked[i].Namespace+"/"+linked[i].Name]
+		holder := optimizecomponents.AttachmentHolder(byNamespace[linked[i].Namespace], linked[i].Name)
+		if holder != nil && holder.Spec.ManagementAuthRef == contract && holder.Spec.ExternalURL != "" {
+			linked[i].OptimizeURL = holder.Spec.ExternalURL
+			linked[i].OptimizeVersion = holder.Spec.Version
+		}
 	}
 
 	return linked

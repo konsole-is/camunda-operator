@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -65,13 +66,13 @@ func TestHubClustersEnvRendersEveryComponent(t *testing.T) {
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_READINESS": readiness,
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_NAME":           "Connectors",
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE":           "connectors",
-			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_VERSION":        "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_VERSION":        "8.9.22",
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_REST":      "http://prod-connectors.prod-ns.svc:8080",
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_READINESS": "http://prod-connectors.prod-ns.svc:8080" +
 				"/actuator/health/readiness",
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_NAME":        "Optimize",
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_TYPE":        "optimize",
-			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_VERSION":     "8.9.9",
+			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_VERSION":     "8.9.30",
 			"CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_URLS_WEBAPP": fixtureOptimize,
 		}, env,
 	)
@@ -128,48 +129,86 @@ func TestHubClustersEnvNamesNoConsoleOrKeycloakComponent(t *testing.T) {
 }
 
 // A cluster whose gateway the brokers run publishes its routes on the client
-// Service of the brokers, and the readiness follows that Service.
-func TestHubClustersEnvFollowsTheServiceOfTheRoute(t *testing.T) {
+// Service of the brokers, which carries no management port. The readiness
+// answers on the headless broker Service. camundacluster checks each
+// readiness URL against the Services that a cluster renders.
+func TestHubClustersEnvAsksTheBrokersOfAnEmbeddedGateway(t *testing.T) {
 	t.Parallel()
 
 	cluster := fixtureHubAttachedClusters()[0]
 	for i := range cluster.Endpoints {
-		cluster.Endpoints[i].Service = "prod-zeebe-client"
+		if cluster.Endpoints[i].Name != v1.EndpointConnectors {
+			cluster.Endpoints[i].Service = "prod-zeebe-client"
+		}
 	}
 
 	env := envMap(hubClustersEnv([]AttachedCluster{cluster}))
 
-	assert.Equal(
-		t,
-		"http://prod-zeebe-client.prod-ns.svc:9600/actuator/health/readiness",
-		env["CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_READINESS"],
-	)
+	brokers := "http://prod-zeebe.prod-ns.svc:9600/actuator/health/readiness"
+	assert.Equal(t, brokers, env["CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_READINESS"])
+	assert.Equal(t, brokers, env["CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_READINESS"])
 }
 
-// An Optimize links to the cluster it reads, in its own namespace. Of two
-// that read one cluster the first in namespace and name order wins, and one
-// without a URL links nothing.
+// Hub refuses to start with a component that has no version, so connectors
+// and an Optimize whose version the plane cannot read are left out.
+func TestHubClustersEnvLeavesOutAComponentWithoutAVersion(t *testing.T) {
+	t.Parallel()
+
+	cluster := fixtureHubAttachedClusters()[0]
+	cluster.ConnectorsVersion = ""
+	cluster.OptimizeVersion = ""
+
+	env := envMap(hubClustersEnv([]AttachedCluster{cluster}))
+
+	for name, value := range env {
+		if strings.HasSuffix(name, "_TYPE") {
+			assert.NotContains(t, []string{"connectors", "optimize"}, value, name)
+		}
+		if strings.HasSuffix(name, "_VERSION") {
+			assert.NotEmpty(t, value, name)
+		}
+	}
+	assert.Contains(t, env, "CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_TYPE")
+	assert.NotContains(t, env, "CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE")
+}
+
+// The Optimize that runs for a cluster is the one that the attachment
+// election picks: the oldest in the namespace of the cluster, the name
+// breaking a tie. Hub links it, with its version, when it names this plane
+// and a URL.
 func TestLinkOptimizes(t *testing.T) {
 	t.Parallel()
 
-	optimize := func(namespace, name, cluster, url string) v1.CamundaOptimize {
+	optimize := func(namespace, name, cluster, contract, url string, created int64) v1.CamundaOptimize {
 		o := v1.CamundaOptimize{}
 		o.Namespace, o.Name = namespace, name
+		o.CreationTimestamp = metav1.Unix(created, 0)
 		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
+		o.Spec.ManagementAuthRef = contract
 		o.Spec.ExternalURL = url
+		o.Spec.Version = "8.9.30"
 
 		return o
 	}
 	clusters := fixtureAttachedClusters()
 
-	linked := LinkOptimizes(clusters, []v1.CamundaOptimize{
-		optimize("prod-ns", "z-optimize", "prod", "https://z.example.com"),
-		optimize("prod-ns", "a-optimize", "prod", "https://a.example.com"),
-		optimize("other-ns", "optimize", "staging", "https://other.example.com"),
-		optimize("staging-ns", "optimize", "staging", ""),
-	})
+	linked := LinkOptimizes(
+		clusters, []v1.CamundaOptimize{
+			// The oldest of prod wins over a name that sorts first.
+			optimize("prod-ns", "z-optimize", "prod", "plane", "https://z.example.com", 100),
+			optimize("prod-ns", "a-optimize", "prod", "plane", "https://a.example.com", 200),
+			// Another namespace does not read staging, and the holder of staging
+			// names another plane.
+			optimize("other-ns", "optimize", "staging", "plane", "https://other.example.com", 100),
+			optimize("staging-ns", "optimize", "staging", "other-plane", "https://staging.example.com", 100),
+			// The holder of starting names no URL, so the younger one does not stand in.
+			optimize("starting-ns", "a", "starting", "plane", "", 100),
+			optimize("starting-ns", "b", "starting", "plane", "https://b.example.com", 200),
+		}, "plane",
+	)
 
-	assert.Equal(t, "https://a.example.com", linked[0].OptimizeURL)
+	assert.Equal(t, "https://z.example.com", linked[0].OptimizeURL)
+	assert.Equal(t, "8.9.30", linked[0].OptimizeVersion)
 	assert.Empty(t, linked[1].OptimizeURL)
 	assert.Empty(t, linked[2].OptimizeURL)
 	assert.Empty(t, clusters[0].OptimizeURL, "the input is left as it was")

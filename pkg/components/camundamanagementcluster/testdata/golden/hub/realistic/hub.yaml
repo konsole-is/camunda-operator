@@ -37,7 +37,7 @@ spec:
   template:
     metadata:
       annotations:
-        camunda.io/config-hash: 2ef78dcdc5b15dcf
+        camunda.io/config-hash: 437dc8341b951b73
         camunda.io/service-account-hash: 9b37da76ec7aa7bf
       labels:
         camunda.io/component: hub-restapi
@@ -189,7 +189,7 @@ spec:
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE
           value: connectors
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_VERSION
-          value: 8.9.9
+          value: 8.9.22
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_REST
           value: http://prod-connectors.prod-ns.svc:8080
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_READINESS
@@ -199,7 +199,7 @@ spec:
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_TYPE
           value: optimize
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_VERSION
-          value: 8.9.9
+          value: 8.9.30
         - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_URLS_WEBAPP
           value: https://optimize.example.com
         - name: CAMUNDA_HUB_CLUSTERS_1_ID

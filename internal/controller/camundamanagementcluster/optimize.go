@@ -66,22 +66,21 @@ const rollingOut = "Management Identity is rolling out, and it owns the Optimize
 // discoverOptimizes finds the Optimize instances that this management plane
 // serves, records them in status.optimize, and puts their URLs in the render
 // input. Each attached cluster of the input gets the URL of the Optimize that
-// reads it, which Hub lists, in every mode.
+// runs for it, which Hub lists, in every mode.
 //
-// The oidc mode records no Optimize and registers no callback. The identity
-// provider of the platform config holds the callback URLs there, so the
-// management plane does nothing with the URL for the login, and a row would
-// say that it did.
+// The oidc mode records no Optimize. The identity provider of the platform
+// config holds the callback URLs there, so the management plane does nothing
+// with the URL for the login, and a row would say that it did.
 func (r *Reconciler) discoverOptimizes(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	res *resolved,
 ) error {
-	optimizes, err := r.listOptimizes(ctx, res.ContractName)
+	optimizes, err := r.listOptimizes(ctx)
 	if err != nil {
 		return err
 	}
-	res.Input.Clusters = components.LinkOptimizes(res.Input.Clusters, optimizes)
+	res.Input.Clusters = components.LinkOptimizes(res.Input.Clusters, optimizes, res.ContractName)
 
 	if res.Input.Provider.Mode == components.ModeOIDC {
 		mc.Status.Optimize = nil
@@ -89,33 +88,38 @@ func (r *Reconciler) discoverOptimizes(
 		return nil
 	}
 
-	mc.Status.Optimize = components.AttachedOptimizes(optimizes)
+	mc.Status.Optimize = components.AttachedOptimizes(namingContract(optimizes, res.ContractName))
 	res.Input.OptimizeURLs = components.OptimizeURLs(mc.Status.Optimize)
 
 	return nil
 }
 
-// listOptimizes reads every CamundaOptimize of the Kubernetes cluster that
-// names contract in its spec.managementAuthRef.
+// listOptimizes reads every CamundaOptimize of the Kubernetes cluster.
 //
 // The list is read live rather than from the cache, the way listClusters is.
 // The rendered environment of Management Identity and the redirect URIs of the
 // Optimize client both come out of it, so a stale cache would withdraw the
 // callback of an Optimize that was created moments ago.
-func (r *Reconciler) listOptimizes(ctx context.Context, contract string) ([]v1.CamundaOptimize, error) {
+func (r *Reconciler) listOptimizes(ctx context.Context) ([]v1.CamundaOptimize, error) {
 	var list v1.CamundaOptimizeList
 	if err := r.APIReader.List(ctx, &list); err != nil {
 		return nil, fmt.Errorf("listing the CamundaOptimizes: %w", err)
 	}
 
+	return list.Items, nil
+}
+
+// namingContract returns the CamundaOptimizes of optimizes that name contract
+// in their spec.managementAuthRef.
+func namingContract(optimizes []v1.CamundaOptimize, contract string) []v1.CamundaOptimize {
 	var named []v1.CamundaOptimize
-	for _, optimize := range list.Items {
+	for _, optimize := range optimizes {
 		if optimize.Spec.ManagementAuthRef == contract {
 			named = append(named, optimize)
 		}
 	}
 
-	return named, nil
+	return named
 }
 
 // syncOptimizeCallbacks gives the Optimize client of the realm the login

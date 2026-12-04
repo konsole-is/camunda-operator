@@ -277,3 +277,23 @@ func checkDistinctServiceAccounts(mc *v1.CamundaManagementCluster) *conditions.P
 
 	return nil
 }
+
+// NewerThanPlane reports whether a CamundaCluster of clusterVersion runs a
+// newer Camunda minor than the Management Identity of mc. Such a plane does
+// not serve the cluster, because Console and Web Modeler of 8.9 do not know
+// 8.10, while Hub of 8.10 lists 8.9 clusters too. A version that does not
+// parse, such as the empty version of a cluster that publishes none yet, is
+// not newer.
+func NewerThanPlane(mc *v1.CamundaManagementCluster, clusterVersion string) bool {
+	cluster, err := camundaversion.MinorOf(clusterVersion)
+	if err != nil {
+		return false
+	}
+	plane, err := camundaversion.MinorOf(mc.Spec.Identity.Version)
+	if err != nil {
+		return false
+	}
+	order, err := cluster.Compare(plane)
+
+	return err == nil && order > 0
+}

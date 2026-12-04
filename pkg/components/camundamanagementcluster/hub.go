@@ -17,38 +17,26 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
-	"fmt"
 	"strconv"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
-	"github.com/sourcehawk/operator-component-framework/pkg/feature"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/service"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
-	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // The environment variables of the Hub restapi container. Each one is on the
 // property reference of Hub, in the section its comment names. Hub also reads
-// CAMUNDA_IDENTITY_TYPE, which identity.go declares. Hub reads no
-// CAMUNDA_CONSOLE_* setting and refuses to start with one.
+// CAMUNDA_IDENTITY_TYPE, which identity.go declares.
 //
 // Property reference of the restapi component:
 // https://docs.camunda.io/docs/self-managed/components/hub/configuration/properties/
+//
+// Hub reads its database under the names that modeling.go declares.
 const (
-	// The database connection. Hub needs a PostgreSQL database of its own.
-	hubEnvDatasourceURL      = "SPRING_DATASOURCE_URL"
-	hubEnvDatasourceUsername = "SPRING_DATASOURCE_USERNAME"
-	hubEnvDatasourcePassword = "SPRING_DATASOURCE_PASSWORD"
 	// The SMTP server that Hub sends its notifications through ("SMTP /
 	// email"). Hub does not start without the sender address.
 	hubEnvMailHost        = "SPRING_MAIL_HOST"
@@ -90,15 +78,6 @@ const (
 	hubEnvClientPusherForceTLS = "CAMUNDA_HUB_PUSHER_CLIENT_FORCETLS"
 )
 
-// The environment variables of the Hub websockets container, from
-// "Configuration of the websocket component" on the same page.
-const (
-	hubEnvAppID     = "PUSHER_APP_ID"
-	hubEnvAppKey    = "PUSHER_APP_KEY"
-	hubEnvAppSecret = "PUSHER_APP_SECRET"
-	hubEnvAppPath   = "PUSHER_APP_PATH"
-)
-
 // The literal values that the Hub renderer sets.
 const (
 	// hubRestapiReadinessPath and hubRestapiLivenessPath are the health
@@ -108,139 +87,45 @@ const (
 	hubRestapiReadinessPath = "/health/readiness"
 	hubRestapiLivenessPath  = "/health/liveness"
 	hubWebsocketsHealthPath = "/up"
-	// The containers of the two Deployments.
-	hubRestapiContainer    = "restapi"
-	hubWebsocketsContainer = "websockets"
 )
 
-// hubComponents renders Hub as one component under HubReady: the Secret that
-// pairs the two processes, then the restapi and the websockets Deployment
-// with their Services. Both processes have to answer for the product to work,
-// so one condition covers them, and the Secret is generated for them alone,
-// so it goes when they go.
-//
-// The component is built while spec.hub is unset too, gated off. A management
-// cluster that drops Hub then has its workloads deleted instead of left
-// running, and the gate keeps the Disabled condition out of Ready.
+// hubComponents renders Hub as one component under HubReady, in the shape of
+// modelingComponents.
 func hubComponents(in Input) (Built, error) {
-	deployed := in.Cluster.Spec.Hub != nil
-	gate := feature.NewBooleanGate(deployed)
-
-	pusher, err := hubPusherSecret(in)
+	pusher, err := pusherSecret(in, HubPusherSecretName(in.Cluster), ComponentHub, in.HubPusher)
 	if err != nil {
 		return Built{}, err
 	}
 
-	restapi, err := hubDeploymentResource(
-		in, ComponentHubRestapi, hubRestapiContainer, HubRestapiName(in.Cluster),
-		hubRestapiContainerSpec(in), hubRestapiStrategy(),
+	restapi, err := processDeployment(
+		in, ComponentHubRestapi, HubRestapiName(in.Cluster), hubRestapiContainerSpec(in), hubRestapiStrategy(),
 	)
 	if err != nil {
 		return Built{}, err
 	}
 
-	websockets, err := hubDeploymentResource(
-		in, ComponentHubWebsockets, hubWebsocketsContainer, HubWebsocketsName(in.Cluster),
-		hubWebsocketsContainerSpec(in), nil,
+	websockets, err := processDeployment(
+		in, ComponentHubWebsockets, HubWebsocketsName(in.Cluster), hubWebsocketsContainerSpec(in), nil,
 	)
 	if err != nil {
 		return Built{}, err
 	}
 
-	restapiService, err := service.NewBuilder(hubRestapiService(in)).Build()
-	if err != nil {
-		return Built{}, fmt.Errorf("building the %s component: %w", ComponentHubRestapi, err)
-	}
-
-	websocketsService, err := service.NewBuilder(hubWebsocketsService(in)).Build()
-	if err != nil {
-		return Built{}, fmt.Errorf("building the %s component: %w", ComponentHubWebsockets, err)
-	}
-
-	comp, err := component.NewComponentBuilder().
-		WithName(ComponentHub).
-		WithConditionType(component.ConditionType(v1.ConditionHubReady)).
-		WithFeatureGate(gate).
-		WithResource(pusher, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(restapi, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(websockets, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithGracePeriod(in.GracePeriod).
-		Suspend(in.Suspended).
-		Build()
-	if err != nil {
-		return Built{}, fmt.Errorf("building the %s component: %w", ComponentHub, err)
-	}
-
-	built := Built{Components: []*component.Component{comp}}
-	if deployed {
-		built.Ready = built.Components
-	}
-
-	return built, nil
-}
-
-// hubPusherSecret renders the generated credentials that both Hub processes
-// authenticate the WebSocket connection with. A reused credential carries its
-// apply precondition onto the Secret, so a delete of the Secret always
-// rotates it. The controller must reconcile this component through
-// credentials.NewApplyClient for that to hold.
-func hubPusherSecret(in Input) (*secret.Resource, error) {
-	pusher, err := secret.NewBuilder(&corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        HubPusherSecretName(in.Cluster),
-			Namespace:   in.Cluster.Namespace,
-			Labels:      managedLabels(in, ComponentHub),
-			Annotations: in.HubPusher.Key.PreconditionAnnotations(),
-		},
-		Type: corev1.SecretTypeOpaque,
-		Data: map[string][]byte{
-			PusherAppKeyKey:    []byte(in.HubPusher.Key.Value),
-			PusherAppSecretKey: []byte(in.HubPusher.Secret.Value),
-		},
-	}).Build()
-	if err != nil {
-		return nil, fmt.Errorf("building the %s component: %w", ComponentHub, err)
-	}
-
-	return pusher, nil
-}
-
-// hubDeploymentResource builds one Hub Deployment with the override surfaces
-// of its block layered on top. A nil strategy keeps the Kubernetes default.
-func hubDeploymentResource(
-	in Input,
-	comp string,
-	container string,
-	name string,
-	spec corev1.Container,
-	strategy *appsv1.DeploymentStrategy,
-) (*deployment.Resource, error) {
-	object := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, comp),
-		},
-		Spec: appsv1.DeploymentSpec{
-			Replicas: new(in.replicas(comp)),
-			Selector: &metav1.LabelSelector{MatchLabels: discoveryLabels(in, comp)},
-			Template: podTemplate(in, comp, spec),
-		},
-	}
-	if strategy != nil {
-		object.Spec.Strategy = *strategy
-	}
-
-	workload, err := deployment.NewBuilder(object).
-		WithMutation(workloadmutations.Mutations(in.workload(comp), container)...).
-		Build()
-	if err != nil {
-		return nil, fmt.Errorf("building the %s component: %w", comp, err)
-	}
-
-	return workload, nil
+	return modelingComponents(in, modelingApp{
+		component:  ComponentHub,
+		condition:  v1.ConditionHubReady,
+		deployed:   in.Cluster.Spec.Hub != nil,
+		pusher:     pusher,
+		restapi:    restapi,
+		websockets: websockets,
+		restapiService: restapiService(
+			in, HubRestapiName(in.Cluster), ComponentHubRestapi,
+			HubRestapiServicePortHTTP, HubRestapiServicePortManagement,
+		),
+		websocketsService: websocketsService(
+			in, HubWebsocketsName(in.Cluster), ComponentHubWebsockets, HubWebsocketsServicePortHTTP,
+		),
+	})
 }
 
 // hubRestapiStrategy starts a new restapi pod before it stops an old one. Hub
@@ -264,8 +149,8 @@ func hubRestapiStrategy() *appsv1.DeploymentStrategy {
 // reached does not restart the pods.
 func hubRestapiContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
-		Name:  hubRestapiContainer,
-		Image: images.Resolve(in.Platform, images.WebModelerRestapi, in.hub().Version),
+		Name:  restapiContainer,
+		Image: images.Resolve(in.Platform, images.HubRestapi, in.hub().Version),
 		Env:   hubRestapiEnv(in),
 		Ports: []corev1.ContainerPort{
 			{
@@ -298,11 +183,36 @@ func hubRestapiContainerSpec(in Input) corev1.Container {
 func hubRestapiEnv(in Input) []corev1.EnvVar {
 	spec := in.hub()
 
-	env := hubDatabaseEnv(in.Databases.Hub)
+	env := datasourceEnv(in.Databases.Hub)
 	env = append(env, hubMailEnv(spec.Mail, in.HubMail)...)
-	env = append(env, hubServerEnv(spec)...)
-	env = append(env, hubProviderEnv(in)...)
-	env = append(env, hubPusherEnv(in)...)
+	env = append(env, serverEnv(serverEnvNames{
+		url:         hubEnvServerURL,
+		httpsOnly:   hubEnvHTTPSOnly,
+		contextPath: hubEnvContextPath,
+	}, spec.ExternalURL)...)
+	env = append(env, providerEnv(in, providerEnvNames{
+		clientID:         hubEnvClientID,
+		identityBaseURL:  hubEnvIdentityBaseURL,
+		audienceInternal: hubEnvAudienceInternalAPI,
+		audiencePublic:   hubEnvAudiencePublicAPI,
+		issuerURI:        hubEnvIssuerURI,
+		issuerBackendURL: hubEnvIssuerBackendURL,
+		jwkSetURI:        hubEnvJWKSetURI,
+		usernameClaim:    hubEnvUsernameClaim,
+	})...)
+	env = append(env, pusherEnv(
+		in, pusherEnvNames{
+			host:           hubEnvPusherHost,
+			port:           hubEnvPusherPort,
+			appID:          hubEnvPusherAppID,
+			key:            hubEnvPusherKey,
+			secret:         hubEnvPusherSecret,
+			clientHost:     hubEnvClientPusherHost,
+			clientPort:     hubEnvClientPusherPort,
+			clientPath:     hubEnvClientPusherPath,
+			clientForceTLS: hubEnvClientPusherForceTLS,
+		}, hubPusherTarget(in),
+	)...)
 
 	if ref := in.Platform.LicenseSecretRef; ref != nil {
 		env = append(env, corev1.EnvVar{
@@ -312,30 +222,6 @@ func hubRestapiEnv(in Input) []corev1.EnvVar {
 	}
 
 	return append(env, hubClustersEnv(in.Clusters)...)
-}
-
-// hubDatabaseEnv renders the connection to the Hub database. It is nil while
-// the controller has resolved none, which is every management cluster that
-// does not deploy Hub.
-func hubDatabaseEnv(db *Database) []corev1.EnvVar {
-	if db == nil {
-		return nil
-	}
-
-	return []corev1.EnvVar{
-		{
-			Name:  hubEnvDatasourceURL,
-			Value: fmt.Sprintf("jdbc:postgresql://%s:%d/%s", db.Host, db.Port, db.Name),
-		},
-		{
-			Name:      hubEnvDatasourceUsername,
-			ValueFrom: secretSource(db.Credentials.Name, db.Credentials.UsernameKey),
-		},
-		{
-			Name:      hubEnvDatasourcePassword,
-			ValueFrom: secretSource(db.Credentials.Name, db.Credentials.PasswordKey),
-		},
-	}
 }
 
 // hubMailEnv renders the SMTP server. The user and the password are left out
@@ -364,58 +250,14 @@ func hubMailEnv(mail v1.WebModelerMailSpec, ref *v1.LocalCredentialsSecretRef) [
 	return env
 }
 
-// hubServerEnv renders where a browser reaches Hub. A URL under a path needs
-// the context path, and an http URL needs the redirect to https turned off,
-// which is on by default.
-func hubServerEnv(spec v1.HubSpec) []corev1.EnvVar {
-	external := externalurl.Parse(spec.ExternalURL)
-
-	env := []corev1.EnvVar{
-		{Name: hubEnvServerURL, Value: spec.ExternalURL},
-		{Name: hubEnvHTTPSOnly, Value: strconv.FormatBool(external.Scheme == schemeHTTPS)},
-	}
-	if path := externalurl.ContextPath(external); path != "" {
-		env = append(env, corev1.EnvVar{Name: hubEnvContextPath, Value: path})
-	}
-
-	return env
-}
-
-// hubProviderEnv renders the identity provider and Management Identity. Hub
-// uses the clients of Web Modeler.
-func hubProviderEnv(in Input) []corev1.EnvVar {
-	return providerEnv(in, providerEnvNames{
-		clientID:         hubEnvClientID,
-		identityBaseURL:  hubEnvIdentityBaseURL,
-		audienceInternal: hubEnvAudienceInternalAPI,
-		audiencePublic:   hubEnvAudiencePublicAPI,
-		issuerURI:        hubEnvIssuerURI,
-		issuerBackendURL: hubEnvIssuerBackendURL,
-		jwkSetURI:        hubEnvJWKSetURI,
-		usernameClaim:    hubEnvUsernameClaim,
-	})
-}
-
-// hubPusherEnv renders both sides of the WebSocket pairing as the restapi
-// process needs them: where the WebSocket server is inside the Kubernetes
-// cluster, and where a browser reaches it.
-func hubPusherEnv(in Input) []corev1.EnvVar {
-	external := externalurl.Parse(in.hub().WebsocketsExternalURL)
-	secretName := HubPusherSecretName(in.Cluster)
-
-	return []corev1.EnvVar{
-		{
-			Name:  hubEnvPusherHost,
-			Value: HubWebsocketsName(in.Cluster) + "." + in.Cluster.Namespace + ".svc",
-		},
-		{Name: hubEnvPusherPort, Value: strconv.Itoa(int(HubWebsocketsServicePortHTTP))},
-		{Name: hubEnvPusherAppID, Value: HubPusherAppID},
-		{Name: hubEnvPusherKey, ValueFrom: secretSource(secretName, PusherAppKeyKey)},
-		{Name: hubEnvPusherSecret, ValueFrom: secretSource(secretName, PusherAppSecretKey)},
-		{Name: hubEnvClientPusherHost, Value: external.Hostname()},
-		{Name: hubEnvClientPusherPort, Value: webModelerClientPusherPort(external)},
-		{Name: hubEnvClientPusherPath, Value: webModelerPusherPath(external)},
-		{Name: hubEnvClientPusherForceTLS, Value: strconv.FormatBool(external.Scheme == schemeHTTPS)},
+// hubPusherTarget is the WebSocket server of Hub.
+func hubPusherTarget(in Input) pusherTarget {
+	return pusherTarget{
+		service:     HubWebsocketsName(in.Cluster),
+		port:        HubWebsocketsServicePortHTTP,
+		appID:       HubPusherAppID,
+		secret:      HubPusherSecretName(in.Cluster),
+		externalURL: in.hub().WebsocketsExternalURL,
 	}
 }
 
@@ -423,8 +265,8 @@ func hubPusherEnv(in Input) []corev1.EnvVar {
 // same pairing credentials as the restapi container and nothing else.
 func hubWebsocketsContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
-		Name:  hubWebsocketsContainer,
-		Image: images.Resolve(in.Platform, images.WebModelerWebsockets, in.hub().Version),
+		Name:  websocketsContainer,
+		Image: images.Resolve(in.Platform, images.HubWebsockets, in.hub().Version),
 		Env:   hubWebsocketsEnv(in),
 		Ports: []corev1.ContainerPort{{
 			Name:          portNameHTTP,
@@ -438,68 +280,7 @@ func hubWebsocketsContainerSpec(in Input) corev1.Container {
 	}
 }
 
-// hubWebsocketsEnv renders the environment of the websockets container. The
-// base path travels with the credentials, because the browser is told the
-// same one through CAMUNDA_HUB_PUSHER_CLIENT_PATH.
+// hubWebsocketsEnv renders the environment of the websockets container.
 func hubWebsocketsEnv(in Input) []corev1.EnvVar {
-	external := externalurl.Parse(in.hub().WebsocketsExternalURL)
-	secretName := HubPusherSecretName(in.Cluster)
-
-	return []corev1.EnvVar{
-		{Name: hubEnvAppID, Value: HubPusherAppID},
-		{Name: hubEnvAppKey, ValueFrom: secretSource(secretName, PusherAppKeyKey)},
-		{Name: hubEnvAppSecret, ValueFrom: secretSource(secretName, PusherAppSecretKey)},
-		{Name: hubEnvAppPath, Value: webModelerPusherPath(external)},
-	}
-}
-
-// hubRestapiService renders the Service of the restapi process. Both ports are
-// exposed: the HTTP port serves the user interface and the API, the
-// management port the health endpoints.
-func hubRestapiService(in Input) *corev1.Service {
-	return &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      HubRestapiName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentHubRestapi),
-		},
-		Spec: corev1.ServiceSpec{
-			Selector: discoveryLabels(in, ComponentHubRestapi),
-			Ports: []corev1.ServicePort{
-				{
-					Name:       portNameHTTP,
-					Port:       HubRestapiServicePortHTTP,
-					TargetPort: intstr.FromString(portNameHTTP),
-					Protocol:   corev1.ProtocolTCP,
-				},
-				{
-					Name:       portNameManagement,
-					Port:       HubRestapiServicePortManagement,
-					TargetPort: intstr.FromString(portNameManagement),
-					Protocol:   corev1.ProtocolTCP,
-				},
-			},
-		},
-	}
-}
-
-// hubWebsocketsService renders the Service of the websockets process. The
-// restapi container and the ingress of the browser both reach it here.
-func hubWebsocketsService(in Input) *corev1.Service {
-	return &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      HubWebsocketsName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentHubWebsockets),
-		},
-		Spec: corev1.ServiceSpec{
-			Selector: discoveryLabels(in, ComponentHubWebsockets),
-			Ports: []corev1.ServicePort{{
-				Name:       portNameHTTP,
-				Port:       HubWebsocketsServicePortHTTP,
-				TargetPort: intstr.FromString(portNameHTTP),
-				Protocol:   corev1.ProtocolTCP,
-			}},
-		},
-	}
+	return websocketsEnv(hubPusherTarget(in))
 }

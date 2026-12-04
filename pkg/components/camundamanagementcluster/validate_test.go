@@ -185,6 +185,24 @@ func TestValidateSpecAcceptsHubOnIdentity810(t *testing.T) {
 	})))
 }
 
+// A plane serves clusters of its own minor and of older ones. A version that
+// does not parse is not newer, so a cluster that publishes none yet is not
+// refused for it.
+func TestNewerThanPlane(t *testing.T) {
+	t.Parallel()
+
+	plane89 := newCluster(nil)
+	plane810 := newCluster(func(mc *v1.CamundaManagementCluster) { mc.Spec.Identity.Version = fixtureIdentity810 })
+
+	assert.True(t, NewerThanPlane(plane89, "8.10.0"))
+	assert.False(t, NewerThanPlane(plane89, "8.9.30"))
+	assert.False(t, NewerThanPlane(plane810, "8.9.30"))
+	assert.False(t, NewerThanPlane(plane810, "8.10.13"))
+	assert.True(t, NewerThanPlane(plane810, "8.11.0"))
+	assert.False(t, NewerThanPlane(plane89, ""))
+	assert.False(t, NewerThanPlane(plane89, "8.10"))
+}
+
 // Management Identity, Keycloak, Web Modeler, and Hub each own every table of the
 // database they open, so two of them in one database overwrite each other.
 func TestCheckDistinctDatabases(t *testing.T) {

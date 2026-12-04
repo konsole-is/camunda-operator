@@ -28,9 +28,7 @@ import (
 )
 
 // The settings that make one orchestration cluster report to Console. Camunda
-// 8.9 reads them under camunda.console.ping. Only Console runs on an 8.9 plane,
-// and a plane serves no cluster of a newer minor, so these are the only
-// settings that the operator writes.
+// 8.9 reads them under camunda.console.ping.
 //
 // Console ping configuration:
 // https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/configuration/broker-config/

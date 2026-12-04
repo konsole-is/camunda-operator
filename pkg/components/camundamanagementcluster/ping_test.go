@@ -43,8 +43,7 @@ func TestPingEnv(t *testing.T) {
 }
 
 // The endpoint tells the entries of one management plane from those of
-// another. The Hub endpoint that an older release wrote counts too, so that
-// the withdrawal removes it.
+// another. The Hub endpoint that an older release wrote counts too.
 func TestPingsConsoleReadsTheEndpoint(t *testing.T) {
 	t.Parallel()
 

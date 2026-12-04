@@ -141,6 +141,7 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementclusters/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaoptimizes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusterpresets;camundareleases,verbs=get
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters/status,verbs=get
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaplatformconfigs,verbs=get;list;watch
@@ -692,9 +693,8 @@ func (r *Reconciler) retryInterval() time.Duration {
 }
 
 // withdrawFromDeselected takes back what the management plane put on the
-// orchestration clusters that spec.clusterSelector and spec.namespaceSelector
-// no longer match: the Web Modeler user, the Console ping settings, and the
-// claim.
+// orchestration clusters that it does not keep, as keepsCluster decides: the
+// deploy user, the Console ping settings, and the claim.
 //
 // It is the half of the reconcile that a failed pre-check does not stop.
 // Nothing here reads a resolved reference, and a claim that waits for a broken
@@ -726,6 +726,9 @@ func (r *Reconciler) withdrawFromDeselected(
 	users := make(map[types.UID]bool, len(selected))
 	pings := make(map[client.ObjectKey]bool, len(selected))
 	for _, cluster := range selected {
+		if components.NewerThanPlane(mc, clusterVersion(cluster)) {
+			continue
+		}
 		users[cluster.UID] = true
 		pings[client.ObjectKeyFromObject(cluster)] = true
 	}

@@ -19,6 +19,7 @@ package camundamanagementcluster
 import (
 	"testing"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -431,13 +432,17 @@ func TestWebModelerComponentInputsRollWebModelerAlone(t *testing.T) {
 func TestWebModelerPusherSecretCarriesTheApplyPrecondition(t *testing.T) {
 	t.Parallel()
 
-	fresh, err := webModelerPusherSecret(fixtureWebModelerMinimal(t))
+	webModelerPusher := func(in Input) (*secret.Resource, error) {
+		return pusherSecret(in, PusherSecretName(in.Cluster), ComponentWebModeler, in.Pusher)
+	}
+
+	fresh, err := webModelerPusher(fixtureWebModelerMinimal(t))
 	require.NoError(t, err)
 	object, err := fresh.Preview()
 	require.NoError(t, err)
 	assert.NotContains(t, object.GetAnnotations(), credentials.PreconditionAnnotation)
 
-	reused, err := webModelerPusherSecret(fixtureWebModelerRealistic(t))
+	reused, err := webModelerPusher(fixtureWebModelerRealistic(t))
 	require.NoError(t, err)
 	object, err = reused.Preview()
 	require.NoError(t, err)

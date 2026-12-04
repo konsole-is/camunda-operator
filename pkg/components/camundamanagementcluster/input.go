@@ -279,10 +279,14 @@ type AttachedCluster struct {
 	// Endpoints is status.endpoints of the CamundaCluster: the Service and
 	// the path of each web application and API that Hub lists.
 	Endpoints []v1.Endpoint
-	// OptimizeURL is the URL that browsers reach the Optimize at that reads
-	// this cluster, or empty when no CamundaOptimize that names a URL reads
-	// it.
-	OptimizeURL string
+	// ConnectorsVersion is the version of the connectors that the cluster
+	// runs, or empty while connectors are off or the version is unknown.
+	ConnectorsVersion string
+	// OptimizeURL and OptimizeVersion are the URL that browsers reach the
+	// Optimize at that runs for this cluster, and its version. Both are
+	// empty when no such Optimize names a URL. Build them with
+	// LinkOptimizes.
+	OptimizeURL, OptimizeVersion string
 }
 
 // ResolveIdentityProvider builds the identity provider that every renderer
@@ -315,6 +319,32 @@ func Mode(mc *v1.CamundaManagementCluster) ProviderMode {
 		return ModeKeycloak
 	default:
 		return ModeExternalKeycloak
+	}
+}
+
+// DeploysToClusters reports whether mc runs an application that deploys to
+// the attached clusters: Web Modeler or Hub. Both use the clients of Web
+// Modeler and the same deploy user on a basic-auth cluster.
+func DeploysToClusters(mc *v1.CamundaManagementCluster) bool {
+	return mc.Spec.WebModeler != nil || mc.Spec.Hub != nil
+}
+
+// WebApplications names the applications of mc that call the attached
+// clusters, for a message that a user reads: "Hub", "Console", "Web
+// Modeler", or "Console and Web Modeler". It is "The management plane" when
+// mc runs none of them.
+func WebApplications(mc *v1.CamundaManagementCluster) string {
+	switch spec := mc.Spec; {
+	case spec.Hub != nil:
+		return "Hub"
+	case spec.Console != nil && spec.WebModeler != nil:
+		return "Console and Web Modeler"
+	case spec.Console != nil:
+		return "Console"
+	case spec.WebModeler != nil:
+		return "Web Modeler"
+	default:
+		return "The management plane"
 	}
 }
 
@@ -425,7 +455,7 @@ func resolveOIDCClients(in Input, oidc *v1.OIDCSpec) (ProviderClients, error) {
 		clients.Console = publicClient(*declared.Console)
 	}
 
-	if in.Cluster.Spec.WebModeler != nil || in.Cluster.Spec.Hub != nil {
+	if DeploysToClusters(in.Cluster) {
 		if declared.WebModeler == nil {
 			return ProviderClients{}, missingClient(in, "webModeler")
 		}
@@ -573,7 +603,7 @@ func keycloakClients(in Input) ProviderClients {
 	if in.Cluster.Spec.Console != nil {
 		clients.Console = PublicClient{ID: keycloakClientConsole, Audience: keycloakAudienceConsole}
 	}
-	if in.Cluster.Spec.WebModeler != nil || in.Cluster.Spec.Hub != nil {
+	if DeploysToClusters(in.Cluster) {
 		clients.WebModeler = PublicClient{
 			ID: keycloakClientWebModeler, Audience: keycloakAudienceWebModeler,
 		}

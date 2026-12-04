@@ -18,6 +18,7 @@ package camundacluster
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -71,6 +72,23 @@ func Endpoints(cluster *v1.CamundaCluster, e Effective) []v1.Endpoint {
 	slices.SortFunc(endpoints, func(a, b v1.Endpoint) int { return strings.Compare(a.Name, b.Name) })
 
 	return endpoints
+}
+
+// ReadinessURL returns the URL inside the Kubernetes cluster that answers the
+// readiness of the process behind route, an entry of Endpoints of cluster.
+// The URL names a Service that carries its port. The client Service of the
+// brokers carries no management port, so a route through it answers on the
+// headless broker Service. Connectors answer on the port of their route.
+func ReadinessURL(cluster *v1.CamundaCluster, route v1.Endpoint) string {
+	service, port := route.Service, PortManagement
+	switch {
+	case route.Name == v1.EndpointConnectors:
+		port = route.Port
+	case service == ZeebeClientServiceName(cluster):
+		service = WorkloadName(cluster, ComponentZeebe)
+	}
+
+	return "http://" + service + "." + cluster.Namespace + ".svc:" + strconv.Itoa(int(port)) + healthReadinessPath
 }
 
 // routeService returns the Service that a route to the process names. For

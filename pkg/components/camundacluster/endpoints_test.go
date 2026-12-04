@@ -18,7 +18,9 @@ package camundacluster
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -176,6 +178,52 @@ func TestEveryEndpointNamesARenderedServicePort(t *testing.T) {
 				assert.Contains(
 					t, rendered[endpoint.Service], endpoint.Port,
 					"%s names %s:%d, which the render does not produce", endpoint.Name, endpoint.Service, endpoint.Port,
+				)
+			}
+		})
+	}
+}
+
+// A readiness URL answers only when its Service carries its port. The client
+// Service of embedded brokers carries no management port, so each URL is
+// checked against the Services that the cluster renders, in every topology.
+func TestEveryReadinessURLNamesARenderedServicePort(t *testing.T) {
+	t.Parallel()
+
+	for _, tp := range everyTopology() {
+		t.Run(tp.String(), func(t *testing.T) {
+			t.Parallel()
+
+			in := topologyInput(t, tp)
+			comps, err := Build(in)
+			require.NoError(t, err)
+
+			rendered := map[string][]int32{}
+			for _, comp := range enabledComponents(comps) {
+				for _, obj := range previewObjects(t, comp) {
+					if svc, ok := obj.(*corev1.Service); ok {
+						for _, port := range svc.Spec.Ports {
+							rendered[svc.Name+"."+svc.Namespace+".svc"] = append(
+								rendered[svc.Name+"."+svc.Namespace+".svc"], port.Port,
+							)
+						}
+					}
+				}
+			}
+
+			for _, route := range Endpoints(in.Cluster, in.Effective) {
+				if route.Protocol != v1.EndpointProtocolHTTP {
+					continue
+				}
+				parsed, err := url.Parse(ReadinessURL(in.Cluster, route))
+				require.NoError(t, err)
+				port, err := strconv.Atoi(parsed.Port())
+				require.NoError(t, err)
+
+				assert.Equal(t, "/actuator/health/readiness", parsed.Path, route.Name)
+				assert.Contains(
+					t, rendered[parsed.Hostname()], int32(port),
+					"%s answers readiness at %s, which the render does not serve", route.Name, parsed.Host,
 				)
 			}
 		})
