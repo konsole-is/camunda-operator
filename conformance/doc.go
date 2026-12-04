@@ -22,6 +22,6 @@ limitations under the License.
 // in another language runs the binary plugin-conformance instead.
 //
 // RunClass checks a controller that serves a DatabaseServerClass, against
-// the duties of the guide for class controllers. It uses the Kubernetes API
-// only, so it works with any provider.
+// the duties of the guide for class controllers. It uses only the Kubernetes
+// API.
 package conformance
