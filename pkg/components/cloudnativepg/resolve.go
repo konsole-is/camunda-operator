@@ -210,27 +210,27 @@ func Resolve(
 }
 
 // mergeParameters returns the parameters of server over the defaults of the
-// class, key by key, and the names that it leaves out with their causes. A
-// name that it leaves out in either layer is not in the result at all.
+// class, key by key, and the names that it leaves out with their causes. It
+// checks the value that wins for each name, so a valid value of the server
+// replaces a refused default of the same name.
 //
 // The CRDs cannot check names and values, so this is where a name like
 // "wal_level " or a value with a line break stops. CloudNativePG writes both
 // into the configuration file of PostgreSQL, where they can write a line of
 // their own, and PostgreSQL reads "PORT" as port.
 func mergeParameters(defaults, server map[string]string) (map[string]string, map[string]string) {
-	merged := map[string]string{}
-	refused := map[string]string{}
-	for _, layer := range []map[string]string{defaults, server} {
-		for name, value := range layer {
-			if cause := parameterCause(name, value); cause != "" {
-				refused[name] = cause
-				continue
-			}
-			merged[name] = value
-		}
+	merged := maps.Clone(defaults)
+	if merged == nil {
+		merged = map[string]string{}
 	}
-	for name := range refused {
-		delete(merged, name)
+	maps.Copy(merged, server)
+
+	refused := map[string]string{}
+	for name, value := range merged {
+		if cause := parameterCause(name, value); cause != "" {
+			refused[name] = cause
+			delete(merged, name)
+		}
 	}
 
 	if len(merged) == 0 {

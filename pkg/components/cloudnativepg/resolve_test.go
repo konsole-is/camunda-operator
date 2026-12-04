@@ -420,6 +420,21 @@ func TestResolveGivesTheProviderAnExtensionParameter(t *testing.T) {
 	assert.Empty(t, values.RefusedParameters)
 }
 
+// The value that wins for a name is the one that is checked, so a valid value
+// of the server replaces a refused default of the class.
+func TestResolveGivesTheServerValueOverARefusedClassDefault(t *testing.T) {
+	t.Parallel()
+
+	server := resolveServer()
+	server.Spec.Parameters = map[string]string{"work_mem": "16MB"}
+	settings := &providersv1.CloudNativePGSettingsSpec{Parameters: map[string]string{"work_mem": "8MB\nport = 1"}}
+
+	values, err := Resolve(server, settings, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"work_mem": "16MB"}, values.Parameters)
+	assert.Empty(t, values.RefusedParameters)
+}
+
 // A refused value of the server does not fall back to the class default of
 // the same name: the server runs without that parameter, as ParametersReady
 // says.
