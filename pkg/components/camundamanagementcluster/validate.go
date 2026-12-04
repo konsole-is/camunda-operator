@@ -43,9 +43,9 @@ type referencedDatabase struct {
 // applications are the ones of the minor of Management Identity (Console and
 // Web Modeler up to 8.9, Hub from 8.10), that no two components name one
 // DatabaseConfig, and that no two accounts of the plane have one name. A
-// broken rule comes back as a
-// *conditions.PreCheckFailure, with the reason UnsupportedVersion or
-// InvalidReference, naming the field. A valid spec returns nil.
+// broken rule comes back as a *conditions.PreCheckFailure, with the reason
+// UnsupportedVersion or InvalidReference, naming the field. A valid spec
+// returns nil.
 func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	fields := []camundaField{{field: "spec.identity.version", version: mc.Spec.Identity.Version}}
 	if console := mc.Spec.Console; console != nil {
