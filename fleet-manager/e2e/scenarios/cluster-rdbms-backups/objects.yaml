@@ -2677,6 +2677,20 @@ metadata:
   - apiVersion: core.camunda.io/v1
     fieldsType: FieldsV1
     fieldsV1:
+      f:status:
+        .: {}
+        f:probedAt: {}
+        f:probedEndpoint: {}
+        f:probedSecretKeys: {}
+        f:probedSecretName: {}
+        f:serverVersion: {}
+    manager: fleetscenarios-overlay
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
       f:spec:
         f:adminCredentialsSecretRef:
           f:name: {}
@@ -2696,7 +2710,6 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:status:
-        .: {}
         f:conditions:
           .: {}
           k:{"type":"Ready"}:
@@ -2739,6 +2752,11 @@ status:
     status: "False"
     type: Ready
   observedGeneration: 1
+  probedAt: "2026-01-01T00:00:00Z"
+  probedEndpoint: 127.0.0.1:1
+  probedSecretKeys: username/password
+  probedSecretName: postgres-admin
+  serverVersion: "17"
 ---
 apiVersion: core.camunda.io/v1
 kind: ObjectStorageConfig

@@ -128,6 +128,9 @@ func generate(ctx context.Context, sc *scenario) (_ map[string][]unstructured.Un
 	if err := applyObjects(ctx, c, sco, sim, append([]unstructured.Unstructured{*namespace}, seed...)); err != nil {
 		return nil, fmt.Errorf("applying the seed: %w", err)
 	}
+	if err := applyOverlays(ctx, c, sc.SeedOverlays); err != nil {
+		return nil, fmt.Errorf("applying the seed overlays: %w", err)
+	}
 	sim.add(sc.Workload)
 
 	outputs := map[string][]unstructured.Unstructured{}

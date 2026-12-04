@@ -32,6 +32,27 @@ seed:
         name: es-credentials
         usernameKey: username
         passwordKey: password
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: pg-admin
+      namespace: team-b
+    stringData:
+      username: postgres
+      password: pg-password
+  - apiVersion: core.camunda.io/v1
+    kind: DatabaseServerConfig
+    metadata:
+      name: pg
+      namespace: team-b
+    spec:
+      engine: postgres
+      host: 127.0.0.1
+      port: 1
+      adminCredentialsSecretRef:
+        name: pg-admin
+        usernameKey: username
+        passwordKey: password
   - apiVersion: core.camunda.io/v1
     kind: CamundaCluster
     metadata:
@@ -46,6 +67,19 @@ seed:
         replicas: 3
       connectors:
         enabled: false
+seedOverlays:
+  - reason: envtest reaches no database, so the scenario starts from an earlier probe.
+    object:
+      apiVersion: core.camunda.io/v1
+      kind: DatabaseServerConfig
+      namespace: team-b
+      name: pg
+    status:
+      serverVersion: "17"
+      probedAt: "2026-01-01T00:00:00Z"
+      probedEndpoint: 127.0.0.1:1
+      probedSecretName: pg-admin
+      probedSecretKeys: username/password
 workload:
   - kind: StatefulSet
     namespace: team-b

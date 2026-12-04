@@ -75,6 +75,15 @@ func TestReadScenarioRefusesAnOverlayWithoutAReason(t *testing.T) {
 	assert.ErrorContains(t, err, "overlay 1 of the scenario has no reason")
 }
 
+func TestReadScenarioRefusesASeedOverlayWithoutAReason(t *testing.T) {
+	body := validScenario + `seedOverlays:
+  - object: {apiVersion: v1, kind: Namespace, name: team-a}
+    status: {phase: Active}
+`
+	_, err := readScenario(writeScenario(t, body))
+	assert.ErrorContains(t, err, "overlay 1 of the seed has no reason")
+}
+
 func TestReadScenarioRefusesAStateNamedLikeAnOutput(t *testing.T) {
 	body := validScenario + `states:
   - name: objects

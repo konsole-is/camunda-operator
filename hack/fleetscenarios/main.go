@@ -30,6 +30,9 @@ limitations under the License.
 //     generator applies them with server-side apply before the reconcilers
 //     start, the Namespaces first. The built-in PluginSections and
 //     PluginRegistrations of the operator exist before the seed.
+//   - seedOverlays: optional. Overlays, as below, that are written right
+//     after the seed, before the reconcilers start, so that the reconcilers
+//     read them.
 //   - workload: optional. Each step changes what the workload simulator
 //     reports for one object, for the rest of the scenario. A step has kind
 //     (StatefulSet, Deployment, or Job), namespace, and name, and then
@@ -38,8 +41,8 @@ limitations under the License.
 //   - overlays: optional. A status that only an API outside the cluster can
 //     produce, such as the user API of Camunda. Each overlay has a reason,
 //     the object (apiVersion, kind, namespace, name), and a status that is
-//     written as a JSON merge patch after the reconcilers stop. It is the
-//     only status that a person writes.
+//     written as a JSON merge patch after the reconcilers stop. Overlays and
+//     seed overlays are the only status that a person writes.
 //   - states: optional. Named changes, each on top of the one before. A
 //     state has a name (a DNS label other than objects, scenario, and
 //     observe), a description, and optional apply (objects), thenApply

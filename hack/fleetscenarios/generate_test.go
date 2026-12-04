@@ -102,6 +102,14 @@ func TestGenerate(t *testing.T) {
 		}
 	})
 
+	t.Run("writes the seed overlay before the reconcilers read it", func(t *testing.T) {
+		server := find(t, first[objectsFile], "DatabaseServerConfig", "team-b", "pg")
+		version, _, _ := unstructured.NestedString(server.Object, "status", "serverVersion")
+		assert.Equal(t, "17", version, "a failed probe keeps the record of the earlier one")
+		assert.Contains(t, managers(server), overlayManager)
+		assert.Equal(t, "False", condition(t, server, "Ready")["status"], "the reconciler probed the server")
+	})
+
 	t.Run("names the field managers of the reconcilers", func(t *testing.T) {
 		clusterUID := scenarioUID("CamundaCluster", "team-b", "orders")
 		sts := find(t, first[objectsFile], "StatefulSet", "team-b", "orders-zeebe")
