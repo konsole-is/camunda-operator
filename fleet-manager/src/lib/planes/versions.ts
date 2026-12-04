@@ -1,6 +1,7 @@
 // This module runs in the browser and on the server.
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { Environment } from "@/generated/crds/environment";
+import { newestConsoleMinor } from "@/lib/merge";
 import { parseVersion, versionBelow } from "@/lib/policy";
 import { listOf } from "@/lib/text";
 import type { ImagesTable } from "@/startup/bundled-data";
@@ -87,17 +88,23 @@ export function defaultRelease(
 
 /**
  * versionPrefill returns the version of each plane image in the row of the
- * images table for the minor of release. It is undefined without a release
- * and for a minor that the table does not hold.
+ * images table for the minor of release. For a minor whose row has no
+ * Console image, it takes the row of newestConsoleMinor, and the minor of
+ * the result is that minor. It is undefined without a release, for a minor
+ * that the table does not hold, and when no minor has Console.
  */
 export function versionPrefill(
   table: ImagesTable,
   release: CamundaRelease | undefined,
 ): VersionPrefill | undefined {
-  const minor = wellFormedMinor(release?.spec.version);
-  if (minor === undefined || !Object.hasOwn(table.minors, minor)) {
+  const released = wellFormedMinor(release?.spec.version);
+  if (released === undefined || !Object.hasOwn(table.minors, released)) {
     return undefined;
   }
+  const minor = Object.hasOwn(table.minors[released], PLANE_IMAGES.console)
+    ? released
+    : newestConsoleMinor(table);
+  if (minor === undefined) return undefined;
   const row = table.minors[minor];
   const versions: PlaneVersions = {};
   for (const field of FIELDS) {

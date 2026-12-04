@@ -37,6 +37,7 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -101,7 +102,16 @@ func TestE2E(t *testing.T) {
 // it reserves CPU for as long as it runs.
 var _ = BeforeSuite(func() {
 	By("checking the image versions of the run")
-	for _, name := range versionEnv {
+	minor := os.Getenv(envCamundaMinor)
+	names, err := versionEnv(minor)
+	Expect(err).NotTo(
+		HaveOccurred(),
+		"%s is %q. Run the suite through make test-e2e, which sets it",
+		envCamundaMinor,
+		minor,
+	)
+
+	for _, name := range names {
 		Expect(os.Getenv(name)).NotTo(
 			BeEmpty(),
 			"%s is not set. Run the suite through make test-e2e, which exports it from test/e2e/matrix/<minor>.env",
@@ -109,9 +119,16 @@ var _ = BeforeSuite(func() {
 		)
 	}
 
+	Expect(camundaversion.MinorOf(os.Getenv(envCamundaVersion))).To(
+		Equal(camundaversion.Minor(minor)),
+		"%s is not a version of the minor %s",
+		envCamundaVersion,
+		minor,
+	)
+
 	By("building the manager image")
 	cmd := exec.Command("make", "docker-build", fmt.Sprintf("IMG=%s", managerImage))
-	_, err := utils.Run(cmd)
+	_, err = utils.Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to build the manager image")
 
 	// TODO(user): If you want to change the e2e test vendor from Kind,

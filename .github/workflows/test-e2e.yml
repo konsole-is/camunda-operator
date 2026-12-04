@@ -34,7 +34,9 @@ jobs:
       # config/example holds an inventory for each backend. Its specs run one
       # at a time, and each one removes its namespaces before the next one
       # applies, so one backend runs at a time. The inventories carry fixed
-      # resource names, which is the second reason the job stands alone.
+      # resource names, which is the second reason the job stands alone. The
+      # inventories pin their own versions, so the example job of each minor
+      # applies them as written.
       #
       # The plugin order job runs one flow. Its check scales the operator
       # manager to zero, so no other flow of the suite may run in its cluster.
@@ -83,6 +85,41 @@ jobs:
             eckInstallSkip: "false"
             cnpgInstallSkip: "true"
           - minor: "8.9"
+            suffix: " plane claim"
+            labels: "plane-claim"
+            eckInstallSkip: "true"
+            cnpgInstallSkip: "false"
+          - minor: "8.10"
+            suffix: " elasticsearch"
+            labels: "manager || camundacluster || camundacluster-oidc || elasticsearchcluster || camundaoptimize || builtin-registrations"
+            eckInstallSkip: "false"
+            cnpgInstallSkip: "true"
+          - minor: "8.10"
+            suffix: " postgres"
+            labels: "camundacluster-rdbms || database || databaseserver"
+            eckInstallSkip: "true"
+            cnpgInstallSkip: "false"
+          - minor: "8.10"
+            suffix: " management"
+            labels: "management-keycloak || management-oidc"
+            eckInstallSkip: "false"
+            cnpgInstallSkip: "true"
+          - minor: "8.10"
+            suffix: " examples"
+            labels: "example"
+            eckInstallSkip: "false"
+            cnpgInstallSkip: "false"
+          - minor: "8.10"
+            suffix: " plugin order"
+            labels: "builtin-registrations-order"
+            eckInstallSkip: "true"
+            cnpgInstallSkip: "true"
+          - minor: "8.10"
+            suffix: " cluster claim"
+            labels: "cluster-claim"
+            eckInstallSkip: "false"
+            cnpgInstallSkip: "true"
+          - minor: "8.10"
             suffix: " plane claim"
             labels: "plane-claim"
             eckInstallSkip: "true"

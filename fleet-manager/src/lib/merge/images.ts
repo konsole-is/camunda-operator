@@ -87,7 +87,8 @@ export type DefaultRepositories = {
 /**
  * defaultRepositories returns the default repository of each image field
  * for minors, each a "<major>.<minor>". minors can hold duplicates and can
- * come in any order. With no minor, the newest minor of table stands in.
+ * come in any order. With no minor, the newest minor of table that has a
+ * Console image stands in, and with none of those, no minor shows.
  */
 export function defaultRepositories(
   table: ImagesTable,
@@ -96,7 +97,7 @@ export function defaultRepositories(
   const unique = [...new Set(minors)].sort(byMinor);
   const held = unique.filter((m) => Object.hasOwn(table.minors, m));
   const missing = unique.filter((m) => !Object.hasOwn(table.minors, m));
-  const newest = Object.keys(table.minors).sort(byMinor).at(-1);
+  const newest = newestConsoleMinor(table);
   const fromUsers = unique.length > 0 || newest === undefined;
   const shown = fromUsers ? held : [newest];
   const bounds = fromUsers ? unique : [newest];
@@ -107,6 +108,18 @@ export function defaultRepositories(
     ]),
   ) as Record<ImageField, RepositoryDefault[]>;
   return { minors: shown, missing, fromUsers, fields };
+}
+
+/**
+ * newestConsoleMinor returns the newest minor of table that has a Console
+ * image, or undefined when none has one. From 8.10, Hub replaces Console and
+ * Web Modeler, and the fleet manager does not show Hub yet (#830).
+ */
+export function newestConsoleMinor(table: ImagesTable): string | undefined {
+  return Object.keys(table.minors)
+    .filter((minor) => Object.hasOwn(table.minors[minor], IMAGE_FIELDS.console))
+    .sort(byMinor)
+    .at(-1);
 }
 
 // groups joins the neighbor minors whose entry for image has the same

@@ -224,10 +224,16 @@
       // Keycloak Operator. From 26.7.0 Keycloak refuses every update of the
       // realm-management client (the fix of CVE-2026-9796,
       // keycloak/keycloak#49624), and Management Identity 8.9 updates that
-      // client when it sets up the realm, so it never starts. The bound
-      // lifts when an Identity 8.9 patch starts against 26.7. The example
-      // inventories run the same Keycloak, so the bound covers them too.
-      matchFileNames: ["test/e2e/matrix/8.9.env", "config/example/**"],
+      // client when it sets up the realm, so it never starts. No test has
+      // shown that Management Identity 8.10 starts against 26.7. The bound
+      // of a matrix file lifts when an Identity patch of its minor starts
+      // against 26.7. The example inventories run the same Keycloak, so the
+      // bound covers them too.
+      matchFileNames: [
+        "test/e2e/matrix/8.9.env",
+        "test/e2e/matrix/8.10.env",
+        "config/example/**",
+      ],
       matchDepNames: ["camunda/keycloak"],
       versioning: "semver",
       allowedVersions: "<26.7.0",
@@ -305,7 +311,7 @@
       // vendors the CRDs from: a new minor changes the schema the envtest
       // suites check against, and 1.31 removes the in-tree Barman Cloud
       // support that the plugin replaces. Adopting one re-vendors the CRDs.
-      matchFileNames: ["test/e2e/matrix/8.9.env"],
+      matchFileNames: ["test/e2e/matrix/8.9.env", "test/e2e/matrix/8.10.env"],
       matchDepNames: ["cloudnative-pg/cloudnative-pg"],
       versioning: "semver",
       allowedVersions: "<1.31.0",
@@ -315,7 +321,7 @@
       // test/envtest/crds/barmancloud vendors the ObjectStore CRD from,
       // for the same reason. It is below 1.0, so a minor of it can change
       // the schema.
-      matchFileNames: ["test/e2e/matrix/8.9.env"],
+      matchFileNames: ["test/e2e/matrix/8.9.env", "test/e2e/matrix/8.10.env"],
       matchDepNames: ["cloudnative-pg/plugin-barman-cloud"],
       versioning: "semver",
       allowedVersions: "<0.17.0",
@@ -324,7 +330,7 @@
       // The Camunda images of the 8.9 line. Semver reads 8.10.0-alpha1 and
       // 8.9.9992-SNAPSHOT as prereleases, which ignoreUnstable drops. The
       // Docker versioning would not. A new supported minor gets a file
-      // test/e2e/matrix/<minor>.env, a pair of matrix entries in
+      // test/e2e/matrix/<minor>.env, seven matrix entries in
       // .github/workflows/test-e2e.yml, and a rule like this one with its own
       // bound. The example inventories show one minor at a time. They move to
       // the rule of the new minor when they adopt it.
@@ -339,6 +345,21 @@
       ],
       versioning: "semver",
       allowedVersions: "<8.10.0",
+    },
+    {
+      // The Camunda images of the 8.10 line, for the same reasons. Hub
+      // replaces Console and Web Modeler in 8.10, and one version tags
+      // camunda/hub and camunda/hub-websockets.
+      matchFileNames: ["test/e2e/matrix/8.10.env"],
+      matchDepNames: [
+        "camunda/camunda",
+        "camunda/connectors-bundle",
+        "camunda/optimize",
+        "camunda/identity",
+        "camunda/hub",
+      ],
+      versioning: "semver",
+      allowedVersions: "<8.11.0",
     },
     {
       // The fleet manager pins one Node.js release in fleet-manager/.node-version,

@@ -80,6 +80,24 @@ const twoMinors = parseImagesTable({
   },
 });
 
+// consoleUntil89 holds the shape of the images table of the checkout: Hub
+// replaces Console and Web Modeler from 8.10.
+const consoleUntil89 = parseImagesTable({
+  schemaVersion: 1,
+  minors: {
+    "8.9": {
+      console: { repository: "camunda/console", version: "8.9.133" },
+      "web-modeler-restapi": {
+        repository: "camunda/web-modeler-restapi",
+        version: "8.9.16",
+      },
+    },
+    "8.10": {
+      "web-modeler-restapi": { repository: "camunda/hub", version: "8.10.9" },
+    },
+  },
+});
+
 describe("minorOf", () => {
   it("returns the major and minor of a version", () => {
     expect(minorOf("8.10.2")).toBe("8.10");
@@ -127,14 +145,41 @@ describe("defaultRepositories", () => {
     ]);
   });
 
-  it("shows the newest minor of the table when no user runs a minor", () => {
-    const d = defaultRepositories(twoMinors, []);
+  it("shows the newest minor with Console when no user runs a minor", () => {
+    const d = defaultRepositories(consoleUntil89, []);
 
     expect(d).toMatchObject({
-      minors: ["8.10"],
+      minors: ["8.9"],
       fromUsers: false,
       missing: [],
     });
+    expect(d.fields.webModelerRestapi).toEqual([
+      { repository: "camunda/web-modeler-restapi", from: "8.9", to: "8.9" },
+    ]);
+  });
+
+  it("skips only the minors without Console", () => {
+    const d = defaultRepositories(
+      parseImagesTable({
+        schemaVersion: 1,
+        minors: {
+          ...consoleUntil89.minors,
+          "8.11": {
+            console: { repository: "camunda/console", version: "8.11.1" },
+          },
+        },
+      }),
+      [],
+    );
+
+    expect(d.minors).toEqual(["8.11"]);
+  });
+
+  it("shows no minor when no user runs a minor and no minor has Console", () => {
+    const d = defaultRepositories(twoMinors, []);
+
+    expect(d).toMatchObject({ minors: [], missing: [] });
+    expect(Object.values(d.fields).every((f) => f.length === 0)).toBe(true);
   });
 
   it("shows no minor when every minor of the users is missing from the table", () => {

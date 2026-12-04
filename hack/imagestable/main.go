@@ -20,9 +20,11 @@ limitations under the License.
 // of a new management plane. The versions do not follow one line inside a
 // minor, so the table cannot come from the release version.
 //
-// Each variable of a matrix entry is in imageVariables, versionOnly, or
-// skipped. A variable in none of them fails the run, so a new image of the
-// matrix cannot be left out of the table.
+// Each variable of a matrix entry is in imageVariables, managementVariables,
+// versionOnly, or skipped. A variable in none of them fails the run, so a new
+// image of the matrix cannot be left out of the table. The management plane
+// of each minor decides which variables of managementVariables its entry
+// holds.
 //
 // Usage: imagestable -matrix <dir> -out <file>
 package main
@@ -39,6 +41,7 @@ import (
 	"strings"
 
 	"github.com/konsole-is/camunda-operator/hack/internal/matrix"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 )
 
@@ -63,17 +66,28 @@ type entry struct {
 	Version    string `json:"version"`
 }
 
-// imageVariables maps each variable of a matrix entry to the images of
-// pkg/images that run its version. The websockets image has no variable of
-// its own: the e2e suite runs it at the Web Modeler version.
+// imageVariables maps each variable that every matrix entry holds to the
+// images of pkg/images that run its version.
 var imageVariables = map[string][]images.Image{
-	"CAMUNDA_VERSION":             {images.Camunda},
-	"CAMUNDA_CONNECTORS_VERSION":  {images.Connectors},
-	"CAMUNDA_OPTIMIZE_VERSION":    {images.Optimize},
-	"CAMUNDA_IDENTITY_VERSION":    {images.Identity},
-	"CAMUNDA_CONSOLE_VERSION":     {images.Console},
-	"CAMUNDA_WEB_MODELER_VERSION": {images.WebModelerRestapi, images.WebModelerWebsockets},
-	"KEYCLOAK_VERSION":            {images.Keycloak},
+	"CAMUNDA_VERSION":            {images.Camunda},
+	"CAMUNDA_CONNECTORS_VERSION": {images.Connectors},
+	"CAMUNDA_OPTIMIZE_VERSION":   {images.Optimize},
+	"CAMUNDA_IDENTITY_VERSION":   {images.Identity},
+	"KEYCLOAK_VERSION":           {images.Keycloak},
+}
+
+// managementVariables maps the web applications of each management plane to
+// the variables that an entry of its minor holds, and each variable to the
+// images that run its version. The websockets image has no variable of its
+// own: the e2e suite runs it at the Web Modeler or the Hub version.
+var managementVariables = map[camundaversion.ManagementComponents]map[string][]images.Image{
+	camundaversion.ConsoleAndWebModeler: {
+		"CAMUNDA_CONSOLE_VERSION":     {images.Console},
+		"CAMUNDA_WEB_MODELER_VERSION": {images.WebModelerRestapi, images.WebModelerWebsockets},
+	},
+	camundaversion.Hub: {
+		"CAMUNDA_HUB_VERSION": {images.WebModelerRestapi, images.WebModelerWebsockets},
+	},
 }
 
 // versionOnly maps a variable to the table name of a version whose image
@@ -136,7 +150,7 @@ func build(dir string) (table, error) {
 			return table{}, err
 		}
 
-		entries, err := minorEntries(values)
+		entries, err := minorEntries(camundaversion.Minor(match[1]), values)
 		if err != nil {
 			return table{}, fmt.Errorf("%s: %w", path, err)
 		}
@@ -147,32 +161,29 @@ func build(dir string) (table, error) {
 	return t, nil
 }
 
-// minorEntries turns the variables of one matrix entry into its images.
-func minorEntries(values map[string]string) (map[string]entry, error) {
-	var unknown []string
-	for name := range values {
-		_, image := imageVariables[name]
-		_, plain := versionOnly[name]
-		if !image && !plain && !slices.Contains(skipped, name) {
-			unknown = append(unknown, name)
-		}
+// minorEntries turns the variables of the matrix entry of minor into its
+// images. It fails for a minor that the operator does not support.
+func minorEntries(minor camundaversion.Minor, values map[string]string) (map[string]entry, error) {
+	facts, ok := camundaversion.FactsFor(minor)
+	if !ok {
+		return nil, fmt.Errorf("the operator does not support Camunda %s", minor)
 	}
-	if len(unknown) > 0 {
-		slices.Sort(unknown)
-		return nil, fmt.Errorf(
-			"hack/imagestable maps no image to %s. Add each to imageVariables, versionOnly, or skipped",
-			strings.Join(unknown, ", "),
-		)
+
+	variables := maps.Clone(imageVariables)
+	maps.Copy(variables, managementVariables[facts.Management])
+
+	if err := checkVariables(minor, values, variables); err != nil {
+		return nil, err
 	}
 
 	entries := map[string]entry{}
-	for _, name := range slices.Sorted(maps.Keys(imageVariables)) {
+	for _, name := range slices.Sorted(maps.Keys(variables)) {
 		version := values[name]
 		if version == "" {
 			return nil, fmt.Errorf("the matrix entry holds no %s", name)
 		}
 
-		for _, img := range imageVariables[name] {
+		for _, img := range variables[name] {
 			repository := images.DefaultRepository(img, version)
 			if repository == "" {
 				return nil, fmt.Errorf("pkg/images has no default repository for %s", img)
@@ -192,6 +203,51 @@ func minorEntries(values map[string]string) (map[string]entry, error) {
 	}
 
 	return entries, nil
+}
+
+// checkVariables fails when values holds a variable of the management plane
+// of another minor, or a variable that the table does not know. variables
+// holds the image variables of minor.
+func checkVariables(minor camundaversion.Minor, values map[string]string, variables map[string][]images.Image) error {
+	var other, unknown []string
+	for name := range values {
+		_, image := variables[name]
+		_, plain := versionOnly[name]
+		switch {
+		case image || plain || slices.Contains(skipped, name):
+		case isManagementVariable(name):
+			other = append(other, name)
+		default:
+			unknown = append(unknown, name)
+		}
+	}
+
+	if len(other) > 0 {
+		slices.Sort(other)
+		return fmt.Errorf("%s is not used by Camunda %s", strings.Join(other, ", "), minor)
+	}
+
+	if len(unknown) > 0 {
+		slices.Sort(unknown)
+		return fmt.Errorf(
+			"hack/imagestable maps no image to %s. Add each to imageVariables, managementVariables, versionOnly, or skipped",
+			strings.Join(unknown, ", "),
+		)
+	}
+
+	return nil
+}
+
+// isManagementVariable reports whether name is a variable of the management
+// plane of any minor.
+func isManagementVariable(name string) bool {
+	for _, variables := range managementVariables {
+		if _, ok := variables[name]; ok {
+			return true
+		}
+	}
+
+	return false
 }
 
 // encode writes t with sorted keys and a final newline, so that two runs on
