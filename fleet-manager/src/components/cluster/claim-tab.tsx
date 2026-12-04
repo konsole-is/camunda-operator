@@ -375,6 +375,11 @@ function RequestsTable({ view }: { view: ClaimView }) {
 
 /** StoredYaml is the Show YAML control of a Claim tab, for a claim of either kind. */
 export function StoredYaml({ claim }: { claim: ClaimObject }) {
+  return <ShowYaml yaml={storedYaml(claim)} label="Claim YAML" />;
+}
+
+/** ShowYaml is a Show YAML button that opens yaml read-only, in a region called label. */
+export function ShowYaml({ yaml, label }: { yaml: string; label: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col items-start gap-2">
@@ -389,11 +394,11 @@ export function StoredYaml({ claim }: { claim: ClaimObject }) {
       {open && (
         <pre
           role="region"
-          aria-label="Claim YAML"
+          aria-label={label}
           tabIndex={0}
           className="w-full overflow-x-auto rounded-md border border-border bg-panel-2 p-3 text-xs text-text outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {storedYaml(claim)}
+          {yaml}
         </pre>
       )}
     </div>

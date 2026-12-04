@@ -1,15 +1,14 @@
 import "server-only";
-import { loadSnapshot, type Snapshot } from "@/lib/k8s/snapshot";
-
-const DATABASE_CLASS_KINDS = { classes: "DatabaseServerClass" } as const;
-
-/** DatabaseClassSnapshot is the first snapshot of the database classes list. */
-export type DatabaseClassSnapshot = Snapshot<typeof DATABASE_CLASS_KINDS>;
+import { CLASS_SOURCE_KINDS } from "@/components/setup/database-classes/source-kinds";
+import type { ClassSnapshot } from "@/components/setup/database-classes/sources";
+import { loadSnapshot } from "@/lib/k8s/snapshot";
 
 /**
- * loadDatabaseClasses reads the first snapshot of the database classes list,
+ * loadDatabaseClasses reads the first snapshot of the database class pages,
  * as loadSnapshot does.
  */
-export function loadDatabaseClasses(): Promise<DatabaseClassSnapshot> {
-  return loadSnapshot(DATABASE_CLASS_KINDS);
+export async function loadDatabaseClasses(): Promise<ClassSnapshot> {
+  // A Resource is plain JSON, so it differs from its model type only in its
+  // timestamps, which the class pages only check for being set.
+  return (await loadSnapshot(CLASS_SOURCE_KINDS)) as unknown as ClassSnapshot;
 }

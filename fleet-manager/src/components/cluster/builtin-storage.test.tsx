@@ -110,6 +110,11 @@ describe("BuiltinStorage", () => {
     );
     const box = screen.getByRole("region", { name: "DatabaseServer" });
     expect(term(box, "Class")).toBe("cloudnative-pg");
+    expect(
+      within(box)
+        .getByRole("link", { name: "cloudnative-pg" })
+        .getAttribute("href"),
+    ).toBe("/setup/database-classes/cloudnative-pg");
     expect(term(box, "Version")).toBe("17.5");
     expect(term(box, "Earliest restore point")).toBe("2026-11-10T09:58:00Z");
     expect(term(box, "Recovery request")).toBe("3f2b1c4d");
