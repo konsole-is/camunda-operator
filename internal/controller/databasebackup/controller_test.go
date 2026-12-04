@@ -240,14 +240,10 @@ var _ = Describe("DatabaseBackup deletion", func() {
 
 	It("runs <name>-cleanup under spec.serviceAccountName on a bucket with workload identity", func() {
 		w := createWorld()
-		Eventually(func(g Gomega) {
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.bucket), w.bucket)).To(Succeed())
-			w.bucket.Spec.S3.Auth = v1.S3StorageAuth{
-				Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
-				WorkloadIdentity: &v1.S3WorkloadIdentity{RoleARN: "arn:aws:iam::1:role/backup"},
-			}
-			g.Expect(k8sClient.Update(ctx, w.bucket)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+		w.useWorkloadIdentity()
+		Expect(k8sClient.Create(ctx, &corev1.ServiceAccount{
+			ObjectMeta: metav1.ObjectMeta{Name: "dumper", Namespace: w.namespace},
+		})).To(Succeed())
 		backup := completeBackup(createBackup(w, func(b *v1.DatabaseBackup) {
 			b.Spec.ServiceAccountName = "dumper"
 		}))
@@ -265,6 +261,29 @@ var _ = Describe("DatabaseBackup deletion", func() {
 		markJob(cleanup, batchv1.JobComplete)
 		expectGone(backup)
 		Expect(bucket.Deleted()).NotTo(ContainElement(backup.Status.ObjectKey))
+	})
+
+	// The account of a cluster goes with the cluster. A cleanup pod under an
+	// account that does not exist never starts.
+	It("leaves the object and records ArtifactCleanupFailed when the account of the cleanup is gone", func() {
+		w := createWorld()
+		w.useWorkloadIdentity()
+		backup := completeBackup(createBackup(w, func(b *v1.DatabaseBackup) {
+			b.Spec.ServiceAccountName = "gone-with-the-cluster"
+		}))
+
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+
+		expectGone(backup)
+		Expect(bucket.Deleted()).NotTo(ContainElement(backup.Status.ObjectKey))
+		Expect(k8sClient.Get(
+			ctx, types.NamespacedName{Namespace: w.namespace, Name: components.CleanupJobName(backup)}, &batchv1.Job{},
+		)).NotTo(Succeed(), "no cleanup Job waits for a pod that never starts")
+		Eventually(func() []string {
+			return eventNotes(w.namespace, backup.Name)
+		}, timeout, interval).Should(ContainElement(SatisfyAll(
+			ContainSubstring(backup.Status.ObjectKey), ContainSubstring("gone-with-the-cluster"),
+		)))
 	})
 
 	It("leaves the object and records ArtifactCleanupFailed when the bucket contract is gone", func() {

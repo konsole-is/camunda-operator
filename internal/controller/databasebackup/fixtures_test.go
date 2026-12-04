@@ -147,6 +147,20 @@ func (w *world) claimKey() string {
 	return clusterstorage.DatabaseClaimKey(w.namespace, worldHost, worldPort, worldDatabase)
 }
 
+// useWorkloadIdentity turns the bucket of the world to workload identity, so
+// a deleted backup removes its dump through a cleanup Job.
+func (w *world) useWorkloadIdentity() {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.bucket), w.bucket)).To(Succeed())
+		w.bucket.Spec.S3.Auth = v1.S3StorageAuth{
+			Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
+			WorkloadIdentity: &v1.S3WorkloadIdentity{RoleARN: "arn:aws:iam::1:role/backup"},
+		}
+		g.Expect(k8sClient.Update(ctx, w.bucket)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
 // readers lists the reader Leases of the database of the world.
 func (w *world) readers(g Gomega) []string {
 	key := w.claimKey()
@@ -327,6 +341,22 @@ func eventReasons(namespace, name string) []string {
 	}
 
 	return reasons
+}
+
+// eventNotes lists the notes of the ArtifactCleanupFailed events about the
+// object named name in namespace.
+func eventNotes(namespace, name string) []string {
+	var list eventsv1.EventList
+	Expect(k8sClient.List(ctx, &list, client.InNamespace(namespace))).To(Succeed())
+
+	var notes []string
+	for i := range list.Items {
+		if list.Items[i].Regarding.Name == name && list.Items[i].Reason == "ArtifactCleanupFailed" {
+			notes = append(notes, list.Items[i].Note)
+		}
+	}
+
+	return notes
 }
 
 func envValue(container corev1.Container, name string) string {
