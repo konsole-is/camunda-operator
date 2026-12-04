@@ -174,6 +174,27 @@ func (w *world) registerWriter(kind, name string, cluster types.UID) storagewrit
 	return writer
 }
 
+// holdFor stands in for a LogicalRestoreRDBMS that holds the database of the
+// world for its DatabaseRestore: it registers the writer Lease of owner and
+// releases it when the spec ends.
+func (w *world) holdFor(owner *v1.LogicalRestoreRDBMS) {
+	GinkgoHelper()
+	writer := storagewriter.Writer{
+		Kind:      "LogicalRestoreRDBMS",
+		Namespace: owner.Namespace,
+		Name:      owner.Name,
+		UID:       owner.UID,
+		Contract:  w.contract(),
+	}
+	key := w.claimKey()
+	Expect(storagewriter.Register(
+		ctx, k8sClient, k8sClient, claimNamespace, key, clusterstorage.ClaimLeaseName(key), writer,
+	)).To(Succeed())
+	DeferCleanup(func() {
+		Expect(storagewriter.Release(ctx, k8sClient, claimNamespace, key, writer)).To(Succeed())
+	})
+}
+
 // probeServer stands in for the DatabaseServerConfig controller.
 func probeServer(server *v1.DatabaseServerConfig, version string) {
 	GinkgoHelper()

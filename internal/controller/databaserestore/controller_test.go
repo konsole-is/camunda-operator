@@ -285,6 +285,7 @@ var _ = Describe("DatabaseRestore writers", func() {
 			},
 		}
 		Expect(k8sClient.Create(ctx, owner)).To(Succeed())
+		w.holdFor(owner)
 
 		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted), func(r *v1.DatabaseRestore) {
 			Expect(controllerutil.SetControllerReference(owner, r, k8sClient.Scheme())).To(Succeed())
@@ -296,6 +297,35 @@ var _ = Describe("DatabaseRestore writers", func() {
 		Consistently(func(g Gomega) {
 			g.Expect(writerLeases(g, restore)).To(BeEmpty())
 		}, 2*time.Second, interval).Should(Succeed())
+	})
+
+	// The owner takes the place of the writer Lease of the restore. A
+	// DatabaseConfig that moved to a database the owner does not hold must
+	// not be written.
+	It("waits with DatabaseBusy until its controller owner holds the database, then starts", func() {
+		w := createWorld()
+		owner := &v1.LogicalRestoreRDBMS{
+			ObjectMeta: metav1.ObjectMeta{Name: "owner-" + utilrand.String(6), Namespace: w.namespace},
+			Spec: v1.LogicalRestoreRDBMSSpec{
+				BackupRef:        v1.LogicalBackupRef{Name: "backup"},
+				TargetClusterRef: v1.ClusterRef{Name: "cluster"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, owner)).To(Succeed())
+		w.registerWriter("LogicalRestoreRDBMS", owner.Name, "")
+
+		restore := createRestore(w, createBackup(w, v1.DatabaseBackupCompleted), func(r *v1.DatabaseRestore) {
+			Expect(controllerutil.SetControllerReference(owner, r, k8sClient.Scheme())).To(Succeed())
+		})
+
+		restore = expectState(restore, v1.DatabaseRestoreRestoring, v1.ReasonDatabaseBusy)
+		Expect(restore.Status.Conditions[0].Message).To(ContainSubstring("LogicalRestoreRDBMS " + owner.Name))
+		Consistently(func(g Gomega) {
+			g.Expect(jobExists(g, restore)).To(BeFalse(), "a writer Lease of another UID is not the owner's")
+		}, 2*time.Second, interval).Should(Succeed())
+
+		w.holdFor(owner)
+		jobOf(restore)
 	})
 
 	It("holds the database like a standalone restore when its controller owner is of another group", func() {

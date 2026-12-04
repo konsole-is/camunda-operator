@@ -23,6 +23,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	ocfjob "github.com/sourcehawk/operator-component-framework/pkg/primitives/job"
 	batchv1 "k8s.io/api/batch/v1"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -33,6 +34,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/podstate"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
@@ -96,11 +98,52 @@ func (r *Reconciler) restoreDatabase(ctx context.Context, restore *v1.DatabaseRe
 			restore.Spec.DatabaseConfigRef, res.key(restore.Namespace), key,
 		)
 	}
+	if failure == nil && !standalone(restore) {
+		failure, err = r.ownerHolds(ctx, restore, key)
+		if err != nil {
+			return settle, err
+		}
+	}
 	if failure != nil {
 		return r.holdRunning(restore, failure), nil
 	}
 
 	return r.createJob(ctx, restore, res, key)
+}
+
+// ownerHolds reports why an owned restore must not write the database of key
+// yet: its controller owner holds no writer Lease on that database. The owner
+// takes the place of the Lease that a standalone restore registers, so a
+// restore whose DatabaseConfig moved to a database that the owner does not
+// hold waits.
+func (r *Reconciler) ownerHolds(
+	ctx context.Context,
+	restore *v1.DatabaseRestore,
+	key string,
+) (*conditions.PreCheckFailure, error) {
+	owner := metav1.GetControllerOf(restore)
+
+	var lease coordinationv1.Lease
+	err := r.APIReader.Get(
+		ctx,
+		types.NamespacedName{Namespace: r.opts.ClaimNamespace, Name: storagewriter.LeaseName(key, owner.UID)},
+		&lease,
+	)
+	switch {
+	case err != nil && !apierrors.IsNotFound(err):
+		return nil, fmt.Errorf("reading the writer Lease of the owner: %w", err)
+	case err == nil && lease.Labels[labels.WriterUIDKey] == string(owner.UID) &&
+		lease.Labels[labels.ComponentKey] == storagewriter.Component:
+		return nil, nil
+	}
+
+	return &conditions.PreCheckFailure{
+		Reason: v1.ReasonDatabaseBusy,
+		Message: fmt.Sprintf(
+			"%s %s holds no writer Lease on the database %s. The restore writes it when its owner holds it",
+			owner.Kind, owner.Name, key,
+		),
+	}, nil
 }
 
 // pinnedKey is the claim key of the database that the restore started on.
