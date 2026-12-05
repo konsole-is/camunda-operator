@@ -176,10 +176,10 @@ var _ = Describe("Orchestration cluster attachment", func() {
 				objects = append(objects, cluster)
 			}
 
-			gets := map[string]int{}
+			reads := map[string]int{}
 			r := &Reconciler{
 				Client:    refusingClient(),
-				APIReader: countingReader(gets, objects...),
+				APIReader: countingReader(reads, objects...),
 				Scheme:    k8sClient.Scheme(),
 			}
 			clusters, err := r.listClusters(ctx)
@@ -192,8 +192,8 @@ var _ = Describe("Orchestration cluster attachment", func() {
 			for _, cluster := range attached {
 				Expect(cluster.ConnectorsVersion).To(Equal(wantVersion))
 			}
-			Expect(gets[fmt.Sprintf("%T", preset)]).To(Equal(wantReads))
-			Expect(gets[fmt.Sprintf("%T", release)]).To(Equal(wantReads))
+			Expect(reads[fmt.Sprintf("%T", preset)]).To(Equal(wantReads))
+			Expect(reads[fmt.Sprintf("%T", release)]).To(Equal(wantReads))
 		},
 		Entry("a plane without Hub reads neither", nil, 0, ""),
 		Entry("a Hub plane reads each one once for three clusters", &v1.HubSpec{}, 1, "8.9.7"),
@@ -572,8 +572,8 @@ func readerWith(objects ...client.Object) client.Reader {
 }
 
 // countingReader returns a reader that holds the given objects and counts
-// each Get in gets, by the type of the object.
-func countingReader(gets map[string]int, objects ...client.Object) client.Reader {
+// each Get and each List in reads, by the type of the object or the list.
+func countingReader(reads map[string]int, objects ...client.Object) client.Reader {
 	return fake.NewClientBuilder().
 		WithScheme(k8sClient.Scheme()).
 		WithObjects(objects...).
@@ -585,9 +585,19 @@ func countingReader(gets map[string]int, objects ...client.Object) client.Reader
 				obj client.Object,
 				opts ...client.GetOption,
 			) error {
-				gets[fmt.Sprintf("%T", obj)]++
+				reads[fmt.Sprintf("%T", obj)]++
 
 				return c.Get(ctx, key, obj, opts...)
+			},
+			List: func(
+				ctx context.Context,
+				c client.WithWatch,
+				list client.ObjectList,
+				opts ...client.ListOption,
+			) error {
+				reads[fmt.Sprintf("%T", list)]++
+
+				return c.List(ctx, list, opts...)
 			},
 		}).
 		Build()

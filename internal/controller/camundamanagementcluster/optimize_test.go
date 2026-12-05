@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,6 +60,27 @@ const (
 )
 
 var _ = Describe("CamundaManagementCluster controller and the Optimize instances behind it", func() {
+	DescribeTable(
+		"lists the CamundaOptimizes on an oidc plane only when it runs Hub",
+		func(hub *v1.HubSpec, wantLists int) {
+			mc := newManagementCluster("camunda", "identity-db")
+			mc.Spec.Hub = hub
+			mc.Status.Optimize = []v1.AttachedOptimizeStatus{{Name: "stale"}}
+
+			reads := map[string]int{}
+			r := &Reconciler{Client: refusingClient(), APIReader: countingReader(reads), Scheme: k8sClient.Scheme()}
+			provider := components.IdentityProvider{Mode: components.ModeOIDC}
+			res := &resolved{Input: components.Input{Provider: provider}, ContractName: mc.Name}
+
+			Expect(r.discoverOptimizes(ctx, mc, res)).To(Succeed())
+
+			Expect(reads[fmt.Sprintf("%T", &v1.CamundaOptimizeList{})]).To(Equal(wantLists))
+			Expect(mc.Status.Optimize).To(BeNil())
+		},
+		Entry("a plane without Hub lists none", nil, 0),
+		Entry("a Hub plane lists them once", &v1.HubSpec{}, 1),
+	)
+
 	It("discovers a CamundaOptimize that names its contract", func() {
 		keycloak := startFakeKeycloak(withOptimizeClient())
 		s := newScenario(withFakeKeycloak(keycloak))
