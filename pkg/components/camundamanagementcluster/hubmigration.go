@@ -355,29 +355,34 @@ var startingReasons = map[string]bool{
 	"PodInitializing":   true,
 }
 
-// RestapiWriters names what can still run a restapi process: the restapi
-// Deployment when it exists, each of its ReplicaSets, and each pod
-// that has not finished for good, terminating pods included. A ReplicaSet
-// can start a pod after the pods were read, so the move waits for it too.
+// RestapiWriters names what can still run a restapi process, and returns
+// the pod spec that each of them runs: the restapi Deployment when it exists,
+// each of its ReplicaSets, and each pod that has not finished for good,
+// terminating pods included. A ReplicaSet can start a pod after the pods were
+// read, so the move waits for it too.
 func RestapiWriters(
 	restapi *appsv1.Deployment,
 	sets []appsv1.ReplicaSet,
 	pods []corev1.Pod,
-) []string {
+) ([]string, []corev1.PodSpec) {
 	var names []string
+	var specs []corev1.PodSpec
 	if restapi != nil {
 		names = append(names, "Deployment "+restapi.Name)
+		specs = append(specs, restapi.Spec.Template.Spec)
 	}
 	for i := range sets {
 		names = append(names, "ReplicaSet "+sets[i].Name)
+		specs = append(specs, sets[i].Spec.Template.Spec)
 	}
 	for i := range pods {
 		if !podDone(&pods[i]) {
 			names = append(names, "Pod "+pods[i].Name)
+			specs = append(specs, pods[i].Spec)
 		}
 	}
 
-	return names
+	return names, specs
 }
 
 // DatabaseAddress returns "<host>:<port>/<database>" of db, with the host in
@@ -477,10 +482,11 @@ func datasourceURLAddress(url string) string {
 //
 // While spec.webModeler is set, the record adds its database and holds no
 // move. On a plane with spec.hub, writers are the pod specs of the Web Modeler
-// restapi Deployment, its ReplicaSets, and its pods that still exist. The
-// record adds each database that one of them reads, and the database of Hub
-// for a writer without the datasource variable, so that Hub waits for a
-// backup rather than migrating a database that nobody backed up.
+// restapi Deployment, its ReplicaSets, and its pods, as RestapiWriters
+// returns them. The record adds each database that one of them reads, except
+// one that a migration completed on, and the database of Hub for a writer
+// without the datasource variable, so that Hub waits for a backup rather
+// than migrating a database that nobody backed up.
 func SetWebModelerDatabase(
 	mc *v1.CamundaManagementCluster,
 	databases Databases,
@@ -505,7 +511,9 @@ func SetWebModelerDatabase(
 			if address == "" {
 				address = hubTargetAddress(mc, databases.Hub)
 			}
-			if !slices.ContainsFunc(record.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
+			// SetHubStatus takes a migrated database off the list again.
+			migrated := record.Migration == v1.HubMigrationCompleted && address == record.MigrationDatabaseAddress
+			if !migrated && !slices.ContainsFunc(record.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
 				return db.Address == address
 			}) {
 				record.WebModelerDatabases = addWebModelerDatabase(

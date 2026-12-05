@@ -622,6 +622,7 @@ func TestRestapiWritersNamesWhatCanStillRun(t *testing.T) {
 	restapi := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "my-management-web-modeler-restapi"}}
 	set := appsv1.ReplicaSet{ObjectMeta: metav1.ObjectMeta{Name: "my-management-web-modeler-restapi-5d8f"}}
 
+	names, specs := RestapiWriters(restapi, []appsv1.ReplicaSet{set}, []corev1.Pod{terminating, finished})
 	assert.Equal(
 		t,
 		[]string{
@@ -629,9 +630,50 @@ func TestRestapiWritersNamesWhatCanStillRun(t *testing.T) {
 			"ReplicaSet my-management-web-modeler-restapi-5d8f",
 			"Pod modeler-old",
 		},
-		RestapiWriters(restapi, []appsv1.ReplicaSet{set}, []corev1.Pod{terminating, finished}),
+		names,
 	)
-	assert.Empty(t, RestapiWriters(nil, nil, []corev1.Pod{finished}))
+	assert.Len(t, specs, 3)
+	names, specs = RestapiWriters(nil, nil, []corev1.Pod{finished})
+	assert.Empty(t, names)
+	assert.Empty(t, specs)
+}
+
+// After the migration completed, a finished Web Modeler pod is no writer and
+// adds no database, on any database. A Web Modeler pod that still runs on the migrated database
+// holds Hub, and adds nothing either, so no pass writes the record again.
+func TestACompletedMoveIgnoresWebModelerPodsOnTheMigratedDatabase(t *testing.T) {
+	t.Parallel()
+
+	pass := func(mc *v1.CamundaManagementCluster, pods []corev1.Pod) (bool, HubMigration) {
+		names, specs := RestapiWriters(nil, nil, pods)
+		changed := SetWebModelerDatabase(mc, modelerDatabases(), specs)
+		step := DecideHubMigration(mc, modelerDatabases(), HubObservation{WebModeler: names})
+		SetHubStatus(mc, step, true)
+
+		return changed, step
+	}
+	mc := movingPlane(v1.HubMigrationCompleted, nil)
+	mc.Status.Hub.WebModelerDatabases = nil
+	want := mc.Status.Hub.DeepCopy()
+
+	finished := namedPod("modeler-done", corev1.ContainerStatus{})
+	finished.Status.Phase = corev1.PodSucceeded
+	failedElsewhere := namedPod("modeler-old", corev1.ContainerStatus{})
+	failedElsewhere.Spec = restapiReading("jdbc:postgresql://old.camunda.svc:5432/modeler")
+	failedElsewhere.Status.Phase = corev1.PodFailed
+	for range 2 {
+		changed, step := pass(mc, []corev1.Pod{finished, failedElsewhere})
+		assert.False(t, changed)
+		assert.Equal(t, HubPhaseNormal, step.Phase)
+		assert.Equal(t, want, mc.Status.Hub)
+	}
+
+	running := namedPod("modeler-0", corev1.ContainerStatus{})
+	changed, step := pass(mc, []corev1.Pod{running})
+	assert.False(t, changed)
+	assert.Equal(t, HubPhaseQuiesce, step.Phase)
+	assert.Equal(t, string(component.PrerequisiteNotMet), step.Reason)
+	assert.Equal(t, want, mc.Status.Hub)
 }
 
 // While Web Modeler is in the spec, status.hub adds its DatabaseConfig and

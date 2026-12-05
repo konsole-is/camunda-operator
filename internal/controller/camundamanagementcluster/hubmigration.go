@@ -92,7 +92,7 @@ func (r *Reconciler) hubMigration(
 		if err != nil {
 			return components.HubMigration{}, err
 		}
-		seen.Hub = components.RestapiWriters(restapi, sets, pods)
+		seen.Hub, _ = components.RestapiWriters(restapi, sets, pods)
 		seen.HubPods = pods
 	}
 
@@ -123,18 +123,9 @@ func (r *Reconciler) webModelerWriters(
 		return nil, nil, err
 	}
 
-	var specs []corev1.PodSpec
-	if restapi != nil {
-		specs = append(specs, restapi.Spec.Template.Spec)
-	}
-	for i := range sets {
-		specs = append(specs, sets[i].Spec.Template.Spec)
-	}
-	for i := range pods {
-		specs = append(specs, pods[i].Spec)
-	}
+	names, specs := components.RestapiWriters(restapi, sets, pods)
 
-	return specs, components.RestapiWriters(restapi, sets, pods), nil
+	return specs, names, nil
 }
 
 // restapiObjects reads the restapi Deployment called name of the application
