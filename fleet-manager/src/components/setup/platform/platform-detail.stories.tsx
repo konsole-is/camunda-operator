@@ -89,7 +89,6 @@ export const OldCopy: Story = {
       ...platformFixtures(),
       errors: [{ kind: "CamundaPlatformConfig", message: "watch failed" }],
       stale: ["CamundaPlatformConfig"],
-      outdated: ["CamundaPlatformConfig"],
     },
   },
 };

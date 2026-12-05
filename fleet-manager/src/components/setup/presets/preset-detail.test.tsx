@@ -39,7 +39,6 @@ function setup(
     sources?: PresetSources;
     errors?: ReadError[];
     pending?: KindName[];
-    outdated?: string[];
     preview?: (change: Change) => Preview;
   } = {},
 ) {
@@ -49,7 +48,6 @@ function setup(
     sources = presetFixtures(),
     errors = [],
     pending = [],
-    outdated = [],
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
   const actions = {
@@ -64,7 +62,7 @@ function setup(
   const view = (s: PresetSources, e: ReadError[]) => (
     <GitPushesProvider>
       <PresetDetail
-        sources={{ ...s, errors: e, pending, outdated }}
+        sources={{ ...s, errors: e, pending }}
         kind={kind}
         name={name}
         secrets={{}}
@@ -294,10 +292,9 @@ describe("PresetDetail", () => {
     expect(screen.queryByLabelText("Type spare to confirm")).toBeNull();
   });
 
-  it("says that the preset can be old once its list stopped being read", () => {
+  it("says that the preset can be old once its watch failed", () => {
     setup({
       errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
-      outdated: ["CamundaClusterPreset"],
     });
     expect(
       screen.getByText(
@@ -309,8 +306,17 @@ describe("PresetDetail", () => {
     ).toBeTruthy();
   });
 
-  it("does not say that the preset can be old while its first watch has not answered", () => {
+  it("says that the preset can be old while its list is not current", () => {
     setup({ pending: ["CamundaClusterPreset"] });
+    expect(
+      screen.getByText(
+        "This is the preset as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the preset can be old while its list is current", () => {
+    setup({ pending: ["Environment"] });
     expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 

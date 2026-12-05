@@ -2,9 +2,14 @@
 
 import type { Grant } from "@/generated/crds/grant";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
-import { useResources, useWatchesFresh } from "@/lib/k8s/hooks";
+import { useAnswered } from "@/lib/k8s/answered";
+import {
+  useResources,
+  useWatchesFresh,
+  useWatchesOverdue,
+} from "@/lib/k8s/hooks";
 import type { Resource } from "@/lib/k8s/kinds";
-import type { ReadError } from "@/lib/k8s/unread";
+import { type ReadError, staleKinds } from "@/lib/k8s/unread";
 import { REGISTRATION_LABEL } from "@/lib/labels";
 import { regards } from "@/lib/observe/events";
 import { type RegistrationSnapshot, useRegistrationSources } from "./sources";
@@ -29,19 +34,13 @@ export type RegistrationDetailData = {
  * only the events of the registration with the uid of the live one, so an
  * event of an older registration of the same name stays out. errors and
  * stale are as useRegistrationSources gives them, with Grant and Event
- * added. outdated is as useRegistrationSources gives it.
+ * added.
  */
 export function useRegistrationDetail(
   initial: RegistrationDetailData,
-): RegistrationDetailData & {
-  errors: ReadError[];
-  stale: string[];
-  outdated: string[];
-} {
+): RegistrationDetailData & { errors: ReadError[]; stale: string[] } {
   const { name } = initial;
-  const { errors, stale, outdated, ...sources } = useRegistrationSources(
-    initial.sources,
-  );
+  const { errors, stale, ...sources } = useRegistrationSources(initial.sources);
   const selector = { labelSelector: `${REGISTRATION_LABEL}=${name}` };
   // A Resource is plain JSON. It differs from its model type only in its
   // timestamps, which the page does not read.
@@ -51,10 +50,13 @@ export function useRegistrationDetail(
     initial.grants as unknown as Resource<"Grant">[],
   );
   const events = useResources("Event", {}, initial.events);
-  const fresh = useWatchesFresh([
+  const lists = [
     { kind: "Grant", opts: selector },
     { kind: "Event", opts: {} },
-  ]);
+  ] as const;
+  const fresh = useWatchesFresh(lists);
+  const overdue = useWatchesOverdue(lists);
+  const answered = useAnswered(lists);
   const live = sources.registrations.find((r) => r.metadata.name === name);
   const uid = (live ?? initial.registration)?.metadata.uid;
   const ref = { kind: "PluginRegistration", name, uid };
@@ -71,9 +73,7 @@ export function useRegistrationDetail(
     ],
     stale: [
       ...stale,
-      ...(fresh[0] ? [] : ["Grant"]),
-      ...(fresh[1] ? [] : ["Event"]),
+      ...staleKinds(["Grant", "Event"], answered, fresh, overdue),
     ],
-    outdated,
   };
 }

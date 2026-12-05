@@ -39,7 +39,7 @@ function setup(
   opts: {
     name?: string;
     mode?: WriteMode;
-    sources?: EnvironmentSources & { stale?: string[]; outdated?: string[] };
+    sources?: EnvironmentSources & { stale?: string[] };
     result?: WriteResult;
     errors?: ReadError[];
   } = {},
@@ -660,14 +660,8 @@ describe("EnvironmentEditor", () => {
     expect(review.textContent).not.toContain("new claims only");
   });
 
-  it("says that the environment can be old once its list stopped being read", () => {
-    setup({
-      sources: {
-        ...environmentFixtures(),
-        stale: ["Environment"],
-        outdated: ["Environment"],
-      },
-    });
+  it("says that the environment can be old while its list is not current", () => {
+    setup({ sources: { ...environmentFixtures(), stale: ["Environment"] } });
     expect(
       screen.getByText(
         "This is the environment as the page last read it. It can be old.",
@@ -676,8 +670,8 @@ describe("EnvironmentEditor", () => {
     expect(displayName()).toBeTruthy();
   });
 
-  it("does not say that the environment can be old while its first watch has not answered", () => {
-    setup({ sources: { ...environmentFixtures(), stale: ["Environment"] } });
+  it("does not say that the environment can be old while its list is current", () => {
+    setup({ sources: { ...environmentFixtures(), stale: ["Namespace"] } });
     expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 

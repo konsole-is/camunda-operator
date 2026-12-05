@@ -7,9 +7,13 @@ import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import { useAnswered } from "@/lib/k8s/answered";
-import { useWatchesFresh } from "@/lib/k8s/hooks";
+import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
-import { currentReadErrors, type ReadError } from "@/lib/k8s/unread";
+import {
+  currentReadErrors,
+  type ReadError,
+  staleKinds,
+} from "@/lib/k8s/unread";
 import type { ContractUserSources } from "@/lib/usage";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
 import { CONNECTION_SOURCE_KINDS } from "./source-kinds";
@@ -47,8 +51,8 @@ export type ConnectionPageData = ConnectionSources & {
  * error of each failed watch, with the kind of CONNECTION_SOURCE_KINDS, and
  * the error of initial.readErrors of each other kind until the watch of that
  * kind answers. The list of a failed watch keeps its last items, which can be
- * out of date. stale holds the kind of each list whose watch is not fresh
- * (freshKey).
+ * out of date. stale holds the kind of each list that is not current
+ * (staleKinds).
  */
 export function useConnectionSources(
   initial: ConnectionPageData,
@@ -137,7 +141,9 @@ export function useConnectionSources(
   });
   const kinds = Object.values(CONNECTION_SOURCE_KINDS);
   const answered = useAnswered(kinds);
-  const fresh = useWatchesFresh(kinds.map((kind) => ({ kind, opts: {} })));
+  const lists = kinds.map((kind) => ({ kind, opts: {} }));
+  const fresh = useWatchesFresh(lists);
+  const overdue = useWatchesOverdue(lists);
   const errors = currentReadErrors(liveErrors, initial.readErrors, answered);
   return {
     namespaces: namespaces.items,
@@ -165,6 +171,6 @@ export function useConnectionSources(
     registrations: registrations.items,
     sections: sections.items,
     errors,
-    stale: kinds.filter((_, i) => !fresh[i]),
+    stale: staleKinds(kinds, answered, fresh, overdue),
   };
 }

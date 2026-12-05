@@ -54,10 +54,9 @@ import { UsersSection } from "./users-section";
  * state of useSetupEditor. A save and a delete each show a review with a dry
  * run before the write. The delete is offered only while nothing uses the
  * config and no list of a kind that can use it failed or is stale. Without
- * mode the form is disabled. While CamundaPlatformConfig is not read and the
- * page has no copy of the config, it shows no form and says that the config
- * is not known. While CamundaPlatformConfig is in sources.outdated (the kinds
- * of outdatedKinds), it says that the config it shows can be old.
+ * mode the form is disabled. While CamundaPlatformConfig is not read, the
+ * page says that the config can be old when it has a copy, and shows no
+ * form and says that the config is not known when it has none.
  */
 export function PlatformDetail({
   sources,
@@ -66,10 +65,7 @@ export function PlatformDetail({
   mode,
   actions,
 }: {
-  sources: PlatformSources & {
-    errors: ReadError[];
-    outdated?: readonly string[];
-  } & SourceReads;
+  sources: PlatformSources & { errors: ReadError[] } & SourceReads;
   imagesTable: ImagesTable;
   name: string;
   mode?: WriteMode;
@@ -162,7 +158,7 @@ export function PlatformDetail({
           The platform config {name} was deleted.
         </p>
       )}
-      {live && sources.outdated?.includes("CamundaPlatformConfig") && (
+      {live && unreadKinds(sources).includes("CamundaPlatformConfig") && (
         <OldCopy noun="platform config" />
       )}
       <p

@@ -6,12 +6,12 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import { useAnswered } from "@/lib/k8s/answered";
-import { useWatchesFresh } from "@/lib/k8s/hooks";
+import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
 import {
   currentReadErrors,
-  outdatedKinds,
   type ReadError,
+  staleKinds,
 } from "@/lib/k8s/unread";
 import { REGISTRATION_SOURCE_KINDS } from "./source-kinds";
 
@@ -36,16 +36,12 @@ export type RegistrationSnapshot = RegistrationSources & {
  * useRegistrationSources follows each list of initial live. errors holds the
  * error of each failed watch, and the error of initial.readErrors of each other
  * kind until the watch of that kind answers. The lists then keep their last
- * items, which can be out of date. stale holds the kind of each list whose
- * watch is not fresh (freshKey), and outdated each kind of outdatedKinds.
+ * items, which can be out of date. stale holds the kind of each list that is
+ * not current (staleKinds).
  */
 export function useRegistrationSources(
   initial: RegistrationSnapshot,
-): RegistrationSources & {
-  errors: ReadError[];
-  stale: string[];
-  outdated: string[];
-} {
+): RegistrationSources & { errors: ReadError[]; stale: string[] } {
   const results = {
     sections: useLive("PluginSection", initial.sections),
     registrations: useLive("PluginRegistration", initial.registrations),
@@ -55,7 +51,9 @@ export function useRegistrationSources(
   };
   const keys = Object.keys(results) as (keyof RegistrationSources)[];
   const kinds = keys.map((key) => REGISTRATION_SOURCE_KINDS[key]);
-  const fresh = useWatchesFresh(kinds.map((kind) => ({ kind, opts: {} })));
+  const lists = kinds.map((kind) => ({ kind, opts: {} }));
+  const fresh = useWatchesFresh(lists);
+  const overdue = useWatchesOverdue(lists);
   const answered = useAnswered(kinds);
   const live = keys.flatMap((key) => {
     const error = results[key].error;
@@ -71,7 +69,6 @@ export function useRegistrationSources(
     namespaces: results.namespaces.items,
     environments: results.environments.items,
     errors,
-    stale: kinds.filter((_, i) => !fresh[i]),
-    outdated: outdatedKinds(kinds, fresh, answered, live),
+    stale: staleKinds(kinds, answered, fresh, overdue),
   };
 }

@@ -22,12 +22,11 @@ import {
  * ClassDetailPage is the read-only page of the database class called name.
  * read is the read of a settings object of a kind that the fleet manager
  * does not edit, made when the page opened. errors holds the error of each
- * failed watch, stale the kind of each list whose watch is not fresh
- * (freshKey), and outdated each kind of outdatedKinds. While
- * DatabaseServerClass is not read and the page has a copy of the class, the
- * page shows that copy. While DatabaseServerClass is in outdated, it says
- * that the copy can be old. Once a read of DatabaseServerClass has no class
- * of the name, the page says that it no longer exists.
+ * failed watch, and stale the kind of each list that is not current
+ * (staleKinds). While DatabaseServerClass is not read and the page has a
+ * copy of the class, the page shows that copy and says that the copy can
+ * be old. Once a read of DatabaseServerClass has no class of the name, the
+ * page says that it no longer exists.
  */
 export function ClassDetailPage({
   name,
@@ -35,14 +34,12 @@ export function ClassDetailPage({
   read,
   errors,
   stale = [],
-  outdated = [],
 }: {
   name: string;
   sources: ClassSources;
   read?: SettingsRead;
   errors: ReadError[];
   stale?: readonly string[];
-  outdated?: readonly string[];
 }): ReactNode {
   const unread = unreadKinds({ errors, stale });
   const cls = sources.classes.find((c) => c.metadata.name === name);
@@ -71,7 +68,7 @@ export function ClassDetailPage({
         )
       ) : (
         <>
-          {outdated.includes("DatabaseServerClass") && <OldCopy noun="class" />}
+          {unread.includes("DatabaseServerClass") && <OldCopy noun="class" />}
           <ControllerPanel detail={detail} />
           <SettingsReference
             settings={detail.settings}
@@ -100,7 +97,7 @@ export function ClassDetailLive({
   initial: ClassSnapshot;
   read?: SettingsRead;
 }): ReactNode {
-  const { errors, stale, outdated, ...sources } = useClassSources(initial);
+  const { errors, stale, ...sources } = useClassSources(initial);
   return (
     <ClassDetailPage
       name={name}
@@ -108,7 +105,6 @@ export function ClassDetailLive({
       read={read}
       errors={errors}
       stale={stale}
-      outdated={outdated}
     />
   );
 }

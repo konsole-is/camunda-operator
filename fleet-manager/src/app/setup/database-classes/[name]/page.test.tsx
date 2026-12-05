@@ -14,12 +14,14 @@ import DatabaseClassPage, { dynamic } from "./page";
 const served = vi.hoisted(() => ({
   lists: {} as Record<string, { metadata: { name: string } }[]>,
   read: undefined as unknown,
-  // failing is a kind whose read fails, stale a kind whose watch is not
-  // fresh while the cache still holds its objects, and watchFailing a kind
-  // whose watch failed after the server read it.
+  // failing is a kind whose read fails, stale a kind whose watch is overdue
+  // while the cache still holds its objects, watchFailing a kind whose watch
+  // failed after the server read it, and waiting a kind whose watch has not
+  // answered yet and is not overdue.
   failing: "",
   stale: "",
   watchFailing: "",
+  waiting: "",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -42,9 +44,15 @@ vi.mock("@/lib/k8s/hooks", () => ({
   useWatchesFresh: (lists: { kind: string }[]) =>
     lists.map(
       ({ kind }) =>
-        kind !== served.failing &&
-        kind !== served.stale &&
-        kind !== served.watchFailing,
+        ![served.failing, served.stale, served.watchFailing, served.waiting]
+          .filter(Boolean)
+          .includes(kind),
+    ),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) =>
+      [served.failing, served.stale, served.watchFailing]
+        .filter(Boolean)
+        .includes(kind),
     ),
 }));
 vi.mock("@/lib/k8s/settings-object", () => ({
@@ -151,6 +159,7 @@ afterEach(() => {
   served.failing = "";
   served.stale = "";
   served.watchFailing = "";
+  served.waiting = "";
 });
 
 function serve(read?: SettingsRead) {
@@ -311,11 +320,23 @@ describe("DatabaseClassPage", () => {
     ).toBeTruthy();
   });
 
-  it("does not say that the class can be old while its first watch has not answered", async () => {
+  it("says that the class can be old while its watch is overdue", async () => {
     serve();
     served.stale = "DatabaseServerClass";
     await show("cloudnative-pg");
+    expect(
+      screen.getByText(
+        "This is the class as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says of no list that it is not current while the first watches have not answered", async () => {
+    serve();
+    served.waiting = "DatabaseServerClass";
+    await show("cloudnative-pg");
     expect(screen.queryByText(/It can be old\./)).toBeNull();
+    expect(screen.queryByText(/^Not known:/)).toBeNull();
     expect(
       within(panel("Controller")).getByText("camunda.io/cloudnative-pg"),
     ).toBeTruthy();

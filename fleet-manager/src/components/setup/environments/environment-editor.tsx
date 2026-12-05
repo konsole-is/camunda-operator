@@ -71,10 +71,9 @@ export type EnvironmentActions = {
  * EnvironmentEditor edits the environment name of sources, or a new one
  * without name, with the form state of useSetupEditor. A save and a delete
  * each show a review with a dry run before the write. Without mode the
- * form is disabled. While Environment is not read and the page has no copy
- * of the environment, it shows no form and says that the environment is
- * not known. While Environment is in sources.outdated (the kinds of
- * outdatedKinds), it says that the environment it shows can be old.
+ * form is disabled. While Environment is not read, the page says that the
+ * environment can be old when it has a copy, and shows no form and says
+ * that the environment is not known when it has none.
  */
 export function EnvironmentEditor({
   sources,
@@ -85,7 +84,6 @@ export function EnvironmentEditor({
   sources: EnvironmentSources & {
     errors: ReadError[];
     stale?: readonly string[];
-    outdated?: readonly string[];
   };
   name?: string;
   mode?: WriteMode;
@@ -220,7 +218,7 @@ export function EnvironmentEditor({
           The environment {name} was deleted.
         </p>
       )}
-      {live && sources.outdated?.includes("Environment") && (
+      {live && unreadKinds(sources).includes("Environment") && (
         <OldCopy noun="environment" />
       )}
       <fieldset

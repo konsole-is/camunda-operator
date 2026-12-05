@@ -48,10 +48,9 @@ import {
  * open a review before they write. secrets are the Secret refs of each
  * namespace whose Secrets the body can name, and secretsUnread names the
  * lists that they need and that were not read. Without mode nothing can
- * change. While the presets of kind are not read and the page has no copy
- * of the preset, it shows no editor and says that the preset is not known.
- * While kind is in sources.outdated (the kinds of outdatedKinds), it says
- * that the preset it shows can be old.
+ * change. While the presets of kind are not read, the page says that the
+ * preset can be old when it has a copy, and shows no editor and says that
+ * the preset is not known when it has none.
  */
 export function PresetDetail({
   sources,
@@ -62,11 +61,7 @@ export function PresetDetail({
   mode,
   actions,
 }: {
-  sources: PresetSources & {
-    errors: ReadError[];
-    pending: KindName[];
-    outdated?: readonly string[];
-  };
+  sources: PresetSources & { errors: ReadError[]; pending: KindName[] };
   kind: PresetKind;
   name: string;
   secrets: Readonly<Record<string, SecretRefs>>;
@@ -100,10 +95,13 @@ export function PresetDetail({
   // A preset can get a user, or an environment can allow it, after the
   // delete review opened. A write that already runs cannot stop.
   if (deleting && !writing && !row?.deletable) editor.cancel();
+  const kindUnread = unreadKinds({
+    errors: sources.errors,
+    stale: sources.pending,
+  }).includes(kind);
 
   if (!shown) {
-    const { errors, pending } = sources;
-    if (!unreadKinds({ errors, stale: pending }).includes(kind)) {
+    if (!kindUnread) {
       return (
         <p role="alert" className="text-sm text-bad">
           The preset {name} does not exist.
@@ -201,7 +199,7 @@ export function PresetDetail({
           The preset {name} was deleted.
         </p>
       )}
-      {live && sources.outdated?.includes(kind) && <OldCopy noun="preset" />}
+      {live && kindUnread && <OldCopy noun="preset" />}
       <fieldset
         disabled={locked || rotating || !live || !mode}
         className="flex min-w-0 flex-col gap-4"

@@ -74,7 +74,6 @@ export const OldCopy: Story = {
       ...presetFixtures(),
       errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
       pending: [],
-      outdated: ["CamundaClusterPreset"],
     },
   },
 };

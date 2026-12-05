@@ -15,12 +15,12 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import { useAnswered } from "@/lib/k8s/answered";
-import { useWatchesFresh } from "@/lib/k8s/hooks";
+import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
 import {
   currentReadErrors,
-  outdatedKinds,
   type ReadError,
+  staleKinds,
 } from "@/lib/k8s/unread";
 import { SOURCE_KINDS } from "./source-kinds";
 
@@ -55,16 +55,11 @@ export type EnvironmentSnapshot = EnvironmentSources & {
  * the error of each failed watch, and the error of initial.readErrors of
  * each other kind until the watch of that kind answers. The lists then
  * keep their last items, which can be out of date. stale holds the kind of
- * each list whose watch is not fresh (freshKey), and outdated each kind of
- * outdatedKinds.
+ * each list that is not current (staleKinds).
  */
 export function useEnvironmentSources(
   initial: EnvironmentSnapshot,
-): EnvironmentSources & {
-  errors: ReadError[];
-  stale: string[];
-  outdated: string[];
-} {
+): EnvironmentSources & { errors: ReadError[]; stale: string[] } {
   const environments = useLive("Environment", initial.environments);
   const namespaces = useLive("Namespace", initial.namespaces);
   const clusterClaims = useLive("CamundaClusterClaim", initial.clusterClaims);
@@ -111,7 +106,9 @@ export function useEnvironmentSources(
     platformConfigs,
   };
   const kinds = Object.values(SOURCE_KINDS);
-  const fresh = useWatchesFresh(kinds.map((kind) => ({ kind, opts: {} })));
+  const lists = kinds.map((kind) => ({ kind, opts: {} }));
+  const fresh = useWatchesFresh(lists);
+  const overdue = useWatchesOverdue(lists);
   const answered = useAnswered(kinds);
   const live = (Object.keys(results) as (keyof EnvironmentSources)[]).flatMap(
     (key) => {
@@ -136,7 +133,6 @@ export function useEnvironmentSources(
     releases: releases.items,
     platformConfigs: platformConfigs.items,
     errors,
-    stale: kinds.filter((_, i) => !fresh[i]),
-    outdated: outdatedKinds(kinds, fresh, answered, live),
+    stale: staleKinds(kinds, answered, fresh, overdue),
   };
 }

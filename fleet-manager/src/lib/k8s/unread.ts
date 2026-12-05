@@ -3,8 +3,8 @@ export type ReadError = { kind: string; message: string };
 
 /**
  * SourceReads says which lists of a page are not read: errors holds the
- * error of each failed read, and stale the kind of each list whose watch is
- * not fresh (freshKey).
+ * error of each failed read, and stale the kind of each list that is not
+ * current (staleKinds).
  */
 export type SourceReads = {
   errors?: readonly ReadError[];
@@ -21,22 +21,21 @@ export function unreadKinds(reads: SourceReads): string[] {
 }
 
 /**
- * outdatedKinds returns each kind of kinds that stopped being read after
- * the page opened: its watch failed (an error in live), or it answered
- * (answered) and is not fresh now. fresh holds the flag of each kind of
- * kinds, in the same order. A watch that has not answered yet does not put
- * its kind in the result, so a page that just opened does not call its
- * first snapshot old.
+ * staleKinds returns each kind of kinds whose list is not current: its
+ * watch answered once (answered) and is not fresh now (freshKey), or it has
+ * not answered yet and is overdue (overdueKey). fresh and overdue hold the
+ * flags of each kind of kinds, in the same order. Before its first answer,
+ * a list is the first snapshot of the page or the cache of an earlier
+ * visit, so it counts as current until it is overdue.
  */
-export function outdatedKinds(
-  kinds: readonly string[],
-  fresh: readonly boolean[],
+export function staleKinds<K extends string>(
+  kinds: readonly K[],
   answered: ReadonlySet<string>,
-  live: readonly ReadError[],
-): string[] {
-  return kinds.filter(
-    (kind, i) =>
-      live.some((e) => e.kind === kind) || (answered.has(kind) && !fresh[i]),
+  fresh: readonly boolean[],
+  overdue: readonly boolean[],
+): K[] {
+  return kinds.filter((kind, i) =>
+    answered.has(kind) ? !fresh[i] : overdue[i],
   );
 }
 

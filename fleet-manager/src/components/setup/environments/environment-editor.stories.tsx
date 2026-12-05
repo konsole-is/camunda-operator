@@ -87,7 +87,6 @@ export const OldCopy: Story = {
       ...environmentFixtures(),
       errors: [{ kind: "Environment", message: "watch failed" }],
       stale: ["Environment"],
-      outdated: ["Environment"],
     },
   },
 };

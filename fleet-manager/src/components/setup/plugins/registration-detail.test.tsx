@@ -140,12 +140,9 @@ describe("RegistrationDetail", () => {
   });
 
   it.each(["about", "contract", "parameters", "grants"] as const)(
-    "says on the %s tab that the registration can be old once PluginRegistration stopped being read",
+    "says on the %s tab that the registration can be old while PluginRegistration is not read",
     (tab) => {
-      detail(
-        { stale: ["PluginRegistration"], outdated: ["PluginRegistration"] },
-        tab,
-      );
+      detail({ stale: ["PluginRegistration"] }, tab);
       expect(
         screen.getByText(
           "This is the registration as the page last read it. It can be old.",
@@ -162,12 +159,6 @@ describe("RegistrationDetail", () => {
   it("does not say that the registration can be old while it is read", () => {
     detail();
     expect(screen.queryByText(/It can be old\./)).toBeNull();
-  });
-
-  it("does not say that the registration can be old while its first watch has not answered", () => {
-    detail({ stale: ["PluginRegistration"] });
-    expect(screen.queryByText(/It can be old\./)).toBeNull();
-    expect(screen.getByRole("tablist")).toBeTruthy();
   });
 
   it("shows each read error and names each list that is not read", () => {

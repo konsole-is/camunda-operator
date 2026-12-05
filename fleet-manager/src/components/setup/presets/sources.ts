@@ -1,13 +1,13 @@
 "use client";
 
 import { useAnswered } from "@/lib/k8s/answered";
-import { useWatchesFresh } from "@/lib/k8s/hooks";
+import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
 import {
   currentReadErrors,
-  outdatedKinds,
   type ReadError,
+  staleKinds,
 } from "@/lib/k8s/unread";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
 import { PRESET_SOURCE_KINDS } from "./source-kinds";
@@ -31,14 +31,12 @@ export type PresetActions = {
 /**
  * usePresetSources follows each list of initial live. errors holds each
  * failed watch, and a failed server read until its watch sends a list, in
- * the order of the lists. pending holds each other kind whose watch is not
- * fresh (freshKey), and outdated each kind of outdatedKinds.
+ * the order of the lists. pending holds each other kind whose list is not
+ * current (staleKinds).
  */
-export function usePresetSources(initial: PresetSnapshot): PresetSources & {
-  errors: ReadError[];
-  pending: KindName[];
-  outdated: string[];
-} {
+export function usePresetSources(
+  initial: PresetSnapshot,
+): PresetSources & { errors: ReadError[]; pending: KindName[] } {
   const lists = {
     clusterPresets: useLive("CamundaClusterPreset", initial.clusterPresets),
     elasticsearchPresets: useLive(
@@ -62,7 +60,9 @@ export function usePresetSources(initial: PresetSnapshot): PresetSources & {
   };
   const keys = Object.keys(PRESET_SOURCE_KINDS) as (keyof PresetSources)[];
   const kinds = keys.map((key) => PRESET_SOURCE_KINDS[key]);
-  const fresh = useWatchesFresh(kinds.map((kind) => ({ kind, opts: {} })));
+  const watched = kinds.map((kind) => ({ kind, opts: {} }));
+  const fresh = useWatchesFresh(watched);
+  const overdue = useWatchesOverdue(watched);
   const answered = useAnswered(kinds);
   const live = keys.flatMap((key, i): ReadError[] => {
     const { error } = lists[key];
@@ -74,12 +74,11 @@ export function usePresetSources(initial: PresetSnapshot): PresetSources & {
     initial.readErrors.filter((e) => order(e) >= 0),
     answered,
   ).sort((a, b) => order(a) - order(b));
-  const pending = kinds.filter(
-    (kind, i) => !fresh[i] && !errors.some((e) => e.kind === kind),
+  const pending = staleKinds(kinds, answered, fresh, overdue).filter(
+    (kind) => !errors.some((e) => e.kind === kind),
   );
   const items = Object.fromEntries(
     keys.map((key) => [key, lists[key].items]),
   ) as PresetSources;
-  const outdated = outdatedKinds(kinds, fresh, answered, live);
-  return { ...items, errors, pending, outdated };
+  return { ...items, errors, pending };
 }

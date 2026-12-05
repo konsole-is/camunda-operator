@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   currentReadErrors,
-  outdatedKinds,
+  staleKinds,
   unknownUsersText,
   unreadChangeText,
   unreadDeleteText,
@@ -24,29 +24,31 @@ describe("unreadKinds", () => {
   });
 });
 
-describe("outdatedKinds", () => {
+describe("staleKinds", () => {
   const kinds = ["Environment", "Namespace"];
 
   it("names a kind whose watch answered and is not fresh now", () => {
-    expect(outdatedKinds(kinds, [false, true], new Set(kinds), [])).toEqual([
-      "Environment",
-    ]);
-  });
-
-  it("names no kind whose watch has not answered yet", () => {
-    expect(outdatedKinds(kinds, [false, false], new Set(), [])).toEqual([]);
-  });
-
-  it("names a kind whose watch failed, also before its first answer", () => {
     expect(
-      outdatedKinds(kinds, [false, false], new Set(), [
-        { kind: "Namespace", message: "forbidden" },
-      ]),
-    ).toEqual(["Namespace"]);
+      staleKinds(kinds, new Set(kinds), [false, true], [false, false]),
+    ).toEqual(["Environment"]);
   });
 
-  it("names no kind while each watch is fresh", () => {
-    expect(outdatedKinds(kinds, [true, true], new Set(kinds), [])).toEqual([]);
+  it("names no kind whose watch has not answered yet and is not overdue", () => {
+    expect(
+      staleKinds(kinds, new Set(), [false, false], [false, false]),
+    ).toEqual([]);
+  });
+
+  it("names a kind whose watch has not answered and is overdue", () => {
+    expect(staleKinds(kinds, new Set(), [false, false], [false, true])).toEqual(
+      ["Namespace"],
+    );
+  });
+
+  it("names no kind while each watch that answered is fresh", () => {
+    expect(
+      staleKinds(kinds, new Set(kinds), [true, true], [false, false]),
+    ).toEqual([]);
   });
 });
 

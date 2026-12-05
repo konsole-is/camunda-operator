@@ -27,27 +27,23 @@ import { UsedByTab } from "./used-by-tab";
 /**
  * RegistrationDetail is the page of the registration data.name, opened on
  * tab. A tab change sets the tab query parameter without a navigation.
- * errors holds the error of each failed watch, stale the kind of each list
- * whose watch is not fresh (freshKey), and outdated each kind of
- * outdatedKinds. Once a read of PluginRegistration has no registration of
- * the name, the page says that it no longer exists. Before that, while the
- * kind is not read, it shows the registration of its list, else
- * data.registration. With neither, it says that the registration is not
- * known. While PluginRegistration is in outdated, it says that the
- * registration it shows can be old. now is the time that the ages count to.
+ * errors holds the error of each failed watch, and stale the kind of each
+ * list that is not current (staleKinds). Once a read of PluginRegistration
+ * has no registration of the name, the page says that it no longer exists.
+ * Before that, while the kind is not read, it shows the registration of its
+ * list, else data.registration, as possibly old. With neither, it says that
+ * the registration is not known. now is the time that the ages count to.
  */
 export function RegistrationDetail({
   data,
   errors,
   stale,
-  outdated = [],
   tab: initialTab,
   now,
 }: {
   data: RegistrationDetailData;
   errors: ReadError[];
   stale: readonly string[];
-  outdated?: readonly string[];
   tab: RegistrationTab;
   now: string;
 }): ReactNode {
@@ -66,8 +62,7 @@ export function RegistrationDetail({
   const registration =
     live ?? (registrationUnread && !gone ? data.registration : undefined);
   const notKnown = !registration && registrationUnread && !gone;
-  const copyOld = outdated.includes("PluginRegistration");
-  const old = copyOld && (
+  const old = registrationUnread && (
     <div className="mb-4">
       <OldCopy noun="registration" />
     </div>
@@ -87,7 +82,7 @@ export function RegistrationDetail({
       ))}
       {unread.length > 0 && !notKnown && (
         <p className="text-sm text-muted">
-          {`Not read: ${unread.join(", ")}. What needs them shows as not known${copyOld && registration ? ", and the registration as the page last read it" : ""}.`}
+          {`Not read: ${unread.join(", ")}. What needs them shows as not known${registrationUnread && registration ? ", and the registration as the page last read it" : ""}.`}
         </p>
       )}
       {!registration ? (
@@ -174,14 +169,13 @@ export function RegistrationDetailLive({
   tab: RegistrationTab;
   now: string;
 }): ReactNode {
-  const { errors, stale, outdated, ...data } = useRegistrationDetail(initial);
+  const { errors, stale, ...data } = useRegistrationDetail(initial);
   const clock = useClock(now, true);
   return (
     <RegistrationDetail
       data={data}
       errors={errors}
       stale={stale}
-      outdated={outdated}
       tab={tab}
       now={clock}
     />

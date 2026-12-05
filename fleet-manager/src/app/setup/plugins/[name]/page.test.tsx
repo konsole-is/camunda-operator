@@ -44,6 +44,15 @@ vi.mock("@/lib/k8s/hooks", () => ({
         !(kind === "Event" && served.eventsFail) &&
         !(kind === "PluginRegistration" && served.registrationsFail),
     ),
+  // A watch that is not fresh here never answered and is overdue.
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists
+      .map(
+        ({ kind }) =>
+          !(kind === "Event" && served.eventsFail) &&
+          !(kind === "PluginRegistration" && served.registrationsFail),
+      )
+      .map((fresh) => !fresh),
 }));
 
 afterEach(() => {

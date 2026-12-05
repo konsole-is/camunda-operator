@@ -48,7 +48,6 @@ function setup(
     sources?: PlatformSources;
     errors?: ReadError[];
     stale?: string[];
-    outdated?: string[];
     preview?: Preview;
   } = {},
 ) {
@@ -57,7 +56,6 @@ function setup(
     sources = platformFixtures(),
     errors = [],
     stale = [],
-    outdated = [],
     preview = { objects: [], errors: [] },
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
@@ -72,7 +70,7 @@ function setup(
     <GitPushesProvider>
       <SecretRefsReaderContext.Provider value={SECRETS}>
         <PlatformDetail
-          sources={{ ...s, errors: e, stale: st, outdated }}
+          sources={{ ...s, errors: e, stale: st }}
           imagesTable={twoMinorTable}
           name={name}
           mode={mode}
@@ -581,11 +579,8 @@ describe("PlatformDetail", () => {
     );
   });
 
-  it("says that the config can be old once its list stopped being read", () => {
-    setup({
-      stale: ["CamundaPlatformConfig"],
-      outdated: ["CamundaPlatformConfig"],
-    });
+  it("says that the config can be old while its list is not current", () => {
+    setup({ stale: ["CamundaPlatformConfig"] });
 
     expect(
       screen.getByText(
@@ -595,8 +590,8 @@ describe("PlatformDetail", () => {
     expect(input("Issuer URL")).toBeTruthy();
   });
 
-  it("does not say that the config can be old while its first watch has not answered", () => {
-    setup({ stale: ["CamundaPlatformConfig"] });
+  it("does not say that the config can be old while its list is current", () => {
+    setup({ stale: ["Environment"] });
 
     expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
