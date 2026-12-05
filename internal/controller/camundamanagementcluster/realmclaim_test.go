@@ -230,7 +230,7 @@ var _ = Describe("CamundaManagementCluster controller and the claim on the realm
 
 			g.Expect(old.redirectURIs()).To(HaveLen(1))
 		}, timeout, interval).Should(Succeed())
-		startIdentityPod(identityKey(s))
+		startDeploymentPod(identityKey(s))
 		// A pod that is not ready is one that still starts, and the
 		// withdrawal of the callbacks waits for it. This pod ran long ago.
 		markIdentityPodsReady(s)

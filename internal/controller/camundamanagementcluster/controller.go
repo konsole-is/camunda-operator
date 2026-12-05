@@ -285,6 +285,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
+	migration, err := r.hubMigration(ctx, &mc)
+	if err != nil {
+		return ctrl.Result{}, stepHubMigration.stop(&mc, err)
+	}
+	res.Input.HubPhase = migration.Phase
+
 	// A renamed contract leaves the old name behind until the new contract is
 	// written, so the status keeps naming the old one until then.
 	previousContract := mc.Status.ManagementAuthConfig
@@ -300,7 +306,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	mc.Status.Endpoints = components.Endpoints(&mc)
 	mc.Status.ServiceAccountName = components.ServiceAccountName(&mc)
 
-	reconcileErr := reconcileComponents(ctx, rec, built.Components)
+	// Read before the components stage their own conditions: a step of the
+	// move keeps the transition time of the HubReady that the server holds.
+	priorHub := meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady).DeepCopy()
+	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
+	components.SetHubStatus(
+		&mc, migration, !failed[components.ComponentWebModeler], !failed[components.ComponentHub],
+	)
+	stageHubMigration(&mc, migration, priorHub)
 	claimRefusal, claimErr := r.recordInitialClaim(ctx, &mc, res.Input.Provider.Mode)
 	claimErr = stepRecordClaim.wrap(claimErr)
 	removalRefused, userErr := r.syncWebModelerUsers(ctx, &mc, clusters, attached, rows)
@@ -336,12 +349,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		callbackFailure,
 	))
 
-	// Nothing watches the user API of a cluster or the Optimize client of the
-	// realm, so the controller comes back on its own: soon when a cluster or
-	// Keycloak refused the call, and on the converge interval to find a user
+	// Nothing watches the user API of a cluster, the Optimize client of the
+	// realm, or the pods that the move to Hub waits on, so the controller
+	// comes back on its own: soon when a cluster or Keycloak refused the call
+	// or the move waits on a pod, and on the converge interval to find a user
 	// or a login callback that somebody removed there.
 	switch {
-	case anyRow(rows, v1.ReasonBasicAuthUserFailed), len(removalRefused) > 0, callbackRetry, heldRealm:
+	case anyRow(rows, v1.ReasonBasicAuthUserFailed), len(removalRefused) > 0, callbackRetry, heldRealm,
+		migration.Polls:
 		result.RequeueAfter = r.retryInterval()
 	case convergesUsers(&mc, attached), len(res.Input.OptimizeURLs) > 0:
 		result.RequeueAfter = r.convergeInterval()
@@ -740,17 +755,25 @@ func (r *Reconciler) withdrawFromDeselected(
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
-// component, so one failure does not stall the rest, and returns the first
-// error.
-func reconcileComponents(ctx context.Context, rec component.ReconcileContext, comps []*component.Component) error {
+// component, so one failure does not stall the rest. It returns the names of
+// the components that failed, and the first error.
+func reconcileComponents(
+	ctx context.Context,
+	rec component.ReconcileContext,
+	comps []*component.Component,
+) (map[string]bool, error) {
+	failed := map[string]bool{}
 	var firstErr error
 	for _, comp := range comps {
-		if err := comp.Reconcile(ctx, rec); err != nil && firstErr == nil {
-			firstErr = err
+		if err := comp.Reconcile(ctx, rec); err != nil {
+			failed[comp.GetName()] = true
+			if firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
 
-	return firstErr
+	return failed, firstErr
 }
 
 // removeAnnotation takes one annotation off the CR, through a copy for the

@@ -100,6 +100,17 @@ func fixtureHubRealistic(t *testing.T) Input {
 	return in
 }
 
+// fixtureHubMigrating is the realistic Hub while it migrates the Web Modeler
+// database.
+func fixtureHubMigrating(t *testing.T) Input {
+	t.Helper()
+
+	in := fixtureHubRealistic(t)
+	in.HubPhase = HubPhaseMigrate
+
+	return in
+}
+
 // fixtureHubKeycloak deploys Hub on a plane that runs Keycloak, where
 // Management Identity creates the clients of Hub in the realm.
 func fixtureHubKeycloak(t *testing.T) Input {
@@ -512,6 +523,122 @@ func TestEndpointsOfAHubPlane(t *testing.T) {
 	for _, name := range []string{v1.EndpointHub, v1.EndpointHubWebsockets} {
 		assert.Contains(t, rendered[routes[name].Service], routes[name].Port)
 	}
+}
+
+// The restapi Service sends traffic only to pods that serve, and every pod of
+// a Hub that the spec runs as it asks serves.
+func TestHubServiceSelectsTheServingPods(t *testing.T) {
+	t.Parallel()
+
+	in := fixtureHubRealistic(t)
+	in.Cluster.Spec.Hub.Restapi.PodLabels = map[string]string{HubServingLabel: "false"}
+
+	selector := hubService(t, in, HubRestapiName).Spec.Selector
+	assert.Equal(t, "true", selector[HubServingLabel])
+	assert.Subset(t, hubDeployment(t, in, HubRestapiName).Spec.Template.Labels, selector)
+}
+
+// Hub applies the pairing Secret and the Services before its workloads, and
+// the restapi Deployment last, so a Hub component that reconciled without an
+// error has applied the restapi Deployment too.
+func TestHubRegistersItsWorkloadsLast(t *testing.T) {
+	t.Parallel()
+
+	built, err := hubComponents(fixtureHubMinimal(t))
+	require.NoError(t, err)
+	objects, err := built.Components[0].Preview()
+	require.NoError(t, err)
+
+	var names []string
+	for _, obj := range objects {
+		names = append(names, fmt.Sprintf("%T/%s", obj, obj.GetName()))
+	}
+	assert.Equal(
+		t, []string{
+			"*v1.Secret/my-management-hub-pusher",
+			"*v1.Service/my-management-hub-restapi",
+			"*v1.Service/my-management-hub-websockets",
+			"*v1.Deployment/my-management-hub-websockets",
+			"*v1.Deployment/my-management-hub-restapi",
+		}, names,
+	)
+}
+
+// While Hub waits for the backup of the Web Modeler database, no Hub workload
+// runs. The pairing Secret and the Services stay, and Hub stays in Ready, so
+// the plane does not read ready while it waits.
+func TestHubQuiesceRunsNoWorkload(t *testing.T) {
+	t.Parallel()
+
+	in := fixtureHubMinimal(t)
+	in.HubPhase = HubPhaseQuiesce
+
+	built, err := hubComponents(in)
+	require.NoError(t, err)
+	require.Len(t, built.Ready, 1)
+	objects, err := built.Components[0].Preview()
+	require.NoError(t, err)
+
+	var names []string
+	for _, obj := range objects {
+		names = append(names, fmt.Sprintf("%T/%s", obj, obj.GetName()))
+	}
+	assert.ElementsMatch(
+		t, []string{
+			"*v1.Secret/my-management-hub-pusher",
+			"*v1.Service/my-management-hub-restapi",
+			"*v1.Service/my-management-hub-websockets",
+		}, names,
+	)
+}
+
+// While Hub migrates the Web Modeler database, one restapi pod runs, whatever
+// the workload block asks for. Nothing restarts it while it migrates, no
+// Service selects it, and a changed template stops it before another pod
+// starts. The websockets process does not run.
+func TestHubMigrateRunsOnePodThatNoServiceSelects(t *testing.T) {
+	t.Parallel()
+
+	in := fixtureHubRealistic(t)
+	in.Cluster.Spec.Hub.Restapi.PodLabels = map[string]string{HubServingLabel: "true"}
+	in.HubPhase = HubPhaseMigrate
+
+	restapi := hubDeployment(t, in, HubRestapiName)
+	assert.Equal(t, int32(1), *restapi.Spec.Replicas)
+	assert.Equal(t, appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}, restapi.Spec.Strategy)
+
+	container := restapi.Spec.Template.Spec.Containers[0]
+	assert.Nil(t, container.LivenessProbe)
+	assert.Nil(t, container.StartupProbe)
+	expectHTTPProbe(t, container.ReadinessProbe, "management", "/health/readiness")
+	assert.Equal(t, "1Gi", container.Resources.Requests.Memory().String(), "the workload block still applies")
+
+	pods := restapi.Spec.Template.Labels
+	assert.Subset(t, pods, HubMigrationPodLabels(in.Cluster))
+	assert.Subset(t, pods, restapi.Spec.Selector.MatchLabels)
+	selector := hubService(t, in, HubRestapiName).Spec.Selector
+	assert.NotEqual(t, selector[HubServingLabel], pods[HubServingLabel], "the Service must not select the pod")
+
+	assert.Equal(t, int32(0), *hubDeployment(t, in, HubWebsocketsName).Spec.Replicas)
+}
+
+// hubService returns the previewed Hub Service that name gives.
+func hubService(t *testing.T, in Input, name func(*v1.CamundaManagementCluster) string) *corev1.Service {
+	t.Helper()
+
+	built, err := hubComponents(in)
+	require.NoError(t, err)
+	objects, err := built.Components[0].Preview()
+	require.NoError(t, err)
+
+	for _, obj := range objects {
+		if svc, ok := obj.(*corev1.Service); ok && svc.Name == name(in.Cluster) {
+			return svc
+		}
+	}
+	require.Failf(t, "no Service", "no Service %s", name(in.Cluster))
+
+	return nil
 }
 
 // hubDeployment returns the previewed Hub Deployment that name gives.

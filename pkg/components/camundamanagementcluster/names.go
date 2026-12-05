@@ -103,6 +103,17 @@ const (
 	// and removes it once it has let go of the realm. Set it when the
 	// Keycloak of that realm is gone for good.
 	ForgetCallbackRealmAnnotation = "camunda.io/forget-callback-realm"
+	// HubMigrationBackupAnnotation is the annotation of a
+	// CamundaManagementCluster that confirms a backup of the Web Modeler
+	// database. Hub migrates that database only while the value is "true".
+	HubMigrationBackupAnnotation = "camunda.io/hub-migration-backup-taken"
+	// HubServingLabel is the pod label that the Hub restapi Service selects
+	// on. The pod that migrates the Web Modeler database carries "false", so
+	// no traffic reaches it.
+	HubServingLabel = "camunda.io/hub-serving"
+	// HubMigrationLabel marks the Hub restapi pod that migrates the Web
+	// Modeler database, with the value "true".
+	HubMigrationLabel = "camunda.io/hub-migration"
 	// FieldManager owns every resource of the management cluster itself, the
 	// ManagementAuthConfig included.
 	FieldManager = "camunda-operator/camundamanagementcluster"
@@ -314,6 +325,22 @@ func AttachmentFieldManager(mc *v1.CamundaManagementCluster) string {
 // exactly those pods.
 func IdentityPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
 	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentIdentity)
+}
+
+// WebModelerRestapiPodLabels returns the labels that select the pods of the
+// Web Modeler restapi Deployment, in the namespace of the management cluster.
+func WebModelerRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentWebModelerRestapi)
+}
+
+// HubMigrationPodLabels returns the labels that select the Hub restapi pods
+// that migrate the Web Modeler database, in the namespace of the management
+// cluster.
+func HubMigrationPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	selector := labels.Discovery(labels.ManagementCluster(mc.Name), ComponentHubRestapi)
+	selector[HubMigrationLabel] = "true"
+
+	return selector
 }
 
 // IdentityServiceURL returns the root URL of the Management Identity Service

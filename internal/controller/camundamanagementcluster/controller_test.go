@@ -67,7 +67,7 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 				var workload appsv1.Deployment
 				g.Expect(k8sClient.Get(ctx, key, &workload)).To(Succeed())
 			}, timeout, interval).Should(Succeed())
-			startIdentityPod(key)
+			startDeploymentPod(key)
 
 			expectReadyWhileStamping(s.mc, key)
 
@@ -106,7 +106,7 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 				var workload appsv1.Deployment
 				g.Expect(k8sClient.Get(ctx, key, &workload)).To(Succeed())
 			}, timeout, interval).Should(Succeed())
-			startIdentityPod(key)
+			startDeploymentPod(key)
 
 			Eventually(func(g Gomega) {
 				latest := readManagementCluster(g, s.mc)
@@ -143,7 +143,7 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 				var workload appsv1.Deployment
 				g.Expect(k8sClient.Get(ctx, key, &workload)).To(Succeed())
 			}, timeout, interval).Should(Succeed())
-			startIdentityPod(key)
+			startDeploymentPod(key)
 			expectReadyWhileStamping(s.mc, key)
 			Eventually(func(g Gomega) {
 				g.Expect(readManagementCluster(g, s.mc).Annotations).To(
@@ -704,12 +704,12 @@ func expectReadyWhileStamping(mc *v1.CamundaManagementCluster, keys ...client.Ob
 	}, timeout, interval).Should(Succeed())
 }
 
-// startIdentityPod creates the pod that the Management Identity Deployment
-// describes and reports its container as running and not ready, the state of
-// a start in flight. Envtest runs no Deployment controller and no kubelet, so
-// a spec that needs a started Identity is what puts the pod behind the
-// Deployment. It returns the pod, so a spec can move its status later.
-func startIdentityPod(key client.ObjectKey) *corev1.Pod {
+// startDeploymentPod creates the pod that the Deployment called key describes
+// and reports its container as running and not ready, the state of a start in
+// flight. Envtest runs no Deployment controller and no kubelet, so a spec that
+// needs a started pod is what puts the pod behind the Deployment. It returns
+// the pod, so a spec can move its status later.
+func startDeploymentPod(key client.ObjectKey) *corev1.Pod {
 	GinkgoHelper()
 
 	var workload appsv1.Deployment
