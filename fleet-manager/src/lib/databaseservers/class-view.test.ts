@@ -161,7 +161,7 @@ describe("classDetail", () => {
       group: "providers.camunda.io",
       kind: "CloudNativePGSettings",
       name: "default",
-      href: "/setup/database-classes/settings/CloudNativePGSettings/default",
+      href: "/setup/database-class-settings/CloudNativePGSettings/default",
     });
   });
 

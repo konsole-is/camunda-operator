@@ -53,6 +53,12 @@ const PostgresParameterNameMessage = "a parameter name holds only lower-case let
 // the same reason as PostgresParameterNameRule.
 const PostgresParameterValueRule = `self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))`
 
+// PostgresParameterValuePattern is the pattern that a PostgreSQL parameter
+// value matches, as PostgresParameterValueRule requires. It refuses the same
+// characters as the class [[:cntrl:]] of the rule, in a syntax that Go and
+// JavaScript both read.
+const PostgresParameterValuePattern = `^[^\x00-\x1f\x7f\\]*$`
+
 // PostgresParameterValueMessage is the message of PostgresParameterValueRule.
 const PostgresParameterValueMessage = "a parameter value must not hold a control character, " +
 	"such as a line break, or a backslash"
@@ -107,7 +113,17 @@ var DeniedPostgresParametersRule = "!self.exists(k, " + deniedPostgresParameters
 var DeniedPostgresParametersMessage = "'parameter ' + self.filter(k, " + deniedPostgresParametersTest +
 	")[0] + ' belongs to the operator or the provider and cannot be set'"
 
-var postgresParameterName = regexp.MustCompile(PostgresParameterNamePattern)
+var (
+	postgresParameterName  = regexp.MustCompile(PostgresParameterNamePattern)
+	postgresParameterValue = regexp.MustCompile(PostgresParameterValuePattern)
+)
+
+// DeniedPostgresParameters returns the names that DeniedPostgresParametersRule
+// refuses, sorted, without the names of ReservedPostgresParameterPrefix. The
+// caller owns the slice.
+func DeniedPostgresParameters() []string {
+	return slices.Clone(deniedPostgresParameters)
+}
 
 // DeniedPostgresParameter reports whether DeniedPostgresParametersRule
 // refuses the parameter name.
@@ -121,8 +137,8 @@ func ValidPostgresParameterName(name string) bool {
 	return postgresParameterName.MatchString(name)
 }
 
-// ValidPostgresParameterValue reports whether value holds no control
-// character and no backslash, as PostgresParameterValueRule requires.
+// ValidPostgresParameterValue reports whether value matches
+// PostgresParameterValuePattern: no control character and no backslash.
 func ValidPostgresParameterValue(value string) bool {
-	return !strings.ContainsFunc(value, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '\\' })
+	return postgresParameterValue.MatchString(value)
 }

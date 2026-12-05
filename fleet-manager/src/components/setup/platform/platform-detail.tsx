@@ -87,7 +87,7 @@ export function PlatformDetail({
     listHref: PLATFORM_HREF,
     hrefOf: platformConfigHref,
   });
-  const { base, draft, reviewing, locked } = editor;
+  const { base, draft, reviewing, locked, trackInput } = editor;
   const { toast, show, dismiss } = useWriteToast();
   const users = usersOf(name, sources);
   const unread = unreadUserKinds(sources);
@@ -177,6 +177,7 @@ export function PlatformDetail({
       </p>
       <fieldset
         key={editor.generation}
+        {...trackInput}
         disabled={locked || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >

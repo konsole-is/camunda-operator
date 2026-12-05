@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { ClassDetailLive } from "./database-classes/class-detail";
+import { CloudNativePGSettingsEditorLive } from "./database-classes/cloudnativepg-settings-editor";
 import { classFixtures } from "./database-classes/fixtures";
 import { EnvironmentEditorLive } from "./environments/environment-editor";
 import { environmentFixtures } from "./environments/fixtures";
@@ -92,6 +93,19 @@ describe("the first render of a Setup detail page", () => {
       />,
     );
     expect(html).toContain("basic-lab");
+    for (const text of NOT_CURRENT) expect(html).not.toContain(text);
+  });
+
+  it("says of no list of the CloudNativePG settings page that it is not current", () => {
+    const html = serverRender(
+      <CloudNativePGSettingsEditorLive
+        name="default"
+        initial={{ ...classFixtures(), readErrors: [] }}
+        mode="direct"
+        actions={writes}
+      />,
+    );
+    expect(html).toContain("default");
     for (const text of NOT_CURRENT) expect(html).not.toContain(text);
   });
 

@@ -159,6 +159,49 @@ const settings: CloudNativePGSettings[] = [
   },
 ];
 
+/** fullSettingsSpec is a spec of CloudNativePGSettings that sets every field. */
+export const fullSettingsSpec: CloudNativePGSettings["spec"] = {
+  imageRepository: "mirror.example.com/cloudnative-pg/postgresql",
+  storageClassName: "fast-ssd",
+  walStorageSize: "10Gi",
+  scheduling: {
+    tolerations: [
+      {
+        key: "dedicated",
+        operator: "Equal",
+        value: "db",
+        effect: "NoSchedule",
+      },
+    ],
+    nodeAffinity: {
+      requiredDuringSchedulingIgnoredDuringExecution: {
+        nodeSelectorTerms: [
+          {
+            matchExpressions: [
+              { key: "pool", operator: "In", values: ["databases"] },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  podLabels: { team: "data" },
+  podAnnotations: { "example.com/owner": "data-platform" },
+  monitoring: {
+    podMonitor: {
+      enabled: true,
+      labels: { release: "prometheus" },
+      interval: "30s",
+    },
+  },
+  archive: { baseBackupSchedule: "0 30 1 * * *" },
+  parameters: {
+    max_connections: "200",
+    "pg_stat_statements.max": "10000",
+    work_mem: "16MB",
+  },
+};
+
 /** classFixtures returns the lists of the class pages: an accepted class, a refused class, and a class that no controller serves. */
 export function classFixtures(): ClassSources {
   return {

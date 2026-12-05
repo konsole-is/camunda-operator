@@ -18,6 +18,7 @@ import { controlledBy, requestPolicy } from "@/lib/claims/deletion";
 import { resourceFate, type ResourceRow } from "@/lib/claims/resources";
 import type { SectionComponent } from "@/lib/claims/sections";
 import { type ClassState, classState } from "@/lib/databaseservers/classes";
+import type { ParameterRow } from "@/lib/databaseservers/parameters";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import type { Resource } from "@/lib/k8s/kinds";
 import {
@@ -324,9 +325,6 @@ export function builtinStorageOf(
 
 /** VolumeRow is one volume of built-in storage, with its capacity as text. */
 export type VolumeRow = { name: string; capacity: string };
-
-/** ParameterRow is one PostgreSQL parameter that a DatabaseServer runs. */
-export type ParameterRow = { name: string; value: string };
 
 /**
  * StorageFacts is what the status of built-in storage holds: a field that

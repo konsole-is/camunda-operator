@@ -89,7 +89,7 @@ export function PresetDetail({
     hrefOf: (n) => presetHref(kind, n),
     onReset: () => setEditorErrors([]),
   });
-  const { base, draft, reviewing, locked } = editor;
+  const { base, draft, reviewing, locked, trackInput } = editor;
   const { toast, show, dismiss } = useWriteToast();
   const row = presetRows(
     sources,
@@ -209,6 +209,7 @@ export function PresetDetail({
       )}
       {live && kindUnread && <OldCopy noun="preset" />}
       <fieldset
+        {...trackInput}
         disabled={locked || rotating || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >
