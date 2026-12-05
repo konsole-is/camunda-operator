@@ -25,7 +25,7 @@ import { WizardStepper } from "@/components/fleet/wizard-stepper";
 import type { Plane, PlaneSources } from "@/components/planes/plane";
 import { usePlanes } from "@/components/planes/planes-table";
 import { namesIn } from "@/lib/claims/names";
-import type { ReadError, SourceReads } from "@/lib/k8s/unread";
+import { type ReadError, type SourceReads, staleKinds } from "@/lib/k8s/unread";
 import { ACCESS_SECTION, SECTION_LABEL } from "@/lib/labels";
 import { type BuiltinObjects, environmentOf } from "@/lib/policy";
 import { useAnswered } from "@/lib/k8s/answered";
@@ -408,10 +408,8 @@ export function PlaneCreateFlow({
   const answered = useAnswered(PLANE_LISTS);
   const fresh = useWatchesFresh(planeLists);
   const overdue = useWatchesOverdue(planeLists);
-  const stale = PLANE_LISTS.filter(
-    (kind, i) =>
-      (answered.has(kind) ? !fresh[i] : overdue[i]) &&
-      !readErrors.some((e) => e.kind === kind),
+  const stale = staleKinds(PLANE_LISTS, answered, fresh, overdue).filter(
+    (kind) => !readErrors.some((e) => e.kind === kind),
   );
   const models: PlaneModels = {
     environments: modelsOf<Environment>(environments.items),
