@@ -35,6 +35,7 @@ const (
 	fixtureCluster    = "my-cluster"
 	fixtureClusterUID = "my-cluster-uid"
 	fixtureVersion    = "8.9.4"
+	fixtureVersion810 = "8.10.13"
 	fixtureBackend    = "elasticsearch|http://elasticsearch.camunda.svc:9200"
 	fixturePathURL    = "https://camunda.example.com/optimize"
 )
@@ -68,13 +69,14 @@ func newInput(t *testing.T, mutate func(in *Input)) Input {
 		Auth: &v1.ManagementAuthConfig{
 			ObjectMeta: metav1.ObjectMeta{Name: "management-auth"},
 			Spec: v1.ManagementAuthConfigSpec{
-				BaseURL:   "http://identity.camunda.svc:8080",
-				IssuerURL: "https://identity.example.com/realms/camunda",
-				AuthURL:   "https://identity.example.com/realms/camunda/protocol/openid-connect/auth",
-				TokenURL:  "https://identity.example.com/realms/camunda/protocol/openid-connect/token",
-				JwksURL:   "https://identity.example.com/realms/camunda/protocol/openid-connect/certs",
-				ClientID:  "optimize",
-				Audience:  "optimize-api",
+				BaseURL:       "http://identity.camunda.svc:8080",
+				IssuerURL:     "https://identity.example.com/realms/camunda",
+				AuthURL:       "https://identity.example.com/realms/camunda/protocol/openid-connect/auth",
+				TokenURL:      "https://identity.example.com/realms/camunda/protocol/openid-connect/token",
+				JwksURL:       "https://identity.example.com/realms/camunda/protocol/openid-connect/certs",
+				ClientID:      "optimize",
+				Audience:      "optimize-api",
+				ClientIDClaim: "client_id",
 				ClientSecretRef: v1.SecretKeyRef{
 					Name:      "optimize-client",
 					Namespace: fixtureNamespace,
@@ -154,14 +156,23 @@ func fixtureUnderPath(t *testing.T) Input {
 	})
 }
 
+// on810 returns a fixture moved to Camunda 8.10.
+func on810(in Input) Input {
+	in.Optimize.Spec.Version = fixtureVersion810
+
+	return in
+}
+
 // goldenFixtures are the fixtures that the golden test renders, by directory
 // name.
 func goldenFixtures(t *testing.T) map[string]Input {
 	t.Helper()
 
 	return map[string]Input{
-		"minimal":    fixtureMinimal(t),
-		"realistic":  fixtureRealistic(t),
-		"under-path": fixtureUnderPath(t),
+		"minimal":        fixtureMinimal(t),
+		"realistic":      fixtureRealistic(t),
+		"under-path":     fixtureUnderPath(t),
+		"minimal-8.10":   on810(fixtureMinimal(t)),
+		"realistic-8.10": on810(fixtureRealistic(t)),
 	}
 }

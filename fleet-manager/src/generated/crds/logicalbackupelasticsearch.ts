@@ -224,11 +224,13 @@ export interface LogicalBackupElasticsearchStatus {
    * RuntimeAcceptedTime is when the cluster accepted the runtime backup
    * request of this backup. Only this field shows that the runtime backup
    * with this ID belongs to this backup. A runtime backup can exist without
-   * this field, after a lost response or when another client used the ID
-   * first. Then the step fails, and the operator does not delete that
-   * runtime backup. A crash between the request and the write of this
-   * field fails the backup. The cluster can then keep such a runtime
-   * backup, which you remove manually.
+   * this field. It happens after a lost response, or a partial take that
+   * the cluster answered 503 or 409, or when another client used the ID
+   * first. After a partial take, the backup sends the request again, as
+   * runtimeUnavailableTime describes. In each other case the step fails,
+   * and the operator does not delete that runtime backup. A crash between
+   * the request and the write of this field fails the backup. The cluster
+   * can then keep such a runtime backup, which you remove manually.
    *
    * The cluster registers the backup some time after it accepts it. For a
    * short grace period after this time, the operator waits for an absent
@@ -243,6 +245,14 @@ export interface LogicalBackupElasticsearchStatus {
    * runtime backup with this ID belongs to this backup.
    */
   runtimeRequestedTime?: string;
+  /**
+   * RuntimeUnavailableTime is when the cluster first answered the runtime
+   * backup request of this backup with 503, or with 409 while it scales.
+   * Some partitions can take the backup before such an answer. While this field is set, the operator sends the request
+   * again for a runtime backup with this ID that it never saw accepted. The
+   * cluster accepts the request when no partition holds a higher ID.
+   */
+  runtimeUnavailableTime?: string;
   /**
    * Step is the current step of the backup. After an interruption, the
    * backup continues at this step.
@@ -307,11 +317,12 @@ export interface LogicalBackupElasticsearchStatus {
    */
   terminalReason?: string;
   /**
-   * UnreachableSince is when a step first failed to reach its endpoint:
-   * the management API or Elasticsearch. Exporting can be paused during
-   * every step, so the retries have a time limit. After the limit, the step
-   * fails, and the backup resumes exporting. The field clears when all
-   * calls succeed again.
+   * UnreachableSince is when a step first failed to reach its endpoint,
+   * the management API or Elasticsearch. A first answer of the management
+   * API that it cannot take the call now also sets it. Exporting can be
+   * paused during every step, so the retries have a time limit. After the
+   * limit, the step fails, and the backup resumes exporting. The field
+   * clears when all calls succeed again.
    */
   unreachableSince?: string;
   /**

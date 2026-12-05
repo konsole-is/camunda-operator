@@ -44,14 +44,15 @@ func newClient(t *testing.T) (*camundaadmin.Client, *camundaadmintest.Server) {
 	return client, server
 }
 
-func TestNewRejectsUnknownVersions(t *testing.T) {
+func TestNewAcceptsTheSupportedMinorsOnly(t *testing.T) {
 	tests := []struct {
 		version string
 		wantErr bool
 	}{
 		{"8.9.9", false},
-		{"8.9", false},
-		{"8.10.0", true},
+		{"8.10.13", false},
+		{"8.9", true},
+		{"8.11.0", true},
 		{"8.8.3", true},
 		{"", true},
 	}
@@ -255,6 +256,92 @@ func TestRuntimeBackupStatus(t *testing.T) {
 	assert.Equal(t, "partition 1 lost quorum", status.FailureReason)
 	require.NotEmpty(t, status.Details)
 	assert.Equal(t, "1", status.Details[0].Name)
+}
+
+// Camunda 8.10 adds the physical tenant fields to the runtime answers. The
+// client reads the same fields from them as from the 8.9 answers.
+func TestRuntimeBackupOn810ReadsTheAnswersWithPhysicalTenants(t *testing.T) {
+	ctx := context.Background()
+	server := camundaadmintest.New()
+	t.Cleanup(server.Close)
+	server.ReportPhysicalTenants()
+	client, err := camundaadmin.New(camundaadmin.Binding{Endpoint: server.URL(), Version: "8.10.13"})
+	require.NoError(t, err)
+
+	generated, err := client.StartRuntimeBackup(ctx, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, server.RuntimeStarts(generated))
+
+	id := generated + 100
+	got, err := client.StartRuntimeBackup(ctx, &id)
+	require.NoError(t, err)
+	assert.Equal(t, id, got)
+
+	server.SetRuntimeState(id, "FAILED", "partition 1 lost quorum")
+	status, err := client.RuntimeBackupStatus(ctx, id)
+	require.NoError(t, err)
+	want := camundaadmin.BackupStatus{
+		ID:            id,
+		State:         camundaadmin.StateFailed,
+		FailureReason: "partition 1 lost quorum",
+		Details:       []camundaadmin.Detail{{Name: "1", State: "FAILED", Reason: "partition 1 lost quorum"}},
+	}
+	assert.Equal(t, want, status)
+}
+
+// runtimeCalls calls each runtime backup operation of the fake for the backup
+// id, by the operation name of the fake.
+func runtimeCalls(id int64) map[string]func(context.Context, *camundaadmin.Client) error {
+	return map[string]func(context.Context, *camundaadmin.Client) error{
+		"runtimeStart": func(ctx context.Context, c *camundaadmin.Client) error {
+			_, err := c.StartRuntimeBackup(ctx, &id)
+			return err
+		},
+		"runtimeStatus": func(ctx context.Context, c *camundaadmin.Client) error {
+			_, err := c.RuntimeBackupStatus(ctx, id)
+			return err
+		},
+		"runtimeDelete": func(ctx context.Context, c *camundaadmin.Client) error {
+			return c.DeleteRuntimeBackup(ctx, id)
+		},
+	}
+}
+
+// A 503 while a partition is in recovery and a 409 while the cluster scales
+// end by themselves, so each is a call to wait out, never an id conflict.
+func TestRuntimeCallsThatTheClusterCannotTakeNowAreUnavailable(t *testing.T) {
+	answers := map[string]struct {
+		inject func(server *camundaadmintest.Server, op string)
+		text   string
+	}{
+		"partition in recovery": {
+			inject: func(server *camundaadmintest.Server, op string) { server.RecoverNext(op, 1) },
+			text:   "returned 503",
+		},
+		"scaling": {
+			inject: func(server *camundaadmintest.Server, op string) { server.ScaleNext(op, 1) },
+			text:   "returned 409: Cannot take backup while scaling is in progress",
+		},
+	}
+
+	for name, answer := range answers {
+		for op, call := range runtimeCalls(11) {
+			t.Run(name+"/"+op, func(t *testing.T) {
+				ctx := context.Background()
+				client, server := newClient(t)
+				answer.inject(server, op)
+
+				err := call(ctx, client)
+				require.ErrorIs(t, err, camundaadmin.ErrUnavailable)
+				assert.ErrorIs(t, err, camundaadmin.ErrRejected)
+				assert.NotErrorIs(t, err, camundaadmin.ErrConflict)
+				assert.NotErrorIs(t, err, camundaadmin.ErrUnreachable)
+				assert.Contains(t, err.Error(), answer.text)
+
+				assert.NoError(t, call(ctx, client), "the call succeeds once the cluster can take it")
+			})
+		}
+	}
 }
 
 func TestDeleteRuntimeBackupIsIdempotent(t *testing.T) {

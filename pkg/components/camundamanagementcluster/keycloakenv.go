@@ -159,6 +159,9 @@ const (
 	keycloakAuthPath  = "/protocol/openid-connect/auth"
 	keycloakTokenPath = "/protocol/openid-connect/token"
 	keycloakCertsPath = "/protocol/openid-connect/certs"
+	// keycloakClientIDClaim is the claim of a Keycloak token that holds the
+	// client ID of a machine client.
+	keycloakClientIDClaim = "client_id"
 
 	// The client ids that Management Identity creates.
 	keycloakClientIdentity   = "camunda-identity"

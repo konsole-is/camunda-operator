@@ -50,6 +50,17 @@ type ManagementAuthConfigSpec struct {
 	// Audience is the audience that access tokens for this client must have.
 	// +kubebuilder:validation:MinLength=1
 	Audience string `json:"audience"`
+	// UsernameClaim is the token claim that holds the username of a person.
+	// Optimize 8.10 and later reads it. Empty means the default of Optimize,
+	// which is "sub".
+	// +optional
+	UsernameClaim string `json:"usernameClaim,omitempty"`
+	// ClientIDClaim is the token claim that holds the ID of a machine client.
+	// Optimize 8.10 and later reads it. Empty means that Optimize treats each
+	// token as the token of a person, and the Optimize API answers 401 to
+	// each client.
+	// +optional
+	ClientIDClaim string `json:"clientIdClaim,omitempty"`
 	// ClientSecretRef names the Secret key that holds the secret of that
 	// client.
 	ClientSecretRef SecretKeyRef `json:"clientSecretRef"`

@@ -86,6 +86,10 @@ type Config struct {
 	// Rejected is the sentinel that every unaccepted status wraps: the
 	// server answered with an error. It is required.
 	Rejected error
+	// Unavailable is the sentinel that an unaccepted 503 wraps in place of
+	// Rejected, for an API whose 503 means that the server cannot serve the
+	// call now and a later call can succeed. nil keeps a 503 a rejection.
+	Unavailable error
 }
 
 // Client sends the requests of one administration client.
@@ -94,6 +98,7 @@ type Client struct {
 	auth        BasicAuth
 	unreachable error
 	rejected    error
+	unavailable error
 	http        *http.Client
 }
 
@@ -138,6 +143,7 @@ func New(cfg Config) (*Client, error) {
 		auth:        cfg.Auth,
 		unreachable: cfg.Unreachable,
 		rejected:    cfg.Rejected,
+		unavailable: cfg.Unavailable,
 		http:        &http.Client{Timeout: requestTimeout, Transport: transport},
 	}, nil
 }
@@ -145,8 +151,9 @@ func New(cfg Config) (*Client, error) {
 // Do sends req and returns the response body and the status code. A
 // transport failure wraps the Unreachable sentinel of the client. A status
 // that req.Accept rejects wraps the Rejected sentinel with the response body
-// in the message. The caller reads the returned status for the branches that
-// are not failures.
+// in the message, or the Unavailable sentinel for a 503 when the client has
+// one. The caller reads the returned status for the branches that are not
+// failures.
 func (c *Client) Do(ctx context.Context, req Request) ([]byte, int, error) {
 	var reader io.Reader
 	if req.Body != nil {
@@ -182,9 +189,13 @@ func (c *Client) Do(ctx context.Context, req Request) ([]byte, int, error) {
 		accept = successful
 	}
 	if !accept(resp.StatusCode) {
+		sentinel := c.rejected
+		if resp.StatusCode == http.StatusServiceUnavailable && c.unavailable != nil {
+			sentinel = c.unavailable
+		}
 		return payload, resp.StatusCode, fmt.Errorf(
 			"%w: %s %s returned %d: %s",
-			c.rejected, req.Method, req.Path, resp.StatusCode, errorBody(payload),
+			sentinel, req.Method, req.Path, resp.StatusCode, errorBody(payload),
 		)
 	}
 

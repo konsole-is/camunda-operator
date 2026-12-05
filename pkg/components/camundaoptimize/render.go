@@ -20,9 +20,13 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
+	"github.com/sourcehawk/operator-component-framework/pkg/mutation/selectors"
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
 	corev1 "k8s.io/api/core/v1"
 
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 )
 
@@ -31,8 +35,8 @@ import (
 // service-config.yaml, where every variable below appears as a placeholder.
 // The source is
 // optimize/util/optimize-commons/src/main/resources/service-config.yaml of
-// the camunda/camunda repository at 8.9, unless another file is named.
-// render_source_test.go proves each one against a local checkout.
+// the camunda/camunda repository at 8.9 and 8.10, unless another file is
+// named. render_source_test.go proves each one against a local clone.
 const (
 	// envDatabase selects the database that Optimize stores its own indices
 	// in (ConfigurationServiceConstants.CAMUNDA_OPTIMIZE_DATABASE). Optimize
@@ -250,7 +254,9 @@ func zeebeEnv(in Input, importEnabled bool) []corev1.EnvVar {
 
 // identityEnv renders the Management Identity connection. The backend issuer
 // URL falls back to the issuer URL, which is what the contract documents for
-// an empty issuerBackendUrl.
+// an empty issuerBackendUrl. Optimize 8.10 derives its camunda.security OIDC
+// settings from these variables, and its Identity SDK reads them to check the
+// Optimize permission and to look up users and tenants.
 func identityEnv(in Input) []corev1.EnvVar {
 	auth := in.Auth.Spec
 	backend := auth.IssuerBackendURL
@@ -274,6 +280,40 @@ func identityEnv(in Input) []corev1.EnvVar {
 			ValueFrom: secretSource(auth.ClientSecretRef.Name, auth.ClientSecretRef.Key),
 		},
 		{Name: envIdentityAudience, Value: auth.Audience},
+	}
+}
+
+// tokenClaimsMutation sets the token claims of the contract on an Optimize of
+// 8.10 or later, each one that the contract names.
+func tokenClaimsMutation(in Input) deployment.Mutation {
+	auth := in.Auth.Spec
+	claims := []struct {
+		key   camundaconfig.Key
+		value string
+	}{
+		{camundaconfig.KeyOIDCUsernameClaim, auth.UsernameClaim},
+		{camundaconfig.KeyOIDCClientIDClaim, auth.ClientIDClaim},
+	}
+
+	var env []corev1.EnvVar
+	for _, claim := range claims {
+		if claim.value != "" {
+			env = append(env, camundaconfig.Var(claim.key, claim.value))
+		}
+	}
+
+	return deployment.Mutation{
+		Name: mutationTokenClaims,
+		// Optimize 8.10 classifies a bearer token as the token of a person or
+		// of a client by these claims.
+		Feature: camundaversion.Gate(in.Optimize.Spec.Version, ">= 8.10.0-0"),
+		Mutate: func(m *deployment.Mutator) error {
+			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
+				c.EnsureEnvVars(env)
+				return nil
+			})
+			return nil
+		},
 	}
 }
 

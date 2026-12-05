@@ -33,6 +33,7 @@ import (
 // registeredMutations are the mutations of every component, in registration
 // order.
 var registeredMutations = []string{
+	mutationTokenClaims,
 	workloadmutations.MutationResources,
 	workloadmutations.MutationSchedulingConstraints,
 	workloadmutations.MutationPodMetadata,
@@ -162,6 +163,105 @@ func TestExtraEnvOverridesARenderedVariable(t *testing.T) {
 	template := previewedPodTemplate(t, previewObjects(t, comps[0]))
 	assert.Equal(t, "9", envValueNamed(t, template.Spec.Containers[0].Env, envZeebePartitionCount))
 	assert.Len(t, filterEnv(template.Spec.Containers[0].Env, envZeebePartitionCount), 1)
+}
+
+// From 8.10, Optimize classifies a bearer token as a user's or an API
+// client's by two claims, and answers 401 on its public API to a token that it
+// cannot classify as a client's. Both workloads get the claims of the
+// contract.
+func TestOptimize810ClassifiesTokensByTheClaimsOfTheContract(t *testing.T) {
+	t.Parallel()
+
+	in := on810(fixtureMinimal(t))
+	in.Auth.Spec.UsernameClaim = "unique_name"
+	in.Auth.Spec.ClientIDClaim = "azp"
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assert.Equal(
+			t,
+			"unique_name",
+			envValueNamed(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM"),
+			comp.GetName(),
+		)
+		assert.Equal(
+			t,
+			"azp",
+			envValueNamed(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM"),
+			comp.GetName(),
+		)
+	}
+}
+
+// A claim that the contract leaves empty keeps the default of Optimize, so
+// the operator renders nothing for it.
+func TestOptimize810RendersNoClaimThatTheContractLeavesEmpty(t *testing.T) {
+	t.Parallel()
+
+	in := on810(fixtureMinimal(t))
+	in.Auth.Spec.UsernameClaim = ""
+	in.Auth.Spec.ClientIDClaim = ""
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM")
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM")
+	}
+}
+
+// Optimize 8.10 keeps reading the CAMUNDA_OPTIMIZE_IDENTITY_* variables: at
+// 8.10.13, OptimizeCcsmComponentAccessPolicy checks the Optimize permission
+// through the Identity SDK, which binds camunda.identity.*, and
+// optimize/backend/src/main/resources/application-ccsm.yaml fills that block
+// from these variables. The claims come on top of them and replace none.
+func TestOptimize810KeepsTheIdentityConnection(t *testing.T) {
+	t.Parallel()
+
+	in := on810(fixtureRealistic(t))
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		for _, want := range identityEnv(in) {
+			assert.Contains(t, env, want, comp.GetName())
+		}
+	}
+}
+
+// The claims are a setting of 8.10. An 8.9 Optimize gets none of them.
+func TestOptimize89RendersNoTokenClaims(t *testing.T) {
+	t.Parallel()
+
+	comps, err := Build(fixtureRealistic(t))
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM")
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM")
+	}
+}
+
+// An identity provider that is not Keycloak names its claims differently. An
+// extraEnv entry replaces the claim that the operator renders.
+func TestExtraEnvOverridesATokenClaim(t *testing.T) {
+	t.Parallel()
+
+	const claim = "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM"
+	in := on810(newInput(t, func(in *Input) {
+		in.Optimize.Spec.Webapp = &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{Name: claim, Value: "azp"}}}
+	}))
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	env := previewedPodTemplate(t, previewObjects(t, comps[0])).Spec.Containers[0].Env
+	assert.Equal(t, "azp", envValueNamed(t, env, claim))
+	assert.Len(t, filterEnv(env, claim), 1)
 }
 
 // filterEnv returns every entry with the given name.

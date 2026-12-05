@@ -27,8 +27,8 @@ import (
 // that trusted it would report a connection failure instead of a suspended
 // cluster.
 //
-// Camunda 8.9 serves the actuator endpoints of the management port without
-// authentication, so the method is none. Protecting the port is a network
+// Camunda 8.9 and 8.10 serve the actuator endpoints of the management port
+// without authentication, so the method is none. Protecting the port is a network
 // policy, not a credential.
 func managementBinding(cluster *v1.CamundaCluster, in components.Input) *v1.ManagementBinding {
 	if in.Effective.Suspend {

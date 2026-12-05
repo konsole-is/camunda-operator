@@ -38,6 +38,13 @@ export interface ManagementAuthConfigSpec {
    */
   clientId: string;
   /**
+   * ClientIDClaim is the token claim that holds the ID of a machine client.
+   * Optimize 8.10 and later reads it. Empty means that Optimize treats each
+   * token as the token of a person, and the Optimize API answers 401 to
+   * each client.
+   */
+  clientIdClaim?: string;
+  /**
    * ClientSecretRef names the Secret key that holds the secret of that
    * client.
    */
@@ -72,6 +79,12 @@ export interface ManagementAuthConfigSpec {
    * TokenURL is the OIDC token endpoint for machine-to-machine tokens.
    */
   tokenUrl: string;
+  /**
+   * UsernameClaim is the token claim that holds the username of a person.
+   * Optimize 8.10 and later reads it. Empty means the default of Optimize,
+   * which is "sub".
+   */
+  usernameClaim?: string;
 }
 /**
  * status defines the observed state of ManagementAuthConfig

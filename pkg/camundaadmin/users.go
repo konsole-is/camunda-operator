@@ -48,9 +48,8 @@ type UserBinding struct {
 	// Endpoint is the base URL of the gateway HTTP port, for example
 	// http://my-cluster-zeebe.ns.svc:8080.
 	Endpoint string
-	// Version is the Camunda version of the cluster, for example 8.9.9. It
-	// is checked against a floor only: the user API endpoints are stable
-	// across minors, unlike the actuator endpoints of Binding.Version.
+	// Version is the Camunda version of the cluster, for example 8.9.9. The
+	// operator must support its minor.
 	Version string
 	// Auth authenticates the calls. The user API, unlike the management
 	// port, always authenticates its callers; under basic authentication

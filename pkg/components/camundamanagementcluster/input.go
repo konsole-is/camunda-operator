@@ -136,8 +136,12 @@ type IdentityProvider struct {
 	// Realm is the Keycloak realm. It is empty in the oidc mode.
 	Realm string
 	// UsernameClaim is the token claim that holds the username of a person,
-	// or empty for the default of each component.
+	// or empty for the default of each component. It is empty in the
+	// Keycloak modes.
 	UsernameClaim string
+	// ClientIDClaim is the token claim that holds the client ID of a machine
+	// client, or empty when no claim identifies a client.
+	ClientIDClaim string
 	// AdminCredentials names the Secret with the Keycloak administrator that
 	// Management Identity signs in with to create the realm, the clients, and
 	// the initial administrator. It is nil in the oidc mode, which bootstraps
@@ -333,6 +337,7 @@ func resolveOIDC(in Input) (IdentityProvider, error) {
 		TokenURL:         oidc.TokenURL,
 		JwksURL:          oidc.JWKSURL,
 		UsernameClaim:    oidc.UsernameClaim,
+		ClientIDClaim:    oidc.ClientIDClaim,
 		Clients:          clients,
 	}, nil
 }
@@ -519,6 +524,7 @@ func keycloakProvider(
 		KeycloakURL:       backendURL,
 		KeycloakPublicURL: publicURL,
 		Realm:             realm,
+		ClientIDClaim:     keycloakClientIDClaim,
 		AdminCredentials:  admin,
 		CABundle:          caBundle,
 		Clients:           keycloakClients(in),

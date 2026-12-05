@@ -137,6 +137,33 @@ The client Secret of the contract, and the license Secret of the [CamundaPlatfor
 
 Optimize reads tenants and users from `spec.baseUrl` of the contract. That URL is the root of Management Identity, not the Identity URL of the orchestration cluster.
 
+### Token claims
+
+From Camunda 8.10, Optimize reads two claims of a token to tell the token of a person from the token of an API client. The Optimize API answers `401` to a token that Optimize cannot classify as the token of a client. Camunda describes the claims in [Configure OIDC for Optimize](https://docs.camunda.io/docs/self-managed/concepts/authentication/authentication-to-optimize/#configure-oidc-for-optimize).
+
+On 8.10, the operator sets the claims that `usernameClaim` and `clientIdClaim` of the [ManagementAuthConfig](managementauthconfig.md#token-claims) name. A management plane writes the claims of its identity provider there. A claim that the contract leaves empty keeps the default of Optimize: `sub` for the username, and no client ID claim. To use another claim for one Optimize, set it in `extraEnv` of both workloads. An entry of `extraEnv` replaces the value of the operator.
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaOptimize
+metadata:
+  name: my-cluster-optimize
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  webapp:
+    extraEnv:
+      - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM
+        value: machine_client_id
+  importer:
+    extraEnv:
+      - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM
+        value: machine_client_id
+  # ... the rest of your Optimize
+```
+
+Optimize 8.10 still reads the `CAMUNDA_OPTIMIZE_IDENTITY_*` variables that the operator sets. It checks the Optimize permission and looks up users and tenants with them.
+
 ### The login callback
 
 After a person signs in, the identity provider sends the browser back to Optimize. The provider accepts only the callback URLs that its Optimize client lists.
