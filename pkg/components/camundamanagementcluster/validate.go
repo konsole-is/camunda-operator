@@ -18,8 +18,9 @@ package camundamanagementcluster
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
+
+	"github.com/Masterminds/semver/v3"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
@@ -177,43 +178,21 @@ func checkKeycloakVersion(identityVersion, version string) string {
 	return ""
 }
 
-// atLeast reports whether version is floor or later. Both carry three numeric
-// segments, which the CRD pattern of every version field enforces, so a
-// version of any other shape is below every floor.
+// atLeast reports whether version is floor or later. A version that does not
+// parse is below every floor.
 func atLeast(version, floor string) bool {
-	got, ok := parseVersion(version)
-	if !ok {
+	// The CRD pattern of the field admits a leading zero, such as 26.01.0.
+	// NewVersion reads it as 26.1.0, and StrictNewVersion refuses it.
+	got, err := semver.NewVersion(version)
+	if err != nil {
 		return false
 	}
-	want, _ := parseVersion(floor)
-
-	for i := range got {
-		if got[i] != want[i] {
-			return got[i] > want[i]
-		}
+	want, err := semver.NewVersion(floor)
+	if err != nil {
+		return false
 	}
 
-	return true
-}
-
-// parseVersion reads the three numeric segments of a semantic version.
-func parseVersion(version string) ([3]int, bool) {
-	var parsed [3]int
-
-	segments := strings.Split(version, ".")
-	if len(segments) != len(parsed) {
-		return parsed, false
-	}
-
-	for i, segment := range segments {
-		n, err := strconv.Atoi(segment)
-		if err != nil {
-			return parsed, false
-		}
-		parsed[i] = n
-	}
-
-	return parsed, true
+	return !got.LessThan(want)
 }
 
 // checkDistinctDatabases refuses two components that name one DatabaseConfig.

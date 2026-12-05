@@ -23,6 +23,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
 // MergeSpec resolves an ElasticsearchCluster spec against its baselines: the
@@ -114,10 +115,12 @@ func MergeSpec(
 
 // ValidateMerged checks the merged spec for the cross-resource rules that
 // admission cannot enforce, because a preset or a release can provide the
-// values. Version, replicas, and storageSize must be present. The version must
-// meet the Camunda 8.9 floor of Elasticsearch 8.19 or 9.2, and any later major
-// is above the floor. The error names every missing field and, when set, the
-// rejected version.
+// values. Version, replicas, and storageSize must be present, and the version
+// must meet the lowest Elasticsearch floor of the supported Camunda minors. Any
+// later major passes. A failed check returns a *conditions.PreCheckFailure
+// whose message names every missing field and, when set, the refused version.
+// Its reason is v1.ReasonInvalidReference when a field is missing, and
+// v1.ReasonUnsupportedVersion when only the version fails.
 func ValidateMerged(spec providersv1.ElasticsearchClusterSpec) error {
 	var problems []string
 
@@ -141,11 +144,16 @@ func ValidateMerged(spec providersv1.ElasticsearchClusterSpec) error {
 		}
 	}
 
-	if len(problems) > 0 {
-		return fmt.Errorf("%s", strings.Join(problems, "; "))
+	if len(problems) == 0 {
+		return nil
 	}
 
-	return nil
+	reason := v1.ReasonUnsupportedVersion
+	if len(missing) > 0 {
+		reason = v1.ReasonInvalidReference
+	}
+
+	return &conditions.PreCheckFailure{Reason: reason, Message: strings.Join(problems, "; ")}
 }
 
 // checkVersionFloor rejects an Elasticsearch version below the lowest floor
@@ -157,8 +165,8 @@ func checkVersionFloor(version string) error {
 		return nil
 	}
 
-	return fmt.Errorf( //nolint:staticcheck // the text is a condition message, and Elasticsearch is a name
-		"Elasticsearch %s is not supported: Camunda needs Elasticsearch 8.%d or later, or 9.%d or later",
-		version, floor.Major8Minor, floor.Major9Minor,
+	return fmt.Errorf( //nolint:staticcheck // the text is a condition message, and Camunda is a name
+		"Camunda needs Elasticsearch 8.%d or later, or 9.%d or later: the server version is %s",
+		floor.Major8Minor, floor.Major9Minor, version,
 	)
 }

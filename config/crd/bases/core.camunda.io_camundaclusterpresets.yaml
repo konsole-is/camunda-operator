@@ -6022,7 +6022,7 @@ spec:
                                     minimum: 1
                                     type: integer
                                 type: object
-                              containerSecretID:
+                              containerSecretId:
                                 description: |-
                                   ContainerSecretID names one AWS secret whose value is a flat JSON
                                   object. Each key of the object is one secret. PathPrefix applies to
@@ -6044,10 +6044,10 @@ spec:
                                 type: string
                             type: object
                             x-kubernetes-validations:
-                            - message: batch.enabled and containerSecretID cannot
+                            - message: batch.enabled and containerSecretId cannot
                                 be set together
                               rule: '!(has(self.batch) && has(self.batch.enabled)
-                                && self.batch.enabled && has(self.containerSecretID))'
+                                && self.batch.enabled && has(self.containerSecretId))'
                           file:
                             description: |-
                               File reads secrets from Kubernetes Secrets in the namespace of the
@@ -6088,7 +6088,7 @@ spec:
                           gcp:
                             description: GCP reads secrets from GCP Secret Manager.
                             properties:
-                              containerSecretID:
+                              containerSecretId:
                                 description: |-
                                   ContainerSecretID names one GCP secret whose value is a flat JSON
                                   object. Each key of the object is one secret. PathPrefix applies to
@@ -6111,7 +6111,7 @@ spec:
                                 maxLength: 255
                                 pattern: ^[a-zA-Z0-9_-]*$
                                 type: string
-                              projectID:
+                              projectId:
                                 description: |-
                                   ProjectID is the GCP project that holds the secrets. When it is not
                                   set, Camunda takes the default project of the application default
@@ -6121,10 +6121,10 @@ spec:
                                 type: string
                             type: object
                             x-kubernetes-validations:
-                            - message: pathPrefix and containerSecretID together must
+                            - message: pathPrefix and containerSecretId together must
                                 be at most 255 characters
-                              rule: '!has(self.containerSecretID) || (has(self.pathPrefix)
-                                ? size(self.pathPrefix) : 0) + size(self.containerSecretID)
+                              rule: '!has(self.containerSecretId) || (has(self.pathPrefix)
+                                ? size(self.pathPrefix) : 0) + size(self.containerSecretId)
                                 <= 255'
                         type: object
                         x-kubernetes-validations:

@@ -4843,7 +4843,7 @@ export interface CamundaClusterSpec {
          * object. Each key of the object is one secret. PathPrefix applies to
          * this ID too. It cannot be set together with batch.enabled.
          */
-        containerSecretID?: string;
+        containerSecretId?: string;
         /**
          * PathPrefix is put in front of each secret name to form the AWS secret
          * ID, with no separator added. For example, the prefix camunda/ and the
@@ -4903,7 +4903,7 @@ export interface CamundaClusterSpec {
          * object. Each key of the object is one secret. PathPrefix applies to
          * this ID too, and the two together are at most 255 characters.
          */
-        containerSecretID?: string;
+        containerSecretId?: string;
         /**
          * Endpoint replaces the global Secret Manager endpoint, for example
          * with a regional endpoint such as
@@ -4922,7 +4922,7 @@ export interface CamundaClusterSpec {
          * credentials, for example from the GKE metadata server. Without one,
          * the pods fail to start.
          */
-        projectID?: string;
+        projectId?: string;
       };
     };
   };

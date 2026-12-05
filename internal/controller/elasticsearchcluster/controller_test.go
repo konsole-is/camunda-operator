@@ -1454,7 +1454,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		expectElasticsearchClusterReady(
 			cluster, metav1.ConditionFalse,
-			Equal(v1.ReasonInvalidReference), ContainSubstring(versionBelowFloor),
+			Equal(v1.ReasonUnsupportedVersion), ContainSubstring(versionBelowFloor),
 		)
 	})
 
@@ -1491,7 +1491,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		expectElasticsearchClusterReady(
 			cluster, metav1.ConditionFalse,
-			Equal(v1.ReasonInvalidReference), ContainSubstring(versionBelowFloor),
+			Equal(v1.ReasonUnsupportedVersion), ContainSubstring(versionBelowFloor),
 		)
 	})
 

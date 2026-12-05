@@ -19,7 +19,6 @@ package cloudnativepg
 import (
 	"fmt"
 	"maps"
-	"strconv"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -95,7 +94,8 @@ type Archive struct {
 // reason v1.ReasonSizeFormMissing without size.resources,
 // v1.ReasonStorageSizeMissing without storage.size,
 // v1.ReasonBackupStorageMissing with pitr and no backupStorage, and
-// v1.ReasonInvalidReference without a version, or with a version below
+// v1.ReasonInvalidReference without a version, and
+// v1.ReasonUnsupportedVersion with a version below
 // camundaversion.LowestPostgresMajor.
 func Resolve(
 	server *v1.DatabaseServer,
@@ -135,8 +135,8 @@ func Resolve(
 	if version == "" && release != nil && release.DatabaseServer != nil {
 		version = release.DatabaseServer.Version
 	}
-	if err := checkVersion(version); err != nil {
-		return Resolved{}, &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: err.Error()}
+	if failure := checkVersion(version); failure != nil {
+		return Resolved{}, failure
 	}
 
 	resolved := Resolved{
@@ -209,24 +209,28 @@ func resourceList(amounts *v1.CPUAndMemory) corev1.ResourceList {
 	return list
 }
 
-// checkVersion rejects a missing PostgreSQL major and one below the lowest
-// floor of the supported Camunda minors. A server can serve clusters of each
-// minor, and a cluster checks the floor of its own minor. Any later major
-// passes: Camunda adds a major to its policy before the operator hears about
-// it, and a server the user runs on purpose must not be held back by a
+// checkVersion refuses a missing PostgreSQL major with
+// v1.ReasonInvalidReference, and one below the lowest floor of the supported
+// Camunda minors with v1.ReasonUnsupportedVersion. A server can serve clusters
+// of each minor, and a cluster checks the floor of its own minor. Any later
+// major passes: Camunda adds a major to its policy before the operator hears
+// about it, and a server the user runs on purpose must not be held back by a
 // number of the operator
 // (https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/).
-func checkVersion(version string) error {
+func checkVersion(version string) *conditions.PreCheckFailure {
 	if version == "" {
-		return fmt.Errorf("the server sets no version, and its release gives none")
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "the server sets no version, and its release gives none",
+		}
 	}
 
 	floor := camundaversion.LowestPostgresMajor()
-	major, err := strconv.Atoi(version)
-	if err != nil || major < floor {
-		return fmt.Errorf( //nolint:staticcheck // the text is a condition message, and PostgreSQL is a name
-			"PostgreSQL %s is not supported: Camunda needs PostgreSQL %d or later", version, floor,
-		)
+	if !floor.AllowsVersion(version) {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonUnsupportedVersion,
+			Message: fmt.Sprintf("Camunda needs PostgreSQL %d or later: the server version is %s", floor, version),
+		}
 	}
 
 	return nil

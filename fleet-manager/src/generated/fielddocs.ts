@@ -560,7 +560,7 @@ export const fieldDocs: FieldDocs = {
         "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
         "anchor": "#secretstorebatchspec"
       },
-      "spec.secrets.store.aws.containerSecretID": {
+      "spec.secrets.store.aws.containerSecretId": {
         "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
         "anchor": "#awssecretstorespec"
       },
@@ -588,7 +588,7 @@ export const fieldDocs: FieldDocs = {
         "description": "GCP reads secrets from GCP Secret Manager.",
         "anchor": "#secretstorespec"
       },
-      "spec.secrets.store.gcp.containerSecretID": {
+      "spec.secrets.store.gcp.containerSecretId": {
         "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
         "anchor": "#gcpsecretstorespec"
       },
@@ -600,7 +600,7 @@ export const fieldDocs: FieldDocs = {
         "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
         "anchor": "#gcpsecretstorespec"
       },
-      "spec.secrets.store.gcp.projectID": {
+      "spec.secrets.store.gcp.projectId": {
         "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
         "anchor": "#gcpsecretstorespec"
       },
@@ -1378,7 +1378,7 @@ export const fieldDocs: FieldDocs = {
         "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
         "anchor": "#secretstorebatchspec"
       },
-      "spec.cluster.secrets.store.aws.containerSecretID": {
+      "spec.cluster.secrets.store.aws.containerSecretId": {
         "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
         "anchor": "#awssecretstorespec"
       },
@@ -1406,7 +1406,7 @@ export const fieldDocs: FieldDocs = {
         "description": "GCP reads secrets from GCP Secret Manager.",
         "anchor": "#secretstorespec"
       },
-      "spec.cluster.secrets.store.gcp.containerSecretID": {
+      "spec.cluster.secrets.store.gcp.containerSecretId": {
         "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
         "anchor": "#gcpsecretstorespec"
       },
@@ -1418,7 +1418,7 @@ export const fieldDocs: FieldDocs = {
         "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
         "anchor": "#gcpsecretstorespec"
       },
-      "spec.cluster.secrets.store.gcp.projectID": {
+      "spec.cluster.secrets.store.gcp.projectId": {
         "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
         "anchor": "#gcpsecretstorespec"
       },
@@ -5056,7 +5056,7 @@ export const fieldDocs: FieldDocs = {
         "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
         "anchor": "#secretstorebatchspec"
       },
-      "spec.cluster.secrets.store.aws.containerSecretID": {
+      "spec.cluster.secrets.store.aws.containerSecretId": {
         "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
         "anchor": "#awssecretstorespec"
       },
@@ -5084,7 +5084,7 @@ export const fieldDocs: FieldDocs = {
         "description": "GCP reads secrets from GCP Secret Manager.",
         "anchor": "#secretstorespec"
       },
-      "spec.cluster.secrets.store.gcp.containerSecretID": {
+      "spec.cluster.secrets.store.gcp.containerSecretId": {
         "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
         "anchor": "#gcpsecretstorespec"
       },
@@ -5096,7 +5096,7 @@ export const fieldDocs: FieldDocs = {
         "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
         "anchor": "#gcpsecretstorespec"
       },
-      "spec.cluster.secrets.store.gcp.projectID": {
+      "spec.cluster.secrets.store.gcp.projectId": {
         "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
         "anchor": "#gcpsecretstorespec"
       },
@@ -6569,7 +6569,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason InvalidReference.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason UnsupportedVersion.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       },
       "status": {
@@ -6577,7 +6577,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchcluster"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, UnsupportedVersion, MissingSecret,\nECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
         "anchor": "#elasticsearchclusterstatus"
       },
       "status.observedGeneration": {
@@ -6759,7 +6759,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason InvalidReference.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason UnsupportedVersion.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       }
     }

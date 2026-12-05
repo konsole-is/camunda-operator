@@ -213,7 +213,7 @@ func (r *DatabaseServerConfigReconciler) validate(
 	return conditions.Ready(
 		metav1.ConditionTrue,
 		v1.ReasonHealthy,
-		"Reached the server; it runs major version "+major,
+		"Reached the server. It runs PostgreSQL "+major,
 		cfg.Generation,
 	), probeInterval, nil
 }

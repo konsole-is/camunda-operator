@@ -993,7 +993,7 @@ export interface ElasticsearchClusterPresetSpec {
     /**
      * Version is the Elasticsearch version to deploy, as a full semantic
      * version. The operator refuses a version below 8.19, and 9.0 and 9.1,
-     * also when it comes from the release, with Ready reason InvalidReference.
+     * also when it comes from the release, with Ready reason UnsupportedVersion.
      * These are the lowest floors of the Camunda minors that the operator
      * supports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the
      * resolved release provides it. Forbidden in a preset.

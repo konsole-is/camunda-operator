@@ -502,9 +502,9 @@ spec:
   # ... the rest of your cluster
 ```
 
-With this store, `camunda.secrets.partner_api_token` reads the AWS secret `camunda/my-cluster/partner_api_token`. Set `region` when the pods have no `AWS_REGION` variable and the node gives no region in its instance metadata. `batch.enabled: true` reads several secrets in one call, and then the role also needs `secretsmanager:BatchGetSecretValue`. `containerSecretID` reads every secret as a key of one AWS secret that holds a JSON object. It cannot be set together with `batch.enabled: true`. With `containerSecretID`, the role needs only `secretsmanager:GetSecretValue` on that one secret. Without it, Camunda lists the secrets when it starts and when a client lists them, so it needs `secretsmanager:ListSecrets` too. With read access only, the pods log a failed connectivity check, and the list fails, but secrets still resolve.
+With this store, `camunda.secrets.partner_api_token` reads the AWS secret `camunda/my-cluster/partner_api_token`. Set `region` when the pods have no `AWS_REGION` variable and the node gives no region in its instance metadata. `batch.enabled: true` reads several secrets in one call, and then the role also needs `secretsmanager:BatchGetSecretValue`. `containerSecretId` reads every secret as a key of one AWS secret that holds a JSON object. It cannot be set together with `batch.enabled: true`. With `containerSecretId`, the role needs only `secretsmanager:GetSecretValue` on that one secret. Without it, Camunda lists the secrets when it starts and when a client lists them, so it needs `secretsmanager:ListSecrets` too. With read access only, the pods log a failed connectivity check, and the list fails, but secrets still resolve.
 
-For GCP, give the Google service account the role `roles/secretmanager.secretAccessor`, and the permission `secretmanager.secrets.list`, for example through `roles/secretmanager.viewer`. With `containerSecretID`, it needs read access to that one secret only:
+For GCP, give the Google service account the role `roles/secretmanager.secretAccessor`, and the permission `secretmanager.secrets.list`, for example through `roles/secretmanager.viewer`. With `containerSecretId`, it needs read access to that one secret only:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -520,12 +520,12 @@ spec:
   secrets:
     store:
       gcp:
-        projectID: "my-project"
+        projectId: "my-project"
         pathPrefix: "camunda-"
   # ... the rest of your cluster
 ```
 
-Set `projectID` unless the pods find a default project, for example from the GKE metadata server. Without a project, the pods do not start. They also do not start when they find no Google credentials, so a GCP store needs a workload with a cloud identity. An AWS store without credentials starts, and its secrets fail to resolve. A GCP secret ID holds letters, digits, `_`, and `-` only, so use a prefix such as `camunda-`, not `camunda/`. `endpoint` and `containerSecretID` are optional, as on AWS. Camunda describes each setting of the two stores in the [property reference](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/configuration/properties/#secrets). To set a store setting that `spec.secrets` has no field for, such as a call timeout, put its environment variable in the top-level `extraEnv`.
+Set `projectId` unless the pods find a default project, for example from the GKE metadata server. Without a project, the pods do not start. They also do not start when they find no Google credentials, so a GCP store needs a workload with a cloud identity. An AWS store without credentials starts, and its secrets fail to resolve. A GCP secret ID holds letters, digits, `_`, and `-` only, so use a prefix such as `camunda-`, not `camunda/`. `endpoint` and `containerSecretId` are optional, as on AWS. Camunda describes each setting of the two stores in the [property reference](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/configuration/properties/#secrets). To set a store setting that `spec.secrets` has no field for, such as a call timeout, put its environment variable in the top-level `extraEnv`.
 
 ### Cache
 
@@ -887,9 +887,9 @@ The API server enforces these rules at admission:
 - `spec.backup.primaryStorage.checkpointInterval` and `retention.window` are ISO 8601 durations of days and time. Weeks, months, and years are rejected.
 - `spec.secrets.store` sets exactly one of `file`, `aws`, and `gcp`. `file.secretRefs` lists 1 to 16 Secrets.
 - `spec.secrets.cache.ttl` is a whole number of minutes, at least `1m`. `90s` and `0m` are rejected.
-- `spec.secrets.store.aws.batch.size` is 1 to 20, and `batch.enabled: true` cannot be set together with `containerSecretID`.
-- `spec.secrets.store.gcp.pathPrefix` and `containerSecretID` hold letters, digits, `_`, and `-` only. Each one, and the two together, are at most 255 characters.
-- `spec.secrets.store.aws.containerSecretID`, `spec.secrets.store.gcp.projectID`, and `spec.secrets.store.gcp.endpoint` are not only whitespace.
+- `spec.secrets.store.aws.batch.size` is 1 to 20, and `batch.enabled: true` cannot be set together with `containerSecretId`.
+- `spec.secrets.store.gcp.pathPrefix` and `containerSecretId` hold letters, digits, `_`, and `-` only. Each one, and the two together, are at most 255 characters.
+- `spec.secrets.store.aws.containerSecretId`, `spec.secrets.store.gcp.projectId`, and `spec.secrets.store.gcp.endpoint` are not only whitespace.
 
 The operator checks these rules on the merged spec after the preset and the release are applied. When one fails, it reports `Ready: InvalidReference` with a message that starts with `invalid effective spec:`.
 

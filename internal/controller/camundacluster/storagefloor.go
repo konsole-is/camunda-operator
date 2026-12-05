@@ -18,8 +18,6 @@ package camundacluster
 
 import (
 	"fmt"
-	"strconv"
-	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
@@ -50,8 +48,7 @@ func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreChe
 	var floor string
 	switch kind {
 	case storageKindPostgres:
-		major, err := strconv.Atoi(strings.SplitN(serverVersion, ".", 2)[0])
-		if err == nil && major >= facts.PostgresMajor {
+		if facts.PostgresMajor.AllowsVersion(serverVersion) {
 			return nil
 		}
 		floor = fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)

@@ -18,6 +18,7 @@ package camundaversion
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
@@ -65,6 +66,19 @@ type ESFloor struct {
 	Major9Minor int
 }
 
+// PostgresFloor is the lowest PostgreSQL major version that a Camunda minor
+// supports, such as 15.
+type PostgresFloor int
+
+// AllowsVersion reports whether a PostgreSQL major version, such as "15",
+// meets the floor. A version that is not a whole number, such as "15.2", does
+// not meet it.
+func (f PostgresFloor) AllowsVersion(version string) bool {
+	major, err := strconv.Atoi(version)
+
+	return err == nil && major >= int(f)
+}
+
 // ManagementComponents names the web applications of the management plane of
 // a Camunda minor, next to Identity.
 type ManagementComponents int
@@ -83,7 +97,7 @@ type Facts struct {
 	Elasticsearch ESFloor
 	// PostgresMajor is the lowest PostgreSQL major of the orchestration
 	// cluster of the minor.
-	PostgresMajor int
+	PostgresMajor PostgresFloor
 	// KeycloakFloor is the lowest Keycloak version of the management plane,
 	// as a semver version.
 	KeycloakFloor string
@@ -187,7 +201,7 @@ func LowestElasticsearchFloor() ESFloor {
 // LowestPostgresMajor returns the lowest PostgreSQL major of all supported
 // minors. A server that can serve a cluster of any supported minor must meet
 // it.
-func LowestPostgresMajor() int {
+func LowestPostgresMajor() PostgresFloor {
 	lowest := table[0].PostgresMajor
 	for _, f := range table[1:] {
 		lowest = min(lowest, f.PostgresMajor)

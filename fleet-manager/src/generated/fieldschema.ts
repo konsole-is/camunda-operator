@@ -490,7 +490,7 @@ export const fieldSchemas: FieldSchemas = {
       "maximum": 20,
       "format": "int32"
     },
-    "secrets.store.aws.containerSecretID": {
+    "secrets.store.aws.containerSecretId": {
       "type": "string"
     },
     "secrets.store.aws.pathPrefix": {
@@ -511,7 +511,7 @@ export const fieldSchemas: FieldSchemas = {
     "secrets.store.gcp": {
       "type": "object"
     },
-    "secrets.store.gcp.containerSecretID": {
+    "secrets.store.gcp.containerSecretId": {
       "type": "string"
     },
     "secrets.store.gcp.endpoint": {
@@ -520,7 +520,7 @@ export const fieldSchemas: FieldSchemas = {
     "secrets.store.gcp.pathPrefix": {
       "type": "string"
     },
-    "secrets.store.gcp.projectID": {
+    "secrets.store.gcp.projectId": {
       "type": "string"
     },
     "serviceAccount": {
