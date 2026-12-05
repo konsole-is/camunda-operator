@@ -720,20 +720,15 @@ const (
 
 // HubStatus records the move of a management plane from Web Modeler to Hub.
 type HubStatus struct {
-	// WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
+	// WebModelerDatabases are the databases that hold Web Modeler data that
+	// no migration has completed on, oldest first. Hub on one of them, by the
+	// DatabaseConfig or by the address, migrates it after a confirmed backup.
+	// A Hub on another database starts without a backup once nothing of Web
+	// Modeler runs. Beyond 16 databases, the oldest one is dropped.
+	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=16
 	// +optional
-	WebModelerDatabase string `json:"webModelerDatabase,omitempty"`
-	// WebModelerDatabaseAddress is the database that Web Modeler ran on last,
-	// as <host>:<port>/<database>. When spec.hub.databaseConfigRef names this
-	// database, through the DatabaseConfig of webModelerDatabase or through
-	// any other one, Hub migrates the database after a confirmed backup. A
-	// Hub on another database, through another DatabaseConfig, starts without
-	// a backup once nothing of Web Modeler runs. A Web Modeler Deployment can
-	// exist with no record, and name no database in SPRING_DATASOURCE_URL.
-	// The field then holds the database of Hub, so that Hub waits for a
-	// backup.
-	// +optional
-	WebModelerDatabaseAddress string `json:"webModelerDatabaseAddress,omitempty"`
+	WebModelerDatabases []WebModelerDatabase `json:"webModelerDatabases,omitempty"`
 	// Migration is the step that the move has reached. It is empty while
 	// Web Modeler runs, and while no move started. The Hub of a plane that
 	// never ran Web Modeler reads Completed at once. It stays empty for a Hub
@@ -745,6 +740,18 @@ type HubStatus struct {
 	// that migration and the backup annotation belong to.
 	// +optional
 	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
+}
+
+// WebModelerDatabase is a database that Web Modeler ran on, or that a Web
+// Modeler process still read when Hub started.
+type WebModelerDatabase struct {
+	// Name is the DatabaseConfig that Web Modeler ran on. It is empty for a
+	// database that only a Web Modeler process named.
+	// +optional
+	Name string `json:"name,omitempty"`
+	// Address is the database, as <host>:<port>/<database>.
+	// +optional
+	Address string `json:"address,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.

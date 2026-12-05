@@ -313,8 +313,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// move keeps the transition time of the HubReady that the server holds.
 	priorHub := meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady).DeepCopy()
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
-	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
-	stageHubMigration(&mc, migration, priorHub)
+	hubApplied := !failed[components.ComponentHub]
+	components.SetHubStatus(&mc, migration, hubApplied)
+	if hubApplied {
+		stageHubMigration(&mc, migration, priorHub)
+	}
 	claimRefusal, claimErr := r.recordInitialClaim(ctx, &mc, res.Input.Provider.Mode)
 	claimErr = stepRecordClaim.wrap(claimErr)
 	removalRefused, userErr := r.syncWebModelerUsers(ctx, &mc, clusters, attached, rows)

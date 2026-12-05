@@ -523,8 +523,9 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
     ```yaml
     status:
       hub:
-        webModelerDatabase: my-web-modeler-db
-        webModelerDatabaseAddress: postgres.my-management-ns.svc:5432/web-modeler
+        webModelerDatabases:
+          - name: my-web-modeler-db
+            address: postgres.my-management-ns.svc:5432/web-modeler
         migration: Quiesced
         migrationDatabaseAddress: postgres.my-management-ns.svc:5432/web-modeler
       conditions:
@@ -556,7 +557,7 @@ When the migration fails, the message of `HubReady` carries the error, and `HubR
 
 To go back to Web Modeler, suspend the plane with `spec.suspend: true`. Wait until none of its pods is left. Then restore the database of Management Identity from your backup, because Camunda does not support a move from 8.10 back to 8.9. See [Run the database migration](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#run-the-database-migration). Restore the database of Web Modeler too, unless you never set the annotation `camunda.io/hub-migration-backup-taken`. Without the annotation, no migration started on it. Web Modeler 8.9 does not work on a database that a migration changed. Then, in one change, remove `hub`, put back `console`, `webModeler`, and the 8.9 version of `identity`, and set `spec.suspend` to `false`.
 
-A Hub on another database skips the backup step and starts when Web Modeler is gone. It starts without the projects of Web Modeler. The projects stay in the database of Web Modeler, and `status.hub.webModelerDatabase` still names it. If you later point that Hub at the database of Web Modeler, the plane stops Hub and waits for a backup, as in step 3.
+A Hub on another database skips the backup step and starts when Web Modeler is gone. It starts without the projects of Web Modeler. The projects stay in the database of Web Modeler, and `status.hub.webModelerDatabases` still lists it. If you later point that Hub at the database of Web Modeler, the plane stops Hub and waits for a backup, as in step 3.
 
 In the two Keycloak modes, the realm keeps the `console` client of Management Identity 8.9. Management Identity 8.10 does not remove it, and Hub does not use it. Remove it in Keycloak when you no longer need it. The first administrator keeps the roles `Console`, `Web Modeler`, and `Web Modeler Admin`. These roles give the same access in Hub as `DevOps`, `Hub`, and `Hub Admin`, as Camunda describes in [Manage roles](https://docs.camunda.io/docs/self-managed/components/management-identity/application-user-group-role-management/manage-roles/).
 

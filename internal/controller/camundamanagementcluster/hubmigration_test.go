@@ -45,8 +45,10 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 		Eventually(func(g Gomega) {
 			hub := readManagementCluster(g, s.mc).Status.Hub
 			g.Expect(hub).NotTo(BeNil())
-			g.Expect(hub.WebModelerDatabase).To(Equal(s.mc.Spec.WebModeler.DatabaseConfigRef))
-			g.Expect(hub.WebModelerDatabaseAddress).To(HavePrefix("postgres." + s.namespace + ".svc:5432/web-modeler-"))
+			g.Expect(hub.WebModelerDatabases).To(ConsistOf(SatisfyAll(
+				HaveField("Name", s.mc.Spec.WebModeler.DatabaseConfigRef),
+				HaveField("Address", HavePrefix("postgres."+s.namespace+".svc:5432/web-modeler-")),
+			)))
 			g.Expect(hub.Migration).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 	})
@@ -81,7 +83,7 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 			g.Expect(hub.Status).To(Equal(metav1.ConditionFalse))
 			g.Expect(hub.Reason).To(Equal(v1.ReasonAwaitingBackup))
 			status := readManagementCluster(g, s.mc).Status.Hub
-			g.Expect(hub.Message).To(ContainSubstring("the database at " + status.WebModelerDatabaseAddress))
+			g.Expect(hub.Message).To(ContainSubstring("the database at " + status.MigrationDatabaseAddress))
 			g.Expect(status.Migration).To(Equal(v1.HubMigrationQuiesced))
 		}, timeout, interval).Should(Succeed())
 		Eventually(func(g Gomega) {
@@ -149,7 +151,7 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
 			readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
 			hub := readManagementCluster(g, s.mc).Status.Hub
-			g.Expect(hub.WebModelerDatabase).To(Equal(database))
+			g.Expect(hub.WebModelerDatabases).To(ContainElement(HaveField("Name", database)))
 			g.Expect(hub.Migration).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 		expectNoMove(s)
@@ -211,6 +213,9 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 
 		Eventually(func(g Gomega) {
 			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationMigrating))
+			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+			g.Expect(hub.Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(hub.Reason).NotTo(Equal(v1.ReasonMigrating))
 		}, timeout, interval).Should(Succeed())
 		expectDeploymentGone(Default, s.namespace, components.HubRestapiName(s.mc))
 	})
@@ -274,6 +279,32 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("starts a confirmed migration once Hub reads its Secret, and keeps the migration pod", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		modeler := readManagementCluster(Default, s.mc).Spec.WebModeler.DeepCopy()
+		Eventually(func() error {
+			var latest v1.CamundaManagementCluster
+			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(s.mc), &latest); err != nil {
+				return err
+			}
+			latest.Spec.WebModeler = nil
+
+			return k8sClient.Update(ctx, &latest)
+		}, timeout, interval).Should(Succeed())
+		Eventually(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
+		}, timeout, interval).Should(Succeed())
+
+		startHub(s.mc, modeler, database, true)
+
+		hash := awaitMigrationDeployment(s).Spec.Template.Annotations[components.ConfigHashAnnotation]
+		Consistently(func(g Gomega) {
+			restapi := readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			g.Expect(restapi.Spec.Template.Annotations).To(HaveKeyWithValue(components.ConfigHashAnnotation, hash))
+		}, "3s", interval).Should(Succeed())
+	})
+
 	It("does not wait for a backup again after the move completed", func() {
 		s := newScenario(withWebModeler)
 		database := awaitWebModelerDatabase(s)
@@ -301,7 +332,7 @@ func awaitWebModelerDatabase(s scenario) string {
 	Eventually(func(g Gomega) {
 		hub := readManagementCluster(g, s.mc).Status.Hub
 		g.Expect(hub).NotTo(BeNil())
-		g.Expect(hub.WebModelerDatabase).To(Equal(database))
+		g.Expect(hub.WebModelerDatabases).To(ContainElement(HaveField("Name", database)))
 	}, timeout, interval).Should(Succeed())
 
 	return database
@@ -312,12 +343,20 @@ func awaitWebModelerDatabase(s scenario) string {
 func moveToHubOn(mc *v1.CamundaManagementCluster, database string, confirmed bool) {
 	GinkgoHelper()
 
+	startHub(mc, readManagementCluster(Default, mc).Spec.WebModeler, database, confirmed)
+}
+
+// startHub moves the plane of mc to Hub on database in one update, with the
+// URLs and the mail of modeler, and with the backup confirmed when confirmed
+// is true.
+func startHub(mc *v1.CamundaManagementCluster, modeler *v1.WebModelerSpec, database string, confirmed bool) {
+	GinkgoHelper()
+
 	Eventually(func() error {
 		var latest v1.CamundaManagementCluster
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(mc), &latest); err != nil {
 			return err
 		}
-		modeler := latest.Spec.WebModeler
 		latest.Spec.Identity.Version = identity810
 		latest.Spec.Console = nil
 		latest.Spec.WebModeler = nil

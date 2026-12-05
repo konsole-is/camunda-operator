@@ -26,6 +26,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -49,6 +50,9 @@ const (
 // hubBackupConfirmed is the value of HubMigrationBackupAnnotation that
 // confirms the backup.
 const hubBackupConfirmed = "true"
+
+// maxWebModelerDatabases is the MaxItems of status.hub.webModelerDatabases.
+const maxWebModelerDatabases = 16
 
 // datasourceScheme starts the JDBC URL that Web Modeler and Hub read their
 // database from, and postgresPort is the port of a URL that names none.
@@ -160,6 +164,17 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 				Record: v1.HubMigrationQuiesced,
 			}
 		}
+		if recorded != v1.HubMigrationQuiesced {
+			// A pass at the gate applies the Secrets that the migration pod
+			// reads, so that their read-back does not restart it.
+			return HubMigration{
+				Phase:   HubPhaseQuiesce,
+				Reason:  v1.ReasonMigrating,
+				Message: fmt.Sprintf("Hub starts to migrate %s", database),
+				Record:  v1.HubMigrationQuiesced,
+				Polls:   true,
+			}
+		}
 	}
 
 	// A record of Migrating can outlive the render of the migration when the
@@ -211,10 +226,10 @@ func HubMigrationPending(mc *v1.CamundaManagementCluster, hub *Database) bool {
 	if status.Migration == v1.HubMigrationCompleted && status.MigrationDatabaseAddress == target {
 		return false
 	}
-	sameName := status.WebModelerDatabase != "" && status.WebModelerDatabase == mc.Spec.Hub.DatabaseConfigRef
-	sameAddress := status.WebModelerDatabaseAddress != "" && status.WebModelerDatabaseAddress == target
 
-	return sameName || sameAddress
+	return slices.ContainsFunc(status.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
+		return (db.Name != "" && db.Name == mc.Spec.Hub.DatabaseConfigRef) || (db.Address != "" && db.Address == target)
+	})
 }
 
 // recordedMigration returns status.hub.migration of mc.
@@ -287,8 +302,7 @@ func podsOn(pods []corev1.Pod, address string) []corev1.Pod {
 // backup too.
 func settledHubRecord(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 	status := mc.Status.Hub
-	if status == nil || status.Migration == v1.HubMigrationCompleted ||
-		(status.WebModelerDatabase == "" && status.WebModelerDatabaseAddress == "") {
+	if status == nil || status.Migration == v1.HubMigrationCompleted || len(status.WebModelerDatabases) == 0 {
 		return v1.HubMigrationCompleted
 	}
 
@@ -438,18 +452,17 @@ func datasourceURLAddress(url string) string {
 	return strings.ToLower(server) + "/" + name
 }
 
-// SetWebModelerDatabase records in status.hub of mc the database that Web
+// SetWebModelerDatabase adds to status.hub of mc the databases that Web
 // Modeler runs on, before Web Modeler applies, and reports whether the record
 // changed. The caller writes a changed record at once: Hub must find it even
 // when Web Modeler never applies without an error.
 //
-// While spec.webModeler is set, the record names its database and holds no
+// While spec.webModeler is set, the record adds its database and holds no
 // move. On a plane with spec.hub, writers are the pod specs of the Web Modeler
-// restapi Deployment, its ReplicaSets, and its pods that still exist. When
-// one of them reads the database of Hub, that database becomes the record. A
-// plane with no record takes a database that a writer reads, or the database
-// of Hub when the writers read none that the operator can name, so that Hub
-// waits for a backup rather than migrating a database that nobody backed up.
+// restapi Deployment, its ReplicaSets, and its pods that still exist. The
+// record adds each database that one of them reads, and the database of Hub
+// for a writer that reads none that the operator can name, so that Hub waits
+// for a backup rather than migrating a database that nobody backed up.
 func SetWebModelerDatabase(
 	mc *v1.CamundaManagementCluster,
 	databases Databases,
@@ -457,40 +470,53 @@ func SetWebModelerDatabase(
 ) bool {
 	var record v1.HubStatus
 	if mc.Status.Hub != nil {
-		record = *mc.Status.Hub
+		record = *mc.Status.Hub.DeepCopy()
 	}
-	before := record
+	before := *record.DeepCopy()
 
 	switch {
 	case mc.Spec.WebModeler != nil && databases.WebModeler != nil:
 		record = v1.HubStatus{
-			WebModelerDatabase:        mc.Spec.WebModeler.DatabaseConfigRef,
-			WebModelerDatabaseAddress: RestapiDatabaseAddress(databases.WebModeler, mc.Spec.WebModeler.Restapi),
+			WebModelerDatabases: addWebModelerDatabase(record.WebModelerDatabases, v1.WebModelerDatabase{
+				Name:    mc.Spec.WebModeler.DatabaseConfigRef,
+				Address: RestapiDatabaseAddress(databases.WebModeler, mc.Spec.WebModeler.Restapi),
+			}),
 		}
-	case mc.Spec.Hub != nil && len(writers) > 0:
-		target := hubTargetAddress(mc, databases.Hub)
-		read := writtenAddresses(writers)
-		switch {
-		case target != "" && read[target] && record.WebModelerDatabaseAddress != target:
-			record.WebModelerDatabase = ""
-			record.WebModelerDatabaseAddress = target
-		case record.WebModelerDatabase == "" && record.WebModelerDatabaseAddress == "":
-			record.WebModelerDatabaseAddress = target
-			for _, address := range slices.Sorted(maps.Keys(read)) {
-				if address != "" {
-					record.WebModelerDatabaseAddress = address
-					break
-				}
+	case mc.Spec.Hub != nil:
+		for _, address := range slices.Sorted(maps.Keys(writtenAddresses(writers))) {
+			if address == "" {
+				address = hubTargetAddress(mc, databases.Hub)
+			}
+			if !slices.ContainsFunc(record.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
+				return db.Address == address
+			}) {
+				record.WebModelerDatabases = addWebModelerDatabase(
+					record.WebModelerDatabases, v1.WebModelerDatabase{Address: address},
+				)
 			}
 		}
 	}
 
-	if record == before {
+	if equality.Semantic.DeepEqual(record, before) {
 		return false
 	}
 	mc.Status.Hub = &record
 
 	return true
+}
+
+// addWebModelerDatabase returns dbs with db appended when dbs does not hold
+// it yet. A full list drops its oldest entry.
+func addWebModelerDatabase(dbs []v1.WebModelerDatabase, db v1.WebModelerDatabase) []v1.WebModelerDatabase {
+	if slices.Contains(dbs, db) {
+		return dbs
+	}
+	dbs = append(dbs, db)
+	if len(dbs) > maxWebModelerDatabases {
+		dbs = dbs[len(dbs)-maxWebModelerDatabases:]
+	}
+
+	return dbs
 }
 
 // writtenAddresses returns the set of datasourceAddress of writers. A writer
@@ -507,7 +533,8 @@ func writtenAddresses(writers []corev1.PodSpec) map[string]bool {
 // SetHubStatus records in status.hub of mc the step that this reconcile took,
 // once the Hub component reconciled without an error, which hubApplied
 // reports. A plane without spec.hub and spec.webModeler drops a move that had
-// not completed, so that a later move waits for a backup again.
+// not completed, so that a later move waits for a backup again. A completed
+// migration takes its database off the Web Modeler databases.
 func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied bool) {
 	if !hubApplied || mc.Spec.WebModeler != nil {
 		return
@@ -515,7 +542,7 @@ func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied
 
 	var record v1.HubStatus
 	if mc.Status.Hub != nil {
-		record = *mc.Status.Hub
+		record = *mc.Status.Hub.DeepCopy()
 	}
 	switch {
 	case mc.Spec.Hub != nil:
@@ -523,8 +550,16 @@ func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied
 	case record.Migration != v1.HubMigrationCompleted:
 		record.Migration = ""
 	}
+	if record.Migration == v1.HubMigrationCompleted {
+		record.WebModelerDatabases = slices.DeleteFunc(record.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
+			return db.Address == record.MigrationDatabaseAddress
+		})
+		if len(record.WebModelerDatabases) == 0 {
+			record.WebModelerDatabases = nil
+		}
+	}
 
-	if record == (v1.HubStatus{}) {
+	if equality.Semantic.DeepEqual(record, v1.HubStatus{}) {
 		mc.Status.Hub = nil
 		return
 	}

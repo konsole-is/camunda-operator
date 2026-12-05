@@ -41,11 +41,16 @@ func movingPlane(recorded v1.HubMigrationPhase, annotations map[string]string) *
 	withHub(mc)
 	mc.Spec.Hub.DatabaseConfigRef = "modeler-db"
 	mc.Status.Hub = &v1.HubStatus{
-		WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress,
-		Migration: recorded, MigrationDatabaseAddress: modelerAddress,
+		WebModelerDatabases: modelerRecord(),
+		Migration:           recorded, MigrationDatabaseAddress: modelerAddress,
 	}
 
 	return mc
+}
+
+// modelerRecord is the record of a Web Modeler that ran on modeler-db.
+func modelerRecord() []v1.WebModelerDatabase {
+	return []v1.WebModelerDatabase{{Name: "modeler-db", Address: modelerAddress}}
 }
 
 // modelerDatabases are the resolved databases of a Hub on the database of
@@ -290,11 +295,17 @@ func TestTheDatasourceOverrideDecidesTheDatabase(t *testing.T) {
 	withWebModeler(modeler)
 	modeler.Spec.WebModeler.Restapi = override
 	SetWebModelerDatabase(modeler, Databases{WebModeler: hubDatabase()}, nil)
-	assert.Equal(t, "real.camunda.svc:5432/modeler", modeler.Status.Hub.WebModelerDatabaseAddress)
+	assert.Equal(
+		t,
+		[]v1.WebModelerDatabase{
+			{Name: modeler.Spec.WebModeler.DatabaseConfigRef, Address: "real.camunda.svc:5432/modeler"},
+		},
+		modeler.Status.Hub.WebModelerDatabases,
+	)
 
 	hub := movingPlane("", nil)
 	hub.Spec.Hub.DatabaseConfigRef = "another-name"
-	hub.Status.Hub.WebModelerDatabaseAddress = "real.camunda.svc:5432/modeler"
+	hub.Status.Hub.WebModelerDatabases[0].Address = "real.camunda.svc:5432/modeler"
 	assert.False(t, HubMigrationPending(hub, otherDatabases().Hub))
 	hub.Spec.Hub.Restapi = override
 	assert.True(t, HubMigrationPending(hub, otherDatabases().Hub))
@@ -316,7 +327,7 @@ func TestADatasourceReferenceNamesNoDatabase(t *testing.T) {
 
 	mc := movingPlane(v1.HubMigrationMigrating, nil)
 	mc.Spec.Hub.Restapi = reference
-	mc.Status.Hub.WebModelerDatabaseAddress = ""
+	mc.Status.Hub.MigrationDatabaseAddress = ""
 	pod := readyPod("hub-0")
 	pod.Spec.Containers[0].Env = reference.ExtraEnv
 
@@ -440,7 +451,7 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 			assert.Equal(t, tc.reason, step.Reason)
 			assert.Equal(t, tc.record, step.Record)
 			assert.NotContains(t, mc.Annotations, HubMigrationBackupAnnotation)
-			assert.Equal(t, modelerAddress, mc.Status.Hub.WebModelerDatabaseAddress)
+			assert.Equal(t, modelerRecord(), mc.Status.Hub.WebModelerDatabases)
 			assert.Equal(t, tc.address, mc.Status.Hub.MigrationDatabaseAddress)
 			if tc.reason == v1.ReasonAwaitingBackup {
 				assert.Contains(t, step.Message, hubDatabaseName(tc.address))
@@ -449,6 +460,11 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 			mc.Spec.Suspend = false
 			mc.Status.Hub.Migration = step.Record
 			mc.Annotations = backupTaken()
+			if tc.record != v1.HubMigrationQuiesced {
+				gate := pass(mc, moved, HubObservation{})
+				assert.Equal(t, v1.HubMigrationQuiesced, gate.Record)
+				mc.Status.Hub.Migration = gate.Record
+			}
 			assert.Equal(t, HubPhaseMigrate, pass(mc, moved, HubObservation{}).Phase)
 		})
 	}
@@ -459,7 +475,7 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	serving := pass(alias, fresh, HubObservation{})
 	assert.Equal(t, HubMigration{Phase: HubPhaseNormal}, serving)
 	SetHubStatus(alias, serving, true)
-	assert.Equal(t, modelerAddress, alias.Status.Hub.WebModelerDatabaseAddress)
+	assert.Equal(t, modelerRecord(), alias.Status.Hub.WebModelerDatabases)
 	assert.Empty(t, alias.Status.Hub.Migration)
 	assert.Equal(t, v1.ReasonAwaitingBackup, pass(alias, modelerDatabases(), HubObservation{}).Reason)
 
@@ -477,7 +493,7 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 
 	same := movingPlane(v1.HubMigrationMigrating, nil)
 	assert.Equal(t, HubPhaseMigrate, pass(same, modelerDatabases(), HubObservation{}).Phase)
-	assert.Equal(t, modelerAddress, same.Status.Hub.WebModelerDatabaseAddress)
+	assert.Equal(t, modelerRecord(), same.Status.Hub.WebModelerDatabases)
 }
 
 // A Hub process of an earlier start can still write the database that a
@@ -517,6 +533,22 @@ func TestTheBackupGateWaitsForEarlierHubProcesses(t *testing.T) {
 
 	mc.Annotations = backupTaken()
 	assert.Equal(t, HubPhaseMigrate, pass(mc, modelerDatabases(), HubObservation{}).Phase)
+}
+
+// A backup that is confirmed before the gate first asks for it starts the
+// migration only after one pass at the gate.
+func TestAConfirmedMoveSpendsOnePassAtTheGate(t *testing.T) {
+	t.Parallel()
+
+	mc := movingPlane("", backupTaken())
+	gate := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
+	assert.Equal(t, HubPhaseQuiesce, gate.Phase)
+	assert.Equal(t, v1.ReasonMigrating, gate.Reason)
+	assert.Equal(t, v1.HubMigrationQuiesced, gate.Record)
+	assert.True(t, gate.Polls)
+
+	mc.Status.Hub.Migration = gate.Record
+	assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, modelerDatabases(), HubObservation{}).Phase)
 }
 
 // A suspended plane starts no migration, keeps a started one where it is, and
@@ -577,29 +609,32 @@ func TestRestapiWritersNamesWhatCanStillRun(t *testing.T) {
 	assert.Empty(t, RestapiWriters(nil, nil, []corev1.Pod{finished}))
 }
 
-// While Web Modeler is in the spec, status.hub names its DatabaseConfig and
-// its database before it applies, and holds no move. An unchanged record
-// needs no write.
+// While Web Modeler is in the spec, status.hub adds its DatabaseConfig and
+// its database before it applies, keeps the databases of earlier runs, and
+// holds no move. An unchanged record needs no write.
 func TestSetWebModelerDatabaseRecordsWebModeler(t *testing.T) {
 	t.Parallel()
 
 	mc := &v1.CamundaManagementCluster{}
 	withWebModeler(mc)
-	mc.Status.Hub = &v1.HubStatus{WebModelerDatabase: "old-db", Migration: v1.HubMigrationCompleted}
+	old := v1.WebModelerDatabase{Name: "old-db"}
+	mc.Status.Hub = &v1.HubStatus{
+		WebModelerDatabases: []v1.WebModelerDatabase{old},
+		Migration:           v1.HubMigrationCompleted,
+	}
 	databases := Databases{WebModeler: &Database{Host: "postgres.camunda.svc", Port: 5432, Name: "web-modeler"}}
 
 	assert.True(t, SetWebModelerDatabase(mc, databases, nil))
-	want := &v1.HubStatus{
-		WebModelerDatabase: mc.Spec.WebModeler.DatabaseConfigRef, WebModelerDatabaseAddress: modelerAddress,
-	}
+	want := &v1.HubStatus{WebModelerDatabases: []v1.WebModelerDatabase{
+		old, {Name: mc.Spec.WebModeler.DatabaseConfigRef, Address: modelerAddress},
+	}}
 	assert.Equal(t, want, mc.Status.Hub)
 	assert.False(t, SetWebModelerDatabase(mc, databases, nil))
 }
 
-// A Hub plane with no record of Web Modeler, beside a Web Modeler restapi
-// Deployment that still exists, takes the database of that Deployment, or the
-// database of Hub when the Deployment names none. Without the Deployment, or
-// with a record, nothing changes.
+// A Hub plane beside a Web Modeler restapi Deployment that still exists adds
+// the database of that Deployment, or the database of Hub when the Deployment
+// names none. Without the Deployment, nothing changes.
 func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
 	t.Parallel()
 
@@ -616,11 +651,12 @@ func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
 	assert.True(t, SetWebModelerDatabase(named, otherDatabases(), leftover(corev1.EnvVar{
 		Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://" + modelerAddress,
 	})))
-	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: modelerAddress}, named.Status.Hub)
+	assert.Equal(t, []v1.WebModelerDatabase{{Address: modelerAddress}}, named.Status.Hub.WebModelerDatabases)
 
 	unnamed := plane()
 	assert.True(t, SetWebModelerDatabase(unnamed, otherDatabases(), leftover()))
-	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: DatabaseAddress(hubDatabase())}, unnamed.Status.Hub)
+	unnamedRecord := []v1.WebModelerDatabase{{Address: DatabaseAddress(hubDatabase())}}
+	assert.Equal(t, unnamedRecord, unnamed.Status.Hub.WebModelerDatabases)
 
 	withOptions := plane()
 	assert.True(t, SetWebModelerDatabase(withOptions, otherDatabases(), leftover(corev1.EnvVar{
@@ -633,26 +669,30 @@ func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
 	assert.Nil(t, gone.Status.Hub)
 
 	recorded := movingPlane(v1.HubMigrationCompleted, nil)
+	assert.True(t, SetWebModelerDatabase(recorded, otherDatabases(), leftover()))
+	assert.Equal(t, append(modelerRecord(), unnamedRecord...), recorded.Status.Hub.WebModelerDatabases)
 	assert.False(t, SetWebModelerDatabase(recorded, otherDatabases(), leftover()))
 }
 
 // A Web Modeler Deployment can read an older database than the record names.
-// The database of that Deployment replaces the record, so a move to Hub on the
+// The database of that Deployment joins the record, so a move to Hub on the
 // old database waits for a backup.
 func TestSetWebModelerDatabaseFollowsTheDatabaseThatStillRuns(t *testing.T) {
 	t.Parallel()
 
 	mc := movingPlane("", nil)
 	mc.Status.Hub = &v1.HubStatus{
-		WebModelerDatabase:        "new-db",
-		WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler",
+		WebModelerDatabases: []v1.WebModelerDatabase{{Name: "new-db", Address: "new.camunda.svc:5432/modeler"}},
 	}
 	mc.Spec.Hub.DatabaseConfigRef = "old-db"
 	old := []corev1.PodSpec{restapiReading("jdbc:postgresql://" + modelerAddress)}
 
 	assert.False(t, HubMigrationPending(mc, modelerDatabases().Hub))
 	assert.True(t, SetWebModelerDatabase(mc, modelerDatabases(), old))
-	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: modelerAddress}, mc.Status.Hub)
+	want := []v1.WebModelerDatabase{
+		{Name: "new-db", Address: "new.camunda.svc:5432/modeler"}, {Address: modelerAddress},
+	}
+	assert.Equal(t, want, mc.Status.Hub.WebModelerDatabases)
 	assert.True(t, HubMigrationPending(mc, modelerDatabases().Hub))
 	assert.False(t, SetWebModelerDatabase(mc, modelerDatabases(), old), "the same database needs no write")
 }
@@ -665,8 +705,7 @@ func TestSetWebModelerDatabaseFollowsAnOldPodOfARollout(t *testing.T) {
 
 	mc := movingPlane("", nil)
 	mc.Status.Hub = &v1.HubStatus{
-		WebModelerDatabase:        "new-db",
-		WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler",
+		WebModelerDatabases: []v1.WebModelerDatabase{{Name: "new-db", Address: "new.camunda.svc:5432/modeler"}},
 	}
 	mc.Spec.Hub.DatabaseConfigRef = "old-db"
 	rollout := []corev1.PodSpec{
@@ -678,6 +717,35 @@ func TestSetWebModelerDatabaseFollowsAnOldPodOfARollout(t *testing.T) {
 	assert.True(t, HubMigrationPending(mc, modelerDatabases().Hub))
 	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
 	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
+}
+
+// During a rollout of Web Modeler from one database to another, a Hub on the
+// old database migrates it. The new database keeps its Web Modeler data, so a
+// later move of Hub to it waits for a backup of it.
+func TestAMigrationOfOneWebModelerDatabaseKeepsTheOthers(t *testing.T) {
+	t.Parallel()
+
+	newAddress := "new.camunda.svc:5432/modeler"
+	newDatabase := Databases{Hub: &Database{Host: "new.camunda.svc", Port: 5432, Name: "modeler"}}
+	mc := movingPlane("", nil)
+	mc.Status.Hub = &v1.HubStatus{WebModelerDatabases: []v1.WebModelerDatabase{{Name: "new-db", Address: newAddress}}}
+	mc.Spec.Hub.DatabaseConfigRef = "old-db"
+	rollout := []corev1.PodSpec{
+		restapiReading("jdbc:postgresql://" + newAddress),
+		restapiReading("jdbc:postgresql://" + modelerAddress),
+	}
+
+	assert.True(t, SetWebModelerDatabase(mc, modelerDatabases(), rollout))
+	assert.True(t, RetargetHubMove(mc, modelerDatabases().Hub))
+	mc.Status.Hub.Migration = v1.HubMigrationMigrating
+	SetHubStatus(mc, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, true)
+	assert.Equal(t, []v1.WebModelerDatabase{{Name: "new-db", Address: newAddress}}, mc.Status.Hub.WebModelerDatabases)
+
+	mc.Spec.Hub.DatabaseConfigRef = "new-db"
+	assert.True(t, RetargetHubMove(mc, newDatabase.Hub))
+	step := DecideHubMigration(mc, newDatabase, HubObservation{})
+	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
+	assert.Contains(t, step.Message, newAddress)
 }
 
 // The messages of the move name the database that Hub reads, and say where
@@ -719,12 +787,7 @@ func TestSetHubStatusRecordsTheStepOfHub(t *testing.T) {
 	assert.Equal(t, v1.HubMigrationQuiesced, refused.Status.Hub.Migration)
 
 	SetHubStatus(mc, step, true)
-	want := &v1.HubStatus{
-		WebModelerDatabase:        "modeler-db",
-		WebModelerDatabaseAddress: modelerAddress,
-		Migration:                 v1.HubMigrationCompleted,
-		MigrationDatabaseAddress:  modelerAddress,
-	}
+	want := &v1.HubStatus{Migration: v1.HubMigrationCompleted, MigrationDatabaseAddress: modelerAddress}
 	assert.Equal(t, want, mc.Status.Hub)
 
 	fresh := &v1.CamundaManagementCluster{}
