@@ -303,10 +303,8 @@ func tokenClaimsMutation(in Input) deployment.Mutation {
 	}
 
 	return deployment.Mutation{
-		Name: mutationTokenClaims,
-		// Optimize 8.10 classifies a bearer token as the token of a person or
-		// of a client by these claims.
-		Feature: camundaversion.Gate(in.Optimize.Spec.Version, ">= 8.10.0-0"),
+		Name:    mutationTokenClaims,
+		Feature: camundaversion.Gate(in.Optimize.Spec.Version, tokenClaimsSince),
 		Mutate: func(m *deployment.Mutator) error {
 			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
 				c.EnsureEnvVars(env)

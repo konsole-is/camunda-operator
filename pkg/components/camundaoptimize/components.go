@@ -56,6 +56,11 @@ const optimizeUID int64 = 1001
 // replaces a claim.
 const mutationTokenClaims = "TokenClaims"
 
+// tokenClaimsSince is the version constraint of tokenClaimsMutation, in the
+// syntax of camundaversion.Gate: Optimize 8.10 and later read the token claims
+// to tell the bearer token of a person from the token of a client.
+const tokenClaimsSince = ">= 8.10.0-0"
+
 // components are the components of one CamundaOptimize, in reconcile order.
 var components = []string{ComponentWebapp, ComponentImporter}
 

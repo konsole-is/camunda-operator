@@ -28,7 +28,7 @@ func TestFactsPerMinor(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, Minor89, f89.Minor)
 	assert.Equal(t, ESFloor{Major8Minor: 19, Major9Minor: 2}, f89.Elasticsearch)
-	assert.Equal(t, 14, f89.PostgresMajor)
+	assert.Equal(t, PostgresFloor(14), f89.PostgresMajor)
 	assert.Equal(t, "26.0.0", f89.KeycloakFloor)
 	assert.Equal(t, "27.0.0", f89.KeycloakCeil)
 	assert.Equal(t, ConsoleAndWebModeler, f89.Management)
@@ -37,7 +37,7 @@ func TestFactsPerMinor(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, Minor810, f810.Minor)
 	assert.Equal(t, ESFloor{Major8Minor: 19, Major9Minor: 4}, f810.Elasticsearch)
-	assert.Equal(t, 15, f810.PostgresMajor)
+	assert.Equal(t, PostgresFloor(15), f810.PostgresMajor)
 	assert.Equal(t, "26.0.0", f810.KeycloakFloor)
 	assert.Equal(t, "27.0.0", f810.KeycloakCeil)
 	assert.Equal(t, Hub, f810.Management)
@@ -61,7 +61,7 @@ func TestMinorsReturnsACopy(t *testing.T) {
 
 func TestLowestFloorsAcrossMinors(t *testing.T) {
 	assert.Equal(t, ESFloor{Major8Minor: 19, Major9Minor: 2}, LowestElasticsearchFloor())
-	assert.Equal(t, 14, LowestPostgresMajor())
+	assert.Equal(t, PostgresFloor(14), LowestPostgresMajor())
 }
 
 func TestMinorOf(t *testing.T) {
@@ -107,6 +107,16 @@ func TestESFloorAllowsVersion(t *testing.T) {
 		"9.2.8": false, "9.3.0": false, "9.4.0": true, "9.5.2": true,
 		"10.0.0": true, "7.17.0": false,
 		"9.4": false, "v9.4.0": false, "latest": false, "": false,
+	} {
+		assert.Equal(t, want, f.AllowsVersion(version), version)
+	}
+}
+
+func TestPostgresFloorAllowsVersion(t *testing.T) {
+	f := PostgresFloor(15)
+	for version, want := range map[string]bool{
+		"15": true, "17": true, "14": false,
+		"15.2": false, "latest": false, "": false,
 	} {
 		assert.Equal(t, want, f.AllowsVersion(version), version)
 	}
