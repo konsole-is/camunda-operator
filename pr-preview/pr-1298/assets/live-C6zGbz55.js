@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{a as t,t as n}from"./hooks-MrQBl7oF.js";import{n as r,t as i}from"./answered-BjwW-1-T.js";function a(e,n){let{items:i,error:a}=t(e,{},n);return{items:r([e]).has(e)?i:n,...a&&{error:a}}}function o(){return(o=e((()=>{i(),n()})))()}export{a as n,o as t};
