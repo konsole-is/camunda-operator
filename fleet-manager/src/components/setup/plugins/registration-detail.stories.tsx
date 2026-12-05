@@ -26,3 +26,16 @@ export const Gone: Story = {
   name: "Registration that no longer exists",
   args: { data: { ...data, sources: { ...data.sources, registrations: [] } } },
 };
+
+export const NotRead: Story = {
+  name: "Registrations that could not be read",
+  args: {
+    data: {
+      ...data,
+      registration: undefined,
+      sources: { ...data.sources, registrations: [] },
+    },
+    errors: [{ kind: "PluginRegistration", message: "forbidden" }],
+    stale: ["PluginRegistration"],
+  },
+};

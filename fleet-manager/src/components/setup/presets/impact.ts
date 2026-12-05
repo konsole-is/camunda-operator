@@ -101,16 +101,16 @@ const STORAGE_FIELDS: Record<
 
 /**
  * impactUnread returns each list that the marks of a preset of kind read
- * and that is in errors (not read) or pending (not current), in the order
+ * and that is in errors (not read) or stale (not current), in the order
  * of the kinds.
  */
 export function impactUnread(
   kind: PresetKind,
   errors: readonly ReadError[],
-  pending: readonly KindName[],
+  stale: readonly KindName[],
 ): KindName[] {
   return IMPACT_KINDS[kind].filter(
-    (k) => pending.includes(k) || errors.some((e) => e.kind === k),
+    (k) => stale.includes(k) || errors.some((e) => e.kind === k),
   );
 }
 

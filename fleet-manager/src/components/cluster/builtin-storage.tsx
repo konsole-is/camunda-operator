@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { ConditionList } from "@/components/fleet/condition-list";
 import { NotRead } from "@/components/fleet/not-read";
 import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
+import { LINK } from "@/components/setup/plugins/tab-parts";
+import { classHref } from "@/lib/databaseservers/class-view";
 import {
   TableBody,
   TableCell,
@@ -60,7 +63,16 @@ export function BuiltinStorage({
           <Terms>
             {facts.serverClass && (
               <Term label="Class">
-                {facts.serverClass.name}
+                {storage.kind === "DatabaseServer" && storage.serverClass ? (
+                  <Link
+                    href={classHref(facts.serverClass.name)}
+                    className={LINK}
+                  >
+                    {facts.serverClass.name}
+                  </Link>
+                ) : (
+                  facts.serverClass.name
+                )}
                 {unread.includes("DatabaseServerClass") ? (
                   <span className="block text-xs text-muted">Not known</span>
                 ) : (

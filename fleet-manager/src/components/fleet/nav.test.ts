@@ -25,6 +25,7 @@ describe("SETUP_ITEMS", () => {
     expect(SETUP_ITEMS.map((item) => item.label)).toEqual([
       "Environments",
       "Presets",
+      "Database classes",
       "Releases",
       "Platform",
       "Connections",
@@ -34,6 +35,16 @@ describe("SETUP_ITEMS", () => {
     expect(SETUP_ITEMS.map((item) => item.href)).toEqual(
       SETUP_ITEMS.map((item) => `/setup/${item.slug}`),
     );
+  });
+
+  it("lists Database classes after Presets, without a create link, with the settings editor beside its list", () => {
+    const presets = SETUP_ITEMS.findIndex((item) => item.slug === "presets");
+    expect(SETUP_ITEMS[presets + 1]).toEqual({
+      slug: "database-classes",
+      label: "Database classes",
+      href: "/setup/database-classes",
+      related: "database-class-settings",
+    });
   });
 
   it("puts each create page beside the lists, where no object name can take its path", () => {
@@ -59,6 +70,10 @@ describe("setupItemOf", () => {
     ["/setup/new-environment", "Environments"],
     ["/setup/environments/new", "Environments"],
     ["/setup/new-release", "Releases"],
+    [
+      "/setup/database-class-settings/CloudNativePGSettings/default",
+      "Database classes",
+    ],
     ["/setup", undefined],
     ["/setup/unknown", undefined],
     ["/fleet/presets", undefined],
@@ -68,6 +83,8 @@ describe("setupItemOf", () => {
 });
 
 describe("setupBreadcrumb", () => {
+  const connections = SETUP_ITEMS.find((item) => item.slug === "connections");
+
   it("names the list and the object of a detail page", () => {
     expect(setupBreadcrumb("/setup/presets/gold")).toEqual({
       item: SETUP_ITEMS[1],
@@ -115,7 +132,7 @@ describe("setupBreadcrumb", () => {
 
   it("names the namespace and the object on a namespaced detail page", () => {
     expect(setupBreadcrumb("/setup/connections/kind/team%20a/orders")).toEqual({
-      item: SETUP_ITEMS[4],
+      item: connections,
       name: "team a/orders",
     });
   });
@@ -123,16 +140,42 @@ describe("setupBreadcrumb", () => {
   it("names a contract by its namespace and name, and a Management Identity contract by its name", () => {
     expect(
       setupBreadcrumb("/setup/connections/object-storage/team-a/backups"),
-    ).toEqual({ item: SETUP_ITEMS[4], name: "team-a/backups" });
+    ).toEqual({ item: connections, name: "team-a/backups" });
     expect(
       setupBreadcrumb(
         "/setup/connections/management-identity/plane-a-optimize",
       ),
-    ).toEqual({ item: SETUP_ITEMS[4], name: "plane-a-optimize" });
+    ).toEqual({ item: connections, name: "plane-a-optimize" });
+  });
+
+  it("names the class on the page of a database class", () => {
+    expect(setupBreadcrumb("/setup/database-classes/cloudnative-pg")).toEqual({
+      item: SETUP_ITEMS.find((item) => item.slug === "database-classes"),
+      name: "cloudnative-pg",
+    });
+  });
+
+  it("names the kind and the settings on the editor of class settings", () => {
+    expect(
+      setupBreadcrumb(
+        "/setup/database-class-settings/CloudNativePGSettings/default",
+      ),
+    ).toEqual({
+      item: SETUP_ITEMS.find((item) => item.slug === "database-classes"),
+      name: "CloudNativePGSettings default",
+    });
+  });
+
+  it("names a class called settings as a class", () => {
+    expect(setupBreadcrumb("/setup/database-classes/settings")?.name).toBe(
+      "settings",
+    );
   });
 
   it.each([
     "/setup",
+    "/setup/database-class-settings/CloudNativePGSettings",
+    "/setup/database-class-settings/a/b/c",
     "/setup/presets",
     "/setup/presets/",
     "/setup/presets/cluster/",

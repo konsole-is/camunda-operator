@@ -1,7 +1,9 @@
 // This module runs in the browser and on the server.
+import type { V1Namespace } from "@kubernetes/client-node";
 import type { Environment } from "@/generated/crds/environment";
 import type { KindName } from "@/lib/k8s/kinds";
-import { unreadDeleteText } from "@/lib/k8s/unread";
+import { PENDING_DELETE_TEXT, unreadDeleteText } from "@/lib/k8s/unread";
+import { ENVIRONMENT_LABEL } from "@/lib/labels";
 import { byCodeUnit } from "@/lib/policy";
 import { allowedIn, defaultIn } from "./environments";
 import { platformUsers, type PlatformUsageSources } from "./platform";
@@ -20,6 +22,11 @@ import { type ReleaseUsageSources, releaseUsage } from "./releases";
  * empty when a list is not read or not current.
  */
 export type DeleteBlock = { reason: string; users: string[] };
+
+/** pendingDeleteBlock is the block of a delete that waits (deleteWaits) when waits is true, else undefined. */
+export function pendingDeleteBlock(waits: boolean): DeleteBlock | undefined {
+  return waits ? { reason: PENDING_DELETE_TEXT, users: [] } : undefined;
+}
 
 /** deleteRefusalText is the message of a refused delete: the reason, then the users of block. */
 export function deleteRefusalText(block: DeleteBlock): string {
@@ -101,8 +108,7 @@ function presetBlockReason(
   allowed: readonly string[],
 ): string | undefined {
   if (unread.length > 0) return unreadDeleteText(unread);
-  if (pending)
-    return "Delete is possible when the fleet manager has the current lists.";
+  if (pending) return PENDING_DELETE_TEXT;
   if (users.length > 0)
     return "Delete is possible when no resource, claim, or request uses the preset.";
   if (allowed.length > 0)
@@ -197,4 +203,31 @@ export function platformDeleteBlock(
   return users.length === 0
     ? undefined
     : { reason: PLATFORM_IN_USE_TEXT, users };
+}
+
+/** ENVIRONMENT_IN_USE_TEXT says why the delete of an environment that a namespace carries is not possible. */
+export const ENVIRONMENT_IN_USE_TEXT =
+  "Delete is possible when no namespace carries the label of this environment.";
+
+/**
+ * environmentDeleteBlock returns why the Environment called name cannot be
+ * deleted, or undefined when it can. unread holds each kind whose list
+ * failed or is not current. A delete is possible only while Namespace is
+ * not in unread and no namespace carries the environment label with the
+ * name.
+ */
+export function environmentDeleteBlock(
+  name: string,
+  namespaces: readonly V1Namespace[],
+  unread: readonly string[],
+): DeleteBlock | undefined {
+  if (unread.includes("Namespace"))
+    return { reason: unreadDeleteText(["Namespace"]), users: [] };
+  const users = namespaces
+    .filter((n) => n.metadata?.labels?.[ENVIRONMENT_LABEL] === name)
+    .map((n) => `Namespace ${n.metadata?.name ?? ""}`)
+    .sort(byCodeUnit);
+  return users.length === 0
+    ? undefined
+    : { reason: ENVIRONMENT_IN_USE_TEXT, users };
 }

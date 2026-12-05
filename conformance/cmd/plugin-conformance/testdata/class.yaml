@@ -1,0 +1,19 @@
+class: managed-postgres
+namespace: conformance-managed-postgres
+server:
+  version: "17"
+  size:
+    instanceClass: db.t4g.medium
+  storage:
+    size: 20Gi
+  pitr:
+    retentionDays: 1
+  backupStorage:
+    objectStorageRef: conformance-bucket
+sizeForm: instanceClass
+timeouts:
+  ready: 30m
+  recovery: 45m
+skip:
+  - id: CLASS-CONTRACT-REACHABLE
+    reason: The cluster of the test cannot reach the database network.

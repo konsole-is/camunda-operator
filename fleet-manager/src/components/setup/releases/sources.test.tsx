@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { releaseFixtures } from "./fixtures";
 import { useReleaseSources } from "./sources";
 
+// A watch that is not fresh is overdue, unless its kind is in waiting.
 const watch = vi.hoisted(() => ({
   fresh: [] as string[],
+  waiting: [] as string[],
   failed: {} as Record<string, string>,
 }));
 vi.mock("@/lib/k8s/hooks", () => ({
@@ -15,7 +17,16 @@ vi.mock("@/lib/k8s/hooks", () => ({
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
     lists.map(({ kind }) => watch.fresh.includes(kind)),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map(
+      ({ kind }) =>
+        !watch.fresh.includes(kind) && !watch.waiting.includes(kind),
+    ),
 }));
+
+beforeEach(() => {
+  watch.waiting = [];
+});
 
 describe("useReleaseSources", () => {
   it("marks each list stale until its watch has a fresh snapshot", () => {
@@ -43,6 +54,20 @@ describe("useReleaseSources", () => {
     ];
     rerender();
     expect(result.current.stale).toEqual(["CamundaClusterClaim"]);
+  });
+
+  it("marks no list stale while its first watch has not answered and is not overdue, and keeps it unfresh", () => {
+    watch.fresh = [];
+    watch.waiting = ["CamundaRelease", "Environment", "Namespace"];
+    watch.failed = {};
+    const { result } = renderHook(() => useReleaseSources(releaseFixtures()));
+    expect(result.current.stale).toEqual([
+      "CamundaCluster",
+      "ElasticsearchCluster",
+      "DatabaseServer",
+      "CamundaClusterClaim",
+    ]);
+    expect(result.current.unfresh).toContain("Environment");
   });
 
   it("gives the error of each failed watch with its kind", () => {

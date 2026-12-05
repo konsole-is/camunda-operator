@@ -7,9 +7,13 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import { useAnswered } from "@/lib/k8s/answered";
-import { useWatchesFresh } from "@/lib/k8s/hooks";
+import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
-import { currentReadErrors, type ReadError } from "@/lib/k8s/unread";
+import {
+  currentReadErrors,
+  type ReadError,
+  staleKinds,
+} from "@/lib/k8s/unread";
 import { ROLLOUT_SOURCE_KINDS } from "./source-kinds";
 
 /**
@@ -51,7 +55,9 @@ export function useRolloutSources(
   };
   const keys = Object.keys(results) as (keyof RolloutLists)[];
   const kinds = keys.map((key) => ROLLOUT_SOURCE_KINDS[key]);
-  const fresh = useWatchesFresh(kinds.map((kind) => ({ kind, opts: {} })));
+  const lists = kinds.map((kind) => ({ kind, opts: {} }));
+  const fresh = useWatchesFresh(lists);
+  const overdue = useWatchesOverdue(lists);
   const answered = useAnswered(kinds);
   const live = keys.flatMap((key) => {
     const error = results[key].error;
@@ -66,6 +72,6 @@ export function useRolloutSources(
     elasticsearchBackups: results.elasticsearchBackups.items,
     rdbmsBackups: results.rdbmsBackups.items,
     errors,
-    stale: kinds.filter((_, i) => !fresh[i]),
+    stale: staleKinds(kinds, answered, fresh, overdue),
   };
 }

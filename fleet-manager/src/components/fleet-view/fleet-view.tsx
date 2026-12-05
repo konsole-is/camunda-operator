@@ -28,6 +28,7 @@ import type { KindName } from "@/lib/k8s/kinds";
 import {
   currentReadErrors,
   type ReadError,
+  staleKinds,
   unreadKinds,
 } from "@/lib/k8s/unread";
 import type { Unavailable } from "@/lib/observe/types";
@@ -564,10 +565,7 @@ export function FleetViewLive({
   const lists = followed.map((kind) => ({ kind, opts: {} }));
   const fresh = useWatchesFresh(lists);
   const overdue = useWatchesOverdue(lists);
-  // Before its first answer, a list can be the cache of an earlier visit.
-  const stale = followed.filter((kind, i) =>
-    answered.has(kind) ? !fresh[i] : overdue[i],
-  );
+  const stale = staleKinds(followed, answered, fresh, overdue);
   const errors = currentReadErrors(
     liveErrors,
     initial.readErrors?.filter((e) => followed.includes(e.kind as KindName)),

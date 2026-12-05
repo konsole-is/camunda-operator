@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,6 +61,7 @@ func rulesFor(grants []grant) []rbacv1.PolicyRule {
 func validChart() chart {
 	meta := metav1.ObjectMeta{Name: testName, Namespace: testNamespace, Labels: appLabels}
 	cluster := metav1.ObjectMeta{Name: testName, Labels: appLabels}
+	classSettings := metav1.ObjectMeta{Name: testName + classSettingsSuffix, Labels: appLabels}
 	account := rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: testName, Namespace: testNamespace}
 
 	return chart{
@@ -135,6 +137,25 @@ func validChart() chart {
 				PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress},
 			},
 		},
+		classSettingsRole: rbacv1.ClusterRole{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "rbac.authorization.k8s.io/v1", Kind: "ClusterRole"},
+			ObjectMeta: classSettings,
+			AggregationRule: &rbacv1.AggregationRule{
+				ClusterRoleSelectors: []metav1.LabelSelector{
+					{MatchLabels: map[string]string{classSettingsLabel: "true"}},
+				},
+			},
+		},
+		classSettingsBinding: rbacv1.ClusterRoleBinding{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "rbac.authorization.k8s.io/v1", Kind: "ClusterRoleBinding"},
+			ObjectMeta: classSettings,
+			RoleRef: rbacv1.RoleRef{
+				APIGroup: rbacv1.GroupName,
+				Kind:     "ClusterRole",
+				Name:     testName + classSettingsSuffix,
+			},
+			Subjects: []rbacv1.Subject{account},
+		},
 	}
 }
 
@@ -145,6 +166,7 @@ func render(t *testing.T, c chart, extra ...runtime.Object) []*unstructured.Unst
 	all := append([]runtime.Object{
 		&c.deployment, &c.service, &c.serviceAccount, &c.clusterRole,
 		&c.clusterRoleBinding, &c.role, &c.roleBinding, &c.networkPolicy,
+		&c.classSettingsRole, &c.classSettingsBinding,
 	}, extra...)
 	objects := make([]*unstructured.Unstructured, 0, len(all))
 	for _, o := range all {
@@ -166,9 +188,82 @@ func TestCheckEnabledRequiresEachObjectOfTheApp(t *testing.T) {
 	t.Parallel()
 
 	objects := render(t, validChart())
-	withoutPolicy := objects[:len(objects)-1]
+	withoutPolicy := slices.DeleteFunc(slices.Clone(objects), func(o *unstructured.Unstructured) bool {
+		return o.GetKind() == "NetworkPolicy"
+	})
+	withoutClassSettings := slices.DeleteFunc(slices.Clone(objects), func(o *unstructured.Unstructured) bool {
+		return o.GetName() == testName+classSettingsSuffix && o.GetKind() == "ClusterRole"
+	})
 
 	assert.Contains(t, checkEnabled(withoutPolicy, testKinds), "want one NetworkPolicy of the fleet manager, found 0")
+	assert.Contains(
+		t,
+		checkEnabled(withoutClassSettings, testKinds),
+		"want one ClusterRole for class settings of the fleet manager, found 0",
+	)
+}
+
+func TestCheckEnabledRequiresTheClassSettingsRoleToAggregateOnlyTheLabel(t *testing.T) {
+	t.Parallel()
+
+	label := map[string]string{classSettingsLabel: "true"}
+	tests := map[string][]metav1.LabelSelector{
+		"another label":     {{MatchLabels: map[string]string{"other": "true"}}},
+		"no selector":       nil,
+		"an extra selector": {{MatchLabels: label}, {MatchLabels: map[string]string{"other": "true"}}},
+		"an empty selector": {{MatchLabels: label}, {}},
+	}
+	for name, selectors := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := validChart()
+			c.classSettingsRole.AggregationRule.ClusterRoleSelectors = selectors
+
+			assert.Equal(
+				t,
+				[]string{
+					`the ClusterRole for class settings must aggregate only the label ` +
+						`fleet.camunda.io/read-class-settings: "true"`,
+				},
+				checkEnabled(render(t, c), testKinds),
+			)
+		})
+	}
+}
+
+func TestCheckEnabledRefusesRulesOfTheClassSettingsRoleItself(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.classSettingsRole.Rules = []rbacv1.PolicyRule{
+		{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get"}},
+	}
+
+	assert.Equal(
+		t,
+		[]string{"the ClusterRole for class settings has rules of its own, want only aggregated rules"},
+		checkEnabled(render(t, c), testKinds),
+	)
+}
+
+func TestCheckEnabledRequiresTheClassSettingsBindingToTheAppServiceAccount(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.classSettingsBinding.Subjects[0].Name = "someone-else"
+	c.classSettingsBinding.RoleRef.Name = testName
+
+	assert.Equal(
+		t,
+		[]string{
+			`the ClusterRoleBinding for class settings refers to ` +
+				`ClusterRole "verify-camunda-operator-fleet-manager", ` +
+				`want ClusterRole "verify-camunda-operator-fleet-manager-class-settings"`,
+			"the ClusterRoleBinding for class settings does not bind the ServiceAccount of the app",
+		},
+		checkEnabled(render(t, c), testKinds),
+	)
 }
 
 func TestCheckEnabledRequiresAReadRuleForEachOperatorKind(t *testing.T) {
@@ -235,6 +330,82 @@ func TestCheckEnabledRefusesWildcardsAndExternalSecretWrites(t *testing.T) {
 		"the ClusterRole has a wildcard rule on apiGroups [apps], resources [*], verbs [get]",
 		"the ClusterRole allows create on externalsecrets.external-secrets.io, which the app only reads",
 	}, problems)
+}
+
+func TestCheckEnabledRefusesACreateOrADeleteOfCloudNativePGSettings(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.clusterRole.Rules = append(c.clusterRole.Rules, rbacv1.PolicyRule{
+		APIGroups: []string{"providers.camunda.io"},
+		Resources: []string{"cloudnativepgsettings"},
+		Verbs:     []string{"create", "delete"},
+	})
+
+	assert.Equal(t, []string{
+		"the ClusterRole allows create on cloudnativepgsettings.providers.camunda.io, " +
+			"which the app only edits: the operator creates the settings",
+		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
+			"which the app only edits: the operator creates the settings",
+	}, checkEnabled(render(t, c), testKinds))
+}
+
+func TestCheckEnabledRefusesANamedForbiddenGrant(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.clusterRole.Rules = append(c.clusterRole.Rules,
+		rbacv1.PolicyRule{
+			APIGroups:     []string{"providers.camunda.io"},
+			Resources:     []string{"cloudnativepgsettings"},
+			ResourceNames: []string{"default"},
+			Verbs:         []string{"delete"},
+		},
+		rbacv1.PolicyRule{
+			APIGroups:     []string{"external-secrets.io"},
+			Resources:     []string{"externalsecrets"},
+			ResourceNames: []string{"store"},
+			Verbs:         []string{"patch"},
+		},
+	)
+
+	assert.Equal(t, []string{
+		"the ClusterRole allows patch on externalsecrets.external-secrets.io, which the app only reads",
+		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
+			"which the app only edits: the operator creates the settings",
+	}, checkEnabled(render(t, c), testKinds))
+}
+
+func TestCheckEnabledRequiresAnUnnamedUpdateOfCloudNativePGSettings(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	for i, r := range c.clusterRole.Rules {
+		if r.Resources[0] == "cloudnativepgsettings" {
+			c.clusterRole.Rules[i].ResourceNames = []string{"default"}
+		}
+	}
+
+	problems := checkEnabled(render(t, c), testKinds)
+
+	assert.Contains(t, problems, "the ClusterRole does not allow update on cloudnativepgsettings.providers.camunda.io")
+	assert.Contains(t, problems, "the ClusterRole does not allow patch on cloudnativepgsettings.providers.camunda.io")
+}
+
+func TestCheckEnabledRequiresAnUpdateOfCloudNativePGSettings(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	for i, r := range c.clusterRole.Rules {
+		if r.Resources[0] == "cloudnativepgsettings" {
+			c.clusterRole.Rules[i].Verbs = readVerbs
+		}
+	}
+
+	assert.Equal(t, []string{
+		"the ClusterRole does not allow update on cloudnativepgsettings.providers.camunda.io",
+		"the ClusterRole does not allow patch on cloudnativepgsettings.providers.camunda.io",
+	}, checkEnabled(render(t, c), testKinds))
 }
 
 func TestCheckEnabledRequiresTheSettingsRoleToNameTheConfigMap(t *testing.T) {
@@ -395,6 +566,6 @@ func TestCheckDisabledReportsEachAppObject(t *testing.T) {
 
 	problems := checkDisabled(objects)
 
-	assert.Len(t, problems, 8, "each object of the app, and not the operator ServiceAccount")
-	assert.Empty(t, checkDisabled(objects[8:]))
+	assert.Len(t, problems, 10, "each object of the app, and not the operator ServiceAccount")
+	assert.Empty(t, checkDisabled(objects[10:]))
 }

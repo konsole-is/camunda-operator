@@ -43,6 +43,10 @@ import {
   previewEnvironmentChange,
   previewNamespaceLabel,
 } from "@/app/setup/environments/actions";
+import {
+  applySettingsChange,
+  previewSettingsChange,
+} from "@/app/setup/database-class-settings/actions";
 import * as pluginLoads from "@/app/setup/plugins/load";
 import {
   applyPlatformConfigChange,
@@ -500,6 +504,18 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
         preconditions: { [`ObjectStorageConfig/${namespace}/leak`]: "1" },
       }),
   ),
+  "app/setup/database-class-settings/actions.ts#previewSettingsChange":
+    previewed(async () =>
+      previewSettingsChange(
+        settingsChange(namespace, await existingSettings()),
+      ),
+    ),
+  // The precondition names settings that do not exist, so the write
+  // refuses with Stale and leaves nothing behind.
+  "app/setup/database-class-settings/actions.ts#applySettingsChange": refused(
+    "Stale",
+    () => applySettingsChange(settingsChange(`${namespace}-gone`, "1")),
+  ),
   "app/setup/environments/actions.ts#previewEnvironmentChange": previewed(() =>
     previewEnvironmentChange({
       ...environmentChange(),
@@ -689,6 +705,41 @@ function platformConfigChange() {
   };
 }
 
+// settingsChange is a change of the CloudNativePGSettings called name at
+// resourceVersion.
+function settingsChange(name: string, resourceVersion: string): Change {
+  return {
+    intent: "Change the settings leak",
+    apply: [
+      {
+        apiVersion: "providers.camunda.io/v1",
+        kind: "CloudNativePGSettings",
+        metadata: { name },
+        spec: { parameters: { work_mem: "16MB" } },
+      },
+    ],
+    preconditions: { [`CloudNativePGSettings//${name}`]: resourceVersion },
+  };
+}
+
+// existingSettings creates the CloudNativePGSettings called namespace and
+// returns its resourceVersion, because the settings editor changes only
+// settings that exist.
+async function existingSettings(): Promise<string> {
+  const made = await kubeRequest<{ metadata: { resourceVersion: string } }>(
+    kc,
+    "POST",
+    "/apis/providers.camunda.io/v1/cloudnativepgsettings",
+    {
+      apiVersion: "providers.camunda.io/v1",
+      kind: "CloudNativePGSettings",
+      metadata: { name: namespace },
+      spec: {},
+    },
+  );
+  return made.metadata.resourceVersion;
+}
+
 function releaseChange() {
   return {
     intent: "Create the release leak",
@@ -850,7 +901,7 @@ const LOADER_CALLS: Record<string, () => Promise<unknown>> = {
   },
   "app/setup/plugins/load.ts#loadRegistration": async () => {
     const data = await pluginLoads.loadRegistration(namespace);
-    expect(data?.registration.metadata.name).toBe(namespace);
+    expect(data?.registration?.metadata.name).toBe(namespace);
     return data;
   },
 };

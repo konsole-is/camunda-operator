@@ -32,3 +32,26 @@ export async function loadSnapshot<
     readErrors: reads.flatMap((r) => (r.error ? [r.error] : [])),
   } as Snapshot<M>;
 }
+
+/**
+ * knownAbsent says that the snapshot read the kind called kind, so
+ * readErrors has no error of it, and that its list objects has no object
+ * called name, in the namespace called namespace when one is given. A
+ * detail page answers not found only then.
+ */
+export function knownAbsent(
+  readErrors: readonly ReadError[] | undefined,
+  kind: string,
+  objects: readonly { metadata?: { name?: string; namespace?: string } }[],
+  name: string,
+  namespace?: string,
+): boolean {
+  return (
+    !readErrors?.some((e) => e.kind === kind) &&
+    !objects.some(
+      (o) =>
+        o.metadata?.name === name &&
+        (namespace === undefined || o.metadata?.namespace === namespace),
+    )
+  );
+}

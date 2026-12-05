@@ -25,7 +25,7 @@ import {
   useWatchesOverdue,
 } from "@/lib/k8s/hooks";
 import type { Resource } from "@/lib/k8s/kinds";
-import { currentReadErrors, unreadKinds } from "@/lib/k8s/unread";
+import { currentReadErrors, staleKinds, unreadKinds } from "@/lib/k8s/unread";
 import { claimClusterOf } from "@/lib/clusters/draft";
 import { waitedRequests } from "@/lib/clusters/progress";
 import {
@@ -331,9 +331,7 @@ export function ClusterView({
     initial.elasticsearchClusters,
   );
   // The detail of a section reads these lists, and the Backups tab the
-  // lists after them. A list is not current when its watch answered and is
-  // not fresh, or never answered and is overdue: the read of the server
-  // then has no time limit.
+  // lists after them.
   const sectionLists = [
     { kind: "PluginRequest", opts: requestsOpts },
     { kind: "CamundaClusterClaim", opts: { namespace: ns } },
@@ -451,11 +449,12 @@ export function ClusterView({
   );
   const errors = currentReadErrors(liveErrors, initial.readErrors, answered);
   const requestsError = errors.find((e) => e.kind === "PluginRequest")?.message;
-  const stale = followedLists
-    .filter(
-      ({ kind }, i) => !listFresh[i] && (answered.has(kind) || listOverdue[i]),
-    )
-    .map(({ kind }) => kind);
+  const stale = staleKinds(
+    followedLists.map(({ kind }) => kind),
+    answered,
+    listFresh,
+    listOverdue,
+  );
   // A watch keeps the last claim when it loses its connection, so the claim
   // can be there and still not be current.
   const claimUnread =

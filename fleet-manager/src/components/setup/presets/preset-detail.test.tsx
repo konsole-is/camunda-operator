@@ -38,7 +38,8 @@ function setup(
     mode?: WriteMode;
     sources?: PresetSources;
     errors?: ReadError[];
-    pending?: KindName[];
+    stale?: KindName[];
+    unfresh?: KindName[];
     preview?: (change: Change) => Preview;
   } = {},
 ) {
@@ -47,7 +48,8 @@ function setup(
     name = "medium",
     sources = presetFixtures(),
     errors = [],
-    pending = [],
+    stale = [],
+    unfresh = stale,
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
   const actions = {
@@ -62,7 +64,7 @@ function setup(
   const view = (s: PresetSources, e: ReadError[]) => (
     <GitPushesProvider>
       <PresetDetail
-        sources={{ ...s, errors: e, pending }}
+        sources={{ ...s, errors: e, stale, unfresh }}
         kind={kind}
         name={name}
         secrets={{}}
@@ -129,6 +131,22 @@ describe("PresetDetail", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByLabelText("Type medium to confirm")).toBeNull();
+  });
+
+  it("closes the delete review when another actor deletes the preset", () => {
+    const { rerender } = setup({ name: "spare" });
+    openDelete("spare");
+    expect(
+      screen.getByRole("region", { name: "Review the delete" }),
+    ).toBeTruthy();
+    const sources = presetFixtures();
+    sources.clusterPresets = sources.clusterPresets.filter(
+      (p) => p.metadata.name !== "spare",
+    );
+    rerender(sources);
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
   });
 
   it("deletes an unused preset after the typed confirm and the review", async () => {
@@ -232,8 +250,18 @@ describe("PresetDetail", () => {
     expect(actions.applyChange).not.toHaveBeenCalled();
   });
 
+  it("offers no delete until the first watch of each list of users answered", () => {
+    setup({ name: "spare", unfresh: ["CamundaCluster"] });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Type spare to confirm")).toBeNull();
+  });
+
   it("offers no delete until the lists of users are current", () => {
-    setup({ name: "spare", pending: ["CamundaCluster"] });
+    setup({ name: "spare", stale: ["CamundaCluster"] });
     expect(
       screen.getByText(
         "Delete is possible when the fleet manager has the current lists.",
@@ -290,6 +318,34 @@ describe("PresetDetail", () => {
     rerender(sources);
     expect(screen.getByText("The preset spare was deleted.")).toBeTruthy();
     expect(screen.queryByLabelText("Type spare to confirm")).toBeNull();
+  });
+
+  it("says that the preset can be old once its watch failed", () => {
+    setup({
+      errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
+    });
+    expect(
+      screen.getByText(
+        "This is the preset as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "medium" }),
+    ).toBeTruthy();
+  });
+
+  it("says that the preset can be old while its list is not current", () => {
+    setup({ stale: ["CamundaClusterPreset"] });
+    expect(
+      screen.getByText(
+        "This is the preset as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the preset can be old while its list is current", () => {
+    setup({ stale: ["Environment"] });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 
   it("disables the delete without a write mode", () => {
@@ -569,7 +625,7 @@ describe("PresetDetail", () => {
   });
 
   it("holds the save and says why while the users of the impact cannot be read", async () => {
-    setup({ preview: dryRun(), pending: ["CamundaCluster"] });
+    setup({ preview: dryRun(), stale: ["CamundaCluster"] });
     editReplicas("5");
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     const review = screen.getByRole("region", { name: "Review the preset" });
