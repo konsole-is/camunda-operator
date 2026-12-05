@@ -608,10 +608,10 @@ type CamundaManagementClusterStatus struct {
 	// Service from the mode fields. The path of an entry is the path of the
 	// external URL of its app, or / for a URL without a path. The entry
 	// belongs to the host of that URL. keycloak is present in the keycloak
-	// mode, console while spec.console is set, web-modeler and
-	// web-modeler-websockets while spec.webModeler is set, and hub and
-	// hub-websockets while spec.hub is set. The longest
-	// matching path prefix wins. The entries stay while the management plane
+	// mode, and console while spec.console is set. web-modeler and
+	// web-modeler-websockets are present while spec.webModeler is set, and
+	// hub and hub-websockets while spec.hub is set. The longest matching path
+	// prefix wins. The entries stay while the management plane
 	// is suspended, because the Services stay.
 	// +listType=map
 	// +listMapKey=name
