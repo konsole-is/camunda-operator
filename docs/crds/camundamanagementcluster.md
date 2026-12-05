@@ -526,6 +526,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
         webModelerDatabase: my-web-modeler-db
         webModelerDatabaseAddress: postgres.my-management-ns.svc:5432/web-modeler
         migration: Quiesced
+        migrationDatabaseAddress: postgres.my-management-ns.svc:5432/web-modeler
       conditions:
         - type: HubReady
           status: "False"
@@ -547,7 +548,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
     kubectl logs -n my-management-ns deployment/my-management-hub-restapi
     ```
 
-Nobody can sign in to Hub during the migration. No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of `spec.hub` or of a Secret that Hub reads restarts the migration pod. Hub then continues with the part of the migration that did not complete. When the DatabaseConfig that `spec.hub.databaseConfigRef` names changes to another database, the operator stops Hub and removes the annotation. `HubReady` then reads `AwaitingBackup` for that database, as in step 3, also when Web Modeler never ran on it. When the migration is complete, Hub serves with all its replicas. `status.hub.migration` then reads `Completed`, and the migration does not run again. After that, the operator removes the annotation. A later move then needs a new backup.
+Nobody can sign in to Hub during the migration. No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of `spec.hub` or of a Secret that Hub reads restarts the migration pod. Hub then continues with the part of the migration that did not complete. When the DatabaseConfig that `spec.hub.databaseConfigRef` names changes to another database, the operator stops Hub and removes the annotation. `HubReady` then reads `AwaitingBackup` for that database, as in step 3, also when Web Modeler never ran on it. When the migration is complete, Hub serves with all its replicas. `status.hub.migration` then reads `Completed`, and the migration of that database does not run again. After that, the operator removes the annotation. A later move then needs a new backup.
 
 A plane that you suspend during the move stops the migration pod, and `HubReady` reads `Suspended`. When you resume the plane, the move goes on. If you suspend the plane before the migration starts, the migration starts only after you resume it.
 

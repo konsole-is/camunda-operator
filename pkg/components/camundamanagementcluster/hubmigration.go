@@ -185,13 +185,16 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 // resolved.
 func HubMigrationPending(mc *v1.CamundaManagementCluster, hub *Database) bool {
 	status := mc.Status.Hub
-	if mc.Spec.Hub == nil || status == nil || status.Migration == v1.HubMigrationCompleted {
+	if mc.Spec.Hub == nil || status == nil {
 		return false
 	}
 
+	target := hubTargetAddress(mc, hub)
+	if status.Migration == v1.HubMigrationCompleted && status.MigrationDatabaseAddress == target {
+		return false
+	}
 	sameName := status.WebModelerDatabase != "" && status.WebModelerDatabase == mc.Spec.Hub.DatabaseConfigRef
-	sameAddress := status.WebModelerDatabaseAddress != "" &&
-		status.WebModelerDatabaseAddress == hubTargetAddress(mc, hub)
+	sameAddress := status.WebModelerDatabaseAddress != "" && status.WebModelerDatabaseAddress == target
 
 	return sameName || sameAddress
 }
@@ -206,22 +209,24 @@ func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 }
 
 // moveRetargeted reports whether a pending move now reads another database
-// than the address that the record names, with hub the resolved database of
-// spec.hub.
+// than the one that it recorded, with hub the resolved database of spec.hub.
 func moveRetargeted(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	return HubMigrationPending(mc, hub) && mc.Status.Hub.WebModelerDatabaseAddress != hubTargetAddress(mc, hub)
+	status := mc.Status.Hub
+	recorded := status != nil && (status.Migration != "" || status.MigrationDatabaseAddress != "")
+
+	return recorded && HubMigrationPending(mc, hub) && status.MigrationDatabaseAddress != hubTargetAddress(mc, hub)
 }
 
-// RetargetHubMove points the record of a pending move at the database that
-// spec.hub reads now, with hub its resolved database, and reports whether it
+// RetargetHubMove points a pending move at the database that spec.hub reads
+// now, with hub its resolved database, and reports whether it
 // did. The move then starts again at the backup of that database. A
 // confirmation of the old database does not count, so the caller removes the
 // annotation first, as SpentHubBackup reports.
 func RetargetHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	if !moveRetargeted(mc, hub) {
+	if !HubMigrationPending(mc, hub) || mc.Status.Hub.MigrationDatabaseAddress == hubTargetAddress(mc, hub) {
 		return false
 	}
-	mc.Status.Hub.WebModelerDatabaseAddress = hubTargetAddress(mc, hub)
+	mc.Status.Hub.MigrationDatabaseAddress = hubTargetAddress(mc, hub)
 	mc.Status.Hub.Migration = ""
 
 	return true

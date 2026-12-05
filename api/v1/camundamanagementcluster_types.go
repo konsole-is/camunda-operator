@@ -731,9 +731,7 @@ type HubStatus struct {
 	// a backup once nothing of Web Modeler runs. A Web Modeler Deployment can
 	// exist with no record, and name no database in SPRING_DATASOURCE_URL.
 	// The field then holds the database of Hub, so that Hub waits for a
-	// backup. When the DatabaseConfig of webModelerDatabase points at another
-	// database before the move completes, the field takes the address that
-	// Hub reads. The move then starts again at the backup.
+	// backup.
 	// +optional
 	WebModelerDatabaseAddress string `json:"webModelerDatabaseAddress,omitempty"`
 	// Migration is the step that the move has reached. It is empty while
@@ -743,6 +741,10 @@ type HubStatus struct {
 	// Web Modeler database then waits for a backup too.
 	// +optional
 	Migration HubMigrationPhase `json:"migration,omitempty"`
+	// MigrationDatabaseAddress is the database, as <host>:<port>/<database>,
+	// that migration and the backup annotation belong to.
+	// +optional
+	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.

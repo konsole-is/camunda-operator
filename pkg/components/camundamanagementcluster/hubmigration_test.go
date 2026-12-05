@@ -41,7 +41,8 @@ func movingPlane(recorded v1.HubMigrationPhase, annotations map[string]string) *
 	withHub(mc)
 	mc.Spec.Hub.DatabaseConfigRef = "modeler-db"
 	mc.Status.Hub = &v1.HubStatus{
-		WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress, Migration: recorded,
+		WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress,
+		Migration: recorded, MigrationDatabaseAddress: modelerAddress,
 	}
 
 	return mc
@@ -380,12 +381,13 @@ func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
 	assert.Contains(t, ended.Message, "does not roll back")
 }
 
-// A backup confirmation belongs to the database that the record names. When
+// A backup confirmation belongs to the database that the move records. When
 // a pending move reads another database, in any step before Completed, it
 // starts again at the backup of that database, and a fresh confirmation then
-// starts the migration there. A Hub that an alias moves to
-// a database without Web Modeler data serves there, and a later return to
-// the database of Web Modeler waits for a backup again.
+// starts the migration there. A Hub that an alias moves to a database without
+// Web Modeler data serves there, and a later return to the database of Web
+// Modeler waits for a backup again. So does a return after a migration that
+// completed on another database, or on one that a datasource reference names.
 func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	t.Parallel()
 
@@ -438,7 +440,8 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 			assert.Equal(t, tc.reason, step.Reason)
 			assert.Equal(t, tc.record, step.Record)
 			assert.NotContains(t, mc.Annotations, HubMigrationBackupAnnotation)
-			assert.Equal(t, tc.address, mc.Status.Hub.WebModelerDatabaseAddress)
+			assert.Equal(t, modelerAddress, mc.Status.Hub.WebModelerDatabaseAddress)
+			assert.Equal(t, tc.address, mc.Status.Hub.MigrationDatabaseAddress)
 			if tc.reason == v1.ReasonAwaitingBackup {
 				assert.Contains(t, step.Message, hubDatabaseName(tc.address))
 			}
@@ -456,9 +459,21 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	serving := pass(alias, fresh, HubObservation{})
 	assert.Equal(t, HubMigration{Phase: HubPhaseNormal}, serving)
 	SetHubStatus(alias, serving, true)
-	kept := &v1.HubStatus{WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress}
-	assert.Equal(t, kept, alias.Status.Hub)
+	assert.Equal(t, modelerAddress, alias.Status.Hub.WebModelerDatabaseAddress)
+	assert.Empty(t, alias.Status.Hub.Migration)
 	assert.Equal(t, v1.ReasonAwaitingBackup, pass(alias, modelerDatabases(), HubObservation{}).Reason)
+
+	for _, completed := range []string{movedAddress, ""} {
+		elsewhere := movingPlane(v1.HubMigrationCompleted, nil)
+		elsewhere.Status.Hub.MigrationDatabaseAddress = completed
+		elsewhere.Spec.Hub.DatabaseConfigRef = "alias-db"
+		assert.Equal(
+			t,
+			v1.ReasonAwaitingBackup,
+			pass(elsewhere, modelerDatabases(), HubObservation{}).Reason,
+			completed,
+		)
+	}
 
 	same := movingPlane(v1.HubMigrationMigrating, nil)
 	assert.Equal(t, HubPhaseMigrate, pass(same, modelerDatabases(), HubObservation{}).Phase)
@@ -669,6 +684,7 @@ func TestSetHubStatusRecordsTheStepOfHub(t *testing.T) {
 		WebModelerDatabase:        "modeler-db",
 		WebModelerDatabaseAddress: modelerAddress,
 		Migration:                 v1.HubMigrationCompleted,
+		MigrationDatabaseAddress:  modelerAddress,
 	}
 	assert.Equal(t, want, mc.Status.Hub)
 
