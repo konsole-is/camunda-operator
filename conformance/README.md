@@ -72,7 +72,7 @@ It returns one `Result` for each check, with the `ID`, the `Outcome` (`Passed`, 
 
 `conformance.RunClass` and `conformance.ExecuteClass` run the class checks against a controller that serves a `DatabaseServerClass`. They take a `ClassConfig`: the class, a namespace, the spec of the one server that starts a database, the size form that the class reads, timeouts, and skips. `conformance.ClassChecks` lists the checks. The section [Run the conformance checks](https://github.com/konsole-is/camunda-operator/blob/main/docs/guides/writing-a-class-controller.md#run-the-conformance-checks) of the guide for class controllers lists each check, the default timeouts, and what the cluster needs.
 
-The package `conformance/echoclass` is a small class controller that passes every check. The self-test of this module runs it in envtest.
+The package `conformance/echoclass` is a small class controller. The self-test of this module runs it in envtest, and it passes every check except `CLASS-CONTRACT-REACHABLE`. The self-test skips that check, because the controller starts no database and publishes a host that does not exist.
 
 ## Other languages
 
