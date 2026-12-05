@@ -217,11 +217,24 @@ func checkClassFinalizer(ctx context.Context, s *classSuite) error {
 
 	what = fmt.Sprintf("%s to be gone after %s", describe(o.copy), describe(o.settingsServer))
 	return waitFor(ctx, s.cfg.Timeouts.Deletion, what, func(ctx context.Context) error {
-		gone, err := s.gone(ctx, o.copy)
+		// The class is read first: a server that exists after the class is
+		// gone also existed when the class went.
+		classGone, err := s.gone(ctx, o.copy)
 		if err != nil {
 			return err
 		}
-		if !gone {
+
+		serverGone, err := s.gone(ctx, o.settingsServer)
+		if err != nil {
+			return err
+		}
+
+		switch {
+		case classGone && !serverGone:
+			return stopWaiting(errors.New("the class is gone while the server still exists"))
+		case !serverGone:
+			return errors.New("the server still exists")
+		case !classGone:
 			return errors.New("the class still exists")
 		}
 

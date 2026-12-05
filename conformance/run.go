@@ -188,7 +188,9 @@ func start(
 
 // connect returns the REST config of the run and a client for it, after
 // the API server answered a request. A nil restConfig is resolved as
-// Config.RESTConfig says.
+// Config.RESTConfig says. Each request of the client ends after
+// requestTimeout, unless restConfig sets a timeout of its own. The returned
+// config keeps the timeout of restConfig.
 func connect(ctx context.Context, restConfig *rest.Config) (*rest.Config, client.Client, error) {
 	if restConfig == nil {
 		var err error
@@ -202,7 +204,14 @@ func connect(ctx context.Context, restConfig *rest.Config) (*rest.Config, client
 		return nil, nil, err
 	}
 
-	c, err := client.New(restConfig, client.Options{Scheme: scheme})
+	// A timeout on a config ends a watch that uses it, so the bound goes on a
+	// copy that only the client uses.
+	bounded := rest.CopyConfig(restConfig)
+	if bounded.Timeout == 0 {
+		bounded.Timeout = requestTimeout
+	}
+
+	c, err := client.New(bounded, client.Options{Scheme: scheme})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -224,6 +233,10 @@ func connect(ctx context.Context, restConfig *rest.Config) (*rest.Config, client
 
 // connectTimeout bounds the first request of a run.
 const connectTimeout = 30 * time.Second
+
+// requestTimeout bounds each request of the client of a run, so that a
+// stalled request fails and does not hold the check.
+const requestTimeout = time.Minute
 
 // newScheme holds the Kubernetes kinds of client-go, the core kinds of the
 // operator, and the plugin kinds.

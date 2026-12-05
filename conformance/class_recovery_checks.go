@@ -61,8 +61,8 @@ var classRecoveryChecks = []classCheck{
 	{
 		Check: Check{
 			ID: ClassRestoreSpan,
-			Description: "status.reachableFrom is set and not later than now, and status.reachableUntil is not " +
-				"before it. status.objectStorageRefs holds the bucket of spec.backupStorage, or " +
+			Description: "status.reachableFrom is set and not later than now. status.reachableUntil is unset, or " +
+				"between reachableFrom and now. status.objectStorageRefs holds the bucket of spec.backupStorage, or " +
 				"status.ignoredFields holds backupStorage.",
 			Skippable: true,
 		},
@@ -124,6 +124,14 @@ func spanProblems(server *v1.DatabaseServer, now time.Time) []string {
 		))
 	}
 
+	if until := status.ReachableUntil; until != nil && until.After(now.Add(clockSkew)) {
+		problems = append(problems, fmt.Sprintf(
+			"status.reachableUntil %s is later than now, %s: leave it unset while the span runs up to now",
+			until.UTC().Format(time.RFC3339),
+			now.UTC().Format(time.RFC3339),
+		))
+	}
+
 	if bucket := server.Spec.BackupStorage; bucket != nil &&
 		!slices.Contains(status.ObjectStorageRefs, bucket.ObjectStorageRef) &&
 		!slices.Contains(status.IgnoredFields, "backupStorage") {
@@ -179,14 +187,8 @@ func checkClassRecovery(ctx context.Context, s *classSuite) error {
 		return err
 	}
 
-	target := time.Now().UTC().Truncate(time.Second)
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(s.clockGap):
-	}
-
-	if err := s.waitReachableUntil(ctx, server.Name, target); err != nil {
+	target, err := s.waitTarget(ctx, server.Name, time.Now())
+	if err != nil {
 		return err
 	}
 
@@ -286,31 +288,57 @@ func (s *classSuite) identity(ctx context.Context, name string) (string, error) 
 	return identity, err
 }
 
-// waitReachableUntil waits within the Recovery timeout until
-// status.reachableUntil of the server called name is unset, or after target.
-// A class that restores only up to a time behind now publishes that time
-// there, and answers a request for a later point with Unavailable.
-func (s *classSuite) waitReachableUntil(ctx context.Context, name string, target time.Time) error {
-	what := fmt.Sprintf("status.reachableUntil after the target time %s", target.Format(time.RFC3339))
-	return waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
+// waitTarget waits within the Recovery timeout for a target time of a
+// recovery that lies inside the restore span of the server called name, and
+// at least the clock gap of the run in the past. It looks for a target from
+// the time from on, cut to the second.
+func (s *classSuite) waitTarget(ctx context.Context, name string, from time.Time) (time.Time, error) {
+	target := from.UTC().Truncate(time.Second)
+	what := fmt.Sprintf("a target time of the recovery inside the restore span of %s", name)
+	err := waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
 		server, err := s.server(ctx, name)
 		if err != nil {
 			return err
 		}
 
-		return reachesTarget(server.Status.ReachableUntil, target)
+		var problem error
+		target, problem = spanTarget(server.Status.ReachableFrom, server.Status.ReachableUntil, target)
+		if problem != nil {
+			return problem
+		}
+
+		if age := time.Since(target); age < s.clockGap {
+			return fmt.Errorf("the target time %s is only %s in the past", target.Format(time.RFC3339), age)
+		}
+
+		return nil
 	})
+
+	return target, err
 }
 
-// reachesTarget says whether a restore span that ends at until can reach
-// target. A restore reaches only points before until, and an unset until
-// reaches every point up to now.
-func reachesTarget(until *metav1.Time, target time.Time) error {
-	if until != nil && !until.After(target) {
-		return fmt.Errorf("status.reachableUntil is %s", until.UTC().Format(time.RFC3339))
+// spanTarget returns target, or the start of the span rounded up to a whole
+// second when target is before it. A restore reaches each point from
+// reachableFrom on, and only points before reachableUntil. An unset
+// reachableUntil means a restore reaches every point up to now. The error
+// says why the target is not inside the span yet.
+func spanTarget(reachableFrom, reachableUntil *metav1.Time, target time.Time) (time.Time, error) {
+	if reachableFrom != nil && target.Before(reachableFrom.Time) {
+		target = reachableFrom.UTC().Truncate(time.Second)
+		if target.Before(reachableFrom.Time) {
+			target = target.Add(time.Second)
+		}
 	}
 
-	return nil
+	if reachableUntil != nil && !reachableUntil.After(target) {
+		return target, fmt.Errorf(
+			"status.reachableUntil is %s, not after the target time %s",
+			reachableUntil.UTC().Format(time.RFC3339),
+			target.Format(time.RFC3339),
+		)
+	}
+
+	return target, nil
 }
 
 // recoveryRequest returns a request with a new requestID from the run in

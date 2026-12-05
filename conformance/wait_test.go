@@ -137,3 +137,17 @@ func TestHoldForReturnsAtOnceWhenTheContextIsCanceled(t *testing.T) {
 
 	assert.ErrorIs(t, err, context.Canceled)
 }
+
+func TestHoldForGivesTheCheckAContextThatEndsAfterTheWindow(t *testing.T) {
+	var deadline time.Time
+	var ok bool
+	start := time.Now()
+	err := holdFor(t.Context(), time.Second, "no status", func(ctx context.Context) error {
+		deadline, ok = ctx.Deadline()
+		return nil
+	})
+
+	assert.NoError(t, err)
+	assert.True(t, ok, "the context of the check has a deadline")
+	assert.WithinDuration(t, start.Add(time.Second+callGrace), deadline, time.Second)
+}

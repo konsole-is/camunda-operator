@@ -231,7 +231,8 @@ func (c *Controller) namedByServer(ctx context.Context, name string) (bool, erro
 	}
 
 	for _, s := range servers.Items {
-		if s.Spec.Class == name {
+		deleting := !s.DeletionTimestamp.IsZero()
+		if s.Spec.Class == name && (!deleting || c.opts.Defect != DefectReleasesClassEarly) {
 			return true, nil
 		}
 	}
@@ -318,6 +319,9 @@ func (c *Controller) reconcileServer(ctx context.Context, key ctrl.Request) (ctr
 	case !server.DeletionTimestamp.IsZero():
 		if !held {
 			return ctrl.Result{}, nil
+		}
+		if wait := time.Until(server.DeletionTimestamp.Add(c.opts.CleanupDelay)); wait > 0 {
+			return ctrl.Result{RequeueAfter: wait}, nil
 		}
 		if err := c.cleanUp(ctx, &server); err != nil {
 			return ctrl.Result{}, err

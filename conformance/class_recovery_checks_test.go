@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -230,6 +231,11 @@ func TestSpanProblemsReportsEachBrokenRule(t *testing.T) {
 			"status.reachableUntil",
 		},
 		{
+			"a reachableUntil after now",
+			func(s *v1.DatabaseServer) { s.Status.ReachableUntil = new(metav1.NewTime(now.Add(time.Hour))) },
+			"status.reachableUntil",
+		},
+		{
 			"no bucket and no ignored backupStorage",
 			func(s *v1.DatabaseServer) { s.Status.ObjectStorageRefs = []string{"other-bucket"} },
 			"status.objectStorageRefs does not hold orders-backup, and status.ignoredFields does not hold backupStorage",
@@ -250,13 +256,37 @@ func TestSpanProblemsReportsEachBrokenRule(t *testing.T) {
 	}
 }
 
-func TestReachesTargetNeedsAnEndAfterTheTarget(t *testing.T) {
+func TestSpanTargetKeepsATargetInsideTheSpan(t *testing.T) {
 	target := time.Date(2026, 8, 20, 14, 30, 0, 0, time.UTC)
 
-	assert.NoError(t, reachesTarget(nil, target), "an unset end reaches every point up to now")
-	assert.NoError(t, reachesTarget(new(metav1.NewTime(target.Add(time.Second))), target))
-	assert.ErrorContains(t, reachesTarget(new(metav1.NewTime(target)), target), "2026-08-20T14:30:00Z")
-	assert.Error(t, reachesTarget(new(metav1.NewTime(target.Add(-time.Second))), target))
+	got, err := spanTarget(nil, nil, target)
+	require.NoError(t, err)
+	assert.Equal(t, target, got, "unset bounds do not limit the span")
+
+	from := new(metav1.NewTime(target.Add(-time.Hour)))
+	got, err = spanTarget(from, new(metav1.NewTime(target.Add(time.Second))), target)
+	require.NoError(t, err)
+	assert.Equal(t, target, got)
+}
+
+func TestSpanTargetMovesATargetBeforeTheSpanToItsStart(t *testing.T) {
+	target := time.Date(2026, 8, 20, 14, 30, 0, 0, time.UTC)
+	from := metav1.NewTime(target.Add(3*time.Second + 200*time.Millisecond))
+
+	got, err := spanTarget(&from, nil, target)
+
+	require.NoError(t, err)
+	assert.Equal(t, target.Add(4*time.Second), got, "the next whole second inside the span")
+}
+
+func TestSpanTargetNeedsAnEndAfterTheTarget(t *testing.T) {
+	target := time.Date(2026, 8, 20, 14, 30, 0, 0, time.UTC)
+
+	_, err := spanTarget(nil, new(metav1.NewTime(target)), target)
+	assert.ErrorContains(t, err, "status.reachableUntil is 2026-08-20T14:30:00Z, not after the target time")
+
+	_, err = spanTarget(nil, new(metav1.NewTime(target.Add(-time.Second))), target)
+	assert.Error(t, err)
 }
 
 func TestProbedAfterNeedsAProbeAtOrAfterTheAnswer(t *testing.T) {

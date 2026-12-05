@@ -101,8 +101,11 @@ func (e *stopError) Unwrap() error {
 // error of ctx.
 func holdFor(ctx context.Context, d time.Duration, what string, check func(ctx context.Context) error) error {
 	end := time.Now().Add(d)
+	callCtx, cancel := context.WithDeadline(ctx, end.Add(callGrace))
+	defer cancel()
+
 	for {
-		if err := check(ctx); err != nil {
+		if err := check(callCtx); err != nil {
 			return fmt.Errorf("%s for %s: %w", what, d, err)
 		}
 

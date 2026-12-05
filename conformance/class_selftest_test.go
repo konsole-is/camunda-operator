@@ -179,6 +179,12 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 			"the class is gone",
 		),
 		ginkgo.Entry(
+			"a class finalizer removed while its server is still deleted",
+			echoclass.Options{Defect: echoclass.DefectReleasesClassEarly, CleanupDelay: 2 * time.Second},
+			ClassFinalizer,
+			"the class is gone while the server still exists",
+		),
+		ginkgo.Entry(
 			"a contract left after the delete",
 			echoclass.Options{Defect: echoclass.DefectLeavesContract},
 			ClassDelete,

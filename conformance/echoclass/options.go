@@ -40,6 +40,10 @@ type Options struct {
 	// request for a later point with Unavailable. Zero means that the span
 	// runs up to now.
 	RestoreLag time.Duration
+	// CleanupDelay keeps the finalizer on a deleted server this long after
+	// its deletion started, as a provider that takes time to remove what it
+	// created.
+	CleanupDelay time.Duration
 }
 
 // Defect makes the controller break one duty of a class controller. Each
@@ -82,6 +86,9 @@ const (
 	DefectNoSuspendedReason Defect = "NoSuspendedReason"
 	// DefectNoClassFinalizer puts no finalizer on a class.
 	DefectNoClassFinalizer Defect = "NoClassFinalizer"
+	// DefectReleasesClassEarly removes the finalizer of a class while a
+	// server that names it is still being deleted.
+	DefectReleasesClassEarly Defect = "ReleasesClassEarly"
 	// DefectLeavesContract deletes no contract when a server is deleted.
 	DefectLeavesContract Defect = "LeavesContract"
 )
@@ -100,6 +107,7 @@ var defects = []Defect{
 	DefectKeepsOldContract,
 	DefectNoSuspendedReason,
 	DefectNoClassFinalizer,
+	DefectReleasesClassEarly,
 	DefectLeavesContract,
 }
 
@@ -116,6 +124,10 @@ func (o Options) validate() error {
 
 	if o.RestoreLag < 0 {
 		errs = append(errs, fmt.Errorf("option RestoreLag is negative: %s", o.RestoreLag))
+	}
+
+	if o.CleanupDelay < 0 {
+		errs = append(errs, fmt.Errorf("option CleanupDelay is negative: %s", o.CleanupDelay))
 	}
 
 	if !slices.Contains(defects, o.Defect) {
