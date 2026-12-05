@@ -5915,9 +5915,9 @@ export interface CamundaManagementClusterStatus {
     /**
      * Migration is the step that the move has reached. It is empty while
      * Web Modeler runs, and while no move started. A Hub on a new database
-     * reads Completed at once. A Hub on another database than the one that
-     * Web Modeler used leaves it empty, so that a later move to the Web
-     * Modeler database waits for a backup too.
+     * reads Completed at once. It stays empty for a Hub on another database
+     * than the one of Web Modeler. A later move to the Web Modeler database
+     * then waits for a backup too.
      */
     migration?: "Quiesced" | "Migrating" | "Completed";
     /**

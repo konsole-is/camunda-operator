@@ -2321,7 +2321,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.hub.migration": {
-        "description": "Migration is the step that the move has reached. It is empty while\nWeb Modeler runs, and while no move started. A Hub on a new database\nreads Completed at once. A Hub on another database than the one that\nWeb Modeler used leaves it empty, so that a later move to the Web\nModeler database waits for a backup too.",
+        "description": "Migration is the step that the move has reached. It is empty while\nWeb Modeler runs, and while no move started. A Hub on a new database\nreads Completed at once. It stays empty for a Hub on another database\nthan the one of Web Modeler. A later move to the Web Modeler database\nthen waits for a backup too.",
         "anchor": "#hubstatus"
       },
       "status.hub.webModelerDatabase": {

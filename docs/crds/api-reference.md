@@ -1891,7 +1891,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `webModelerDatabase` _string_ | WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.<br />When spec.hub.databaseConfigRef names it, Hub migrates that database<br />after a confirmed backup. A Hub on another database starts at once. |  | Optional: \{\} <br /> |
-| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move has reached. It is empty while<br />Web Modeler runs, and while no move started. A Hub on a new database<br />reads Completed at once. A Hub on another database than the one that<br />Web Modeler used leaves it empty, so that a later move to the Web<br />Modeler database waits for a backup too. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
+| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move has reached. It is empty while<br />Web Modeler runs, and while no move started. A Hub on a new database<br />reads Completed at once. It stays empty for a Hub on another database<br />than the one of Web Modeler. A later move to the Web Modeler database<br />then waits for a backup too. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
 
 
 #### IdentityAdminSpec
