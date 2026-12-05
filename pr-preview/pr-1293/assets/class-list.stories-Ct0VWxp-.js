@@ -1,0 +1,20 @@
+import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{t}from"./jsx-runtime-CndCZlyt.js";import{n,t as r}from"./data-table-CXqkVG5e.js";import{a as i,n as a}from"./json-Ch039IR8.js";import{r as o,t as s}from"./not-read-C3y41HUw.js";import{i as c,n as l,r as u}from"./class-view-BJoDMgnP.js";import{i as d,l as f}from"./unread-K7aHi6-q.js";import{i as p,n as m,o as h}from"./fixtures-DMDqXCZg.js";function g({rows:e,errors:t,stale:n=[]}){let i=t.filter(e=>e.kind!==`CloudNativePGSettings`),o=f({errors:i,stale:n}).filter(e=>e!==`CloudNativePGSettings`),c=o.includes(`DatabaseServer`);return(0,_.jsxs)(`div`,{className:`flex flex-col gap-6`,children:[(0,_.jsxs)(`div`,{className:`flex flex-col gap-1`,children:[(0,_.jsx)(`h1`,{className:`font-heading text-3xl font-bold tracking-[-0.02em]`,children:`Database classes`}),(0,_.jsx)(`p`,{className:`text-sm text-muted`,children:`A class names the controller that runs a PostgreSQL server, and the sizes that a new server can take.`})]}),i.map(e=>(0,_.jsxs)(`p`,{role:`alert`,className:`text-sm text-bad`,children:[`Could not read `,e.kind,`: `,e.message]},e.kind)),(0,_.jsx)(s,{kinds:o}),(0,_.jsx)(r,{label:`Database classes`,toolbar:!1,emptyText:o.includes(`DatabaseServerClass`)?``:`No database class yet.`,columns:[{key:`name`,label:`Name`,sortable:!0},{key:`controller`,label:`Controller`,sortable:!0},{key:`state`,label:`State`,sortable:!0},{key:`offers`,label:`Size offers`,sortable:!0},{key:`servers`,label:`Servers`,sortable:!0}],rows:[...e].sort((e,t)=>a(e.name,t.name)).map(e=>({id:e.name,label:e.name,href:l(e.name),sort:{name:e.name,controller:e.controller,state:e.state.text,offers:e.offers,servers:c?-1:e.servers},cells:{name:(0,_.jsx)(`span`,{className:`font-mono`,children:e.name}),controller:(0,_.jsx)(`span`,{className:`font-mono text-xs`,children:e.controller}),state:(0,_.jsx)(`span`,{className:e.state.accepted?`text-ok`:`text-warn`,children:e.state.text}),offers:e.offers,servers:c?`Not known`:e.servers}}))})]})}var _;function v(){return(v=e((()=>{_=t(),n(),o(),c(),d(),i(),h(),g.__docgenInfo={description:`ClassList is the list page of the database classes, read-only. Each of
+errors, except one of CloudNativePGSettings, shows above the table, and
+the rows stay. While the list of servers is not read, the number of
+servers is Not known. stale holds the kinds whose watch is not fresh
+(freshKey).`,methods:[],displayName:`ClassList`,props:{rows:{required:!0,tsType:{name:`Array`,elements:[{name:`ClassRow`}],raw:`ClassRow[]`},description:``},errors:{required:!0,tsType:{name:`Array`,elements:[{name:`ReadError`}],raw:`ReadError[]`},description:``},stale:{required:!1,tsType:{name:`unknown`},description:``,defaultValue:{value:`[]`,computed:!1}}}}})))()}var y,b,x,S,C,w,T;function E(){return(E=e((()=>{c(),v(),p(),y=m(),b=y.classes.map(e=>u(e,y.servers)),x={title:`setup/database-classes/ClassList`,component:g,args:{rows:b,errors:[]}},S={name:`An accepted class, a refused class, and a class without a controller`},C={name:`No class`,args:{rows:[]}},w={name:`The list of servers cannot be read`,args:{errors:[{kind:`DatabaseServer`,message:`databaseservers is forbidden`}]}},T=[`Classes`,`NoClass`,`ServersNotRead`],S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`{
+  name: "An accepted class, a refused class, and a class without a controller"
+}`,...S.parameters?.docs?.source}}},C.parameters={...C.parameters,docs:{...C.parameters?.docs,source:{originalSource:`{
+  name: "No class",
+  args: {
+    rows: []
+  }
+}`,...C.parameters?.docs?.source}}},w.parameters={...w.parameters,docs:{...w.parameters?.docs,source:{originalSource:`{
+  name: "The list of servers cannot be read",
+  args: {
+    errors: [{
+      kind: "DatabaseServer",
+      message: "databaseservers is forbidden"
+    }]
+  }
+}`,...w.parameters?.docs?.source}}}})))()}E();export{S as Classes,C as NoClass,w as ServersNotRead,T as __namedExportsOrder,x as default};
