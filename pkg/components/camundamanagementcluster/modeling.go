@@ -307,7 +307,7 @@ func datasourceEnv(db *Database) []corev1.EnvVar {
 	return []corev1.EnvVar{
 		{
 			Name:  envDatasourceURL,
-			Value: datasourceScheme + DatabaseAddress(db),
+			Value: fmt.Sprintf("%s%s:%d/%s", datasourceScheme, db.Host, db.Port, db.Name),
 		},
 		{
 			Name:      envDatasourceUsername,

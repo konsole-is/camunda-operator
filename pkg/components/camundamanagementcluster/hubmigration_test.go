@@ -63,17 +63,28 @@ func backupTaken() map[string]string {
 	return map[string]string{HubMigrationBackupAnnotation: "true"}
 }
 
-// namedPod is a pod called name whose restapi container carries status.
+// namedPod is a pod called name whose restapi container reads the database
+// of Web Modeler and carries status.
 func namedPod(name string, status corev1.ContainerStatus) corev1.Pod {
 	status.Name = restapiContainer
 
 	return corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: fixtureNamespace},
+		Spec:       restapiReading("jdbc:postgresql://" + modelerAddress),
 		Status: corev1.PodStatus{
 			Phase:             corev1.PodRunning,
 			ContainerStatuses: []corev1.ContainerStatus{status},
 		},
 	}
+}
+
+// restapiReading is a pod spec whose restapi container reads the datasource
+// URL called url.
+func restapiReading(url string) corev1.PodSpec {
+	return corev1.PodSpec{Containers: []corev1.Container{{
+		Name: restapiContainer,
+		Env:  []corev1.EnvVar{{Name: "SPRING_DATASOURCE_URL", Value: url}},
+	}}}
 }
 
 // readyPod is a pod called name that passes its readiness probe.
@@ -121,7 +132,8 @@ func TestDecideHubMigrationRendersHubWhenNothingWaits(t *testing.T) {
 
 // Hub runs no workload while anything of Web Modeler can still run, with or
 // without the backup annotation, before a move and after a completed one. It
-// does not ask for a backup then.
+// does not ask for a backup then, and status.hub.migration does not read
+// Quiesced before Web Modeler is gone.
 func TestDecideHubMigrationHoldsHubWhileWebModelerCanRun(t *testing.T) {
 	t.Parallel()
 
@@ -133,8 +145,10 @@ func TestDecideHubMigrationHoldsHubWhileWebModelerCanRun(t *testing.T) {
 		mc     *v1.CamundaManagementCluster
 		record v1.HubMigrationPhase
 	}{
-		"a move without the annotation": {mc: movingPlane("", nil), record: v1.HubMigrationQuiesced},
-		"a move with the annotation":    {mc: movingPlane("", backupTaken()), record: v1.HubMigrationQuiesced},
+		"a move without the annotation": {mc: movingPlane("", nil), record: ""},
+		"a move with the annotation":    {mc: movingPlane("", backupTaken()), record: ""},
+		"a recorded quiesce":            {mc: movingPlane(v1.HubMigrationQuiesced, nil), record: ""},
+		"a started migration":           {mc: movingPlane(v1.HubMigrationMigrating, nil), record: v1.HubMigrationMigrating},
 		"a plane with no record":        {mc: fresh, record: ""},
 		"a completed move":              {mc: movingPlane(v1.HubMigrationCompleted, nil), record: v1.HubMigrationCompleted},
 	} {
@@ -236,6 +250,73 @@ func TestDecideHubMigrationCompletesOnAReadyHubPod(t *testing.T) {
 	assert.Equal(t, HubPhaseMigrate, step.Phase)
 }
 
+// Only a ready pod on the database of the move completes it: the migration
+// pod, or a serving pod that a lost write of Completed left behind. A ready
+// Hub pod of an earlier database does not.
+func TestDecideHubMigrationCompletesOnlyOnTheTargetDatabase(t *testing.T) {
+	t.Parallel()
+
+	mc := movingPlane(v1.HubMigrationMigrating, backupTaken())
+	elsewhere := readyPod("hub-old")
+	elsewhere.Spec = restapiReading("jdbc:postgresql://other.camunda.svc:5432/hub")
+
+	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{elsewhere}})
+	assert.Equal(t, HubPhaseMigrate, step.Phase)
+
+	serving := readyPod("hub-serving")
+	serving.Labels = map[string]string{HubServingLabel: "true"}
+	step = DecideHubMigration(
+		mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{elsewhere, serving}},
+	)
+	assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, step)
+
+	retargeted := movingPlane(v1.HubMigrationQuiesced, backupTaken())
+	step = DecideHubMigration(retargeted, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{elsewhere}})
+	assert.Equal(t, HubPhaseMigrate, step.Phase, "a running Hub of another database is no migration")
+}
+
+// The address follows a datasource URL that the workload block sets, for the
+// record of Web Modeler and for the database of Hub alike.
+func TestTheDatasourceOverrideDecidesTheDatabase(t *testing.T) {
+	t.Parallel()
+
+	override := &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+		Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://Real.camunda.svc/modeler?sslmode=require",
+	}}}
+	assert.Equal(t, "real.camunda.svc:5432/modeler", RestapiDatabaseAddress(hubDatabase(), override))
+	assert.Equal(t, DatabaseAddress(hubDatabase()), RestapiDatabaseAddress(hubDatabase(), nil))
+
+	modeler := &v1.CamundaManagementCluster{}
+	withWebModeler(modeler)
+	modeler.Spec.WebModeler.Restapi = override
+	SetWebModelerDatabase(modeler, Databases{WebModeler: hubDatabase()}, nil)
+	assert.Equal(t, "real.camunda.svc:5432/modeler", modeler.Status.Hub.WebModelerDatabaseAddress)
+
+	hub := movingPlane("", nil)
+	hub.Spec.Hub.DatabaseConfigRef = "another-name"
+	hub.Status.Hub.WebModelerDatabaseAddress = "real.camunda.svc:5432/modeler"
+	assert.False(t, HubMigrationPending(hub, otherDatabases().Hub))
+	hub.Spec.Hub.Restapi = override
+	assert.True(t, HubMigrationPending(hub, otherDatabases().Hub))
+}
+
+// A JDBC URL with parameters, or without a port, names the same database as
+// the DatabaseConfig of it.
+func TestDatasourceAddressIgnoresParametersAndTheDefaultPort(t *testing.T) {
+	t.Parallel()
+
+	for url, want := range map[string]string{
+		"jdbc:postgresql://postgres.camunda.svc:5432/web-modeler":                 modelerAddress,
+		"jdbc:postgresql://postgres.camunda.svc:5432/web-modeler?sslmode=require": modelerAddress,
+		"jdbc:postgresql://postgres.camunda.svc/web-modeler":                      modelerAddress,
+		"jdbc:postgresql://POSTGRES.camunda.svc/web-modeler?ssl=true&x=1":         modelerAddress,
+		"jdbc:mysql://postgres.camunda.svc/web-modeler":                           "",
+		"jdbc:postgresql://postgres.camunda.svc":                                  "",
+	} {
+		assert.Equal(t, want, datasourceAddress(restapiReading(url)), url)
+	}
+}
+
 // A failed migration pod puts its failure in the message and keeps the plane
 // in Migrate. A container that is still being created has not failed.
 func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
@@ -296,7 +377,7 @@ func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
 	)
 	assert.Equal(
 		t,
-		HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced},
+		HubMigration{Phase: HubPhaseQuiesce},
 		DecideHubMigration(
 			suspend(movingPlane("", nil)), modelerDatabases(), HubObservation{WebModeler: []string{"Pod modeler-0"}},
 		),
@@ -375,12 +456,45 @@ func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
 	assert.True(t, SetWebModelerDatabase(unnamed, otherDatabases(), leftover()))
 	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: DatabaseAddress(hubDatabase())}, unnamed.Status.Hub)
 
+	withOptions := plane()
+	assert.True(t, SetWebModelerDatabase(withOptions, otherDatabases(), leftover(corev1.EnvVar{
+		Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://postgres.camunda.svc/web-modeler?sslmode=require",
+	})))
+	assert.True(t, HubMigrationPending(retargeted(withOptions), modelerDatabases().Hub))
+
 	gone := plane()
 	assert.False(t, SetWebModelerDatabase(gone, otherDatabases(), nil))
 	assert.Nil(t, gone.Status.Hub)
 
 	recorded := movingPlane(v1.HubMigrationCompleted, nil)
 	assert.False(t, SetWebModelerDatabase(recorded, otherDatabases(), leftover()))
+}
+
+// A Web Modeler whose update to another database the API server refused still
+// runs on its old database. The database of that Deployment replaces the
+// record, so a move to Hub on the old database waits for a backup.
+func TestSetWebModelerDatabaseFollowsTheDatabaseThatStillRuns(t *testing.T) {
+	t.Parallel()
+
+	mc := movingPlane("", nil)
+	mc.Status.Hub = &v1.HubStatus{WebModelerDatabase: "new-db", WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler"}
+	mc.Spec.Hub.DatabaseConfigRef = "old-db"
+	old := &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
+		Spec: restapiReading("jdbc:postgresql://" + modelerAddress),
+	}}}
+
+	assert.False(t, HubMigrationPending(mc, modelerDatabases().Hub))
+	assert.True(t, SetWebModelerDatabase(mc, modelerDatabases(), old))
+	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: modelerAddress}, mc.Status.Hub)
+	assert.True(t, HubMigrationPending(mc, modelerDatabases().Hub))
+	assert.False(t, SetWebModelerDatabase(mc, modelerDatabases(), old), "the same database needs no write")
+}
+
+// retargeted is mc with spec.hub on the database of Web Modeler under a
+// DatabaseConfig of another name.
+func retargeted(mc *v1.CamundaManagementCluster) *v1.CamundaManagementCluster {
+	mc.Spec.Hub.DatabaseConfigRef = "another-name"
+	return mc
 }
 
 // A Hub plane records the step once the Hub component reconciled.
