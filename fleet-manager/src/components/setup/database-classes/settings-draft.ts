@@ -126,8 +126,14 @@ export function draftOf(
  * spaces. A field of base that the draft does not hold stays.
  */
 export function specOf(base: Spec, draft: SettingsDraft): Spec {
+  return overlay(base, draft, edit(base, draft));
+}
+
+// overlay returns base with each field whose controls draft changed taken
+// from values.
+function overlay(base: Spec, draft: SettingsDraft, values: Spec): Spec {
   const start = draftOf({ spec: base } as CloudNativePGSettings);
-  const edited = edit(base, draft) as Record<string, unknown>;
+  const edited = values as Record<string, unknown>;
   const spec = { ...base } as Record<string, unknown>;
   for (const [field, controls] of Object.entries(DRAFTED)) {
     if (controls.every((c) => equalJSON(draft[c], start[c]))) continue;
@@ -135,6 +141,42 @@ export function specOf(base: Spec, draft: SettingsDraft): Spec {
     if (edited[field] !== undefined) spec[field] = edited[field];
   }
   return spec as Spec;
+}
+
+// held returns the fields of the spec as draft holds them, with their empty
+// values. edit leaves an empty value out, and held tells such a value from
+// one that the user removed.
+function held(draft: SettingsDraft): Spec {
+  return {
+    imageRepository: draft.imageRepository,
+    storageClassName: storageClassOf(draft),
+    walStorageSize: draft.walStorageSize,
+    scheduling: {
+      tolerations: draft.tolerations,
+      nodeAffinity: draft.nodeAffinity,
+      podAffinity: draft.podAffinity,
+    },
+    podLabels: draft.podLabels,
+    podAnnotations: draft.podAnnotations,
+    monitoring: {
+      podMonitor: {
+        enabled: draft.podMonitorEnabled,
+        labels: draft.podMonitorLabels,
+        annotations: draft.podMonitorAnnotations,
+        interval: draft.podMonitorInterval,
+      },
+    },
+    archive: { baseBackupSchedule: draft.baseBackupSchedule.trim() },
+    parameters: Object.fromEntries(
+      draft.parameters.map((p) => [p.name, p.value]),
+    ),
+  };
+}
+
+function storageClassOf(draft: SettingsDraft): string | undefined {
+  return { default: undefined, none: "", named: draft.storageClassName }[
+    draft.storageClassMode
+  ];
 }
 
 // edit returns the fields of the spec that draft sets, over base.
@@ -155,11 +197,7 @@ function edit(base: Spec, draft: SettingsDraft): Spec {
   const schedule = draft.baseBackupSchedule.trim();
   return {
     imageRepository: draft.imageRepository || undefined,
-    storageClassName: {
-      default: undefined,
-      none: "",
-      named: draft.storageClassName,
-    }[draft.storageClassMode],
+    storageClassName: storageClassOf(draft),
     walStorageSize: draft.walStorageSize,
     scheduling,
     podLabels: filled(draft.podLabels),
@@ -270,7 +308,8 @@ export function updateChange(
       }),
     },
     { ...base, kind: KIND },
-    object,
+    { ...object, spec: overlay(base.spec, draft, held(draft)) },
+    false,
   );
 }
 

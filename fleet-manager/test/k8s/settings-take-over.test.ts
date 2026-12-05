@@ -18,6 +18,7 @@ import {
   type ManagedObject,
 } from "@/lib/merge";
 import { offered, withTakeOver } from "@/lib/write/ownership";
+import type { Change, Preview } from "@/lib/write/types";
 
 // Each case creates settings as the operator creates its settings default,
 // then saves an edit of the editor through the server actions of its page,
@@ -49,17 +50,21 @@ beforeAll(async () => {
 });
 
 // shipped creates settings with an empty spec, as the operator creates its
-// settings default, and returns them as the API server keeps them.
-async function shipped(): Promise<CloudNativePGSettings> {
+// settings default, and returns them as the API server keeps them. With
+// spec and manager, another tool creates settings with spec.
+async function shipped(
+  spec: CloudNativePGSettings["spec"] = {},
+  manager = OPERATOR_CREATE,
+): Promise<CloudNativePGSettings> {
   const name = `default-${randomUUID().slice(0, 8)}`;
   return requestJSON<CloudNativePGSettings>(kc, {
     method: "POST",
-    path: `${path}?fieldManager=${OPERATOR_CREATE}`,
+    path: `${path}?fieldManager=${manager}`,
     body: {
       apiVersion: "providers.camunda.io/v1",
       kind: "CloudNativePGSettings",
       metadata: { name },
-      spec: {},
+      spec,
     },
   });
 }
@@ -197,5 +202,120 @@ describe("a save of the CloudNativePG settings editor against the API server", (
     expect((await read(live.metadata.name!)).metadata.uid).toBe(
       live.metadata.uid,
     );
+  });
+});
+
+// Settings that kubectl wrote with empty values. A removal that the user
+// chose is offered as a take-over and saves with it. An empty value that the
+// user did not touch stays and is not offered.
+describe("a removal of an empty value that another tool set", () => {
+  const KUBECTL = "kubectl-create";
+  const clearedPaths = (preview: Preview) =>
+    (preview.ownership ?? []).flatMap((o) => o.cleared.map((f) => f.path));
+
+  // save previews the change, takes over what it offers, and applies it.
+  const save = async (change: Change) => {
+    const preview = await previewSettingsChange(change);
+    const chosen = withTakeOver(change, preview.ownership ?? []);
+    expect((await previewSettingsChange(chosen)).errors).toEqual([]);
+    expect(await applySettingsChange(chosen)).toEqual({
+      ok: true,
+      mode: "direct",
+    });
+    return preview;
+  };
+
+  it.each([
+    [
+      "the empty StorageClass, back to the default",
+      { storageClassName: "" },
+      (draft: SettingsDraft) => {
+        draft.storageClassMode = "default";
+      },
+      "spec.storageClassName",
+    ],
+    [
+      "a parameter with an empty value",
+      { parameters: { search_path: "", work_mem: "16MB" } },
+      (draft: SettingsDraft) => {
+        draft.parameters = draft.parameters.filter(
+          (p) => p.name !== "search_path",
+        );
+      },
+      "spec.parameters.search_path",
+    ],
+    [
+      "a pod label with an empty value",
+      { podLabels: { tier: "", team: "data" } },
+      (draft: SettingsDraft) => {
+        draft.podLabels = { team: "data" };
+      },
+      "spec.podLabels.tier",
+    ],
+    [
+      "a PodMonitor annotation with an empty value",
+      { monitoring: { podMonitor: { annotations: { note: "" } } } },
+      (draft: SettingsDraft) => {
+        draft.podMonitorAnnotations = undefined;
+      },
+      "spec.monitoring.podMonitor.annotations",
+    ],
+  ] as const)(
+    "offers %s and removes it with the choice",
+    async (_case, spec, change, field) => {
+      const live = await shipped(spec, KUBECTL);
+
+      const preview = await save(edit(live, change));
+
+      // The review names the topmost field that the save leaves out.
+      expect(
+        clearedPaths(preview).some(
+          (path) => field === path || field.startsWith(`${path}.`),
+        ),
+      ).toBe(true);
+      const after = (await read(live.metadata.name!)) as unknown as {
+        spec: Record<string, unknown>;
+      };
+      const steps = field.split(".").slice(1);
+      const parent = steps
+        .slice(0, -1)
+        .reduce<unknown>(
+          (at, step) => (at as Record<string, unknown> | undefined)?.[step],
+          after.spec,
+        ) as Record<string, unknown> | undefined;
+      expect(parent ?? {}).not.toHaveProperty(steps[steps.length - 1]);
+    },
+  );
+
+  it("keeps the empty values of the fields that the user did not change, and offers none of them", async () => {
+    const empty = {
+      storageClassName: "",
+      podLabels: {},
+      scheduling: { tolerations: [] },
+      monitoring: { podMonitor: { labels: {}, interval: "" } },
+      parameters: { search_path: "" },
+    };
+    const live = await shipped(empty, KUBECTL);
+
+    const preview = await save(
+      edit(live, (draft) => {
+        draft.baseBackupSchedule = "0 0 3 * * *";
+        draft.podMonitorEnabled = true;
+        draft.parameters = [
+          ...draft.parameters,
+          { name: "work_mem", value: "16MB" },
+        ];
+      }),
+    );
+
+    expect(clearedPaths(preview)).toEqual([]);
+    const after = await read(live.metadata.name!);
+    expect(after.spec).toMatchObject({
+      storageClassName: "",
+      podLabels: {},
+      scheduling: { tolerations: [] },
+      monitoring: { podMonitor: { enabled: true, labels: {}, interval: "" } },
+      parameters: { search_path: "", work_mem: "16MB" },
+    });
   });
 });
