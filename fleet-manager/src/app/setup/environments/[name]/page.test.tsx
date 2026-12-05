@@ -7,6 +7,7 @@ import {
   previewEnvironmentChange,
   previewNamespaceLabel,
 } from "@/app/setup/environments/actions";
+import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { writeMode } from "@/lib/write/writer";
 import EnvironmentPage, { dynamic } from "./page";
 
@@ -17,18 +18,30 @@ const staging = {
   spec: {},
 };
 
+const failing = vi.hoisted(() => ({ kind: "" }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/k8s/read", () => ({
-  list: vi.fn(async () => []),
-  get: vi.fn(async (_kind: string, _ns: unknown, name: string) =>
-    name === "staging" || name === "new"
-      ? { ...staging, metadata: { name } }
-      : undefined,
-  ),
+  list: vi.fn(async (kind: string) => {
+    if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
+    return kind === "Environment"
+      ? ["staging", "new"].map((name) => ({ ...staging, metadata: { name } }))
+      : [];
+  }),
+}));
+// The watch of a kind whose server read failed has not answered yet.
+vi.mock("@/lib/k8s/hooks", () => ({
+  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: initial,
+  }),
+  useWatchesFresh: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind !== failing.kind),
+  useGitSync: () => "waiting",
+  useGitGone: () => "waiting",
 }));
 vi.mock("@/lib/write/writer", () => ({
   writeMode: vi.fn(async () => "direct"),
@@ -39,23 +52,39 @@ vi.mock("@/app/setup/environments/actions", () => ({
   previewNamespaceLabel: vi.fn(),
   applyNamespaceLabel: vi.fn(),
 }));
-const editor = vi.hoisted(() => ({ actions: undefined as unknown }));
-vi.mock("@/components/setup/environments/environment-editor", () => ({
-  EnvironmentEditorLive: (props: {
-    name?: string;
-    mode?: string;
-    actions: unknown;
-  }) => {
-    editor.actions = props.actions;
-    return (
-      <p>
-        editor {props.name} {props.mode ?? "unknown"}
-      </p>
-    );
-  },
+const editor = vi.hoisted(() => ({
+  actions: undefined as unknown,
+  // real renders the editor itself, for a test of what the user sees.
+  real: false,
 }));
+vi.mock(
+  "@/components/setup/environments/environment-editor",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@/components/setup/environments/environment-editor")
+      >();
+    return {
+      EnvironmentEditorLive: (
+        props: Parameters<typeof actual.EnvironmentEditorLive>[0],
+      ) => {
+        if (editor.real) return <actual.EnvironmentEditorLive {...props} />;
+        editor.actions = props.actions;
+        return (
+          <p>
+            editor {props.name} {props.mode ?? "unknown"}
+          </p>
+        );
+      },
+    };
+  },
+);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  failing.kind = "";
+  editor.real = false;
+});
 
 const params = (name: string) => ({
   params: Promise.resolve({ name }),
@@ -85,6 +114,27 @@ describe("EnvironmentPage", () => {
     vi.mocked(writeMode).mockRejectedValueOnce(new Error("forbidden"));
     render(await EnvironmentPage(params("staging")));
     expect(screen.getByText("editor staging unknown")).toBeTruthy();
+  });
+
+  it("shows the read error and no environment when the environments cannot be read", async () => {
+    failing.kind = "Environment";
+    editor.real = true;
+    render(await EnvironmentPage(params("staging")), {
+      wrapper: GitPushesProvider,
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "staging" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read Environment: Environment is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of Environment.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("gives the editor the server actions of the Environments", async () => {

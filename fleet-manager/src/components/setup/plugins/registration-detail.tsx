@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { NotRead } from "@/components/fleet/not-read";
 import { useClock } from "@/components/fleet/use-clock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
@@ -31,7 +32,8 @@ import { UsedByTab } from "./used-by-tab";
  * of PluginRegistration has no registration of the name, the page says
  * that it no longer exists. Before that, while the kind is not read, it
  * shows the registration of its list, else data.registration, as possibly
- * old. now is the time that the ages count to.
+ * old. With neither, it says that the registration is not known. now is
+ * the time that the ages count to.
  */
 export function RegistrationDetail({
   data,
@@ -84,9 +86,13 @@ export function RegistrationDetail({
         </p>
       )}
       {!registration ? (
-        <p className="text-sm">
-          {`This registration no longer exists.${registrationUnread ? " It was gone when the page last read it." : ""}`}
-        </p>
+        registrationUnread && !gone ? (
+          <NotRead kinds={["PluginRegistration"]} />
+        ) : (
+          <p className="text-sm">
+            {`This registration no longer exists.${registrationUnread ? " It was gone when the page last read it." : ""}`}
+          </p>
+        )
       ) : (
         <Tabs value={tab} onValueChange={selectTab}>
           <TabsList className="h-auto max-w-full flex-wrap">

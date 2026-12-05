@@ -5,13 +5,14 @@ import {
   pluginRegistration,
   registrationEvent,
 } from "@/components/setup/plugins/fixtures";
-import { get, list } from "@/lib/k8s/read";
+import { list } from "@/lib/k8s/read";
 import RegistrationPage, { dynamic } from "./page";
 
 const served = vi.hoisted(() => ({
   registration: undefined as unknown,
   events: [] as unknown[],
   eventsFail: false,
+  registrationsFail: false,
 }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
@@ -19,33 +20,39 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/lib/k8s/read", () => ({
-  get: vi.fn(async () => served.registration),
   list: vi.fn(async (kind: string) => {
-    if (kind === "PluginRegistration")
+    if (kind === "PluginRegistration") {
+      if (served.registrationsFail)
+        throw new Error("PluginRegistration is forbidden");
       return served.registration ? [served.registration] : [];
+    }
     if (kind !== "Event") return [];
     if (served.eventsFail) throw new Error("events are forbidden");
     return served.events;
   }),
 }));
 vi.mock("@/lib/bundled", () => ({ getBundledData: vi.fn() }));
-// Each watch answers with its first snapshot, except Event while its
-// server read fails.
+// Each watch answers with its first snapshot, except a kind whose server
+// read fails.
 vi.mock("@/lib/k8s/hooks", () => ({
   useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
     items: initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => !(kind === "Event" && served.eventsFail)),
+    lists.map(
+      ({ kind }) =>
+        !(kind === "Event" && served.eventsFail) &&
+        !(kind === "PluginRegistration" && served.registrationsFail),
+    ),
 }));
 
 afterEach(() => {
   cleanup();
   vi.mocked(list).mockClear();
-  vi.mocked(get).mockClear();
   served.registration = undefined;
   served.events = [];
   served.eventsFail = false;
+  served.registrationsFail = false;
 });
 
 const params = (name: string, tab?: string) => ({
@@ -60,10 +67,10 @@ const registration = {
 
 describe("RegistrationPage", () => {
   it("shows not found for a registration that does not exist", async () => {
+    served.registration = registration;
     await expect(RegistrationPage(params("gone"))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
-    expect(get).toHaveBeenCalledWith("PluginRegistration", undefined, "gone");
   });
 
   it("reads the Grants of the registration by its label", async () => {
@@ -122,6 +129,25 @@ describe("RegistrationPage", () => {
         "Not known: the fleet manager has no current list of Event.",
       ),
     ).toBeTruthy();
+  });
+
+  it("shows the read error and no registration when the registrations cannot be read", async () => {
+    served.registration = registration;
+    served.registrationsFail = true;
+    render(await RegistrationPage(params("aws-kms")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "aws-kms" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read PluginRegistration: PluginRegistration is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of PluginRegistration.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/no longer exists/)).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("opens the About tab for an unknown tab", async () => {

@@ -850,7 +850,7 @@ const LOADER_CALLS: Record<string, () => Promise<unknown>> = {
   },
   "app/setup/plugins/load.ts#loadRegistration": async () => {
     const data = await pluginLoads.loadRegistration(namespace);
-    expect(data?.registration.metadata.name).toBe(namespace);
+    expect(data?.registration?.metadata.name).toBe(namespace);
     return data;
   },
 };

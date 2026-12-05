@@ -24,9 +24,6 @@ vi.mock("@/lib/k8s/read", () => ({
     if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
     return kind === "CamundaPlatformConfig" ? [config] : [];
   }),
-  get: vi.fn(async (_kind: string, _ns: unknown, name: string) =>
-    name === config.metadata.name ? config : undefined,
-  ),
 }));
 // The watch of a kind whose server read failed has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
@@ -111,6 +108,24 @@ describe("PlatformConfigPage", () => {
     failing.bundled = true;
     await show("basic-lab");
     expect(seen.imagesTable).toEqual({ schemaVersion: 1, minors: {} });
+  });
+
+  it("shows the read error and no config when the configs cannot be read", async () => {
+    failing.kind = "CamundaPlatformConfig";
+    await show("basic-lab");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "basic-lab" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read CamundaPlatformConfig: CamundaPlatformConfig is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of CamundaPlatformConfig.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("offers no delete and names the kind whose server read failed until its watch answers", async () => {

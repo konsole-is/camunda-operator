@@ -5,23 +5,39 @@ import {
   applyPresetChange,
   previewPresetChange,
 } from "@/app/setup/presets/actions";
-import { get, list } from "@/lib/k8s/read";
+import { GitPushesProvider } from "@/components/fleet/git-pushes";
+import { list } from "@/lib/k8s/read";
 import { listSecretRefsIn } from "@/lib/secrets";
 import { writeMode } from "@/lib/write/writer";
 import PresetPage, { dynamic } from "./page";
 
+const failing = vi.hoisted(() => ({ kind: "" }));
+const standard = vi.hoisted(() => ({
+  kind: "ElasticsearchClusterPreset",
+  metadata: { name: "standard" },
+  spec: {},
+}));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/k8s/read", () => ({
-  list: vi.fn(async () => []),
-  get: vi.fn(async (kind: string, _ns: unknown, name: string) =>
-    kind === "ElasticsearchClusterPreset" && name === "standard"
-      ? { kind, metadata: { name } }
-      : undefined,
-  ),
+  list: vi.fn(async (kind: string) => {
+    if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
+    return kind === "ElasticsearchClusterPreset" ? [standard] : [];
+  }),
+}));
+// The watch of a kind whose server read failed has not answered yet.
+vi.mock("@/lib/k8s/hooks", () => ({
+  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: initial,
+  }),
+  useWatchesFresh: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind !== failing.kind),
+  useGitSync: () => "waiting",
+  useGitGone: () => "waiting",
 }));
 vi.mock("@/lib/secrets", () => ({
   listSecretRefsIn: vi.fn(async () => ({
@@ -38,26 +54,35 @@ vi.mock("@/app/setup/presets/actions", () => ({
 const detail = vi.hoisted(() => ({
   actions: undefined as unknown,
   secrets: undefined as unknown,
+  // real renders the detail itself, for a test of what the user sees.
+  real: false,
 }));
-vi.mock("@/components/setup/presets/preset-detail", () => ({
-  PresetDetailLive: (props: {
-    kind: string;
-    name: string;
-    mode?: string;
-    actions: unknown;
-    secrets: unknown;
-  }) => {
-    detail.actions = props.actions;
-    detail.secrets = props.secrets;
-    return (
-      <p>
-        detail {props.kind} {props.name} {props.mode ?? "unknown"}
-      </p>
-    );
-  },
-}));
+vi.mock("@/components/setup/presets/preset-detail", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@/components/setup/presets/preset-detail")
+    >();
+  return {
+    PresetDetailLive: (
+      props: Parameters<typeof actual.PresetDetailLive>[0],
+    ) => {
+      if (detail.real) return <actual.PresetDetailLive {...props} />;
+      detail.actions = props.actions;
+      detail.secrets = props.secrets;
+      return (
+        <p>
+          detail {props.kind} {props.name} {props.mode ?? "unknown"}
+        </p>
+      );
+    },
+  };
+});
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  failing.kind = "";
+  detail.real = false;
+});
 
 const params = (kind: string, name: string) => ({
   params: Promise.resolve({ kind, name }),
@@ -75,10 +100,11 @@ describe("PresetPage", () => {
     await expect(PresetPage(params("elasticsearch", "gone"))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
-    expect(vi.mocked(get)).toHaveBeenCalledWith(
-      "ElasticsearchClusterPreset",
-      undefined,
-      "gone",
+  });
+
+  it("is not found for a name that only a preset of another kind has", async () => {
+    await expect(PresetPage(params("cluster", "standard"))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
     );
   });
 
@@ -107,6 +133,27 @@ describe("PresetPage", () => {
     });
   });
 
+  it("shows the read error and no preset when the presets of the kind cannot be read", async () => {
+    failing.kind = "ElasticsearchClusterPreset";
+    detail.real = true;
+    render(await PresetPage(params("elasticsearch", "standard")), {
+      wrapper: GitPushesProvider,
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "standard" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read ElasticsearchClusterPreset: ElasticsearchClusterPreset is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of ElasticsearchClusterPreset.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("gives the detail the Secrets of the namespaces that use the preset", async () => {
     vi.mocked(list).mockImplementation((async (kind: string) =>
       kind === "ElasticsearchCluster"
@@ -117,7 +164,9 @@ describe("PresetPage", () => {
               spec: { presetRef: "standard" },
             },
           ]
-        : []) as unknown as typeof list);
+        : kind === "ElasticsearchClusterPreset"
+          ? [standard]
+          : []) as unknown as typeof list);
     render(await PresetPage(params("elasticsearch", "standard")));
     expect(vi.mocked(listSecretRefsIn)).toHaveBeenCalledWith(["search"]);
     expect(detail.secrets).toEqual({

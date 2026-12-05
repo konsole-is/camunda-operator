@@ -5,6 +5,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { NotRead } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -13,7 +14,7 @@ import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import type { FleetEnvironmentConditionType } from "@/generated/conditions";
 import type { Environment } from "@/generated/crds/environment";
 import { environmentReady } from "@/lib/environments";
-import type { ReadError } from "@/lib/k8s/unread";
+import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import { equalJSON } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
 import type {
@@ -70,7 +71,9 @@ export type EnvironmentActions = {
  * EnvironmentEditor edits the environment name of sources, or a new one
  * without name, with the form state of useSetupEditor. A save and a delete
  * each show a review with a dry run before the write. Without mode the
- * form is disabled.
+ * form is disabled. While Environment is not read and the page has no copy
+ * of the environment, it shows no form and says that the environment is
+ * not known.
  */
 export function EnvironmentEditor({
   sources,
@@ -141,10 +144,27 @@ export function EnvironmentEditor({
     editor.setDraft((d) => ({ ...d, spec }));
 
   if (!isNew && !live && !base) {
+    if (!unreadKinds(sources).includes("Environment")) {
+      return (
+        <p role="alert" className="text-sm text-bad">
+          The environment {name} does not exist.
+        </p>
+      );
+    }
     return (
-      <p role="alert" className="text-sm text-bad">
-        The environment {name} does not exist.
-      </p>
+      <div className="flex flex-col gap-6">
+        <header>
+          <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
+            {name}
+          </h1>
+        </header>
+        {sources.errors.map((e) => (
+          <p key={e.kind} role="alert" className="text-sm text-bad">
+            Could not read {e.kind}: {e.message}
+          </p>
+        ))}
+        <NotRead kinds={["Environment"]} />
+      </div>
     );
   }
 

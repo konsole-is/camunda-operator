@@ -4,13 +4,14 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { NotRead } from "@/components/fleet/not-read";
 import type { SecretRefs } from "@/components/fleet/secret-ref-picker";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
 import { EditorSection } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
-import type { ReadError } from "@/lib/k8s/unread";
+import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import type { PresetKind } from "@/lib/usage";
 import type { Change, Preview, WriteMode } from "@/lib/write/types";
 import { CannotSetSection } from "./cannot-set-section";
@@ -47,7 +48,8 @@ import {
  * open a review before they write. secrets are the Secret refs of each
  * namespace whose Secrets the body can name, and secretsUnread names the
  * lists that they need and that were not read. Without mode nothing can
- * change.
+ * change. While the presets of kind are not read and the page has no copy
+ * of the preset, it shows no editor and says that the preset is not known.
  */
 export function PresetDetail({
   sources,
@@ -94,10 +96,29 @@ export function PresetDetail({
   if (deleting && !writing && !row?.deletable) editor.cancel();
 
   if (!shown) {
+    const { errors, pending } = sources;
+    if (!unreadKinds({ errors, stale: pending }).includes(kind)) {
+      return (
+        <p role="alert" className="text-sm text-bad">
+          The preset {name} does not exist.
+        </p>
+      );
+    }
     return (
-      <p role="alert" className="text-sm text-bad">
-        The preset {name} does not exist.
-      </p>
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <p className="text-sm text-muted">{presetLabel(kind)} preset</p>
+          <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
+            {name}
+          </h1>
+        </header>
+        {sources.errors.map((e) => (
+          <p key={e.kind} role="alert" className="text-sm text-bad">
+            Could not read {e.kind}: {e.message}
+          </p>
+        ))}
+        <NotRead kinds={[kind]} />
+      </div>
     );
   }
 

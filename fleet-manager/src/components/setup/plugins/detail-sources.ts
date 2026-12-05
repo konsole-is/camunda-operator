@@ -12,8 +12,11 @@ import { type RegistrationSnapshot, useRegistrationSources } from "./sources";
 /** RegistrationDetailData is what the page of one registration reads. */
 export type RegistrationDetailData = {
   name: string;
-  /** registration is the registration as the server read it for the page. */
-  registration: PluginRegistration;
+  /**
+   * registration is the registration as the server read it for the page.
+   * It is unset when the server could not read the registrations.
+   */
+  registration?: PluginRegistration;
   sources: RegistrationSnapshot;
   /** grants are the Grants with REGISTRATION_LABEL=name, in every namespace. */
   grants: Grant[];
@@ -47,7 +50,7 @@ export function useRegistrationDetail(
     { kind: "Event", opts: {} },
   ]);
   const live = sources.registrations.find((r) => r.metadata.name === name);
-  const uid = (live ?? initial.registration).metadata.uid;
+  const uid = (live ?? initial.registration)?.metadata.uid;
   const ref = { kind: "PluginRegistration", name, uid };
   return {
     name,
