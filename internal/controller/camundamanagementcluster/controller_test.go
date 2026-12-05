@@ -634,7 +634,7 @@ func deleteManagementCluster(mc *v1.CamundaManagementCluster) error {
 		var latest v1.CamundaManagementCluster
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(mc), &latest)
 		g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
-	}, timeout, interval).Should(Succeed())
+	}, deletionTimeout, interval).Should(Succeed())
 
 	return nil
 }
