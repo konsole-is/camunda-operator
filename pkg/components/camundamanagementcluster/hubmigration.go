@@ -80,6 +80,9 @@ type HubMigration struct {
 	// once the Hub component reconciled without an error. A step to
 	// HubPhaseMigrate needs the record Migrating before Hub applies.
 	Record v1.HubMigrationPhase
+	// Target is the DatabaseAddress that a step to HubPhaseMigrate migrates.
+	// The caller records it with Migrating.
+	Target string
 	// Polls reports that the step waits on a workload. No watch reports a
 	// change of it, so the caller comes back on its own.
 	Polls bool
@@ -92,7 +95,8 @@ type HubMigration struct {
 // status.hub says. A Hub on the database of Web Modeler then waits for
 // HubMigrationBackupAnnotation, migrates until a Hub restapi pod is ready,
 // and stays at Migrate when a pod fails: the operator never rolls back. A move
-// that reached Migrate does not go back when the annotation goes. A suspended
+// that reached Migrate does not go back when the annotation goes, unless Hub
+// now reads another database, which needs a new backup. A suspended
 // plane does not start a migration, and the step reports nothing on it.
 func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, seen HubObservation) HubMigration {
 	if mc.Spec.Hub == nil {
@@ -100,6 +104,11 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	}
 
 	recorded := recordedMigration(mc)
+	confirmed := mc.Annotations[HubMigrationBackupAnnotation] == hubBackupConfirmed
+	if migrationRetargeted(mc, databases.Hub) {
+		// The backup and the start were for the database that the record names.
+		recorded, confirmed = "", false
+	}
 	suspended := mc.Spec.Suspend
 	if len(seen.WebModeler) > 0 {
 		// Quiesced means that Web Modeler is gone, so the record waits too.
@@ -123,12 +132,13 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 		return HubMigration{Phase: HubPhaseNormal, Record: settledHubRecord(mc)}
 	}
 
-	database := hubDatabaseName(hubTargetAddress(mc, databases.Hub))
+	target := hubTargetAddress(mc, databases.Hub)
+	database := hubDatabaseName(target)
 	if recorded != v1.HubMigrationMigrating {
 		if suspended {
 			return HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced}
 		}
-		if mc.Annotations[HubMigrationBackupAnnotation] != hubBackupConfirmed {
+		if !confirmed {
 			return HubMigration{
 				Phase:  HubPhaseQuiesce,
 				Reason: v1.ReasonAwaitingBackup,
@@ -146,13 +156,12 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	// A record of Migrating can outlive the render of the migration when the
 	// write of Completed was lost, so a ready serving pod counts as well as the
 	// migration pod.
-	target := hubTargetAddress(mc, databases.Hub)
 	pods := podsOn(seen.HubPods, target)
 	if anyReady(pods) {
 		return HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}
 	}
 	if suspended {
-		return HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating}
+		return HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating, Target: target}
 	}
 
 	message := fmt.Sprintf(
@@ -174,6 +183,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 		Reason:  v1.ReasonMigrating,
 		Message: message,
 		Record:  v1.HubMigrationMigrating,
+		Target:  target,
 		Polls:   true,
 	}
 }
@@ -203,6 +213,18 @@ func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 	}
 
 	return mc.Status.Hub.Migration
+}
+
+// migrationRetargeted reports whether a recorded Migrating belongs to another
+// database than the one that spec.hub of mc reads now, with hub the resolved
+// database of spec.hub. Such a move needs a new backup.
+func migrationRetargeted(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	status := mc.Status.Hub
+	if mc.Spec.Hub == nil || status == nil || status.Migration != v1.HubMigrationMigrating {
+		return false
+	}
+
+	return status.WebModelerDatabaseAddress != hubTargetAddress(mc, hub)
 }
 
 // hubDatabaseName names the database that Hub reads at address, for a message
@@ -263,8 +285,8 @@ func anyReady(pods []corev1.Pod) bool {
 
 // migrationFailure describes the restapi container of the first pod of pods
 // that failed, or returns empty while none did. A container failed when it
-// restarted after a run that ended, or when it waits for a reason other than
-// its first start.
+// restarted after a run that ended, when its run ended with an exit code
+// other than 0, or when it waits for a reason other than its first start.
 func migrationFailure(pods []corev1.Pod) string {
 	for i := range pods {
 		for _, status := range pods[i].Status.ContainerStatuses {
@@ -275,6 +297,12 @@ func migrationFailure(pods []corev1.Pod) string {
 				return strings.TrimSpace(fmt.Sprintf(
 					"pod %s restarted %d times, and its last run ended with exit code %d (%s) %s",
 					pods[i].Name, status.RestartCount, ended.ExitCode, ended.Reason, ended.Message,
+				))
+			}
+			if ended := status.State.Terminated; ended != nil && ended.ExitCode != 0 {
+				return strings.TrimSpace(fmt.Sprintf(
+					"pod %s ended with exit code %d (%s) %s",
+					pods[i].Name, ended.ExitCode, ended.Reason, ended.Message,
 				))
 			}
 			if waiting := status.State.Waiting; waiting != nil && !startingReasons[waiting.Reason] {
@@ -482,11 +510,12 @@ func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied
 
 // SpentHubBackup reports whether mc carries HubMigrationBackupAnnotation and
 // no move waits for it: the move completed, the spec runs Web Modeler again,
-// or Hub left the database of Web Modeler. hub is the resolved database of
+// Hub left the database of Web Modeler, or a started migration now names
+// another database. hub is the resolved database of
 // spec.hub. The caller removes the annotation, so that a later move asks for
 // a fresh backup.
 func SpentHubBackup(mc *v1.CamundaManagementCluster, hub *Database) bool {
 	_, ok := mc.Annotations[HubMigrationBackupAnnotation]
 
-	return ok && !HubMigrationPending(mc, hub)
+	return ok && (!HubMigrationPending(mc, hub) || migrationRetargeted(mc, hub))
 }

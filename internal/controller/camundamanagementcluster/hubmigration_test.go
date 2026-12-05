@@ -248,6 +248,32 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 		}, "3s", interval).Should(Succeed())
 	})
 
+	It("asks for a new backup when a started migration's DatabaseConfig names another database", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		moveToHubOn(s.mc, database, true)
+		awaitMigrationDeployment(s)
+		confirmBackup(s.mc, false)
+
+		var moved string
+		Eventually(func(g Gomega) {
+			var config v1.DatabaseConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: s.namespace, Name: database}, &config)).
+				To(Succeed())
+			config.Spec.DatabaseName = "hub-" + utilrand.String(6)
+			g.Expect(k8sClient.Update(ctx, &config)).To(Succeed())
+			moved = config.Spec.DatabaseName
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.HubRestapiName(s.mc))
+			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+			g.Expect(hub.Reason).To(Equal(v1.ReasonAwaitingBackup))
+			g.Expect(hub.Message).To(ContainSubstring("/" + moved + ", then set"))
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationQuiesced))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("does not wait for a backup again after the move completed", func() {
 		s := newScenario(withWebModeler)
 		database := awaitWebModelerDatabase(s)

@@ -713,7 +713,7 @@ func startDeploymentPod(key client.ObjectKey) *corev1.Pod {
 	GinkgoHelper()
 
 	var workload appsv1.Deployment
-	Expect(k8sClient.Get(ctx, key, &workload)).To(Succeed())
+	Eventually(func() error { return k8sClient.Get(ctx, key, &workload) }, timeout, interval).Should(Succeed())
 
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{

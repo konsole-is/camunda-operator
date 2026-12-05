@@ -95,6 +95,7 @@ func (r *Reconciler) hubMigration(
 	// migration pod in the middle of the migration.
 	if step.Phase == components.HubPhaseMigrate && mc.Status.Hub.Migration != v1.HubMigrationMigrating {
 		mc.Status.Hub.Migration = v1.HubMigrationMigrating
+		mc.Status.Hub.WebModelerDatabaseAddress = step.Target
 		if err := component.FlushStatus(ctx, rec); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the start of the migration: %w", err)
 		}

@@ -300,8 +300,8 @@ func TestTheDatasourceOverrideDecidesTheDatabase(t *testing.T) {
 }
 
 // A datasource URL from a reference names no database that the operator can
-// read. It matches no record, and the pods that read it complete a move that
-// already started, so the move does not wait forever.
+// read. A move that started on it records no address, and the pods that read
+// it complete that move, so the move does not wait forever.
 func TestADatasourceReferenceNamesNoDatabase(t *testing.T) {
 	t.Parallel()
 
@@ -315,6 +315,7 @@ func TestADatasourceReferenceNamesNoDatabase(t *testing.T) {
 
 	mc := movingPlane(v1.HubMigrationMigrating, nil)
 	mc.Spec.Hub.Restapi = reference
+	mc.Status.Hub.WebModelerDatabaseAddress = ""
 	pod := readyPod("hub-0")
 	pod.Spec.Containers[0].Env = reference.ExtraEnv
 
@@ -371,6 +372,40 @@ func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
 		Waiting: &corev1.ContainerStateWaiting{Reason: "ContainerCreating"},
 	}}))
 	assert.NotContains(t, creating.Message, "failed")
+
+	ended := decide(namedPod("hub-3", corev1.ContainerStatus{State: corev1.ContainerState{
+		Terminated: &corev1.ContainerStateTerminated{ExitCode: 1, Reason: "Error", Message: "Flyway failed"},
+	}}))
+	assert.Contains(t, ended.Message, "hub-3 ended with exit code 1 (Error) Flyway failed")
+	assert.Contains(t, ended.Message, "does not roll back")
+}
+
+// A started migration belongs to the database that it was recorded for. When
+// the same DatabaseConfig names another database, the move asks for a new
+// backup of that database, and the old confirmation is spent.
+func TestDecideHubMigrationAsksAgainWhenTheDatabaseMoves(t *testing.T) {
+	t.Parallel()
+
+	moved := Databases{Hub: &Database{Host: "postgres-b.camunda.svc", Port: 5432, Name: "web-modeler"}}
+
+	step := DecideHubMigration(movingPlane(v1.HubMigrationMigrating, nil), moved, HubObservation{})
+	assert.Equal(t, HubPhaseQuiesce, step.Phase)
+	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
+	assert.Contains(t, step.Message, "the database at postgres-b.camunda.svc:5432/web-modeler")
+	assert.Equal(t, v1.HubMigrationQuiesced, step.Record)
+
+	confirmed := movingPlane(v1.HubMigrationMigrating, backupTaken())
+	assert.Equal(t, v1.ReasonAwaitingBackup, DecideHubMigration(confirmed, moved, HubObservation{}).Reason)
+	assert.True(t, SpentHubBackup(confirmed, moved.Hub))
+
+	writers := DecideHubMigration(confirmed, moved, HubObservation{WebModeler: []string{"pod/web-modeler-0"}})
+	assert.Equal(t, HubPhaseQuiesce, writers.Phase)
+	assert.Empty(t, writers.Record)
+
+	same := DecideHubMigration(movingPlane(v1.HubMigrationMigrating, nil), modelerDatabases(), HubObservation{})
+	assert.Equal(t, HubPhaseMigrate, same.Phase)
+	assert.Equal(t, modelerAddress, same.Target)
+	assert.False(t, SpentHubBackup(confirmed, modelerDatabases().Hub))
 }
 
 // A suspended plane starts no migration, keeps a started one where it is, and
@@ -394,7 +429,7 @@ func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
 	)
 	assert.Equal(
 		t,
-		HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating},
+		HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating, Target: modelerAddress},
 		DecideHubMigration(suspend(movingPlane(v1.HubMigrationMigrating, nil)), modelerDatabases(), HubObservation{}),
 	)
 	assert.Equal(
