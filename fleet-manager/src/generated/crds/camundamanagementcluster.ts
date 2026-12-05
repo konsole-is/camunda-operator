@@ -5914,18 +5914,28 @@ export interface CamundaManagementClusterStatus {
   hub?: {
     /**
      * Migration is the step that the move has reached. It is empty while
-     * Web Modeler runs, and while no move started. A Hub on a new database
-     * reads Completed at once. It stays empty for a Hub on another database
-     * than the one of Web Modeler. A later move to the Web Modeler database
-     * then waits for a backup too.
+     * Web Modeler runs, and while no move started. The Hub of a plane that
+     * never ran Web Modeler reads Completed at once. It stays empty for a Hub
+     * on another database than the one of Web Modeler. A later move to the
+     * Web Modeler database then waits for a backup too.
      */
     migration?: "Quiesced" | "Migrating" | "Completed";
     /**
      * WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
-     * When spec.hub.databaseConfigRef names it, Hub migrates that database
-     * after a confirmed backup. A Hub on another database starts at once.
      */
     webModelerDatabase?: string;
+    /**
+     * WebModelerDatabaseAddress is the database that Web Modeler ran on last,
+     * as <host>:<port>/<database>. When spec.hub.databaseConfigRef names this
+     * database, through the DatabaseConfig of webModelerDatabase or through
+     * any other one, Hub migrates the database after a confirmed backup. A
+     * Hub on another database, through another DatabaseConfig, starts without
+     * a backup once nothing of Web Modeler runs. A Web Modeler Deployment can
+     * exist with no record, and name no database in SPRING_DATASOURCE_URL.
+     * The field then holds the database of Hub, so that Hub waits for a
+     * backup.
+     */
+    webModelerDatabaseAddress?: string;
   };
   /**
    * ManagementAuthConfig is the name of the ManagementAuthConfig that this

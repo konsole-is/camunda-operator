@@ -1890,8 +1890,9 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `webModelerDatabase` _string_ | WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.<br />When spec.hub.databaseConfigRef names it, Hub migrates that database<br />after a confirmed backup. A Hub on another database starts at once. |  | Optional: \{\} <br /> |
-| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move has reached. It is empty while<br />Web Modeler runs, and while no move started. A Hub on a new database<br />reads Completed at once. It stays empty for a Hub on another database<br />than the one of Web Modeler. A later move to the Web Modeler database<br />then waits for a backup too. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
+| `webModelerDatabase` _string_ | WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last. |  | Optional: \{\} <br /> |
+| `webModelerDatabaseAddress` _string_ | WebModelerDatabaseAddress is the database that Web Modeler ran on last,<br />as &lt;host&gt;:&lt;port&gt;/&lt;database&gt;. When spec.hub.databaseConfigRef names this<br />database, through the DatabaseConfig of webModelerDatabase or through<br />any other one, Hub migrates the database after a confirmed backup. A<br />Hub on another database, through another DatabaseConfig, starts without<br />a backup once nothing of Web Modeler runs. A Web Modeler Deployment can<br />exist with no record, and name no database in SPRING_DATASOURCE_URL.<br />The field then holds the database of Hub, so that Hub waits for a<br />backup. |  | Optional: \{\} <br /> |
+| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move has reached. It is empty while<br />Web Modeler runs, and while no move started. The Hub of a plane that<br />never ran Web Modeler reads Completed at once. It stays empty for a Hub<br />on another database than the one of Web Modeler. A later move to the<br />Web Modeler database then waits for a backup too. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
 
 
 #### IdentityAdminSpec

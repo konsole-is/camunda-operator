@@ -2321,11 +2321,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.hub.migration": {
-        "description": "Migration is the step that the move has reached. It is empty while\nWeb Modeler runs, and while no move started. A Hub on a new database\nreads Completed at once. It stays empty for a Hub on another database\nthan the one of Web Modeler. A later move to the Web Modeler database\nthen waits for a backup too.",
+        "description": "Migration is the step that the move has reached. It is empty while\nWeb Modeler runs, and while no move started. The Hub of a plane that\nnever ran Web Modeler reads Completed at once. It stays empty for a Hub\non another database than the one of Web Modeler. A later move to the\nWeb Modeler database then waits for a backup too.",
         "anchor": "#hubstatus"
       },
       "status.hub.webModelerDatabase": {
-        "description": "WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.\nWhen spec.hub.databaseConfigRef names it, Hub migrates that database\nafter a confirmed backup. A Hub on another database starts at once.",
+        "description": "WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.webModelerDatabaseAddress": {
+        "description": "WebModelerDatabaseAddress is the database that Web Modeler ran on last,\nas <host>:<port>/<database>. When spec.hub.databaseConfigRef names this\ndatabase, through the DatabaseConfig of webModelerDatabase or through\nany other one, Hub migrates the database after a confirmed backup. A\nHub on another database, through another DatabaseConfig, starts without\na backup once nothing of Web Modeler runs. A Web Modeler Deployment can\nexist with no record, and name no database in SPRING_DATASOURCE_URL.\nThe field then holds the database of Hub, so that Hub waits for a\nbackup.",
         "anchor": "#hubstatus"
       },
       "status.managementAuthConfig": {

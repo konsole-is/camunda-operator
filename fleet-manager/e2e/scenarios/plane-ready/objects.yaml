@@ -2436,6 +2436,7 @@ metadata:
         f:hub:
           .: {}
           f:webModelerDatabase: {}
+          f:webModelerDatabaseAddress: {}
         f:managementAuthConfig: {}
         f:observedGeneration: {}
         f:serviceAccountName: {}
@@ -2575,6 +2576,7 @@ status:
     service: plane-a-web-modeler-websockets
   hub:
     webModelerDatabase: modeler-db
+    webModelerDatabaseAddress: 127.0.0.1:1/web_modeler
   managementAuthConfig: plane-a
   observedGeneration: 1
   serviceAccountName: plane-a-management
