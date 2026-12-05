@@ -141,6 +141,20 @@ const (
 	// of Keycloak. Put the certificate authority of Keycloak in that key, in
 	// PEM form.
 	ReasonInvalidCABundle = "InvalidCABundle"
+
+	// ReasonAwaitingBackup means that hub names the database that Web Modeler
+	// used, and that Hub waits for a backup of it. Web Modeler is stopped.
+	// Hub migrates the Web Modeler data in that database when it first
+	// starts, and the migration cannot be undone. Back up the database, then
+	// set the annotation camunda.io/hub-migration-backup-taken: "true" on the
+	// CamundaManagementCluster. HubReady and Ready carry this reason.
+	ReasonAwaitingBackup = "AwaitingBackup"
+	// ReasonMigrating means that Hub moves the Web Modeler data to its own
+	// schema. One Hub pod runs the migration, and no Service sends traffic to
+	// it. Hub serves when that pod is ready. When the pod fails, the message
+	// says why, and the operator does not roll back. HubReady and Ready carry
+	// this reason.
+	ReasonMigrating = "Migrating"
 )
 
 // The names of the entries of status.endpoints of a
@@ -663,6 +677,10 @@ type CamundaManagementClusterStatus struct {
 	// OptimizeCallbacksReady message names.
 	// +optional
 	CallbackRealm *KeycloakRealmTarget `json:"callbackRealm,omitempty"`
+	// Hub records the move of this management plane from Web Modeler to Hub.
+	// It is absent while the plane ran neither of them.
+	// +optional
+	Hub *HubStatus `json:"hub,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or StepFailed for a failed step. When the write of
 	// the ManagementAuthConfig is the first failed step, Ready holds
@@ -679,6 +697,40 @@ type CamundaManagementClusterStatus struct {
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+}
+
+// HubMigrationPhase is the step that the move of a management plane from Web
+// Modeler to Hub has reached.
+// +kubebuilder:validation:Enum=Quiesced;Migrating;Completed
+type HubMigrationPhase string
+
+// The steps of the move from Web Modeler to Hub.
+const (
+	// HubMigrationQuiesced means that Web Modeler is stopped, and that Hub
+	// waits for a backup of the Web Modeler database.
+	HubMigrationQuiesced HubMigrationPhase = "Quiesced"
+	// HubMigrationMigrating means that one Hub pod migrates the Web Modeler
+	// data in the database. The move does not go back from here.
+	HubMigrationMigrating HubMigrationPhase = "Migrating"
+	// HubMigrationCompleted means that Hub serves from its database. The
+	// migration does not run again.
+	HubMigrationCompleted HubMigrationPhase = "Completed"
+)
+
+// HubStatus records the move of a management plane from Web Modeler to Hub.
+type HubStatus struct {
+	// WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
+	// When spec.hub.databaseConfigRef names it, Hub migrates that database
+	// after a confirmed backup. A Hub on another database starts at once.
+	// +optional
+	WebModelerDatabase string `json:"webModelerDatabase,omitempty"`
+	// Migration is the step that the move has reached. It is empty while
+	// Web Modeler runs, and while no move started. A Hub on a new database
+	// reads Completed at once. A Hub on another database than the one that
+	// Web Modeler used leaves it empty, so that a later move to the Web
+	// Modeler database waits for a backup too.
+	// +optional
+	Migration HubMigrationPhase `json:"migration,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.
