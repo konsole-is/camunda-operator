@@ -17,15 +17,21 @@ limitations under the License.
 package envtest_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/onsi/ginkgo/v2"
+	"github.com/onsi/gomega"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	ctrl "sigs.k8s.io/controller-runtime"
 	crenvtest "sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	"github.com/konsole-is/camunda-operator/test/envtest"
@@ -64,17 +70,9 @@ func TestStartControlPlaneStopsTheServersOfAFailedStart(t *testing.T) {
 	crdDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(crdDir, "refused.yaml"), []byte(refusedCRD), 0o600))
 
-	// The two directories are unique to this test, and each server has one of
-	// them on its command line. So the test finds its own servers and no
-	// server of another test or session.
-	etcdDir, apiServerDir := t.TempDir(), t.TempDir()
 	control := &crenvtest.Environment{
-		CRDDirectoryPaths:     []string{crdDir},
-		BinaryAssetsDirectory: utils.EnvtestBinaryDir(),
-		ControlPlane: crenvtest.ControlPlane{
-			Etcd:      &crenvtest.Etcd{DataDir: etcdDir},
-			APIServer: &crenvtest.APIServer{CertDir: apiServerDir},
-		},
+		CRDDirectoryPaths:        []string{crdDir},
+		BinaryAssetsDirectory:    utils.EnvtestBinaryDir(),
 		ControlPlaneStartTimeout: 2 * time.Minute,
 	}
 	// When StartControlPlane leaves the servers running, this stop ends them,
@@ -85,31 +83,72 @@ func TestStartControlPlaneStopsTheServersOfAFailedStart(t *testing.T) {
 	require.ErrorContains(t, err, "unable to install CRDs")
 
 	gone := func(c *assert.CollectT) {
-		assert.Empty(c, processesWith(etcdDir, apiServerDir), "servers of the failed start still run")
+		assert.Empty(c, ownServers(), "servers of the failed start still run")
 	}
 	assert.EventuallyWithT(t, gone, 30*time.Second, 100*time.Millisecond)
 }
 
-// processesWith returns the command line of each process whose command line
-// holds one of the directories dirs.
-func processesWith(dirs ...string) []string {
-	// Glob fails only on a bad pattern.
-	cmdlines, _ := filepath.Glob("/proc/[0-9]*/cmdline")
+func TestStartWith(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the specs find the servers in /proc, which only Linux has")
+	}
 
-	var found []string
-	for _, path := range cmdlines {
-		// A process can exit between the glob and the read.
-		raw, err := os.ReadFile(path)
+	gomega.RegisterFailHandler(ginkgo.Fail)
+	ginkgo.RunSpecs(t, "envtest StartWith")
+}
+
+var _ = ginkgo.Describe("StartWith", func() {
+	ginkgo.It("stops the control plane when a step after its start fails", func() {
+		// When StartWith leaves the servers running, this kill ends them, so
+		// a failed spec leaves nothing behind.
+		ginkgo.DeferCleanup(func() {
+			for pid := range ownServers() {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		})
+
+		failure := gomega.InterceptGomegaFailure(func() {
+			envtest.StartWith(envtest.Options{}, func(ctrl.Manager) error {
+				return errors.New("the register callback failed")
+			})
+		})
+		gomega.Expect(failure).To(gomega.MatchError(gomega.ContainSubstring("the register callback failed")))
+
+		gomega.Eventually(ownServers).
+			WithTimeout(30*time.Second).
+			WithPolling(100*time.Millisecond).
+			Should(gomega.BeEmpty(), "servers of the failed start still run")
+	})
+})
+
+// ownServers returns the command line of each etcd and kube-apiserver that
+// this test binary started and that still runs, by process id. It does not
+// see a server of another test binary or session.
+func ownServers() map[int]string {
+	// Glob fails only on a bad pattern.
+	dirs, _ := filepath.Glob("/proc/[0-9]*")
+
+	self := strconv.Itoa(os.Getpid())
+	found := map[int]string{}
+	for _, dir := range dirs {
+		// A process can exit between the glob and the reads.
+		status, err := os.ReadFile(filepath.Join(dir, "status"))
+		if err != nil || !strings.Contains(string(status), "\nPPid:\t"+self+"\n") {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "cmdline"))
 		if err != nil {
 			continue
 		}
-		cmdline := strings.ReplaceAll(string(raw), "\x00", " ")
-		for _, dir := range dirs {
-			if strings.Contains(cmdline, dir) {
-				found = append(found, cmdline)
-				break
-			}
+		args := strings.Split(string(raw), "\x00")
+		if name := filepath.Base(args[0]); name != "etcd" && name != "kube-apiserver" {
+			continue
 		}
+		pid, err := strconv.Atoi(filepath.Base(dir))
+		if err != nil {
+			continue
+		}
+		found[pid] = strings.Join(args, " ")
 	}
 	return found
 }
