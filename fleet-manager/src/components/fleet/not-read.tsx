@@ -13,8 +13,8 @@ export function notReadText(kinds: readonly string[], tab = false): string {
 }
 
 /**
- * oldCopyText says that the page shows an object, called noun, as it last
- * read it, for a page whose list of that kind stopped being read.
+ * oldCopyText says that the page shows its object as it last read it. noun
+ * names the kind of the object in words, such as "class".
  */
 export function oldCopyText(noun: string): string {
   return `This is the ${noun} as the page last read it. It can be old.`;
