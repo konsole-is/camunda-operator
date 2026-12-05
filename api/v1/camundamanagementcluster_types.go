@@ -731,7 +731,8 @@ type HubStatus struct {
 	// a backup once nothing of Web Modeler runs. A Web Modeler Deployment can
 	// exist with no record, and name no database in SPRING_DATASOURCE_URL.
 	// The field then holds the database of Hub, so that Hub waits for a
-	// backup.
+	// backup. While migration reads Migrating, the field holds the database
+	// that the migration runs on.
 	// +optional
 	WebModelerDatabaseAddress string `json:"webModelerDatabaseAddress,omitempty"`
 	// Migration is the step that the move has reached. It is empty while
