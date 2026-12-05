@@ -23,6 +23,7 @@ package envtest
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"path/filepath"
 	"time"
@@ -109,7 +110,7 @@ func StartWith(opts Options, register func(mgr ctrl.Manager) error) *Env {
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 
 	ginkgo.By("bootstrapping test environment")
-	cfg, err := control.Start()
+	cfg, err := StartControlPlane(control)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	gomega.Expect(cfg).NotTo(gomega.BeNil())
 
@@ -199,6 +200,20 @@ func ControlPlane(opts Options) (*crenvtest.Environment, error) {
 		ControlPlaneStartTimeout: 2 * time.Minute,
 		CRDInstallOptions:        crenvtest.CRDInstallOptions{MaxTime: time.Minute},
 	}, nil
+}
+
+// StartControlPlane starts the control plane control and returns its client
+// configuration. When the start fails, StartControlPlane stops the control
+// plane, so the caller has nothing to stop. The error is then the start
+// error, joined with the stop error when the stop fails too.
+func StartControlPlane(control *crenvtest.Environment) (*rest.Config, error) {
+	cfg, err := control.Start()
+	if err != nil {
+		// envtest starts etcd and kube-apiserver before it installs the CRDs,
+		// and it does not stop them when a later step fails.
+		return nil, errors.Join(err, control.Stop())
+	}
+	return cfg, nil
 }
 
 // Stop cancels the context of the manager and tears the control plane down.
