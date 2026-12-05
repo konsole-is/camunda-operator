@@ -444,7 +444,6 @@ func TestManagementAuthSpecInTheKeycloakModes(t *testing.T) {
 	)
 	assert.Equal(t, keycloakClientOptimize, spec.ClientID)
 	assert.Equal(t, keycloakAudienceOptimize, spec.Audience)
-	assert.Equal(t, "preferred_username", spec.UsernameClaim)
 	assert.Equal(t, "client_id", spec.ClientIDClaim)
 	assert.Equal(
 		t,
@@ -455,6 +454,15 @@ func TestManagementAuthSpecInTheKeycloakModes(t *testing.T) {
 		},
 		spec.ClientSecretRef,
 	)
+}
+
+// Optimize 8.9 keys the data of a person by the token subject and 8.10 by the
+// username claim, whose default is "sub", so a claim would orphan that data.
+func TestManagementAuthSpecInTheKeycloakModesNamesNoUsernameClaim(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, ManagementAuthSpec(newKeycloakInput(t, true, nil)).UsernameClaim)
+	assert.Empty(t, ManagementAuthSpec(newKeycloakInput(t, false, nil)).UsernameClaim)
 }
 
 // The oidc mode generates no credential of its own. The component is still

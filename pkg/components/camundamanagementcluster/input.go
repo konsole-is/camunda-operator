@@ -136,11 +136,12 @@ type IdentityProvider struct {
 	// Realm is the Keycloak realm. It is empty in the oidc mode.
 	Realm string
 	// UsernameClaim is the token claim that holds the username of a person,
-	// or empty for the default of each component.
+	// or empty for the default of each component. It is empty in the
+	// Keycloak modes.
 	UsernameClaim string
-	// TokenClaims are the claims of the tokens of this provider that the
-	// ManagementAuthConfig publishes for Optimize.
-	TokenClaims TokenClaims
+	// ClientIDClaim is the token claim that holds the client ID of a machine
+	// client, or empty when no claim identifies a client.
+	ClientIDClaim string
 	// AdminCredentials names the Secret with the Keycloak administrator that
 	// Management Identity signs in with to create the realm, the clients, and
 	// the initial administrator. It is nil in the oidc mode, which bootstraps
@@ -154,14 +155,6 @@ type IdentityProvider struct {
 	CABundle *v1.LocalSecretKeyRef
 	// Clients is the provider client of each component.
 	Clients ProviderClients
-}
-
-// TokenClaims are the claims that hold the username of a person and the
-// client ID of a machine client. In the Keycloak modes they are the claims of
-// a Keycloak token. In the oidc mode they are those of the platform config,
-// and either can be empty.
-type TokenClaims struct {
-	Username, ClientID string
 }
 
 // ProviderClients is the identity provider client of each component of the
@@ -344,7 +337,7 @@ func resolveOIDC(in Input) (IdentityProvider, error) {
 		TokenURL:         oidc.TokenURL,
 		JwksURL:          oidc.JWKSURL,
 		UsernameClaim:    oidc.UsernameClaim,
-		TokenClaims:      TokenClaims{Username: oidc.UsernameClaim, ClientID: oidc.ClientIDClaim},
+		ClientIDClaim:    oidc.ClientIDClaim,
 		Clients:          clients,
 	}, nil
 }
@@ -531,7 +524,7 @@ func keycloakProvider(
 		KeycloakURL:       backendURL,
 		KeycloakPublicURL: publicURL,
 		Realm:             realm,
-		TokenClaims:       TokenClaims{Username: keycloakUsernameClaim, ClientID: keycloakClientIDClaim},
+		ClientIDClaim:     keycloakClientIDClaim,
 		AdminCredentials:  admin,
 		CABundle:          caBundle,
 		Clients:           keycloakClients(in),

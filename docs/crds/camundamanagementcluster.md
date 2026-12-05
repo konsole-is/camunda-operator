@@ -582,9 +582,9 @@ A suspended management plane leaves every realm as it is. The move continues whe
 
 ## The contract that Optimize reads
 
-The operator writes one cluster-scoped [ManagementAuthConfig](managementauthconfig.md) with the endpoints and the token claims of the identity provider, the address of Management Identity, and the Optimize client. A `CamundaOptimize` reads it through `managementAuthRef`.
+The operator writes one cluster-scoped [ManagementAuthConfig](managementauthconfig.md) for Optimize. It holds the endpoints and the token claims of the identity provider, the address of Management Identity, and the Optimize client. A `CamundaOptimize` reads it through `managementAuthRef`.
 
-In the two Keycloak modes, the claims are `preferred_username` and `client_id`, the claims of a Keycloak token. In the `oidc` mode, they are `usernameClaim` and `clientIdClaim` of the [CamundaPlatformConfig](camundaplatformconfig.md#claims).
+In the two Keycloak modes, the contract names `client_id` as the client ID claim and no username claim. Optimize then identifies a person by the `sub` claim, as on 8.9. In the `oidc` mode, the claims are `usernameClaim` and `clientIdClaim` of the [CamundaPlatformConfig](camundaplatformconfig.md#claims).
 
 The contract has the name of this resource, unless `spec.managementAuthConfigName` names another. `status.managementAuthConfig` reports the name in use:
 

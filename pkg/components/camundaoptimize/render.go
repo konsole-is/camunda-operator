@@ -255,8 +255,8 @@ func zeebeEnv(in Input, importEnabled bool) []corev1.EnvVar {
 // identityEnv renders the Management Identity connection. The backend issuer
 // URL falls back to the issuer URL, which is what the contract documents for
 // an empty issuerBackendUrl. Optimize 8.10 derives its camunda.security OIDC
-// settings from these variables, and its Identity SDK still reads them to
-// check the Optimize permission and to look up users and tenants.
+// settings from these variables, and its Identity SDK reads them to check the
+// Optimize permission and to look up users and tenants.
 func identityEnv(in Input) []corev1.EnvVar {
 	auth := in.Auth.Spec
 	backend := auth.IssuerBackendURL
@@ -284,9 +284,7 @@ func identityEnv(in Input) []corev1.EnvVar {
 }
 
 // tokenClaimsMutation sets the token claims of the contract on an Optimize of
-// 8.10 or later, each one that the contract names. Optimize 8.10 classifies a
-// bearer token as the token of a person or of a client by them, and derives
-// every other OIDC setting from identityEnv.
+// 8.10 or later, each one that the contract names.
 func tokenClaimsMutation(in Input) deployment.Mutation {
 	auth := in.Auth.Spec
 	claims := []struct {
@@ -305,7 +303,9 @@ func tokenClaimsMutation(in Input) deployment.Mutation {
 	}
 
 	return deployment.Mutation{
-		Name:    mutationTokenClaims,
+		Name: mutationTokenClaims,
+		// Optimize 8.10 classifies a bearer token as the token of a person or
+		// of a client by these claims.
 		Feature: camundaversion.Gate(in.Optimize.Spec.Version, ">= 8.10.0-0"),
 		Mutate: func(m *deployment.Mutator) error {
 			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {

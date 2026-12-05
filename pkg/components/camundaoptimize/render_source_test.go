@@ -140,8 +140,8 @@ func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 	}
 }
 
-// checkOptimizeSource checks the variables and the constants of this package
-// against the Optimize source that read returns.
+// checkOptimizeSource checks the variables of serviceConfigEnv and the
+// constants of this package against the Optimize source that read returns.
 func checkOptimizeSource(t *testing.T, read func(path string) string) {
 	t.Helper()
 

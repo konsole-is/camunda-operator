@@ -159,10 +159,8 @@ const (
 	keycloakAuthPath  = "/protocol/openid-connect/auth"
 	keycloakTokenPath = "/protocol/openid-connect/token"
 	keycloakCertsPath = "/protocol/openid-connect/certs"
-	// keycloakUsernameClaim and keycloakClientIDClaim are the claims of a
-	// Keycloak token that hold the username of a person and the client ID of
-	// a machine client.
-	keycloakUsernameClaim = "preferred_username"
+	// keycloakClientIDClaim is the claim of a Keycloak token that holds the
+	// client ID of a machine client.
 	keycloakClientIDClaim = "client_id"
 
 	// The client ids that Management Identity creates.

@@ -76,7 +76,6 @@ func newInput(t *testing.T, mutate func(in *Input)) Input {
 				JwksURL:       "https://identity.example.com/realms/camunda/protocol/openid-connect/certs",
 				ClientID:      "optimize",
 				Audience:      "optimize-api",
-				UsernameClaim: "preferred_username",
 				ClientIDClaim: "client_id",
 				ClientSecretRef: v1.SecretKeyRef{
 					Name:      "optimize-client",

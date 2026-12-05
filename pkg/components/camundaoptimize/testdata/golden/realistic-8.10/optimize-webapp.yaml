@@ -82,8 +82,6 @@ spec:
             secretKeyRef:
               key: license
               name: camunda-license
-        - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM
-          value: preferred_username
         - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM
           value: client_id
         - name: OPTIMIZE_JAVA_OPTS

@@ -141,7 +141,7 @@ Optimize reads tenants and users from `spec.baseUrl` of the contract. That URL i
 
 From Camunda 8.10, Optimize reads two claims of a token to tell the token of a person from the token of an API client. The Optimize API answers `401` to a token that Optimize cannot classify as the token of a client. Camunda describes the claims in [Configure OIDC for Optimize](https://docs.camunda.io/docs/self-managed/concepts/authentication/authentication-to-optimize/#configure-oidc-for-optimize).
 
-On 8.10, the operator sets the claims that `usernameClaim` and `clientIdClaim` of the [ManagementAuthConfig](managementauthconfig.md#token-claims) name. A management plane writes the claims of its identity provider there. A claim that the contract leaves empty keeps the default of Optimize. To use another claim for one Optimize, set it in `extraEnv` of both workloads. An entry of `extraEnv` replaces the value of the operator.
+On 8.10, the operator sets the claims that `usernameClaim` and `clientIdClaim` of the [ManagementAuthConfig](managementauthconfig.md#token-claims) name. A management plane writes the claims of its identity provider there. A claim that the contract leaves empty keeps the default of Optimize: `sub` for the username, and no client ID claim. To use another claim for one Optimize, set it in `extraEnv` of both workloads. An entry of `extraEnv` replaces the value of the operator.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -162,7 +162,7 @@ spec:
   # ... the rest of your Optimize
 ```
 
-Optimize 8.10 logs deprecation warnings for the `CAMUNDA_OPTIMIZE_IDENTITY_*` variables that the operator sets. The variables stay, because Optimize 8.10 still checks the Optimize permission and looks up users and tenants with them.
+Optimize 8.10 still reads the `CAMUNDA_OPTIMIZE_IDENTITY_*` variables that the operator sets. It checks the Optimize permission and looks up users and tenants with them.
 
 ### The login callback
 
