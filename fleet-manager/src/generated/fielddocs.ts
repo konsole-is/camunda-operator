@@ -2316,6 +2316,22 @@ export const fieldDocs: FieldDocs = {
         "description": "Service is the name of a Service in the namespace of the resource.",
         "anchor": "#endpoint"
       },
+      "status.hub": {
+        "description": "Hub records the move of this management plane from Web Modeler to Hub.\nIt is absent while the plane ran neither of them.",
+        "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.hub.migration": {
+        "description": "Migration is the step that the move has reached. It is empty while\nWeb Modeler runs, and while no move started. The Hub of a plane that\nnever ran Web Modeler reads Completed at once. It stays empty for a Hub\non another database than the one of Web Modeler. A later move to the\nWeb Modeler database then waits for a backup too.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.webModelerDatabase": {
+        "description": "WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.webModelerDatabaseAddress": {
+        "description": "WebModelerDatabaseAddress is the database that Web Modeler ran on last,\nas <host>:<port>/<database>. When spec.hub.databaseConfigRef names this\ndatabase, through the DatabaseConfig of webModelerDatabase or through\nany other one, Hub migrates the database after a confirmed backup. A\nHub on another database, through another DatabaseConfig, starts without\na backup once nothing of Web Modeler runs. A Web Modeler Deployment can\nexist with no record, and name no database in SPRING_DATASOURCE_URL.\nThe field then holds the database of Hub, so that Hub waits for a\nbackup.",
+        "anchor": "#hubstatus"
+      },
       "status.managementAuthConfig": {
         "description": "ManagementAuthConfig is the name of the ManagementAuthConfig that this\nmanagement cluster writes. A CamundaOptimize reads it through its\nmanagementAuthRef.",
         "anchor": "#camundamanagementclusterstatus"

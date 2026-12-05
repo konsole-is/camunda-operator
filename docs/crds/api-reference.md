@@ -626,6 +626,7 @@ _Appears in:_
 | `clusters` _[AttachedClusterStatus](#attachedclusterstatus) array_ | Clusters lists every CamundaCluster that clusterSelector matched, and<br />shows whether the management plane serves it. |  | Optional: \{\} <br /> |
 | `optimize` _[AttachedOptimizeStatus](#attachedoptimizestatus) array_ | Optimize lists every CamundaOptimize that names the ManagementAuthConfig<br />of this management cluster and sets spec.externalUrl, sorted by<br />namespace and name. The management plane registers the login callback<br />of each one on the Optimize client of the realm.<br />The list is empty in the oidc mode. In that mode, the identity provider<br />of the platform config holds the callback URLs. |  | Optional: \{\} <br /> |
 | `callbackRealm` _[KeycloakRealmTarget](#keycloakrealmtarget)_ | CallbackRealm is the Keycloak realm that this management plane last<br />gave to Management Identity, in the externalKeycloak mode. Identity<br />registers the login callbacks of Optimize in this realm when it starts.<br />Thus the field appears with the realm, not with the first registration.<br />A value does not mean that the callbacks are still in the realm. When<br />the spec names another realm or the oidc mode, the operator first<br />removes the callbacks from this realm. The field stays until no<br />configuration of the old realm can write them back. That is the case<br />when no Management Identity pod of the old realm can run, and no<br />Deployment or ReplicaSet of it can start one. The field then disappears<br />or moves to the new realm. This change shows that the move is complete.<br />The field is absent after a move into the keycloak or the oidc mode.<br />It is also absent while no login callback of this operator is<br />registered anywhere and nothing can write one back. The operator runs the<br />Keycloak of the keycloak mode, and deletes it with the management plane<br />or when the plane leaves that mode. Thus the field never names the<br />realm of that Keycloak. During a move into either mode, the field still<br />names the realm that the plane leaves.<br />A Keycloak that is permanently gone never answers. To release its realm<br />with the callbacks in it, set the annotation<br />camunda.io/forget-callback-realm. Use the value that the<br />OptimizeCallbacksReady message names. |  | Optional: \{\} <br /> |
+| `hub` _[HubStatus](#hubstatus)_ | Hub records the move of this management plane from Web Modeler to Hub.<br />It is absent while the plane ran neither of them. |  | Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or StepFailed for a failed step. When the write of<br />the ManagementAuthConfig is the first failed step, Ready holds<br />WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when<br />spec.identity.admin changed after Management Identity first started.<br />Otherwise it follows the conditions of the deployed components. When<br />all of them are True, a failed OptimizeCallbacksReady makes Ready False<br />with its reason. The per-component conditions (KeycloakReady,<br />IdentityReady, ConsoleReady, WebModelerReady, HubReady,<br />ManagementAuthReady, SecretsReady, MirroredSecretsReady,<br />ServiceAccountsReady) and<br />OptimizeCallbacksReady also appear here. |  | Optional: \{\} <br /> |
 
 
@@ -1832,6 +1833,26 @@ _Appears in:_
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
 
 
+#### HubMigrationPhase
+
+_Underlying type:_ _string_
+
+HubMigrationPhase is the step that the move of a management plane from Web
+Modeler to Hub has reached.
+
+_Validation:_
+- Enum: [Quiesced Migrating Completed]
+
+_Appears in:_
+- [HubStatus](#hubstatus)
+
+| Field | Description |
+| --- | --- |
+| `Quiesced` | HubMigrationQuiesced means that Web Modeler is stopped, and that Hub<br />waits for a backup of the Web Modeler database.<br /> |
+| `Migrating` | HubMigrationMigrating means that one Hub pod migrates the Web Modeler<br />data in the database. The move does not go back from here.<br /> |
+| `Completed` | HubMigrationCompleted means that Hub serves from its database. The<br />migration does not run again.<br /> |
+
+
 #### HubSpec
 
 
@@ -1854,6 +1875,24 @@ _Appears in:_
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Hub pods a ServiceAccount of their own. When<br />unset, they run under spec.serviceAccount. When set, they run under<br />&lt;name&gt;-hub, or under name, and they do not get the access that a plugin<br />grants to the account of spec.serviceAccount. The name default needs<br />create false. |  | Optional: \{\} <br /> |
 | `restapi` _[WorkloadSpec](#workloadspec)_ | Restapi configures the workload of the restapi process. |  | Optional: \{\} <br /> |
 | `websockets` _[WorkloadSpec](#workloadspec)_ | Websockets configures the workload of the websockets process. |  | Optional: \{\} <br /> |
+
+
+#### HubStatus
+
+
+
+HubStatus records the move of a management plane from Web Modeler to Hub.
+
+
+
+_Appears in:_
+- [CamundaManagementClusterStatus](#camundamanagementclusterstatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `webModelerDatabase` _string_ | WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last. |  | Optional: \{\} <br /> |
+| `webModelerDatabaseAddress` _string_ | WebModelerDatabaseAddress is the database that Web Modeler ran on last,<br />as &lt;host&gt;:&lt;port&gt;/&lt;database&gt;. When spec.hub.databaseConfigRef names this<br />database, through the DatabaseConfig of webModelerDatabase or through<br />any other one, Hub migrates the database after a confirmed backup. A<br />Hub on another database, through another DatabaseConfig, starts without<br />a backup once nothing of Web Modeler runs. A Web Modeler Deployment can<br />exist with no record, and name no database in SPRING_DATASOURCE_URL.<br />The field then holds the database of Hub, so that Hub waits for a<br />backup. |  | Optional: \{\} <br /> |
+| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move has reached. It is empty while<br />Web Modeler runs, and while no move started. The Hub of a plane that<br />never ran Web Modeler reads Completed at once. It stays empty for a Hub<br />on another database than the one of Web Modeler. A later move to the<br />Web Modeler database then waits for a backup too. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
 
 
 #### IdentityAdminSpec

@@ -33,6 +33,7 @@ import (
 
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
@@ -82,11 +83,30 @@ type modelingApp struct {
 	component, condition string
 	// deployed is whether the spec runs the application.
 	deployed bool
+	// held removes both Deployments while the application is deployed. The
+	// pairing Secret and the Services stay, and the component stays in Ready.
+	held bool
 	// pusher is the Secret that pairs the processes.
 	pusher *secret.Resource
 	// restapi and websockets are the Deployments, each with its Service.
 	restapi, websockets               *deployment.Resource
 	restapiService, websocketsService *corev1.Service
+}
+
+// process is one Deployment of an application in the shape of this file.
+type process struct {
+	// comp is the workload, name the Deployment, and container its container.
+	comp, name string
+	container  corev1.Container
+	// strategy is the rollout of the Deployment. Nil keeps the Kubernetes
+	// default.
+	strategy *appsv1.DeploymentStrategy
+	// podLabels go on the pods next to the discovery labels, which the
+	// Deployment selects on.
+	podLabels map[string]string
+	// mutations run after the overrides of the workload block, so they win
+	// over them.
+	mutations []deployment.Mutation
 }
 
 // providerEnvNames are the names under which an application reads each
@@ -143,8 +163,8 @@ type pusherTarget struct {
 }
 
 // modelingComponents renders one application as one component: the Secret
-// that pairs the two processes, then the restapi and the websockets
-// Deployment with their Services. Both processes have to answer for the
+// that pairs the two processes, the two Services, and the websockets and the
+// restapi Deployment. Both processes have to answer for the
 // product to work, so one condition covers them, and the Secret is generated
 // for them alone, so it goes when they go.
 //
@@ -165,15 +185,20 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", app.component, err)
 	}
 
+	workloads := feature.NewBooleanGate(app.deployed && !app.held)
+
+	// The Deployments go last, and the restapi Deployment, which writes the
+	// database, last of all. A component that reconciled without an error has
+	// then applied it too.
 	comp, err := component.NewComponentBuilder().
 		WithName(app.component).
 		WithConditionType(component.ConditionType(app.condition)).
 		WithFeatureGate(gate).
 		WithResource(app.pusher, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(app.restapi, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
 		WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(app.websockets, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
 		WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
+		WithResource(app.websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
+		WithResource(app.restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -218,37 +243,34 @@ func pusherSecret(in Input, name, comp string, creds PusherCredentials) (*secret
 	return pusher, nil
 }
 
-// processDeployment builds the Deployment of one process, the workload comp,
-// with the override surfaces of its block layered on top. A nil strategy
-// keeps the Kubernetes default.
-func processDeployment(
-	in Input,
-	comp string,
-	name string,
-	spec corev1.Container,
-	strategy *appsv1.DeploymentStrategy,
-) (*deployment.Resource, error) {
+// processDeployment builds the Deployment of one process, with the override
+// surfaces of its block layered on top.
+func processDeployment(in Input, proc process) (*deployment.Resource, error) {
+	template := podTemplate(in, proc.comp, proc.container)
+	template.Labels = labels.Merge(proc.podLabels, template.Labels)
+
 	object := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
+			Name:      proc.name,
 			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, comp),
+			Labels:    managedLabels(in, proc.comp),
 		},
 		Spec: appsv1.DeploymentSpec{
-			Replicas: new(in.replicas(comp)),
-			Selector: &metav1.LabelSelector{MatchLabels: discoveryLabels(in, comp)},
-			Template: podTemplate(in, comp, spec),
+			Replicas: new(in.replicas(proc.comp)),
+			Selector: &metav1.LabelSelector{MatchLabels: discoveryLabels(in, proc.comp)},
+			Template: template,
 		},
 	}
-	if strategy != nil {
-		object.Spec.Strategy = *strategy
+	if proc.strategy != nil {
+		object.Spec.Strategy = *proc.strategy
 	}
 
 	workload, err := deployment.NewBuilder(object).
-		WithMutation(workloadmutations.Mutations(in.workload(comp), spec.Name)...).
+		WithMutation(workloadmutations.Mutations(in.workload(proc.comp), proc.container.Name)...).
+		WithMutation(proc.mutations...).
 		Build()
 	if err != nil {
-		return nil, fmt.Errorf("building the %s component: %w", comp, err)
+		return nil, fmt.Errorf("building the %s component: %w", proc.comp, err)
 	}
 
 	return workload, nil
@@ -285,7 +307,7 @@ func datasourceEnv(db *Database) []corev1.EnvVar {
 	return []corev1.EnvVar{
 		{
 			Name:  envDatasourceURL,
-			Value: fmt.Sprintf("jdbc:postgresql://%s:%d/%s", db.Host, db.Port, db.Name),
+			Value: datasourceScheme + DatabaseAddress(db),
 		},
 		{
 			Name:      envDatasourceUsername,

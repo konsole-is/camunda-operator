@@ -490,6 +490,77 @@ Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user o
 
 `HubReady` reports the two Hub workloads. See [Status](#status).
 
+### Move from Web Modeler to Hub
+
+Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. Another `DatabaseConfig` of the same database counts as the same database. Hub then migrates that database when it first starts, and the migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
+
+1. Back up the database of Management Identity. Camunda does not support a move from 8.10 back to 8.9, so you need this backup to go back. See [Upgrade Camunda 8.9 to 8.10 using Helm](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#prerequisites).
+2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler:
+
+    ```yaml
+    apiVersion: core.camunda.io/v1
+    kind: CamundaManagementCluster
+    metadata:
+      name: my-management
+      namespace: my-management-ns
+    spec:
+      identity:
+        version: "8.10.7"
+        # ... the rest of your Identity block
+      hub:
+        version: "8.10.9"
+        externalUrl: "https://hub.camunda.example.com"
+        websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+        databaseConfigRef: "my-web-modeler-db"
+        mail:
+          smtpHost: "smtp.example.com"
+          fromAddress: "noreply@example.com"
+      # ... the rest of your management cluster
+    ```
+
+3. Wait until `HubReady` reads `AwaitingBackup` and `status.hub.migration` reads `Quiesced`. Web Modeler is then gone, and no Hub pod runs. While Web Modeler stops, `HubReady` reads `PrerequisiteNotMet`, and the message names what is left. Do not back up the database before `AwaitingBackup`, because Web Modeler can still write to it.
+
+    ```yaml
+    status:
+      hub:
+        webModelerDatabase: my-web-modeler-db
+        webModelerDatabaseAddress: postgres.my-management-ns.svc:5432/web-modeler
+        migration: Quiesced
+      conditions:
+        - type: HubReady
+          status: "False"
+          reason: AwaitingBackup
+          message: 'Web Modeler is gone. Back up the database of DatabaseConfig my-web-modeler-db, then set the annotation camunda.io/hub-migration-backup-taken: "true" on this CamundaManagementCluster. Hub then migrates the Web Modeler data in that database, and the migration cannot be undone'
+    ```
+
+4. Back up the database that `my-web-modeler-db` names, with the tools of your database server. Camunda describes the backup in [Backup and restore Hub data](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore).
+5. Confirm the backup with the annotation below. `HubReady` then moves to `Migrating`. An annotation that you set before `AwaitingBackup` also counts. The migration then starts as soon as Web Modeler is gone. So set it only after the backup of step 4:
+
+    ```shell
+    kubectl annotate camundamanagementcluster my-management -n my-management-ns \
+      camunda.io/hub-migration-backup-taken=true
+    ```
+
+6. Wait until `HubReady` reads `Healthy`. While one Hub pod migrates the database, `HubReady` reads `Migrating`, and `status.hub.migration` reads `Migrating`. To follow the migration, read the log of that pod:
+
+    ```shell
+    kubectl logs -n my-management-ns deployment/my-management-hub-restapi
+    ```
+
+Nobody can sign in to Hub during the migration. No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of `spec.hub` or of a Secret that Hub reads restarts the migration pod. Hub then continues with the part of the migration that did not complete. When the migration is complete, Hub serves with all its replicas. `status.hub.migration` then reads `Completed`, and the migration does not run again. After that, the operator removes the annotation. A later move then needs a new backup.
+
+A plane that you suspend during the move stops the migration pod, and `HubReady` reads `Suspended`. When you resume the plane, the move goes on. If you suspend the plane before the migration starts, the migration starts only after you resume it.
+
+When the migration fails, the message of `HubReady` carries the error, and `HubReady` keeps the reason `Migrating`. The operator does not roll back. If a field of `spec.hub` caused the error, for example the resources of `hub.restapi`, correct it. The migration then starts again on the database as it is. To start again from your backup, remove `spec.hub`, and wait until no Hub pod is left. Then restore the database, and add `spec.hub` again. `HubReady` then reads `AwaitingBackup` again, as in step 3.
+
+While `HubReady` reads `PrerequisiteNotMet` or `AwaitingBackup`, the database of Web Modeler is not changed yet, and you can go back to Web Modeler. Restore the database of Management Identity from your backup. Then, in one change, remove `hub` and put back `console`, `webModeler`, and the 8.9 version of `identity`.
+
+After the migration started, Web Modeler 8.9 does not work on the database any more. To go back then, remove `spec.hub`, and wait until no Hub pod is left. Then restore the databases of Web Modeler and of Management Identity from your backups, and put back Web Modeler as above.
+
+A Hub on another database skips the backup step and starts when Web Modeler is gone. It starts without the projects of Web Modeler. The projects stay in the database of Web Modeler, and `status.hub.webModelerDatabase` still names it. If you later point that Hub at the database of Web Modeler, the plane stops Hub and waits for a backup, as in step 3.
+
+In the two Keycloak modes, the realm keeps the `console` client of Management Identity 8.9. Management Identity 8.10 does not remove it, and Hub does not use it. Remove it in Keycloak when you no longer need it. The first administrator keeps the roles `Console`, `Web Modeler`, and `Web Modeler Admin`. These roles give the same access in Hub as `DevOps`, `Hub`, and `Hub Admin`, as Camunda describes in [Manage roles](https://docs.camunda.io/docs/self-managed/components/management-identity/application-user-group-role-management/manage-roles/).
+
 ## Clusters
 
 `spec.clusterSelector` selects the orchestration clusters that Console and Hub list and that Web Modeler and Hub deploy to. It follows the Kubernetes label selector convention:
@@ -808,6 +879,9 @@ status:
 | `ConsoleReady`, `WebModelerReady`, `HubReady` | `Healthy` / `Disabled` | Every replica is ready, or the block is unset. | Nothing. |
 | `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Creating` / `Updating` / `Scaling` | The workload rolls out or scales. | Wait. If the reason does not change, read the pods of the Deployment. |
 | `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Degraded` / `Down` | The workload is still not ready at the end of the [grace period](../architecture.md#status-conventions), 30 minutes by default. `Degraded` means that every Deployment of the condition has a ready replica, but not all replicas are ready or a rollout is not finished. `Down` means that a Deployment of the condition has no ready replica. | Read the pods and events of the Deployment that the message names. |
+| `HubReady` | `AwaitingBackup` | `spec.hub` names the database of Web Modeler, and Hub waits for a backup of it. Web Modeler is stopped. | Back up the database, then set the annotation that the message names. See [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
+| `HubReady` | `Migrating` | One Hub pod migrates the data of Web Modeler. The message carries the error of a failed pod. | Wait. If the message carries an error, see [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
+| `HubReady` | `PrerequisiteNotMet` | Hub waits until Web Modeler is gone. The message names what is left of Web Modeler. | Wait. Do not back up the Web Modeler database yet. |
 | `KeycloakReady`, `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Suspending` / `Suspended` | `spec.suspend` is `true`. The workload goes to zero, or is at zero. | Nothing. |
 | `ManagementAuthReady` | `Healthy` | The `ManagementAuthConfig` is up to date. | Nothing. |
 | `ManagementAuthReady` | `WriteFailed` | The operator failed to write the `ManagementAuthConfig`. The message carries the answer of the API server. | Read the message. The operator tries again. |
@@ -826,7 +900,7 @@ status:
 | `OptimizeCallbacksReady` | `RealmClaimedElsewhere` | Another management plane holds the realm. | Read the `Ready` row. |
 | `Ready` | `Healthy` | Every workload is ready, the contract is written, and the callbacks are registered. | Nothing. |
 | `Ready` | `Suspended` | `spec.suspend` is `true` and every workload is at zero. `Ready` is `True`. | Nothing. Set `suspend: false` to bring the management plane back. |
-| `Ready` | `Creating` / `Updating` / `Scaling` / `Failing` / `Degraded` / `Down` / `Suspending` / `PendingSuspension` / `PrerequisiteNotMet` | The reason of the condition that holds `Ready` back. The message names it. | Read the row of that condition. |
+| `Ready` | `Creating` / `Updating` / `Scaling` / `Failing` / `Degraded` / `Down` / `Suspending` / `PendingSuspension` / `PrerequisiteNotMet` / `AwaitingBackup` / `Migrating` | The reason of the condition that holds `Ready` back. The message names it. | Read the row of that condition. |
 | `Ready` | `ImmutableAfterStart` | `spec.identity.admin` asks for an administrator claim that Management Identity did not start with. The message names both claims. | See [The first administrator](#the-first-administrator). |
 | `Ready` | `OptimizeClientMissing` / `ConnectionFailed` / `AdminRoleGrantFailed` / `InvalidCABundle` | The realm is not in the state the management plane needs. | Read the `OptimizeCallbacksReady` row. |
 | `Ready` | `KeycloakOperatorNotInstalled` | `spec.identityProvider.keycloak` is set and the Kubernetes cluster does not serve the `Keycloak` kind. | Install the Keycloak Operator and restart the operator, or select another mode. See [Installation](../installation.md#requirements). |

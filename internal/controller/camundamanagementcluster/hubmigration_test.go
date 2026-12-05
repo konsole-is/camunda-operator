@@ -1,0 +1,486 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package camundamanagementcluster
+
+import (
+	"testing"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	"github.com/stretchr/testify/assert"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
+)
+
+var _ = Describe("The move from Web Modeler to Hub", func() {
+	It("remembers the database that Web Modeler runs on", func() {
+		s := newScenario(withWebModeler)
+
+		Eventually(func(g Gomega) {
+			hub := readManagementCluster(g, s.mc).Status.Hub
+			g.Expect(hub).NotTo(BeNil())
+			g.Expect(hub.WebModelerDatabase).To(Equal(s.mc.Spec.WebModeler.DatabaseConfigRef))
+			g.Expect(hub.WebModelerDatabaseAddress).To(HavePrefix("postgres." + s.namespace + ".svc:5432/web-modeler-"))
+			g.Expect(hub.Migration).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// The record must hold before Web Modeler writes, so a Web Modeler whose
+	// apply the API server refuses is recorded all the same.
+	It("remembers the database of a Web Modeler that the API server refuses", func() {
+		s := newScenario(withWebModeler, func(f *fixture) {
+			refuseDeployment(client.ObjectKey{Namespace: f.mc.Namespace, Name: components.WebModelerRestapiName(f.mc)})
+		})
+
+		awaitWebModelerDatabase(s)
+		Consistently(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
+		}, "2s", interval).Should(Succeed())
+	})
+
+	It("stops Web Modeler, waits for the backup, migrates with one pod, and then serves", func() {
+		s := newScenario(withConsole, withWebModeler)
+		database := awaitWebModelerDatabase(s)
+
+		moveToHubOn(s.mc, database, false)
+
+		Eventually(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
+			expectDeploymentGone(g, s.namespace, components.WebModelerWebsocketsName(s.mc))
+			expectDeploymentGone(g, s.namespace, components.ConsoleName(s.mc))
+			expectDeploymentGone(g, s.namespace, components.HubRestapiName(s.mc))
+			expectDeploymentGone(g, s.namespace, components.HubWebsocketsName(s.mc))
+
+			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+			g.Expect(hub.Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(hub.Reason).To(Equal(v1.ReasonAwaitingBackup))
+			g.Expect(hub.Message).To(ContainSubstring(database))
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationQuiesced))
+		}, timeout, interval).Should(Succeed())
+		Eventually(func(g Gomega) {
+			stampDeploymentReady(g, client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)})
+			ready := conditionOf(g, s.mc, v1.ConditionReady)
+			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(ready.Reason).To(Equal(v1.ReasonAwaitingBackup))
+		}, timeout, interval).Should(Succeed())
+
+		confirmBackup(s.mc, true)
+
+		var migrating *appsv1.Deployment
+		Eventually(func(g Gomega) {
+			migrating = readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			g.Expect(*migrating.Spec.Replicas).To(Equal(int32(1)))
+			g.Expect(migrating.Spec.Template.Spec.Containers[0].LivenessProbe).To(BeNil())
+			g.Expect(migrating.Spec.Template.Spec.Containers[0].StartupProbe).To(BeNil())
+			g.Expect(selects(g, s.namespace, components.HubRestapiName(s.mc), migrating)).To(BeFalse())
+			websockets := readDeployment(g, s.namespace, components.HubWebsocketsName(s.mc))
+			g.Expect(*websockets.Spec.Replicas).To(BeZero())
+
+			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+			g.Expect(hub.Reason).To(Equal(v1.ReasonMigrating))
+			g.Expect(conditionOf(g, s.mc, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationMigrating))
+		}, timeout, interval).Should(Succeed())
+
+		markPodReady(startDeploymentPod(client.ObjectKeyFromObject(migrating)))
+
+		Eventually(func(g Gomega) {
+			latest := readManagementCluster(g, s.mc)
+			g.Expect(latest.Status.Hub.Migration).To(Equal(v1.HubMigrationCompleted))
+			g.Expect(latest.Annotations).NotTo(HaveKey(components.HubMigrationBackupAnnotation))
+			serving := readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			g.Expect(serving.Spec.Template.Spec.Containers[0].LivenessProbe).NotTo(BeNil())
+			g.Expect(selects(g, s.namespace, components.HubRestapiName(s.mc), serving)).To(BeTrue())
+		}, timeout, interval).Should(Succeed())
+		expectReadyWhileStamping(
+			s.mc,
+			client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)},
+			client.ObjectKey{Namespace: s.namespace, Name: components.HubRestapiName(s.mc)},
+			client.ObjectKey{Namespace: s.namespace, Name: components.HubWebsocketsName(s.mc)},
+		)
+	})
+
+	It("starts a Hub of a fresh plane at once", func() {
+		s := newScenario(withHub)
+
+		Eventually(func(g Gomega) {
+			readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub).To(Equal(
+				&v1.HubStatus{Migration: v1.HubMigrationCompleted},
+			))
+		}, timeout, interval).Should(Succeed())
+		expectNoMove(s)
+	})
+
+	It("starts a Hub on another database than Web Modeler once Web Modeler is gone", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+
+		moveToHub(s.mc)
+
+		Eventually(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
+			readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			hub := readManagementCluster(g, s.mc).Status.Hub
+			g.Expect(hub.WebModelerDatabase).To(Equal(database))
+			g.Expect(hub.Migration).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+		expectNoMove(s)
+	})
+
+	// A second DatabaseConfig of the database of Web Modeler names the same
+	// data, so it does not skip the backup.
+	It("waits for a backup when Hub reaches the Web Modeler database through another DatabaseConfig", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+
+		moveToHubOn(s.mc, aliasDatabase(s.namespace, database), false)
+
+		Eventually(func(g Gomega) {
+			g.Expect(conditionOf(g, s.mc, v1.ConditionHubReady).Reason).To(Equal(v1.ReasonAwaitingBackup))
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.HubRestapiName(s.mc))
+		}, "2s", interval).Should(Succeed())
+	})
+
+	It("starts no migration and asks for no backup while a Web Modeler pod is left", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		leftover := startWebModelerPod(s)
+
+		moveToHubOn(s.mc, database, true)
+
+		Eventually(func(g Gomega) {
+			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+			g.Expect(hub.Reason).To(Equal(string(component.PrerequisiteNotMet)))
+			g.Expect(hub.Message).To(ContainSubstring("Pod " + leftover.Name))
+			g.Expect(hub.Message).NotTo(ContainSubstring("then set the annotation"))
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			expectDeploymentGone(g, s.namespace, components.HubRestapiName(s.mc))
+		}, "3s", interval).Should(Succeed())
+
+		Expect(k8sClient.Delete(ctx, leftover, client.GracePeriodSeconds(0))).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationMigrating))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// A lost status write after the apply of the migration would leave the
+	// record at Quiesced, and a later pass could stop Hub in the middle of it.
+	It("records the start of the migration before Hub applies", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		moveToHubOn(s.mc, database, false)
+		Eventually(func(g Gomega) {
+			g.Expect(conditionOf(g, s.mc, v1.ConditionHubReady).Reason).To(Equal(v1.ReasonAwaitingBackup))
+		}, timeout, interval).Should(Succeed())
+		refuseDeployment(client.ObjectKey{Namespace: s.namespace, Name: components.HubRestapiName(s.mc)})
+
+		confirmBackup(s.mc, true)
+
+		Eventually(func(g Gomega) {
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationMigrating))
+		}, timeout, interval).Should(Succeed())
+		expectDeploymentGone(Default, s.namespace, components.HubRestapiName(s.mc))
+	})
+
+	It("keeps a failed migration in place and reports the failure", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		moveToHubOn(s.mc, database, true)
+		migrating := awaitMigrationDeployment(s)
+
+		pod := startDeploymentPod(client.ObjectKeyFromObject(migrating))
+		Eventually(func(g Gomega) {
+			var latest corev1.Pod
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pod), &latest)).To(Succeed())
+			latest.Status.ContainerStatuses[0].RestartCount = 3
+			latest.Status.ContainerStatuses[0].LastTerminationState = corev1.ContainerState{
+				Terminated: &corev1.ContainerStateTerminated{
+					ExitCode: 1, Reason: "Error", Message: "Validate failed: Migrations have failed validation",
+				},
+			}
+			g.Expect(k8sClient.Status().Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+			g.Expect(hub.Reason).To(Equal(v1.ReasonMigrating))
+			g.Expect(hub.Message).To(ContainSubstring("Migrations have failed validation"))
+		}, timeout, interval).Should(Succeed())
+
+		confirmBackup(s.mc, false)
+		Consistently(func(g Gomega) {
+			restapi := readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+			g.Expect(restapi.Spec.Template.Labels).To(HaveKeyWithValue(components.HubMigrationLabel, "true"))
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationMigrating))
+		}, "3s", interval).Should(Succeed())
+	})
+
+	It("does not wait for a backup again after the move completed", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		moveToHubOn(s.mc, database, true)
+		markPodReady(startDeploymentPod(client.ObjectKeyFromObject(awaitMigrationDeployment(s))))
+		Eventually(func(g Gomega) {
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationCompleted))
+		}, timeout, interval).Should(Succeed())
+
+		confirmBackup(s.mc, true)
+
+		Eventually(func(g Gomega) {
+			g.Expect(readManagementCluster(g, s.mc).Annotations).NotTo(HaveKey(components.HubMigrationBackupAnnotation))
+		}, timeout, interval).Should(Succeed())
+		expectNoMove(s)
+	})
+})
+
+// awaitWebModelerDatabase waits until the plane of s records the database of
+// its Web Modeler, and returns it.
+func awaitWebModelerDatabase(s scenario) string {
+	GinkgoHelper()
+
+	database := s.mc.Spec.WebModeler.DatabaseConfigRef
+	Eventually(func(g Gomega) {
+		hub := readManagementCluster(g, s.mc).Status.Hub
+		g.Expect(hub).NotTo(BeNil())
+		g.Expect(hub.WebModelerDatabase).To(Equal(database))
+	}, timeout, interval).Should(Succeed())
+
+	return database
+}
+
+// moveToHubOn moves a Web Modeler plane to Hub on database in one update, with
+// the backup confirmed when confirmed is true.
+func moveToHubOn(mc *v1.CamundaManagementCluster, database string, confirmed bool) {
+	GinkgoHelper()
+
+	Eventually(func() error {
+		var latest v1.CamundaManagementCluster
+		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(mc), &latest); err != nil {
+			return err
+		}
+		modeler := latest.Spec.WebModeler
+		latest.Spec.Identity.Version = identity810
+		latest.Spec.Console = nil
+		latest.Spec.WebModeler = nil
+		latest.Spec.Hub = &v1.HubSpec{
+			Version:               "8.10.9",
+			ExternalURL:           modeler.ExternalURL,
+			WebsocketsExternalURL: modeler.WebsocketsExternalURL,
+			DatabaseConfigRef:     database,
+			Mail:                  modeler.Mail,
+		}
+		if confirmed {
+			if latest.Annotations == nil {
+				latest.Annotations = map[string]string{}
+			}
+			latest.Annotations[components.HubMigrationBackupAnnotation] = "true"
+		}
+
+		return k8sClient.Update(ctx, &latest)
+	}, timeout, interval).Should(Succeed())
+}
+
+// confirmBackup sets the backup annotation on the plane, or removes it.
+func confirmBackup(mc *v1.CamundaManagementCluster, confirmed bool) {
+	GinkgoHelper()
+
+	Eventually(func(g Gomega) {
+		latest := readManagementCluster(g, mc)
+		if latest.Annotations == nil {
+			latest.Annotations = map[string]string{}
+		}
+		delete(latest.Annotations, components.HubMigrationBackupAnnotation)
+		if confirmed {
+			latest.Annotations[components.HubMigrationBackupAnnotation] = "true"
+		}
+		g.Expect(k8sClient.Update(ctx, latest)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// awaitMigrationDeployment waits for the Hub restapi Deployment of the
+// migration, and returns it.
+func awaitMigrationDeployment(s scenario) *appsv1.Deployment {
+	GinkgoHelper()
+
+	var migrating *appsv1.Deployment
+	Eventually(func(g Gomega) {
+		migrating = readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+		g.Expect(migrating.Spec.Template.Labels).To(HaveKeyWithValue(components.HubMigrationLabel, "true"))
+	}, timeout, interval).Should(Succeed())
+
+	return migrating
+}
+
+// expectNoMove asserts for a while that the plane of s never waits for a
+// backup and never migrates.
+func expectNoMove(s scenario) {
+	GinkgoHelper()
+
+	Consistently(func(g Gomega) {
+		hub := conditionOf(g, s.mc, v1.ConditionHubReady)
+		g.Expect(hub.Reason).NotTo(BeElementOf(v1.ReasonAwaitingBackup, v1.ReasonMigrating))
+		restapi := readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+		g.Expect(restapi.Spec.Template.Labels).NotTo(HaveKey(components.HubMigrationLabel))
+	}, "3s", interval).Should(Succeed())
+}
+
+// selects reports whether the Service called name sends traffic to the pods
+// of workload.
+func selects(g Gomega, namespace, name string, workload *appsv1.Deployment) bool {
+	var svc corev1.Service
+	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &svc)).To(Succeed())
+
+	return k8slabels.SelectorFromSet(svc.Spec.Selector).Matches(k8slabels.Set(workload.Spec.Template.Labels))
+}
+
+// startWebModelerPod creates a pod of the Web Modeler restapi Deployment of
+// s, the way a Deployment controller leaves one behind while it stops.
+func startWebModelerPod(s scenario) *corev1.Pod {
+	GinkgoHelper()
+
+	return startDeploymentPod(client.ObjectKey{Namespace: s.namespace, Name: components.WebModelerRestapiName(s.mc)})
+}
+
+// aliasDatabase creates a second DatabaseConfig of the database that the
+// DatabaseConfig called name opens, and returns its name.
+func aliasDatabase(namespace, name string) string {
+	GinkgoHelper()
+
+	var original v1.DatabaseConfig
+	Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &original)).To(Succeed())
+	alias := &v1.DatabaseConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "dbc-alias-" + utilrand.String(8), Namespace: namespace},
+		Spec:       original.Spec,
+	}
+	Expect(k8sClient.Create(ctx, alias)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, alias) })
+
+	return alias.Name
+}
+
+// refuseDeployment makes the API server refuse every create and update of the
+// Deployment at key, and waits until it does. The policy goes away with the
+// spec.
+func refuseDeployment(key client.ObjectKey) {
+	GinkgoHelper()
+
+	name := "refuse-" + key.Name
+	policy := &admissionregistrationv1.ValidatingAdmissionPolicy{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
+			MatchConstraints: &admissionregistrationv1.MatchResources{
+				ResourceRules: []admissionregistrationv1.NamedRuleWithOperations{{
+					RuleWithOperations: admissionregistrationv1.RuleWithOperations{
+						Operations: []admissionregistrationv1.OperationType{
+							admissionregistrationv1.Create,
+							admissionregistrationv1.Update,
+						},
+						Rule: admissionregistrationv1.Rule{
+							APIGroups:   []string{"apps"},
+							APIVersions: []string{"v1"},
+							Resources:   []string{"deployments"},
+						},
+					},
+				}},
+			},
+			Validations: []admissionregistrationv1.Validation{{
+				Expression: "object.metadata.namespace != '" + key.Namespace + "' || " +
+					"object.metadata.name != '" + key.Name + "'",
+			}},
+		},
+	}
+	binding := &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        name,
+			ValidationActions: []admissionregistrationv1.ValidationAction{admissionregistrationv1.Deny},
+		},
+	}
+	Expect(k8sClient.Create(ctx, policy)).To(Succeed())
+	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
+	DeferCleanup(func() {
+		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, binding))).To(Succeed())
+		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, policy))).To(Succeed())
+	})
+
+	selector := map[string]string{"probe": "refused"}
+	probe := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace},
+		Spec: appsv1.DeploymentSpec{
+			Selector: &metav1.LabelSelector{MatchLabels: selector},
+			Template: corev1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{Labels: selector},
+				Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: "probe"}}},
+			},
+		},
+	}
+	Eventually(func(g Gomega) {
+		err := k8sClient.Create(ctx, probe.DeepCopy(), client.DryRunAll)
+		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).
+			To(BeTrue(), "the policy refuses the Deployment")
+	}, timeout, interval).Should(Succeed())
+}
+
+// A step of the move that reports nothing takes off the HubReady that an
+// earlier step staged, so that the Hub component starts its grace period
+// afresh. A condition of the Hub component itself stays.
+func TestClearHubMigrationDropsAStaleStep(t *testing.T) {
+	t.Parallel()
+
+	staged := func(reason string) *v1.CamundaManagementCluster {
+		mc := &v1.CamundaManagementCluster{}
+		meta.SetStatusCondition(mc.GetStatusConditions(), metav1.Condition{
+			Type: v1.ConditionHubReady, Status: metav1.ConditionFalse, Reason: reason,
+			LastTransitionTime: metav1.NewTime(time.Now().Add(-2 * time.Hour)),
+		})
+		return mc
+	}
+
+	for _, reason := range []string{
+		v1.ReasonAwaitingBackup, v1.ReasonMigrating, string(component.PrerequisiteNotMet),
+	} {
+		mc := staged(reason)
+		clearHubMigration(mc, components.HubMigration{Phase: components.HubPhaseNormal})
+		assert.Nil(t, meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady), reason)
+
+		kept := staged(reason)
+		clearHubMigration(kept, components.HubMigration{Reason: v1.ReasonMigrating})
+		assert.NotNil(t, meta.FindStatusCondition(kept.Status.Conditions, v1.ConditionHubReady), reason)
+	}
+
+	own := staged("Updating")
+	clearHubMigration(own, components.HubMigration{})
+	assert.NotNil(t, meta.FindStatusCondition(own.Status.Conditions, v1.ConditionHubReady))
+}
