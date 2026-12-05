@@ -5385,7 +5385,7 @@ _Appears in:_
 | `backupStorage` | SlotBackupStorage fills the backup storage reference of the cluster.<br /> |
 | `secondaryStorage` | SlotSecondaryStorage fills spec.storage of the cluster.<br /> |
 | `externalAccess` | SlotExternalAccess fills the external URLs of a cluster or a<br />management cluster.<br /> |
-| `managementDatabases` | SlotManagementDatabases fills the database references of Keycloak,<br />Identity, and Web Modeler in a management cluster.<br /> |
+| `managementDatabases` | SlotManagementDatabases fills the database references of Keycloak,<br />Identity, Web Modeler, and Hub in a management cluster.<br /> |
 | `connectorsIdentity` | SlotConnectorsIdentity fills the ServiceAccount annotations of the<br />Connectors.<br /> |
 
 

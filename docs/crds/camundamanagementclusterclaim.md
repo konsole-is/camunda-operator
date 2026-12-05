@@ -99,8 +99,9 @@ The claim must select an option of the section `management-database`. Without it
 | `management.identityProvider.keycloak` set | `keycloak`, `identity` |
 | `management.identityProvider.externalKeycloak` or `oidc` set | `identity` |
 | `management.webModeler` set | adds `webModeler` |
+| `management.hub` set | adds `hub` |
 
-The option writes one `DatabaseConfig` for each item, and the plane names them in `databaseConfigRef` of Keycloak, Management Identity, and Web Modeler. When you turn on Web Modeler after creation, the plane stays without Web Modeler until the option reports the new `DatabaseConfig`. Until then, `ManagementClusterReady` is `False` with reason `Blocked`, and the message is `waiting for the outputs of management-database`.
+The option writes one `DatabaseConfig` for each item, and the plane names them in `databaseConfigRef` of Keycloak, Management Identity, Web Modeler, and Hub. When you turn on Web Modeler or Hub after creation, the plane stays without it until the option reports the new `DatabaseConfig`. Until then, `ManagementClusterReady` is `False` with reason `Blocked`, and the message is `waiting for the outputs of management-database`.
 
 ## Access
 
@@ -163,7 +164,9 @@ spec:
   # ... the rest of your claim
 ```
 
-The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`. See [Hub](camundamanagementcluster.md#hub) on the `CamundaManagementCluster` for what the plane runs.
+The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`.
+
+Hub gets the database of Web Modeler. When a claim moves from `webModeler` to `hub`, `databases` lists `hub` in place of `webModeler`. Then `spec.hub.databaseConfigRef` of the plane names the `DatabaseConfig` that Web Modeler used. The projects of Web Modeler stay in that database. With `management-database-server`, this needs no step. With `existing-database-configs`, set its parameter `hub` to the `DatabaseConfig` of `webModeler`. See [Existing resources](pluginrequest.md#existing-resources). See [Hub](camundamanagementcluster.md#hub) on the `CamundaManagementCluster` for what the plane runs.
 
 ## Identity mode
 

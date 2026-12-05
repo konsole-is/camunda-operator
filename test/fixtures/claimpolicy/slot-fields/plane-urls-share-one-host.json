@@ -168,7 +168,8 @@
           "outputs": {
             "keycloakDatabaseConfig": "plane-keycloak",
             "identityDatabaseConfig": "plane-identity",
-            "webModelerDatabaseConfig": "plane-web-modeler"
+            "webModelerDatabaseConfig": "plane-web-modeler",
+            "hubDatabaseConfig": "plane-web-modeler"
           }
         }
       }
@@ -181,6 +182,12 @@
         "path": "spec.console.externalUrl",
         "section": "access",
         "value": "https://plane.example.com/console"
+      },
+      {
+        "kind": "CamundaManagementCluster",
+        "path": "spec.hub.databaseConfigRef",
+        "section": "management-database",
+        "value": "plane-web-modeler"
       },
       {
         "kind": "CamundaManagementCluster",
