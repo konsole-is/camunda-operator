@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -84,7 +85,7 @@ func TestDeleteRunDeletesTheServersThenWhatTheyOwnThenTheClasses(t *testing.T) {
 	}}
 	s := newClassTestSuite(t, cfg, funcs, class, server, contract)
 
-	err := s.deleteRun(t.Context(), []client.Object{class.DeepCopy(), server.DeepCopy()})
+	err := s.deleteRun(t.Context(), []client.Object{class.DeepCopy(), server.DeepCopy()}, nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{describe(server), describe(contract), describe(class)}, deleted)
@@ -102,7 +103,7 @@ func TestDeleteRunNamesTheObjectsThatRemainAfterTheDeletionTimeout(t *testing.T)
 	class.Finalizers = []string{"example.com/managed-postgres"}
 	s := newClassTestSuite(t, cfg, interceptor.Funcs{}, class, server)
 
-	err := s.deleteRun(t.Context(), []client.Object{class.DeepCopy(), server.DeepCopy()})
+	err := s.deleteRun(t.Context(), []client.Object{class.DeepCopy(), server.DeepCopy()}, nil)
 
 	assert.ErrorContains(t, err, "the servers of the run to be gone within 1s: "+describe(server)+" still exists")
 	assert.ErrorContains(t, err, "the classes of the run to be gone within 1s: "+describe(class)+" still exists")
@@ -119,8 +120,50 @@ func TestDeleteRunDeletesAContractOfANameOfTheRunWithoutAnOwner(t *testing.T) {
 	}}
 	s := newClassTestSuite(t, cfg, interceptor.Funcs{}, server, unowned)
 
-	require.NoError(t, s.deleteRun(t.Context(), []client.Object{server.DeepCopy()}))
+	require.NoError(t, s.deleteRun(t.Context(), []client.Object{server.DeepCopy()}, nil))
 
 	err := s.client.Get(t.Context(), client.ObjectKeyFromObject(unowned), &v1.DatabaseServerConfig{})
 	assert.True(t, apierrors.IsNotFound(err), "got %v", err)
+}
+
+func TestDeleteRunKeepsTheContractsOfTheNamesOfTheRunThatExistedBefore(t *testing.T) {
+	cfg := validClassConfig()
+	cfg.Timeouts.Deletion = time.Second
+	_, server, _ := runObjects(cfg.Namespace)
+	var before []client.Object
+	for _, name := range []string{server.Spec.DatabaseServerConfig, server.Spec.DatabaseServerConfig + renamedSuffix} {
+		before = append(before, &v1.DatabaseServerConfig{ObjectMeta: metav1.ObjectMeta{
+			Namespace: cfg.Namespace,
+			Name:      name,
+			UID:       types.UID(name + "-uid"),
+		}})
+	}
+	s := newClassTestSuite(t, cfg, interceptor.Funcs{}, append(before, server)...)
+	kept, err := s.existingContracts(t.Context(), contractNamesOf([]client.Object{server}))
+	require.NoError(t, err)
+
+	require.NoError(t, s.deleteRun(t.Context(), []client.Object{server.DeepCopy()}, kept))
+
+	for _, contract := range before {
+		assert.NoError(t, s.client.Get(t.Context(), client.ObjectKeyFromObject(contract), &v1.DatabaseServerConfig{}))
+	}
+}
+
+func TestDeleteRunKeepsAContractOfANameOfTheRunThatAnotherOwnerHolds(t *testing.T) {
+	cfg := validClassConfig()
+	cfg.Timeouts.Deletion = time.Second
+	_, server, _ := runObjects(cfg.Namespace)
+	foreign := &v1.DatabaseServerConfig{ObjectMeta: metav1.ObjectMeta{
+		Namespace: cfg.Namespace,
+		Name:      server.Spec.DatabaseServerConfig,
+		UID:       "foreign-uid",
+		OwnerReferences: []metav1.OwnerReference{
+			{APIVersion: "v1", Kind: "ConfigMap", Name: "other", UID: "other-uid"},
+		},
+	}}
+	s := newClassTestSuite(t, cfg, interceptor.Funcs{}, server, foreign)
+
+	require.NoError(t, s.deleteRun(t.Context(), []client.Object{server.DeepCopy()}, nil))
+
+	assert.NoError(t, s.client.Get(t.Context(), client.ObjectKeyFromObject(foreign), &v1.DatabaseServerConfig{}))
 }

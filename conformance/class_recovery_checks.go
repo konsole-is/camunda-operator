@@ -23,6 +23,7 @@ import (
 	"slices"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -72,7 +73,8 @@ var classRecoveryChecks = []classCheck{
 			ID: ClassRecovery,
 			Description: "A recovery request on the contract gets the answer Completed in spec.pitr.lastRecovery " +
 				"and in status.recovery. spec.recovery stays on the contract, and the server gets Ready=True again. " +
-				"When CLASS-CONTRACT-REACHABLE runs, the contract keeps its status.systemIdentifier.",
+				"When CLASS-CONTRACT-REACHABLE runs, a probe after the answer reads the same " +
+				"status.systemIdentifier.",
 			Skippable: true,
 		},
 		run: checkClassRecovery,
@@ -232,8 +234,33 @@ func checkClassRecovery(ctx context.Context, s *classSuite) error {
 			return err
 		}
 
+		if err := probedAfter(contract, lastRecovery(contract)); err != nil {
+			return err
+		}
+
 		return reachable(contract, identity)
 	})
+}
+
+// probedAfter says whether the operator probed contract at or after the
+// time of answer. A contract whose endpoint and credentials stay the same
+// keeps the status of the probe before the recovery until the next probe.
+func probedAfter(contract *v1.DatabaseServerConfig, answer *v1.RecoveryOutcome) error {
+	probed := contract.Status.ProbedAt
+	switch {
+	case answer == nil:
+		return errors.New("the contract has no spec.pitr.lastRecovery")
+	case probed == nil:
+		return errors.New("the operator has not probed the contract since the recovery")
+	case probed.Before(&answer.CompletedAt):
+		return fmt.Errorf(
+			"status.probedAt %s is before the answer at %s",
+			probed.UTC().Format(time.RFC3339),
+			answer.CompletedAt.UTC().Format(time.RFC3339),
+		)
+	}
+
+	return nil
 }
 
 // identity waits within the Ready timeout for a reachable contract called
@@ -260,23 +287,30 @@ func (s *classSuite) identity(ctx context.Context, name string) (string, error) 
 }
 
 // waitReachableUntil waits within the Recovery timeout until
-// status.reachableUntil of the server called name is unset, or not before
-// target. A class that restores only up to a time behind now publishes that
-// time there, and answers a request for a later point with Unavailable.
+// status.reachableUntil of the server called name is unset, or after target.
+// A class that restores only up to a time behind now publishes that time
+// there, and answers a request for a later point with Unavailable.
 func (s *classSuite) waitReachableUntil(ctx context.Context, name string, target time.Time) error {
-	what := fmt.Sprintf("status.reachableUntil at or after the target time %s", target.Format(time.RFC3339))
+	what := fmt.Sprintf("status.reachableUntil after the target time %s", target.Format(time.RFC3339))
 	return waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
 		server, err := s.server(ctx, name)
 		if err != nil {
 			return err
 		}
 
-		if until := server.Status.ReachableUntil; until != nil && until.Time.Before(target) {
-			return fmt.Errorf("status.reachableUntil is %s", until.UTC().Format(time.RFC3339))
-		}
-
-		return nil
+		return reachesTarget(server.Status.ReachableUntil, target)
 	})
+}
+
+// reachesTarget says whether a restore span that ends at until can reach
+// target. A restore reaches only points before until, and an unset until
+// reaches every point up to now.
+func reachesTarget(until *metav1.Time, target time.Time) error {
+	if until != nil && !until.Time.After(target) {
+		return fmt.Errorf("status.reachableUntil is %s", until.UTC().Format(time.RFC3339))
+	}
+
+	return nil
 }
 
 // recoveryRequest returns a request with a new requestID from the run in
@@ -316,9 +350,10 @@ func (s *classSuite) requestRecovery(
 }
 
 // answerProblems lists what the answer to req lacks on contract and on
-// server: status.recovery of the server with req, startedAt, the result
-// Completed, and completedAt, spec.pitr.lastRecovery of the contract that
-// repeats req with the result Completed, and req still in spec.recovery.
+// server: status.recovery of the server with req and the name of contract,
+// startedAt, the result Completed, and completedAt, spec.pitr.lastRecovery of
+// the contract that repeats req with the result Completed, and req still in
+// spec.recovery.
 func answerProblems(req v1.RecoveryRequest, contract *v1.DatabaseServerConfig, server *v1.DatabaseServer) []string {
 	var problems []string
 
@@ -329,6 +364,16 @@ func answerProblems(req v1.RecoveryRequest, contract *v1.DatabaseServerConfig, s
 			fmt.Sprintf("status.recovery of the server does not show the request %s", req.RequestID),
 		)
 	default:
+		if recovery.Contract != contract.Name {
+			problems = append(problems, fmt.Sprintf("status.recovery names the contract %q", recovery.Contract))
+		}
+		if recovery.RequestedBy != req.RequestedBy || recovery.TargetTime != req.TargetTime {
+			problems = append(problems, fmt.Sprintf(
+				"status.recovery has the requestedBy %q and the targetTime %q of another request",
+				recovery.RequestedBy,
+				recovery.TargetTime,
+			))
+		}
 		if recovery.StartedAt == nil {
 			problems = append(problems, "status.recovery has no startedAt")
 		}

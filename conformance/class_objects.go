@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -111,9 +112,14 @@ func (s *classSuite) prepare(ctx context.Context) (*classObjects, error) {
 	}
 
 	o := newClassObjects(&class, s.cfg, utilrand.String(5))
+	kept, err := s.existingContracts(ctx, contractNamesOf(o.all()))
+	if err != nil {
+		return nil, err
+	}
+
 	var created []client.Object
 	s.onClose(func(ctx context.Context) error {
-		return s.deleteRun(ctx, created)
+		return s.deleteRun(ctx, created, kept)
 	})
 
 	for _, obj := range o.all() {
@@ -146,7 +152,7 @@ func newClassObjects(class *v1.DatabaseServerClass, cfg ClassConfig, run string)
 		Spec:       *class.Spec.DeepCopy(),
 	}
 	if ref := o.copy.Spec.ParametersRef; ref != nil {
-		ref.Name = ref.Name + "-missing-" + run
+		ref.Name = missingName(ref.Name, run)
 	}
 
 	o.unserved = &v1.DatabaseServerClass{
@@ -180,6 +186,21 @@ func newClassObjects(class *v1.DatabaseServerClass, cfg ClassConfig, run string)
 	o.orphanServer = server("-orphan", name+"-missing", *template.DeepCopy())
 
 	return o
+}
+
+// maxSettingsName is the longest name that parametersRef.name accepts.
+const maxSettingsName = 253
+
+// missingName returns a settings name of the run with the ID run that
+// differs from name and that parametersRef.name accepts, so that no object of
+// that name exists.
+func missingName(name, run string) string {
+	suffix := "-missing-" + run
+	if len(name)+len(suffix) > maxSettingsName {
+		name = strings.TrimRight(name[:maxSettingsName-len(suffix)], "-.")
+	}
+
+	return name + suffix
 }
 
 // otherSizeForm returns a copy of spec whose size sets only the form that is
@@ -236,10 +257,12 @@ func (o *classObjects) need(objs ...client.Object) error {
 
 // deleteRun deletes the objects that the run created: first the servers,
 // then what a server left with an owner reference to it and each contract of
-// a name of the run, then the classes. A class can wait for its servers, so
-// the servers must be gone first. Each step waits within the Deletion
-// timeout, and the error names each object that is still there.
-func (s *classSuite) deleteRun(ctx context.Context, created []client.Object) error {
+// a name of the run with no owner, then the classes. It keeps each contract
+// whose UID is in kept, the contracts that existed before the run. A class can
+// wait for its servers, so the servers must be gone first. Each step waits
+// within the Deletion timeout, and the error names each object that is still
+// there.
+func (s *classSuite) deleteRun(ctx context.Context, created []client.Object, kept map[types.UID]bool) error {
 	var servers, classes []client.Object
 	uids := map[types.UID]bool{}
 	for _, obj := range created {
@@ -254,16 +277,14 @@ func (s *classSuite) deleteRun(ctx context.Context, created []client.Object) err
 	errs := []error{s.deleteAndWait(ctx, "the servers of the run to be gone", servers)}
 
 	owned, err := s.ownedObjects(ctx, uids)
-	named, namedErr := s.namedContracts(ctx, servers)
-	for _, contract := range named {
-		if !slices.ContainsFunc(owned, func(o client.Object) bool { return o.GetUID() == contract.GetUID() }) {
-			owned = append(owned, contract)
-		}
-	}
+	named, namedErr := s.existingContracts(ctx, contractNamesOf(servers))
+	unowned, unownedErr := s.unownedContracts(ctx, named, kept)
+	owned = append(owned, unowned...)
 	errs = append(
 		errs,
 		err,
 		namedErr,
+		unownedErr,
 		s.deleteAndWait(ctx, "the objects of the servers of the run to be gone", owned),
 	)
 
@@ -311,25 +332,54 @@ func (s *classSuite) deleteAndWait(ctx context.Context, what string, objs []clie
 	return errors.Join(errs...)
 }
 
-// namedContracts gets each DatabaseServerConfig that has a contract name of
-// one of servers, before or after CLASS-CONTRACT-RENAME.
-func (s *classSuite) namedContracts(ctx context.Context, servers []client.Object) ([]client.Object, error) {
-	var found []client.Object
-	for _, obj := range servers {
-		server, ok := obj.(*v1.DatabaseServer)
-		if !ok {
-			continue
+// existingContracts returns the UID of each DatabaseServerConfig of names in
+// the namespace of the run that exists.
+func (s *classSuite) existingContracts(ctx context.Context, names []string) (map[types.UID]bool, error) {
+	found := map[types.UID]bool{}
+	for _, name := range names {
+		contract, err := s.contract(ctx, name)
+		switch {
+		case apierrors.IsNotFound(err):
+		case err != nil:
+			return found, err
+		default:
+			found[contract.UID] = true
 		}
+	}
 
-		for _, name := range []string{server.Spec.DatabaseServerConfig, server.Spec.DatabaseServerConfig + renamedSuffix} {
-			contract, err := s.contract(ctx, name)
-			switch {
-			case apierrors.IsNotFound(err):
-			case err != nil:
-				return found, err
-			default:
-				found = append(found, contract)
-			}
+	return found, nil
+}
+
+// contractNamesOf returns each contract name of servers, before and after
+// CLASS-CONTRACT-RENAME.
+func contractNamesOf(servers []client.Object) []string {
+	var names []string
+	for _, obj := range servers {
+		if server, ok := obj.(*v1.DatabaseServer); ok {
+			names = append(names, server.Spec.DatabaseServerConfig, server.Spec.DatabaseServerConfig+renamedSuffix)
+		}
+	}
+
+	return names
+}
+
+// unownedContracts returns each contract of the namespace of the run whose
+// UID is in uids and not in kept, and that has no owner reference.
+func (s *classSuite) unownedContracts(
+	ctx context.Context,
+	uids map[types.UID]bool,
+	kept map[types.UID]bool,
+) ([]client.Object, error) {
+	var contracts v1.DatabaseServerConfigList
+	if err := s.client.List(ctx, &contracts, client.InNamespace(s.cfg.Namespace)); err != nil {
+		return nil, fmt.Errorf("listing the DatabaseServerConfigs of the namespace %s: %w", s.cfg.Namespace, err)
+	}
+
+	var found []client.Object
+	for i := range contracts.Items {
+		contract := &contracts.Items[i]
+		if uids[contract.UID] && !kept[contract.UID] && len(contract.OwnerReferences) == 0 {
+			found = append(found, contract)
 		}
 	}
 

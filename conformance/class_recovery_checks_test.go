@@ -50,20 +50,23 @@ func answered() (v1.RecoveryRequest, *v1.DatabaseServerConfig, *v1.DatabaseServe
 		TargetTime:  "2026-08-20T14:30:00Z",
 	}
 	now := metav1.Now()
-	contract := &v1.DatabaseServerConfig{Spec: v1.DatabaseServerConfigSpec{
-		Recovery: new(req),
-		PITR: &v1.PITRCapability{
-			Enabled:  true,
-			Recovery: v1.RecoveryModeOperator,
-			LastRecovery: &v1.RecoveryOutcome{
-				RequestID:   req.RequestID,
-				RequestedBy: req.RequestedBy,
-				TargetTime:  req.TargetTime,
-				CompletedAt: now,
-				Result:      v1.RecoveryResultCompleted,
+	contract := &v1.DatabaseServerConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "orders-pg"},
+		Spec: v1.DatabaseServerConfigSpec{
+			Recovery: new(req),
+			PITR: &v1.PITRCapability{
+				Enabled:  true,
+				Recovery: v1.RecoveryModeOperator,
+				LastRecovery: &v1.RecoveryOutcome{
+					RequestID:   req.RequestID,
+					RequestedBy: req.RequestedBy,
+					TargetTime:  req.TargetTime,
+					CompletedAt: now,
+					Result:      v1.RecoveryResultCompleted,
+				},
 			},
 		},
-	}}
+	}
 	server := &v1.DatabaseServer{Status: v1.DatabaseServerStatus{Recovery: &v1.DatabaseServerRecoveryStatus{
 		RequestID:   req.RequestID,
 		Contract:    "orders-pg",
@@ -132,6 +135,27 @@ func TestAnswerProblemsReportsEachBrokenRule(t *testing.T) {
 			"another request in status.recovery",
 			func(_ *v1.DatabaseServerConfig, s *v1.DatabaseServer) { s.Status.Recovery.RequestID = "other" },
 			"status.recovery of the server does not show the request",
+		},
+		{
+			"status.recovery of another contract",
+			func(_ *v1.DatabaseServerConfig, s *v1.DatabaseServer) {
+				s.Status.Recovery.Contract = "orders-pg-renamed"
+			},
+			"status.recovery names the contract",
+		},
+		{
+			"status.recovery with another requestedBy",
+			func(_ *v1.DatabaseServerConfig, s *v1.DatabaseServer) {
+				s.Status.Recovery.RequestedBy = "orders/my-restore"
+			},
+			"status.recovery has the requestedBy",
+		},
+		{
+			"status.recovery with another targetTime",
+			func(_ *v1.DatabaseServerConfig, s *v1.DatabaseServer) {
+				s.Status.Recovery.TargetTime = "2026-08-20T14:00:00Z"
+			},
+			"status.recovery has the requestedBy",
 		},
 		{
 			"no spec.recovery on the contract",
@@ -224,4 +248,28 @@ func TestSpanProblemsReportsEachBrokenRule(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReachesTargetNeedsAnEndAfterTheTarget(t *testing.T) {
+	target := time.Date(2026, 8, 20, 14, 30, 0, 0, time.UTC)
+
+	assert.NoError(t, reachesTarget(nil, target), "an unset end reaches every point up to now")
+	assert.NoError(t, reachesTarget(new(metav1.NewTime(target.Add(time.Second))), target))
+	assert.ErrorContains(t, reachesTarget(new(metav1.NewTime(target)), target), "2026-08-20T14:30:00Z")
+	assert.Error(t, reachesTarget(new(metav1.NewTime(target.Add(-time.Second))), target))
+}
+
+func TestProbedAfterNeedsAProbeAtOrAfterTheAnswer(t *testing.T) {
+	_, contract, _ := answered()
+	answer := contract.Spec.PITR.LastRecovery
+
+	assert.ErrorContains(t, probedAfter(contract, answer), "has not probed the contract since the recovery")
+
+	contract.Status.ProbedAt = new(metav1.NewTime(answer.CompletedAt.Add(-time.Minute)))
+	assert.ErrorContains(t, probedAfter(contract, answer), "is before the answer")
+
+	contract.Status.ProbedAt = new(answer.CompletedAt)
+	assert.NoError(t, probedAfter(contract, answer))
+
+	assert.Error(t, probedAfter(contract, nil))
 }

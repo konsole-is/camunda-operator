@@ -17,12 +17,14 @@ limitations under the License.
 package conformance
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -192,4 +194,29 @@ func TestServerStatusProblemsAcceptsAServedServer(t *testing.T) {
 	}
 
 	assert.Empty(t, serverStatusProblems(server, "17"))
+}
+
+func TestMissingNameStaysAValidSettingsNameForAReferenceOfTheLongestName(t *testing.T) {
+	name := strings.Repeat("a", 120) + "." + strings.Repeat("b", 132)
+	require.Len(t, name, maxSettingsName)
+
+	got := missingName(name, "x7k2p")
+
+	assert.LessOrEqual(t, len(got), maxSettingsName)
+	assert.True(t, strings.HasSuffix(got, "-missing-x7k2p"), got)
+	assert.NotEqual(t, name, got)
+	assert.Empty(t, validation.IsDNS1123Subdomain(got))
+}
+
+func TestMissingNameDropsADotOrADashBeforeTheSuffix(t *testing.T) {
+	name := strings.Repeat("a", 238) + "." + strings.Repeat("b", 14)
+
+	got := missingName(name, "x7k2p")
+
+	assert.Equal(t, strings.Repeat("a", 238)+"-missing-x7k2p", got)
+	assert.Empty(t, validation.IsDNS1123Subdomain(got))
+}
+
+func TestMissingNameKeepsAShortName(t *testing.T) {
+	assert.Equal(t, "production-missing-x7k2p", missingName("production", "x7k2p"))
 }

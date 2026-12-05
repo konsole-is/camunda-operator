@@ -233,11 +233,17 @@ metadata:
   name: class-conformance
 rules:
 - apiGroups: ["core.camunda.io"]
-  resources: ["databaseserverclasses", "databaseservers"]
-  verbs: ["get", "list", "create", "patch", "delete"]
+  resources: ["databaseserverclasses"]
+  verbs: ["get", "create", "delete"]
+- apiGroups: ["core.camunda.io"]
+  resources: ["databaseservers"]
+  verbs: ["get", "create", "patch", "delete"]
 - apiGroups: ["core.camunda.io"]
   resources: ["databaseserverconfigs"]
   verbs: ["get", "list", "patch", "delete"]
+- apiGroups: ["core.camunda.io"]
+  resources: ["objectstorageconfigs"]
+  verbs: ["get"]
 - apiGroups: [""]
   resources: ["secrets"]
   verbs: ["get", "list", "delete"]
@@ -359,7 +365,7 @@ The run runs the checks in this order:
 | `CLASS-CONTRACT-REACHABLE` | The operator reaches the server through the contract: the contract gets Ready=True for its generation, and a `status.systemIdentifier`. | Yes |
 | `CLASS-CONTRACT-RENAME` | After a change of `spec.databaseServerConfig`, the contract of the new name has the server as controller owner. The contract of the old name is gone. | No |
 | `CLASS-RESTORE-SPAN` | `status.reachableFrom` is set and not later than now, and `status.reachableUntil` is not before it. `status.objectStorageRefs` holds the bucket of `spec.backupStorage`, or `status.ignoredFields` holds `backupStorage`. | Yes |
-| `CLASS-RECOVERY` | A recovery request on the contract gets the answer Completed in `spec.pitr.lastRecovery` and in `status.recovery`. `spec.recovery` stays on the contract, and the server gets Ready=True again. When `CLASS-CONTRACT-REACHABLE` runs, the contract keeps its `status.systemIdentifier`. | Yes |
+| `CLASS-RECOVERY` | A recovery request on the contract gets the answer Completed in `spec.pitr.lastRecovery` and in `status.recovery`. `spec.recovery` stays on the contract, and the server gets Ready=True again. When `CLASS-CONTRACT-REACHABLE` runs, a probe after the answer reads the same `status.systemIdentifier`. | Yes |
 | `CLASS-SUSPEND` | With `spec.suspend` true, the server gets Ready=True with the reason Suspended and keeps its contract. With `spec.suspend` false again, it gets Ready=True with another reason. | No |
 | `CLASS-FINALIZER` | A deleted class that a server names stays for the quiet window. It is gone after the server is gone. | No |
 | `CLASS-DELETE` | After the server is deleted, the server and its contract are gone, and no Secret or DatabaseServerConfig has an owner reference to it. | No |

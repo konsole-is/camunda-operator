@@ -636,7 +636,7 @@ func (c *Controller) answerRecovery(
 	case server.Spec.Suspend:
 		answer.Result = v1.RecoveryResultFailed
 		answer.Message = "The server is suspended, so it cannot roll back"
-	case until != nil && target.After(until.Time):
+	case until != nil && !target.Before(until.Time):
 		answer.Result = v1.RecoveryResultUnavailable
 		answer.Message = "The server can restore only up to " + until.UTC().Format(time.RFC3339)
 	}
