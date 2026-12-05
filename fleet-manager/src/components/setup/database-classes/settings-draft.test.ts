@@ -1,9 +1,12 @@
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
+import { renderObject } from "@/lib/write/git-files";
 import {
   changeCount,
   draftErrors,
   draftOf,
+  type SettingsDraft,
   scheduleError,
   specOf,
   updateChange,
@@ -147,18 +150,28 @@ describe("updateChange", () => {
     );
   });
 
-  it("leaves out the blocks that have nothing set", () => {
+  it("adds no block for a field that the user added and removed again", () => {
     const base = full();
-    delete base.spec.monitoring!.podMonitor!.enabled;
+    delete base.spec.scheduling;
+    const draft = draftOf(base);
+    draft.tolerations = [];
+    expect(updateChange(base, draft).apply[0].spec).not.toHaveProperty(
+      "scheduling",
+    );
+  });
+
+  it("leaves out each field that the user cleared and keeps its block", () => {
+    const base = full();
     const draft = draftOf(base);
     draft.tolerations = [];
     draft.nodeAffinity = undefined;
     draft.podMonitorLabels = undefined;
     draft.baseBackupSchedule = "";
-    const spec = updateChange(base, draft).apply[0].spec as object;
-    expect(spec).not.toHaveProperty("scheduling");
-    expect(spec).not.toHaveProperty("monitoring");
-    expect(spec).not.toHaveProperty("archive");
+    draft.podAffinity = undefined;
+    const spec = updateChange(base, draft).apply[0].spec;
+    expect(spec.scheduling).toEqual({});
+    expect(spec.monitoring).toEqual({ podMonitor: { enabled: false } });
+    expect(spec.archive).toEqual({});
   });
 });
 
@@ -271,6 +284,250 @@ describe("the base backup schedule that a save writes", () => {
       });
     },
   );
+});
+
+// leaves returns each value of object by its path, with an empty map or
+// list, a list, and a scalar as one value.
+function leaves(object: unknown, path = ""): Map<string, string> {
+  const out = new Map<string, string>();
+  if (
+    typeof object === "object" &&
+    object !== null &&
+    !Array.isArray(object) &&
+    Object.keys(object).length > 0
+  ) {
+    for (const [key, value] of Object.entries(object))
+      for (const [p, v] of leaves(value, path ? `${path}.${key}` : key))
+        out.set(p, v);
+  } else out.set(path, JSON.stringify(object));
+  return out;
+}
+
+// differences returns the paths where the leaves of a and b differ.
+function differences(a: unknown, b: unknown): string[] {
+  const la = leaves(a);
+  const lb = leaves(b);
+  return [...new Set([...la.keys(), ...lb.keys()])]
+    .filter((p) => la.get(p) !== lb.get(p))
+    .sort();
+}
+
+// odd holds every field in a form that a cleanup can drop: an empty string,
+// an empty map, an empty list, an integer quantity, and false.
+const odd = (): CloudNativePGSettings => ({
+  apiVersion: "providers.camunda.io/v1",
+  kind: "CloudNativePGSettings",
+  metadata: { name: "default", resourceVersion: "1" },
+  spec: {
+    imageRepository: "",
+    storageClassName: "",
+    walStorageSize: 10,
+    scheduling: { tolerations: [], nodeAffinity: {}, podAffinity: {} },
+    podLabels: {},
+    podAnnotations: {},
+    monitoring: {
+      podMonitor: { enabled: false, labels: {}, annotations: {}, interval: "" },
+    },
+    archive: { baseBackupSchedule: "" },
+    parameters: {},
+  },
+});
+
+// Each control of the editor, with an edit of it and the paths that the
+// edit may change.
+const CONTROL_EDITS: readonly [
+  string,
+  (draft: SettingsDraft) => void,
+  string[],
+][] = [
+  [
+    "image repository",
+    (d) => {
+      d.imageRepository = "mirror.example.com/postgresql";
+    },
+    ["imageRepository"],
+  ],
+  [
+    "StorageClass",
+    (d) => {
+      d.storageClassMode = "named";
+      d.storageClassName = "fast";
+    },
+    ["storageClassName"],
+  ],
+  [
+    "volume of the write-ahead log",
+    (d) => {
+      d.walStorageSize = "20Gi";
+    },
+    ["walStorageSize"],
+  ],
+  [
+    "tolerations",
+    (d) => {
+      d.tolerations = [{ key: "db", operator: "Exists" }];
+    },
+    ["scheduling.tolerations"],
+  ],
+  [
+    "node affinity",
+    (d) => {
+      d.nodeAffinity = {
+        requiredDuringSchedulingIgnoredDuringExecution: {
+          nodeSelectorTerms: [{ matchExpressions: [] }],
+        },
+      };
+    },
+    ["scheduling.nodeAffinity"],
+  ],
+  [
+    "pod affinity",
+    (d) => {
+      d.podAffinity = {
+        requiredDuringSchedulingIgnoredDuringExecution: [
+          { topologyKey: "zone" },
+        ],
+      };
+    },
+    ["scheduling.podAffinity"],
+  ],
+  [
+    "pod labels",
+    (d) => {
+      d.podLabels = { team: "data" };
+    },
+    ["podLabels"],
+  ],
+  [
+    "pod annotations",
+    (d) => {
+      d.podAnnotations = { "example.com/note": "x" };
+    },
+    ["podAnnotations"],
+  ],
+  [
+    "PodMonitor",
+    (d) => {
+      d.podMonitorEnabled = true;
+    },
+    ["monitoring.podMonitor.enabled"],
+  ],
+  [
+    "PodMonitor labels",
+    (d) => {
+      d.podMonitorLabels = { release: "prometheus" };
+    },
+    ["monitoring.podMonitor.labels"],
+  ],
+  [
+    "PodMonitor annotations",
+    (d) => {
+      d.podMonitorAnnotations = { note: "x" };
+    },
+    ["monitoring.podMonitor.annotations"],
+  ],
+  [
+    "scrape interval",
+    (d) => {
+      d.podMonitorInterval = "30s";
+    },
+    ["monitoring.podMonitor.interval"],
+  ],
+  [
+    "base backup schedule",
+    (d) => {
+      d.baseBackupSchedule = "0 0 3 * * *";
+    },
+    ["archive.baseBackupSchedule"],
+  ],
+  [
+    "parameters",
+    (d) => {
+      d.parameters = [{ name: "work_mem", value: "16MB" }];
+    },
+    ["parameters"],
+  ],
+];
+
+describe("specOf writes only the field of the control that changed", () => {
+  it.each(CONTROL_EDITS)(
+    "an edit of the %s on settings with every other field in an odd form",
+    (_control, change, paths) => {
+      const base = odd();
+      const draft = draftOf(base);
+      change(draft);
+
+      const changed = differences(base.spec, specOf(base.spec, draft));
+
+      expect(changed.length).toBeGreaterThan(0);
+      for (const path of changed)
+        expect(
+          paths.some((p) => path === p || path.startsWith(`${p}.`)),
+          `${path} changed`,
+        ).toBe(true);
+    },
+  );
+
+  it.each(CONTROL_EDITS)(
+    "a clear of the %s on settings that set every field leaves the others as they are",
+    (_control, change, paths) => {
+      // full sets each control, over the odd forms.
+      const edited = draftOf(odd());
+      for (const [, edit] of CONTROL_EDITS) edit(edited);
+      const full = { ...odd(), spec: specOf(odd().spec, edited) };
+      // The fields of the draft that change edits get the value that they
+      // have for settings without them.
+      const start = draftOf(odd());
+      const probe = draftOf(odd());
+      change(probe);
+      const none = draftOf({ ...full, spec: {} });
+      const draft = draftOf(full);
+      for (const key of Object.keys(start) as (keyof SettingsDraft)[])
+        if (JSON.stringify(probe[key]) !== JSON.stringify(start[key]))
+          (draft as Record<string, unknown>)[key] = none[key];
+
+      const changed = differences(full.spec, specOf(full.spec, draft));
+
+      // A block that the clear leaves empty shows as a change at the block.
+      expect(changed.length).toBeGreaterThan(0);
+      for (const path of changed)
+        expect(
+          paths.some(
+            (p) =>
+              path === p ||
+              path.startsWith(`${p}.`) ||
+              p.startsWith(`${path}.`),
+          ),
+          `${path} changed`,
+        ).toBe(true);
+    },
+  );
+});
+
+describe("the manifest that the Git writer commits", () => {
+  it("keeps the untouched fields of a block whose other field changed", () => {
+    const base = odd();
+    const draft = draftOf(base);
+    draft.podMonitorEnabled = true;
+    draft.nodeAffinity = {
+      requiredDuringSchedulingIgnoredDuringExecution: {
+        nodeSelectorTerms: [{ matchExpressions: [] }],
+      },
+    };
+
+    const committed = parse(
+      renderObject(updateChange(base, draft).apply[0]).text,
+    ) as CloudNativePGSettings;
+
+    expect(committed.spec.monitoring).toEqual({
+      podMonitor: { enabled: true, labels: {}, annotations: {}, interval: "" },
+    });
+    expect(committed.spec.scheduling).toMatchObject({
+      tolerations: [],
+      podAffinity: {},
+    });
+    expect(committed.spec.walStorageSize).toBe(10);
+  });
 });
 
 describe("changeCount", () => {

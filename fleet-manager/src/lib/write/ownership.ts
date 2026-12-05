@@ -349,9 +349,9 @@ export const MAX_KEEP_PATHS = 64;
 /**
  * keepEmpty returns change with keep extended, for the applied object of
  * live, by each cleared field of foreignFields whose live value is empty
- * and whose value in edited, the object as the page edits it, is empty, or
- * absent while keepAbsent is true. Empty is "", [], {}, or a map or list of
- * only empty or undefined values. The apply leaves such a field as it is. A field in a list item
+ * and whose value in edited, the object as the page edits it, is empty or
+ * absent. Empty is "", [], {}, or a map or list of only empty or undefined
+ * values. The apply leaves such a field as it is. A field in a list item
  * is not kept, and keep holds at most MAX_KEEP_PATHS paths. It returns
  * change itself when change has no precondition for live or there is no
  * such field.
@@ -368,7 +368,6 @@ export function keepEmpty(
     spec: unknown;
   },
   edited: KubeObject,
-  keepAbsent = true,
 ): Change {
   const { name = "", namespace } = live.metadata;
   const key = refKey({ kind: live.kind, namespace, name });
@@ -387,9 +386,7 @@ export function keepEmpty(
       f.steps.every((s) => "field" in s) &&
       !f.path.includes("[") &&
       isEmpty(fieldValue(object, f)) &&
-      (keepAbsent
-        ? emptyOrAbsent(fieldValue(edited, f))
-        : isEmpty(fieldValue(edited, f))),
+      emptyOrAbsent(fieldValue(edited, f)),
   );
   // A keep path is a dotted string, so a map key with a dot can cover
   // another field. Such a field stays offered.

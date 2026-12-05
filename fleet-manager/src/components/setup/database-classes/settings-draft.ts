@@ -9,7 +9,6 @@ import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { LAST_APPLIED_ANNOTATION } from "@/lib/labels";
 import { byCodeUnit, equalJSON } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
-import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 
@@ -51,24 +50,92 @@ export type SettingsDraft = {
   parameters: ParameterRow[];
 };
 
-// The fields of the spec that SettingsDraft holds, each with the fields of
-// the draft that edit it.
-const DRAFTED: Record<string, readonly (keyof SettingsDraft)[]> = {
-  imageRepository: ["imageRepository"],
-  storageClassName: ["storageClassMode", "storageClassName"],
-  walStorageSize: ["walStorageSize"],
-  scheduling: ["tolerations", "nodeAffinity", "podAffinity"],
-  podLabels: ["podLabels"],
-  podAnnotations: ["podAnnotations"],
-  monitoring: [
-    "podMonitorEnabled",
-    "podMonitorLabels",
-    "podMonitorAnnotations",
-    "podMonitorInterval",
-  ],
-  archive: ["baseBackupSchedule"],
-  parameters: ["parameters"],
+// Control is one control of the editor: the fields of the draft that it
+// edits, the path in the spec that it writes, and the value that it writes
+// there, undefined when the user cleared it.
+type Control = {
+  draft: readonly (keyof SettingsDraft)[];
+  path: readonly string[];
+  value: (draft: SettingsDraft) => unknown;
 };
+
+// CONTROLS holds each control of the editor. specOf writes a path of the
+// spec only through its control.
+const CONTROLS: readonly Control[] = [
+  {
+    draft: ["imageRepository"],
+    path: ["imageRepository"],
+    value: (d) => d.imageRepository || undefined,
+  },
+  {
+    draft: ["storageClassMode", "storageClassName"],
+    path: ["storageClassName"],
+    value: storageClassOf,
+  },
+  {
+    draft: ["walStorageSize"],
+    path: ["walStorageSize"],
+    value: (d) => d.walStorageSize || undefined,
+  },
+  {
+    draft: ["tolerations"],
+    path: ["scheduling", "tolerations"],
+    value: (d) => (d.tolerations?.length ? d.tolerations : undefined),
+  },
+  {
+    draft: ["nodeAffinity"],
+    path: ["scheduling", "nodeAffinity"],
+    value: (d) => d.nodeAffinity,
+  },
+  {
+    draft: ["podAffinity"],
+    path: ["scheduling", "podAffinity"],
+    value: (d) => d.podAffinity,
+  },
+  {
+    draft: ["podLabels"],
+    path: ["podLabels"],
+    value: (d) => filled(d.podLabels),
+  },
+  {
+    draft: ["podAnnotations"],
+    path: ["podAnnotations"],
+    value: (d) => filled(d.podAnnotations),
+  },
+  {
+    draft: ["podMonitorEnabled"],
+    path: ["monitoring", "podMonitor", "enabled"],
+    value: (d) => d.podMonitorEnabled,
+  },
+  {
+    draft: ["podMonitorLabels"],
+    path: ["monitoring", "podMonitor", "labels"],
+    value: (d) => filled(d.podMonitorLabels),
+  },
+  {
+    draft: ["podMonitorAnnotations"],
+    path: ["monitoring", "podMonitor", "annotations"],
+    value: (d) => filled(d.podMonitorAnnotations),
+  },
+  {
+    draft: ["podMonitorInterval"],
+    path: ["monitoring", "podMonitor", "interval"],
+    value: (d) => d.podMonitorInterval || undefined,
+  },
+  {
+    draft: ["baseBackupSchedule"],
+    path: ["archive", "baseBackupSchedule"],
+    value: (d) => d.baseBackupSchedule.trim() || undefined,
+  },
+  {
+    draft: ["parameters"],
+    path: ["parameters"],
+    value: (d) =>
+      d.parameters.length > 0
+        ? Object.fromEntries(d.parameters.map((p) => [p.name, p.value]))
+        : undefined,
+  },
+];
 
 // The Pattern of PodMonitorSpec.Interval in api/v1/workload_types.go.
 const INTERVAL =
@@ -118,97 +185,49 @@ export function draftOf(
 }
 
 /**
- * specOf returns the spec that a save of draft writes over base. A field of
- * base whose controls draft leaves as draftOf gave them stays as base holds
- * it, so a draft without an edit gives base. Another field takes the value
- * of draft when draft sets it. A scheduling, monitoring, or archive block
- * with nothing set is left out. The schedule is written without its outer
- * spaces. A field of base that the draft does not hold stays.
+ * specOf returns the spec that a save of draft writes over base, by one
+ * rule at every depth: a field whose control draft leaves as draftOf gave
+ * it stays as base holds it, also inside a block whose other field changed.
+ * A field whose control the user changed takes the value of draft, and a
+ * field that the user cleared is absent. So a draft without an edit gives
+ * base. The schedule is written without its outer spaces. A field of base
+ * that no control edits stays.
  */
 export function specOf(base: Spec, draft: SettingsDraft): Spec {
-  return overlay(base, draft, edit(base, draft));
-}
-
-// overlay returns base with each field whose controls draft changed taken
-// from values.
-function overlay(base: Spec, draft: SettingsDraft, values: Spec): Spec {
   const start = draftOf({ spec: base } as CloudNativePGSettings);
-  const edited = values as Record<string, unknown>;
-  const spec = { ...base } as Record<string, unknown>;
-  for (const [field, controls] of Object.entries(DRAFTED)) {
-    if (controls.every((c) => equalJSON(draft[c], start[c]))) continue;
-    delete spec[field];
-    if (edited[field] !== undefined) spec[field] = edited[field];
+  const spec = structuredClone(base) as Record<string, unknown>;
+  for (const control of CONTROLS) {
+    if (control.draft.every((k) => equalJSON(draft[k], start[k]))) continue;
+    setAt(spec, control.path, control.value(draft));
   }
   return spec as Spec;
 }
 
-// held returns the fields of the spec as draft holds them, with their empty
-// values. edit leaves an empty value out, and held tells such a value from
-// one that the user removed.
-function held(draft: SettingsDraft): Spec {
-  return {
-    imageRepository: draft.imageRepository,
-    storageClassName: storageClassOf(draft),
-    walStorageSize: draft.walStorageSize,
-    scheduling: {
-      tolerations: draft.tolerations,
-      nodeAffinity: draft.nodeAffinity,
-      podAffinity: draft.podAffinity,
-    },
-    podLabels: draft.podLabels,
-    podAnnotations: draft.podAnnotations,
-    monitoring: {
-      podMonitor: {
-        enabled: draft.podMonitorEnabled,
-        labels: draft.podMonitorLabels,
-        annotations: draft.podMonitorAnnotations,
-        interval: draft.podMonitorInterval,
-      },
-    },
-    archive: { baseBackupSchedule: draft.baseBackupSchedule.trim() },
-    parameters: Object.fromEntries(
-      draft.parameters.map((p) => [p.name, p.value]),
-    ),
-  };
+// setAt sets the field at path of object to value, and removes it for an
+// undefined value. It adds the blocks above the field only to set a value.
+function setAt(
+  object: Record<string, unknown>,
+  path: readonly string[],
+  value: unknown,
+): void {
+  let at = object;
+  for (const step of path.slice(0, -1)) {
+    const next = at[step];
+    if (typeof next !== "object" || next === null || Array.isArray(next)) {
+      if (value === undefined) return;
+      at[step] = {};
+    }
+    at = at[step] as Record<string, unknown>;
+  }
+  const last = path[path.length - 1];
+  if (value === undefined) delete at[last];
+  else at[last] = value;
 }
 
 function storageClassOf(draft: SettingsDraft): string | undefined {
   return { default: undefined, none: "", named: draft.storageClassName }[
     draft.storageClassMode
   ];
-}
-
-// edit returns the fields of the spec that draft sets, over base.
-function edit(base: Spec, draft: SettingsDraft): Spec {
-  const scheduling = compact({
-    tolerations: draft.tolerations?.length ? draft.tolerations : undefined,
-    nodeAffinity: draft.nodeAffinity,
-    podAffinity: draft.podAffinity,
-  });
-  // false is the default, so it is written only where base sets enabled.
-  const setsEnabled = base.monitoring?.podMonitor?.enabled !== undefined;
-  const podMonitor = compact({
-    enabled: draft.podMonitorEnabled || (setsEnabled ? false : undefined),
-    labels: filled(draft.podMonitorLabels),
-    annotations: filled(draft.podMonitorAnnotations),
-    interval: draft.podMonitorInterval || undefined,
-  });
-  const schedule = draft.baseBackupSchedule.trim();
-  return {
-    imageRepository: draft.imageRepository || undefined,
-    storageClassName: storageClassOf(draft),
-    walStorageSize: draft.walStorageSize,
-    scheduling,
-    podLabels: filled(draft.podLabels),
-    podAnnotations: filled(draft.podAnnotations),
-    monitoring: podMonitor && { podMonitor },
-    archive: schedule ? { baseBackupSchedule: schedule } : undefined,
-    parameters:
-      draft.parameters.length > 0
-        ? Object.fromEntries(draft.parameters.map((p) => [p.name, p.value]))
-        : undefined,
-  };
 }
 
 /**
@@ -299,18 +318,13 @@ export function updateChange(
     },
     spec: specOf(base.spec, draft),
   };
-  return keepEmpty(
-    {
-      intent: `Change the CloudNativePG settings ${name}`,
-      apply: [object],
-      ...(resourceVersion !== undefined && {
-        preconditions: { [refKey({ kind: KIND, name })]: resourceVersion },
-      }),
-    },
-    { ...base, kind: KIND },
-    { ...object, spec: overlay(base.spec, draft, held(draft)) },
-    false,
-  );
+  return {
+    intent: `Change the CloudNativePG settings ${name}`,
+    apply: [object],
+    ...(resourceVersion !== undefined && {
+      preconditions: { [refKey({ kind: KIND, name })]: resourceVersion },
+    }),
+  };
 }
 
 function copy(
@@ -323,11 +337,4 @@ function filled(
   map: Record<string, string> | undefined,
 ): Record<string, string> | undefined {
   return map && Object.keys(map).length > 0 ? map : undefined;
-}
-
-// compact returns the entries of object that are not undefined, or
-// undefined when none is left.
-function compact<T extends Record<string, unknown>>(object: T): T | undefined {
-  const entries = Object.entries(object).filter(([, v]) => v !== undefined);
-  return entries.length > 0 ? (Object.fromEntries(entries) as T) : undefined;
 }
