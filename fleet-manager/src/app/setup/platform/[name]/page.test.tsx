@@ -10,7 +10,11 @@ const config = {
   metadata: { name: "basic-lab", resourceVersion: "4", uid: "u-1" },
   spec: {},
 };
-const failing = vi.hoisted(() => ({ kind: "", bundled: false }));
+const failing = vi.hoisted(() => ({
+  kind: "",
+  bundled: false,
+  cachedEmpty: "",
+}));
 const seen = vi.hoisted(() => ({ imagesTable: undefined as unknown }));
 
 vi.mock("next/navigation", () => ({
@@ -24,17 +28,19 @@ vi.mock("@/lib/k8s/read", () => ({
     if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
     return kind === "CamundaPlatformConfig" ? [config] : [];
   }),
-  get: vi.fn(async (_kind: string, _ns: unknown, name: string) =>
-    name === config.metadata.name ? config : undefined,
-  ),
 }));
-// The watch of a kind whose server read failed has not answered yet.
+// failing.cachedEmpty is a kind whose list from an earlier visit is empty
+// and whose watch has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
-  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
-    items: initial,
+  useResources: (kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: kind === failing.cachedEmpty ? [] : initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== failing.kind),
+    lists.map(
+      ({ kind }) => kind !== failing.kind && kind !== failing.cachedEmpty,
+    ),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind === failing.kind),
   useGitSync: () => "waiting",
   useGitGone: () => "waiting",
 }));
@@ -73,6 +79,7 @@ vi.mock(
 afterEach(() => {
   cleanup();
   failing.kind = "";
+  failing.cachedEmpty = "";
   failing.bundled = false;
 });
 
@@ -111,6 +118,33 @@ describe("PlatformConfigPage", () => {
     failing.bundled = true;
     await show("basic-lab");
     expect(seen.imagesTable).toEqual({ schemaVersion: 1, minors: {} });
+  });
+
+  it("shows the read error and no config when the configs cannot be read", async () => {
+    failing.kind = "CamundaPlatformConfig";
+    await show("basic-lab");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "basic-lab" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read CamundaPlatformConfig: CamundaPlatformConfig is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of CamundaPlatformConfig.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the config of the server while an older cached list misses it and the watch has not answered", async () => {
+    failing.cachedEmpty = "CamundaPlatformConfig";
+    await show("basic-lab");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "basic-lab" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/was deleted|does not exist/)).toBeNull();
   });
 
   it("offers no delete and names the kind whose server read failed until its watch answers", async () => {

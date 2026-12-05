@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
-import { presetKindOf } from "@/components/setup/presets/kinds";
-import type { PresetObject } from "@/components/setup/presets/kinds";
+import { presetKindOf, presetsOf } from "@/components/setup/presets/kinds";
 import { PresetDetailLive } from "@/components/setup/presets/preset-detail";
 import {
   secretNamespaces,
   secretsUnread,
 } from "@/components/setup/presets/secrets";
-import { get } from "@/lib/k8s/read";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { listSecretRefsIn } from "@/lib/secrets";
 import { writeMode } from "@/lib/write/writer";
 import { applyPresetChange, previewPresetChange } from "../../actions";
@@ -22,15 +21,16 @@ export default async function PresetPage({
   const { kind: slug, name } = await params;
   const kind = presetKindOf(slug);
   if (!kind) notFound();
-  const [found, sources, mode] = await Promise.all([
-    get(kind, undefined, name),
+  const [sources, mode] = await Promise.all([
     loadPresets(),
     writeMode().catch(() => undefined),
   ]);
-  if (!found) notFound();
+  const presets = presetsOf(kind, sources);
+  if (knownAbsent(sources.readErrors, kind, presets, name)) notFound();
+  const found = presets.find((p) => p.metadata.name === name);
   // The Secret lists are read once, when the page opens.
   const secrets = await listSecretRefsIn(
-    secretNamespaces(found as PresetObject, sources, sources.readErrors),
+    found ? secretNamespaces(found, sources, sources.readErrors) : [],
   );
   return (
     <PresetDetailLive

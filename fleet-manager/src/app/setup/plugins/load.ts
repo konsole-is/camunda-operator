@@ -4,11 +4,9 @@ import type { RegistrationDetailData } from "@/components/setup/plugins/detail-s
 import { REGISTRATION_SOURCE_KINDS } from "@/components/setup/plugins/source-kinds";
 import type { RegistrationSnapshot } from "@/components/setup/plugins/sources";
 import type { Grant } from "@/generated/crds/grant";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import { getBundledData } from "@/lib/bundled";
 import { listOrEmpty } from "@/lib/k8s/list-or-empty";
-import { get } from "@/lib/k8s/read";
-import { loadSnapshot } from "@/lib/k8s/snapshot";
+import { knownAbsent, loadSnapshot } from "@/lib/k8s/snapshot";
 import { REGISTRATION_LABEL } from "@/lib/labels";
 import { events } from "@/lib/observe/kube";
 
@@ -36,29 +34,36 @@ export async function loadCatalog(): Promise<CatalogRead> {
 
 /**
  * loadRegistration reads the first snapshot of the page of the registration
- * name, or gives undefined when no registration has that name. The lists
- * of loadRegistrations carry their read errors. A failed read of the
- * Grants gives no Grants.
+ * called name. It gives undefined only when the registrations were read and
+ * none has the name. When their read failed, it gives the snapshot with its
+ * read error, no registration, and no events. The lists of
+ * loadRegistrations carry their read errors. A failed read of the Grants
+ * gives no Grants.
  */
 export async function loadRegistration(
   name: string,
 ): Promise<RegistrationDetailData | undefined> {
-  const [registration, sources, grants] = await Promise.all([
-    get("PluginRegistration", undefined, name),
+  const [sources, grants] = await Promise.all([
     loadRegistrations(),
     listOrEmpty("Grant", { labelSelector: `${REGISTRATION_LABEL}=${name}` }),
   ]);
-  if (!registration) return undefined;
-  const found = await events({
-    kind: "PluginRegistration",
-    name,
-    uid: registration.metadata.uid,
-  }).catch(() => []);
+  const { readErrors, registrations } = sources;
+  if (knownAbsent(readErrors, "PluginRegistration", registrations, name)) {
+    return undefined;
+  }
+  const registration = registrations.find((r) => r.metadata.name === name);
+  const found = registration
+    ? await events({
+        kind: "PluginRegistration",
+        name,
+        uid: registration.metadata.uid,
+      }).catch(() => [])
+    : [];
   // A Resource is plain JSON. It differs from its model type only in its
   // timestamps, which the page does not read.
   return {
     name,
-    registration: registration as unknown as PluginRegistration,
+    registration,
     sources,
     grants: grants as unknown as Grant[],
     events: found,

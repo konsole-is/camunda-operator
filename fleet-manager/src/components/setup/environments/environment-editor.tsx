@@ -5,6 +5,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -13,7 +14,13 @@ import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import type { FleetEnvironmentConditionType } from "@/generated/conditions";
 import type { Environment } from "@/generated/crds/environment";
 import { environmentReady } from "@/lib/environments";
-import type { ReadError } from "@/lib/k8s/unread";
+import { ENVIRONMENT_IN_USE_TEXT } from "@/lib/usage";
+import {
+  deleteWaits,
+  PENDING_DELETE_TEXT,
+  type ReadError,
+  unreadKinds,
+} from "@/lib/k8s/unread";
 import { equalJSON } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
 import type {
@@ -69,8 +76,13 @@ export type EnvironmentActions = {
 /**
  * EnvironmentEditor edits the environment name of sources, or a new one
  * without name, with the form state of useSetupEditor. A save and a delete
- * each show a review with a dry run before the write. Without mode the
- * form is disabled.
+ * each show a review with a dry run before the write. The delete is offered
+ * only while the namespaces are read, their watch is fresh (deleteWaits),
+ * and no namespace carries the label of the environment. Without mode the
+ * form is disabled. While Environment is not read, the page says that the
+ * environment can be old when the list has it, and shows no form and says
+ * that it has no current list of Environment when the page has no copy of
+ * it.
  */
 export function EnvironmentEditor({
   sources,
@@ -81,6 +93,7 @@ export function EnvironmentEditor({
   sources: EnvironmentSources & {
     errors: ReadError[];
     stale?: readonly string[];
+    unfresh?: readonly string[];
   };
   name?: string;
   mode?: WriteMode;
@@ -130,6 +143,7 @@ export function EnvironmentEditor({
   const namespacesUnread =
     (sources.stale ?? []).includes("Namespace") ||
     sources.errors.some((e) => e.kind === "Namespace");
+  const deleteWait = deleteWaits(sources, ["Namespace"]);
   const blocked =
     errors[0]?.message ??
     (labelErrors.length > 0
@@ -141,10 +155,27 @@ export function EnvironmentEditor({
     editor.setDraft((d) => ({ ...d, spec }));
 
   if (!isNew && !live && !base) {
+    if (!unreadKinds(sources).includes("Environment")) {
+      return (
+        <p role="alert" className="text-sm text-bad">
+          The environment {name} does not exist.
+        </p>
+      );
+    }
     return (
-      <p role="alert" className="text-sm text-bad">
-        The environment {name} does not exist.
-      </p>
+      <div className="flex flex-col gap-6">
+        <header>
+          <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
+            {name}
+          </h1>
+        </header>
+        {sources.errors.map((e) => (
+          <p key={e.kind} role="alert" className="text-sm text-bad">
+            Could not read {e.kind}: {e.message}
+          </p>
+        ))}
+        <NotRead kinds={["Environment"]} />
+      </div>
     );
   }
 
@@ -152,9 +183,14 @@ export function EnvironmentEditor({
   const condition = live?.status?.conditions?.find((c) => c.type === READY);
   const title = draft.spec.displayName || draft.name || "New environment";
   const deleting = reviewing?.kind === "delete";
-  // A namespace can get the label, or the namespaces can turn unreadable,
-  // after the delete review opened. A delete that already runs cannot stop.
-  if (deleting && !writing && (members.length > 0 || namespacesUnread))
+  // A namespace can get the label, the namespaces can turn unreadable, or
+  // another actor can delete the environment, after the delete review
+  // opened. A delete that already runs cannot stop.
+  if (
+    deleting &&
+    !writing &&
+    (!live || members.length > 0 || namespacesUnread || deleteWait)
+  )
     editor.cancel();
 
   return (
@@ -197,6 +233,9 @@ export function EnvironmentEditor({
         <p role="alert" className="text-sm text-bad">
           The environment {name} was deleted.
         </p>
+      )}
+      {live && unreadKinds(sources).includes("Environment") && (
+        <OldCopy noun="environment" />
       )}
       <fieldset
         disabled={locked || (!isNew && !live) || !mode}
@@ -305,10 +344,9 @@ export function EnvironmentEditor({
                 namespaces.
               </p>
             ) : members.length > 0 ? (
-              <p className="text-sm text-muted">
-                Delete is possible when no namespace carries the label of this
-                environment.
-              </p>
+              <p className="text-sm text-muted">{ENVIRONMENT_IN_USE_TEXT}</p>
+            ) : deleteWait ? (
+              <p className="text-sm text-muted">{PENDING_DELETE_TEXT}</p>
             ) : (
               <TypedConfirm
                 name={name ?? ""}

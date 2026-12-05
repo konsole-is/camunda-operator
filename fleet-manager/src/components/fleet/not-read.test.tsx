@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { NotRead, notReadText } from "./not-read";
+import { NotRead, notReadText, oldCopyText } from "./not-read";
 
 afterEach(cleanup);
 
@@ -15,6 +15,14 @@ describe("notReadText", () => {
   it("says for a tab that it can be incomplete or out of date", () => {
     expect(notReadText(["CamundaOptimize"], true)).toBe(
       "The fleet manager has no current list of CamundaOptimize. This tab can be incomplete or out of date.",
+    );
+  });
+});
+
+describe("oldCopyText", () => {
+  it("says that the object is the copy of the last read and can be old", () => {
+    expect(oldCopyText("platform config")).toBe(
+      "This is the platform config as the page last read it. It can be old.",
     );
   });
 });

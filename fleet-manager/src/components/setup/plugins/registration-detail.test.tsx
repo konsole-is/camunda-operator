@@ -93,6 +93,27 @@ describe("RegistrationDetail", () => {
     expect(screen.getByRole("tablist")).toBeTruthy();
   });
 
+  it("says only that the registration is not known while PluginRegistration was never read", () => {
+    const data = detailData("elasticsearch");
+    detail({
+      data: {
+        ...data,
+        registration: undefined,
+        sources: { ...data.sources, registrations: [] },
+      },
+      errors: [{ kind: "PluginRegistration", message: "forbidden" }],
+      stale: ["PluginRegistration", "Grant"],
+    });
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of PluginRegistration.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Not read:/)).toBeNull();
+    expect(screen.queryByText(/no longer exists/)).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
   it("keeps saying that a registration is gone after its list is read again and fails", () => {
     const data = detailData("elasticsearch");
     const gone = {
