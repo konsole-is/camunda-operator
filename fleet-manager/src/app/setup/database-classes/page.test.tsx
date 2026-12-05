@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { list } from "@/lib/k8s/read";
 import DatabaseClassesPage, { dynamic } from "./page";
 
-const failing = vi.hoisted(() => ({ kind: "" }));
+const failing = vi.hoisted(() => ({ kind: "", stale: "" }));
 const served = vi.hoisted(() => ({ lists: {} as Record<string, unknown[]> }));
 vi.mock("@/lib/k8s/read", () => ({
   list: vi.fn(async (kind: string) => {
@@ -18,7 +18,7 @@ vi.mock("@/lib/k8s/hooks", () => ({
     items: initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== failing.kind),
+    lists.map(({ kind }) => kind !== failing.kind && kind !== failing.stale),
 }));
 
 const databaseClass = (
@@ -55,6 +55,7 @@ afterEach(() => {
   cleanup();
   vi.mocked(list).mockClear();
   failing.kind = "";
+  failing.stale = "";
   served.lists = {};
 });
 
@@ -149,6 +150,22 @@ describe("DatabaseClassesPage", () => {
     };
     render(await DatabaseClassesPage());
     expect(rows()[0][4]).toBe("Not known");
+  });
+
+  it("keeps the rows of a list that is not current, and says so", async () => {
+    failing.stale = "DatabaseServerClass";
+    served.lists = {
+      DatabaseServerClass: [
+        databaseClass("cloudnative-pg", "camunda.io/cloudnative-pg"),
+      ],
+    };
+    render(await DatabaseClassesPage());
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of DatabaseServerClass.",
+      ),
+    ).toBeTruthy();
+    expect(rows()[0][0]).toBe("cloudnative-pg");
   });
 
   it("shows no error of the settings, which the list does not use", async () => {

@@ -23,8 +23,10 @@ import {
  * read is the read of a settings object of a kind that the fleet manager
  * does not edit, made when the page opened. errors holds the error of each
  * failed watch, and stale the kind of each list whose watch is not fresh
- * (freshKey). Once a read of DatabaseServerClass has no class of the name,
- * the page says that it no longer exists.
+ * (freshKey). While DatabaseServerClass is not read and the page has a copy
+ * of the class, the page shows that copy and says that the copy can be old.
+ * Once a read of DatabaseServerClass has no class of the name, the page says
+ * that it no longer exists.
  */
 export function ClassDetailPage({
   name,
@@ -66,6 +68,11 @@ export function ClassDetailPage({
         )
       ) : (
         <>
+          {unread.includes("DatabaseServerClass") && (
+            <p className="text-sm text-muted">
+              This is the class as the page last read it. It can be old.
+            </p>
+          )}
           <ControllerPanel detail={detail} />
           <SettingsReference
             settings={detail.settings}

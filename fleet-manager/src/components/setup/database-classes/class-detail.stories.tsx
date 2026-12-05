@@ -48,6 +48,11 @@ export const OtherKindForbidden: Story = {
   },
 };
 
+export const NotCurrent: Story = {
+  name: "Class and settings lists that are not current",
+  args: { stale: ["DatabaseServerClass", "CloudNativePGSettings"] },
+};
+
 export const Gone: Story = {
   name: "Class that no longer exists",
   args: { name: "removed" },

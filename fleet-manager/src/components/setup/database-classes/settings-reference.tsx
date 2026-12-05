@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Panel, ShowYaml, Term, Terms } from "@/components/cluster/claim-tab";
+import { notReadText } from "@/components/fleet/not-read";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import type { SettingsRef } from "@/lib/databaseservers/classes";
 import {
@@ -13,9 +14,10 @@ import {
  * SettingsReference is the Settings panel of a class page, read-only.
  * settings is the reference of the class, with href for a kind that the
  * fleet manager edits. For such a kind the panel shows a summary of known,
- * the object from the live list, and knownUnread is true while that list
- * is not read. read is the read of the object of another kind when the page
- * opened. A read of another reference than settings is not shown.
+ * the object from the live list, but not while knownUnread, which is true
+ * while that list is not read. read is the read of the object of another
+ * kind when the page opened. A read of another reference than settings is
+ * not shown.
  */
 export function SettingsReference({
   settings,
@@ -47,7 +49,7 @@ export function SettingsReference({
         <Term label="Name">
           <span className="font-mono">{settings.name}</span>
         </Term>
-        {settings.href && known && (
+        {settings.href && known && !knownUnread && (
           <>
             <Term label="Image repository">
               {known.spec.imageRepository ?? "Not set"}
@@ -59,10 +61,10 @@ export function SettingsReference({
         )}
       </Terms>
       {settings.href ? (
-        !known && (
+        (!known || knownUnread) && (
           <p className="text-sm text-muted">
             {knownUnread
-              ? `Not known: the fleet manager has no current list of ${settings.kind}.`
+              ? notReadText([settings.kind])
               : `The ${settings.kind} ${settings.name} does not exist.`}
           </p>
         )
@@ -88,7 +90,8 @@ function OtherKind({
   ) {
     return (
       <p className="text-sm text-muted">
-        The settings reference changed. Reload the page to read the new object.
+        The page did not read this object when it opened. Reload the page to
+        read it.
       </p>
     );
   }

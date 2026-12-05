@@ -14,6 +14,10 @@ import DatabaseClassPage, { dynamic } from "./page";
 const served = vi.hoisted(() => ({
   lists: {} as Record<string, { metadata: { name: string } }[]>,
   read: undefined as unknown,
+  // failing is a kind whose read fails, stale a kind whose watch is not
+  // fresh while the cache still holds its objects.
+  failing: "",
+  stale: "",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -22,16 +26,18 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/lib/k8s/read", () => ({
-  list: vi.fn(async (kind: string) => served.lists[kind] ?? []),
-  get: vi.fn(async (kind: string, _ns: unknown, name: string) =>
-    (served.lists[kind] ?? []).find((o) => o.metadata.name === name),
-  ),
+  list: vi.fn(async (kind: string) => {
+    if (kind === served.failing) throw new Error(`${kind} is forbidden`);
+    return served.lists[kind] ?? [];
+  }),
 }));
+// The watch of a kind whose server read failed has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
   useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
     items: initial,
   }),
-  useWatchesFresh: (lists: unknown[]) => lists.map(() => true),
+  useWatchesFresh: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind !== served.failing && kind !== served.stale),
 }));
 vi.mock("@/lib/k8s/settings-object", () => ({
   readSettingsObject: vi.fn(async () => served.read),
@@ -134,6 +140,8 @@ afterEach(() => {
   vi.mocked(readSettingsObject).mockClear();
   served.lists = {};
   served.read = undefined;
+  served.failing = "";
+  served.stale = "";
 });
 
 function serve(read?: SettingsRead) {
@@ -263,6 +271,62 @@ describe("DatabaseClassPage", () => {
     );
     await show("managed-postgres");
     expect(within(panel("Settings")).getByText(text)).toBeTruthy();
+  });
+
+  it("shows the read error and no class when the classes cannot be read", async () => {
+    serve();
+    served.failing = "DatabaseServerClass";
+    await show("cloudnative-pg");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read DatabaseServerClass: DatabaseServerClass is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of DatabaseServerClass.",
+      ),
+    ).toBeTruthy();
+    expect(readSettingsObject).not.toHaveBeenCalled();
+  });
+
+  it("says that the class can be old while its list is not current", async () => {
+    serve();
+    served.stale = "DatabaseServerClass";
+    await show("cloudnative-pg");
+    expect(
+      screen.getByText(
+        "This is the class as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(panel("Controller")).getByText("camunda.io/cloudnative-pg"),
+    ).toBeTruthy();
+  });
+
+  it("shows no CloudNativePG settings values while their list is not current", async () => {
+    serve();
+    served.stale = "CloudNativePGSettings";
+    await show("cloudnative-pg");
+    const box = within(panel("Settings"));
+    expect(box.queryByText("ghcr.io/cloudnative-pg/postgresql")).toBeNull();
+    expect(
+      box.getByText(
+        "Not known: the fleet manager has no current list of CloudNativePGSettings.",
+      ),
+    ).toBeTruthy();
+    expect(box.getByText("default")).toBeTruthy();
+  });
+
+  it("shows no servers while their list is not current", async () => {
+    serve();
+    served.stale = "DatabaseServer";
+    await show("cloudnative-pg");
+    const box = within(panel("Servers"));
+    expect(box.queryByText("orders-db")).toBeNull();
+    expect(
+      box.getByText(
+        "Not known: the fleet manager has no current list of DatabaseServer.",
+      ),
+    ).toBeTruthy();
   });
 
   it("answers not found for a class that does not exist", async () => {
