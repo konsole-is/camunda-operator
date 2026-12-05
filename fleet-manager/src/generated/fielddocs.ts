@@ -3203,11 +3203,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#backuppart"
       },
       "status.runtimeAcceptedTime": {
-        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field, after a lost response or when another client used the ID\nfirst. Then the step fails, and the operator does not delete that\nruntime backup. A crash between the request and the write of this\nfield fails the backup. The cluster can then keep such a runtime\nbackup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
+        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field. It happens after a lost response, or a partial take that\nthe cluster answered 503 or 409, or when another client used the ID\nfirst. After a partial take, the backup sends the request again, as\nruntimeUnavailableTime describes. In each other case the step fails,\nand the operator does not delete that runtime backup. A crash between\nthe request and the write of this field fails the backup. The cluster\ncan then keep such a runtime backup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.runtimeRequestedTime": {
         "description": "RuntimeRequestedTime is when the operator decided to request the\nruntime backup. The operator writes it before it sends the request, so\nthe decision stays after a lost response or a restart. It shows that\nthis backup intended to send the request. It does not prove that a\nruntime backup with this ID belongs to this backup.",
+        "anchor": "#logicalbackupelasticsearchstatus"
+      },
+      "status.runtimeUnavailableTime": {
+        "description": "RuntimeUnavailableTime is when the cluster first answered the runtime\nbackup request of this backup with 503, or with 409 while it scales.\nSome partitions can take the backup before such an answer. While this field is set, the operator sends the request\nagain for a runtime backup with this ID that it never saw accepted. The\ncluster accepts the request when no partition holds a higher ID.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.step": {
@@ -3251,7 +3255,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.unreachableSince": {
-        "description": "UnreachableSince is when a step first failed to reach its endpoint:\nthe management API or Elasticsearch. Exporting can be paused during\nevery step, so the retries have a time limit. After the limit, the step\nfails, and the backup resumes exporting. The field clears when all\ncalls succeed again.",
+        "description": "UnreachableSince is when a step first failed to reach its endpoint,\nthe management API or Elasticsearch. A first answer of the management\nAPI that it cannot take the call now also sets it. Exporting can be\npaused during every step, so the retries have a time limit. After the\nlimit, the step fails, and the backup resumes exporting. The field\nclears when all calls succeed again.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.version": {
@@ -3634,6 +3638,10 @@ export const fieldDocs: FieldDocs = {
         "description": "ClientID is the ID of the client that Optimize signs in with.",
         "anchor": "#managementauthconfigspec"
       },
+      "spec.clientIdClaim": {
+        "description": "ClientIDClaim is the token claim that holds the ID of a machine client.\nOptimize 8.10 and later reads it. Empty means that Optimize treats each\ntoken as the token of a person, and the Optimize API answers 401 to\neach client.",
+        "anchor": "#managementauthconfigspec"
+      },
       "spec.clientSecretRef": {
         "description": "ClientSecretRef names the Secret key that holds the secret of that\nclient.",
         "anchor": "#managementauthconfigspec"
@@ -3664,6 +3672,10 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.tokenUrl": {
         "description": "TokenURL is the OIDC token endpoint for machine-to-machine tokens.",
+        "anchor": "#managementauthconfigspec"
+      },
+      "spec.usernameClaim": {
+        "description": "UsernameClaim is the token claim that holds the username of a person.\nOptimize 8.10 and later reads it. Empty means the default of Optimize,\nwhich is \"sub\".",
         "anchor": "#managementauthconfigspec"
       },
       "status": {
