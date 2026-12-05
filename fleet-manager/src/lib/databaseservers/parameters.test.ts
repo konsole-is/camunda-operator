@@ -32,12 +32,15 @@ describe("parameterRowError", () => {
     },
   );
 
-  it.each(["16MB\narchive_command = 'x'", "C:\\data", "x\t", "x\u007f", "\u0000"])(
-    "refuses the value %j",
-    (value) => {
-      expect(parameterRowError({ name: "work_mem", value })).toBe(VALUE_RULE);
-    },
-  );
+  it.each([
+    "16MB\narchive_command = 'x'",
+    "C:\\data",
+    "x\t",
+    "x\u007f",
+    "\u0000",
+  ])("refuses the value %j", (value) => {
+    expect(parameterRowError({ name: "work_mem", value })).toBe(VALUE_RULE);
+  });
 
   it("asks for a name in a row without one", () => {
     expect(parameterRowError({ name: "", value: "16MB" })).toBe(
