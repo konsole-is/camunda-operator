@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type RefCallback, useCallback, useEffect, useState } from "react";
 import { REVISION_ANNOTATION } from "@/lib/labels";
 import { equalJSON } from "@/lib/policy";
 import { refKey } from "@/lib/write/refs";
@@ -25,10 +25,12 @@ export type SetupReview = { change: Change; kind: "save" | "delete" };
  * useSetupEditor holds the form state of the editor of one object of a
  * Setup page, cluster-scoped or namespaced. live is the object of the live list, undefined
  * for a new object and until the list shows it. base is the copy that the
- * draft started from, so a save of a stale draft fails with Stale. While
- * the draft equals draftOf(base) and the form is not locked, base follows a
- * live copy that has another resourceVersion. generation changes only when
- * draftOf(live) differs from the draft. The form
+ * draft started from, so a save of a stale draft fails with Stale. Until
+ * setDraft runs or the element of trackInput gets input after the last
+ * reset of the draft, and while the form is not locked, base follows a live
+ * copy that has another resourceVersion. Put trackInput on the element that
+ * holds the controls. Such a follow resets the draft only when draftOf(live)
+ * differs from the draft. The form
  * is locked while a change is under review and after an ok write: after a
  * save until the list shows the saved copy, in Git mode the pushed revision
  * or another one that replaced it;
@@ -59,6 +61,7 @@ export function useSetupEditor<T extends SetupObject, D>({
   base: T | undefined;
   draft: D;
   setDraft: (update: (draft: D) => D) => void;
+  trackInput: RefCallback<HTMLElement>;
   generation: number;
   reviewing: SetupReview | undefined;
   locked: boolean;
@@ -81,12 +84,27 @@ export function useSetupEditor<T extends SetupObject, D>({
   }>();
   const [deleted, setDeleted] = useState(false);
 
+  // touched is true after any change of the draft or input in the form since
+  // the last reset, also one that left the draft as it was.
+  const [touched, setTouched] = useState(false);
+  const trackInput = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    const touch = () => setTouched(true);
+    node.addEventListener("input", touch, true);
+    node.addEventListener("change", touch, true);
+    return () => {
+      node.removeEventListener("input", touch, true);
+      node.removeEventListener("change", touch, true);
+    };
+  }, []);
+
   const reset = (to: T | undefined) => {
     setBase(to);
     setDraftState(draftOf(to));
     setGeneration((g) => g + 1);
     setReviewing(undefined);
     setWaiting(undefined);
+    setTouched(false);
     onReset?.();
   };
   // The first list can miss the object that the page found by name.
@@ -103,8 +121,8 @@ export function useSetupEditor<T extends SetupObject, D>({
     live &&
     base &&
     !locked &&
-    live.metadata.resourceVersion !== base.metadata.resourceVersion &&
-    equalJSON(draft, draftOf(base))
+    !touched &&
+    live.metadata.resourceVersion !== base.metadata.resourceVersion
   ) {
     if (equalJSON(draftOf(live), draft)) setBase(live);
     else reset(live);
@@ -133,7 +151,11 @@ export function useSetupEditor<T extends SetupObject, D>({
   return {
     base,
     draft,
-    setDraft: (update) => setDraftState(update),
+    setDraft: (update) => {
+      setTouched(true);
+      setDraftState(update);
+    },
+    trackInput,
     generation,
     reviewing,
     locked,

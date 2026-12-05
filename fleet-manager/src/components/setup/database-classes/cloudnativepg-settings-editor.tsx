@@ -123,7 +123,7 @@ export function CloudNativePGSettingsEditor({
       LIST_HREF,
     onReset: () => setFieldErrors({}),
   });
-  const { base, draft, reviewing, locked } = editor;
+  const { base, draft, reviewing, locked, trackInput } = editor;
   const { toast, show, dismiss } = useWriteToast();
 
   if (!base) {
@@ -180,6 +180,7 @@ export function CloudNativePGSettingsEditor({
       <ClassesPanel classes={classes} read={classesRead} note={note} />
       <fieldset
         key={editor.generation}
+        ref={trackInput}
         disabled={locked || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >

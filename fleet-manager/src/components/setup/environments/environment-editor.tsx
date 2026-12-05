@@ -106,7 +106,7 @@ export function EnvironmentEditor({
       setTextErrors([]);
     },
   });
-  const { base, draft, reviewing, locked } = editor;
+  const { base, draft, reviewing, locked, trackInput } = editor;
   const { toast, show, dismiss } = useWriteToast();
 
   const settings = optionSettings(
@@ -199,6 +199,7 @@ export function EnvironmentEditor({
         </p>
       )}
       <fieldset
+        ref={trackInput}
         disabled={locked || (!isNew && !live) || !mode}
         className="flex min-w-0 flex-col gap-4"
       >
