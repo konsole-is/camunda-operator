@@ -4029,11 +4029,23 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfig"
       },
       "status.conditions": {
-        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy or MissingSecret.",
+        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, InvalidReference, or\nConnectionFailed.",
         "anchor": "#searchconfigstatus"
       },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
+        "anchor": "#searchconfigstatus"
+      },
+      "status.probedAt": {
+        "description": "ProbedAt is when the operator last reached the server and read\nServerVersion. The operator reaches the server again after a change to\nthe spec or to its Secrets, and at a regular interval. A failed attempt\ndoes not change this field.\n\nA change to the endpoint clears this field, ServerVersion, and\nProbedEndpoint, because they describe the server of the old endpoint. A\nchange to another field does not clear them.",
+        "anchor": "#searchconfigstatus"
+      },
+      "status.probedEndpoint": {
+        "description": "ProbedEndpoint is the endpoint that the last probe reached. With it,\nthe operator knows whether a spec change moves the server.",
+        "anchor": "#searchconfigstatus"
+      },
+      "status.serverVersion": {
+        "description": "ServerVersion is the version that the Elasticsearch server reported the\nlast time that the operator reached it, for example \"9.4.10\". A\nCamundaCluster on this contract compares it with the Elasticsearch\nfloor of its Camunda minor. The cluster waits until the version\ndescribes the server at the current endpoint.",
         "anchor": "#searchconfigstatus"
       }
     }

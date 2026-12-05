@@ -2389,6 +2389,17 @@ metadata:
   - apiVersion: core.camunda.io/v1
     fieldsType: FieldsV1
     fieldsV1:
+      f:status:
+        .: {}
+        f:probedEndpoint: {}
+        f:serverVersion: {}
+    manager: fleetscenarios-probe
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
       f:spec:
         f:credentialsSecretRef:
           f:name: {}
@@ -2403,7 +2414,6 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:status:
-        .: {}
         f:conditions:
           .: {}
           k:{"type":"Ready"}:
@@ -2415,6 +2425,7 @@ metadata:
             f:status: {}
             f:type: {}
         f:observedGeneration: {}
+        f:probedAt: {}
     manager: manager
     operation: Update
     subresource: status
@@ -2432,12 +2443,15 @@ spec:
 status:
   conditions:
   - lastTransitionTime: "2026-01-01T00:00:00Z"
-    message: All checks passed
+    message: Reached the server. It runs Elasticsearch 9.4.10
     observedGeneration: 1
     reason: Healthy
     status: "True"
     type: Ready
   observedGeneration: 1
+  probedAt: "2026-01-01T00:00:00Z"
+  probedEndpoint: https://orders-es-http:9200
+  serverVersion: 9.4.10
 ---
 action: Create
 apiVersion: events.k8s.io/v1
