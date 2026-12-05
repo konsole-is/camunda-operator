@@ -225,6 +225,36 @@ var _ = Describe("CamundaCluster endpoints", func() {
 		}, "3s", interval).Should(Succeed())
 	})
 
+	// The brokers apply their StatefulSet after their other resources. A
+	// refused Service stops the change before it reaches the brokers, so the
+	// binding and the brokers both stay on the version they run.
+	It("keeps the management binding and the brokers while the API server refuses their Service", func() {
+		cluster := createDefaultCluster()
+		var published v1.ManagementBinding
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.Management).NotTo(BeNil())
+			published = *latest.Status.Management
+		})
+		zeebeKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe"}
+		image := fetchStatefulSet(zeebeKey).Spec.Template.Spec.Containers[0].Image
+
+		refuseService(zeebeKey)
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Version = "8.9.12" })
+
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "a pass read the new version")
+		})
+		Consistently(func(g Gomega) {
+			var latest v1.CamundaCluster
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
+			g.Expect(latest.Status.Management).To(Equal(&published))
+
+			var sts appsv1.StatefulSet
+			g.Expect(k8sClient.Get(ctx, zeebeKey, &sts)).To(Succeed())
+			g.Expect(sts.Spec.Template.Spec.Containers[0].Image).To(Equal(image))
+		}, "3s", interval).Should(Succeed())
+	})
+
 	It("routes an embedded gateway through the client Service, and deletes it on a standalone gateway", func() {
 		cluster := createEmbeddedGatewayCluster()
 		clientKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe-client"}
@@ -318,5 +348,54 @@ func refuseImage(workload client.Object, key client.ObjectKey, suffix string) {
 		spec.Containers[0].Image = "probe" + suffix
 		err := k8sClient.Update(ctx, probe, client.DryRunAll)
 		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).To(BeTrue(), "the policy refuses the image")
+	}, timeout, interval).Should(Succeed())
+}
+
+// refuseService makes the API server refuse every write of the Service at key,
+// and waits until it does. The policy goes away when the spec ends.
+func refuseService(key client.ObjectKey) {
+	GinkgoHelper()
+	name := "refuse-service-" + key.Namespace
+	policy := &admissionregistrationv1.ValidatingAdmissionPolicy{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
+			MatchConstraints: &admissionregistrationv1.MatchResources{
+				ResourceRules: []admissionregistrationv1.NamedRuleWithOperations{{
+					RuleWithOperations: admissionregistrationv1.RuleWithOperations{
+						Operations: []admissionregistrationv1.OperationType{admissionregistrationv1.Update},
+						Rule: admissionregistrationv1.Rule{
+							APIGroups:   []string{""},
+							APIVersions: []string{"v1"},
+							Resources:   []string{"services"},
+						},
+					},
+				}},
+			},
+			Validations: []admissionregistrationv1.Validation{{
+				Expression: "object.metadata.namespace != '" + key.Namespace + "' || " +
+					"object.metadata.name != '" + key.Name + "'",
+			}},
+		},
+	}
+	binding := &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        name,
+			ValidationActions: []admissionregistrationv1.ValidationAction{admissionregistrationv1.Deny},
+		},
+	}
+	Expect(k8sClient.Create(ctx, policy)).To(Succeed())
+	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
+	DeferCleanup(func() {
+		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, binding))).To(Succeed())
+		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, policy))).To(Succeed())
+	})
+
+	Eventually(func(g Gomega) {
+		var svc corev1.Service
+		g.Expect(k8sClient.Get(ctx, key, &svc)).To(Succeed())
+		svc.Labels["probe"] = "refused"
+		err := k8sClient.Update(ctx, &svc, client.DryRunAll)
+		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).To(BeTrue(), "the policy refuses the Service")
 	}, timeout, interval).Should(Succeed())
 }

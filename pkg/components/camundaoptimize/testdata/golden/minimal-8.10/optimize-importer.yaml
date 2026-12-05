@@ -1,3 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: my-cluster
+    camunda.io/component: optimize-importer
+  name: my-optimize-importer
+  namespace: camunda
+spec:
+  ports:
+  - name: http
+    port: 8090
+    protocol: TCP
+    targetPort: http
+  - name: management
+    port: 8092
+    protocol: TCP
+    targetPort: management
+  selector:
+    camunda.io/cluster: my-cluster
+    camunda.io/component: optimize-importer
+status:
+  loadBalancer: {}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -102,28 +127,3 @@ spec:
         runAsGroup: 1001
         runAsNonRoot: true
         runAsUser: 1001
----
-apiVersion: v1
-kind: Service
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/cluster: my-cluster
-    camunda.io/component: optimize-importer
-  name: my-optimize-importer
-  namespace: camunda
-spec:
-  ports:
-  - name: http
-    port: 8090
-    protocol: TCP
-    targetPort: http
-  - name: management
-    port: 8092
-    protocol: TCP
-    targetPort: management
-  selector:
-    camunda.io/cluster: my-cluster
-    camunda.io/component: optimize-importer
-status:
-  loadBalancer: {}

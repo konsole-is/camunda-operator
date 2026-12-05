@@ -23,6 +23,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -148,6 +149,37 @@ func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
 	applied := h.latest(t).Status
 	assert.Equal(t, "8.9.5", applied.Version)
 	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
+}
+
+// TestReconcileKeepsTheWebappWhenItsServiceApplyFails covers a change whose
+// webapp Service the API server refuses. The webapp Deployment goes after its
+// Service, so it keeps running the old version, and so does the status.
+func TestReconcileKeepsTheWebappWhenItsServiceApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+	key := h.workloadKey(components.ComponentWebapp)
+	var before appsv1.Deployment
+	require.NoError(t, h.client.Get(t.Context(), key, &before))
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	h.failApply = func(obj client.Object) error {
+		if _, ok := obj.(*corev1.Service); ok && obj.GetName() == key.Name {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.Error(t, h.reconcile(t))
+
+	var after appsv1.Deployment
+	require.NoError(t, h.client.Get(t.Context(), key, &after))
+	assert.Equal(t, before.Spec.Template.Spec.Containers[0].Image, after.Spec.Template.Spec.Containers[0].Image)
+	published := h.latest(t).Status
+	assert.Equal(t, "8.9.4", published.Version)
+	assert.Empty(t, published.ExternalURL)
 }
 
 // TestReconcilePublishesTheWebappWhenOnlyTheImporterApplyFails covers a

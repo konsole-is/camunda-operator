@@ -180,7 +180,6 @@ func zeebeComponent(in Input, p Process) (*component.Component, error) {
 		WithConditionType(component.ConditionType(p.ConditionType)).
 		WithFeatureGate(feature.NewBooleanGate(p.Enabled)).
 		WithResource(account, accountOptions(in.Effective.ServiceAccount, usesServiceAccount(in))...).
-		WithResource(sts).
 		WithResource(svc).
 		// Gated, not excluded: a gateway that moves out of the brokers
 		// deletes the Service that routed to them.
@@ -195,6 +194,9 @@ func zeebeComponent(in Input, p Process) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
+		// The workload goes last: a component that reconciled without an
+		// error then also applied its workload, which the status relies on.
+		WithResource(sts).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Effective.Suspend).
 		Build()
@@ -665,7 +667,6 @@ func deploymentComponent(in Input, p Process) (*component.Component, error) {
 			func() component.Resource { return account },
 			accountOptions(in.Effective.ConnectorsServiceAccount(), true)...,
 		).
-		WithResource(workload, component.DeleteOnlyIfOwned()).
 		WithResource(svc, component.DeleteOnlyIfOwned()).
 		IncludeWhen(
 			in.ServiceMonitorSupported,
@@ -673,6 +674,8 @@ func deploymentComponent(in Input, p Process) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
+		// Last, for the reason zeebeComponent gives.
+		WithResource(workload, component.DeleteOnlyIfOwned()).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Effective.Suspend).
 		Build()

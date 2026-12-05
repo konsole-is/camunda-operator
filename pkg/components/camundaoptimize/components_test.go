@@ -77,6 +77,22 @@ func previewedPodTemplate(t *testing.T, objects []client.Object) corev1.PodTempl
 	return corev1.PodTemplateSpec{}
 }
 
+// The status of an Optimize trusts a component that reconciled without an
+// error to have applied its Deployment, so the Deployment is registered last.
+func TestEachComponentRegistersItsDeploymentLast(t *testing.T) {
+	t.Parallel()
+
+	for name, in := range goldenFixtures(t) {
+		comps, err := Build(in)
+		require.NoError(t, err)
+		for _, comp := range comps {
+			objects := previewObjects(t, comp)
+			require.NotEmpty(t, objects)
+			assert.IsType(t, &appsv1.Deployment{}, objects[len(objects)-1], "%s/%s", name, comp.GetName())
+		}
+	}
+}
+
 // TestCamundaOptimizeGoldens pins every component of every fixture against
 // testdata/golden/<fixture>/<component>.yaml.
 func TestCamundaOptimizeGoldens(t *testing.T) {
