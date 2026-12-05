@@ -350,6 +350,48 @@ func TestCheckEnabledRefusesACreateOrADeleteOfCloudNativePGSettings(t *testing.T
 	}, checkEnabled(render(t, c), testKinds))
 }
 
+func TestCheckEnabledRefusesANamedForbiddenGrant(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.clusterRole.Rules = append(c.clusterRole.Rules,
+		rbacv1.PolicyRule{
+			APIGroups:     []string{"providers.camunda.io"},
+			Resources:     []string{"cloudnativepgsettings"},
+			ResourceNames: []string{"default"},
+			Verbs:         []string{"delete"},
+		},
+		rbacv1.PolicyRule{
+			APIGroups:     []string{"external-secrets.io"},
+			Resources:     []string{"externalsecrets"},
+			ResourceNames: []string{"store"},
+			Verbs:         []string{"patch"},
+		},
+	)
+
+	assert.Equal(t, []string{
+		"the ClusterRole allows patch on externalsecrets.external-secrets.io, which the app only reads",
+		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
+			"which the app only edits: the operator creates the settings",
+	}, checkEnabled(render(t, c), testKinds))
+}
+
+func TestCheckEnabledRequiresAnUnnamedUpdateOfCloudNativePGSettings(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	for i, r := range c.clusterRole.Rules {
+		if r.Resources[0] == "cloudnativepgsettings" {
+			c.clusterRole.Rules[i].ResourceNames = []string{"default"}
+		}
+	}
+
+	problems := checkEnabled(render(t, c), testKinds)
+
+	assert.Contains(t, problems, "the ClusterRole does not allow update on cloudnativepgsettings.providers.camunda.io")
+	assert.Contains(t, problems, "the ClusterRole does not allow patch on cloudnativepgsettings.providers.camunda.io")
+}
+
 func TestCheckEnabledRequiresAnUpdateOfCloudNativePGSettings(t *testing.T) {
 	t.Parallel()
 
