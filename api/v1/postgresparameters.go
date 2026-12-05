@@ -109,6 +109,13 @@ var DeniedPostgresParametersMessage = "'parameter ' + self.filter(k, " + deniedP
 
 var postgresParameterName = regexp.MustCompile(PostgresParameterNamePattern)
 
+// DeniedPostgresParameters returns the names that DeniedPostgresParametersRule
+// refuses, sorted, without the names of ReservedPostgresParameterPrefix. The
+// caller owns the slice.
+func DeniedPostgresParameters() []string {
+	return slices.Clone(deniedPostgresParameters)
+}
+
 // DeniedPostgresParameter reports whether DeniedPostgresParametersRule
 // refuses the parameter name.
 func DeniedPostgresParameter(name string) bool {
