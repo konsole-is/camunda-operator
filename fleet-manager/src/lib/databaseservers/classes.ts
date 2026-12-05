@@ -83,13 +83,17 @@ export function classesOfSettings<C extends ClassLike>(
     .sort((a, b) => byCodeUnit(a.metadata.name ?? "", b.metadata.name ?? ""));
 }
 
+/** CLASS_SETTINGS_SLUG is the first segment under /setup of the editor of a settings object. */
+export const CLASS_SETTINGS_SLUG = "database-class-settings";
+
 /**
- * settingsHref returns the path of the editor of the settings object ref.
+ * settingsHref returns the path of the editor of the settings object ref,
+ * outside the paths of the class pages, so no class name can take it.
  * Only a CloudNativePGSettings of providers.camunda.io has an editor, so
  * any other ref gives undefined.
  */
 export function settingsHref(ref: SettingsRef): string | undefined {
   if (ref.group !== KNOWN_SETTINGS_GROUP || ref.kind !== KNOWN_SETTINGS_KIND)
     return undefined;
-  return `/setup/database-classes/settings/${KNOWN_SETTINGS_KIND}/${encodeURIComponent(ref.name)}`;
+  return `/setup/${CLASS_SETTINGS_SLUG}/${KNOWN_SETTINGS_KIND}/${encodeURIComponent(ref.name)}`;
 }

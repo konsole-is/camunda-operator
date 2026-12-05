@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Panel, ShowYaml, Term, Terms } from "@/components/cluster/claim-tab";
 import { notReadText } from "@/components/fleet/not-read";
@@ -11,11 +12,12 @@ import {
 } from "@/lib/databaseservers/settings-object";
 
 /**
- * SettingsReference is the Settings panel of a class page, read-only.
- * settings is the reference of the class, with href for a kind that the
- * fleet manager edits. For such a kind the panel shows a summary of known,
- * the object from the live list, but not while knownUnread, which is true
- * while that list is not read. read is the read of the object of another
+ * SettingsReference is the Settings panel of a class page. settings is the
+ * reference of the class, with href for a kind that the fleet manager
+ * edits. For such a kind the panel shows a summary of known, the object
+ * from the live list, but not while knownUnread, which is true while that
+ * list is not read. It links to href unless the read list has no such
+ * object. read is the read of the object of another
  * kind when the page opened. A read of another reference than settings is
  * not shown.
  */
@@ -57,9 +59,15 @@ export function SettingsReference({
             <Term label="Base backup schedule">
               {known.spec.archive?.baseBackupSchedule ?? "Not set"}
             </Term>
+            <Term label="PostgreSQL parameters">{parameterCount(known)}</Term>
           </>
         )}
       </Terms>
+      {settings.href && (known || knownUnread) && (
+        <Link href={settings.href} className="self-start text-sm">
+          Edit the settings
+        </Link>
+      )}
       {settings.href ? (
         (!known || knownUnread) && (
           <p className="text-sm text-muted">
@@ -73,6 +81,12 @@ export function SettingsReference({
       )}
     </Panel>
   );
+}
+
+function parameterCount(settings: CloudNativePGSettings): string {
+  const count = Object.keys(settings.spec.parameters ?? {}).length;
+  if (count === 0) return "None";
+  return count === 1 ? "1 parameter" : `${count} parameters`;
 }
 
 function OtherKind({

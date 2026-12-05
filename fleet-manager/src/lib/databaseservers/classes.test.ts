@@ -172,7 +172,10 @@ describe("classesOfSettings", () => {
 describe("settingsHref", () => {
   it("links CloudNativePGSettings and returns undefined for another kind or group", () => {
     expect(settingsHref(settings)).toBe(
-      "/setup/database-classes/settings/CloudNativePGSettings/default",
+      "/setup/database-class-settings/CloudNativePGSettings/default",
+    );
+    expect(settingsHref({ ...settings, name: "a b" })).toBe(
+      "/setup/database-class-settings/CloudNativePGSettings/a%20b",
     );
     expect(
       settingsHref({

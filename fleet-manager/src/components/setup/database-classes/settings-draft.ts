@@ -66,9 +66,14 @@ const INTERVAL =
 const DESCRIPTOR =
   /^@((year|annual|month|week|dai|hour)ly|midnight|every (\d{1,6}(\.\d{1,6})?[hms])+)$/;
 
-/** draftOf returns the draft of settings, with the parameters sorted by name. */
-export function draftOf(settings: CloudNativePGSettings): SettingsDraft {
-  const spec = settings.spec;
+/**
+ * draftOf returns the draft of settings, with the parameters sorted by
+ * name, or an empty draft without settings.
+ */
+export function draftOf(
+  settings: CloudNativePGSettings | undefined,
+): SettingsDraft {
+  const spec: Spec = settings?.spec ?? {};
   const monitor = spec.monitoring?.podMonitor;
   return {
     imageRepository: spec.imageRepository ?? "",

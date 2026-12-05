@@ -271,15 +271,19 @@ func checkClusterRole(rules []rbacv1.PolicyRule, kinds []groupResource) []string
 			)
 		}
 	}
-	for _, verb := range []string{"create", "update", "patch", "delete"} {
-		if allows(rules, "external-secrets.io", "externalsecrets", verb, "") {
-			problems = append(
-				problems,
-				fmt.Sprintf(
-					"the ClusterRole allows %s on externalsecrets.external-secrets.io, which the app only reads",
-					verb,
-				),
-			)
+	for _, denied := range deniedRules {
+		for _, verb := range denied.verbs {
+			if allows(rules, denied.group, denied.resource, verb, "") {
+				problems = append(
+					problems,
+					fmt.Sprintf(
+						"the ClusterRole allows %s on %s, %s",
+						verb,
+						qualified(denied.group, denied.resource),
+						denied.reason,
+					),
+				)
+			}
 		}
 	}
 

@@ -121,6 +121,7 @@ const settings = {
   spec: {
     imageRepository: "ghcr.io/cloudnative-pg/postgresql",
     archive: { baseBackupSchedule: "0 0 2 * * *" },
+    parameters: { work_mem: "16MB", max_connections: "200" },
   },
 };
 
@@ -188,17 +189,31 @@ describe("DatabaseClassPage", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("shows a summary of the CloudNativePG settings from the live list and does not read them again", async () => {
+  it("shows a summary of the CloudNativePG settings from the live list, links to their editor, and does not read them again", async () => {
     serve();
     await show("cloudnative-pg");
     const box = within(panel("Settings"));
     expect(box.getByText("providers.camunda.io")).toBeTruthy();
     expect(box.getByText("CloudNativePGSettings")).toBeTruthy();
     expect(box.getByText("default")).toBeTruthy();
-    expect(box.queryByRole("link")).toBeNull();
+    expect(
+      box.getByRole("link", { name: "Edit the settings" }).getAttribute("href"),
+    ).toBe("/setup/database-class-settings/CloudNativePGSettings/default");
     expect(box.getByText("ghcr.io/cloudnative-pg/postgresql")).toBeTruthy();
     expect(box.getByText("0 0 2 * * *")).toBeTruthy();
+    expect(box.getByText("2 parameters")).toBeTruthy();
     expect(readSettingsObject).not.toHaveBeenCalled();
+  });
+
+  it("offers no editor for CloudNativePG settings that do not exist", async () => {
+    serve();
+    served.lists.CloudNativePGSettings = [];
+    await show("cloudnative-pg");
+    const box = within(panel("Settings"));
+    expect(box.queryByRole("link")).toBeNull();
+    expect(
+      box.getByText("The CloudNativePGSettings default does not exist."),
+    ).toBeTruthy();
   });
 
   it("shows the reason and the message of a refused class", async () => {

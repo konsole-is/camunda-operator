@@ -37,12 +37,13 @@ describe("SETUP_ITEMS", () => {
     );
   });
 
-  it("lists Database classes after Presets, without a create link", () => {
+  it("lists Database classes after Presets, without a create link, with the settings editor beside its list", () => {
     const presets = SETUP_ITEMS.findIndex((item) => item.slug === "presets");
     expect(SETUP_ITEMS[presets + 1]).toEqual({
       slug: "database-classes",
       label: "Database classes",
       href: "/setup/database-classes",
+      related: "database-class-settings",
     });
   });
 
@@ -69,6 +70,10 @@ describe("setupItemOf", () => {
     ["/setup/new-environment", "Environments"],
     ["/setup/environments/new", "Environments"],
     ["/setup/new-release", "Releases"],
+    [
+      "/setup/database-class-settings/CloudNativePGSettings/default",
+      "Database classes",
+    ],
     ["/setup", undefined],
     ["/setup/unknown", undefined],
     ["/fleet/presets", undefined],
@@ -150,8 +155,27 @@ describe("setupBreadcrumb", () => {
     });
   });
 
+  it("names the kind and the settings on the editor of class settings", () => {
+    expect(
+      setupBreadcrumb(
+        "/setup/database-class-settings/CloudNativePGSettings/default",
+      ),
+    ).toEqual({
+      item: SETUP_ITEMS.find((item) => item.slug === "database-classes"),
+      name: "CloudNativePGSettings default",
+    });
+  });
+
+  it("names a class called settings as a class", () => {
+    expect(setupBreadcrumb("/setup/database-classes/settings")?.name).toBe(
+      "settings",
+    );
+  });
+
   it.each([
     "/setup",
+    "/setup/database-class-settings/CloudNativePGSettings",
+    "/setup/database-class-settings/a/b/c",
     "/setup/presets",
     "/setup/presets/",
     "/setup/presets/cluster/",

@@ -332,6 +332,40 @@ func TestCheckEnabledRefusesWildcardsAndExternalSecretWrites(t *testing.T) {
 	}, problems)
 }
 
+func TestCheckEnabledRefusesACreateOrADeleteOfCloudNativePGSettings(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.clusterRole.Rules = append(c.clusterRole.Rules, rbacv1.PolicyRule{
+		APIGroups: []string{"providers.camunda.io"},
+		Resources: []string{"cloudnativepgsettings"},
+		Verbs:     []string{"create", "delete"},
+	})
+
+	assert.Equal(t, []string{
+		"the ClusterRole allows create on cloudnativepgsettings.providers.camunda.io, " +
+			"which the app only edits: the operator creates the settings",
+		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
+			"which the app only edits: the operator creates the settings",
+	}, checkEnabled(render(t, c), testKinds))
+}
+
+func TestCheckEnabledRequiresAnUpdateOfCloudNativePGSettings(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	for i, r := range c.clusterRole.Rules {
+		if r.Resources[0] == "cloudnativepgsettings" {
+			c.clusterRole.Rules[i].Verbs = readVerbs
+		}
+	}
+
+	assert.Equal(t, []string{
+		"the ClusterRole does not allow update on cloudnativepgsettings.providers.camunda.io",
+		"the ClusterRole does not allow patch on cloudnativepgsettings.providers.camunda.io",
+	}, checkEnabled(render(t, c), testKinds))
+}
+
 func TestCheckEnabledRequiresTheSettingsRoleToNameTheConfigMap(t *testing.T) {
 	t.Parallel()
 
