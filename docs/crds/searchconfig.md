@@ -110,7 +110,7 @@ The user needs the `monitor` cluster privilege to read the version. Without it, 
 
 `Ready` is `True` only when the server answered. If the server does not answer, `Ready` is `False` with reason `ConnectionFailed`, and the message names the endpoint and the error.
 
-The operator reads the version again every 10 minutes, so an upgrade behind the same endpoint shows in `status` without a spec change. It tries an unreachable server again every 30 seconds. A new attempt also starts at once when you edit the contract or a referenced Secret.
+The operator reads the version again every 10 minutes, so an upgrade behind the same endpoint shows in `status` without a spec change. It tries an unreachable server again every 30 seconds. A new probe also starts at once when you edit the contract or a referenced Secret.
 
 A change to `spec.endpoint` names another server. It therefore clears `status.serverVersion`, `status.probedAt`, and `status.probedEndpoint`, until the server at the new endpoint answers. Other spec changes keep them. While the server is unreachable, `status.serverVersion` keeps its last value, so a cluster on the contract keeps running.
 
@@ -146,9 +146,9 @@ status:
 
 | Field | Meaning |
 | --- | --- |
-| `status.serverVersion` | The version that the server reported on the last successful attempt, for example `"9.4.10"`. |
-| `status.probedAt` | When the last successful attempt ran. |
-| `status.probedEndpoint` | The endpoint that the last successful attempt reached. |
+| `status.serverVersion` | The version that the server reported on the last successful probe, for example `"9.4.10"`. |
+| `status.probedAt` | When the last successful probe ran. |
+| `status.probedEndpoint` | The endpoint that the last successful probe reached. |
 
 ## Fields
 

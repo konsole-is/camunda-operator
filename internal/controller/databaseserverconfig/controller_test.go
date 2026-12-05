@@ -164,7 +164,7 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 
-		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server; it runs major version 17")
+		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
 		expectServerVersion("17")
 		expectSystemIdentifier()
 	})
@@ -175,7 +175,7 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 
 		createServerConfig()
-		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server; it runs major version 17")
+		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
 
 		Expect(k8sClient.Delete(ctx, secret)).To(Succeed())
 
@@ -249,7 +249,7 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 
 		before := probes.Load()
 		createServerConfig()
-		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server; it runs major version 17")
+		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
 
 		var got v1.DatabaseServerConfig
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(serverConfig), &got)).To(Succeed())
@@ -356,7 +356,7 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 
 		createServerConfig()
-		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server; it runs major version 17")
+		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
 		expectSystemIdentifier()
 
 		By("repointing the host at an address that answers nothing")
@@ -394,7 +394,7 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 
 		createServerConfig()
-		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server; it runs major version 17")
+		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
 		identifier := expectSystemIdentifier()
 
 		var probed v1.DatabaseServerConfig
@@ -443,7 +443,7 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 
 		createServerConfig()
-		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server; it runs major version 17")
+		expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
 
 		var fetched v1.DatabaseServerConfig
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(serverConfig), &fetched)).To(Succeed())

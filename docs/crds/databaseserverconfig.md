@@ -55,7 +55,7 @@ status:
     - type: Ready
       status: "True"
       reason: Healthy
-      message: "Reached the server; it runs major version 17"
+      message: "Reached the server. It runs PostgreSQL 17"
 ```
 
 `Ready` is `True` only when the server accepted the admin credentials. If the Secret or a key is missing, `Ready` is `False` with reason `MissingSecret`. If the server does not answer, `Ready` is `False` with reason `ConnectionFailed`, and the message names the host, the port, and the error.

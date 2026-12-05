@@ -221,7 +221,7 @@ Prerequisites: a PostgreSQL server that the operator can reach over the network,
         - type: Ready
           status: "True"
           reason: Healthy
-          message: Reached the server; it runs major version 17
+          message: Reached the server. It runs PostgreSQL 17
     ```
 
     If the operator cannot reach the server, or the server rejects the credentials, the reason is `ConnectionFailed`. The message names the endpoint and the error:
