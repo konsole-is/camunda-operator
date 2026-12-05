@@ -21,6 +21,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -122,6 +123,33 @@ var _ = Describe("CamundaCluster endpoints", func() {
 		})
 		clientKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe-client"}
 		Expect(k8sClient.Get(ctx, clientKey, &corev1.Service{})).To(Succeed(), "the routed Service stays")
+	})
+
+	// A management plane shows the connectors version of the cluster, so the
+	// status names the version that runs, not one that a failed check never
+	// deployed.
+	It("keeps the connectors version of the last deployment while a check fails", func() {
+		ns := newNamespace()
+		search := createSearchConfig(ns, true)
+		cluster := newCluster(ns, createPlatformConfig(), search)
+		cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: new(true), Version: "8.9.7"}
+		createCluster(cluster)
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ConnectorsVersion).To(Equal("8.9.7"))
+		})
+
+		name := search.Spec.CredentialsSecretRef.Name
+		Expect(k8sClient.Delete(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+		})).To(Succeed())
+		expectReady(cluster, metav1.ConditionFalse, Equal(v1.ReasonMissingSecret), ContainSubstring(name))
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Connectors.Version = "8.9.8" })
+
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "the check read the new version")
+			g.Expect(latest.Status.ConnectorsVersion).To(Equal("8.9.7"))
+		})
+		expectReady(cluster, metav1.ConditionFalse, Equal(v1.ReasonMissingSecret), ContainSubstring(name))
 	})
 
 	It("routes an embedded gateway through the client Service, and deletes it on a standalone gateway", func() {

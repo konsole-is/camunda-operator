@@ -284,7 +284,7 @@ type AttachedCluster struct {
 	ConnectorsVersion string
 	// OptimizeURL and OptimizeVersion are the URL that browsers reach the
 	// Optimize at that runs for this cluster, and its version. Both are
-	// empty when no such Optimize names a URL. Build them with
+	// empty when no such Optimize publishes a URL. Build them with
 	// LinkOptimizes.
 	OptimizeURL, OptimizeVersion string
 }

@@ -798,6 +798,14 @@ status:
   connectorsServiceAccountName: my-cluster-connectors
 ```
 
+`status.connectorsVersion` is the version of the connectors that run. It is empty when connectors are not enabled. A failed check keeps the version of the last deployment, so a [CamundaManagementCluster](camundamanagementcluster.md#hub) that runs Hub shows the version that runs.
+
+```yaml
+status:
+  # Empty when connectors are not enabled.
+  connectorsVersion: 8.9.7
+```
+
 `status.volumes` lists every bound broker volume, sorted by name, with its `name` and its `capacity`. `status.observedGeneration` is the last generation the operator reconciled.
 
 ### Routes

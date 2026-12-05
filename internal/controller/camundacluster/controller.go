@@ -338,6 +338,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	// binding and the gateway binding are cleared.
 	cluster.Status.ServiceAccountName = components.PodServiceAccountName(in)
 	cluster.Status.ConnectorsServiceAccountName = components.PodConnectorsServiceAccountName(in)
+	cluster.Status.ConnectorsVersion = in.Effective.ConnectorsVersion()
 	cred.recordRotation(&cluster)
 
 	if reconcileErr != nil {

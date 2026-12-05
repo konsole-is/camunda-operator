@@ -185,8 +185,8 @@ func TestLinkOptimizes(t *testing.T) {
 		o.CreationTimestamp = metav1.Unix(created, 0)
 		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
 		o.Spec.ManagementAuthRef = contract
-		o.Spec.ExternalURL = url
-		o.Spec.Version = "8.9.30"
+		o.Status.ExternalURL = url
+		o.Status.Version = "8.9.30"
 
 		return o
 	}
@@ -201,7 +201,7 @@ func TestLinkOptimizes(t *testing.T) {
 			// names another plane.
 			optimize("other-ns", "optimize", "staging", "plane", "https://other.example.com", 100),
 			optimize("staging-ns", "optimize", "staging", "other-plane", "https://staging.example.com", 100),
-			// The holder of starting names no URL, so the younger one does not stand in.
+			// The holder of starting publishes no URL, so the younger one does not stand in.
 			optimize("starting-ns", "a", "starting", "plane", "", 100),
 			optimize("starting-ns", "b", "starting", "plane", "https://b.example.com", 200),
 		}, "plane",
@@ -223,8 +223,8 @@ func TestLinkOptimizesLinksEachClusterOfANamespaceToItsOwnOptimize(t *testing.T)
 		o.CreationTimestamp = metav1.Unix(created, 0)
 		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
 		o.Spec.ManagementAuthRef = "plane"
-		o.Spec.ExternalURL = url
-		o.Spec.Version = "8.9.30"
+		o.Status.ExternalURL = url
+		o.Status.Version = "8.9.30"
 
 		return o
 	}
@@ -246,4 +246,35 @@ func TestLinkOptimizesLinksEachClusterOfANamespaceToItsOwnOptimize(t *testing.T)
 	assert.Equal(t, "https://blue.example.com", linked[0].OptimizeURL)
 	assert.Equal(t, "https://green.example.com", linked[1].OptimizeURL)
 	assert.Equal(t, "https://other-blue.example.com", linked[2].OptimizeURL)
+}
+
+// A spec that a failed check never deployed must not reach Hub: it links what
+// the Optimize runs.
+func TestLinkOptimizesTakesWhatTheOptimizePublishes(t *testing.T) {
+	t.Parallel()
+
+	optimize := func(cluster string) v1.CamundaOptimize {
+		o := v1.CamundaOptimize{}
+		o.Namespace, o.Name = "shared-ns", cluster+"-optimize"
+		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
+		o.Spec.ManagementAuthRef = "plane"
+		o.Spec.ExternalURL = "https://" + cluster + "-next.example.com"
+		o.Spec.Version = "8.9.31"
+
+		return o
+	}
+	deployed := optimize("blue")
+	deployed.Status.ExternalURL = "https://blue.example.com"
+	deployed.Status.Version = "8.9.30"
+	clusters := []AttachedCluster{
+		{Name: "blue", Namespace: "shared-ns"},
+		{Name: "green", Namespace: "shared-ns"},
+	}
+
+	linked := LinkOptimizes(clusters, []v1.CamundaOptimize{deployed, optimize("green")}, "plane")
+
+	assert.Equal(t, "https://blue.example.com", linked[0].OptimizeURL)
+	assert.Equal(t, "8.9.30", linked[0].OptimizeVersion)
+	assert.Empty(t, linked[1].OptimizeURL, "an Optimize that deployed nothing yet links nothing")
+	assert.Empty(t, linked[1].OptimizeVersion)
 }

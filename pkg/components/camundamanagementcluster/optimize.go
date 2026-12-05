@@ -83,10 +83,10 @@ func OptimizeURLs(rows []v1.AttachedOptimizeStatus) []string {
 }
 
 // LinkOptimizes returns clusters with the OptimizeURL and the OptimizeVersion
-// of each cluster set, from the CamundaOptimize that runs for it: the holder
-// that optimizecomponents.AttachmentHolder elects. A cluster whose holder
-// names another ManagementAuthConfig than contract, or names no URL, links
-// nothing. clusters itself is not changed.
+// of each cluster set, from the status of the CamundaOptimize that runs for
+// it: the holder that optimizecomponents.AttachmentHolder elects. A cluster
+// whose holder names another ManagementAuthConfig than contract, or publishes
+// no URL, links nothing. clusters itself is not changed.
 //
 // optimizes are every CamundaOptimize of the namespaces of clusters, because
 // one that names another contract can still hold the attachment.
@@ -101,9 +101,9 @@ func LinkOptimizes(clusters []AttachedCluster, optimizes []v1.CamundaOptimize, c
 	for i := range linked {
 		key := types.NamespacedName{Namespace: linked[i].Namespace, Name: linked[i].Name}
 		holder := optimizecomponents.AttachmentHolder(byCluster[key], linked[i].Name)
-		if holder != nil && holder.Spec.ManagementAuthRef == contract && holder.Spec.ExternalURL != "" {
-			linked[i].OptimizeURL = holder.Spec.ExternalURL
-			linked[i].OptimizeVersion = holder.Spec.Version
+		if holder != nil && holder.Spec.ManagementAuthRef == contract && holder.Status.ExternalURL != "" {
+			linked[i].OptimizeURL = holder.Status.ExternalURL
+			linked[i].OptimizeVersion = holder.Status.Version
 		}
 	}
 

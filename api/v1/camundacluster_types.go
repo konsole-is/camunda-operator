@@ -670,6 +670,13 @@ type CamundaClusterStatus struct {
 	// sets connectors.serviceAccount, and when connectors are not enabled.
 	// +optional
 	ConnectorsServiceAccountName string `json:"connectorsServiceAccountName,omitempty"`
+	// ConnectorsVersion is the version of the connectors that the operator
+	// deployed last, for example 8.9.7. It is empty when connectors are not
+	// enabled, and before the first deployment. A failed check keeps the
+	// value, so it tells the version that runs and not the one that
+	// spec.connectors.version asks for.
+	// +optional
+	ConnectorsVersion string `json:"connectorsVersion,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or it follows the conditions of the components that
 	// the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,

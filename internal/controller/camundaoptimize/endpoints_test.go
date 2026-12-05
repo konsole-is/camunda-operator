@@ -23,6 +23,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -103,6 +104,36 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 		})
 	})
 
+	// A management plane shows the version and the URL of the Optimize, so
+	// the status names what runs, not a spec that a failed check never
+	// deployed.
+	It("keeps the version and the URL of the last deployment while a check fails", func() {
+		s := newScenario("8.9.4")
+		var deployed v1.CamundaOptimize
+		expectOptimize(s.optimize, func(g Gomega, latest *v1.CamundaOptimize) {
+			g.Expect(latest.Status.Version).To(Equal("8.9.4"))
+			g.Expect(latest.Status.ExternalURL).To(Equal(latest.Spec.ExternalURL))
+			deployed = *latest
+		})
+
+		Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
+			var latest v1.CamundaOptimize
+			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(s.optimize), &latest); err != nil {
+				return err
+			}
+			latest.Spec.Version = "8.10.13"
+			latest.Spec.ExternalURL = "https://next.example.com"
+			return k8sClient.Update(ctx, &latest)
+		})).To(Succeed())
+
+		expectNotReady(s.optimize, v1.ReasonVersionMismatch)
+		expectOptimize(s.optimize, func(g Gomega, latest *v1.CamundaOptimize) {
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "the check read the new spec")
+			g.Expect(latest.Status.Version).To(Equal("8.9.4"))
+			g.Expect(latest.Status.ExternalURL).To(Equal(deployed.Status.ExternalURL))
+		})
+	})
+
 	// No webapp Service exists before the first render, so there is nothing to
 	// route to.
 	It("publishes no route while its first check fails", func() {
@@ -127,6 +158,8 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 		expectOptimize(s.optimize, func(g Gomega, latest *v1.CamundaOptimize) {
 			g.Expect(readyReason(latest)).To(Equal(v1.ReasonInvalidReference))
 			g.Expect(latest.Status.Endpoints).To(BeEmpty())
+			g.Expect(latest.Status.Version).To(BeEmpty(), "nothing runs the version any more")
+			g.Expect(latest.Status.ExternalURL).To(BeEmpty())
 		})
 	})
 

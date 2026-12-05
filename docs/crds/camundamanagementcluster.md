@@ -473,7 +473,7 @@ Hub signs people in with the clients of Web Modeler. In the two Keycloak modes, 
 
 The two processes authenticate to each other with credentials in the generated Secret `my-management-hub-pusher`. Delete that Secret to rotate them. Both processes then roll together.
 
-Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that runs for a cluster, when it names this plane in `spec.managementAuthRef` and sets `spec.externalUrl`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
+Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that runs for a cluster, when it names this plane in `spec.managementAuthRef`. Hub shows what runs, not what a spec asks for. The connectors version comes from `status.connectorsVersion` of the cluster. The Optimize link and version come from `status.externalUrl` and `status.version` of the `CamundaOptimize`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
 
 Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user on a basic-auth cluster. See [Deploy to a cluster](#deploy-to-a-cluster).
 
