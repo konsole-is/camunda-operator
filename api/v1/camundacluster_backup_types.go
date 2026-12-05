@@ -222,7 +222,8 @@ type ManagementAuth struct {
 // cluster. Extensions that operate the cluster, such as the backup kinds,
 // read it. They do not derive the Service name, the port, or the
 // authentication themselves. It is empty while the cluster is suspended,
-// because the management API is then not available.
+// because the management API is then not available. When the operator fails
+// to apply a change to the brokers, the binding keeps its earlier value.
 type ManagementBinding struct {
 	// Endpoint is the base URL of the management API, for example
 	// http://my-cluster-zeebe.my-namespace.svc:9600.

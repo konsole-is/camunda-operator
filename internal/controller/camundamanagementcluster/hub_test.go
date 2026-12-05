@@ -193,6 +193,36 @@ var _ = Describe("Hub", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	// The cluster publishes the version that its brokers run, and that stays
+	// on 8.9 while the API server refuses the upgrade. The plane keeps serving
+	// the cluster on that version, whatever its spec asks for.
+	It("keeps serving a cluster that asks for 8.10 while it still publishes 8.9", func() {
+		api := newClusterUserAPI()
+		s := newScenario(withSelector(map[string]string{}), withConsole, withWebModeler)
+		cluster := createBasicCluster(s, api.URL())
+		publishVersion(cluster, "8.9.4")
+		expectAttached(s.mc, cluster)
+		Eventually(func(g Gomega) {
+			latest := readOrchestrationCluster(g, cluster)
+			g.Expect(components.PingsConsole(latest.Spec.ExtraEnv, components.ConsoleServiceURL(s.mc))).To(BeTrue())
+			g.Expect(api.Exists(components.WebModelerClusterUsername)).To(BeTrue())
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			latest := readOrchestrationCluster(g, cluster)
+			latest.Spec.Version = "8.10.13"
+			g.Expect(k8sClient.Update(ctx, latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		Consistently(func(g Gomega) {
+			latest := readOrchestrationCluster(g, cluster)
+			g.Expect(latest.Annotations).To(HaveKeyWithValue(components.ClaimAnnotation, ClaimValue(s.mc)))
+			g.Expect(components.PingsConsole(latest.Spec.ExtraEnv, components.ConsoleServiceURL(s.mc))).To(BeTrue())
+			g.Expect(api.Exists(components.WebModelerClusterUsername)).To(BeTrue())
+			g.Expect(rowOf(g, s.mc, cluster).Attached).To(BeTrue())
+		}, "3s", interval).Should(Succeed())
+	})
+
 	DescribeTable(
 		"refuses a plane that mixes the web applications of two minors",
 		func(mutate func(f *fixture), want string) {

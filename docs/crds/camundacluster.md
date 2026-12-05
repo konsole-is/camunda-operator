@@ -768,7 +768,7 @@ status:
     restEndpoint: http://my-cluster-gateway.my-cluster-ns.svc:8080
 ```
 
-`status.management` publishes the address of the management API, which the backup kinds call. It is empty while the cluster is suspended.
+`status.management` publishes the address of the management API, which the backup kinds call. It is empty while the cluster is suspended. When the operator fails to apply a change to the brokers, it keeps its earlier value.
 
 ```yaml
 status:

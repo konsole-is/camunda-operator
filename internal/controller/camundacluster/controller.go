@@ -329,7 +329,10 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		conditions.Stage(&cluster, conditions.Aggregate(&cluster, built.ready...))
 	}
 	cluster.Status.Volumes = storage.volumes()
-	cluster.Status.Management = managementBinding(&cluster, in)
+	// A refused apply leaves the brokers on what they run.
+	if !failed[built.zeebe] {
+		cluster.Status.Management = managementBinding(&cluster, in)
+	}
 	cluster.Status.Gateway = gatewayBinding(&cluster, in)
 	// The routes describe Services, which outlive a suspension, so they
 	// stand while the two bindings are cleared.
@@ -532,6 +535,7 @@ func (r *CamundaClusterReconciler) serviceMonitorSupported() bool {
 type clusterComponents struct {
 	all        []*component.Component
 	ready      []*component.Component
+	zeebe      *component.Component
 	connectors *component.Component
 }
 
@@ -585,7 +589,10 @@ func (r *CamundaClusterReconciler) buildComponents(
 	}
 	for _, pc := range processes {
 		add(pc.Component, pc.Process.Enabled)
-		if pc.Process.Component == components.ComponentConnectors {
+		switch pc.Process.Component {
+		case components.ComponentZeebe:
+			comps.zeebe = pc.Component
+		case components.ComponentConnectors:
 			comps.connectors = pc.Component
 		}
 	}

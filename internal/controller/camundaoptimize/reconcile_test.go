@@ -150,6 +150,32 @@ func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
 	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
 }
 
+// TestReconcilePublishesTheWebappWhenOnlyTheImporterApplyFails covers a
+// change that the API server accepts for the webapp and refuses for the
+// importer. The webapp serves the new URL, so the status names it.
+func TestReconcilePublishesTheWebappWhenOnlyTheImporterApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	importer := h.workloadKey(components.ComponentImporter).Name
+	h.failApply = func(obj client.Object) error {
+		if obj.GetName() == importer {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.Error(t, h.reconcile(t))
+
+	published := h.latest(t).Status
+	assert.Equal(t, "8.9.5", published.Version)
+	assert.Equal(t, "https://next.example.com", published.ExternalURL)
+}
+
 // TestReconcileRecordsOneSuspensionWhenTheFlushConflicts covers a status
 // conflict on the failure path, which loses the status write of that pass. The
 // suspension is recorded once over the two passes.

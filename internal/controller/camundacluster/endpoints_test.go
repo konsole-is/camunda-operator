@@ -164,7 +164,7 @@ var _ = Describe("CamundaCluster endpoints", func() {
 		})
 
 		connectorsKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-connectors"}
-		refuseDeploymentImage(connectorsKey, ":8.9.12")
+		refuseImage(&appsv1.Deployment{}, connectorsKey, ":8.9.12")
 		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Connectors.Version = "8.9.12" })
 
 		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
@@ -174,6 +174,30 @@ var _ = Describe("CamundaCluster endpoints", func() {
 			var latest v1.CamundaCluster
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
 			g.Expect(latest.Status.ConnectorsVersion).To(Equal("8.9.7"))
+		}, "3s", interval).Should(Succeed())
+	})
+
+	// A plane and the backup kinds read status.management as what the brokers
+	// run, so a refused upgrade of the brokers keeps it.
+	It("keeps the management binding that runs while the API server refuses a new version", func() {
+		cluster := createDefaultCluster()
+		var published v1.ManagementBinding
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.Management).NotTo(BeNil())
+			published = *latest.Status.Management
+		})
+
+		zeebeKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe"}
+		refuseImage(&appsv1.StatefulSet{}, zeebeKey, ":8.9.12")
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Version = "8.9.12" })
+
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "a pass read the new version")
+		})
+		Consistently(func(g Gomega) {
+			var latest v1.CamundaCluster
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
+			g.Expect(latest.Status.Management).To(Equal(&published))
 		}, "3s", interval).Should(Succeed())
 	})
 
@@ -208,11 +232,15 @@ var _ = Describe("CamundaCluster endpoints", func() {
 	})
 })
 
-// refuseDeploymentImage makes the API server refuse the Deployment at key
-// while one of its containers runs an image that ends with suffix, and waits
-// until it does. The policy goes away when the spec ends.
-func refuseDeploymentImage(key client.ObjectKey, suffix string) {
+// refuseImage makes the API server refuse workload, an empty Deployment or
+// StatefulSet at key, while a container runs an image that ends with suffix.
+// It waits until the policy holds, and the policy goes away with the spec.
+func refuseImage(workload client.Object, key client.ObjectKey, suffix string) {
 	GinkgoHelper()
+	resource := "deployments"
+	if _, ok := workload.(*appsv1.StatefulSet); ok {
+		resource = "statefulsets"
+	}
 	name := "refuse-" + key.Namespace
 	policy := &admissionregistrationv1.ValidatingAdmissionPolicy{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
@@ -227,7 +255,7 @@ func refuseDeploymentImage(key client.ObjectKey, suffix string) {
 						Rule: admissionregistrationv1.Rule{
 							APIGroups:   []string{"apps"},
 							APIVersions: []string{"v1"},
-							Resources:   []string{"deployments"},
+							Resources:   []string{resource},
 						},
 					},
 				}},
@@ -254,10 +282,17 @@ func refuseDeploymentImage(key client.ObjectKey, suffix string) {
 	})
 
 	Eventually(func(g Gomega) {
-		var deployment appsv1.Deployment
-		g.Expect(k8sClient.Get(ctx, key, &deployment)).To(Succeed())
-		deployment.Spec.Template.Spec.Containers[0].Image = "probe" + suffix
-		err := k8sClient.Update(ctx, &deployment, client.DryRunAll)
+		probe := workload.DeepCopyObject().(client.Object)
+		g.Expect(k8sClient.Get(ctx, key, probe)).To(Succeed())
+		var spec *corev1.PodSpec
+		switch typed := probe.(type) {
+		case *appsv1.Deployment:
+			spec = &typed.Spec.Template.Spec
+		case *appsv1.StatefulSet:
+			spec = &typed.Spec.Template.Spec
+		}
+		spec.Containers[0].Image = "probe" + suffix
+		err := k8sClient.Update(ctx, probe, client.DryRunAll)
 		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).To(BeTrue(), "the policy refuses the image")
 	}, timeout, interval).Should(Succeed())
 }
