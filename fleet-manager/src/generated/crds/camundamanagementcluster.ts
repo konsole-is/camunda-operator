@@ -5908,6 +5908,26 @@ export interface CamundaManagementClusterStatus {
     service: string;
   }[];
   /**
+   * Hub records the move of this management plane from Web Modeler to Hub.
+   * It is absent while the plane ran neither of them.
+   */
+  hub?: {
+    /**
+     * Migration is the step that the move has reached. It is empty while
+     * Web Modeler runs, and while no move started. A Hub on a new database
+     * reads Completed at once. A Hub on another database than the one that
+     * Web Modeler used leaves it empty, so that a later move to the Web
+     * Modeler database waits for a backup too.
+     */
+    migration?: "Quiesced" | "Migrating" | "Completed";
+    /**
+     * WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
+     * When spec.hub.databaseConfigRef names it, Hub migrates that database
+     * after a confirmed backup. A Hub on another database starts at once.
+     */
+    webModelerDatabase?: string;
+  };
+  /**
    * ManagementAuthConfig is the name of the ManagementAuthConfig that this
    * management cluster writes. A CamundaOptimize reads it through its
    * managementAuthRef.

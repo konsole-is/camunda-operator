@@ -2316,6 +2316,18 @@ export const fieldDocs: FieldDocs = {
         "description": "Service is the name of a Service in the namespace of the resource.",
         "anchor": "#endpoint"
       },
+      "status.hub": {
+        "description": "Hub records the move of this management plane from Web Modeler to Hub.\nIt is absent while the plane ran neither of them.",
+        "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.hub.migration": {
+        "description": "Migration is the step that the move has reached. It is empty while\nWeb Modeler runs, and while no move started. A Hub on a new database\nreads Completed at once. A Hub on another database than the one that\nWeb Modeler used leaves it empty, so that a later move to the Web\nModeler database waits for a backup too.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.webModelerDatabase": {
+        "description": "WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.\nWhen spec.hub.databaseConfigRef names it, Hub migrates that database\nafter a confirmed backup. A Hub on another database starts at once.",
+        "anchor": "#hubstatus"
+      },
       "status.managementAuthConfig": {
         "description": "ManagementAuthConfig is the name of the ManagementAuthConfig that this\nmanagement cluster writes. A CamundaOptimize reads it through its\nmanagementAuthRef.",
         "anchor": "#camundamanagementclusterstatus"
