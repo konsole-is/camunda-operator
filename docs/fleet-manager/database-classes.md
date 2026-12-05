@@ -86,6 +86,6 @@ The editor shows an error next to a value that the operator refuses. Until you c
 
 The operator checks the ranges of the schedule after the save. For a range such as `FRI-MON`, each class in the **Classes** section shows `Accepted: False` with the reason `InvalidParameters`, and the message names the range. Write each range from its first value to its last, such as `MON-FRI`, and save again.
 
-The operator set the image repository and the schedule of the settings `default` when it created them. In your first change of one of these fields, the review shows the box **Fields that another tool set**. Tick **Take over these fields** to save. [Fields that another tool set](settings.md#fields-that-another-tool-set) says what the take-over means.
+The operator set the image repository and the schedule of the settings `default` when it created them. In direct mode, your first change of one of these fields shows the box **Fields that another tool set** in the review. Tick **Take over these fields** to save. In Git mode, the review offers no take-over. [Fields that another tool set](settings.md#fields-that-another-tool-set) says what the take-over means.
 
 If another person saved the settings after you opened the page, the save stops with `The CloudNativePGSettings default changed since you opened it.` Reload the page and make your change again.
