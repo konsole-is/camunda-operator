@@ -74,7 +74,7 @@ const (
 	// ReasonUnsupportedVersion means that a version that the resource names
 	// or uses is outside the range that the operator supports. Examples are a
 	// Camunda minor that the operator does not support, a storage server below
-	// the floor of the Camunda minor, and a Keycloak version outside the range
+	// the floor of a Camunda minor, and a Keycloak version outside the range
 	// of the Camunda minor. The message names the version and the supported
 	// range.
 	ReasonUnsupportedVersion = "UnsupportedVersion"

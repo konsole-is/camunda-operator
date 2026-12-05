@@ -94,7 +94,7 @@ type ElasticsearchClusterSpec struct {
 	ReleaseRef string `json:"releaseRef,omitempty"`
 	// Version is the Elasticsearch version to deploy, as a full semantic
 	// version. The operator refuses a version below 8.19, and 9.0 and 9.1,
-	// also when it comes from the release, with Ready reason InvalidReference.
+	// also when it comes from the release, with Ready reason UnsupportedVersion.
 	// These are the lowest floors of the Camunda minors that the operator
 	// supports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the
 	// resolved release provides it. Forbidden in a preset.
@@ -258,7 +258,8 @@ type ElasticsearchClusterStatus struct {
 	// +optional
 	SnapshotRepository string `json:"snapshotRepository,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
-	// failed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).
+	// failed pre-check (InvalidReference, UnsupportedVersion, MissingSecret,
+	// ECKNotInstalled).
 	// Otherwise it follows the component conditions and, when the cluster or
 	// its preset sets snapshotStorageRef and the cluster is not suspended,
 	// SnapshotRepositoryReady. The per-component conditions (CredentialsReady,

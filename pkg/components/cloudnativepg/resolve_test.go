@@ -236,10 +236,10 @@ func TestResolveRefusesAVersionBelowTheLowestFloor(t *testing.T) {
 	server := resolveServer()
 	server.Spec.Version = "13"
 	_, err := Resolve(server, nil, nil)
-	assert.Contains(
+	assert.Equal(
 		t,
-		requireRefusal(t, err, v1.ReasonInvalidReference),
-		"PostgreSQL 13 is not supported: Camunda needs PostgreSQL 14 or later",
+		"Camunda needs PostgreSQL 14 or later: the server version is 13",
+		requireRefusal(t, err, v1.ReasonUnsupportedVersion),
 	)
 
 	server.Spec.Version = ""

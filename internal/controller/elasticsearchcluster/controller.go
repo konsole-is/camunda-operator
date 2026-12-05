@@ -297,8 +297,9 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 // It returns the merged spec. A failed check returns a
 // *conditions.PreCheckFailure that carries its Ready reason. An operator that
 // started without the ECK CRDs reports ECKNotInstalled. A dangling presetRef
-// or releaseRef, an incomplete merge, and a version below the floor all report
-// InvalidReference. Any other error is a transient API failure.
+// or releaseRef and an incomplete merge report InvalidReference, and a version
+// below the floor reports UnsupportedVersion. Any other error is a transient
+// API failure.
 func (r *ElasticsearchClusterReconciler) preCheck(
 	ctx context.Context,
 	cluster *providersv1.ElasticsearchCluster,
@@ -345,10 +346,7 @@ func (r *ElasticsearchClusterReconciler) preCheck(
 	merged = components.MergeSpec(cluster.Spec, presetSpec, releaseSpec)
 
 	if err := components.ValidateMerged(merged); err != nil {
-		return merged, nil, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonInvalidReference,
-			Message: err.Error(),
-		}
+		return merged, nil, err
 	}
 
 	// A suspended cluster is deleted and its pods do not run, so neither the
