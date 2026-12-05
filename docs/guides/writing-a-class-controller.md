@@ -28,7 +28,7 @@ Name the controller with a domain that you own. `spec.controller` cannot change 
 
 ## Duties and their checks
 
-Each duty of a class controller has a conformance check. [Run the conformance checks](#run-the-conformance-checks) tells you how to run them against your controller.
+Each duty in this table has a conformance check. [What the checks cannot prove](#what-the-checks-cannot-prove) names the duties that no check covers. [Run the conformance checks](#run-the-conformance-checks) tells you how to run them against your controller.
 
 | Duty | Checks |
 | --- | --- |
@@ -250,7 +250,7 @@ The checks run against a cluster that has these parts:
 - For `CLASS-CONTRACT-REACHABLE`, a network path from the operator to your database.
 - When your class reads either size form and has no `parametersRef`, room for a second database. The server of the copy of your class then starts one too.
 
-The run creates one server from your template, and that server starts a database. It also creates a copy of your class with missing settings, and a class of the controller `conformance.camunda.io/unserved`. The other servers of the run are servers that your class must refuse or leave alone. Each object carries the label `conformance.camunda.io/run`. At the end, the run deletes every object that it created. When the namespace is missing, the run creates it and deletes it at the end. A namespace that exists stays.
+The run creates one server from your template, and that server starts a database. It also creates a copy of your class, and a class of the controller `conformance.camunda.io/unserved`. When your class has `parametersRef`, the copy names settings that do not exist. The other servers of the run are servers that your class must refuse or leave alone. Each object carries the label `conformance.camunda.io/run`. At the end, the run deletes every object that it created. When the namespace is missing, the run creates it and deletes it at the end. A namespace that exists stays.
 
 The checks write a recovery request on the contract of the server, under the field manager `plugin-conformance/recovery`. They read the Secret of the contract, and they delete what a deleted server of the run left behind. They use these rights, which a cluster admin has:
 
@@ -405,6 +405,9 @@ The run runs the checks in this order:
 - The checks do not ask for a point outside the restore span, so they do not prove that such a request fails.
 - The checks do not reach your provider. They cannot prove that a deleted server left nothing behind there.
 - `CLASS-SUSPEND` reads only `Ready`. It cannot prove that the database stopped, or that it kept its data.
+- No check covers the [PostgreSQL parameters](#postgresql-parameters): `status.parameters`, `ParametersReady`, and `parameters` in `status.ignoredFields`.
+- No check covers the version from `spec.releaseRef`, or the reasons `StorageSizeMissing` and `BackupStorageMissing`.
+- No check deletes the contract. So no check proves that you publish the recovery answer again on a contract that is created again.
 
 ## Give the controller its rights
 
@@ -482,7 +485,7 @@ rules:
   verbs: ["get"]
 ```
 
-`resources` holds the plural name of your kind, as your CRD names it. Grant only `get` on your settings kind. The page shows each object that this ClusterRole lets the fleet manager read. The fleet manager chart adds the rules of each ClusterRole with this label to a ClusterRole of its own, so your chart needs no binding. Without this ClusterRole, the page says that the fleet manager has no right to read your kind. The fleet manager never reads a Secret or a kind of the core group as settings. Your settings kind must be cluster-scoped. [Database classes](../fleet-manager/database-classes.md) shows the page.
+`resources` holds the plural name of your kind, as your CRD names it. Grant only `get` on your settings kind. The page shows each object that this ClusterRole lets the fleet manager read. The fleet manager chart adds the rules of each ClusterRole with this label to a ClusterRole of its own, so your chart needs no binding. Without this ClusterRole, the page says that the fleet manager has no right to read your kind. The fleet manager never reads a Secret or a kind of the Kubernetes core API group (`apiVersion: v1`) as settings. Your settings kind must be cluster-scoped. [Database classes](../fleet-manager/database-classes.md) shows the page.
 
 ## Related
 
