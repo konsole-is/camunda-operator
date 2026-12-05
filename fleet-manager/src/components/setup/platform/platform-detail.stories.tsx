@@ -81,3 +81,15 @@ export const UsersNotKnown: Story = {
     },
   },
 };
+
+export const NotRead: Story = {
+  name: "Platform configs that could not be read",
+  args: {
+    sources: {
+      ...platformFixtures(),
+      platformConfigs: [],
+      errors: [{ kind: "CamundaPlatformConfig", message: "forbidden" }],
+      stale: ["CamundaPlatformConfig"],
+    },
+  },
+};
