@@ -118,15 +118,41 @@ func fullInput(t *testing.T) Input {
 	return in
 }
 
+// hubInput is fullInput on Camunda 8.10, with Hub in place of Console and
+// Web Modeler.
+func hubInput(t *testing.T) Input {
+	t.Helper()
+
+	in := fullInput(t)
+	m := &in.Claim.Spec.Management
+	m.Console, m.WebModeler = nil, nil
+	m.Hub = &fleetv1alpha1.HubOverrides{
+		Mail:       v1.WebModelerMailSpec{SMTPHost: "smtp.example.com", FromAddress: "hub@example.com"},
+		Restapi:    &v1.WorkloadSpec{Replicas: ptr.To[int32](2)},
+		Websockets: &v1.WorkloadSpec{Replicas: ptr.To[int32](3)},
+	}
+	in.Claim.Spec.Versions = fleetv1alpha1.ManagementVersions{Identity: "8.10.7", Keycloak: "26.6.4", Hub: "8.10.9"}
+
+	return in
+}
+
 // withoutAccess changes in to a claim without an access selection that sets
-// every URL in the claim.
+// every URL of its components in the claim.
 func withoutAccess(in Input) Input {
 	m := &in.Claim.Spec.Management
 	m.IdentityProvider.Keycloak.ExternalURL = "https://login.example.com/auth"
 	m.Identity.ExternalURL = "https://plane.example.com/identity"
-	m.Console.ExternalURL = "https://console.example.com"
-	m.WebModeler.ExternalURL = "https://modeler.example.com"
-	m.WebModeler.WebsocketsExternalURL = "https://modeler-ws.example.com"
+	if m.Console != nil {
+		m.Console.ExternalURL = "https://console.example.com"
+	}
+	if m.WebModeler != nil {
+		m.WebModeler.ExternalURL = "https://modeler.example.com"
+		m.WebModeler.WebsocketsExternalURL = "https://modeler-ws.example.com"
+	}
+	if m.Hub != nil {
+		m.Hub.ExternalURL = "https://hub.example.com"
+		m.Hub.WebsocketsExternalURL = "https://hub-ws.example.com"
+	}
 	in.Claim.Spec.Plugins = in.Claim.Spec.Plugins[1:]
 	in.Order = in.Claim.Spec.Plugins
 	in.Requests = in.Requests[1:]

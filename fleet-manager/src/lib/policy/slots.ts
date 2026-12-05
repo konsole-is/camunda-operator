@@ -28,7 +28,7 @@ export function slotOf(section: PluginSection): Slot | undefined {
  * selections fill through the slots of their sections, sorted by kind and
  * then by path, by the rule of SlotFields of pkg/claimpolicy. A field has a
  * value only while readyOutputs gives its output. The externalAccess slot of
- * a plane fills five URLs from one host.
+ * a plane fills seven URLs from one host.
  *
  * It refuses with InvalidReference a selection in a section that does not
  * exist. An object output that is not a JSON object is an error, as is a

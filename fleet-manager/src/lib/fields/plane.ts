@@ -13,7 +13,7 @@ import {
   type PluginSelection,
   type ResolvedPolicy,
 } from "@/lib/policy";
-import { SLOT_FIELDS } from "./slots";
+import { PLANE_URL_FIELDS } from "./slots";
 import type { FieldLock } from "./types";
 import { pathFrom, type Step } from "./walk";
 
@@ -278,12 +278,7 @@ export function planeFields(input: {
   const accessLock = selections.some(isAccess)
     ? { lock: { reason: "section" } as const }
     : {};
-  for (const row of SLOT_FIELDS) {
-    if (
-      row.claimKind !== "CamundaManagementClusterClaim" ||
-      row.slot !== "externalAccess"
-    )
-      continue;
+  for (const row of PLANE_URL_FIELDS) {
     // The rows name the field of the CamundaManagementCluster. The claim
     // holds it under spec.management.
     const names = ["spec", "management", ...row.names.slice(1)];
