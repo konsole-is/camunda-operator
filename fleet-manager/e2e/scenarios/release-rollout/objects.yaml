@@ -1855,6 +1855,7 @@ metadata:
             f:status: {}
             f:type: {}
         f:connectorsServiceAccountName: {}
+        f:connectorsVersion: {}
         f:endpoints:
           .: {}
           k:{"name":"admin"}:
@@ -2015,6 +2016,7 @@ status:
     status: "True"
     type: Ready
   connectorsServiceAccountName: orders-connectors
+  connectorsVersion: 8.9.7
   endpoints:
   - name: admin
     pathPrefix: /admin

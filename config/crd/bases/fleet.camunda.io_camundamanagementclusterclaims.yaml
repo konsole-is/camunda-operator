@@ -2991,12 +2991,12 @@ spec:
                             type: object
                           fromAddress:
                             description: FromAddress is the address that Web Modeler
-                              sends from.
+                              or Hub sends from.
                             minLength: 3
                             type: string
                           fromName:
                             description: FromName is the display name of the sender
-                              of Web Modeler mail.
+                              of Web Modeler or Hub mail.
                             type: string
                           smtpHost:
                             description: SMTPHost is the host name of the SMTP server.

@@ -175,8 +175,9 @@ export interface CamundaPlatformConfigSpec {
             };
           };
           /**
-           * WebModeler is the client of the Web Modeler user interface. The browser
-           * holds no secret, so it is a public client.
+           * WebModeler is the client of the user interface of Web Modeler, and of
+           * Hub, which uses the same client. The browser holds no secret, so it is
+           * a public client.
            */
           webModeler?: {
             /**
@@ -190,7 +191,8 @@ export interface CamundaPlatformConfigSpec {
             clientId: string;
           };
           /**
-           * WebModelerAPI is the client of the Web Modeler API.
+           * WebModelerAPI is the client of the API of Web Modeler, and of Hub,
+           * which uses the same client.
            */
           webModelerApi?: {
             /**
@@ -271,6 +273,16 @@ export interface CamundaPlatformConfigSpec {
      */
     console?: string;
     /**
+     * HubRestapi is the image of the Hub restapi process. Defaults to
+     * camunda/hub.
+     */
+    hubRestapi?: string;
+    /**
+     * HubWebsockets is the image of the Hub websockets process. Defaults to
+     * camunda/hub-websockets.
+     */
+    hubWebsockets?: string;
+    /**
      * Identity is the image of Management Identity. Defaults to
      * camunda/identity.
      */
@@ -286,14 +298,12 @@ export interface CamundaPlatformConfigSpec {
     optimize?: string;
     /**
      * WebModelerRestapi is the image of the Web Modeler restapi process.
-     * Defaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub
-     * from 8.10 on.
+     * Defaults to camunda/web-modeler-restapi.
      */
     webModelerRestapi?: string;
     /**
      * WebModelerWebsockets is the image of the Web Modeler websockets
-     * process. Defaults to camunda/web-modeler-websockets below 8.10, and to
-     * camunda/hub-websockets from 8.10 on.
+     * process. Defaults to camunda/web-modeler-websockets.
      */
     webModelerWebsockets?: string;
   };

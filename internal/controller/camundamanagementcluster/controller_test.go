@@ -313,7 +313,7 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 				ready := conditionOf(g, s.mc, v1.ConditionReady)
 				g.Expect(ready.Reason).To(Equal(v1.ReasonStepFailed))
 				g.Expect(ready.Message).To(
-					ContainSubstring("Could not release the clusters that left the selector"),
+					ContainSubstring("Could not release the clusters that the plane no longer serves"),
 				)
 			}, timeout, interval).Should(Succeed())
 

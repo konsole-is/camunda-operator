@@ -357,7 +357,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterspec"
       },
       "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that serves this cluster owns the four\nCAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and\nlater). It replaces what you set under these names. If your entry under\none of these names has valueFrom, the management cluster removes it. One\nentry cannot hold a value and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that runs Console and serves this cluster\nowns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set\nunder these names. If your entry under one of these names has\nvalueFrom, the management cluster removes it. One entry cannot hold a\nvalue and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
         "anchor": "#camundaclusterspec"
       },
       "spec.extraEnvFrom": {
@@ -776,6 +776,10 @@ export const fieldDocs: FieldDocs = {
         "description": "ConnectorsServiceAccountName is the ServiceAccount that the connectors\npods run under. It is empty when neither the cluster nor its preset\nsets connectors.serviceAccount, and when connectors are not enabled.",
         "anchor": "#camundaclusterstatus"
       },
+      "status.connectorsVersion": {
+        "description": "ConnectorsVersion is the version of the connectors that the operator\ndeployed last, for example 8.9.7. It is empty when connectors are not\nenabled, and before the first deployment. A failed check or a refused\nchange keeps the value, so it tells the version that runs and not the\none that spec.connectors.version asks for.",
+        "anchor": "#camundaclusterstatus"
+      },
       "status.endpoints": {
         "description": "Endpoints lists the routes of this cluster, sorted by name: each path\non the external URL, with the Service and the port that serve it. An\naccess extension reads it and does not derive a Service from the mode\nfields. The longest matching path prefix wins, and default takes every\npath that no other entry names. The entries stay while the cluster is\nsuspended, because the Services stay.",
         "anchor": "#camundaclusterstatus"
@@ -1171,7 +1175,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that serves this cluster owns the four\nCAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and\nlater). It replaces what you set under these names. If your entry under\none of these names has valueFrom, the management cluster removes it. One\nentry cannot hold a value and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that runs Console and serves this cluster\nowns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set\nunder these names. If your entry under one of these names has\nvalueFrom, the management cluster removes it. One entry cannot hold a\nvalue and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnvFrom": {
@@ -1577,7 +1581,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementcluster"
       },
       "spec.clusterSelector": {
-        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler serve, in every namespace that namespaceSelector permits. An\nunset selector selects no cluster. An empty selector ({}) selects every\ncluster.",
+        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler, or Hub, serve, in every namespace that namespaceSelector\npermits. An unset selector selects no cluster. An empty selector ({})\nselects every cluster.",
         "anchor": "#camundamanagementclusterspec"
       },
       "spec.console": {
@@ -1648,8 +1652,172 @@ export const fieldDocs: FieldDocs = {
         "description": "Version is the Console version, as a full semantic version. The\noperator refuses a version whose minor it does not support.",
         "anchor": "#consolespec"
       },
+      "spec.hub": {
+        "description": "Hub configures Camunda Hub, which replaces Console and Web Modeler in\nCamunda 8.10. While it is unset, the operator does not deploy Hub. It\nexcludes console and webModeler, and it needs an identity version of\n8.10 or later.",
+        "anchor": "#camundamanagementclusterspec"
+      },
+      "spec.hub.databaseConfigRef": {
+        "description": "DatabaseConfigRef names the DatabaseConfig of the Hub database, in the\nnamespace of this resource. Hub needs its own PostgreSQL database.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.externalUrl": {
+        "description": "ExternalURL is the URL where browsers reach Hub. Hub builds its login\nredirects and the links in its notification emails from it.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.mail": {
+        "description": "Mail configures the SMTP server that Hub sends notifications through.\nHub does not start without mail.fromAddress.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.mail.credentialsSecretRef": {
+        "description": "CredentialsSecretRef names the Secret with the user and the password of\nthe SMTP server. Leave it unset for a server that needs no credentials.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.credentialsSecretRef.name": {
+        "description": "Name is the name of the Secret that holds the credentials.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.hub.mail.credentialsSecretRef.passwordKey": {
+        "description": "PasswordKey is the key in the Secret that holds the plaintext password.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.hub.mail.credentialsSecretRef.usernameKey": {
+        "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.hub.mail.fromAddress": {
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.fromName": {
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.smtpHost": {
+        "description": "SMTPHost is the host name of the SMTP server.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.smtpPort": {
+        "description": "SMTPPort is the port of the SMTP server. Defaults to 587.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.tls": {
+        "description": "TLS turns STARTTLS on. Defaults to true.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.restapi": {
+        "description": "Restapi configures the workload of the restapi process.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.restapi.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.restapi.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.restapi.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.serviceAccount": {
+        "description": "ServiceAccount gives the Hub pods a ServiceAccount of their own. When\nunset, they run under spec.serviceAccount. When set, they run under\n<name>-hub, or under name, and they do not get the access that a plugin\ngrants to the account of spec.serviceAccount. The name default needs\ncreate false.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.serviceAccount.annotations": {
+        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.hub.serviceAccount.create": {
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.hub.serviceAccount.name": {
+        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.hub.version": {
+        "description": "Version is the Hub version, as a full semantic version. The operator\nrefuses a version below 8.10.0 and a version whose minor it does not\nsupport.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.websockets": {
+        "description": "Websockets configures the workload of the websockets process.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.websockets.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websockets.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websockets.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websocketsExternalUrl": {
+        "description": "WebsocketsExternalURL is the URL where browsers reach the websockets\nprocess. Hub sends live updates through it.",
+        "anchor": "#hubspec"
+      },
       "spec.identity": {
-        "description": "Identity configures Management Identity. Console, Web Modeler, and\nOptimize authenticate through it, so the operator always deploys it.",
+        "description": "Identity configures Management Identity. Console, Web Modeler, Hub, and\nOptimize authenticate through it, so the operator always deploys it.\nIdentity 8.10 serves Hub and refuses Console and Web Modeler. Identity\n8.9 serves Console and Web Modeler and refuses Hub.",
         "anchor": "#camundamanagementclusterspec"
       },
       "spec.identity.admin": {
@@ -1921,11 +2089,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#localcredentialssecretref"
       },
       "spec.webModeler.mail.fromAddress": {
-        "description": "FromAddress is the address that Web Modeler sends from.",
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
         "anchor": "#webmodelermailspec"
       },
       "spec.webModeler.mail.fromName": {
-        "description": "FromName is the display name of the sender of Web Modeler mail.",
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
         "anchor": "#webmodelermailspec"
       },
       "spec.webModeler.mail.smtpHost": {
@@ -2101,7 +2269,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.clusters.attached": {
-        "description": "Attached shows whether the management plane serves this cluster.\nConsole lists the cluster, and Web Modeler deploys to it, only while\nthis is true.",
+        "description": "Attached shows whether the management plane serves this cluster.\nConsole and Hub list the cluster, and Web Modeler and Hub deploy to it,\nonly while this is true.",
         "anchor": "#attachedclusterstatus"
       },
       "status.clusters.message": {
@@ -2117,15 +2285,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#attachedclusterstatus"
       },
       "status.clusters.reason": {
-        "description": "Reason names what the management plane found on this cluster. It has\none of five values. Four values tell why the cluster is not attached.\nClaimedElsewhere means that another management plane holds the\ncluster. NotReady means that the cluster publishes no gateway endpoints,\nor that it changed while the operator claimed it. InvalidReference\nmeans that the operator cannot read the platform config of the cluster.\nIt also means that the OIDC issuer of the cluster differs from the\nissuer of the management plane. WriteFailed means that the API server refused the\nwrite of the Console ping settings. The fifth value,\nBasicAuthUserFailed, is on an attached row.\nThe management plane serves the cluster, but the Web Modeler user on\nit is missing.",
+        "description": "Reason names what the management plane found on this cluster. It has\none of six values. Five values tell why the cluster is not attached.\nClaimedElsewhere means that another management plane holds the\ncluster. NotReady means that the cluster publishes no gateway endpoints,\nor that it changed while the operator claimed it. InvalidReference\nmeans that the operator cannot read the platform config of the cluster.\nIt also means that the OIDC issuer of the cluster differs from the\nissuer of the management plane. WriteFailed means that the API server refused the\nwrite of the Console ping settings. UnsupportedVersion means that the\ncluster runs a newer Camunda minor than the Management Identity of the\nmanagement plane. The sixth value, BasicAuthUserFailed, is on an\nattached row. The management plane serves the cluster, but the user\nthat Web Modeler or Hub deploys with is missing on it.",
         "anchor": "#attachedclusterstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows the conditions of the deployed components. When\nall of them are True, a failed OptimizeCallbacksReady makes Ready False\nwith its reason. The per-component conditions (KeycloakReady,\nIdentityReady, ConsoleReady, WebModelerReady, ManagementAuthReady,\nSecretsReady, MirroredSecretsReady, ServiceAccountsReady) and\nOptimizeCallbacksReady also appear here.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows the conditions of the deployed components. When\nall of them are True, a failed OptimizeCallbacksReady makes Ready False\nwith its reason. The per-component conditions (KeycloakReady,\nIdentityReady, ConsoleReady, WebModelerReady, HubReady,\nManagementAuthReady, SecretsReady, MirroredSecretsReady,\nServiceAccountsReady) and\nOptimizeCallbacksReady also appear here.",
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.endpoints": {
-        "description": "Endpoints lists the routes of this management plane, sorted by name.\nEach entry is a path on an external URL, with the Service and the port\nthat serve it. An access extension reads it and does not derive a\nService from the mode fields. The path of an entry is the path of the\nexternal URL of its app, or / for a URL without a path. The entry\nbelongs to the host of that URL. keycloak is present in the keycloak\nmode, console while spec.console is set, and web-modeler and\nweb-modeler-websockets while spec.webModeler is set. The longest\nmatching path prefix wins. The entries stay while the management plane\nis suspended, because the Services stay.",
+        "description": "Endpoints lists the routes of this management plane, sorted by name.\nEach entry is a path on an external URL, with the Service and the port\nthat serve it. An access extension reads it and does not derive a\nService from the mode fields. The path of an entry is the path of the\nexternal URL of its app, or / for a URL without a path. The entry\nbelongs to the host of that URL. keycloak is present in the keycloak\nmode, and console while spec.console is set. web-modeler and\nweb-modeler-websockets are present while spec.webModeler is set, and\nhub and hub-websockets while spec.hub is set. The longest matching path\nprefix wins. The entries stay while the management plane\nis suspended, because the Services stay.",
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.endpoints.name": {
@@ -2346,12 +2514,20 @@ export const fieldDocs: FieldDocs = {
         "description": "Service is the name of a Service in the namespace of the resource.",
         "anchor": "#endpoint"
       },
+      "status.externalUrl": {
+        "description": "ExternalURL is the spec.externalUrl that the operator deployed last,\nunder the same rules as version.",
+        "anchor": "#camundaoptimizestatus"
+      },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
         "anchor": "#camundaoptimizestatus"
       },
       "status.suspendedBy": {
         "description": "SuspendedBy tells why the Optimize workloads are at zero with the\nreferenced cluster. It is empty while they follow their spec. It stays\nset while a failed check keeps them at zero after the cluster resumed.",
+        "anchor": "#camundaoptimizestatus"
+      },
+      "status.version": {
+        "description": "Version is the Optimize version that the operator deployed last, for\nexample 8.9.30. A failed check or a refused change keeps the value, so\nit tells the version that runs and not the one that spec.version asks\nfor. It is empty before the first deployment, while another\nCamundaOptimize holds the cluster, and while the cluster is gone.",
         "anchor": "#camundaoptimizestatus"
       }
     },
@@ -2489,7 +2665,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#secretkeyref"
       },
       "spec.auth.oidc.management.clients.webModeler": {
-        "description": "WebModeler is the client of the Web Modeler user interface. The browser\nholds no secret, so it is a public client.",
+        "description": "WebModeler is the client of the user interface of Web Modeler, and of\nHub, which uses the same client. The browser holds no secret, so it is\na public client.",
         "anchor": "#managementclients"
       },
       "spec.auth.oidc.management.clients.webModeler.audience": {
@@ -2501,7 +2677,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#publicclientspec"
       },
       "spec.auth.oidc.management.clients.webModelerApi": {
-        "description": "WebModelerAPI is the client of the Web Modeler API.",
+        "description": "WebModelerAPI is the client of the API of Web Modeler, and of Hub,\nwhich uses the same client.",
         "anchor": "#managementclients"
       },
       "spec.auth.oidc.management.clients.webModelerApi.audience": {
@@ -2560,6 +2736,14 @@ export const fieldDocs: FieldDocs = {
         "description": "Console is the image of Console. Defaults to camunda/console.",
         "anchor": "#imagesspec"
       },
+      "spec.images.hubRestapi": {
+        "description": "HubRestapi is the image of the Hub restapi process. Defaults to\ncamunda/hub.",
+        "anchor": "#imagesspec"
+      },
+      "spec.images.hubWebsockets": {
+        "description": "HubWebsockets is the image of the Hub websockets process. Defaults to\ncamunda/hub-websockets.",
+        "anchor": "#imagesspec"
+      },
       "spec.images.identity": {
         "description": "Identity is the image of Management Identity. Defaults to\ncamunda/identity.",
         "anchor": "#imagesspec"
@@ -2573,11 +2757,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#imagesspec"
       },
       "spec.images.webModelerRestapi": {
-        "description": "WebModelerRestapi is the image of the Web Modeler restapi process.\nDefaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub\nfrom 8.10 on.",
+        "description": "WebModelerRestapi is the image of the Web Modeler restapi process.\nDefaults to camunda/web-modeler-restapi.",
         "anchor": "#imagesspec"
       },
       "spec.images.webModelerWebsockets": {
-        "description": "WebModelerWebsockets is the image of the Web Modeler websockets\nprocess. Defaults to camunda/web-modeler-websockets below 8.10, and to\ncamunda/hub-websockets from 8.10 on.",
+        "description": "WebModelerWebsockets is the image of the Web Modeler websockets\nprocess. Defaults to camunda/web-modeler-websockets.",
         "anchor": "#imagesspec"
       },
       "spec.licenseSecretRef": {
@@ -4669,7 +4853,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that serves this cluster owns the four\nCAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and\nlater). It replaces what you set under these names. If your entry under\none of these names has valueFrom, the management cluster removes it. One\nentry cannot hold a value and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that runs Console and serves this cluster\nowns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set\nunder these names. If your entry under one of these names has\nvalueFrom, the management cluster removes it. One entry cannot hold a\nvalue and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnvFrom": {
@@ -5427,11 +5611,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#localcredentialssecretref"
       },
       "spec.management.webModeler.mail.fromAddress": {
-        "description": "FromAddress is the address that Web Modeler sends from.",
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
         "anchor": "#webmodelermailspec"
       },
       "spec.management.webModeler.mail.fromName": {
-        "description": "FromName is the display name of the sender of Web Modeler mail.",
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
         "anchor": "#webmodelermailspec"
       },
       "spec.management.webModeler.mail.smtpHost": {

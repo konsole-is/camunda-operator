@@ -105,15 +105,15 @@ var webModelerAuthorizations = []camundaadmin.Authorization{
 	},
 }
 
-// syncWebModelerUsers gives Web Modeler a user of its own on every attached
-// basic-auth cluster, publishes its password in a Secret of the management
-// namespace, and withdraws the user from every cluster the management plane
-// no longer serves.
+// syncWebModelerUsers gives Web Modeler or Hub a user of its own on every
+// attached basic-auth cluster, publishes its password in a Secret of the
+// management namespace, and withdraws the user from every cluster the
+// management plane no longer serves.
 //
-// Web Modeler asks a person for the credentials of a basic-auth cluster in its
-// deploy dialog: no setting of Web Modeler carries them. This user is what
-// they type, so that deploying from Web Modeler never needs the administrator
-// of the orchestration cluster.
+// Web Modeler and Hub ask a person for the credentials of a basic-auth
+// cluster in their deploy dialog: no setting carries them. This user is what
+// they type, so that a deployment never needs the administrator of the
+// orchestration cluster.
 //
 // What one cluster answers is not an error: a refused call reports
 // BasicAuthUserFailed in status.clusters, a refused removal is a warning event
@@ -129,7 +129,7 @@ func (r *Reconciler) syncWebModelerUsers(
 	served := map[types.UID]bool{}
 
 	var errs []error
-	if mc.Spec.WebModeler != nil {
+	if components.DeploysToClusters(mc) {
 		for _, cluster := range attached {
 			if cluster.AuthMethod != v1.AuthenticationMethodBasic {
 				continue
@@ -463,7 +463,7 @@ func markCluster(
 // converging. Nothing watches the user API of a cluster, so a user that
 // somebody removed there is found by the next read and by nothing else.
 func convergesUsers(mc *v1.CamundaManagementCluster, attached []components.AttachedCluster) bool {
-	if mc.Spec.WebModeler == nil {
+	if !components.DeploysToClusters(mc) {
 		return false
 	}
 
@@ -519,7 +519,7 @@ func (r *Reconciler) withdrawUnservedUsers(
 			labels.Managed(labels.ManagementCluster(mc.Name), components.ComponentWebModelerClusterUser),
 		),
 	); err != nil {
-		return nil, fmt.Errorf("listing the Web Modeler user Secrets: %w", err)
+		return nil, fmt.Errorf("listing the Secrets of the web-modeler users: %w", err)
 	}
 
 	byUID := make(map[types.UID]*v1.CamundaCluster, len(clusters))

@@ -2545,11 +2545,11 @@ export interface CamundaClusterSpec {
    * own entry next to yours. One applied manifest cannot hold two entries
    * with the same name.
    *
-   * A CamundaManagementCluster that serves this cluster owns the four
-   * CAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and
-   * later). It replaces what you set under these names. If your entry under
-   * one of these names has valueFrom, the management cluster removes it. One
-   * entry cannot hold a value and a reference together.
+   * A CamundaManagementCluster that runs Console and serves this cluster
+   * owns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set
+   * under these names. If your entry under one of these names has
+   * valueFrom, the management cluster removes it. One entry cannot hold a
+   * value and a reference together.
    *
    * Two field managers that apply the same name do not conflict, because the
    * merge is per field inside the entry. One manager can own value and the
@@ -6629,6 +6629,14 @@ export interface CamundaClusterStatus {
    * sets connectors.serviceAccount, and when connectors are not enabled.
    */
   connectorsServiceAccountName?: string;
+  /**
+   * ConnectorsVersion is the version of the connectors that the operator
+   * deployed last, for example 8.9.7. It is empty when connectors are not
+   * enabled, and before the first deployment. A failed check or a refused
+   * change keeps the value, so it tells the version that runs and not the
+   * one that spec.connectors.version asks for.
+   */
+  connectorsVersion?: string;
   /**
    * Endpoints lists the routes of this cluster, sorted by name: each path
    * on the external URL, with the Service and the port that serve it. An

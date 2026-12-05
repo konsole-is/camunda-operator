@@ -90,7 +90,7 @@ describe("versionPrefill", () => {
         ...table.minors,
         "8.10": {
           identity: { repository: "camunda/identity", version: "8.10.7" },
-          "web-modeler-restapi": {
+          "hub-restapi": {
             repository: "camunda/hub",
             version: "8.10.9",
           },

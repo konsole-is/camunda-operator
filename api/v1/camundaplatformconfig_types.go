@@ -121,11 +121,13 @@ type ManagementClients struct {
 	// management cluster writes holds it, and Optimize reads it from there.
 	// +optional
 	Optimize *ConfidentialClientSpec `json:"optimize,omitempty"`
-	// WebModeler is the client of the Web Modeler user interface. The browser
-	// holds no secret, so it is a public client.
+	// WebModeler is the client of the user interface of Web Modeler, and of
+	// Hub, which uses the same client. The browser holds no secret, so it is
+	// a public client.
 	// +optional
 	WebModeler *PublicClientSpec `json:"webModeler,omitempty"`
-	// WebModelerAPI is the client of the Web Modeler API.
+	// WebModelerAPI is the client of the API of Web Modeler, and of Hub,
+	// which uses the same client.
 	// +optional
 	WebModelerAPI *WebModelerAPIClientSpec `json:"webModelerApi,omitempty"`
 	// Console is the client of Console. The browser holds no secret, so it is
@@ -239,17 +241,25 @@ type ImagesSpec struct {
 	// +optional
 	Console string `json:"console,omitempty"`
 	// WebModelerRestapi is the image of the Web Modeler restapi process.
-	// Defaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub
-	// from 8.10 on.
+	// Defaults to camunda/web-modeler-restapi.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$`
 	// +optional
 	WebModelerRestapi string `json:"webModelerRestapi,omitempty"`
 	// WebModelerWebsockets is the image of the Web Modeler websockets
-	// process. Defaults to camunda/web-modeler-websockets below 8.10, and to
-	// camunda/hub-websockets from 8.10 on.
+	// process. Defaults to camunda/web-modeler-websockets.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$`
 	// +optional
 	WebModelerWebsockets string `json:"webModelerWebsockets,omitempty"`
+	// HubRestapi is the image of the Hub restapi process. Defaults to
+	// camunda/hub.
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$`
+	// +optional
+	HubRestapi string `json:"hubRestapi,omitempty"`
+	// HubWebsockets is the image of the Hub websockets process. Defaults to
+	// camunda/hub-websockets.
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$`
+	// +optional
+	HubWebsockets string `json:"hubWebsockets,omitempty"`
 	// Keycloak is the image of the Keycloak that the operator runs. Defaults
 	// to camunda/keycloak.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$`

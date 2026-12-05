@@ -86,7 +86,7 @@ var managementVariables = map[camundaversion.ManagementComponents]map[string][]i
 		"CAMUNDA_WEB_MODELER_VERSION": {images.WebModelerRestapi, images.WebModelerWebsockets},
 	},
 	camundaversion.Hub: {
-		"CAMUNDA_HUB_VERSION": {images.WebModelerRestapi, images.WebModelerWebsockets},
+		"CAMUNDA_HUB_VERSION": {images.HubRestapi, images.HubWebsockets},
 	},
 }
 
@@ -184,7 +184,7 @@ func minorEntries(minor camundaversion.Minor, values map[string]string) (map[str
 		}
 
 		for _, img := range variables[name] {
-			repository := images.DefaultRepository(img, version)
+			repository := images.DefaultRepository(img)
 			if repository == "" {
 				return nil, fmt.Errorf("pkg/images has no default repository for %s", img)
 			}

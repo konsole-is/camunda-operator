@@ -19,6 +19,7 @@ package camundamanagementcluster
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -146,6 +147,54 @@ var _ = Describe("Orchestration cluster attachment", func() {
 		Expect(rows[1].Reason).To(Equal(v1.ReasonInvalidReference))
 		Expect(rows[1].Message).To(ContainSubstring(otherIssuerURL))
 		Expect(rows[1].Message).To(ContainSubstring(issuerURL))
+	})
+
+	// A spec that a failed check never deployed must not reach Hub, so the
+	// plane takes the version that the cluster publishes.
+	It("lists the connectors version that a cluster publishes, and reads no preset or release", func() {
+		mc := newManagementCluster("camunda", "identity-db")
+		mc.Spec.ClusterSelector = &metav1.LabelSelector{}
+		mc.Spec.Hub = &v1.HubSpec{}
+
+		platform := newPlatformConfig(mc.Namespace)
+		preset := &v1.CamundaClusterPreset{
+			ObjectMeta: metav1.ObjectMeta{Name: "shared-preset"},
+			Spec: v1.CamundaClusterPresetSpec{Cluster: v1.CamundaClusterSpec{
+				Connectors: &v1.ConnectorsSpec{Enabled: new(true), Version: "8.9.7"},
+			}},
+		}
+		release := &v1.CamundaRelease{
+			ObjectMeta: metav1.ObjectMeta{Name: "shared-release"},
+			Spec:       v1.CamundaReleaseSpec{Version: "8.9.4"},
+		}
+		objects := []client.Object{platform, preset, release}
+		published := map[string]string{"cc-deployed": "8.9.5", "cc-new": ""}
+		for _, name := range []string{"cc-deployed", "cc-new"} {
+			cluster := readyCluster(name, mc.Namespace, platform.Name)
+			cluster.Annotations = map[string]string{components.ClaimAnnotation: ClaimValue(mc)}
+			cluster.Spec.PresetRef = preset.Name
+			cluster.Spec.ReleaseRef = release.Name
+			cluster.Status.ConnectorsVersion = published[name]
+			objects = append(objects, cluster)
+		}
+
+		reads := map[string]int{}
+		r := &Reconciler{
+			Client:    refusingClient(),
+			APIReader: countingReader(reads, objects...),
+			Scheme:    k8sClient.Scheme(),
+		}
+		clusters, err := r.listClusters(ctx)
+		Expect(err).NotTo(HaveOccurred())
+
+		attached, _, err := r.attachedClusters(ctx, mc, clusters, nil, oidcProvider(issuerURL))
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(attached).To(HaveLen(2))
+		Expect(attached[0].ConnectorsVersion).To(Equal("8.9.5"))
+		Expect(attached[1].ConnectorsVersion).To(BeEmpty(), "a version that no deployment published stays out")
+		Expect(reads[fmt.Sprintf("%T", preset)]).To(BeZero())
+		Expect(reads[fmt.Sprintf("%T", release)]).To(BeZero())
 	})
 
 	It("attaches an oidc cluster whose issuer differs only in case and a trailing slash", func() {
@@ -518,6 +567,38 @@ func readyCluster(name, namespace, platformRef string) *v1.CamundaCluster {
 // readerWith returns a reader that holds the given objects.
 func readerWith(objects ...client.Object) client.Reader {
 	return fake.NewClientBuilder().WithScheme(k8sClient.Scheme()).WithObjects(objects...).Build()
+}
+
+// countingReader returns a reader that holds the given objects and counts
+// each Get and each List in reads, by the type of the object or the list.
+func countingReader(reads map[string]int, objects ...client.Object) client.Reader {
+	return fake.NewClientBuilder().
+		WithScheme(k8sClient.Scheme()).
+		WithObjects(objects...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(
+				ctx context.Context,
+				c client.WithWatch,
+				key client.ObjectKey,
+				obj client.Object,
+				opts ...client.GetOption,
+			) error {
+				reads[fmt.Sprintf("%T", obj)]++
+
+				return c.Get(ctx, key, obj, opts...)
+			},
+			List: func(
+				ctx context.Context,
+				c client.WithWatch,
+				list client.ObjectList,
+				opts ...client.ListOption,
+			) error {
+				reads[fmt.Sprintf("%T", list)]++
+
+				return c.List(ctx, list, opts...)
+			},
+		}).
+		Build()
 }
 
 // refusingClient returns a client that answers every apply with a conflict,

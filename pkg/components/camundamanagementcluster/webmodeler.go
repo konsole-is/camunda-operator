@@ -17,25 +17,12 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
-	"fmt"
-	"net/url"
 	"strconv"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
-	"github.com/sourcehawk/operator-component-framework/pkg/feature"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/service"
-	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
-	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // The environment variables of the Web Modeler restapi container that no other
@@ -45,12 +32,9 @@ import (
 //
 // Configuration of the restapi component:
 // https://docs.camunda.io/docs/self-managed/components/modeler/web-modeler/configuration/
+// Web Modeler reads its database under the names that modeling.go declares
+// ("Database").
 const (
-	// The database connection. Web Modeler needs a PostgreSQL database of its
-	// own ("Database").
-	webModelerEnvDatasourceURL      = "SPRING_DATASOURCE_URL"
-	webModelerEnvDatasourceUsername = "SPRING_DATASOURCE_USERNAME"
-	webModelerEnvDatasourcePassword = "SPRING_DATASOURCE_PASSWORD"
 	// The SMTP server that Web Modeler sends its notifications through. It
 	// does not start without one ("SMTP / email").
 	webModelerEnvMailHost        = "RESTAPI_MAIL_HOST"
@@ -106,17 +90,6 @@ const (
 	webModelerEnvClientPusherForceTLS = "CLIENT_PUSHER_FORCE_TLS"
 )
 
-// The environment variables of the Web Modeler websockets container. They are
-// on the same page, under "Configuration of the websocket component".
-const (
-	webModelerEnvAppID   = "PUSHER_APP_ID"
-	webModelerEnvAppKey  = "PUSHER_APP_KEY"
-	webModelerEnvAppPath = "PUSHER_APP_PATH"
-	// webModelerEnvAppSecret has no _APP_ in the restapi name, so the two
-	// sides of the pair spell it differently.
-	webModelerEnvAppSecret = "PUSHER_APP_SECRET"
-)
-
 // The literal values and the identities that the renderer sets.
 const (
 	// webModelerDefaultPublicAPIAudience is what Web Modeler validates in the
@@ -129,147 +102,47 @@ const (
 	// (https://docs.camunda.io/docs/self-managed/components/modeler/web-modeler/monitoring/).
 	webModelerRestapiHealthPath    = "/health/readiness"
 	webModelerWebsocketsHealthPath = "/up"
-	// The containers of the two Deployments.
-	webModelerRestapiContainer    = "restapi"
-	webModelerWebsocketsContainer = "websockets"
-	// webModelerDefaultPusherPath is the WebSocket base path when the
-	// external URL names none.
-	webModelerDefaultPusherPath = "/"
-)
-
-// The scheme and the default ports that an external URL is read against. The
-// CRD accepts http and https only.
-const (
-	schemeHTTPS = "https"
-	portHTTPS   = 443
-	portHTTP    = 80
 )
 
 // webModelerComponents renders Web Modeler as one component under
-// WebModelerReady: the Secret that pairs the two processes, then the restapi
-// and the websockets Deployment with their Services. Both processes have to
-// answer for the product to work, so one condition covers them, and the Secret
-// is generated for them alone, so it goes when they go.
-//
-// The component is built while spec.webModeler is unset too, gated off. A
-// management cluster that drops Web Modeler then has its workloads deleted
-// instead of left running, and the gate keeps the Disabled condition out of
-// Ready.
+// WebModelerReady, in the shape of modelingComponents.
 func webModelerComponents(in Input) (Built, error) {
-	deployed := in.Cluster.Spec.WebModeler != nil
-	gate := feature.NewBooleanGate(deployed)
-
-	pusher, err := webModelerPusherSecret(in)
+	pusher, err := pusherSecret(in, PusherSecretName(in.Cluster), ComponentWebModeler, in.Pusher)
 	if err != nil {
 		return Built{}, err
 	}
 
-	restapi, err := webModelerDeploymentResource(
-		in, ComponentWebModelerRestapi, webModelerRestapiContainer,
-		WebModelerRestapiName(in.Cluster), webModelerRestapiContainerSpec(in),
+	restapi, err := processDeployment(
+		in, ComponentWebModelerRestapi, WebModelerRestapiName(in.Cluster), webModelerRestapiContainerSpec(in), nil,
 	)
 	if err != nil {
 		return Built{}, err
 	}
 
-	websockets, err := webModelerDeploymentResource(
-		in, ComponentWebModelerWebsockets, webModelerWebsocketsContainer,
-		WebModelerWebsocketsName(in.Cluster), webModelerWebsocketsContainerSpec(in),
+	websockets, err := processDeployment(
+		in, ComponentWebModelerWebsockets, WebModelerWebsocketsName(in.Cluster),
+		webModelerWebsocketsContainerSpec(in), nil,
 	)
 	if err != nil {
 		return Built{}, err
 	}
 
-	restapiService, err := service.NewBuilder(webModelerRestapiService(in)).Build()
-	if err != nil {
-		return Built{}, fmt.Errorf("building the %s component: %w", ComponentWebModelerRestapi, err)
-	}
-
-	websocketsService, err := service.NewBuilder(webModelerWebsocketsService(in)).Build()
-	if err != nil {
-		return Built{}, fmt.Errorf("building the %s component: %w", ComponentWebModelerWebsockets, err)
-	}
-
-	comp, err := component.NewComponentBuilder().
-		WithName(ComponentWebModeler).
-		WithConditionType(component.ConditionType(v1.ConditionWebModelerReady)).
-		WithFeatureGate(gate).
-		WithResource(pusher, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(restapi, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(websockets, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithGracePeriod(in.GracePeriod).
-		Suspend(in.Suspended).
-		Build()
-	if err != nil {
-		return Built{}, fmt.Errorf("building the %s component: %w", ComponentWebModeler, err)
-	}
-
-	built := Built{Components: []*component.Component{comp}}
-	if deployed {
-		built.Ready = built.Components
-	}
-
-	return built, nil
-}
-
-// webModelerPusherSecret renders the generated credentials that both Web Modeler
-// processes authenticate the WebSocket connection with. An ocf Secret models
-// no suspension, so it stays as it is while the workloads are scaled to zero.
-//
-// A reused credential carries its apply precondition onto the Secret, so a
-// delete of the Secret always rotates it. The controller must reconcile this
-// component through credentials.NewApplyClient for that to hold.
-func webModelerPusherSecret(in Input) (*secret.Resource, error) {
-	pusher, err := secret.NewBuilder(&corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        PusherSecretName(in.Cluster),
-			Namespace:   in.Cluster.Namespace,
-			Labels:      managedLabels(in, ComponentWebModeler),
-			Annotations: in.Pusher.Key.PreconditionAnnotations(),
-		},
-		Type: corev1.SecretTypeOpaque,
-		Data: map[string][]byte{
-			PusherAppKeyKey:    []byte(in.Pusher.Key.Value),
-			PusherAppSecretKey: []byte(in.Pusher.Secret.Value),
-		},
-	}).Build()
-	if err != nil {
-		return nil, fmt.Errorf("building the %s component: %w", ComponentWebModeler, err)
-	}
-
-	return pusher, nil
-}
-
-// webModelerDeploymentResource builds one Web Modeler Deployment with the
-// override surfaces of its block layered on top.
-func webModelerDeploymentResource(
-	in Input,
-	comp string,
-	container string,
-	name string,
-	spec corev1.Container,
-) (*deployment.Resource, error) {
-	workload, err := deployment.NewBuilder(&appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, comp),
-		},
-		Spec: appsv1.DeploymentSpec{
-			Replicas: new(in.replicas(comp)),
-			Selector: &metav1.LabelSelector{MatchLabels: discoveryLabels(in, comp)},
-			Template: podTemplate(in, comp, spec),
-		},
-	}).
-		WithMutation(workloadmutations.Mutations(in.workload(comp), container)...).
-		Build()
-	if err != nil {
-		return nil, fmt.Errorf("building the %s component: %w", comp, err)
-	}
-
-	return workload, nil
+	return modelingComponents(in, modelingApp{
+		component:  ComponentWebModeler,
+		condition:  v1.ConditionWebModelerReady,
+		deployed:   in.Cluster.Spec.WebModeler != nil,
+		pusher:     pusher,
+		restapi:    restapi,
+		websockets: websockets,
+		restapiService: restapiService(
+			in, WebModelerRestapiName(in.Cluster), ComponentWebModelerRestapi,
+			WebModelerRestapiServicePortHTTP, WebModelerRestapiServicePortManagement,
+		),
+		websocketsService: websocketsService(
+			in, WebModelerWebsocketsName(in.Cluster), ComponentWebModelerWebsockets,
+			WebModelerWebsocketsServicePortHTTP,
+		),
+	})
 }
 
 // webModelerRestapiContainerSpec renders the restapi container. Like
@@ -278,7 +151,7 @@ func webModelerDeploymentResource(
 // would restart every pod in a loop while the database is unreachable.
 func webModelerRestapiContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
-		Name: webModelerRestapiContainer,
+		Name: restapiContainer,
 		Image: images.Resolve(
 			in.Platform, images.WebModelerRestapi, in.webModeler().Version,
 		),
@@ -305,52 +178,31 @@ func webModelerRestapiContainerSpec(in Input) corev1.Container {
 	}
 }
 
-// webModelerRestapiEnv renders the environment of the restapi container: its
-// database, the SMTP server, where a browser reaches it, the identity
-// provider, the WebSocket pairing, the license, and the attached clusters.
+// webModelerRestapiEnv renders the environment of the restapi container under the
+// names of Web Modeler, in the shape of restapiEnv.
 func webModelerRestapiEnv(in Input) []corev1.EnvVar {
 	spec := in.webModeler()
 
-	env := webModelerDatabaseEnv(in.Databases.WebModeler)
-	env = append(env, webModelerMailEnv(spec.Mail, in.WebModelerMail)...)
-	env = append(env, webModelerServerEnv(spec)...)
-	env = append(env, webModelerProviderEnv(in)...)
-	env = append(env, webModelerPusherEnv(in)...)
-
-	if ref := in.Platform.LicenseSecretRef; ref != nil {
-		env = append(env, corev1.EnvVar{
-			Name:      camundaconfig.EnvLicenseKey,
-			ValueFrom: secretSource(ref.Name, ref.Key),
-		})
-	}
-
-	return append(env, clustersEnv(in.Clusters)...)
-}
-
-// webModelerDatabaseEnv renders the connection to the Web Modeler database. It
-// is nil while the controller has resolved none, which is every management
-// cluster that does not deploy Web Modeler.
-func webModelerDatabaseEnv(db *Database) []corev1.EnvVar {
-	if db == nil {
-		return nil
-	}
-
-	return []corev1.EnvVar{
-		{
-			Name: webModelerEnvDatasourceURL,
-			Value: fmt.Sprintf(
-				"jdbc:postgresql://%s:%d/%s", db.Host, db.Port, db.Name,
-			),
+	return restapiEnv(in, restapiApp{
+		database:    in.Databases.WebModeler,
+		mail:        webModelerMailEnv(spec.Mail, in.WebModelerMail),
+		server:      serverEnvNames{webModelerEnvServerURL, webModelerEnvHTTPSOnly, webModelerEnvContextPath},
+		externalURL: spec.ExternalURL,
+		provider: providerEnvNames{
+			webModelerEnvClientID, webModelerEnvIdentityBaseURL,
+			webModelerEnvAudienceInternalAPI, webModelerEnvAudiencePublicAPI,
+			webModelerEnvIssuerURI, webModelerEnvIssuerBackendURL,
+			webModelerEnvJWKSetURI, webModelerEnvUsernameClaim,
 		},
-		{
-			Name:      webModelerEnvDatasourceUsername,
-			ValueFrom: secretSource(db.Credentials.Name, db.Credentials.UsernameKey),
+		pusher: pusherEnvNames{
+			webModelerEnvPusherHost, webModelerEnvPusherPort, webModelerEnvPusherAppID,
+			webModelerEnvPusherKey, webModelerEnvPusherSecret,
+			webModelerEnvClientPusherHost, webModelerEnvClientPusherPort,
+			webModelerEnvClientPusherPath, webModelerEnvClientPusherForceTLS,
 		},
-		{
-			Name:      webModelerEnvDatasourcePassword,
-			ValueFrom: secretSource(db.Credentials.Name, db.Credentials.PasswordKey),
-		},
-	}
+		target:   webModelerPusherTarget(in),
+		clusters: clustersEnv(in.Clusters),
+	})
 }
 
 // webModelerMailEnv renders the SMTP server. The user and the password are
@@ -382,113 +234,22 @@ func webModelerMailEnv(mail v1.WebModelerMailSpec, ref *v1.LocalCredentialsSecre
 	return env
 }
 
-// webModelerServerEnv renders where a browser reaches Web Modeler. A URL under
-// a path needs the context path, and an http URL needs the redirect to https
-// turned off, which is on by default.
-func webModelerServerEnv(spec v1.WebModelerSpec) []corev1.EnvVar {
-	external := externalurl.Parse(spec.ExternalURL)
-
-	env := []corev1.EnvVar{
-		{Name: webModelerEnvServerURL, Value: spec.ExternalURL},
-		{Name: webModelerEnvHTTPSOnly, Value: strconv.FormatBool(external.Scheme == schemeHTTPS)},
+// webModelerPusherTarget is the WebSocket server of Web Modeler.
+func webModelerPusherTarget(in Input) pusherTarget {
+	return pusherTarget{
+		service:     WebModelerWebsocketsName(in.Cluster),
+		port:        WebModelerWebsocketsServicePortHTTP,
+		appID:       PusherAppID,
+		secret:      PusherSecretName(in.Cluster),
+		externalURL: in.webModeler().WebsocketsExternalURL,
 	}
-	if path := externalurl.ContextPath(external); path != "" {
-		env = append(env, corev1.EnvVar{Name: webModelerEnvContextPath, Value: path})
-	}
-
-	return env
-}
-
-// webModelerProviderEnv renders the identity provider and Management Identity.
-func webModelerProviderEnv(in Input) []corev1.EnvVar {
-	provider := in.Provider
-
-	env := []corev1.EnvVar{
-		{Name: webModelerEnvClientID, Value: provider.Clients.WebModeler.ID},
-		{Name: webModelerEnvIdentityBaseURL, Value: identityInternalURL(in.Cluster)},
-		{Name: identityEnvType, Value: provider.Type},
-		{Name: webModelerEnvAudienceInternalAPI, Value: provider.Clients.WebModelerAPI.Audience},
-		{Name: webModelerEnvAudiencePublicAPI, Value: provider.Clients.WebModelerPublicAPIAudience},
-		{Name: webModelerEnvIssuerURI, Value: provider.IssuerURL},
-		{Name: webModelerEnvIssuerBackendURL, Value: provider.IssuerBackendURL},
-	}
-	if provider.JwksURL != "" {
-		env = append(env, corev1.EnvVar{Name: webModelerEnvJWKSetURI, Value: provider.JwksURL})
-	}
-	if provider.UsernameClaim != "" {
-		env = append(
-			env, corev1.EnvVar{Name: webModelerEnvUsernameClaim, Value: provider.UsernameClaim},
-		)
-	}
-
-	return env
-}
-
-// webModelerPusherEnv renders both sides of the WebSocket pairing as the
-// restapi process needs them: where the WebSocket server is inside the
-// Kubernetes cluster, and where a browser reaches it.
-func webModelerPusherEnv(in Input) []corev1.EnvVar {
-	external := externalurl.Parse(in.webModeler().WebsocketsExternalURL)
-
-	return []corev1.EnvVar{
-		{
-			Name: webModelerEnvPusherHost,
-			Value: fmt.Sprintf(
-				"%s.%s.svc", WebModelerWebsocketsName(in.Cluster), in.Cluster.Namespace,
-			),
-		},
-		{
-			Name:  webModelerEnvPusherPort,
-			Value: strconv.Itoa(int(WebModelerWebsocketsServicePortHTTP)),
-		},
-		{Name: webModelerEnvPusherAppID, Value: PusherAppID},
-		{
-			Name:      webModelerEnvPusherKey,
-			ValueFrom: secretSource(PusherSecretName(in.Cluster), PusherAppKeyKey),
-		},
-		{
-			Name:      webModelerEnvPusherSecret,
-			ValueFrom: secretSource(PusherSecretName(in.Cluster), PusherAppSecretKey),
-		},
-		{Name: webModelerEnvClientPusherHost, Value: external.Hostname()},
-		{Name: webModelerEnvClientPusherPort, Value: webModelerClientPusherPort(external)},
-		{Name: webModelerEnvClientPusherPath, Value: webModelerPusherPath(external)},
-		{
-			Name:  webModelerEnvClientPusherForceTLS,
-			Value: strconv.FormatBool(external.Scheme == schemeHTTPS),
-		},
-	}
-}
-
-// webModelerClientPusherPort returns the port a browser connects to: the one
-// the WebSocket URL names, or the default of its scheme.
-func webModelerClientPusherPort(external *url.URL) string {
-	if port := external.Port(); port != "" {
-		return port
-	}
-	if external.Scheme == schemeHTTPS {
-		return strconv.Itoa(portHTTPS)
-	}
-
-	return strconv.Itoa(portHTTP)
-}
-
-// webModelerPusherPath returns the base path of the WebSocket endpoint, which
-// both sides of the pairing must agree on. A URL that names no path uses the
-// root.
-func webModelerPusherPath(external *url.URL) string {
-	if path := externalurl.ContextPath(external); path != "" {
-		return path
-	}
-
-	return webModelerDefaultPusherPath
 }
 
 // webModelerWebsocketsContainerSpec renders the websockets container. It reads
 // the same pairing credentials as the restapi container and nothing else.
 func webModelerWebsocketsContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
-		Name: webModelerWebsocketsContainer,
+		Name: websocketsContainer,
 		Image: images.Resolve(
 			in.Platform, images.WebModelerWebsockets, in.webModeler().Version,
 		),
@@ -509,72 +270,7 @@ func webModelerWebsocketsContainerSpec(in Input) corev1.Container {
 }
 
 // webModelerWebsocketsEnv renders the environment of the websockets
-// container. The base path travels with the credentials, because the browser
-// is told the same one through CLIENT_PUSHER_PATH.
+// container.
 func webModelerWebsocketsEnv(in Input) []corev1.EnvVar {
-	external := externalurl.Parse(in.webModeler().WebsocketsExternalURL)
-
-	return []corev1.EnvVar{
-		{Name: webModelerEnvAppID, Value: PusherAppID},
-		{
-			Name:      webModelerEnvAppKey,
-			ValueFrom: secretSource(PusherSecretName(in.Cluster), PusherAppKeyKey),
-		},
-		{
-			Name:      webModelerEnvAppSecret,
-			ValueFrom: secretSource(PusherSecretName(in.Cluster), PusherAppSecretKey),
-		},
-		{Name: webModelerEnvAppPath, Value: webModelerPusherPath(external)},
-	}
-}
-
-// webModelerRestapiService renders the Service of the restapi process. Both
-// ports are exposed: the HTTP port serves the user interface and the API, the
-// management port the actuator endpoints.
-func webModelerRestapiService(in Input) *corev1.Service {
-	return &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      WebModelerRestapiName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentWebModelerRestapi),
-		},
-		Spec: corev1.ServiceSpec{
-			Selector: discoveryLabels(in, ComponentWebModelerRestapi),
-			Ports: []corev1.ServicePort{
-				{
-					Name:       portNameHTTP,
-					Port:       WebModelerRestapiServicePortHTTP,
-					TargetPort: intstr.FromString(portNameHTTP),
-					Protocol:   corev1.ProtocolTCP,
-				},
-				{
-					Name:       portNameManagement,
-					Port:       WebModelerRestapiServicePortManagement,
-					TargetPort: intstr.FromString(portNameManagement),
-					Protocol:   corev1.ProtocolTCP,
-				},
-			},
-		},
-	}
-}
-
-// webModelerWebsocketsService renders the Service of the websockets process.
-// The restapi container and the ingress of the browser both reach it here.
-func webModelerWebsocketsService(in Input) *corev1.Service {
-	return &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      WebModelerWebsocketsName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentWebModelerWebsockets),
-		},
-		Spec: corev1.ServiceSpec{
-			Selector: discoveryLabels(in, ComponentWebModelerWebsockets),
-			Ports: []corev1.ServicePort{{
-				Name:       portNameHTTP,
-				Port:       WebModelerWebsocketsServicePortHTTP,
-				TargetPort: intstr.FromString(portNameHTTP),
-				Protocol:   corev1.ProtocolTCP,
-			}},
-		},
-	}
+	return websocketsEnv(webModelerPusherTarget(in))
 }

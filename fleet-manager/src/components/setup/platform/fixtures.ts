@@ -182,8 +182,8 @@ export function withNextMinor(sources: PlatformSources): PlatformSources {
 }
 
 /**
- * twoMinorTable holds Camunda 8.9 and 8.10. From 8.10 the Web Modeler
- * images move to camunda/hub and camunda/hub-websockets.
+ * twoMinorTable holds Camunda 8.9 and 8.10. From 8.10 Hub replaces Web
+ * Modeler, with the images camunda/hub and camunda/hub-websockets.
  */
 export const twoMinorTable: ImagesTable = parseImagesTable({
   schemaVersion: 1,
@@ -222,8 +222,8 @@ export const twoMinorTable: ImagesTable = parseImagesTable({
       optimize: { repository: "camunda/optimize", version: "8.10.2" },
       identity: { repository: "camunda/identity", version: "8.10.1" },
       console: { repository: "camunda/console", version: "8.10.1" },
-      "web-modeler-restapi": { repository: "camunda/hub", version: "8.10.1" },
-      "web-modeler-websockets": {
+      "hub-restapi": { repository: "camunda/hub", version: "8.10.1" },
+      "hub-websockets": {
         repository: "camunda/hub-websockets",
         version: "8.10.1",
       },

@@ -317,6 +317,11 @@ func secretRefs(mc *v1.CamundaManagementCluster) []string {
 			keys = append(keys, refindex.NamespacedKey(mc.Namespace, ref.Name))
 		}
 	}
+	if hub := mc.Spec.Hub; hub != nil {
+		if ref := hub.Mail.CredentialsSecretRef; ref != nil {
+			keys = append(keys, refindex.NamespacedKey(mc.Namespace, ref.Name))
+		}
+	}
 
 	return keys
 }
@@ -330,6 +335,9 @@ func databaseConfigRefs(mc *v1.CamundaManagementCluster) []string {
 	}
 	if webModeler := mc.Spec.WebModeler; webModeler != nil {
 		refs = append(refs, webModeler.DatabaseConfigRef)
+	}
+	if hub := mc.Spec.Hub; hub != nil {
+		refs = append(refs, hub.DatabaseConfigRef)
 	}
 
 	return refs

@@ -249,9 +249,9 @@ func downgradeAnnotations(in Input, owned map[string]any) map[string]string {
 		return nil
 	}
 
-	// The management version moves to the target before the brokers run it,
-	// also when their apply fails. The annotation therefore stays until the
-	// operator removes it.
+	// The management version moves to the target once the apply of the
+	// brokers is accepted, before they run it. The annotation therefore stays
+	// until the operator removes it.
 	value, ok := in.Live.Annotations[key]
 	if !ok {
 		return nil

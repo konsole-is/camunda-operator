@@ -57,6 +57,13 @@ type Input struct {
 	// WebModelerMail names the SMTP credentials of Web Modeler, in the
 	// management namespace. It is nil for an SMTP server that needs none.
 	WebModelerMail *v1.LocalCredentialsSecretRef
+	// HubPusher are the credentials that pair the two Hub processes. The
+	// controller reads them back from the generated Secret, or generates
+	// them. They are empty while spec.hub is unset.
+	HubPusher PusherCredentials
+	// HubMail names the SMTP credentials of Hub, in the management namespace.
+	// It is nil for an SMTP server that needs none.
+	HubMail *v1.LocalCredentialsSecretRef
 	// Mirrors are the copies of the referenced Secrets that live outside the
 	// management namespace, by purpose. A pod mounts a Secret only from its
 	// own namespace.
@@ -158,7 +165,7 @@ type IdentityProvider struct {
 }
 
 // ProviderClients is the identity provider client of each component of the
-// management plane.
+// management plane. Hub authenticates with the clients of Web Modeler.
 type ProviderClients struct {
 	// Identity, Optimize, and WebModelerAPI authenticate with a secret.
 	Identity, Optimize, WebModelerAPI Client
@@ -206,8 +213,8 @@ type Database struct {
 	Credentials v1.LocalCredentialsSecretRef
 }
 
-// Databases holds the database of each component that needs one. Keycloak and
-// Web Modeler are nil while the spec does not deploy them.
+// Databases holds the database of each component that needs one. Keycloak,
+// Web Modeler, and Hub are nil while the spec does not deploy them.
 type Databases struct {
 	// Identity is the database of Management Identity.
 	Identity Database
@@ -215,6 +222,8 @@ type Databases struct {
 	Keycloak *Database
 	// WebModeler is the database of Web Modeler.
 	WebModeler *Database
+	// Hub is the database of Hub.
+	Hub *Database
 }
 
 // GeneratedSecrets holds the names of the Secrets that the operator
@@ -243,7 +252,7 @@ type PusherCredentials struct {
 }
 
 // AttachedCluster is one orchestration cluster that the management plane
-// serves. Console lists it and Web Modeler deploys to it.
+// serves. Console and Hub list it, and Web Modeler and Hub deploy to it.
 type AttachedCluster struct {
 	// Name and Namespace identify the CamundaCluster.
 	Name, Namespace string
@@ -260,12 +269,24 @@ type AttachedCluster struct {
 	// client APIs, from the gateway binding that the cluster publishes.
 	GRPCEndpoint, RESTEndpoint string
 	// AuthMethod is how the cluster authenticates its users and clients. Web
-	// Modeler deploys to an oidc cluster with a bearer token and to a basic
-	// cluster with a user of its own.
+	// Modeler and Hub deploy to an oidc cluster with a bearer token and to a
+	// basic cluster with a user of their own.
 	AuthMethod v1.AuthenticationMethod
-	// BasicUserSecret names the Secret with the password of the Web Modeler
-	// user on a basic-auth cluster. It is empty under oidc.
+	// BasicUserSecret names the Secret with the password of the user that
+	// Web Modeler or Hub deploys with on a basic-auth cluster. It is empty
+	// under oidc.
 	BasicUserSecret string
+	// Endpoints is status.endpoints of the CamundaCluster: the Service and
+	// the path of each web application and API that Hub lists.
+	Endpoints []v1.Endpoint
+	// ConnectorsVersion is the version of the connectors that the cluster
+	// runs, or empty while connectors are off or the version is unknown.
+	ConnectorsVersion string
+	// OptimizeURL and OptimizeVersion are the URL that browsers reach the
+	// Optimize at that runs for this cluster, and its version. Both are
+	// empty when no such Optimize publishes a URL. Build them with
+	// LinkOptimizes.
+	OptimizeURL, OptimizeVersion string
 }
 
 // ResolveIdentityProvider builds the identity provider that every renderer
@@ -298,6 +319,32 @@ func Mode(mc *v1.CamundaManagementCluster) ProviderMode {
 		return ModeKeycloak
 	default:
 		return ModeExternalKeycloak
+	}
+}
+
+// DeploysToClusters reports whether mc runs an application that deploys to
+// the attached clusters: Web Modeler or Hub. Both use the clients of Web
+// Modeler and the same deploy user on a basic-auth cluster.
+func DeploysToClusters(mc *v1.CamundaManagementCluster) bool {
+	return mc.Spec.WebModeler != nil || mc.Spec.Hub != nil
+}
+
+// WebApplications names the applications of mc that call the attached
+// clusters, for a message that a user reads: "Hub", "Console", "Web
+// Modeler", or "Console and Web Modeler". It is "The management plane" when
+// mc runs none of them.
+func WebApplications(mc *v1.CamundaManagementCluster) string {
+	switch spec := mc.Spec; {
+	case spec.Hub != nil:
+		return "Hub"
+	case spec.Console != nil && spec.WebModeler != nil:
+		return "Console and Web Modeler"
+	case spec.Console != nil:
+		return "Console"
+	case spec.WebModeler != nil:
+		return "Web Modeler"
+	default:
+		return "The management plane"
 	}
 }
 
@@ -408,7 +455,7 @@ func resolveOIDCClients(in Input, oidc *v1.OIDCSpec) (ProviderClients, error) {
 		clients.Console = publicClient(*declared.Console)
 	}
 
-	if in.Cluster.Spec.WebModeler != nil {
+	if DeploysToClusters(in.Cluster) {
 		if declared.WebModeler == nil {
 			return ProviderClients{}, missingClient(in, "webModeler")
 		}
@@ -535,7 +582,8 @@ func keycloakProvider(
 // realm, one per component the spec deploys. A browser application holds no
 // secret, and Identity makes the secret of its own client, so only Optimize
 // carries a reference. Web Modeler is one client in front of two resource
-// servers, so its two entries carry the same id.
+// servers, so its two entries carry the same id. Hub uses the clients of Web
+// Modeler.
 func keycloakClients(in Input) ProviderClients {
 	clients := ProviderClients{
 		Identity: Client{
@@ -555,7 +603,7 @@ func keycloakClients(in Input) ProviderClients {
 	if in.Cluster.Spec.Console != nil {
 		clients.Console = PublicClient{ID: keycloakClientConsole, Audience: keycloakAudienceConsole}
 	}
-	if in.Cluster.Spec.WebModeler != nil {
+	if DeploysToClusters(in.Cluster) {
 		clients.WebModeler = PublicClient{
 			ID: keycloakClientWebModeler, Audience: keycloakAudienceWebModeler,
 		}
@@ -617,6 +665,7 @@ func (in Input) workload(comp string) v1.WorkloadSpec {
 // sets it.
 func (in Input) componentWorkload(comp string) v1.WorkloadSpec {
 	webModeler := in.Cluster.Spec.WebModeler
+	hub := in.Cluster.Spec.Hub
 
 	switch comp {
 	case ComponentIdentity:
@@ -633,6 +682,14 @@ func (in Input) componentWorkload(comp string) v1.WorkloadSpec {
 		if webModeler != nil && webModeler.Websockets != nil {
 			return *webModeler.Websockets
 		}
+	case ComponentHubRestapi:
+		if hub != nil && hub.Restapi != nil {
+			return *hub.Restapi
+		}
+	case ComponentHubWebsockets:
+		if hub != nil && hub.Websockets != nil {
+			return *hub.Websockets
+		}
 	}
 
 	return v1.WorkloadSpec{}
@@ -648,6 +705,17 @@ func (in Input) webModeler() v1.WebModelerSpec {
 	}
 
 	return *in.Cluster.Spec.WebModeler
+}
+
+// hub returns spec.hub, or the zero value while the spec deploys no Hub. The
+// renderer runs either way: a Hub that the spec dropped is rendered gated off,
+// so that its component deletes what it left behind.
+func (in Input) hub() v1.HubSpec {
+	if in.Cluster.Spec.Hub == nil {
+		return v1.HubSpec{}
+	}
+
+	return *in.Cluster.Spec.Hub
 }
 
 // replicas returns the replica count of a component. Every component defaults

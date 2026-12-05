@@ -21,7 +21,6 @@ limitations under the License.
 package images
 
 import (
-	"strconv"
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -47,6 +46,11 @@ const (
 	WebModelerRestapi Image = "web-modeler-restapi"
 	// WebModelerWebsockets is the Web Modeler websockets process.
 	WebModelerWebsockets Image = "web-modeler-websockets"
+	// HubRestapi is the Hub restapi process, which replaces Web Modeler and
+	// Console from Camunda 8.10.
+	HubRestapi Image = "hub-restapi"
+	// HubWebsockets is the Hub websockets process.
+	HubWebsockets Image = "hub-websockets"
 	// Keycloak is the Camunda build of Keycloak.
 	Keycloak Image = "keycloak"
 )
@@ -57,8 +61,10 @@ const (
 const keycloakTagPrefix = "quay-optimized-"
 
 // repositories holds the default repository of each image. The sources are
-// camunda.Dockerfile for the unified image, and the values.yaml of the 8.9
-// Helm chart for the other Camunda images.
+// camunda.Dockerfile for the unified image, the values.yaml of the 8.9 Helm
+// chart for the other 8.9 images, and the README of the 8.10 Helm chart for
+// Hub
+// (https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md).
 var repositories = map[Image]string{
 	Camunda:              "camunda/camunda",
 	Connectors:           "camunda/connectors-bundle",
@@ -67,24 +73,16 @@ var repositories = map[Image]string{
 	Console:              "camunda/console",
 	WebModelerRestapi:    "camunda/web-modeler-restapi",
 	WebModelerWebsockets: "camunda/web-modeler-websockets",
+	HubRestapi:           "camunda/hub",
+	HubWebsockets:        "camunda/hub-websockets",
 	Keycloak:             "camunda/keycloak",
-}
-
-// hubRepositories holds the repository that replaces the default from 8.10
-// on. Camunda renames the two Web Modeler images to the Hub product in that
-// release
-// (https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md).
-var hubRepositories = map[Image]string{
-	WebModelerRestapi:    "camunda/hub",
-	WebModelerWebsockets: "camunda/hub-websockets",
 }
 
 // Resolve returns the reference of img at version: the repository that
 // spec.images renames it to, or the default repository, with a tag derived
 // from version. The tag is version itself, except for Keycloak, whose tag is
 // quay-optimized-<version>. p can be nil, which resolves the default
-// repository. A default repository can change with the version, so a caller
-// that resolves one image for two versions can get two repositories.
+// repository.
 func Resolve(p *v1.CamundaPlatformConfigSpec, img Image, version string) string {
 	tag := TagPrefix(img) + version
 
@@ -92,7 +90,7 @@ func Resolve(p *v1.CamundaPlatformConfigSpec, img Image, version string) string 
 		return repo + ":" + tag
 	}
 
-	return DefaultRepository(img, version) + ":" + tag
+	return DefaultRepository(img) + ":" + tag
 }
 
 // TagPrefix returns the text that Camunda puts in front of the version in the
@@ -127,6 +125,10 @@ func override(p *v1.CamundaPlatformConfigSpec, img Image) string {
 		return p.Images.WebModelerRestapi
 	case WebModelerWebsockets:
 		return p.Images.WebModelerWebsockets
+	case HubRestapi:
+		return p.Images.HubRestapi
+	case HubWebsockets:
+		return p.Images.HubWebsockets
 	case Keycloak:
 		return p.Images.Keycloak
 	}
@@ -134,34 +136,8 @@ func override(p *v1.CamundaPlatformConfigSpec, img Image) string {
 	return ""
 }
 
-// DefaultRepository returns the repository of img at version when spec.images
-// renames nothing, or empty for an image that is not a constant of this package.
-func DefaultRepository(img Image, version string) string {
-	if repo, ok := hubRepositories[img]; ok && atLeastMinor(version, 8, 10) {
-		return repo
-	}
-
+// DefaultRepository returns the repository of img when spec.images renames
+// nothing, or empty for an image that is not a constant of this package.
+func DefaultRepository(img Image) string {
 	return repositories[img]
-}
-
-// atLeastMinor reports whether version is major.minor or later. A version that
-// does not start with two numbers reports false, so a malformed version keeps
-// the oldest repository.
-func atLeastMinor(version string, major, minor int) bool {
-	segments := strings.Split(version, ".")
-	if len(segments) < 2 {
-		return false
-	}
-
-	gotMajor, err := strconv.Atoi(segments[0])
-	if err != nil {
-		return false
-	}
-
-	gotMinor, err := strconv.Atoi(segments[1])
-	if err != nil {
-		return false
-	}
-
-	return gotMajor > major || (gotMajor == major && gotMinor >= minor)
 }

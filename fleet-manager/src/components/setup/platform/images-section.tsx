@@ -20,6 +20,8 @@ export const IMAGE_LABELS: Readonly<Record<ImageField, string>> = {
   console: "Console",
   webModelerRestapi: "Web Modeler REST API",
   webModelerWebsockets: "Web Modeler websockets",
+  hubRestapi: "Hub REST API",
+  hubWebsockets: "Hub websockets",
   keycloak: "Keycloak",
 };
 

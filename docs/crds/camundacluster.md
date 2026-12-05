@@ -599,7 +599,7 @@ metadata:
     camunda.io/management-cluster: my-management-ns/my-management
 ```
 
-While the management plane sets `spec.console`, it also adds four entries to `spec.extraEnv`, which make the cluster report to Console: `CAMUNDA_CONSOLE_PING_ENABLED`, `CAMUNDA_CONSOLE_PING_ENDPOINT`, `CAMUNDA_CONSOLE_PING_CLUSTERNAME`, and `CAMUNDA_CONSOLE_PING_PINGPERIOD`. On Camunda 8.10 and later the four names are `CAMUNDA_HUB_PING_*`. The management plane owns these names and replaces what you set under one of them. To keep an entry of your own, give it another name. The entries change `spec`, so the pods roll once when they arrive and once when they go.
+While the management plane sets `spec.console`, it also adds four entries to `spec.extraEnv`, which make the cluster report to Console: `CAMUNDA_CONSOLE_PING_ENABLED`, `CAMUNDA_CONSOLE_PING_ENDPOINT`, `CAMUNDA_CONSOLE_PING_CLUSTERNAME`, and `CAMUNDA_CONSOLE_PING_PINGPERIOD`. A management plane that runs Hub adds no entries. The management plane owns these names and replaces what you set under one of them. To keep an entry of your own, give it another name. The entries change `spec`, so the pods roll once when they arrive and once when they go.
 
 To remove the annotation and the entries, take the cluster out of `spec.clusterSelector` of the `CamundaManagementCluster`. Change the selector, or remove the label that it matches on. Removing `spec.console` from the management plane removes the four entries only. If you delete the annotation or the entries by hand, the management plane writes them again.
 
@@ -768,7 +768,7 @@ status:
     restEndpoint: http://my-cluster-gateway.my-cluster-ns.svc:8080
 ```
 
-`status.management` publishes the address of the management API, which the backup kinds call. It is empty while the cluster is suspended.
+`status.management` publishes the address of the management API, which the backup kinds call. It is empty once a suspension has stopped the brokers. When the operator fails to apply a change to the brokers, it keeps its earlier value.
 
 ```yaml
 status:
@@ -796,6 +796,14 @@ status:
   serviceAccountName: my-cluster-camunda
   # Set only when the cluster or its preset sets connectors.serviceAccount, while connectors are enabled.
   connectorsServiceAccountName: my-cluster-connectors
+```
+
+`status.connectorsVersion` is the version of the connectors that run. It is empty when connectors are not enabled. A failed check or a refused change keeps the version of the last deployment. A [CamundaManagementCluster](camundamanagementcluster.md#hub) that runs Hub then shows the version that runs.
+
+```yaml
+status:
+  # Empty when connectors are not enabled.
+  connectorsVersion: 8.9.7
 ```
 
 `status.volumes` lists every bound broker volume, sorted by name, with its `name` and its `capacity`. `status.observedGeneration` is the last generation the operator reconciled.

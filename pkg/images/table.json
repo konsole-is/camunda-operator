@@ -13,6 +13,14 @@
       "elasticsearch": {
         "version": "9.4.10"
       },
+      "hub-restapi": {
+        "repository": "camunda/hub",
+        "version": "8.10.9"
+      },
+      "hub-websockets": {
+        "repository": "camunda/hub-websockets",
+        "version": "8.10.9"
+      },
       "identity": {
         "repository": "camunda/identity",
         "version": "8.10.7"
@@ -28,14 +36,6 @@
       },
       "postgres": {
         "version": "17"
-      },
-      "web-modeler-restapi": {
-        "repository": "camunda/hub",
-        "version": "8.10.9"
-      },
-      "web-modeler-websockets": {
-        "repository": "camunda/hub-websockets",
-        "version": "8.10.9"
       }
     },
     "8.9": {

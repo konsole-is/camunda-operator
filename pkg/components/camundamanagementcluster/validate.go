@@ -39,11 +39,13 @@ type referencedDatabase struct {
 }
 
 // ValidateSpec checks the rules that the API server cannot: the supported
-// version range of each component of the management plane, that no two
-// components name one DatabaseConfig, and that no two accounts of the plane
-// have one name. A broken rule comes back as a
-// *conditions.PreCheckFailure, with the reason UnsupportedVersion or
-// InvalidReference, naming the field. A valid spec returns nil.
+// version range of each component of the management plane, that the web
+// applications are the ones of the minor of Management Identity (Console and
+// Web Modeler up to 8.9, Hub from 8.10), that no two components name one
+// DatabaseConfig, and that no two accounts of the plane have one name. A
+// broken rule comes back as a *conditions.PreCheckFailure, with the reason
+// UnsupportedVersion or InvalidReference, naming the field. A valid spec
+// returns nil.
 func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	fields := []camundaField{{field: "spec.identity.version", version: mc.Spec.Identity.Version}}
 	if console := mc.Spec.Console; console != nil {
@@ -52,6 +54,9 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	if webModeler := mc.Spec.WebModeler; webModeler != nil {
 		fields = append(fields, camundaField{field: "spec.webModeler.version", version: webModeler.Version})
 	}
+	if hub := mc.Spec.Hub; hub != nil {
+		fields = append(fields, camundaField{field: "spec.hub.version", version: hub.Version})
+	}
 
 	var problems []string
 	for _, f := range fields {
@@ -59,6 +64,7 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 			problems = append(problems, f.field+": "+err.Error())
 		}
 	}
+	problems = append(problems, checkWebApplications(mc)...)
 
 	if keycloak := mc.Spec.IdentityProvider.Keycloak; keycloak != nil {
 		if problem := checkKeycloakVersion(mc.Spec.Identity.Version, keycloak.Version); problem != "" {
@@ -78,6 +84,72 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	}
 
 	return checkDistinctServiceAccounts(mc)
+}
+
+// checkWebApplications returns a problem for each web application that the
+// minor of its version does not run, and for each that Management Identity
+// cannot serve. A version whose minor the operator does not support has a
+// problem of its own, so it adds none here.
+func checkWebApplications(mc *v1.CamundaManagementCluster) []string {
+	spec := mc.Spec
+
+	var legacy []camundaField
+	if spec.Console != nil {
+		legacy = append(legacy, camundaField{field: "spec.console.version", version: spec.Console.Version})
+	}
+	if spec.WebModeler != nil {
+		legacy = append(legacy, camundaField{field: "spec.webModeler.version", version: spec.WebModeler.Version})
+	}
+
+	var problems []string
+	for _, f := range legacy {
+		if hub, known := runsHub(f.version); known && hub {
+			problems = append(problems, fmt.Sprintf(
+				"%s is %s; Camunda 8.10 replaces Console and Web Modeler with Hub, so set spec.hub instead",
+				f.field, f.version,
+			))
+		}
+	}
+
+	identityHub, identityKnown := runsHub(spec.Identity.Version)
+	if spec.Hub != nil {
+		if hub, known := runsHub(spec.Hub.Version); known && !hub {
+			problems = append(problems, fmt.Sprintf(
+				"spec.hub.version is %s; Hub needs Camunda 8.10 or later", spec.Hub.Version,
+			))
+		}
+		if identityKnown && !identityHub {
+			problems = append(problems, fmt.Sprintf(
+				"spec.identity.version is %s; Hub needs Management Identity 8.10 or later",
+				spec.Identity.Version,
+			))
+		}
+	}
+	if len(legacy) > 0 && identityKnown && identityHub {
+		problems = append(problems, fmt.Sprintf(
+			"spec.identity.version is %s; Management Identity 8.10 serves Hub only, so set spec.hub "+
+				"instead of console and webModeler",
+			spec.Identity.Version,
+		))
+	}
+
+	return problems
+}
+
+// runsHub reports whether the minor of a Camunda version runs Hub in place of
+// Console and Web Modeler. known is false for a minor that the operator does
+// not support.
+func runsHub(version string) (hub, known bool) {
+	minor, err := camundaversion.MinorOf(version)
+	if err != nil {
+		return false, false
+	}
+	facts, ok := camundaversion.FactsFor(minor)
+	if !ok {
+		return false, false
+	}
+
+	return facts.Management == camundaversion.Hub, true
 }
 
 // checkKeycloakVersion returns the problem of a Keycloak version outside the
@@ -145,8 +217,8 @@ func parseVersion(version string) ([3]int, bool) {
 }
 
 // checkDistinctDatabases refuses two components that name one DatabaseConfig.
-// Management Identity, Keycloak, and Web Modeler each own every table of the
-// database they open, so two of them in one database overwrite each other.
+// Management Identity, Keycloak, Web Modeler, and Hub each own every table of
+// the database they open, so two of them in one database overwrite each other.
 func checkDistinctDatabases(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	refs := []referencedDatabase{
 		{"spec.identity.databaseConfigRef", mc.Spec.Identity.DatabaseConfigRef},
@@ -160,6 +232,9 @@ func checkDistinctDatabases(mc *v1.CamundaManagementCluster) *conditions.PreChec
 		refs = append(refs, referencedDatabase{
 			"spec.webModeler.databaseConfigRef", webModeler.DatabaseConfigRef,
 		})
+	}
+	if hub := mc.Spec.Hub; hub != nil {
+		refs = append(refs, referencedDatabase{"spec.hub.databaseConfigRef", hub.DatabaseConfigRef})
 	}
 
 	seen := map[string]string{}
@@ -201,4 +276,24 @@ func checkDistinctServiceAccounts(mc *v1.CamundaManagementCluster) *conditions.P
 	}
 
 	return nil
+}
+
+// NewerThanPlane reports whether a CamundaCluster of clusterVersion runs a
+// newer Camunda minor than the Management Identity of mc. Such a plane does
+// not serve the cluster, because Console and Web Modeler of 8.9 do not know
+// 8.10, while Hub of 8.10 lists 8.9 clusters too. A version that does not
+// parse, such as the empty version of a cluster that publishes none yet, is
+// not newer.
+func NewerThanPlane(mc *v1.CamundaManagementCluster, clusterVersion string) bool {
+	cluster, err := camundaversion.MinorOf(clusterVersion)
+	if err != nil {
+		return false
+	}
+	plane, err := camundaversion.MinorOf(mc.Spec.Identity.Version)
+	if err != nil {
+		return false
+	}
+	order, err := cluster.Compare(plane)
+
+	return err == nil && order > 0
 }

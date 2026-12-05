@@ -50,6 +50,7 @@ const (
 	identityAccountSuffix   = "identity"
 	consoleAccountSuffix    = "console"
 	webModelerAccountSuffix = "web-modeler"
+	hubAccountSuffix        = "hub"
 )
 
 // account is one ServiceAccount of the management plane.
@@ -134,7 +135,7 @@ func accountOptions(a account) []component.ResourceOption {
 func accounts(mc *v1.CamundaManagementCluster) []account {
 	spec := &mc.Spec
 
-	var keycloak, console, webModeler *v1.ServiceAccountSpec
+	var keycloak, console, webModeler, hub *v1.ServiceAccountSpec
 	if spec.IdentityProvider.Keycloak != nil {
 		keycloak = spec.IdentityProvider.Keycloak.ServiceAccount
 	}
@@ -143,6 +144,9 @@ func accounts(mc *v1.CamundaManagementCluster) []account {
 	}
 	if spec.WebModeler != nil {
 		webModeler = spec.WebModeler.ServiceAccount
+	}
+	if spec.Hub != nil {
+		hub = spec.Hub.ServiceAccount
 	}
 
 	return []account{
@@ -157,6 +161,7 @@ func accounts(mc *v1.CamundaManagementCluster) []account {
 		componentAccount(mc, "spec.identity.serviceAccount", ComponentIdentity, spec.Identity.ServiceAccount),
 		componentAccount(mc, "spec.console.serviceAccount", ComponentConsole, console),
 		componentAccount(mc, "spec.webModeler.serviceAccount", ComponentWebModeler, webModeler),
+		componentAccount(mc, "spec.hub.serviceAccount", ComponentHub, hub),
 	}
 }
 
@@ -179,6 +184,7 @@ var componentAccountSuffixes = map[string]string{
 	ComponentIdentity:   identityAccountSuffix,
 	ComponentConsole:    consoleAccountSuffix,
 	ComponentWebModeler: webModelerAccountSuffix,
+	ComponentHub:        hubAccountSuffix,
 }
 
 // accountName returns the name that spec sets, or the name of mc with the
@@ -212,16 +218,20 @@ func ServiceAccountName(mc *v1.CamundaManagementCluster) string {
 // PodServiceAccountName returns the account that the pods of comp run under:
 // the account of the serviceAccount block of its component, else
 // ServiceAccountName. comp is ComponentKeycloak, ComponentIdentity,
-// ComponentConsole, ComponentWebModelerRestapi, or
-// ComponentWebModelerWebsockets.
+// ComponentConsole, ComponentWebModelerRestapi,
+// ComponentWebModelerWebsockets, ComponentHubRestapi, or
+// ComponentHubWebsockets.
 func PodServiceAccountName(mc *v1.CamundaManagementCluster, comp string) string {
 	return podAccount(mc, comp).name
 }
 
 // podAccount returns the account that the pods of comp run under.
 func podAccount(mc *v1.CamundaManagementCluster, comp string) account {
-	if comp == ComponentWebModelerRestapi || comp == ComponentWebModelerWebsockets {
+	switch comp {
+	case ComponentWebModelerRestapi, ComponentWebModelerWebsockets:
 		comp = ComponentWebModeler
+	case ComponentHubRestapi, ComponentHubWebsockets:
+		comp = ComponentHub
 	}
 
 	all := accounts(mc)

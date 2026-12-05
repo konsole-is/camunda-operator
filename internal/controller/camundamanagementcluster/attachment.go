@@ -46,18 +46,19 @@ import (
 // that publishes no gateway endpoints yet, and one whose claim the API server
 // refused because the cluster changed, is reported NotReady. A cluster whose
 // platform config cannot be read is reported InvalidReference, and so is an
-// oidc cluster that trusts another issuer. A cluster that the selector no longer
-// matches keeps its claim until releaseClaims runs, after the Web Modeler user
-// and the Console ping are withdrawn: a claim that went first would let
-// another management plane adopt the web-modeler user that this one is about
-// to remove.
+// oidc cluster that trusts another issuer. A cluster of a newer minor than the
+// plane is reported UnsupportedVersion and gets no claim. A cluster that the
+// plane no longer keeps keeps its claim until releaseClaims runs, after the
+// deploy user and the Console ping are withdrawn: a claim that went first
+// would let another management plane adopt the web-modeler user that this one
+// is about to remove.
 //
 // Only an API failure that concerns every cluster stops the reconcile. What
 // one cluster answers is a row of that cluster, so a single broken cluster
 // never holds back the management plane.
 //
-// The first return value carries the clusters that Console lists and Web
-// Modeler deploys to, ordered by namespace and name. The second is
+// The first return value carries the clusters that Console or Hub lists and
+// that Web Modeler or Hub deploys to, ordered by namespace and name. The second is
 // status.clusters, with one row per selected cluster in the same order.
 func (r *Reconciler) attachedClusters(
 	ctx context.Context,
@@ -126,6 +127,20 @@ func (r *Reconciler) attach(
 
 		return row, nil
 	}
+
+	// The plane serves no cluster of a newer minor for as long as its own
+	// version stands, so it takes no claim, and releaseClaims gives back one
+	// that it holds. A plane of that minor can then serve the cluster.
+	version := clusterVersion(cluster)
+	if components.NewerThanPlane(mc, version) {
+		row.Reason = v1.ReasonUnsupportedVersion
+		row.Message = fmt.Sprintf(
+			"Camunda %s is newer than the management plane (%s)", version, mc.Spec.Identity.Version,
+		)
+
+		return row, nil
+	}
+
 	if holder == "" {
 		err := r.claim(ctx, mc, cluster)
 		// The cluster changed or went between the list and the apply. Its own
@@ -149,7 +164,7 @@ func (r *Reconciler) attach(
 		return row, nil
 	}
 
-	method, failure, err := r.clusterAuth(ctx, cluster, provider)
+	method, failure, err := r.clusterAuth(ctx, mc, cluster, provider)
 	if err != nil {
 		return row, err
 	}
@@ -165,11 +180,14 @@ func (r *Reconciler) attach(
 		Name:         cluster.Name,
 		Namespace:    cluster.Namespace,
 		UID:          cluster.UID,
-		Version:      clusterVersion(cluster),
+		Version:      version,
 		ExternalURL:  cluster.Spec.ExternalURL,
 		GRPCEndpoint: cluster.Status.Gateway.GRPCEndpoint,
 		RESTEndpoint: cluster.Status.Gateway.RESTEndpoint,
+		Endpoints:    slices.Clone(cluster.Status.Endpoints),
 		AuthMethod:   method,
+
+		ConnectorsVersion: cluster.Status.ConnectorsVersion,
 		// The name follows from the cluster UID, so it is known before the
 		// Secret exists. The Web Modeler user hook publishes it later in the
 		// same reconcile.
@@ -193,10 +211,11 @@ func (r *Reconciler) claim(
 // provider. It returns the authentication method, or a message for the row of
 // that cluster when the management plane cannot serve it.
 //
-// A basic-auth cluster is never refused for its issuer. Web Modeler signs in
-// to it with a user that the operator publishes.
+// A basic-auth cluster is never refused for its issuer. Web Modeler and Hub
+// sign in to it with a user that the operator publishes.
 func (r *Reconciler) clusterAuth(
 	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
 	provider components.IdentityProvider,
 ) (v1.AuthenticationMethod, string, error) {
@@ -221,8 +240,8 @@ func (r *Reconciler) clusterAuth(
 	}
 	if !trustsIssuer(issuer, provider) {
 		return method, fmt.Sprintf(
-			"Web Modeler deploys with tokens of the issuer %q, and this cluster validates tokens of %q instead",
-			provider.IssuerURL, issuer,
+			"%s calls this cluster with tokens of the issuer %q, and this cluster validates tokens of %q instead",
+			components.WebApplications(mc), provider.IssuerURL, issuer,
 		), nil
 	}
 
@@ -278,31 +297,34 @@ func clusterVersion(cluster *v1.CamundaCluster) string {
 }
 
 // basicUserSecret returns the name of the Secret that holds the password of
-// the Web Modeler user on a basic-auth cluster. An oidc cluster needs no user
-// of its own, so it gets no name.
+// the user that Web Modeler or Hub deploys with on a basic-auth cluster. An
+// oidc cluster needs no user of its own, and a plane that deploys neither
+// needs none at all, so they get no name.
 func basicUserSecret(
 	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
 	method v1.AuthenticationMethod,
 ) string {
-	if method != v1.AuthenticationMethodBasic || mc.Spec.WebModeler == nil {
+	if method != v1.AuthenticationMethodBasic || !components.DeploysToClusters(mc) {
 		return ""
 	}
 
 	return components.WebModelerClusterUserSecretName(mc, cluster.UID)
 }
 
-// releaseClaims withdraws the claim of mc from every cluster that the selector
-// no longer matches, except the clusters in held. Call it only once the Web
-// Modeler user and the Console ping of those clusters are withdrawn, and put in
-// held each cluster that refused the removal of the user, so that no other
-// management plane takes a cluster whose user this one still has to remove.
+// releaseClaims withdraws the claim of mc from every cluster that it does not
+// keep, as keepsCluster decides with byMinor, except the clusters in held. Call it only
+// once the deploy user and the Console ping of those clusters are withdrawn,
+// and put in held each cluster that refused the removal of the user, so that
+// no other management plane takes a cluster whose user this one still has to
+// remove.
 func (r *Reconciler) releaseClaims(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	clusters []v1.CamundaCluster,
 	namespaces map[string]bool,
 	held map[types.UID]bool,
+	byMinor bool,
 ) error {
 	selector, err := metav1.LabelSelectorAsSelector(mc.Spec.ClusterSelector)
 	if err != nil {
@@ -312,13 +334,27 @@ func (r *Reconciler) releaseClaims(
 	var errs []error
 	for i := range clusters {
 		cluster := &clusters[i]
-		if held[cluster.UID] || (inNamespaces(cluster, namespaces) && selector.Matches(k8slabels.Set(cluster.Labels))) {
+		if held[cluster.UID] || keepsCluster(mc, cluster, namespaces, selector, byMinor) {
 			continue
 		}
 		errs = append(errs, r.withdrawClaim(ctx, mc, cluster))
 	}
 
 	return errors.Join(errs...)
+}
+
+// keepsCluster reports whether mc keeps its claim on cluster: the selectors
+// match it, and with byMinor, the cluster runs no newer minor than the plane.
+func keepsCluster(
+	mc *v1.CamundaManagementCluster,
+	cluster *v1.CamundaCluster,
+	namespaces map[string]bool,
+	selector k8slabels.Selector,
+	byMinor bool,
+) bool {
+	return inNamespaces(cluster, namespaces) &&
+		selector.Matches(k8slabels.Set(cluster.Labels)) &&
+		(!byMinor || !components.NewerThanPlane(mc, clusterVersion(cluster)))
 }
 
 // selectedNamespaces returns the names of the namespaces that

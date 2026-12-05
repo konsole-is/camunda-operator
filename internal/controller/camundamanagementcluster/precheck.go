@@ -64,8 +64,8 @@ type resolver struct {
 // preCheck resolves every reference of mc, in the documented order: the rules
 // that the API server cannot check, the platform config and its license, the
 // identity provider and its client secrets, the database of Management
-// Identity, what Web Modeler needs, and the ServiceAccounts that the spec names
-// with create false. A Secret outside the management
+// Identity, what Web Modeler needs, what Hub needs, and the ServiceAccounts
+// that the spec names with create false. A Secret outside the management
 // namespace is copied into the returned mirrors, and the input references the
 // copy, so the renderer only ever names Secrets of that namespace.
 //
@@ -110,6 +110,9 @@ func (r *Reconciler) preCheck(ctx context.Context, mc *v1.CamundaManagementClust
 		return out, err
 	}
 	if err := res.resolveWebModeler(ctx, &out); err != nil {
+		return out, err
+	}
+	if err := res.resolveHub(ctx, &out); err != nil {
 		return out, err
 	}
 	if err := res.checkServiceAccounts(ctx); err != nil {
@@ -348,7 +351,7 @@ func (res *resolver) resolveWebModeler(ctx context.Context, out *resolved) error
 		return err
 	}
 
-	pusher, err := res.resolvePusher(ctx)
+	pusher, err := res.resolvePusher(ctx, components.PusherSecretName(res.mc))
 	if err != nil {
 		return err
 	}
@@ -357,15 +360,56 @@ func (res *resolver) resolveWebModeler(ctx context.Context, out *resolved) error
 	return nil
 }
 
-// resolvePusher reads the credentials that the two Web Modeler processes
-// authenticate their WebSocket connection with, and generates them when the
-// Secret that holds them is absent. Deleting that Secret therefore rotates
-// them.
-func (res *resolver) resolvePusher(ctx context.Context) (components.PusherCredentials, error) {
-	key := client.ObjectKey{
-		Namespace: res.mc.Namespace,
-		Name:      components.PusherSecretName(res.mc),
+// resolveHub reads what Hub needs: the database of its own, the SMTP
+// credentials, both in the management namespace, and the credentials that
+// pair its two processes. It resolves nothing while the spec deploys no Hub.
+//
+// The database and the SMTP server are read under the restapi component, so
+// rotating one of their credentials rolls Hub and leaves Management Identity
+// where it is.
+func (res *resolver) resolveHub(ctx context.Context, out *resolved) error {
+	hub := res.mc.Spec.Hub
+	if hub == nil {
+		return nil
 	}
+
+	err := res.forComponent(components.ComponentHubRestapi, func() error {
+		database, err := res.resolveDatabase(ctx, hub.DatabaseConfigRef)
+		if err != nil {
+			return err
+		}
+		out.Input.Databases.Hub = &database
+
+		ref := hub.Mail.CredentialsSecretRef
+		if ref == nil {
+			return nil
+		}
+		if err := res.checkLocalSecret(ctx, ref.Name, ref.UsernameKey, ref.PasswordKey); err != nil {
+			return err
+		}
+		out.Input.HubMail = ref
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	pusher, err := res.resolvePusher(ctx, components.HubPusherSecretName(res.mc))
+	if err != nil {
+		return err
+	}
+	out.Input.HubPusher = pusher
+
+	return nil
+}
+
+// resolvePusher reads the credentials that the two processes of Web Modeler
+// or of Hub authenticate their WebSocket connection with, from the Secret
+// called name, and generates them when that Secret is absent. Deleting the
+// Secret therefore rotates them.
+func (res *resolver) resolvePusher(ctx context.Context, name string) (components.PusherCredentials, error) {
+	key := client.ObjectKey{Namespace: res.mc.Namespace, Name: name}
 
 	appKey, err := credentials.LookupOrNew(ctx, res.reader, key, components.PusherAppKeyKey)
 	if err != nil {

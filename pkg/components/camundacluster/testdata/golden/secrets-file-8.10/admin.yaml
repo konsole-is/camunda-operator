@@ -1,3 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: my-cluster
+    camunda.io/component: admin
+  name: my-cluster-admin
+  namespace: my-cluster-ns
+spec:
+  ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+    targetPort: http
+  - name: management
+    port: 9600
+    protocol: TCP
+    targetPort: management
+  selector:
+    camunda.io/cluster: my-cluster
+    camunda.io/component: admin
+status:
+  loadBalancer: {}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -128,28 +153,3 @@ spec:
               name: process-secrets
           - secret:
               name: partner-api-keys
----
-apiVersion: v1
-kind: Service
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/cluster: my-cluster
-    camunda.io/component: admin
-  name: my-cluster-admin
-  namespace: my-cluster-ns
-spec:
-  ports:
-  - name: http
-    port: 8080
-    protocol: TCP
-    targetPort: http
-  - name: management
-    port: 9600
-    protocol: TCP
-    targetPort: management
-  selector:
-    camunda.io/cluster: my-cluster
-    camunda.io/component: admin
-status:
-  loadBalancer: {}

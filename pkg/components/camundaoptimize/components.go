@@ -136,7 +136,6 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 	return component.NewComponentBuilder().
 		WithName(name).
 		WithConditionType(component.ConditionType(conditionTypes[name])).
-		WithResource(workload).
 		WithResource(svc).
 		IncludeWhen(
 			in.ServiceMonitorSupported,
@@ -144,6 +143,9 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
+		// The workload goes last: a component that reconciled without an
+		// error then also applied its workload, which the status relies on.
+		WithResource(workload).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()

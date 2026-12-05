@@ -61,6 +61,8 @@ describe("ImagesSection", () => {
 
     expect(defaultsOf("Web Modeler REST API")).toEqual([
       "camunda/web-modeler-restapi for Camunda 8.9",
+    ]);
+    expect(defaultsOf("Hub REST API")).toEqual([
       "camunda/hub for Camunda 8.10",
     ]);
     expect(defaultsOf("Orchestration cluster")).toEqual([
@@ -69,7 +71,7 @@ describe("ImagesSection", () => {
     expect(
       (screen.getByLabelText("Web Modeler REST API") as HTMLInputElement)
         .placeholder,
-    ).toBe("");
+    ).toBe("camunda/web-modeler-restapi");
   });
 
   it("names the minors without defaults", () => {
@@ -142,7 +144,7 @@ describe("ImagesSection", () => {
 
     expect(screen.queryByText(/elasticsearch/i)).toBeNull();
     expect(screen.queryByText(/postgres/i)).toBeNull();
-    expect(screen.getAllByRole("textbox")).toHaveLength(8);
+    expect(screen.getAllByRole("textbox")).toHaveLength(10);
   });
 
   it("edits one repository and keeps the others", () => {

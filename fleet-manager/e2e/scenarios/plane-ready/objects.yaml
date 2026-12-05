@@ -2323,6 +2323,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"HubReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"IdentityReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -2516,6 +2524,12 @@ status:
     reason: Healthy
     status: "True"
     type: WebModelerReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is disabled.
+    observedGeneration: 1
+    reason: Disabled
+    status: "True"
+    type: HubReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: ManagementAuthConfig "plane-a" is up to date
     observedGeneration: 1

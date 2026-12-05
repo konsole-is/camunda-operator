@@ -2279,11 +2279,11 @@ export interface CamundaManagementClusterClaimSpec {
           usernameKey?: string;
         };
         /**
-         * FromAddress is the address that Web Modeler sends from.
+         * FromAddress is the address that Web Modeler or Hub sends from.
          */
         fromAddress: string;
         /**
-         * FromName is the display name of the sender of Web Modeler mail.
+         * FromName is the display name of the sender of Web Modeler or Hub mail.
          */
         fromName?: string;
         /**

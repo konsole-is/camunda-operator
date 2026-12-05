@@ -23,6 +23,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -112,6 +113,99 @@ func TestReconcileRecordsOneResumeWhenAnApplyFails(t *testing.T) {
 		assert.Equal(t, int32(1), h.replicas(t, key), key.Name)
 	}
 	assert.Equal(t, map[string]int{eventReasonClusterResumed: 1}, h.suspensionEvents())
+}
+
+// TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails covers a change
+// of spec.version and spec.externalUrl that the API server refuses. The old
+// Deployment keeps running, so the status keeps the old values until an apply
+// of the change succeeds.
+func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+	deployed := h.latest(t).Status
+	require.Equal(t, "8.9.4", deployed.Version)
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	webapp := h.workloadKey(components.ComponentWebapp).Name
+	h.failApply = func(obj client.Object) error {
+		if obj.GetName() == webapp {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.Error(t, h.reconcile(t))
+
+	refused := h.latest(t).Status
+	assert.Equal(t, deployed.Version, refused.Version)
+	assert.Equal(t, deployed.ExternalURL, refused.ExternalURL)
+
+	h.failApply = nil
+	require.NoError(t, h.reconcile(t))
+
+	applied := h.latest(t).Status
+	assert.Equal(t, "8.9.5", applied.Version)
+	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
+}
+
+// TestReconcileKeepsTheWebappWhenItsServiceApplyFails covers a change whose
+// webapp Service the API server refuses. The webapp Deployment goes after its
+// Service, so it keeps running the old version, and so does the status.
+func TestReconcileKeepsTheWebappWhenItsServiceApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+	key := h.workloadKey(components.ComponentWebapp)
+	var before appsv1.Deployment
+	require.NoError(t, h.client.Get(t.Context(), key, &before))
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	h.failApply = func(obj client.Object) error {
+		if _, ok := obj.(*corev1.Service); ok && obj.GetName() == key.Name {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.Error(t, h.reconcile(t))
+
+	var after appsv1.Deployment
+	require.NoError(t, h.client.Get(t.Context(), key, &after))
+	assert.Equal(t, before.Spec.Template.Spec.Containers[0].Image, after.Spec.Template.Spec.Containers[0].Image)
+	published := h.latest(t).Status
+	assert.Equal(t, "8.9.4", published.Version)
+	assert.Empty(t, published.ExternalURL)
+}
+
+// TestReconcilePublishesTheWebappWhenOnlyTheImporterApplyFails covers a
+// change that the API server accepts for the webapp and refuses for the
+// importer. The webapp serves the new URL, so the status names it.
+func TestReconcilePublishesTheWebappWhenOnlyTheImporterApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	importer := h.workloadKey(components.ComponentImporter).Name
+	h.failApply = func(obj client.Object) error {
+		if obj.GetName() == importer {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.Error(t, h.reconcile(t))
+
+	published := h.latest(t).Status
+	assert.Equal(t, "8.9.5", published.Version)
+	assert.Equal(t, "https://next.example.com", published.ExternalURL)
 }
 
 // TestReconcileRecordsOneSuspensionWhenTheFlushConflicts covers a status

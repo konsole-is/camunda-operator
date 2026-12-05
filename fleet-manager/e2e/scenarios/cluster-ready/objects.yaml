@@ -1893,6 +1893,7 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+        f:connectorsVersion: {}
         f:endpoints:
           .: {}
           k:{"name":"admin"}:
@@ -2064,6 +2065,7 @@ status:
     reason: Healthy
     status: "True"
     type: Ready
+  connectorsVersion: 8.9.7
   endpoints:
   - name: admin
     pathPrefix: /admin

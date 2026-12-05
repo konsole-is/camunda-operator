@@ -214,6 +214,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 			optimize.Status.SuspendedBy = ""
 			// The release deletes the webapp Service, so no route is left.
 			optimize.Status.Endpoints = nil
+			optimize.Status.Version = ""
+			optimize.Status.ExternalURL = ""
 
 			return ctrl.Result{}, r.releaseWorkloads(ctx, &optimize)
 		}
@@ -271,9 +273,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	reconcileErr := reconcileComponents(ctx, rec, built.all)
+	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
 	conditions.Stage(&optimize, conditions.Aggregate(&optimize, built.ready...))
 	optimize.Status.Endpoints = components.Endpoints(&optimize)
+	// A rejected apply leaves the webapp, which a management plane links, on
+	// the version and the URL it runs.
+	if !failed[built.webapp] {
+		optimize.Status.Version = optimize.Spec.Version
+		optimize.Status.ExternalURL = optimize.Spec.ExternalURL
+	}
 	announce = r.stageSuspensionChange(&optimize, prior, suspendedBy(res))
 
 	if reconcileErr != nil {
@@ -309,8 +317,9 @@ func (r *Reconciler) retryInterval() time.Duration {
 // optimizeComponents are the components of one CamundaOptimize: all of them
 // are reconciled in order, and the ready ones make up Ready.
 type optimizeComponents struct {
-	all   []*component.Component
-	ready []*component.Component
+	all    []*component.Component
+	ready  []*component.Component
+	webapp *component.Component
 }
 
 // buildComponents builds every component in reconcile order: the copies of
@@ -330,6 +339,11 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 
 	comps := optimizeComponents{all: append([]*component.Component{mirrored}, workloads...)}
 	comps.ready = workloads
+	for _, workload := range workloads {
+		if workload.GetName() == components.ComponentWebapp {
+			comps.webapp = workload
+		}
+	}
 	if len(res.Mirrors) > 0 {
 		comps.ready = append([]*component.Component{mirrored}, workloads...)
 	}
@@ -338,17 +352,25 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
-// component, so one failure does not stall the rest, and returns the first
-// error.
-func reconcileComponents(ctx context.Context, rec component.ReconcileContext, comps []*component.Component) error {
+// component, so one failure does not stall the rest. It returns the
+// components that failed, and the first error.
+func reconcileComponents(
+	ctx context.Context,
+	rec component.ReconcileContext,
+	comps []*component.Component,
+) (map[*component.Component]bool, error) {
+	failed := map[*component.Component]bool{}
 	var firstErr error
 	for _, comp := range comps {
-		if err := comp.Reconcile(ctx, rec); err != nil && firstErr == nil {
-			firstErr = err
+		if err := comp.Reconcile(ctx, rec); err != nil {
+			failed[comp] = true
+			if firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
 
-	return firstErr
+	return failed, firstErr
 }
 
 // serviceMonitorSupported reports whether the Kubernetes cluster serves the

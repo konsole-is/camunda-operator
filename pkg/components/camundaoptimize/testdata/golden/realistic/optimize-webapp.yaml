@@ -1,3 +1,48 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: my-cluster
+    camunda.io/component: optimize-webapp
+  name: my-optimize-webapp
+  namespace: camunda
+spec:
+  ports:
+  - name: http
+    port: 8090
+    protocol: TCP
+    targetPort: http
+  - name: management
+    port: 8092
+    protocol: TCP
+    targetPort: management
+  selector:
+    camunda.io/cluster: my-cluster
+    camunda.io/component: optimize-webapp
+status:
+  loadBalancer: {}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: my-cluster
+    camunda.io/component: optimize-webapp
+    prometheus: platform
+  name: my-optimize-webapp
+  namespace: camunda
+spec:
+  endpoints:
+  - path: /actuator/prometheus
+    port: management
+  namespaceSelector: {}
+  selector:
+    matchLabels:
+      camunda.io/cluster: my-cluster
+      camunda.io/component: optimize-webapp
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -131,48 +176,3 @@ spec:
           - key: ca.crt
             path: ca.crt
           secretName: es-ca
----
-apiVersion: v1
-kind: Service
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/cluster: my-cluster
-    camunda.io/component: optimize-webapp
-  name: my-optimize-webapp
-  namespace: camunda
-spec:
-  ports:
-  - name: http
-    port: 8090
-    protocol: TCP
-    targetPort: http
-  - name: management
-    port: 8092
-    protocol: TCP
-    targetPort: management
-  selector:
-    camunda.io/cluster: my-cluster
-    camunda.io/component: optimize-webapp
-status:
-  loadBalancer: {}
----
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/cluster: my-cluster
-    camunda.io/component: optimize-webapp
-    prometheus: platform
-  name: my-optimize-webapp
-  namespace: camunda
-spec:
-  endpoints:
-  - path: /actuator/prometheus
-    port: management
-  namespaceSelector: {}
-  selector:
-    matchLabels:
-      camunda.io/cluster: my-cluster
-      camunda.io/component: optimize-webapp

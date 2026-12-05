@@ -20,7 +20,10 @@ import (
 	"slices"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/types"
+
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	optimizecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 )
 
 // OptimizeCallbackPath is the path that Optimize completes an OIDC login at.
@@ -77,6 +80,34 @@ func OptimizeURLs(rows []v1.AttachedOptimizeStatus) []string {
 	}
 
 	return urls
+}
+
+// LinkOptimizes returns clusters with the OptimizeURL and the OptimizeVersion
+// of each cluster set, from the status of the CamundaOptimize that runs for
+// it: the holder that optimizecomponents.AttachmentHolder elects. A cluster
+// whose holder names another ManagementAuthConfig than contract, or publishes
+// no URL, links nothing. clusters itself is not changed.
+//
+// optimizes are every CamundaOptimize of the namespaces of clusters, because
+// one that names another contract can still hold the attachment.
+func LinkOptimizes(clusters []AttachedCluster, optimizes []v1.CamundaOptimize, contract string) []AttachedCluster {
+	byCluster := map[types.NamespacedName][]v1.CamundaOptimize{}
+	for _, optimize := range optimizes {
+		key := types.NamespacedName{Namespace: optimize.Namespace, Name: optimize.Spec.ClusterRef.Name}
+		byCluster[key] = append(byCluster[key], optimize)
+	}
+
+	linked := slices.Clone(clusters)
+	for i := range linked {
+		key := types.NamespacedName{Namespace: linked[i].Namespace, Name: linked[i].Name}
+		holder := optimizecomponents.AttachmentHolder(byCluster[key], linked[i].Name)
+		if holder != nil && holder.Spec.ManagementAuthRef == contract && holder.Status.ExternalURL != "" {
+			linked[i].OptimizeURL = holder.Status.ExternalURL
+			linked[i].OptimizeVersion = holder.Status.Version
+		}
+	}
+
+	return linked
 }
 
 // OptimizeCallbacks returns the redirect URI that each URL of in.OptimizeURLs

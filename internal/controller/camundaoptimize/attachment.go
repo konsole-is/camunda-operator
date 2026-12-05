@@ -45,10 +45,9 @@ func (r *Reconciler) holdsAttachment(ctx context.Context, optimize *v1.CamundaOp
 }
 
 // attachmentHolder returns the CamundaOptimize that holds the attachment to
-// the cluster that optimize names: the oldest one, and among equally old ones
-// the one whose name sorts first. Every reconcile of every attached
-// CamundaOptimize picks the same holder, so the two cannot take the
-// attachment from each other.
+// the cluster that optimize names, as components.AttachmentHolder elects it.
+// Every reconcile of every attached CamundaOptimize picks the same holder, so
+// the two cannot take the attachment from each other.
 //
 // One cluster carries one Optimize instance. The Optimize index prefix is
 // fixed, so two instances write the same analytics indices of the same
@@ -72,29 +71,7 @@ func (r *Reconciler) attachmentHolder(
 		return nil, fmt.Errorf("listing the CamundaOptimizes of namespace %q: %w", optimize.Namespace, err)
 	}
 
-	var holder *v1.CamundaOptimize
-	for i := range list.Items {
-		candidate := &list.Items[i]
-		if candidate.Spec.ClusterRef.Name != optimize.Spec.ClusterRef.Name {
-			continue
-		}
-		if holder == nil || olderThan(candidate, holder) {
-			holder = candidate
-		}
-	}
-
-	return holder, nil
-}
-
-// olderThan reports whether a was created before b, with the name breaking a
-// tie. Two objects created in the same second are common, so the tie-break
-// must be deterministic.
-func olderThan(a, b *v1.CamundaOptimize) bool {
-	if !a.CreationTimestamp.Equal(&b.CreationTimestamp) {
-		return a.CreationTimestamp.Before(&b.CreationTimestamp)
-	}
-
-	return a.Name < b.Name
+	return components.AttachmentHolder(list.Items, optimize.Spec.ClusterRef.Name), nil
 }
 
 // releaseWorkloads deletes the Deployment, the Service, and the ServiceMonitor

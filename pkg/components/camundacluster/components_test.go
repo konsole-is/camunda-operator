@@ -119,6 +119,26 @@ func TestCamundaClusterGoldens(t *testing.T) {
 	}
 }
 
+// The status of a cluster trusts a component that reconciled without an
+// error to have applied its workload, so the workload is registered last.
+func TestEachProcessRegistersItsWorkloadLast(t *testing.T) {
+	t.Parallel()
+
+	for name, in := range goldenFixtures(t) {
+		comps, err := Build(in)
+		require.NoError(t, err)
+		for _, comp := range enabledComponents(comps) {
+			objects := previewObjects(t, comp)
+			require.NotEmpty(t, objects)
+			switch last := objects[len(objects)-1].(type) {
+			case *appsv1.StatefulSet, *appsv1.Deployment:
+			default:
+				assert.Failf(t, "workload not last", "%s/%s registers %T last", name, comp.GetName(), last)
+			}
+		}
+	}
+}
+
 // previewObjects returns the previewed objects of a component.
 func previewObjects(t *testing.T, comp *component.Component) []client.Object {
 	t.Helper()
