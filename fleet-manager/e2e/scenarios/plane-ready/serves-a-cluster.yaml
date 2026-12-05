@@ -4706,6 +4706,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"HubReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"IdentityReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -4904,6 +4912,12 @@ status:
     status: "True"
     type: WebModelerReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is disabled.
+    observedGeneration: 1
+    reason: Disabled
+    status: "True"
+    type: HubReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: ManagementAuthConfig "plane-a" is up to date
     observedGeneration: 1
     reason: Healthy
@@ -5025,7 +5039,9 @@ metadata:
             f:port: {}
             f:protocol: {}
             f:service: {}
+        f:externalUrl: {}
         f:observedGeneration: {}
+        f:version: {}
     manager: manager
     operation: Update
     subresource: status
@@ -5071,7 +5087,9 @@ status:
     port: 8090
     protocol: HTTP
     service: orders-webapp
+  externalUrl: https://orders.example.com/optimize
   observedGeneration: 1
+  version: 8.9.23
 ---
 apiVersion: core.camunda.io/v1
 kind: CamundaPlatformConfig

@@ -2147,6 +2147,11 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              externalUrl:
+                description: |-
+                  ExternalURL is the spec.externalUrl that the operator deployed last,
+                  under the same rules as version.
+                type: string
               observedGeneration:
                 description: ObservedGeneration is the last generation that the operator
                   processed.
@@ -2160,6 +2165,14 @@ spec:
                 enum:
                 - Cluster
                 - StorageClaim
+                type: string
+              version:
+                description: |-
+                  Version is the Optimize version that the operator deployed last, for
+                  example 8.9.30. A failed check or a refused change keeps the value, so
+                  it tells the version that runs and not the one that spec.version asks
+                  for. It is empty before the first deployment, while another
+                  CamundaOptimize holds the cluster, and while the cluster is gone.
                 type: string
             type: object
         required:
