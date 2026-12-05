@@ -14,10 +14,12 @@ import { applySettingsChange, previewSettingsChange } from "../../actions";
 import ClassSettingsPage, { dynamic } from "./page";
 
 const served = vi.hoisted(() => ({
-  // failing is a kind whose read fails, stale a kind whose watch is not
-  // fresh while the cache still holds its objects.
+  // failing is a kind whose read fails, stale a kind whose watch is overdue
+  // while the cache still holds its objects, and waiting a kind whose watch
+  // has not answered yet and is not overdue.
   failing: "",
   stale: "",
+  waiting: "",
   mode: "direct" as string | undefined,
 }));
 
@@ -50,7 +52,16 @@ vi.mock("@/lib/k8s/hooks", () => ({
     items: initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== served.failing && kind !== served.stale),
+    lists.map(
+      ({ kind }) =>
+        ![served.failing, served.stale, served.waiting]
+          .filter(Boolean)
+          .includes(kind),
+    ),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) =>
+      [served.failing, served.stale].filter(Boolean).includes(kind),
+    ),
   useGitSync: () => "waiting",
   useGitGone: () => "waiting",
 }));
@@ -77,6 +88,7 @@ afterEach(() => {
   vi.mocked(previewSettingsChange).mockClear();
   served.failing = "";
   served.stale = "";
+  served.waiting = "";
   served.mode = "direct";
 });
 
@@ -210,12 +222,32 @@ describe("ClassSettingsPage", () => {
     expect(screen.queryByLabelText("Base backup schedule")).toBeNull();
   });
 
-  it("says that the settings can be old while their list is not current", async () => {
+  it("says that the settings can be old while their watch is overdue", async () => {
     served.stale = "CloudNativePGSettings";
     await show();
     expect(
       screen.getByText(
-        "These are the settings as the page last read them. They can be old.",
+        "This is the settings object as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says of no list that it is not current while the first watches have not answered", async () => {
+    served.waiting = "CloudNativePGSettings";
+    await show();
+    expect(screen.queryByText(/It can be old|Not known:/)).toBeNull();
+    expect(
+      within(screen.getByRole("region", { name: "Classes" })).getByRole("note")
+        .textContent,
+    ).toMatch(/1 server uses|2 servers use/);
+  });
+
+  it("answers not found only when the read of the settings has no object of the name", async () => {
+    served.failing = "CloudNativePGSettings";
+    await show("gone");
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of CloudNativePGSettings.",
       ),
     ).toBeTruthy();
   });

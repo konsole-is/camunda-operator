@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CloudNativePGSettingsEditorLive } from "@/components/setup/database-classes/cloudnativepg-settings-editor";
 import { KNOWN_SETTINGS_KIND } from "@/lib/databaseservers/classes";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
 import { loadDatabaseClasses } from "../../../database-classes/load";
 import { applySettingsChange, previewSettingsChange } from "../../actions";
@@ -18,9 +19,11 @@ export default async function ClassSettingsPage({
     loadDatabaseClasses(),
     writeMode().catch(() => undefined),
   ]);
-  const unread = initial.readErrors?.some((e) => e.kind === kind);
-  if (!unread && !initial.settings.some((s) => s.metadata.name === name))
+  if (
+    knownAbsent(initial.readErrors, KNOWN_SETTINGS_KIND, initial.settings, name)
+  ) {
     notFound();
+  }
   return (
     <CloudNativePGSettingsEditorLive
       name={name}

@@ -7,7 +7,7 @@ import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
 import { KeyValueEditor } from "@/components/fleet/key-value-editor";
-import { NotRead } from "@/components/fleet/not-read";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { PostgresParametersEditor } from "@/components/fleet/postgres-parameters-editor";
 import { SchedulingEditor } from "@/components/fleet/scheduling-editor";
 import { StorageSizeEditor } from "@/components/fleet/storage-size-editor";
@@ -85,9 +85,11 @@ export function restartNote(servers: number | undefined): string {
  * CloudNativePGSettingsEditor edits the CloudNativePGSettings called name,
  * with the form state of useSetupEditor and a review with a dry run before
  * the save. It edits an existing object only. errors holds the error of
- * each failed watch, and stale the kind of each list whose watch is not
- * fresh. While the settings are not read, the page shows its last copy and
- * says that the copy can be old. The classes that use the settings, and
+ * each failed watch, and stale the kind of each list that is not current
+ * (staleKinds). While CloudNativePGSettings is not read, the page says that
+ * the settings can be old when the list has them, and shows no form and
+ * says that it has no current list of CloudNativePGSettings when the page
+ * has no copy of them. The classes that use the settings, and
  * the number of their servers, show only while their lists are read.
  * Without mode the form is disabled.
  */
@@ -127,15 +129,16 @@ export function CloudNativePGSettingsEditor({
   const { toast, show, dismiss } = useWriteToast();
 
   if (!base) {
+    if (!settingsUnread) {
+      return (
+        <p role="alert" className="text-sm text-bad">
+          The {KNOWN_SETTINGS_KIND} {name} does not exist.
+        </p>
+      );
+    }
     return (
       <Frame name={name} errors={errors}>
-        {settingsUnread ? (
-          <NotRead kinds={[KNOWN_SETTINGS_KIND]} />
-        ) : (
-          <p role="alert" className="text-sm text-bad">
-            The {KNOWN_SETTINGS_KIND} {name} does not exist.
-          </p>
-        )}
+        <NotRead kinds={[KNOWN_SETTINGS_KIND]} />
       </Frame>
     );
   }
@@ -167,16 +170,12 @@ export function CloudNativePGSettingsEditor({
           {CHANGES_OFF}
         </p>
       )}
-      {!live && !settingsUnread && (
+      {!live && (
         <p role="alert" className="text-sm text-bad">
           The {KNOWN_SETTINGS_KIND} {name} was deleted.
         </p>
       )}
-      {settingsUnread && (
-        <p className="text-sm text-muted">
-          These are the settings as the page last read them. They can be old.
-        </p>
-      )}
+      {live && settingsUnread && <OldCopy noun="settings object" />}
       <ClassesPanel classes={classes} read={classesRead} note={note} />
       <fieldset
         key={editor.generation}
