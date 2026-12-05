@@ -236,6 +236,25 @@ The built-in options set `size`, `instances`, and `storage` of the server. `data
 
 Your plugin answers a `PluginRequest` only for a registration of its own. [Write a plugin](writing-a-plugin.md) describes that part.
 
+## Let the fleet manager read your settings
+
+The page of a class in the fleet manager shows the settings object of the class as read-only YAML. The fleet manager can read your settings kind only when your chart gives it that right. Add a ClusterRole with the label `fleet.camunda.io/read-class-settings: "true"` and `get` on your kind:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: managed-postgres-settings-reader
+  labels:
+    fleet.camunda.io/read-class-settings: "true"
+rules:
+- apiGroups: ["example.com"]
+  resources: ["managedpostgressettings"]
+  verbs: ["get"]
+```
+
+`resources` holds the plural name of your kind, as your CRD names it. Grant only `get` on your settings kind. The page shows each object that this ClusterRole lets the fleet manager read. The fleet manager chart adds the rules of each ClusterRole with this label to a ClusterRole of its own, so your chart needs no binding. Without this ClusterRole, the page says that the fleet manager has no right to read your kind. The fleet manager never reads a Secret or a kind of the core group as settings. Your settings kind must be cluster-scoped. [Database classes](../fleet-manager/database-classes.md) shows the page.
+
 ## Related
 
 - [DatabaseServerClass](../crds/databaseserverclass.md): the class that names your controller.

@@ -26,6 +26,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -39,6 +40,16 @@ const (
 	componentValue = "fleet-manager"
 	// settingsConfigMap holds the settings of the app (contract 6.1, CL9).
 	settingsConfigMap = "fleet-manager-settings"
+	// classSettingsSuffix ends the names of the ClusterRole and the
+	// ClusterRoleBinding that let the app read the settings objects of
+	// database classes of plugins.
+	classSettingsSuffix = "-class-settings"
+	// classSettingsLabel marks a ClusterRole of a plugin chart that the
+	// ClusterRole for class settings aggregates.
+	classSettingsLabel = "fleet.camunda.io/read-class-settings"
+	// forClassSettings ends the kind of an object of the class settings in
+	// a message.
+	forClassSettings = " for class settings"
 )
 
 // chart holds the objects of the app in one render, one of each kind.
@@ -51,6 +62,10 @@ type chart struct {
 	role               rbacv1.Role
 	roleBinding        rbacv1.RoleBinding
 	networkPolicy      networkingv1.NetworkPolicy
+	// classSettingsRole aggregates the ClusterRoles of plugin charts that
+	// grant a read of a settings kind, and classSettingsBinding binds it.
+	classSettingsRole    rbacv1.ClusterRole
+	classSettingsBinding rbacv1.ClusterRoleBinding
 }
 
 // checkEnabled returns a problem for each rule of the app that the render
@@ -71,33 +86,42 @@ func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource) [
 	problems = append(problems, checkWorkload(c)...)
 	problems = append(problems, checkBindings(c)...)
 	problems = append(problems, checkClusterRole(c.clusterRole.Rules, kinds)...)
+	problems = append(problems, checkClassSettings(c)...)
 	problems = append(problems, checkSettingsRole(c.role.Rules)...)
 
 	return append(problems, checkNetwork(c)...)
 }
 
 // collect converts the objects of the app into a chart. It returns a problem
-// for each kind that the render does not hold exactly once.
+// for each kind that the render does not hold exactly once. A ClusterRole
+// and a ClusterRoleBinding whose names end with classSettingsSuffix count
+// as the objects of the class settings.
 func collect(objects []*unstructured.Unstructured) (chart, []string) {
 	var c chart
 	targets := map[string]any{
-		"Deployment":         &c.deployment,
-		"Service":            &c.service,
-		"ServiceAccount":     &c.serviceAccount,
-		"ClusterRole":        &c.clusterRole,
-		"ClusterRoleBinding": &c.clusterRoleBinding,
-		"Role":               &c.role,
-		"RoleBinding":        &c.roleBinding,
-		"NetworkPolicy":      &c.networkPolicy,
+		"Deployment":                            &c.deployment,
+		"Service":                               &c.service,
+		"ServiceAccount":                        &c.serviceAccount,
+		"ClusterRole":                           &c.clusterRole,
+		"ClusterRoleBinding":                    &c.clusterRoleBinding,
+		"Role":                                  &c.role,
+		"RoleBinding":                           &c.roleBinding,
+		"NetworkPolicy":                         &c.networkPolicy,
+		"ClusterRole" + forClassSettings:        &c.classSettingsRole,
+		"ClusterRoleBinding" + forClassSettings: &c.classSettingsBinding,
 	}
 	found := map[string]int{}
 	var problems []string
 	for _, o := range objects {
-		target, ok := targets[o.GetKind()]
+		key := o.GetKind()
+		if strings.HasSuffix(o.GetName(), classSettingsSuffix) {
+			key += forClassSettings
+		}
+		target, ok := targets[key]
 		if !ok || !isApp(o) {
 			continue
 		}
-		found[o.GetKind()]++
+		found[key]++
 		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.Object, target); err != nil {
 			problems = append(problems, fmt.Sprintf("%s %s: %v", o.GetKind(), o.GetName(), err))
 		}
@@ -284,6 +308,60 @@ func qualified(group, resource string) string {
 	}
 
 	return resource + "." + group
+}
+
+// checkClassSettings returns a problem when the ClusterRole for class
+// settings grants a rule of its own, does not aggregate the ClusterRoles
+// with classSettingsLabel, or is not bound to the ServiceAccount of the app.
+func checkClassSettings(c chart) []string {
+	var problems []string
+	role := c.classSettingsRole
+	if len(role.Rules) > 0 {
+		problems = append(
+			problems,
+			"the ClusterRole for class settings has rules of its own, want only aggregated rules",
+		)
+	}
+
+	// Another selector, an empty one above all, would add the rules of
+	// other ClusterRoles, such as cluster-admin, to the app.
+	want := []metav1.LabelSelector{{MatchLabels: map[string]string{classSettingsLabel: "true"}}}
+	if role.AggregationRule == nil ||
+		!equality.Semantic.DeepEqual(role.AggregationRule.ClusterRoleSelectors, want) {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the ClusterRole for class settings must aggregate only the label %s: \"true\"",
+				classSettingsLabel,
+			),
+		)
+	}
+
+	binding := c.classSettingsBinding
+	if ref := binding.RoleRef; ref.Kind != "ClusterRole" || ref.Name != role.Name {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the ClusterRoleBinding for class settings refers to %s %q, want ClusterRole %q",
+				ref.Kind,
+				ref.Name,
+				role.Name,
+			),
+		)
+	}
+	account := rbacv1.Subject{
+		Kind:      rbacv1.ServiceAccountKind,
+		Name:      c.serviceAccount.Name,
+		Namespace: c.serviceAccount.Namespace,
+	}
+	if !slices.Contains(binding.Subjects, account) {
+		problems = append(
+			problems,
+			"the ClusterRoleBinding for class settings does not bind the ServiceAccount of the app",
+		)
+	}
+
+	return problems
 }
 
 func checkSettingsRole(rules []rbacv1.PolicyRule) []string {

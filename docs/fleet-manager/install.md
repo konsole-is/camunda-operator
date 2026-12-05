@@ -41,6 +41,7 @@ The **Fleet** page lists the clusters, as [The fleet view](fleet-view.md) shows.
 | --- | --- |
 | **Environments** | [Environments](environments.md) |
 | **Presets** and **Releases** | [Presets and releases](presets-and-releases.md) |
+| **Database classes** | [Database classes](database-classes.md) |
 | **Platform** and **Connections** | [Platform config and connections](platform-and-connections.md) |
 | **Plugins** | [Plugins](registrations.md) |
 | **Settings** | [Fleet manager settings](settings.md) |

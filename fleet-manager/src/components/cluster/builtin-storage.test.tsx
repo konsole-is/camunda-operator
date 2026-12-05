@@ -110,6 +110,11 @@ describe("BuiltinStorage", () => {
     );
     const box = screen.getByRole("region", { name: "DatabaseServer" });
     expect(term(box, "Class")).toBe("cloudnative-pg");
+    expect(
+      within(box)
+        .getByRole("link", { name: "cloudnative-pg" })
+        .getAttribute("href"),
+    ).toBe("/setup/database-classes/cloudnative-pg");
     expect(term(box, "Version")).toBe("17.5");
     expect(term(box, "Earliest restore point")).toBe("2026-11-10T09:58:00Z");
     expect(term(box, "Recovery request")).toBe("3f2b1c4d");
@@ -171,6 +176,9 @@ describe("BuiltinStorage", () => {
     );
     const box = screen.getByRole("region", { name: "DatabaseServer" });
     expect(term(box, "Class")).toBe(`cloudnative-pg${text}`);
+    expect(
+      within(box).queryAllByRole("link", { name: "cloudnative-pg" }),
+    ).toHaveLength(cls ? 1 : 0);
   });
 
   it("says Not known for the state of the class while the classes are not read", () => {
@@ -187,6 +195,7 @@ describe("BuiltinStorage", () => {
     );
     const box = screen.getByRole("region", { name: "DatabaseServer" });
     expect(term(box, "Class")).toBe("cloudnative-pgNot known");
+    expect(within(box).queryByRole("link")).toBeNull();
   });
 
   it("says Not reported yet for a field that the status does not hold", () => {

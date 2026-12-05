@@ -22,7 +22,9 @@ limitations under the License.
 // With -enabled=false it fails on each object of the fleet manager. With
 // -enabled=true it checks that the chart renders each object of the app,
 // that the ClusterRole grants the RBAC list of the app (contract section 6.2)
-// and a read of each kind in -crds, that the settings ConfigMap rules are in
+// and a read of each kind in -crds, that a second ClusterRole only
+// aggregates the ClusterRoles with the label
+// fleet.camunda.io/read-class-settings, that the settings ConfigMap rules are in
 // a Role in the app namespace, that the chart never renders the settings
 // ConfigMap, and that the NetworkPolicy refuses all ingress to the app pod.
 //
