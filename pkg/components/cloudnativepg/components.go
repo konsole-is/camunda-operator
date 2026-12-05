@@ -69,6 +69,9 @@ const (
 	// visible. The empty value asks for no write-ahead log volume.
 	RequestedStorageSizeAnnotation    = "camunda.io/requested-storage-size"
 	RequestedWALStorageSizeAnnotation = "camunda.io/requested-wal-storage-size"
+	// ClusterComponentName is the name of the component that ClusterComponent
+	// builds. ocf names the field manager of its apply after it.
+	ClusterComponentName = "cluster"
 )
 
 const (
@@ -85,6 +88,13 @@ const (
 	// ServiceAccount of the instance pods of a server that names none.
 	serviceAccountSuffix = "-postgres"
 )
+
+// ClusterData holds the values that the cluster component reads off the
+// cluster that it applied.
+type ClusterData struct {
+	SystemIdentifier *concepts.Data[string]
+	Applied          *concepts.Data[map[string]string]
+}
 
 // RequestedStorage is the volume sizes that the server asks for, before
 // the controller raises them to the volumes that are already there. A nil WAL
@@ -112,9 +122,11 @@ func (r RequestedStorage) annotations() map[string]string {
 // runs the PostgreSQL instances. spec.suspend suspends the component, which
 // hibernates the cluster and keeps its volumes.
 //
-// The returned data cell holds the PostgreSQL system identifier that
-// CloudNativePG reports, empty until it has detected one. It is set after the
-// component reconciles, and the controller mirrors it to status.
+// The returned data cells are set only when the component applied the
+// cluster. SystemIdentifier holds the PostgreSQL system identifier that
+// CloudNativePG reports, empty until it has detected one, and the controller
+// mirrors it to status. Applied holds the parameters that the applied cluster
+// carries.
 //
 // blocked is why a cluster of that name is not this component's to apply, from
 // ClusterTakenMessage or RecoveryHoldsClusterMessage, and it is empty when the
@@ -153,28 +165,35 @@ func ClusterComponent(
 	archiveTaken string,
 	blocked string,
 	gracePeriod time.Duration,
-) (*component.Component, *concepts.Data[string], error) {
-	systemIdentifier := concepts.NewData[string]("postgres-system-identifier")
+) (*component.Component, ClusterData, error) {
+	data := ClusterData{
+		SystemIdentifier: concepts.NewData[string]("postgres-system-identifier"),
+		Applied:          concepts.NewData[map[string]string]("postgres-applied-parameters"),
+	}
 
 	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, archive)).Build()
 	if err != nil {
-		return nil, nil, err
+		return nil, ClusterData{}, err
 	}
 
-	builder := cnpgcluster.NewBuilder(cluster(server, values, requested)).
-		WithMutation(clusterMutations(server, values, archive, archiveTaken)...).
+	builder := clusterBuilder(server, values, requested, archive, archiveTaken).
 		WithGuard(takenGuard[cnpgv1.Cluster](blocked))
-	cnpgcluster.ExtractInto(builder, systemIdentifier, func(c cnpgv1.Cluster) (string, error) {
+	cnpgcluster.ExtractInto(builder, data.SystemIdentifier, func(c cnpgv1.Cluster) (string, error) {
 		return c.Status.SystemID, nil
+	})
+	// The values of this render, not the ones the API server returns: another
+	// field manager can write parameters of its own on the cluster.
+	cnpgcluster.ExtractInto(builder, data.Applied, func(cnpgv1.Cluster) (map[string]string, error) {
+		return maps.Clone(values.Parameters), nil
 	})
 
 	postgres, err := builder.Build()
 	if err != nil {
-		return nil, nil, err
+		return nil, ClusterData{}, err
 	}
 
 	comp, err := component.NewComponentBuilder().
-		WithName("cluster").
+		WithName(ClusterComponentName).
 		WithConditionType(v1.ConditionClusterReady).
 		// CloudNativePG does not start a cluster whose ServiceAccount is
 		// missing, so the account goes first.
@@ -184,10 +203,51 @@ func ClusterComponent(
 		Suspend(values.Suspend && blocked == "").
 		Build()
 	if err != nil {
-		return nil, nil, err
+		return nil, ClusterData{}, err
 	}
 
-	return comp, systemIdentifier, nil
+	return comp, data, nil
+}
+
+// clusterBuilder returns the builder of the CloudNativePG cluster that
+// ClusterComponent applies, with its mutations and without its guard.
+func clusterBuilder(
+	server *Server,
+	values Resolved,
+	requested RequestedStorage,
+	archive *ArchiveStorage,
+	archiveTaken string,
+) *cnpgcluster.Builder {
+	return cnpgcluster.NewBuilder(cluster(server, values, requested)).
+		WithMutation(clusterMutations(server, values, archive, archiveTaken)...)
+}
+
+// ClusterPreview returns the CloudNativePG cluster that ClusterComponent
+// applies for the same arguments, without the owner reference and without
+// the changes of a suspension.
+func ClusterPreview(
+	server *Server,
+	values Resolved,
+	requested RequestedStorage,
+	archive *ArchiveStorage,
+	archiveTaken string,
+) (*cnpgv1.Cluster, error) {
+	built, err := clusterBuilder(server, values, requested, archive, archiveTaken).Build()
+	if err != nil {
+		return nil, err
+	}
+
+	preview, err := built.Preview()
+	if err != nil {
+		return nil, err
+	}
+
+	cluster, ok := preview.(*cnpgv1.Cluster)
+	if !ok {
+		return nil, fmt.Errorf("the preview of the cluster is a %T", preview)
+	}
+
+	return cluster, nil
 }
 
 // keptServiceAccount is the ServiceAccount resource, applied while the
@@ -401,6 +461,17 @@ func clusterMutations(
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
 					c.Spec.Plugins = []cnpgv1.PluginConfiguration{archivePlugin(server)}
+					return nil
+				})
+				return nil
+			},
+		},
+		{
+			Name:    "PostgresParameters",
+			Feature: feature.NewBooleanGate(len(values.Parameters) > 0),
+			Mutate: func(m *cnpgcluster.Mutator) error {
+				m.Edit(func(c *cnpgv1.Cluster) error {
+					c.Spec.PostgresConfiguration.Parameters = maps.Clone(values.Parameters)
 					return nil
 				})
 				return nil

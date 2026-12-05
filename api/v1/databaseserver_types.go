@@ -87,6 +87,29 @@ type DatabaseServerSpec struct {
 	// Identity is the identity of the workloads of the server.
 	// +optional
 	Identity *DatabaseServerIdentity `json:"identity,omitempty"`
+	// Parameters are PostgreSQL parameters, by name, such as max_connections
+	// or work_mem. The settings of the class can give defaults. A value here
+	// wins over the class default of the same name, one parameter at a time.
+	//
+	// The API server refuses a name that the operator or the provider sets
+	// itself, such as port, wal_level, archive_mode, or the recovery_target
+	// names. It also refuses each name that starts with cnpg. The limit of 64
+	// is for this field, and the class defaults have a limit of their own.
+	//
+	// A name holds only lower-case letters, digits, and _, with at most one
+	// dot, and starts with a letter or _, also after the dot. A value must not
+	// hold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks
+	// these rules, and without one that the provider or PostgreSQL refuses.
+	// ParametersReady reports each of these parameters, and the other
+	// parameters still apply.
+	//
+	// A change of some parameters restarts the instances. A server with one
+	// instance is down during the restart. A class that cannot set parameters
+	// lists this field in status.ignoredFields.
+	// +kubebuilder:validation:MaxProperties=64
+	// +kubebuilder:validation:XValidation:rule="!self.exists(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'] || k.startsWith('cnpg.'))",messageExpression="'parameter ' + self.filter(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'] || k.startsWith('cnpg.'))[0] + ' belongs to the operator or the provider and cannot be set'"
+	// +optional
+	Parameters map[string]string `json:"parameters,omitempty"`
 	// DatabaseServerConfig names the DatabaseServerConfig that the server
 	// publishes in its namespace. It holds the endpoint, the admin
 	// credentials, and the point-in-time recovery capability of the server.
@@ -204,7 +227,8 @@ const (
 
 // The per-component conditions of a DatabaseServer of the class
 // cloudnative-pg. Ready follows ClusterReady, ContractReady, and, on a server
-// with pitr, ArchiveReady. MonitoringReady never affects Ready. ArchiveReady
+// with pitr, ArchiveReady. MonitoringReady and ParametersReady never affect
+// Ready. ArchiveReady
 // on a server with no pitr does not affect Ready either.
 const (
 	// ConditionClusterReady reports whether the CloudNativePG cluster that the
@@ -221,7 +245,37 @@ const (
 	// ConditionMonitoringReady reports whether the PodMonitor over the
 	// instance pods is applied. It reads Disabled when scraping is off.
 	ConditionMonitoringReady = "MonitoringReady"
+	// ConditionParametersReady reports whether the provider and PostgreSQL
+	// took each PostgreSQL parameter of the server. It never affects Ready. It
+	// reads Healthy also when the server has no parameters, and Unknown while
+	// the check has not run.
+	ConditionParametersReady = "ParametersReady"
 )
+
+// ReasonParameterRefused is the ParametersReady reason of a DatabaseServer
+// whose provider refused one or more parameter names or values. The server
+// does not give these parameters to the provider, and the other parameters
+// still apply. The message names each refused parameter with the cause.
+// Remove the parameter, or correct its value.
+const ReasonParameterRefused = "ParameterRefused"
+
+// ReasonParameterNotApplied is the ParametersReady reason of a DatabaseServer
+// whose PostgreSQL did not accept the value of a parameter. The server then
+// runs without that parameter until the value changes. The message names each
+// parameter with its value. Correct the value.
+const ReasonParameterNotApplied = "ParameterNotApplied"
+
+// ReasonParametersNotChecked is the ParametersReady reason, with the status
+// Unknown, of a DatabaseServer whose parameters the provider and PostgreSQL
+// have not confirmed yet. The message says why, for example because the
+// instances do not run.
+const ReasonParametersNotChecked = "ParametersNotChecked"
+
+// ReasonParameterPendingRestart is the ParametersReady reason, with the status
+// Unknown, of a DatabaseServer whose PostgreSQL takes the new value of a
+// parameter only at its next restart, and has not restarted yet. The message
+// names each parameter with its value.
+const ReasonParameterPendingRestart = "ParameterPendingRestart"
 
 // ReasonCNPGNotInstalled is the Ready reason of a DatabaseServer of the class
 // cloudnative-pg on a cluster that did not serve the CloudNativePG Cluster
@@ -340,6 +394,12 @@ type DatabaseServerStatus struct {
 	// +listType=set
 	// +optional
 	IgnoredFields []string `json:"ignoredFields,omitempty"`
+	// Parameters are the PostgreSQL parameters that the controller of the
+	// class gives to its provider. They are the class defaults with
+	// spec.parameters over them, without the names that ParametersReady reports
+	// as refused or not applied. It can hold more names than spec.parameters.
+	// +optional
+	Parameters map[string]string `json:"parameters,omitempty"`
 	// ReachableFrom is the start of the latest span in which a point-in-time
 	// restore of the server can reach points without a break. reachableUntil
 	// is the end of this span. A restore can reach some older points too, but
@@ -378,8 +438,8 @@ type DatabaseServerStatus struct {
 	// failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
 	// BackupStorageMissing, InvalidReference, and more), or the state of the
 	// server. A class controller can report more condition types. The class
-	// cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
-	// MonitoringReady.
+	// cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,
+	// MonitoringReady, and ParametersReady.
 	// +listType=map
 	// +listMapKey=type
 	// +optional
