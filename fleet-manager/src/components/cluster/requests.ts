@@ -325,14 +325,18 @@ export function builtinStorageOf(
 /** VolumeRow is one volume of built-in storage, with its capacity as text. */
 export type VolumeRow = { name: string; capacity: string };
 
+/** ParameterRow is one PostgreSQL parameter that a DatabaseServer runs. */
+export type ParameterRow = { name: string; value: string };
+
 /**
  * StorageFacts is what the status of built-in storage holds: a field that
  * the status does not hold is absent. The snapshot repository and the
  * volumes are set only for an ElasticsearchCluster. The class, its state,
  * the earliest restore point (status.reachableFrom), the fields that the
- * class does not use (status.ignoredFields), and the recovery are set only
- * for a DatabaseServer. errors name each value of the wrong type, and that
- * value is absent.
+ * class does not use (status.ignoredFields), the PostgreSQL parameters
+ * (status.parameters, sorted by name, absent when empty), and the recovery
+ * are set only for a DatabaseServer. errors name each value of the wrong
+ * type, and that value is absent.
  */
 export type StorageFacts = {
   version?: string;
@@ -340,6 +344,7 @@ export type StorageFacts = {
   serverClass?: { name: string; state: ClassState };
   reachableFrom?: string;
   ignoredFields?: string[];
+  parameters?: ParameterRow[];
   recovery?: { requestID?: string; targetTime?: string; startedAt?: string };
   volumes: (VolumeRow | Invalid)[];
   conditions: ConditionRow[];
@@ -393,6 +398,17 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
     } else if (ignored !== undefined) {
       errors.push("The ignored fields are not a list of texts.");
     }
+    const parameters = read.parameters;
+    if (isTextMap(parameters)) {
+      const names = Object.keys(parameters).sort(byCodeUnit);
+      if (names.length > 0)
+        facts.parameters = names.map((name) => ({
+          name,
+          value: parameters[name],
+        }));
+    } else if (parameters !== undefined) {
+      errors.push("The parameters are not a map of texts.");
+    }
     if (read.recovery !== undefined && !isRecord(read.recovery))
       errors.push("The recovery is not an object.");
     if (isRecord(read.recovery)) {
@@ -410,6 +426,12 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
   if ("error" in conditions) errors.push(conditions.error);
   else facts.conditions = conditions.conditions;
   return facts;
+}
+
+function isTextMap(value: unknown): value is Record<string, string> {
+  return (
+    isRecord(value) && Object.values(value).every((v) => typeof v === "string")
+  );
 }
 
 function isVolume(

@@ -18,6 +18,8 @@ package postgresql
 
 import (
 	"flag"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/testing/golden"
@@ -144,6 +146,53 @@ func TestPostgresServerTakesOverridesOverTheTopLevelValues(t *testing.T) {
 	assert.Equal(t, new(int32(3)), server.Spec.Instances)
 	assert.Equal(t, "40Gi", server.Spec.Storage.Size.String())
 	assert.Equal(t, &v1.DatabaseServerPITR{RetentionDays: 14}, server.Spec.PITR)
+}
+
+// A claim tunes one server: overrides.parameters merges over the parameters
+// of the registration one name at a time, unlike overrides.size.
+func TestPostgresServerMergesTheOverrideParametersOverTheRegistrationOnes(t *testing.T) {
+	params := parametersWith(`"parameters":{"work_mem":"8MB","max_connections":"200"},` +
+		`"overrides":{"parameters":{"work_mem":"32MB","log_min_duration_statement":"1s"}}`)
+
+	s, err := Handler{}.Build(postgresRequest(params, nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Equal(
+		t, map[string]string{
+			"work_mem":                   "32MB",
+			"max_connections":            "200",
+			"log_min_duration_statement": "1s",
+		}, server.Spec.Parameters,
+	)
+}
+
+// The schema takes 64 names in each map, and the DatabaseServer takes 64 in
+// all. A merge over that limit fails at the claim, not at each apply.
+func TestPostgreSQLRefusesParametersThatMergeOverTheLimitOfTheServer(t *testing.T) {
+	members := func(from, to int) string {
+		out := make([]string, 0, to-from)
+		for i := from; i < to; i++ {
+			out = append(out, fmt.Sprintf(`"custom.p%d":"on"`, i))
+		}
+		return "{" + strings.Join(out, ",") + "}"
+	}
+	params := parametersWith(`"parameters":` + members(0, 40) + `,"overrides":{"parameters":` + members(40, 65) + `}`)
+
+	_, err := Handler{}.Build(postgresRequest(params, nil), nil)
+
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+	assert.Contains(t, failure.Message, "hold 65 PostgreSQL parameters")
+}
+
+func TestPostgresServerSetsNoParametersWithoutOne(t *testing.T) {
+	s, err := Handler{}.Build(postgresRequest(parametersWith(`"overrides":{}`), nil), nil)
+	require.NoError(t, err)
+
+	server, _ := renderedPostgres(t, s)
+	assert.Nil(t, server.Spec.Parameters)
 }
 
 func TestPostgresServerSetsPITROnlyWithABucket(t *testing.T) {
