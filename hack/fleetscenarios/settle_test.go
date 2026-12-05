@@ -40,7 +40,7 @@ import (
 func TestSettle(t *testing.T) {
 	plane, err := envtest.ControlPlane(envtest.Options{})
 	require.NoError(t, err)
-	cfg, err := plane.Start()
+	cfg, err := envtest.StartControlPlane(plane)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = plane.Stop() })
 

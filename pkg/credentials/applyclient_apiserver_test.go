@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
+	testenvtest "github.com/konsole-is/camunda-operator/test/envtest"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -48,7 +49,7 @@ func startAPIServer(t *testing.T) client.Client {
 		// starts the same budget.
 		ControlPlaneStartTimeout: 2 * time.Minute,
 	}
-	cfg, err := control.Start()
+	cfg, err := testenvtest.StartControlPlane(control)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, control.Stop()) })
 

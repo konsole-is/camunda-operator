@@ -78,7 +78,7 @@ func generate(ctx context.Context, sc *scenario) (_ map[string][]unstructured.Un
 	if err != nil {
 		return nil, fmt.Errorf("building the control plane: %w", err)
 	}
-	cfg, err := plane.Start()
+	cfg, err := envtest.StartControlPlane(plane)
 	if err != nil {
 		return nil, fmt.Errorf("starting the control plane: %w", err)
 	}
