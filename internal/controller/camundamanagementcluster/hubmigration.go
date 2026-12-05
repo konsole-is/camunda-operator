@@ -20,7 +20,9 @@ import (
 	"context"
 	"fmt"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -31,12 +33,12 @@ import (
 )
 
 // hubMigration decides the step of the move from Web Modeler to Hub that this
-// reconcile renders. It reads the Web Modeler restapi pods and the Hub pods
-// that migrate the database only while the move is pending.
+// reconcile renders. It reads what can still run Web Modeler, and the Hub pods
+// that migrate the database, only while the move is pending.
 //
-// The reads go through APIReader. The pod cache of the operator holds only
-// the pods that carry its managed-by label, and these pods carry the discovery
-// labels alone.
+// The reads go through APIReader. The caches of the operator hold only the
+// objects that carry its managed-by label, and the pods and the ReplicaSets
+// carry the discovery labels alone.
 func (r *Reconciler) hubMigration(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
@@ -45,33 +47,50 @@ func (r *Reconciler) hubMigration(
 		return components.DecideHubMigration(mc, nil, nil), nil
 	}
 
-	webModeler, err := r.listPods(ctx, mc, components.WebModelerRestapiPodLabels(mc))
+	webModeler, err := r.webModelerWriters(ctx, mc)
 	if err != nil {
-		return components.HubMigration{}, fmt.Errorf("listing the Web Modeler pods: %w", err)
+		return components.HubMigration{}, err
 	}
 
-	migration, err := r.listPods(ctx, mc, components.HubMigrationPodLabels(mc))
-	if err != nil {
+	var migration corev1.PodList
+	if err := r.APIReader.List(
+		ctx, &migration, client.InNamespace(mc.Namespace), client.MatchingLabels(components.HubMigrationPodLabels(mc)),
+	); err != nil {
 		return components.HubMigration{}, fmt.Errorf("listing the Hub migration pods: %w", err)
 	}
 
-	return components.DecideHubMigration(mc, webModeler, migration), nil
+	return components.DecideHubMigration(mc, webModeler, migration.Items), nil
 }
 
-// listPods lists the pods of the namespace of mc that carry selector.
-func (r *Reconciler) listPods(
-	ctx context.Context,
-	mc *v1.CamundaManagementCluster,
-	selector map[string]string,
-) ([]corev1.Pod, error) {
+// webModelerWriters names the Web Modeler restapi Deployment, ReplicaSets, and
+// pods of mc that can still write the Web Modeler database.
+func (r *Reconciler) webModelerWriters(ctx context.Context, mc *v1.CamundaManagementCluster) ([]string, error) {
+	var restapi *appsv1.Deployment
+	var deployment appsv1.Deployment
+	key := client.ObjectKey{Namespace: mc.Namespace, Name: components.WebModelerRestapiName(mc)}
+	switch err := r.APIReader.Get(ctx, key, &deployment); {
+	case err == nil:
+		restapi = &deployment
+	case !apierrors.IsNotFound(err):
+		return nil, fmt.Errorf("reading the Web Modeler Deployment: %w", err)
+	}
+
+	selector := components.WebModelerRestapiPodLabels(mc)
+	var sets appsv1.ReplicaSetList
+	if err := r.APIReader.List(
+		ctx, &sets, client.InNamespace(mc.Namespace), client.MatchingLabels(selector),
+	); err != nil {
+		return nil, fmt.Errorf("listing the Web Modeler ReplicaSets: %w", err)
+	}
+
 	var pods corev1.PodList
 	if err := r.APIReader.List(
 		ctx, &pods, client.InNamespace(mc.Namespace), client.MatchingLabels(selector),
 	); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listing the Web Modeler pods: %w", err)
 	}
 
-	return pods.Items, nil
+	return components.WebModelerWriters(restapi, sets.Items, pods.Items), nil
 }
 
 // stageHubMigration reports a step of the move on HubReady, over the

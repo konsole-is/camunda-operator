@@ -548,7 +548,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
 
 Nobody can sign in to Hub during the migration. No health check restarts Hub while it migrates, so a long migration runs to its end. When the migration is complete, Hub serves with all its replicas. `status.hub.migration` then reads `Completed`, and the migration does not run again.
 
-The migration starts only when no Web Modeler pod is left. Until then, `HubReady` reads `Migrating`, and the message names the pods that are left.
+The migration starts only when no Web Modeler pod is left, and nothing of Web Modeler can start one. Until then, `HubReady` reads `Migrating`, and the message names what is left.
 
 When the migration fails, the message of `HubReady` carries the error, and the plane stays at `Migrating`. The operator does not roll back. If a field of `spec.hub` caused the error, for example the resources of `hub.restapi`, correct it. The migration then starts again on the database as it is. To start again from your backup, remove `spec.hub`, restore the database, and add `spec.hub` again.
 
@@ -877,7 +877,7 @@ status:
 | `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Creating` / `Updating` / `Scaling` | The workload rolls out or scales. | Wait. If the reason does not change, read the pods of the Deployment. |
 | `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Degraded` / `Down` | The workload is still not ready at the end of the [grace period](../architecture.md#status-conventions), 30 minutes by default. `Degraded` means that every Deployment of the condition has a ready replica, but not all replicas are ready or a rollout is not finished. `Down` means that a Deployment of the condition has no ready replica. | Read the pods and events of the Deployment that the message names. |
 | `HubReady` | `AwaitingBackup` | `spec.hub` names the database of Web Modeler, and Hub waits for a backup of it. Web Modeler is stopped. | Back up the database, then set the annotation that the message names. See [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
-| `HubReady` | `Migrating` | One Hub pod migrates the data of Web Modeler, or Hub waits for the last Web Modeler pod to stop. The message says which, and carries the error of a failed pod. | Wait. If the message carries an error, see [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
+| `HubReady` | `Migrating` | One Hub pod migrates the data of Web Modeler, or Hub waits until Web Modeler is gone. The message says which, and carries the error of a failed pod. | Wait. If the message carries an error, see [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
 | `KeycloakReady`, `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Suspending` / `Suspended` | `spec.suspend` is `true`. The workload goes to zero, or is at zero. | Nothing. |
 | `ManagementAuthReady` | `Healthy` | The `ManagementAuthConfig` is up to date. | Nothing. |
 | `ManagementAuthReady` | `WriteFailed` | The operator failed to write the `ManagementAuthConfig`. The message carries the answer of the API server. | Read the message. The operator tries again. |

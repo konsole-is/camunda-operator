@@ -138,7 +138,7 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 		Eventually(func(g Gomega) {
 			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
 			g.Expect(hub.Reason).To(Equal(v1.ReasonMigrating))
-			g.Expect(hub.Message).To(ContainSubstring(leftover.Name))
+			g.Expect(hub.Message).To(ContainSubstring("Pod " + leftover.Name))
 		}, timeout, interval).Should(Succeed())
 		Consistently(func(g Gomega) {
 			expectDeploymentGone(g, s.namespace, components.HubRestapiName(s.mc))

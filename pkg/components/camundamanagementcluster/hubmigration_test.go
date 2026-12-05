@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -127,31 +128,47 @@ func TestDecideHubMigrationAwaitsTheBackup(t *testing.T) {
 	}
 }
 
-// A confirmed backup does not start the migration while a Web Modeler pod
-// can still write, a terminating one included. A pod that finished for good
-// writes nothing.
-func TestDecideHubMigrationWaitsForTheWebModelerPods(t *testing.T) {
+// A confirmed backup does not start the migration while anything of Web
+// Modeler can still write, and the message names what is left.
+func TestDecideHubMigrationWaitsForWebModeler(t *testing.T) {
+	t.Parallel()
+
+	left := []string{"Deployment my-management-web-modeler-restapi", "Pod modeler-old"}
+
+	step := DecideHubMigration(movingPlane(v1.HubMigrationQuiesced, backupTaken()), left, nil)
+	assert.Equal(t, HubPhaseQuiesce, step.Phase)
+	assert.Equal(t, v1.ReasonMigrating, step.Reason)
+	assert.Contains(t, step.Message, "Deployment my-management-web-modeler-restapi, Pod modeler-old")
+	assert.Equal(t, v1.HubMigrationQuiesced, step.Record)
+	assert.True(t, step.Polls)
+
+	step = DecideHubMigration(movingPlane(v1.HubMigrationQuiesced, backupTaken()), nil, nil)
+	assert.Equal(t, HubPhaseMigrate, step.Phase)
+}
+
+// The restapi Deployment, each of its ReplicaSets, and each pod that can still
+// run, terminating pods included, can write the Web Modeler database. A pod
+// that finished for good writes nothing.
+func TestWebModelerWritersNamesWhatCanStillRun(t *testing.T) {
 	t.Parallel()
 
 	terminating := namedPod("modeler-old", corev1.ContainerStatus{})
 	terminating.DeletionTimestamp = new(metav1.Now())
 	finished := namedPod("modeler-done", corev1.ContainerStatus{})
 	finished.Status.Phase = corev1.PodSucceeded
+	restapi := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "my-management-web-modeler-restapi"}}
+	set := appsv1.ReplicaSet{ObjectMeta: metav1.ObjectMeta{Name: "my-management-web-modeler-restapi-5d8f"}}
 
-	step := DecideHubMigration(
-		movingPlane(v1.HubMigrationQuiesced, backupTaken()),
-		[]corev1.Pod{terminating, finished},
-		nil,
+	assert.Equal(
+		t,
+		[]string{
+			"Deployment my-management-web-modeler-restapi",
+			"ReplicaSet my-management-web-modeler-restapi-5d8f",
+			"Pod modeler-old",
+		},
+		WebModelerWriters(restapi, []appsv1.ReplicaSet{set}, []corev1.Pod{terminating, finished}),
 	)
-	assert.Equal(t, HubPhaseQuiesce, step.Phase)
-	assert.Equal(t, v1.ReasonMigrating, step.Reason)
-	assert.Contains(t, step.Message, "modeler-old")
-	assert.NotContains(t, step.Message, "modeler-done")
-	assert.Equal(t, v1.HubMigrationQuiesced, step.Record)
-	assert.True(t, step.Polls)
-
-	step = DecideHubMigration(movingPlane(v1.HubMigrationQuiesced, backupTaken()), []corev1.Pod{finished}, nil)
-	assert.Equal(t, HubPhaseMigrate, step.Phase)
+	assert.Empty(t, WebModelerWriters(nil, nil, []corev1.Pod{finished}))
 }
 
 // With the backup confirmed and no Web Modeler pod left, one Hub pod migrates.

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"strings"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -62,16 +63,16 @@ type HubMigration struct {
 }
 
 // DecideHubMigration returns the step of the move from Web Modeler to Hub for
-// mc. webModeler holds the pods of the Web Modeler restapi process, and
-// migration the Hub pods that migrate the database. Both are read only while
-// HubMigrationPending reports true, and nil is fine otherwise.
+// mc. webModeler names what can still run a Web Modeler restapi process, as
+// WebModelerWriters returns it, and migration holds the Hub pods that migrate
+// the database. Both are read only while HubMigrationPending reports true, and
+// nil is fine otherwise.
 //
 // The move waits at Quiesce until HubMigrationBackupAnnotation is "true" and
-// no Web Modeler restapi pod is left. It then migrates until a migration pod
-// is ready, and stays there when a pod fails: the operator never rolls back.
-// A move that reached Migrate does not go back to Quiesce when the annotation
-// goes.
-func DecideHubMigration(mc *v1.CamundaManagementCluster, webModeler, migration []corev1.Pod) HubMigration {
+// webModeler is empty. It then migrates until a migration pod is ready, and
+// stays there when a pod fails: the operator never rolls back. A move that
+// reached Migrate does not go back to Quiesce when the annotation goes.
+func DecideHubMigration(mc *v1.CamundaManagementCluster, webModeler []string, migration []corev1.Pod) HubMigration {
 	if !HubMigrationPending(mc) {
 		return HubMigration{Phase: HubPhaseNormal, Record: settledHubRecord(mc)}
 	}
@@ -91,14 +92,14 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, webModeler, migration [
 				Record: v1.HubMigrationQuiesced,
 			}
 		}
-		if left := runningPods(webModeler); len(left) > 0 {
+		if len(webModeler) > 0 {
 			return HubMigration{
 				Phase:  HubPhaseQuiesce,
 				Reason: v1.ReasonMigrating,
 				Message: fmt.Sprintf(
-					"Hub starts the migration of the database of DatabaseConfig %s when no Web Modeler "+
-						"pod is left. Pods left: %s",
-					database, strings.Join(left, ", "),
+					"Hub starts the migration of the database of DatabaseConfig %s when Web Modeler is "+
+						"gone. Left: %s",
+					database, strings.Join(webModeler, ", "),
 				),
 				Record: v1.HubMigrationQuiesced,
 				Polls:  true,
@@ -145,6 +146,31 @@ func HubMigrationPending(mc *v1.CamundaManagementCluster) bool {
 	return status.WebModelerDatabase != "" && status.WebModelerDatabase == hub.DatabaseConfigRef
 }
 
+// WebModelerWriters names what can still run a Web Modeler restapi process:
+// the restapi Deployment when it exists, each of its ReplicaSets, and each pod
+// that has not finished for good, terminating pods included. A ReplicaSet
+// can start a pod after the pods were read, so the move waits for it too.
+func WebModelerWriters(
+	restapi *appsv1.Deployment,
+	sets []appsv1.ReplicaSet,
+	pods []corev1.Pod,
+) []string {
+	var names []string
+	if restapi != nil {
+		names = append(names, "Deployment "+restapi.Name)
+	}
+	for i := range sets {
+		names = append(names, "ReplicaSet "+sets[i].Name)
+	}
+	for i := range pods {
+		if !podDone(&pods[i]) {
+			names = append(names, "Pod "+pods[i].Name)
+		}
+	}
+
+	return names
+}
+
 // settledHubRecord returns status.hub.migration for a plane that does not wait
 // on the move. A Hub on a plane that never ran Web Modeler has nothing to
 // migrate. A Hub on another database than the one that Web Modeler ran on
@@ -157,19 +183,6 @@ func settledHubRecord(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 	}
 
 	return ""
-}
-
-// runningPods returns the names of the pods that can still write: every pod
-// whose containers have not finished for good, terminating pods included.
-func runningPods(pods []corev1.Pod) []string {
-	var names []string
-	for i := range pods {
-		if !podDone(&pods[i]) {
-			names = append(names, pods[i].Name)
-		}
-	}
-
-	return names
 }
 
 // anyReady reports whether one of pods is ready and not terminating.
