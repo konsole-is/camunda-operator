@@ -311,32 +311,54 @@ func TestTheDatasourceOverrideDecidesTheDatabase(t *testing.T) {
 	assert.True(t, HubMigrationPending(hub, otherDatabases().Hub))
 }
 
-// A datasource URL from a reference names no database that the operator can
-// read. A move that started on it records no address, and the pods that read
-// it complete that move, so the move does not wait forever.
-func TestADatasourceReferenceNamesNoDatabase(t *testing.T) {
+// A datasource URL from a reference is addressed by the reference. A
+// migration that completed through one Secret does not cover the database
+// that another Secret names.
+func TestADatasourceReferenceIsAddressedByTheReference(t *testing.T) {
 	t.Parallel()
 
-	reference := &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
-		Name: "SPRING_DATASOURCE_URL",
-		ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-			LocalObjectReference: corev1.LocalObjectReference{Name: "datasource"}, Key: "url",
-		}},
-	}}}
-	assert.Empty(t, RestapiDatabaseAddress(hubDatabase(), reference))
+	reference := func(secret string) *v1.WorkloadSpec {
+		return &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+			Name: "SPRING_DATASOURCE_URL",
+			ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+				LocalObjectReference: corev1.LocalObjectReference{Name: secret}, Key: "url",
+			}},
+		}}}
+	}
+	assert.Equal(t, "secret/a/url", RestapiDatabaseAddress(hubDatabase(), reference("a")))
+	assert.Equal(
+		t,
+		"configMap/a/url",
+		RestapiDatabaseAddress(hubDatabase(), &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+			Name: "SPRING_DATASOURCE_URL",
+			ValueFrom: &corev1.EnvVarSource{ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
+				LocalObjectReference: corev1.LocalObjectReference{Name: "a"}, Key: "url",
+			}},
+		}}}),
+	)
 
 	mc := movingPlane(v1.HubMigrationMigrating, nil)
-	mc.Spec.Hub.Restapi = reference
-	mc.Status.Hub.MigrationDatabaseAddress = ""
+	mc.Spec.Hub.Restapi = reference("a")
+	mc.Status.Hub.WebModelerDatabases = []v1.WebModelerDatabase{
+		{Name: "modeler-db", Address: "secret/a/url"}, {Address: "secret/b/url"},
+	}
+	mc.Status.Hub.MigrationDatabaseAddress = "secret/a/url"
 	pod := readyPod("hub-0")
-	pod.Spec.Containers[0].Env = reference.ExtraEnv
+	pod.Spec.Containers[0].Env = reference("a").ExtraEnv
+	done := DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{pod}})
+	assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, done)
+	SetHubStatus(mc, done, true)
 
-	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{pod}})
-	assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, step)
+	mc.Spec.Hub.Restapi = reference("b")
+	assert.True(t, RetargetHubMove(mc, modelerDatabases().Hub))
+	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
+	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
+	assert.Contains(t, step.Message, "the database at secret/b/url,")
 }
 
 // A JDBC URL with parameters, or without a port, gives the same address as
-// the plain URL.
+// the plain URL. A URL that the operator cannot read keeps its text without
+// the parameters.
 func TestDatasourceAddressIgnoresParametersAndTheDefaultPort(t *testing.T) {
 	t.Parallel()
 
@@ -345,11 +367,14 @@ func TestDatasourceAddressIgnoresParametersAndTheDefaultPort(t *testing.T) {
 		"jdbc:postgresql://postgres.camunda.svc:5432/web-modeler?sslmode=require": modelerAddress,
 		"jdbc:postgresql://postgres.camunda.svc/web-modeler":                      modelerAddress,
 		"jdbc:postgresql://POSTGRES.camunda.svc/web-modeler?ssl=true&x=1":         modelerAddress,
-		"jdbc:mysql://postgres.camunda.svc/web-modeler":                           "",
-		"jdbc:postgresql://postgres.camunda.svc":                                  "",
 	} {
 		assert.Equal(t, want, datasourceAddress(restapiReading(url)), url)
 	}
+
+	unread := datasourceAddress(restapiReading("jdbc:mysql://mysql.camunda.svc/modeler?password=x"))
+	assert.Equal(t, "url/jdbc:mysql://mysql.camunda.svc/modeler", unread)
+	noDatabase := datasourceAddress(restapiReading("jdbc:postgresql://postgres.camunda.svc"))
+	assert.Equal(t, "url/jdbc:postgresql://postgres.camunda.svc", noDatabase)
 }
 
 // A failed migration pod puts its failure in the message and keeps the plane
@@ -437,7 +462,7 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 		{name: "Web Modeler left", writers: []string{"pod/web-modeler-0"},
 			reason: string(component.PrerequisiteNotMet), address: movedAddress},
 		{name: "a datasource reference", recorded: v1.HubMigrationQuiesced, restapi: reference,
-			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced},
+			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced, address: "secret//url"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -479,7 +504,7 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	assert.Empty(t, alias.Status.Hub.Migration)
 	assert.Equal(t, v1.ReasonAwaitingBackup, pass(alias, modelerDatabases(), HubObservation{}).Reason)
 
-	for _, completed := range []string{movedAddress, ""} {
+	for _, completed := range []string{movedAddress, "secret/datasource/url"} {
 		elsewhere := movingPlane(v1.HubMigrationCompleted, nil)
 		elsewhere.Status.Hub.MigrationDatabaseAddress = completed
 		elsewhere.Spec.Hub.DatabaseConfigRef = "alias-db"
@@ -748,8 +773,8 @@ func TestAMigrationOfOneWebModelerDatabaseKeepsTheOthers(t *testing.T) {
 	assert.Contains(t, step.Message, newAddress)
 }
 
-// The messages of the move name the database that Hub reads, and say where
-// its address comes from when the operator cannot read it.
+// The messages of the move name the database that Hub reads, also when a
+// reference names it.
 func TestHubMigrationMessagesNameTheDatabaseThatHubReads(t *testing.T) {
 	t.Parallel()
 
@@ -765,7 +790,7 @@ func TestHubMigrationMessagesNameTheDatabaseThatHubReads(t *testing.T) {
 	}}}
 	step = DecideHubMigration(reference, modelerDatabases(), HubObservation{})
 	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason, "the DatabaseConfig of Web Modeler still matches")
-	assert.Contains(t, step.Message, "Back up the database that SPRING_DATASOURCE_URL in hub.restapi.extraEnv names")
+	assert.Contains(t, step.Message, "Back up the database at secret/datasource/url,")
 }
 
 // retargeted points spec.hub of mc at a DatabaseConfig of another name, and

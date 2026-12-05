@@ -266,13 +266,8 @@ func RetargetHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
 }
 
 // hubDatabaseName names the database that Hub reads at address, for a message
-// that a user reads. An empty address is one that the operator cannot read
-// from hub.restapi.extraEnv.
+// that a user reads.
 func hubDatabaseName(address string) string {
-	if address == "" {
-		return "the database that SPRING_DATASOURCE_URL in hub.restapi.extraEnv names"
-	}
-
 	return "the database at " + address
 }
 
@@ -282,8 +277,7 @@ func hubTargetAddress(mc *v1.CamundaManagementCluster, hub *Database) string {
 	return RestapiDatabaseAddress(hub, mc.Spec.Hub.Restapi)
 }
 
-// podsOn returns the pods whose datasourceAddress is address. An empty
-// address matches the pods that read no database it can name.
+// podsOn returns the pods whose datasourceAddress is address.
 func podsOn(pods []corev1.Pod, address string) []corev1.Pod {
 	var on []corev1.Pod
 	for i := range pods {
@@ -397,17 +391,13 @@ func DatabaseAddress(db *Database) string {
 }
 
 // RestapiDatabaseAddress returns the DatabaseAddress that a restapi process
-// reads: the datasource URL of the extraEnv of workload when it sets one, and
-// db otherwise. A URL that this package cannot read, or one that comes from a
-// reference, gives an empty address.
+// reads: the datasource variable of the extraEnv of workload when it sets
+// one, as envDatasourceAddress reads it, and db otherwise.
 func RestapiDatabaseAddress(db *Database, workload *v1.WorkloadSpec) string {
 	if workload != nil {
 		for _, env := range workload.ExtraEnv {
 			if env.Name == envDatasourceURL {
-				if env.ValueFrom != nil {
-					return ""
-				}
-				return datasourceURLAddress(env.Value)
+				return envDatasourceAddress(env)
 			}
 		}
 	}
@@ -415,21 +405,49 @@ func RestapiDatabaseAddress(db *Database, workload *v1.WorkloadSpec) string {
 	return DatabaseAddress(db)
 }
 
-// datasourceAddress returns the DatabaseAddress that the restapi container of
-// spec reads, or empty when it reads none as a plain value.
+// datasourceAddress returns the envDatasourceAddress of the datasource
+// variable of the restapi container of spec, or empty when it sets none.
 func datasourceAddress(spec corev1.PodSpec) string {
 	for _, container := range spec.Containers {
 		if container.Name != restapiContainer {
 			continue
 		}
 		for _, env := range container.Env {
-			if env.Name == envDatasourceURL && env.ValueFrom == nil {
-				return datasourceURLAddress(env.Value)
+			if env.Name == envDatasourceURL {
+				return envDatasourceAddress(env)
 			}
 		}
 	}
 
 	return ""
+}
+
+// envDatasourceAddress returns the DatabaseAddress that the datasource
+// variable env names. A value from a reference gets the name of that
+// reference, such as secret/<name>/<key>, and a URL that this package cannot
+// read gets url/<URL without its parameters>. Unlike a
+// <host>:<port>/<database>, neither form has a colon before its first slash.
+// The operator does not read the reference, so a Secret that changes to
+// another database keeps its address.
+func envDatasourceAddress(env corev1.EnvVar) string {
+	from := env.ValueFrom
+	switch {
+	case from == nil:
+		if address := datasourceURLAddress(env.Value); address != "" {
+			return address
+		}
+		url, _, _ := strings.Cut(env.Value, "?")
+
+		return "url/" + url
+	case from.SecretKeyRef != nil:
+		return "secret/" + from.SecretKeyRef.Name + "/" + from.SecretKeyRef.Key
+	case from.ConfigMapKeyRef != nil:
+		return "configMap/" + from.ConfigMapKeyRef.Name + "/" + from.ConfigMapKeyRef.Key
+	case from.FieldRef != nil:
+		return "field/" + from.FieldRef.FieldPath
+	default:
+		return "reference"
+	}
 }
 
 // datasourceURLAddress returns the DatabaseAddress of a PostgreSQL JDBC URL,
@@ -461,8 +479,8 @@ func datasourceURLAddress(url string) string {
 // move. On a plane with spec.hub, writers are the pod specs of the Web Modeler
 // restapi Deployment, its ReplicaSets, and its pods that still exist. The
 // record adds each database that one of them reads, and the database of Hub
-// for a writer that reads none that the operator can name, so that Hub waits
-// for a backup rather than migrating a database that nobody backed up.
+// for a writer without the datasource variable, so that Hub waits for a
+// backup rather than migrating a database that nobody backed up.
 func SetWebModelerDatabase(
 	mc *v1.CamundaManagementCluster,
 	databases Databases,
@@ -520,7 +538,7 @@ func addWebModelerDatabase(dbs []v1.WebModelerDatabase, db v1.WebModelerDatabase
 }
 
 // writtenAddresses returns the set of datasourceAddress of writers. A writer
-// that reads no database the operator can name adds the empty address.
+// without the datasource variable adds the empty address.
 func writtenAddresses(writers []corev1.PodSpec) map[string]bool {
 	read := map[string]bool{}
 	for _, spec := range writers {
