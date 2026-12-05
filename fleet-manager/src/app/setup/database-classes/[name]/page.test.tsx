@@ -15,9 +15,11 @@ const served = vi.hoisted(() => ({
   lists: {} as Record<string, { metadata: { name: string } }[]>,
   read: undefined as unknown,
   // failing is a kind whose read fails, stale a kind whose watch is not
-  // fresh while the cache still holds its objects.
+  // fresh while the cache still holds its objects, and watchFailing a kind
+  // whose watch failed after the server read it.
   failing: "",
   stale: "",
+  watchFailing: "",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -33,11 +35,17 @@ vi.mock("@/lib/k8s/read", () => ({
 }));
 // The watch of a kind whose server read failed has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
-  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
-    items: initial,
-  }),
+  useResources: (kind: string, _opts: unknown, initial: unknown[]) =>
+    kind === served.watchFailing
+      ? { items: initial, error: `${kind} watch failed` }
+      : { items: initial },
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== served.failing && kind !== served.stale),
+    lists.map(
+      ({ kind }) =>
+        kind !== served.failing &&
+        kind !== served.stale &&
+        kind !== served.watchFailing,
+    ),
 }));
 vi.mock("@/lib/k8s/settings-object", () => ({
   readSettingsObject: vi.fn(async () => served.read),
@@ -142,6 +150,7 @@ afterEach(() => {
   served.read = undefined;
   served.failing = "";
   served.stale = "";
+  served.watchFailing = "";
 });
 
 function serve(read?: SettingsRead) {
@@ -288,15 +297,25 @@ describe("DatabaseClassPage", () => {
     expect(readSettingsObject).not.toHaveBeenCalled();
   });
 
-  it("says that the class can be old while its list is not current", async () => {
+  it("says that the class can be old once its watch failed", async () => {
     serve();
-    served.stale = "DatabaseServerClass";
+    served.watchFailing = "DatabaseServerClass";
     await show("cloudnative-pg");
     expect(
       screen.getByText(
         "This is the class as the page last read it. It can be old.",
       ),
     ).toBeTruthy();
+    expect(
+      within(panel("Controller")).getByText("camunda.io/cloudnative-pg"),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the class can be old while its first watch has not answered", async () => {
+    serve();
+    served.stale = "DatabaseServerClass";
+    await show("cloudnative-pg");
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
     expect(
       within(panel("Controller")).getByText("camunda.io/cloudnative-pg"),
     ).toBeTruthy();

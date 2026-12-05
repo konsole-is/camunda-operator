@@ -39,6 +39,7 @@ function setup(
     sources?: PresetSources;
     errors?: ReadError[];
     pending?: KindName[];
+    outdated?: string[];
     preview?: (change: Change) => Preview;
   } = {},
 ) {
@@ -48,6 +49,7 @@ function setup(
     sources = presetFixtures(),
     errors = [],
     pending = [],
+    outdated = [],
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
   const actions = {
@@ -62,7 +64,7 @@ function setup(
   const view = (s: PresetSources, e: ReadError[]) => (
     <GitPushesProvider>
       <PresetDetail
-        sources={{ ...s, errors: e, pending }}
+        sources={{ ...s, errors: e, pending, outdated }}
         kind={kind}
         name={name}
         secrets={{}}
@@ -290,6 +292,26 @@ describe("PresetDetail", () => {
     rerender(sources);
     expect(screen.getByText("The preset spare was deleted.")).toBeTruthy();
     expect(screen.queryByLabelText("Type spare to confirm")).toBeNull();
+  });
+
+  it("says that the preset can be old once its list stopped being read", () => {
+    setup({
+      errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
+      outdated: ["CamundaClusterPreset"],
+    });
+    expect(
+      screen.getByText(
+        "This is the preset as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "medium" }),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the preset can be old while its first watch has not answered", () => {
+    setup({ pending: ["CamundaClusterPreset"] });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 
   it("disables the delete without a write mode", () => {

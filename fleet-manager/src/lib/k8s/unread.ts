@@ -21,6 +21,26 @@ export function unreadKinds(reads: SourceReads): string[] {
 }
 
 /**
+ * outdatedKinds returns each kind of kinds that stopped being read after
+ * the page opened: its watch failed (an error in live), or it answered
+ * (answered) and is not fresh now. fresh holds the flag of each kind of
+ * kinds, in the same order. A watch that has not answered yet does not put
+ * its kind in the result, so a page that just opened does not call its
+ * first snapshot old.
+ */
+export function outdatedKinds(
+  kinds: readonly string[],
+  fresh: readonly boolean[],
+  answered: ReadonlySet<string>,
+  live: readonly ReadError[],
+): string[] {
+  return kinds.filter(
+    (kind, i) =>
+      live.some((e) => e.kind === kind) || (answered.has(kind) && !fresh[i]),
+  );
+}
+
+/**
  * currentReadErrors returns the errors that a page shows: each error of
  * live, then each error of the read of the server whose kind has no error in
  * live and is not in answered (useAnswered). A failed server read so stays

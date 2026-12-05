@@ -29,13 +29,19 @@ export type RegistrationDetailData = {
  * only the events of the registration with the uid of the live one, so an
  * event of an older registration of the same name stays out. errors and
  * stale are as useRegistrationSources gives them, with Grant and Event
- * added.
+ * added. outdated is as useRegistrationSources gives it.
  */
 export function useRegistrationDetail(
   initial: RegistrationDetailData,
-): RegistrationDetailData & { errors: ReadError[]; stale: string[] } {
+): RegistrationDetailData & {
+  errors: ReadError[];
+  stale: string[];
+  outdated: string[];
+} {
   const { name } = initial;
-  const { errors, stale, ...sources } = useRegistrationSources(initial.sources);
+  const { errors, stale, outdated, ...sources } = useRegistrationSources(
+    initial.sources,
+  );
   const selector = { labelSelector: `${REGISTRATION_LABEL}=${name}` };
   // A Resource is plain JSON. It differs from its model type only in its
   // timestamps, which the page does not read.
@@ -68,5 +74,6 @@ export function useRegistrationDetail(
       ...(fresh[0] ? [] : ["Grant"]),
       ...(fresh[1] ? [] : ["Event"]),
     ],
+    outdated,
   };
 }

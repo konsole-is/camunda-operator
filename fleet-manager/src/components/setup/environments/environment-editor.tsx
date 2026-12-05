@@ -5,7 +5,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
-import { NotRead } from "@/components/fleet/not-read";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -73,7 +73,8 @@ export type EnvironmentActions = {
  * each show a review with a dry run before the write. Without mode the
  * form is disabled. While Environment is not read and the page has no copy
  * of the environment, it shows no form and says that the environment is
- * not known.
+ * not known. While Environment is in sources.outdated (the kinds of
+ * outdatedKinds), it says that the environment it shows can be old.
  */
 export function EnvironmentEditor({
   sources,
@@ -84,6 +85,7 @@ export function EnvironmentEditor({
   sources: EnvironmentSources & {
     errors: ReadError[];
     stale?: readonly string[];
+    outdated?: readonly string[];
   };
   name?: string;
   mode?: WriteMode;
@@ -217,6 +219,9 @@ export function EnvironmentEditor({
         <p role="alert" className="text-sm text-bad">
           The environment {name} was deleted.
         </p>
+      )}
+      {live && sources.outdated?.includes("Environment") && (
+        <OldCopy noun="environment" />
       )}
       <fieldset
         disabled={locked || (!isNew && !live) || !mode}

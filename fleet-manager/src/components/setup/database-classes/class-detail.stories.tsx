@@ -50,7 +50,10 @@ export const OtherKindForbidden: Story = {
 
 export const NotCurrent: Story = {
   name: "Class and settings lists that are not current",
-  args: { stale: ["DatabaseServerClass", "CloudNativePGSettings"] },
+  args: {
+    stale: ["DatabaseServerClass", "CloudNativePGSettings"],
+    outdated: ["DatabaseServerClass"],
+  },
 };
 
 export const Gone: Story = {

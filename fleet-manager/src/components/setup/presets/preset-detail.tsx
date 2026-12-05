@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
-import { NotRead } from "@/components/fleet/not-read";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import type { SecretRefs } from "@/components/fleet/secret-ref-picker";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -50,6 +50,8 @@ import {
  * lists that they need and that were not read. Without mode nothing can
  * change. While the presets of kind are not read and the page has no copy
  * of the preset, it shows no editor and says that the preset is not known.
+ * While kind is in sources.outdated (the kinds of outdatedKinds), it says
+ * that the preset it shows can be old.
  */
 export function PresetDetail({
   sources,
@@ -60,7 +62,11 @@ export function PresetDetail({
   mode,
   actions,
 }: {
-  sources: PresetSources & { errors: ReadError[]; pending: KindName[] };
+  sources: PresetSources & {
+    errors: ReadError[];
+    pending: KindName[];
+    outdated?: readonly string[];
+  };
   kind: PresetKind;
   name: string;
   secrets: Readonly<Record<string, SecretRefs>>;
@@ -195,6 +201,7 @@ export function PresetDetail({
           The preset {name} was deleted.
         </p>
       )}
+      {live && sources.outdated?.includes(kind) && <OldCopy noun="preset" />}
       <fieldset
         disabled={locked || rotating || !live || !mode}
         className="flex min-w-0 flex-col gap-4"

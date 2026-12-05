@@ -79,6 +79,19 @@ export const Production: Story = {
 
 export const New: Story = { name: "New" };
 
+export const OldCopy: Story = {
+  name: "Environment whose list stopped being read",
+  args: {
+    name: "production",
+    sources: {
+      ...environmentFixtures(),
+      errors: [{ kind: "Environment", message: "watch failed" }],
+      stale: ["Environment"],
+      outdated: ["Environment"],
+    },
+  },
+};
+
 export const NotRead: Story = {
   name: "Environments that could not be read",
   args: {

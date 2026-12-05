@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   currentReadErrors,
+  outdatedKinds,
   unknownUsersText,
   unreadChangeText,
   unreadDeleteText,
@@ -20,6 +21,32 @@ describe("unreadKinds", () => {
   it("names no kind when every list is read", () => {
     expect(unreadKinds({})).toEqual([]);
     expect(unreadKinds({ errors: [], stale: [] })).toEqual([]);
+  });
+});
+
+describe("outdatedKinds", () => {
+  const kinds = ["Environment", "Namespace"];
+
+  it("names a kind whose watch answered and is not fresh now", () => {
+    expect(outdatedKinds(kinds, [false, true], new Set(kinds), [])).toEqual([
+      "Environment",
+    ]);
+  });
+
+  it("names no kind whose watch has not answered yet", () => {
+    expect(outdatedKinds(kinds, [false, false], new Set(), [])).toEqual([]);
+  });
+
+  it("names a kind whose watch failed, also before its first answer", () => {
+    expect(
+      outdatedKinds(kinds, [false, false], new Set(), [
+        { kind: "Namespace", message: "forbidden" },
+      ]),
+    ).toEqual(["Namespace"]);
+  });
+
+  it("names no kind while each watch is fresh", () => {
+    expect(outdatedKinds(kinds, [true, true], new Set(kinds), [])).toEqual([]);
   });
 });
 

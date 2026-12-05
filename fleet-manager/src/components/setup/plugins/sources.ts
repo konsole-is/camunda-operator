@@ -8,7 +8,11 @@ import type { PluginSection } from "@/generated/crds/pluginsection";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
-import { currentReadErrors, type ReadError } from "@/lib/k8s/unread";
+import {
+  currentReadErrors,
+  outdatedKinds,
+  type ReadError,
+} from "@/lib/k8s/unread";
 import { REGISTRATION_SOURCE_KINDS } from "./source-kinds";
 
 /** RegistrationSources holds every list that the Plugins page reads, in all namespaces. */
@@ -33,11 +37,15 @@ export type RegistrationSnapshot = RegistrationSources & {
  * error of each failed watch, and the error of initial.readErrors of each other
  * kind until the watch of that kind answers. The lists then keep their last
  * items, which can be out of date. stale holds the kind of each list whose
- * watch is not fresh (freshKey).
+ * watch is not fresh (freshKey), and outdated each kind of outdatedKinds.
  */
 export function useRegistrationSources(
   initial: RegistrationSnapshot,
-): RegistrationSources & { errors: ReadError[]; stale: string[] } {
+): RegistrationSources & {
+  errors: ReadError[];
+  stale: string[];
+  outdated: string[];
+} {
   const results = {
     sections: useLive("PluginSection", initial.sections),
     registrations: useLive("PluginRegistration", initial.registrations),
@@ -64,5 +72,6 @@ export function useRegistrationSources(
     environments: results.environments.items,
     errors,
     stale: kinds.filter((_, i) => !fresh[i]),
+    outdated: outdatedKinds(kinds, fresh, answered, live),
   };
 }

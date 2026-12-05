@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
-import { NotRead } from "@/components/fleet/not-read";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -56,7 +56,8 @@ import { UsersSection } from "./users-section";
  * config and no list of a kind that can use it failed or is stale. Without
  * mode the form is disabled. While CamundaPlatformConfig is not read and the
  * page has no copy of the config, it shows no form and says that the config
- * is not known.
+ * is not known. While CamundaPlatformConfig is in sources.outdated (the kinds
+ * of outdatedKinds), it says that the config it shows can be old.
  */
 export function PlatformDetail({
   sources,
@@ -65,7 +66,10 @@ export function PlatformDetail({
   mode,
   actions,
 }: {
-  sources: PlatformSources & { errors: ReadError[] } & SourceReads;
+  sources: PlatformSources & {
+    errors: ReadError[];
+    outdated?: readonly string[];
+  } & SourceReads;
   imagesTable: ImagesTable;
   name: string;
   mode?: WriteMode;
@@ -157,6 +161,9 @@ export function PlatformDetail({
         <p role="alert" className="text-sm text-bad">
           The platform config {name} was deleted.
         </p>
+      )}
+      {live && sources.outdated?.includes("CamundaPlatformConfig") && (
+        <OldCopy noun="platform config" />
       )}
       <p
         role="note"

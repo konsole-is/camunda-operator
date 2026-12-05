@@ -4,7 +4,11 @@ import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
-import { currentReadErrors, type ReadError } from "@/lib/k8s/unread";
+import {
+  currentReadErrors,
+  outdatedKinds,
+  type ReadError,
+} from "@/lib/k8s/unread";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
 import { PRESET_SOURCE_KINDS } from "./source-kinds";
 
@@ -28,11 +32,13 @@ export type PresetActions = {
  * usePresetSources follows each list of initial live. errors holds each
  * failed watch, and a failed server read until its watch sends a list, in
  * the order of the lists. pending holds each other kind whose watch is not
- * fresh (freshKey).
+ * fresh (freshKey), and outdated each kind of outdatedKinds.
  */
-export function usePresetSources(
-  initial: PresetSnapshot,
-): PresetSources & { errors: ReadError[]; pending: KindName[] } {
+export function usePresetSources(initial: PresetSnapshot): PresetSources & {
+  errors: ReadError[];
+  pending: KindName[];
+  outdated: string[];
+} {
   const lists = {
     clusterPresets: useLive("CamundaClusterPreset", initial.clusterPresets),
     elasticsearchPresets: useLive(
@@ -74,5 +80,6 @@ export function usePresetSources(
   const items = Object.fromEntries(
     keys.map((key) => [key, lists[key].items]),
   ) as PresetSources;
-  return { ...items, errors, pending };
+  const outdated = outdatedKinds(kinds, fresh, answered, live);
+  return { ...items, errors, pending, outdated };
 }

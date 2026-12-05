@@ -12,7 +12,11 @@ import type { Environment } from "@/generated/crds/environment";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
-import { currentReadErrors, type ReadError } from "@/lib/k8s/unread";
+import {
+  currentReadErrors,
+  outdatedKinds,
+  type ReadError,
+} from "@/lib/k8s/unread";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
 import { PLATFORM_SOURCE_KINDS } from "./source-kinds";
 
@@ -46,11 +50,15 @@ export type PlatformSnapshot = PlatformSources & { readErrors?: ReadError[] };
  * of each failed watch, and the error of initial.readErrors of each other kind
  * until the watch of that kind answers. The lists then keep their last items,
  * which can be out of date. stale holds the kind of each list whose watch is
- * not fresh (freshKey).
+ * not fresh (freshKey), and outdated each kind of outdatedKinds.
  */
 export function usePlatformSources(
   initial: PlatformSnapshot,
-): PlatformSources & { errors: ReadError[]; stale: string[] } {
+): PlatformSources & {
+  errors: ReadError[];
+  stale: string[];
+  outdated: string[];
+} {
   const results = {
     platformConfigs: useLive("CamundaPlatformConfig", initial.platformConfigs),
     environments: useLive("Environment", initial.environments),
@@ -83,5 +91,6 @@ export function usePlatformSources(
     planeClaims: results.planeClaims.items,
     errors,
     stale: kinds.filter((_, i) => !fresh[i]),
+    outdated: outdatedKinds(kinds, fresh, answered, live),
   };
 }
