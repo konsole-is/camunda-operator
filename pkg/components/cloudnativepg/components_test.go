@@ -237,6 +237,36 @@ func TestDatabaseServerGoldenRealistic(t *testing.T) {
 	assertDatabaseServerGoldens(t, "realistic", goldenRealisticDatabaseServer(), nil)
 }
 
+// A server with parameters of its own and of its class runs a cluster that
+// carries both, with the value of the server where the two name the same
+// parameter.
+func TestDatabaseServerGoldenParameters(t *testing.T) {
+	t.Parallel()
+
+	f := goldenMinimalDatabaseServer()
+	f.server.Spec.Parameters = map[string]string{"max_connections": "300", "work_mem": "16MB"}
+	f.settings.Parameters = map[string]string{"work_mem": "8MB", "log_min_duration_statement": "1s"}
+
+	assertDatabaseServerGoldens(t, "parameters", f, nil)
+}
+
+// ClusterPreview is what the controller checks with the provider before the
+// apply, so it must be the cluster that the component applies.
+func TestClusterPreviewIsTheClusterOfTheComponent(t *testing.T) {
+	t.Parallel()
+
+	f := goldenRealisticDatabaseServer()
+	f.server.Spec.Parameters = map[string]string{"work_mem": "16MB"}
+	server, values := f.resolve(t)
+
+	comp, _, err := ClusterComponent(server, values, requestedOf(values), nil, "", "", 0)
+	require.NoError(t, err)
+	preview, err := ClusterPreview(server, values, requestedOf(values), nil, "")
+	require.NoError(t, err)
+
+	assert.Equal(t, previewCluster(t, comp), preview)
+}
+
 // goldenBucketName is the bucket contract that the archive cases reference.
 const goldenBucketName = "my-backup-config"
 

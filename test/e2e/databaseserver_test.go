@@ -263,6 +263,55 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(config.Spec.DatabaseName).To(Equal(dbDatabaseName))
 	})
 
+	// work_mem applies on a reload, so neither step restarts the instance
+	// that the flows after this one run on.
+	It("applies a PostgreSQL parameter to the running server, and reports one that CloudNativePG refuses", func() {
+		By("setting work_mem on the server")
+		server.Spec.Parameters = map[string]string{"work_mem": "16MB"}
+		Expect(apply(server)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			expectCondition(g, dsResource, dsServer, dsNamespace, v1.ConditionParametersReady, v1.ReasonHealthy)
+
+			var read v1.DatabaseServer
+			g.Expect(utils.Get(dsResource, dsServer, dsNamespace, &read)).To(Succeed())
+			g.Expect(read.Status.Parameters).To(Equal(map[string]string{"work_mem": "16MB"}))
+		}, 3*time.Minute, 5*time.Second).Should(Succeed())
+
+		By("reading the value back from PostgreSQL")
+		var contract v1.DatabaseServerConfig
+		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
+		Eventually(func(g Gomega) {
+			out, err := psqlOn(
+				dsNamespace, contract.Spec.Host, "work-mem", contract.Spec.AdminCredentialsSecretRef, "SHOW work_mem",
+			)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(strings.TrimSpace(out)).To(Equal("16MB"))
+		}, 3*time.Minute, 5*time.Second).Should(Succeed())
+
+		By("setting log_destination, which CloudNativePG fixes")
+		server.Spec.Parameters = map[string]string{"work_mem": "16MB", "log_destination": "stderr"}
+		Expect(apply(server)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			expectConditionFalse(
+				g, dsResource, dsServer, dsNamespace, v1.ConditionParametersReady, v1.ReasonParameterRefused,
+			)
+			refused, err := utils.Condition(dsResource, dsServer, dsNamespace, v1.ConditionParametersReady)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(refused.Message).To(ContainSubstring("log_destination"))
+			expectReady(g, dsResource, dsServer, dsNamespace, v1.ReasonHealthy)
+		}, 3*time.Minute, 5*time.Second).Should(Succeed())
+
+		By("removing log_destination again")
+		server.Spec.Parameters = map[string]string{"work_mem": "16MB"}
+		Expect(apply(server)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			expectCondition(g, dsResource, dsServer, dsNamespace, v1.ConditionParametersReady, v1.ReasonHealthy)
+		}, 3*time.Minute, 5*time.Second).Should(Succeed())
+	})
+
 	itRunsTheOrchestrationCluster(cluster)
 	itRunsAPointInTimeRestoreThroughTheDatabaseServer(cluster, dsServer)
 })

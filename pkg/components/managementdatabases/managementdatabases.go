@@ -48,6 +48,9 @@ type Values struct {
 	// StorageClassName is the StorageClass of the server volumes. Nil leaves
 	// the choice to the class.
 	StorageClassName *string
+	// Parameters are the PostgreSQL parameters of the server. Nil sets none,
+	// so the server runs the defaults of its class.
+	Parameters map[string]string
 	// Databases are the listed components, without duplicates, in the order
 	// of planedatabases.All.
 	Databases []planedatabases.Component
@@ -65,6 +68,7 @@ func Server(v Values) *v1.DatabaseServer {
 			Version:              v.Version,
 			Size:                 v.Size,
 			Instances:            v.Instances,
+			Parameters:           v.Parameters,
 			DatabaseServerConfig: v.Server,
 		},
 	}
