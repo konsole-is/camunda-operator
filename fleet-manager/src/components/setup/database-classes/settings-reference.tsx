@@ -64,7 +64,10 @@ export function SettingsReference({
         )}
       </Terms>
       {settings.href && (known || knownUnread) && (
-        <Link href={settings.href} className="self-start text-sm">
+        <Link
+          href={settings.href}
+          className="relative self-start text-sm text-info underline hit-area hover:text-text"
+        >
           Edit the settings
         </Link>
       )}

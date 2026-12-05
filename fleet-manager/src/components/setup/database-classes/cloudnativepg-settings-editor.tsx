@@ -423,7 +423,10 @@ function ClassesPanel({
                   key={className}
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
                 >
-                  <Link href={classHref(className)} className="font-mono">
+                  <Link
+                    href={classHref(className)}
+                    className="relative font-mono text-info underline hit-area hover:text-text"
+                  >
                     {className}
                   </Link>
                   {accepted ? (
