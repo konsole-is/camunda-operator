@@ -6,8 +6,10 @@ import { rolloutListsFixture } from "./fixtures";
 import { useRolloutSources } from "./rollout-sources";
 import { ROLLOUT_SOURCE_KINDS } from "./source-kinds";
 
+// A watch that is not fresh is overdue, unless its kind is in waiting.
 const watch = vi.hoisted(() => ({
   fresh: [] as string[],
+  waiting: [] as string[],
   failed: {} as Record<string, string>,
 }));
 vi.mock("@/lib/k8s/hooks", () => ({
@@ -17,10 +19,16 @@ vi.mock("@/lib/k8s/hooks", () => ({
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
     lists.map(({ kind }) => watch.fresh.includes(kind)),
-  // A watch that is not fresh here never answered and is overdue.
   useWatchesOverdue: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => watch.fresh.includes(kind)).map((fresh) => !fresh),
+    lists.map(
+      ({ kind }) =>
+        !watch.fresh.includes(kind) && !watch.waiting.includes(kind),
+    ),
 }));
+
+beforeEach(() => {
+  watch.waiting = [];
+});
 
 const KINDS = Object.values(ROLLOUT_SOURCE_KINDS);
 
@@ -30,12 +38,20 @@ beforeEach(() => {
 });
 
 describe("useRolloutSources", () => {
-  it("marks every list stale while no watch has answered", () => {
+  it("marks every list stale while no watch has answered and each is overdue", () => {
     const { result } = renderHook(() =>
       useRolloutSources(rolloutListsFixture()),
     );
     expect(result.current.stale).toEqual(KINDS);
     expect(result.current.errors).toEqual([]);
+  });
+
+  it("marks no list stale while no watch has answered and none is overdue", () => {
+    watch.waiting = KINDS;
+    const { result } = renderHook(() =>
+      useRolloutSources(rolloutListsFixture()),
+    );
+    expect(result.current.stale).toEqual([]);
   });
 
   it("marks no list stale and gives no error once every watch has a snapshot", () => {
