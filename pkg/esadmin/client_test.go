@@ -44,6 +44,45 @@ func newClient(t *testing.T) (*esadmin.Client, *esadmintest.Server) {
 	return client, server
 }
 
+func TestServerVersion(t *testing.T) {
+	ctx := context.Background()
+	client, server := newClient(t)
+
+	server.SetVersion("9.2.8")
+
+	version, err := client.ServerVersion(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "9.2.8", version)
+}
+
+func TestServerVersionClassifiesFailures(t *testing.T) {
+	ctx := context.Background()
+	client, server := newClient(t)
+
+	server.FailNext("version", 1)
+	_, err := client.ServerVersion(ctx)
+	require.ErrorIs(t, err, esadmin.ErrRejected)
+
+	server.DropNext("version", 1)
+	_, err = client.ServerVersion(ctx)
+	require.ErrorIs(t, err, esadmin.ErrUnreachable)
+}
+
+// A server that answers without a version is no Elasticsearch that the
+// operator can check, so the answer is an error, not an empty version.
+func TestServerVersionRejectsAnAnswerWithoutAVersion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"tagline":"You Know, for Search"}`))
+	}))
+	t.Cleanup(server.Close)
+	client, err := esadmin.New(server.URL, "camunda", "secret", nil)
+	require.NoError(t, err)
+
+	_, err = client.ServerVersion(context.Background())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "version")
+}
+
 func TestEnsureSnapshotRepositoryConverges(t *testing.T) {
 	ctx := context.Background()
 	client, server := newClient(t)

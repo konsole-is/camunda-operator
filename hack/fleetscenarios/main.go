@@ -29,7 +29,11 @@ limitations under the License.
 //   - seed: required. The Kubernetes objects that a user applies. The
 //     generator applies them with server-side apply before the reconcilers
 //     start, the Namespaces first. The built-in PluginSections and
-//     PluginRegistrations of the operator exist before the seed.
+//     PluginRegistrations of the operator exist before the seed. Each
+//     SearchConfig of the seed, or of apply or thenApply of a state, starts
+//     with the record of a probe that read Elasticsearch 9.4.10, and the
+//     probe of the operator reads the same version. A scenario reaches no
+//     Elasticsearch.
 //   - seedOverlays: optional. Overlays, as below, that are written right
 //     after the seed, before the reconcilers start, so that the reconcilers
 //     read them.
@@ -110,8 +114,9 @@ limitations under the License.
 //
 // The managed fields name these field managers: kubectl for the seed and
 // the objects of a state, the field managers of the reconcilers,
-// kube-controller-manager and kubelet for the workload simulator, and
-// fleetscenarios-overlay for the overlays.
+// kube-controller-manager and kubelet for the workload simulator,
+// fleetscenarios-overlay for the overlays, and fleetscenarios-probe for the
+// probe record of each SearchConfig.
 //
 // # Settle
 //

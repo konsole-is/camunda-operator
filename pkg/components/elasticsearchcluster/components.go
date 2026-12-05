@@ -116,12 +116,12 @@ const (
 // the file-based format that ECK loads through spec.auth.roles.
 //
 // Every privilege is one that Camunda documents as required, except manage:
-// see below. The cluster privileges: monitor for the cluster health check and
-// the node statistics that size a restore; manage_index_templates and
-// manage_ilm to create the index templates and lifecycle policies on first
-// start and on an upgrade; manage_pipeline for the data migration of an
-// upgrade; create_snapshot and monitor_snapshot for taking a backup and
-// reading its status.
+// see below. The cluster privileges: monitor for the cluster health check, the
+// node statistics that size a restore, and the version that the SearchConfig
+// reports; manage_index_templates and manage_ilm to create the index templates
+// and lifecycle policies on first start and on an upgrade; manage_pipeline for
+// the data migration of an upgrade; create_snapshot and monitor_snapshot for
+// taking a backup and reading its status.
 //
 // manage is here for one reason only: deleting a snapshot, which the backup
 // finalizer does. create_snapshot's own definition is "create snapshots for

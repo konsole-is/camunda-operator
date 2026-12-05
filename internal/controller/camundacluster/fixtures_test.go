@@ -21,6 +21,7 @@ import (
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
 )
 
 const (
@@ -81,6 +82,15 @@ func newSearchConfig(namespace string) *v1.SearchConfig {
 			},
 		},
 	}
+}
+
+// certificatePEM returns a PEM certificate that parses, for a CA Secret that
+// the SearchConfig controller reads.
+func certificatePEM() string {
+	server := esadmintest.NewTLS()
+	defer server.Close()
+
+	return string(server.CertificatePEM())
 }
 
 // newCamundaPlatformConfigBasic returns a platform config with basic

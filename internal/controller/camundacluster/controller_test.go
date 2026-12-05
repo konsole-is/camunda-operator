@@ -1786,7 +1786,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		createSecret(ns, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "es-password",
 		})
-		createSecret(ns, "es-ca", map[string]string{"ca.crt": "-----BEGIN CERTIFICATE-----"})
+		createSecret(ns, "es-ca", map[string]string{"ca.crt": certificatePEM()})
 
 		cluster := newCluster(ns, createPlatformConfig(), search)
 		createCluster(cluster)
@@ -1830,7 +1830,7 @@ var _ = Describe("CamundaCluster controller", func() {
 		createSecret(ns, search.Spec.CredentialsSecretRef.Name, map[string]string{
 			"username": "camunda", "password": "es-password",
 		})
-		createSecret(ns, "es-ca", map[string]string{"ca.crt": "-----BEGIN CERTIFICATE-----"})
+		createSecret(ns, "es-ca", map[string]string{"ca.crt": certificatePEM()})
 		createSecret(ns, "jvm", map[string]string{"options": "-Xmx6g"})
 
 		cluster := newCluster(ns, createPlatformConfig(), search)

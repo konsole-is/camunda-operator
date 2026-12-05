@@ -76,6 +76,11 @@ func TestPreCheckHashInputsOfTheStorage(t *testing.T) {
 						Endpoint:             "https://orders-es-http.apps.svc:9200",
 						CredentialsSecretRef: credentials("orders-es-user"),
 					},
+					Status: v1.SearchConfigStatus{
+						ServerVersion:  "9.2.8",
+						ProbedAt:       new(metav1.Now()),
+						ProbedEndpoint: "https://orders-es-http.apps.svc:9200",
+					},
 				},
 				secret("orders-es-user", user),
 			},
@@ -181,4 +186,83 @@ func hashInput(t *testing.T, c client.Client, obj client.Object) string {
 	}
 
 	return gvks[0].Kind + "/" + path + "=" + strconv.FormatInt(read.GetGeneration(), 10)
+}
+
+// A contract that reports no version for the server of its spec makes the
+// cluster wait. It is never refused, and it never passes unchecked.
+func TestServerVersionUnknown(t *testing.T) {
+	t.Parallel()
+
+	probedAt := new(metav1.Now())
+	search := func(status v1.SearchConfigStatus) *v1.SearchConfig {
+		return &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-search"},
+			Spec:       v1.SearchConfigSpec{Endpoint: "https://orders-es-http.apps.svc:9200"},
+			Status:     status,
+		}
+	}
+	server := func(status v1.DatabaseServerConfigStatus) *v1.DatabaseServerConfig {
+		return &v1.DatabaseServerConfig{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders-pg"},
+			Spec:       v1.DatabaseServerConfigSpec{Host: "orders-pg-rw.apps.svc", Port: 5432},
+			Status:     status,
+		}
+	}
+
+	tests := []struct {
+		name        string
+		contract    probedContract
+		wantMessage string
+	}{
+		{
+			name: "a SearchConfig that reports the version of its endpoint",
+			contract: search(v1.SearchConfigStatus{
+				ServerVersion: "9.4.10", ProbedAt: probedAt, ProbedEndpoint: "https://orders-es-http.apps.svc:9200",
+			}),
+		},
+		{
+			name:     "a SearchConfig that was never probed",
+			contract: search(v1.SearchConfigStatus{}),
+			wantMessage: "SearchConfig apps/orders-search has not reported the version of its server yet. " +
+				"Wait until it reports Ready",
+		},
+		{
+			name: "a SearchConfig whose record describes another endpoint",
+			contract: search(v1.SearchConfigStatus{
+				ServerVersion: "9.4.10", ProbedAt: probedAt, ProbedEndpoint: "https://old-es-http.apps.svc:9200",
+			}),
+			wantMessage: "SearchConfig apps/orders-search has not reached the server that its spec names now, " +
+				"so the version that it reports belongs to the server before that change. Wait until it reports Ready",
+		},
+		{
+			name:     "a DatabaseServerConfig that was never probed",
+			contract: server(v1.DatabaseServerConfigStatus{}),
+			wantMessage: "DatabaseServerConfig apps/orders-pg has not reported the version of its server yet. " +
+				"Wait until it reports Ready",
+		},
+		{
+			name: "a DatabaseServerConfig whose record describes another host",
+			contract: server(v1.DatabaseServerConfigStatus{
+				ServerVersion: "17", ProbedAt: probedAt, ProbedEndpoint: "old-pg-rw.apps.svc:5432",
+			}),
+			wantMessage: "DatabaseServerConfig apps/orders-pg has not reached the server that its spec names now, " +
+				"so the version that it reports belongs to the server before that change. Wait until it reports Ready",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			failure := serverVersionUnknown(tt.contract)
+			if tt.wantMessage == "" {
+				assert.Nil(t, failure)
+				return
+			}
+
+			require.NotNil(t, failure)
+			assert.Equal(t, v1.ReasonServerVersionUnknown, failure.Reason)
+			assert.Equal(t, tt.wantMessage, failure.Message)
+		})
+	}
 }

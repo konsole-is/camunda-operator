@@ -7,7 +7,9 @@ metadata:
   name: searchconfig-sample
 spec:
   engine: elasticsearch
-  endpoint: "https://elasticsearchcluster-sample-es-http:9200"
+  # The operator connects from its own namespace, so the name carries the
+  # namespace of the Elasticsearch Service.
+  endpoint: "https://elasticsearchcluster-sample-es-http.default.svc:9200"
   credentialsSecretRef:
     name: searchconfig-sample-credentials
     usernameKey: username

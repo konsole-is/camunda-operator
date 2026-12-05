@@ -306,6 +306,13 @@ func (in *DatabaseServerConfig) ProbedForCurrentSpec() bool {
 		in.Status.ProbedSecretKeys == ref.UsernameKey+"/"+ref.PasswordKey
 }
 
+// ProbedBefore reports whether the status holds the record of a successful
+// probe. The record can describe an earlier spec: ProbedForCurrentSpec says
+// whether it describes this one.
+func (in *DatabaseServerConfig) ProbedBefore() bool {
+	return in.Status.ProbedAt != nil
+}
+
 // GetStatusConditions returns a pointer to the status conditions. The
 // component framework stages conditions on the resource through it.
 func (in *DatabaseServerConfig) GetStatusConditions() *[]metav1.Condition {

@@ -3595,7 +3595,10 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy or MissingSecret. |  | Optional: \{\} <br /> |
+| `serverVersion` _string_ | ServerVersion is the version that the Elasticsearch server reported the<br />last time that the operator reached it, for example "9.4.10". A<br />CamundaCluster on this contract compares it with the Elasticsearch<br />floor of its Camunda minor. The cluster waits until the version<br />describes the server at the current endpoint. |  | Optional: \{\} <br /> |
+| `probedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ProbedAt is when the operator last reached the server and read<br />ServerVersion. The operator reaches the server again after a change to<br />the spec or to its Secrets, and at a regular interval. A failed attempt<br />does not change this field.<br />A change to the endpoint clears this field, ServerVersion, and<br />ProbedEndpoint, because they describe the server of the old endpoint. A<br />change to another field does not clear them. |  | Optional: \{\} <br /> |
+| `probedEndpoint` _string_ | ProbedEndpoint is the endpoint that the last probe reached. With it,<br />the operator knows whether a spec change moves the server. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, InvalidReference, or<br />ConnectionFailed. |  | Optional: \{\} <br /> |
 
 
 #### SearchEngine

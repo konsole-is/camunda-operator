@@ -10,7 +10,7 @@ This guide tells you which backend to pick, which resources to create for each b
 | --- | --- | --- |
 | Who runs the backend | The ECK operator, in your Kubernetes cluster. You install ECK first. | The controller of a database server class, such as CloudNativePG, or you. See [PostgreSQL](#postgresql). |
 | What you create | One `ElasticsearchCluster`. | One `DatabaseServer` and one `Database`, or a `DatabaseServerConfig` for your own server and one `Database`. |
-| Versions | Elasticsearch 8.19+ and 9.2+. | See [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version). |
+| Versions | Camunda 8.9: Elasticsearch 8.19 or later, or 9.2 or later. Camunda 8.10: Elasticsearch 8.19 or later, or 9.4 or later. See [Secondary storage](../crds/camundacluster.md#secondary-storage). | See [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version). |
 | Backup | Elasticsearch snapshots, through [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md). | A `pg_dump` of the database plus a Zeebe backup of primary storage, through [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md). |
 | Optimize | Supported. | Not supported. Camunda Optimize needs Elasticsearch or OpenSearch. |
 | Not supported by the operator | OpenSearch. The operator does not model it. | Other database engines. `DatabaseServerConfig` accepts `engine: postgres` only. |
@@ -64,15 +64,15 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
 
     If `Ready` stays `False`, read the message of the `Ready` condition with `kubectl get elasticsearchcluster my-cluster-es -n my-cluster-ns -o yaml`.
 
-3. Make sure that the `SearchConfig` `my-storage-config` exists in the same namespace and is `Ready` with reason `Healthy`. The operator created it for you.
+3. Make sure that the `SearchConfig` `my-storage-config` exists in the same namespace and is `Ready` with reason `Healthy`. The operator created it for you. `VERSION` is the version that the Elasticsearch server reports.
 
     ```bash
     kubectl get searchconfig my-storage-config -n my-cluster-ns
     ```
 
     ```
-    NAME                READY   REASON    ENGINE          AGE
-    my-storage-config   True    Healthy   elasticsearch   2m
+    NAME                READY   REASON    VERSION   AGE
+    my-storage-config   True    Healthy   9.2.4     2m
     ```
 
 4. Name the `SearchConfig` in `spec.storage.search` of the `CamundaCluster`. The `CamundaCluster` must be in the same namespace as the `SearchConfig`, because `spec.storage` holds a name without a namespace.
@@ -336,6 +336,8 @@ spec:
 ```
 
 Without `nodeCount`, Camunda keeps its own default replica count, see [Node count](../crds/searchconfig.md#node-count). The cluster names the contract in `spec.storage.search`, as in step 4 of [Elasticsearch](#elasticsearch).
+
+The operator connects to the endpoint with these credentials and reads the version of the server. It connects from its own namespace, so use a name that resolves there, such as `elasticsearch.my-es-ns.svc`, and let network policies allow the connection. The user needs the `monitor` cluster privilege. If the operator cannot connect, the `SearchConfig` reports `ConnectionFailed` and the cluster waits with `ServerVersionUnknown`. See [Server version](../crds/searchconfig.md#server-version).
 
 For PostgreSQL, write a `DatabaseServerConfig` for the server and a `DatabaseConfig` for the database. Both live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The `DatabaseServerConfig` still needs admin credentials, because the operator validates it by a connection to the server.
 

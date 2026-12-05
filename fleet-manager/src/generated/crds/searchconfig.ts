@@ -92,7 +92,8 @@ export interface SearchConfigSpec {
 export interface SearchConfigStatus {
   /**
    * Conditions represent the current validation state. The Ready condition
-   * has the reasons Healthy or MissingSecret.
+   * has the reasons Healthy, MissingSecret, InvalidReference, or
+   * ConnectionFailed.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
@@ -134,4 +135,28 @@ export interface SearchConfigStatus {
    * ObservedGeneration is the last generation that the operator processed.
    */
   observedGeneration?: number;
+  /**
+   * ProbedAt is when the operator last reached the server and read
+   * ServerVersion. The operator reaches the server again after a change to
+   * the spec or to its Secrets, and at a regular interval. A failed attempt
+   * does not change this field.
+   *
+   * A change to the endpoint clears this field, ServerVersion, and
+   * ProbedEndpoint, because they describe the server of the old endpoint. A
+   * change to another field does not clear them.
+   */
+  probedAt?: string;
+  /**
+   * ProbedEndpoint is the endpoint that the last probe reached. With it,
+   * the operator knows whether a spec change moves the server.
+   */
+  probedEndpoint?: string;
+  /**
+   * ServerVersion is the version that the Elasticsearch server reported the
+   * last time that the operator reached it, for example "9.4.10". A
+   * CamundaCluster on this contract compares it with the Elasticsearch
+   * floor of its Camunda minor. The cluster waits until the version
+   * describes the server at the current endpoint.
+   */
+  serverVersion?: string;
 }

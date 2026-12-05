@@ -67,7 +67,9 @@ A preset rejects `version`. A cluster that follows a fleet version leaves `spec.
 
 ## Version
 
-`spec.version` is the Elasticsearch version, as three segments. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from 9.2. A merged version below 8.19, or 9.0 or 9.1, gives `Ready: False` with reason `InvalidReference`.
+`spec.version` is the Elasticsearch version, as three segments. Each Camunda minor has its own floor. Camunda 8.9 needs 8.19 or later, or 9.2 or later. Camunda 8.10 needs 8.19 or later, or 9.4 or later. An `ElasticsearchCluster` accepts every version that one of these minors supports. A merged version below 8.19, or 9.0 or 9.1, gives `Ready: False` with reason `InvalidReference`.
+
+A `CamundaCluster` checks the floor of its own minor against the version that the [SearchConfig](searchconfig.md#server-version) reports. A cluster on Camunda 8.10 refuses Elasticsearch 9.2 or 9.3 with reason `UnsupportedVersion`, see [Secondary storage](camundacluster.md#secondary-storage).
 
 ```yaml
 apiVersion: providers.camunda.io/v1
@@ -233,7 +235,7 @@ The [API reference](api-reference.md#elasticsearchcluster) lists every field of 
 
 - `spec.searchConfig` is required.
 - `spec.storageSize` cannot shrink. The API server rejects a value that is lower than the previous inline value.
-- `spec.version` must have three segments (`9.2.4`, not `9.2`). The operator then requires Elasticsearch 8.19+ or 9.2+ on the merged spec.
+- `spec.version` must have three segments (`9.2.4`, not `9.2`). The operator then requires Elasticsearch 8.19 or later, or 9.2 or later, on the merged spec. A `CamundaCluster` on Camunda 8.10 needs 9.4 or later on major 9, see [Version](#version).
 - `spec.replicas` must be at least 1.
 - `version`, `replicas`, and `storageSize` must be present after the merge. Set them inline, or take `replicas` and `storageSize` from a preset and `version` from a release. The operator enforces this rule, not the API server.
 - `spec.searchConfig`, `spec.snapshotStorageRef`, and `spec.serviceAccount.name` must be valid resource names.
