@@ -30,7 +30,7 @@ Select a class to open its page. It has four sections:
 
 ![The page of the class cloudnative-pg with its controller, its settings, its size offers, and its server.](images/database-class-page.png)
 
-After a change to a class, a note shows until the controller checks the change. When you delete a class with kubectl or in Git, the class stays until no server uses it. Until then, its page says that it is being deleted.
+After a change to a class, a note shows until the controller checks the change. When you delete a class with kubectl or in Git, the class stays until no server uses it. Until then, its page says that it is being deleted. A class that no controller ever served goes at once, because only its controller keeps it. A class whose controller you removed stays in deletion: install the controller again, and it finishes the deletion.
 
 ## Settings
 
@@ -60,7 +60,9 @@ For a settings object of another kind, the fleet manager reads the object when t
 | `The ManagedPostgresSettings production does not exist.` | Create the object, or correct `spec.parametersRef` of the class. |
 | `The fleet manager has no right to read ManagedPostgresSettings.` | Ask the author of the plugin chart to add the ClusterRole of [Let the fleet manager read your settings](../guides/writing-a-class-controller.md#let-the-fleet-manager-read-your-settings). |
 | `The reference names a namespaced kind.` | Correct `spec.parametersRef` of the class. The settings of a class are cluster-scoped. |
-| `The fleet manager does not read a Secret or a kind of the core group.` | Correct `spec.parametersRef` of the class. |
+| `The fleet manager does not read a Secret or a kind of the Kubernetes core API group (apiVersion: v1).` | Correct `spec.parametersRef` of the class. |
+| `Could not read the ManagedPostgresSettings production: <message>` | Read the message. Then reload the page to read the object again. |
+| `The page did not read this object when it opened. Reload the page to read it.` | Reload the page. |
 
 ## Edit the CloudNativePG settings
 

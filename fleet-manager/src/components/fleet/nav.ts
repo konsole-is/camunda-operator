@@ -1,4 +1,7 @@
-import { CLASS_SETTINGS_SLUG } from "@/lib/databaseservers/classes";
+import {
+  CLASS_SETTINGS_SLUG,
+  CLASSES_SLUG,
+} from "@/lib/databaseservers/classes";
 
 /** The two parts of the app in the top navigation. */
 export type Section = "fleet" | "setup";
@@ -41,7 +44,7 @@ const item = (
 export const SETUP_ITEMS: readonly SetupItem[] = [
   item("environments", "Environments", "environment"),
   item("presets", "Presets", "preset"),
-  item("database-classes", "Database classes", undefined, CLASS_SETTINGS_SLUG),
+  item(CLASSES_SLUG, "Database classes", undefined, CLASS_SETTINGS_SLUG),
   item("releases", "Releases", "release"),
   item("platform", "Platform", "platform-config"),
   item("connections", "Connections", "connection-contract"),

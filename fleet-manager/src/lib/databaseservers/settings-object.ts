@@ -54,13 +54,14 @@ const DNS_SUBDOMAIN =
 /**
  * settingsRefusal returns why the fleet manager does not read the object
  * ref, or undefined when it may send the read. It refuses a Secret of any
- * group and each kind of the core group, so that no class can make the page
- * show a Secret. It also refuses a group or a name that is not a DNS
- * subdomain, because the read puts both into the path of the request.
+ * group and each kind of the Kubernetes core API group "", so that no class
+ * can make the page show a Secret. It also refuses a group or a name that is
+ * not a DNS subdomain, because the read puts both into the path of the
+ * request.
  */
 export function settingsRefusal(ref: SettingsRef): string | undefined {
   if (ref.group === "" || ref.kind === "Secret") {
-    return "The fleet manager does not read a Secret or a kind of the core group.";
+    return "The fleet manager does not read a Secret or a kind of the Kubernetes core API group (apiVersion: v1).";
   }
   if (!DNS_SUBDOMAIN.test(ref.group)) {
     return `The group ${ref.group} is not the name of an API group.`;

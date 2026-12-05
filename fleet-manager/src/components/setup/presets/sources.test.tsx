@@ -23,12 +23,12 @@ afterEach(() => {
 });
 
 describe("usePresetSources", () => {
-  it("marks no list pending before the first snapshots, and each list unfresh", () => {
+  it("marks no list stale before the first snapshots, and each list unfresh", () => {
     const { result } = renderHook(
       () => usePresetSources({ ...presetFixtures(), readErrors: [] }),
       { wrapper },
     );
-    expect(result.current.pending).toEqual([]);
+    expect(result.current.stale).toEqual([]);
     expect(result.current.unfresh).toContain("CamundaCluster");
     expect(result.current.unfresh).toHaveLength(13);
   });
@@ -51,12 +51,12 @@ describe("usePresetSources", () => {
       const kind = new URLSearchParams(watch).get("kind");
       source.emit("snapshot", { watch, kind, objects: [] });
     }
-    await waitFor(() => expect(result.current.pending).toEqual([]));
+    await waitFor(() => expect(result.current.stale).toEqual([]));
     expect(result.current.errors).toEqual([]);
 
     source.fail(0);
     await waitFor(() =>
-      expect(result.current.pending).toContain("PluginRequest"),
+      expect(result.current.stale).toContain("PluginRequest"),
     );
     expect(result.current.errors).toEqual([]);
   });
