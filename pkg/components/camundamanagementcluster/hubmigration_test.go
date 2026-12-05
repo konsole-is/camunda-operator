@@ -119,9 +119,9 @@ func TestDecideHubMigrationRendersHubWhenNothingWaits(t *testing.T) {
 	assert.Equal(t, HubMigration{}, DecideHubMigration(&v1.CamundaManagementCluster{}, Databases{}, HubObservation{}))
 }
 
-// Hub runs no workload while anything of Web Modeler can still run, whatever
-// status.hub and the annotation say. It does not ask for a backup then,
-// because a backup taken now misses the last writes of Web Modeler.
+// Hub runs no workload while anything of Web Modeler can still run, with or
+// without the backup annotation, before a move and after a completed one. It
+// does not ask for a backup then.
 func TestDecideHubMigrationHoldsHubWhileWebModelerCanRun(t *testing.T) {
 	t.Parallel()
 
@@ -220,8 +220,7 @@ func TestDecideHubMigrationMigrates(t *testing.T) {
 	}
 }
 
-// The migration completes when a Hub restapi pod is ready, also one of the
-// serving render that a lost write of Completed left behind. A ready pod that
+// The migration completes when a Hub restapi pod is ready. A ready pod that
 // terminates does not complete it.
 func TestDecideHubMigrationCompletesOnAReadyHubPod(t *testing.T) {
 	t.Parallel()

@@ -727,7 +727,11 @@ type HubStatus struct {
 	// as <host>:<port>/<database>. When spec.hub.databaseConfigRef names this
 	// database, through the DatabaseConfig of webModelerDatabase or through
 	// any other one, Hub migrates the database after a confirmed backup. A
-	// Hub on another database starts at once.
+	// Hub on another database, through another DatabaseConfig, starts without
+	// a backup once nothing of Web Modeler runs. A Web Modeler Deployment can
+	// exist with no record, and name no database in SPRING_DATASOURCE_URL.
+	// The field then holds the database of Hub, so that Hub waits for a
+	// backup.
 	// +optional
 	WebModelerDatabaseAddress string `json:"webModelerDatabaseAddress,omitempty"`
 	// Migration is the step that the move has reached. It is empty while

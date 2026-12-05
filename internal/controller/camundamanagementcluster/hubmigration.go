@@ -45,11 +45,8 @@ var hubMigrationReasons = map[string]bool{
 // hubMigration decides the step of the move from Web Modeler to Hub that this
 // reconcile renders, with the resolved databases of mc. It writes what the
 // step relies on before any component applies: the database that Web Modeler
-// runs on, and Migrating before Hub starts the migration. Each of these is a
-// status write of its own, because a lost write at the end of the pass would
-// let Hub migrate a database that the record no longer names. It also takes
-// off a backup annotation that no move waits for, so that a later move asks
-// for a fresh backup.
+// runs on, and Migrating before Hub starts the migration. It also takes off a
+// backup annotation that no move waits for.
 //
 // The reads go through APIReader. The caches of the operator hold only the
 // objects that carry its managed-by label, and the pods and the ReplicaSets
@@ -69,6 +66,8 @@ func (r *Reconciler) hubMigration(
 		}
 	}
 
+	// A lost write at the end of the pass would let Hub migrate, without a
+	// backup, a database that the record does not name.
 	if components.SetWebModelerDatabase(mc, databases, restapi) {
 		if err := component.FlushStatus(ctx, rec); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the database of Web Modeler: %w", err)
@@ -92,6 +91,8 @@ func (r *Reconciler) hubMigration(
 	}
 
 	step := components.DecideHubMigration(mc, databases, seen)
+	// Without the record, a later pass without the annotation would stop the
+	// migration pod in the middle of the migration.
 	if step.Phase == components.HubPhaseMigrate && mc.Status.Hub.Migration != v1.HubMigrationMigrating {
 		mc.Status.Hub.Migration = v1.HubMigrationMigrating
 		if err := component.FlushStatus(ctx, rec); err != nil {

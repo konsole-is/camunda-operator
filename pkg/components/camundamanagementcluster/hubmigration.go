@@ -40,8 +40,7 @@ const (
 	// Services stay.
 	HubPhaseQuiesce
 	// HubPhaseMigrate renders one Hub restapi pod without a liveness or a
-	// startup probe and without the cluster list, which no Service selects,
-	// and no websockets pod.
+	// startup probe, which no Service selects, and no websockets pod.
 	HubPhaseMigrate
 )
 
