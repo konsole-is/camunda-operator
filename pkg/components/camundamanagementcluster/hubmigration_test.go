@@ -82,9 +82,9 @@ func TestDecideHubMigrationRendersHubWhenNothingWaits(t *testing.T) {
 		mc     *v1.CamundaManagementCluster
 		record v1.HubMigrationPhase
 	}{
-		"no hub":                         {mc: noHub, record: v1.HubMigrationCompleted},
-		"a fresh hub":                    {mc: fresh, record: v1.HubMigrationCompleted},
-		"a completed move":               {mc: completed, record: v1.HubMigrationCompleted},
+		"no hub":                            {mc: noHub, record: v1.HubMigrationCompleted},
+		"a fresh hub":                       {mc: fresh, record: v1.HubMigrationCompleted},
+		"a completed move":                  {mc: completed, record: v1.HubMigrationCompleted},
 		"another database than Web Modeler": {mc: otherDatabase, record: ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -177,7 +177,7 @@ func TestDecideHubMigrationMigrates(t *testing.T) {
 	t.Parallel()
 
 	for name, mc := range map[string]*v1.CamundaManagementCluster{
-		"the backup confirmed":             movingPlane(v1.HubMigrationQuiesced, backupTaken()),
+		"the backup confirmed":              movingPlane(v1.HubMigrationQuiesced, backupTaken()),
 		"a started move without annotation": movingPlane(v1.HubMigrationMigrating, nil),
 	} {
 		t.Run(name, func(t *testing.T) {
