@@ -155,3 +155,30 @@ test("a save after another writer changed the settings shows the conflict", asyn
   );
   expect(saved.spec.parameters).toEqual({ work_mem: "16MB" });
 });
+
+test("a pasted value with a line break shows the error under its row", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(EDITOR_PATH);
+  const parameters = parametersOf(page);
+  await parameters.getByRole("button", { name: "Add a parameter" }).click();
+  const row = parameters.getByRole("group", { name: "Parameter 2" });
+  await row.getByLabel("Name").fill("log_line_prefix");
+  await page.evaluate(() =>
+    navigator.clipboard.writeText("%m\nlisten_addresses = '*'"),
+  );
+  await row.getByLabel("Value").focus();
+  await page.keyboard.press("ControlOrMeta+V");
+
+  await expect(
+    row.getByText(
+      "A parameter value must not hold a control character, such as a line break, or a backslash.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Unsaved changes" })
+      .getByRole("button", { name: "Review" }),
+  ).toBeDisabled();
+});

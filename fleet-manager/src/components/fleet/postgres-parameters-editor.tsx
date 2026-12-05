@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   type ParameterRow,
   parameterRowError,
@@ -64,10 +65,13 @@ export function PostgresParametersEditor({
                   replace(index, { ...row, name: event.target.value })
                 }
               />
-              <Input
+              {/* A text input turns a pasted line break into a space, and
+                  the value rule never sees it. A textarea keeps it. */}
+              <Textarea
                 aria-label="Value"
                 placeholder="16MB"
-                className="font-mono"
+                rows={1}
+                className="h-8 min-h-8 resize-none py-1 font-mono"
                 spellCheck={false}
                 autoComplete="off"
                 value={row.value}
