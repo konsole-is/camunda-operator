@@ -213,19 +213,24 @@ type LogicalBackupElasticsearchStatus struct {
 	// with this ID belongs to this backup. A runtime backup can exist without
 	// this field. It happens after a lost response, or a partial take that
 	// the cluster answered 503 or 409, or when another client used the ID
-	// first. If this backup sent the request and the response was lost, or
-	// the cluster answered 503 or a scaling 409, the backup sends it again.
-	// The cluster accepts it after a partial take in which no partition holds
-	// a higher ID. In each other case the step fails, and the operator does
-	// not delete that runtime backup. A crash after the cluster accepted the
-	// request and before the write of this field fails the backup. The
-	// cluster can then keep such a runtime backup, which you remove manually.
+	// first. After a partial take, the backup sends the request again, as
+	// runtimeUnavailableTime describes. In each other case the step fails,
+	// and the operator does not delete that runtime backup. A crash between
+	// the request and the write of this field fails the backup. The cluster
+	// can then keep such a runtime backup, which you remove manually.
 	//
 	// The cluster registers the backup some time after it accepts it. For a
 	// short grace period after this time, the operator waits for an absent
 	// backup. After the grace period, an absent backup fails the step.
 	// +optional
 	RuntimeAcceptedTime *metav1.Time `json:"runtimeAcceptedTime,omitempty"`
+	// RuntimeUnavailableTime is when the cluster first answered the runtime
+	// backup request of this backup with 503, or with 409 while it scales.
+	// Some partitions can take the backup before such an answer. While this field is set, the operator sends the request
+	// again for a runtime backup with this ID that it never saw accepted. The
+	// cluster accepts the request when no partition holds a higher ID.
+	// +optional
+	RuntimeUnavailableTime *metav1.Time `json:"runtimeUnavailableTime,omitempty"`
 	// UnreachableSince is when a step first failed to reach its endpoint,
 	// the management API or Elasticsearch. A first answer of the management
 	// API that it cannot take the call now also sets it. Exporting can be

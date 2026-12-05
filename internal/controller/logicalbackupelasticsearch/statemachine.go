@@ -438,17 +438,18 @@ func (r *Reconciler) backupRuntime(
 		return ctrl.Result{RequeueAfter: r.poll()}, nil
 	}
 
-	// A runtime backup under this ID that this backup requested but never
-	// saw accepted can be a partial take: the cluster answered 503 or 409
-	// after some partitions took the checkpoint.
+	// A cluster that answered the start of this backup with 503 or a scaling
+	// 409 received it, and some partitions can have taken the checkpoint
+	// before the answer. A runtime backup under this ID that was never
+	// accepted can then be a partial take of this backup.
 	unaccepted := backup.Status.RuntimeAcceptedTime == nil
-	if status.State == camundaadmin.StateDoesNotExist || (unaccepted && backup.Status.RuntimeRequestedTime != nil) {
+	if status.State == camundaadmin.StateDoesNotExist || (unaccepted && backup.Status.RuntimeUnavailableTime != nil) {
 		return r.requestRuntimeBackup(ctx, mgmt, backup, part)
 	}
 	answered(backup)
 
-	// Only an accepted request of this backup, a 202 that this controller
-	// observed, proves that a runtime backup under this ID is ours. Without
+	// Only an answer to a request of this backup that this controller
+	// observed proves that a runtime backup under this ID is ours. Without
 	// that evidence the backup is not adopted: the safe failure is to fail,
 	// never to adopt and later delete a backup that is not ours.
 	if unaccepted {
@@ -473,13 +474,14 @@ func (r *Reconciler) backupRuntime(
 	return ctrl.Result{RequeueAfter: r.poll()}, nil
 }
 
-// requestRuntimeBackup drives an absent runtime backup, or one that this
-// backup requested and never saw accepted, to a request. The start is not
-// idempotent, so the intent is written to the status one reconcile before the
-// request. A crash or a lost response after the cluster accepted the request
-// then finds the intent, not a fresh ID, and the request goes out again: the
-// cluster accepts a second start of a partial take with the same ID, and
-// answers 409 to a backup that every partition holds.
+// requestRuntimeBackup drives an absent runtime backup, or a partial take of
+// this backup, to a request. The start is not idempotent, so the intent is
+// written to the status one reconcile before the request. A crash or a lost
+// response after the cluster accepted the request then finds the intent, not
+// a fresh ID. It fails safely instead of adopting. An answer that the cluster
+// cannot take the call now is recorded at once, and the request goes out
+// again: the cluster accepts a second start of a partial take with the same
+// ID.
 //
 // The cluster registers the backup asynchronously and can report it absent
 // for a moment after it accepted the request. Only a 202 that this
@@ -493,9 +495,8 @@ func (r *Reconciler) backupRuntime(
 // ID. It does not say whose backup that is: this backup's with a lost
 // response, or another actor's that won the ID. The cluster gives no token to
 // tell them apart, so such a 409 is never an acceptance and the step fails
-// without adopting. A
-// crash between the request and the flush of the acceptance therefore
-// fails the backup safely. It can leave a runtime backup under this ID in
+// without adopting. A crash between the request and the flush of the
+// acceptance therefore fails the backup safely. It can leave a runtime backup under this ID in
 // the cluster, for the user to remove by hand.
 func (r *Reconciler) requestRuntimeBackup(
 	ctx context.Context,
@@ -546,6 +547,19 @@ func (r *Reconciler) requestRuntimeBackup(
 		}
 		*part = v1.BackupPart{State: v1.BackupPartInProgress}
 		r.stageProgress(backup, "The backup of the Zeebe partitions started")
+
+	case errors.Is(err, camundaadmin.ErrUnavailable):
+		// The answer is the only proof that a partial take under this ID is
+		// ours, so it is recorded at once, like the acceptance.
+		if backup.Status.RuntimeUnavailableTime == nil {
+			before := backup.DeepCopy()
+			unavailable := metav1.Now()
+			backup.Status.RuntimeUnavailableTime = &unavailable
+			if err := ownerstatus.Record(ctx, r.Client, r.APIReader, before, backup); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		return r.stageUnreachable(backup, "BackupRuntime", part, err)
 
 	case waitable(err):
 		return r.stageUnreachable(backup, "BackupRuntime", part, err)

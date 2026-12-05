@@ -1853,6 +1853,45 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		Expect(runtime.State).To(Equal("COMPLETED"), "the runtime backup that was not ours is still there")
 	})
 
+	It("never adopts a foreign partial backup that appears after the intent, and never deletes it", func() {
+		r := newRig()
+		backup := r.newBackup()
+		id := backupID(backup)
+
+		// Another client takes our ID on some partitions after the intent is
+		// recorded. This backup sent no start that the cluster answered, so
+		// nothing shows that the partial backup is ours.
+		r.management.SetRuntimeState(id, "INCOMPLETE", "")
+		r.management.HideRuntimeStatus(1)
+
+		Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
+		r.management.SetHistoryState(id, "COMPLETED", "")
+		name := logicalbackup.RecordsSnapshotName(id)
+		Eventually(func() int {
+			return r.search.SnapshotCreates(r.repository, name)
+		}, timeout, interval).Should(Equal(1))
+		r.search.SetSnapshotState(r.repository, name, "SUCCESS")
+
+		By("failing through resume without sending the start")
+		expectPhase(backup, v1.LogicalBackupFailed)
+		final := currentBackup(backup)
+		Expect(final.Status.FailureMessage).To(ContainSubstring("not adopted"))
+		Expect(final.Status.RuntimeRequestedTime).NotTo(BeNil())
+		Expect(final.Status.RuntimeAcceptedTime).To(BeNil())
+		Expect(r.management.RuntimeStarts(id)).To(BeZero())
+		Expect(r.management.Exporting()).To(Equal("running"))
+
+		By("leaving the foreign backup alone on deletion")
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+		Eventually(func() bool {
+			var gone v1.LogicalBackupElasticsearch
+			return k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &gone) != nil
+		}, timeout, interval).Should(BeTrue())
+		runtime := r.management.RuntimeBackup(id)
+		Expect(runtime).NotTo(BeNil())
+		Expect(runtime.State).To(Equal("INCOMPLETE"), "the foreign partial backup is still there")
+	})
+
 	It("does not probe Elasticsearch for sizes while exporting is paused", func() {
 		r := newRig()
 		// The size probe fails at start and stays failing, so the sizes are
