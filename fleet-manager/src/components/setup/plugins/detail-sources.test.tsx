@@ -6,17 +6,19 @@ import { useRegistrationDetail } from "./detail-sources";
 import { detailData, pluginGrant, registrationEvent } from "./fixtures";
 
 // A watch that is not fresh is overdue, unless its kind is in waiting.
+// cached holds the list of a kind from an earlier visit.
 const watch = vi.hoisted(() => ({
   fresh: [] as string[],
   waiting: [] as string[],
   failed: {} as Record<string, string>,
   opts: {} as Record<string, unknown>,
+  cached: {} as Record<string, unknown[]>,
 }));
 vi.mock("@/lib/k8s/hooks", () => ({
   useResources: (kind: string, opts: unknown, initial: unknown[]) => {
     watch.opts[kind] = opts;
     return {
-      items: initial,
+      items: watch.cached[kind] ?? initial,
       ...(watch.failed[kind] && { error: watch.failed[kind] }),
     };
   },
@@ -31,6 +33,7 @@ vi.mock("@/lib/k8s/hooks", () => ({
 
 beforeEach(() => {
   watch.waiting = [];
+  watch.cached = {};
 });
 
 afterEach(() => {
@@ -59,6 +62,27 @@ const eventOf = (uid: string): Resource<"Event"> => {
 };
 
 describe("useRegistrationDetail", () => {
+  it("gives the Grants and the events of the server, not an older cached list, until their watch answers", () => {
+    const grant = pluginGrant(
+      "team-orders",
+      "orders-access",
+      {},
+      { "plugins.camunda.io/registration": "elasticsearch" },
+    );
+    const event = eventOf("uid-es");
+    watch.waiting = ["Grant", "Event"];
+    watch.cached = { Grant: [], Event: [] };
+    const { result } = renderHook(() =>
+      useRegistrationDetail({
+        ...withUid("uid-es"),
+        grants: [grant],
+        events: [event],
+      }),
+    );
+    expect(result.current.grants).toEqual([grant]);
+    expect(result.current.events).toEqual([event]);
+  });
+
   it("marks neither the Grants nor the Events stale while their first watch has not answered and is not overdue", () => {
     watch.fresh = [
       "PluginSection",

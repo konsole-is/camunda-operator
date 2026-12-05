@@ -23,7 +23,11 @@ const fixtures = vi.hoisted(() => ({
     },
   ],
 }));
-const failing = vi.hoisted(() => ({ bundled: false, kind: "" }));
+const failing = vi.hoisted(() => ({
+  bundled: false,
+  kind: "",
+  cachedEmpty: "",
+}));
 const seen = vi.hoisted(() => ({
   props: undefined as unknown,
   // real renders the detail itself, for a test of what the user sees.
@@ -50,13 +54,16 @@ vi.mock("@/lib/k8s/read", () => ({
     return fixtures.releases.find((r) => r.metadata.name === name);
   }),
 }));
-// The watch of a kind whose server read failed has not answered yet.
+// failing.cachedEmpty is a kind whose list from an earlier visit is empty
+// and whose watch has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
-  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
-    items: initial,
+  useResources: (kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: kind === failing.cachedEmpty ? [] : initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== failing.kind),
+    lists.map(
+      ({ kind }) => kind !== failing.kind && kind !== failing.cachedEmpty,
+    ),
   useWatchesOverdue: (lists: { kind: string }[]) =>
     lists.map(({ kind }) => kind === failing.kind),
   useGitSync: () => "waiting",
@@ -107,6 +114,7 @@ afterEach(() => {
   cleanup();
   failing.bundled = false;
   failing.kind = "";
+  failing.cachedEmpty = "";
   seen.real = false;
   vi.mocked(listSecretRefsIn).mockClear();
 });
@@ -164,6 +172,16 @@ describe("ReleasePage", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByText(/does not exist/)).toBeNull();
+  });
+
+  it("shows the release of the server while an older cached list misses it and the watch has not answered", async () => {
+    failing.cachedEmpty = "CamundaRelease";
+    seen.real = true;
+    render(await ReleasePage(params("camunda-8-9-0")), {
+      wrapper: GitPushesProvider,
+    });
+    expect(screen.getByRole("tab", { name: "Settings" })).toBeTruthy();
+    expect(screen.queryByText(/was deleted|does not exist/)).toBeNull();
   });
 
   it("selects the Settings tab for an unknown tab", async () => {

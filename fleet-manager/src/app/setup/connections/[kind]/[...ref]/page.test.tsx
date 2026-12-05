@@ -9,7 +9,7 @@ import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { writeMode } from "@/lib/write/writer";
 import ConnectionPage, { dynamic } from "./page";
 
-const failing = vi.hoisted(() => ({ kind: "" }));
+const failing = vi.hoisted(() => ({ kind: "", cachedEmpty: "" }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -21,19 +21,24 @@ vi.mock("@/lib/k8s/read", () => ({
   list: vi.fn(async (kind: string) => {
     if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
     if (kind === "ObjectStorageConfig")
-      return [{ kind, metadata: { namespace: "team-a", name: "backups" } }];
+      return [
+        { kind, metadata: { namespace: "team-a", name: "backups" }, spec: {} },
+      ];
     if (kind === "ManagementAuthConfig")
       return [{ kind, metadata: { name: "plane-a" } }];
     return [];
   }),
 }));
-// The watch of a kind whose server read failed has not answered yet.
+// failing.cachedEmpty is a kind whose list from an earlier visit is empty
+// and whose watch has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
-  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
-    items: initial,
+  useResources: (kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: kind === failing.cachedEmpty ? [] : initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== failing.kind),
+    lists.map(
+      ({ kind }) => kind !== failing.kind && kind !== failing.cachedEmpty,
+    ),
   useWatchesOverdue: (lists: { kind: string }[]) =>
     lists.map(({ kind }) => kind === failing.kind),
   useGitSync: () => "waiting",
@@ -78,6 +83,7 @@ vi.mock(
 afterEach(() => {
   cleanup();
   failing.kind = "";
+  failing.cachedEmpty = "";
   passed.real = false;
 });
 
@@ -144,6 +150,19 @@ describe("ConnectionPage", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/does not exist/)).toBeNull();
+  });
+
+  it("shows the contract of the server while an older cached list misses it and the watch has not answered", async () => {
+    failing.cachedEmpty = "ObjectStorageConfig";
+    passed.real = true;
+    render(
+      await ConnectionPage(params("object-storage", ["team-a", "backups"])),
+      { wrapper: GitPushesProvider },
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "backups" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/was deleted|does not exist/)).toBeNull();
   });
 
   it.each<[string, string[]]>([

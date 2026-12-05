@@ -13,6 +13,8 @@ const served = vi.hoisted(() => ({
   events: [] as unknown[],
   eventsFail: false,
   registrationsFail: false,
+  cachedEmpty: false,
+  cachedWatchFails: false,
 }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
@@ -32,28 +34,35 @@ vi.mock("@/lib/k8s/read", () => ({
   }),
 }));
 vi.mock("@/lib/bundled", () => ({ getBundledData: vi.fn() }));
-// Each watch answers with its first snapshot, except a kind whose server
-// read fails.
-vi.mock("@/lib/k8s/hooks", () => ({
-  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
-    items: initial,
-  }),
-  useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(
-      ({ kind }) =>
-        !(kind === "Event" && served.eventsFail) &&
-        !(kind === "PluginRegistration" && served.registrationsFail),
-    ),
-  // A watch that is not fresh here never answered and is overdue.
-  useWatchesOverdue: (lists: { kind: string }[]) =>
-    lists
-      .map(
+// With cachedEmpty, the list of PluginRegistration from an earlier visit is
+// empty, and its watch has not answered. Each other watch answers with its
+// first snapshot, except a kind whose server read fails.
+vi.mock("@/lib/k8s/hooks", () => {
+  const failingKind = (kind: string) =>
+    (kind === "Event" && served.eventsFail) ||
+    (kind === "PluginRegistration" && served.registrationsFail);
+  return {
+    useResources: (kind: string, _opts: unknown, initial: unknown[]) =>
+      kind === "PluginRegistration" && served.cachedEmpty
+        ? {
+            items: [],
+            ...(served.cachedWatchFails && { error: "watch failed" }),
+          }
+        : { items: initial },
+    useWatchesFresh: (lists: { kind: string }[]) =>
+      lists.map(
         ({ kind }) =>
-          !(kind === "Event" && served.eventsFail) &&
-          !(kind === "PluginRegistration" && served.registrationsFail),
-      )
-      .map((fresh) => !fresh),
-}));
+          !failingKind(kind) &&
+          !(kind === "PluginRegistration" && served.cachedEmpty),
+      ),
+    useWatchesOverdue: (lists: { kind: string }[]) =>
+      lists.map(
+        ({ kind }) =>
+          failingKind(kind) ||
+          (kind === "PluginRegistration" && served.cachedWatchFails),
+      ),
+  };
+});
 
 afterEach(() => {
   cleanup();
@@ -62,6 +71,8 @@ afterEach(() => {
   served.events = [];
   served.eventsFail = false;
   served.registrationsFail = false;
+  served.cachedEmpty = false;
+  served.cachedWatchFails = false;
 });
 
 const params = (name: string, tab?: string) => ({
@@ -158,6 +169,28 @@ describe("RegistrationPage", () => {
     expect(screen.queryByText(/no longer exists/)).toBeNull();
     expect(screen.queryByText(/^Not read:/)).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("keeps the registration of the server while an older cached list misses it, also when the watch then fails", async () => {
+    served.registration = registration;
+    served.cachedEmpty = true;
+    const { rerender } = render(await RegistrationPage(params("aws-kms")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "New KMS key" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/no longer exists/)).toBeNull();
+
+    served.cachedWatchFails = true;
+    rerender(await RegistrationPage(params("aws-kms")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "New KMS key" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/no longer exists/)).toBeNull();
+    expect(
+      screen.getByText(
+        "This is the registration as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
   });
 
   it("opens the About tab for an unknown tab", async () => {

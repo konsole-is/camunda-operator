@@ -18,6 +18,7 @@ const served = vi.hoisted(() => ({
   stale: "",
   watchFailing: "",
   waiting: "",
+  cachedEmpty: "",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -32,15 +33,23 @@ vi.mock("@/lib/k8s/read", () => ({
   }),
 }));
 // The watch of a kind whose server read failed has not answered yet.
+// cachedEmpty is a kind whose list from an earlier visit is empty and whose
+// watch has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
   useResources: (kind: string, _opts: unknown, initial: unknown[]) =>
     kind === served.watchFailing
       ? { items: initial, error: `${kind} watch failed` }
-      : { items: initial },
+      : { items: kind === served.cachedEmpty ? [] : initial },
   useWatchesFresh: (lists: { kind: string }[]) =>
     lists.map(
       ({ kind }) =>
-        ![served.failing, served.stale, served.watchFailing, served.waiting]
+        ![
+          served.failing,
+          served.stale,
+          served.watchFailing,
+          served.waiting,
+          served.cachedEmpty,
+        ]
           .filter(Boolean)
           .includes(kind),
     ),
@@ -156,6 +165,7 @@ afterEach(() => {
   served.stale = "";
   served.watchFailing = "";
   served.waiting = "";
+  served.cachedEmpty = "";
 });
 
 function serve(read?: SettingsRead) {
@@ -324,6 +334,16 @@ describe("DatabaseClassPage", () => {
       screen.getByText(
         "This is the class as the page last read it. It can be old.",
       ),
+    ).toBeTruthy();
+  });
+
+  it("shows the class of the server while an older cached list misses it and the watch has not answered", async () => {
+    serve();
+    served.cachedEmpty = "DatabaseServerClass";
+    await show("cloudnative-pg");
+    expect(screen.queryByText("This class no longer exists.")).toBeNull();
+    expect(
+      within(panel("Controller")).getByText("camunda.io/cloudnative-pg"),
     ).toBeTruthy();
   });
 

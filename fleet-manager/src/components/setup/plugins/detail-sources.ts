@@ -30,7 +30,8 @@ export type RegistrationDetailData = {
 };
 
 /**
- * useRegistrationDetail follows each list of initial live. events keeps
+ * useRegistrationDetail follows each list of initial live, as useLive does:
+ * until a watch first answers, its list is the one of initial. events keeps
  * only the events of the registration with the uid of the live one, so an
  * event of an older registration of the same name stays out. errors and
  * stale are as useRegistrationSources gives them, with Grant and Event
@@ -60,12 +61,17 @@ export function useRegistrationDetail(
   const live = sources.registrations.find((r) => r.metadata.name === name);
   const uid = (live ?? initial.registration)?.metadata.uid;
   const ref = { kind: "PluginRegistration", name, uid };
+  // Before its first answer, a watch can give the list of an earlier visit.
+  const grantItems = answered.has("Grant")
+    ? (grants.items as unknown as Grant[])
+    : initial.grants;
+  const eventItems = answered.has("Event") ? events.items : initial.events;
   return {
     name,
     registration: initial.registration,
     sources,
-    grants: grants.items as unknown as Grant[],
-    events: events.items.filter((e) => regards(e, ref)),
+    grants: grantItems,
+    events: eventItems.filter((e) => regards(e, ref)),
     errors: [
       ...errors,
       ...(grants.error ? [{ kind: "Grant", message: grants.error }] : []),

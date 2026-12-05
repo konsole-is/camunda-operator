@@ -11,7 +11,7 @@ import { listSecretRefsIn } from "@/lib/secrets";
 import { writeMode } from "@/lib/write/writer";
 import PresetPage, { dynamic } from "./page";
 
-const failing = vi.hoisted(() => ({ kind: "" }));
+const failing = vi.hoisted(() => ({ kind: "", cachedEmpty: "" }));
 const standard = vi.hoisted(() => ({
   kind: "ElasticsearchClusterPreset",
   metadata: { name: "standard" },
@@ -30,15 +30,18 @@ vi.mock("@/lib/k8s/read", () => ({
   }),
 }));
 // The watch of a kind whose server read failed has not answered yet.
+// failing.cachedEmpty is a kind whose list from an earlier visit is empty
+// and whose watch has not answered yet.
 vi.mock("@/lib/k8s/hooks", () => ({
-  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
-    items: initial,
+  useResources: (kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: kind === failing.cachedEmpty ? [] : initial,
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== failing.kind),
-  // A watch that is not fresh here never answered and is overdue.
+    lists.map(
+      ({ kind }) => kind !== failing.kind && kind !== failing.cachedEmpty,
+    ),
   useWatchesOverdue: (lists: { kind: string }[]) =>
-    lists.map(({ kind }) => kind !== failing.kind).map((fresh) => !fresh),
+    lists.map(({ kind }) => kind === failing.kind),
   useGitSync: () => "waiting",
   useGitGone: () => "waiting",
 }));
@@ -84,6 +87,7 @@ vi.mock("@/components/setup/presets/preset-detail", async (importOriginal) => {
 afterEach(() => {
   cleanup();
   failing.kind = "";
+  failing.cachedEmpty = "";
   detail.real = false;
 });
 
@@ -155,6 +159,18 @@ describe("PresetPage", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("group")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the preset of the server while an older cached list misses it and the watch has not answered", async () => {
+    failing.cachedEmpty = "ElasticsearchClusterPreset";
+    detail.real = true;
+    render(await PresetPage(params("elasticsearch", "standard")), {
+      wrapper: GitPushesProvider,
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "standard" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/was deleted|does not exist/)).toBeNull();
   });
 
   it("gives the detail the Secrets of the namespaces that use the preset", async () => {
