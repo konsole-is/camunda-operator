@@ -64,6 +64,7 @@ Write the status of each of your servers. `kubectl get databaseserver` shows `Re
 - The condition `Ready`, and `status.observedGeneration`. Give `Ready` the `observedGeneration` of the server too.
 - `status.version`, the PostgreSQL major that the server runs, such as `17`.
 - `status.ignoredFields`, each field that is set and that your class does not use, as a path from `spec`.
+- `status.parameters`, the PostgreSQL parameters that you give to your provider. See [PostgreSQL parameters](#postgresql-parameters).
 
 The PostgreSQL major comes from `spec.version`. Without it, read `spec.databaseServer.version` of the [CamundaRelease](../crds/camundarelease.md) that `spec.releaseRef` names. A server of the built-in option `database-server` sets only `releaseRef`. The operator supports PostgreSQL 14 and later. When no version resolves, or it is below 14, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`.
 
@@ -95,6 +96,32 @@ status:
 ```
 
 The built-in options of a claim read the same status. The summary of the request shows `orders-pg, PostgreSQL 17, Ready`, or `orders-pg, updating` while the `observedGeneration` of the server or of `Ready` is behind. See [PostgreSQL](../crds/pluginrequest.md#postgresql).
+
+## PostgreSQL parameters
+
+`spec.parameters` holds PostgreSQL parameters by name. The API server already refuses the names that a contract or a recovery depends on, such as `port` and `wal_level`. Do one of these:
+
+- If your provider cannot set parameters, list `parameters` in `status.ignoredFields` while the map is not empty.
+- If it can, give it the parameters. Settings of your class can hold defaults, and a value of the server wins over the default of the same name. Write the map that you give to the provider to `status.parameters`.
+
+The API server refuses only the denied names. It does not check the form of a name or the characters of a value, because that rule costs more than its budget. Check them before you give a parameter to your provider. A name holds only lower-case letters, digits, and `_`, with at most one dot, and starts with a letter or `_`, also after the dot. A value holds no control character and no backslash. A configuration file can take a line of its own from a name with a line break, and PostgreSQL reads `PORT` and `port ` as `port`. The Go module of the API gives the rules as `ValidPostgresParameterName`, `DeniedPostgresParameter`, and `ValidPostgresParameterValue`.
+
+The limit of 64 names is for `spec.parameters` and for the defaults of your class each. Give your provider the merged map whole, and do not limit `status.parameters`.
+
+Report the parameters on the condition `ParametersReady`, and keep it out of `Ready`. A parameter that your provider refuses must not stop the other changes of the server. Leave it out, apply the rest, and report `ParametersReady` `False` with reason `ParameterRefused`. The message names each parameter with the cause. PostgreSQL can refuse a value that your provider took. Run without that parameter while the value stays the same, and report `ParameterNotApplied`. Report `Healthy` only when you know that PostgreSQL runs each parameter. Until then, report the status `Unknown` with reason `ParametersNotChecked`, and say why in the message. For a value that waits for a restart of PostgreSQL, use reason `ParameterPendingRestart` instead:
+
+```yaml
+status:
+  parameters:
+    work_mem: 16MB
+  conditions:
+    - type: ParametersReady
+      status: "False"
+      reason: ParameterRefused
+      message: "The server does not give these parameters to PostgreSQL: shared_preload_libraries: the provider sets this parameter itself."
+```
+
+The class `cloudnative-pg` asks CloudNativePG with a dry run of the apply of its cluster, and leaves out each parameter that the answer names. It reads the configuration files of PostgreSQL for a value that PostgreSQL did not apply.
 
 ## Keep your own state in status.provider
 
@@ -174,6 +201,7 @@ The API server checks these rules before your controller sees a change, so you d
 - `storage.className` and `storage.encryption` cannot change once set.
 - `identity.serviceAccountName` cannot change after the server is created.
 - `size` needs `resources`, `instanceClass`, or both, with no negative amount and no limit below its request.
+- `parameters` holds at most 64 names, and none that the operator or a provider sets itself. See [the validation rules of DatabaseServer](../crds/databaseserver.md#validation-rules).
 
 A change that the API server accepts and that your provider cannot do is yours to refuse on `Ready`. For example, the class `cloudnative-pg` refuses another PostgreSQL major with reason `VersionChangeRefused`.
 
@@ -232,7 +260,7 @@ The `update` and `patch` verbs on the classes and the servers write the finalize
 
 A class controller serves servers, not [PluginRequests](../crds/pluginrequest.md). A claim gets a server of your class through the built-in options `database-server` and `management-database-server`. Their parameter `class` names the class, and the operator creates a `DatabaseServer` of that class. Your controller then serves it like any other server. In a namespace of an [Environment](../crds/environment.md), the class must be in `spec.databaseServerClasses`.
 
-The built-in options set `size`, `instances`, and `storage` of the server. `database-server` also sets `identity`, and it sets `pitr` and `backupStorage` when the claim gives a bucket and a retention. List each field that your class does not use in `status.ignoredFields`.
+The built-in options set `size`, `instances`, and `storage` of the server, and `parameters` when the option or the claim gives some. `database-server` also sets `identity`, and it sets `pitr` and `backupStorage` when the claim gives a bucket and a retention. List each field that your class does not use in `status.ignoredFields`.
 
 Your plugin answers a `PluginRequest` only for a registration of its own. [Write a plugin](writing-a-plugin.md) describes that part.
 

@@ -88,6 +88,7 @@ The class `cloudnative-pg` reads the fields of the server as follows:
 | `pitr` | Point-in-time recovery. It needs `backupStorage`. |
 | `backupStorage` | The bucket of the archive. It is not used without `pitr`. |
 | `identity` | The ServiceAccount of the instance pods. |
+| `parameters` | PostgreSQL parameters over the defaults of the settings of the class. See [PostgreSQL parameters](#postgresql-parameters). |
 
 The settings of the class hold the rest, such as the image repository, the scheduling, the write-ahead log volume, and monitoring. See [CloudNativePGSettings](cloudnativepgsettings.md).
 
@@ -125,6 +126,81 @@ A volume cannot shrink. Once `storage.size` is set, the API server refuses a sma
 A volume that is already larger than the size that the server asks for keeps its size. The server then records a Warning event with reason `StorageShrinkIgnored`. This happens, for example, when the settings of the class lower `walStorageSize`.
 
 The write-ahead log volume comes from `walStorageSize` of the settings. If the settings drop that field, a server that has the volume keeps it, and records a Warning event with reason `WALStorageKept`. To get a smaller volume, or no write-ahead log volume, create a new server.
+
+## PostgreSQL parameters
+
+`spec.parameters` sets PostgreSQL parameters by name, such as `max_connections` or `work_mem`. Each value is a string, as `postgresql.conf` holds it:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: DatabaseServer
+metadata:
+  name: my-db
+  namespace: my-cluster-ns
+spec:
+  parameters:
+    max_connections: "300"
+    work_mem: 16MB
+  # ... the rest of your server
+```
+
+The settings of the class can give defaults in `parameters`. See [PostgreSQL parameters](cloudnativepgsettings.md#postgresql-parameters). The server takes the defaults, and a value of the server wins over the default of the same name. When you remove a parameter from the server, the default of the class applies again. A parameter that neither sets goes back to the default of CloudNativePG and PostgreSQL. To run the PostgreSQL default of a parameter that the class sets, set that default value on the server.
+
+The limit of 64 names is for each of the two. The server can run up to 128 parameters, and `status.parameters` lists the parameters that the server gives to PostgreSQL:
+
+```yaml
+status:
+  parameters:
+    log_min_duration_statement: 1s
+    max_connections: "300"
+    work_mem: 16MB
+```
+
+PostgreSQL reads some parameters only when it starts, such as `max_connections` and `shared_buffers`. A change of such a parameter restarts the instances. CloudNativePG does the restarts one instance at a time, and no person must approve them. A server with one instance is down during its restart. To see which parameters need a restart, run `SELECT name FROM pg_settings WHERE context = 'postmaster'` on the server.
+
+Until PostgreSQL runs the new value, `ParametersReady` is `Unknown` with reason `ParameterPendingRestart`. The message names each parameter and its value. When the restart is done, the condition returns to `Healthy`:
+
+```yaml
+status:
+  conditions:
+    - type: ParametersReady
+      status: Unknown
+      reason: ParameterPendingRestart
+      message: "These values wait for a restart of PostgreSQL, which CloudNativePG does on its own: max_connections: \"300\"."
+```
+
+### Refused parameters
+
+The API server refuses a name that the operator or CloudNativePG sets itself. These names are `port`, `listen_addresses`, the `ssl` names, `wal_level`, the archive and restore names, the replication names, and the `recovery_target` names. Each name that starts with `cnpg.` is refused too. [Validation rules](#validation-rules) lists each one. The message names the parameter:
+
+```
+spec.parameters: Invalid value: "object": parameter port belongs to the operator or the provider and cannot be set
+```
+
+Other refusals do not stop the server. The server gives PostgreSQL the other parameters, and `ParametersReady` names each refused parameter with the cause. `Ready` does not change. A parameter is refused in these cases:
+
+- The name is not a PostgreSQL parameter name. A name holds only lower-case letters, digits, and `_`, with at most one dot, as in `pg_stat_statements.max`. It starts with a letter or `_`, also after the dot, so `1work_mem` is refused. A space, a tab, or an upper-case letter refuses it.
+- The value holds a control character, such as a line break or a tab, or a backslash. CloudNativePG 1.29.0 writes a backslash in a form that PostgreSQL cannot read.
+- CloudNativePG refuses the name or the value. For example, CloudNativePG sets `shared_preload_libraries` and `log_destination` itself, and it refuses a `hot_standby_feedback` value that is not a boolean.
+
+```yaml
+status:
+  conditions:
+    - type: ParametersReady
+      status: "False"
+      reason: ParameterRefused
+      message: "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it: Invalid value: \"stderr\": Can't set fixed configuration parameter."
+```
+
+A value can pass CloudNativePG, and PostgreSQL can still refuse it, for example `work_mem: lots`. The server then takes the parameter off PostgreSQL and runs without it until you change or remove the value, or the PostgreSQL major version changes. `ParametersReady` reports `ParameterNotApplied` with the parameter and its value. The log of the instance gives the cause. Without this step, PostgreSQL does not start on the value at its next restart, for example after a failover. A configuration file can hold a line that PostgreSQL cannot read, or a parameter name that it does not know. PostgreSQL then applies nothing of that file. `ParametersReady` reports the same reason with that line, and the server keeps its other parameters.
+
+The server cannot find a wrong value of a parameter that PostgreSQL reads only when it starts. PostgreSQL takes such a value at the next restart, and refuses to start when it cannot use it. The instances then do not start again, and `ClusterReady` reports it. Correct the value.
+
+CloudNativePG refuses a `shared_buffers` larger than the memory request of the server. It then refuses the whole cluster, so the cluster takes no other change until you correct the value or the memory request. `ClusterReady` and `Ready` report `False` with reason `Error`, and the message gives the answer of CloudNativePG.
+
+The server asks PostgreSQL only while `ClusterReady` is `True`. Until then, `ParametersReady` is `Unknown` with reason `ParametersNotChecked`, and the message says why. A new server whose first start has a value that PostgreSQL refuses never starts, so the server cannot ask. `Ready` then stays `False`, and the log of the instance names the parameter. Correct the value.
+
+Remove the parameter, or correct its value. `ParametersReady` then returns to `Healthy`.
 
 ## Endpoints and credentials
 
@@ -417,6 +493,9 @@ status:
     - type: MonitoringReady
       status: "True"
       reason: Disabled
+    - type: ParametersReady
+      status: "True"
+      reason: Healthy
 ```
 
 The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `BackupStorageMissing` mean the same for every class. A class reports `StorageSizeMissing` and `BackupStorageMissing` only when it needs that field, and the class `cloudnative-pg` needs both. The other condition types and reasons below are those of the class `cloudnative-pg`.
@@ -445,6 +524,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ClusterReady` | `Down` | At the end of the grace period, no instance is ready, or a wait that `Blocked` reported still holds. The message says which. A blocked wait can stand while the existing instances still serve. | Read the message. For no ready instance, read the CloudNativePG cluster and the pods of its instances. For a wait, read the `Blocked` row. |
 | `ClusterReady` | `Suspending`, `Suspended` | `spec.suspend` is true. | Nothing. |
 | `ClusterReady` | `Blocked` | The ServiceAccount `my-db-postgres` belongs to another owner, or the cluster that a rollback moved to is gone. The message says which. At the end of the grace period, the reason changes to `Down`, and the message still names the owner. | See [Name collisions](#name-collisions), or [Recovery](#recovery). |
+| `ClusterReady` | `Error` | The API server or CloudNativePG refused the cluster, for example a `shared_buffers` larger than the memory request. The cluster takes no change until the cause is gone. The message gives the answer. | Correct the field that the message names. |
 | `ClusterReady` | `ClusterTaken` | A CloudNativePG cluster of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Disabled` | The server has no `pitr`. | Nothing. |
 | `ArchiveReady` | `Blocked` | The archive holds no base backup yet. | Wait. If it never completes, read the CloudNativePG `Backup` for the cause. |
@@ -457,10 +537,15 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ContractReady` | `Healthy` | The contract is published. | Nothing. |
 | `MonitoringReady` | `Disabled` | Scraping is off. | Nothing. |
 | `MonitoringReady` | `Healthy` | The `PodMonitor` exists. | Nothing. |
+| `ParametersReady` | `Healthy` | PostgreSQL runs each parameter, or the server has none. | Nothing. |
+| `ParametersReady` | `ParameterRefused` | The server did not give PostgreSQL one or more parameters. The message names each one with the cause. | Remove the parameter, or correct its name or value. See [Refused parameters](#refused-parameters). |
+| `ParametersReady` | `ParameterNotApplied` | PostgreSQL refused the value of a parameter, and the server runs without that parameter. The message names the parameter and the value. | Correct the value. The log of the instance gives the cause. |
+| `ParametersReady` | `ParametersNotChecked` | The status is `Unknown`. The server did not ask PostgreSQL yet, for example because the instances do not run. The message says why. | Read `ClusterReady`. |
+| `ParametersReady` | `ParameterPendingRestart` | The status is `Unknown`. PostgreSQL takes the new value of a parameter only when it starts, and it did not restart yet. The message names the parameter and the value. | Wait for the restart. Read `ClusterReady` if it takes long. |
 
-`MonitoringReady` never affects `Ready`. `ArchiveReady` affects `Ready` only on a server with `pitr`.
+`MonitoringReady` and `ParametersReady` never affect `Ready`. `ArchiveReady` affects `Ready` only on a server with `pitr`.
 
-`status.version` is the PostgreSQL major that the server runs. `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads). `status.reachableFrom`, `status.reachableUntil`, and `status.objectStorageRefs` describe the archives. See [Retention](#retention). `status.recovery` is the last rollback. See [Refused requests](#refused-requests).
+`status.version` is the PostgreSQL major that the server runs. `status.parameters` lists the PostgreSQL parameters that the server gives to PostgreSQL. See [PostgreSQL parameters](#postgresql-parameters). `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads). `status.reachableFrom`, `status.reachableUntil`, and `status.objectStorageRefs` describe the archives. See [Retention](#retention). `status.recovery` is the last rollback. See [Refused requests](#refused-requests).
 
 `status.provider` is the state that the controller of the class keeps for the server. Its keys are not part of the API, and they can change in any release. Do not read them in a script or a tool.
 
@@ -482,6 +567,14 @@ The [API reference](api-reference.md#databaseserver) lists every field of `Datab
 - `version` cannot move to another major once the server runs. See [The PostgreSQL version](#the-postgresql-version).
 - `pitr.retentionDays` must be from 1 to 36500.
 - `instances` must be 1 or more.
+- `parameters` holds at most 64 names. The message of a refused name is `parameter <name> belongs to the operator or the provider and cannot be set`. The operator or the provider sets these names itself:
+    - `port` and `listen_addresses`
+    - `ssl`, `ssl_ca_file`, `ssl_cert_file`, and `ssl_key_file`
+    - `archive_command`, `archive_library`, `archive_mode`, and `restore_command`
+    - `wal_level`
+    - `hot_standby`, `primary_conninfo`, `primary_slot_name`, and `synchronous_standby_names`
+    - `recovery_target`, `recovery_target_action`, `recovery_target_inclusive`, `recovery_target_lsn`, `recovery_target_name`, `recovery_target_time`, `recovery_target_timeline`, and `recovery_target_xid`
+    - each name that starts with `cnpg.`, which CloudNativePG keeps for itself
 
 ## A production-shaped example
 
@@ -511,6 +604,8 @@ spec:
   identity:
     serviceAccountAnnotations:
       eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-db-archive"
+  parameters:
+    max_connections: "300"
   databaseServerConfig: my-db-server
 ```
 

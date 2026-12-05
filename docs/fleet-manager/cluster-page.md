@@ -66,6 +66,10 @@ The options **New Elasticsearch cluster** and **New PostgreSQL server** also sho
 - Its class. A class that is not accepted shows its state. With `No controller accepted the class`, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.
 - The **Earliest restore point**, from `status.reachableFrom`.
 - **Not used by the class**: each field of the server that its class does not use, from `status.ignoredFields`.
+- **PostgreSQL parameters**: each parameter that the server gives to PostgreSQL, with its value, from `status.parameters`. The list holds the defaults of the class and the values of the option and the claim. A change of some parameters restarts the instances.
+- The condition `ParametersReady`. It names each parameter that the server runs without, and why. See [Refused parameters](../crds/databaseserver.md#refused-parameters).
+
+To change a parameter of one cluster, edit `overrides.parameters` on the **Settings** tab. A name that you add there wins over the same name of the option, and the other names stay.
 
 ![The page of the Secondary storage option with its conditions, its summary, and the Connected box.](images/cluster-option-connected.png)
 
