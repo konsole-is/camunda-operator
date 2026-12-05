@@ -329,8 +329,8 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		conditions.Stage(&cluster, conditions.Aggregate(&cluster, built.ready...))
 	}
 	cluster.Status.Volumes = storage.volumes()
-	// A refused apply leaves the brokers on what they run.
-	if !failed[built.zeebe] {
+	// A refused apply leaves the processes on what they run.
+	if !built.anyFailed(failed, components.ManagementComponents(in.Effective)...) {
 		cluster.Status.Management = managementBinding(&cluster, in)
 	}
 	cluster.Status.Gateway = gatewayBinding(&cluster, in)
@@ -342,7 +342,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	cluster.Status.ServiceAccountName = components.PodServiceAccountName(in)
 	cluster.Status.ConnectorsServiceAccountName = components.PodConnectorsServiceAccountName(in)
 	// A rejected apply leaves the connectors on the version they run.
-	if !failed[built.connectors] {
+	if !built.anyFailed(failed, components.ComponentConnectors) {
 		cluster.Status.ConnectorsVersion = in.Effective.ConnectorsVersion()
 	}
 	cred.recordRotation(&cluster)
@@ -533,10 +533,21 @@ func (r *CamundaClusterReconciler) serviceMonitorSupported() bool {
 // clusterComponents are the components of one cluster: all of them are
 // reconciled in order, and the ready ones make up Ready.
 type clusterComponents struct {
-	all        []*component.Component
-	ready      []*component.Component
-	zeebe      *component.Component
-	connectors *component.Component
+	all       []*component.Component
+	ready     []*component.Component
+	processes map[string]*component.Component
+}
+
+// anyFailed reports whether the process component of one of names is in
+// failed.
+func (c clusterComponents) anyFailed(failed map[*component.Component]bool, names ...string) bool {
+	for _, name := range names {
+		if failed[c.processes[name]] {
+			return true
+		}
+	}
+
+	return false
 }
 
 // buildComponents builds every component of the cluster in reconcile order:
@@ -587,14 +598,10 @@ func (r *CamundaClusterReconciler) buildComponents(
 	if err != nil {
 		return clusterComponents{}, fmt.Errorf("building process components: %w", err)
 	}
+	comps.processes = make(map[string]*component.Component, len(processes))
 	for _, pc := range processes {
 		add(pc.Component, pc.Process.Enabled)
-		switch pc.Process.Component {
-		case components.ComponentZeebe:
-			comps.zeebe = pc.Component
-		case components.ComponentConnectors:
-			comps.connectors = pc.Component
-		}
+		comps.processes[pc.Process.Component] = pc.Component
 	}
 
 	return comps, nil

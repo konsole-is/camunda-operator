@@ -201,6 +201,30 @@ var _ = Describe("CamundaCluster endpoints", func() {
 		}, "3s", interval).Should(Succeed())
 	})
 
+	// A standalone gateway serves the management API, so its refused apply
+	// keeps the binding too.
+	It("keeps the management binding while the API server refuses the new gateway", func() {
+		cluster := createDefaultCluster()
+		var published v1.ManagementBinding
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.Management).NotTo(BeNil())
+			published = *latest.Status.Management
+		})
+
+		gatewayKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-gateway"}
+		refuseImage(&appsv1.Deployment{}, gatewayKey, ":8.9.12")
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Version = "8.9.12" })
+
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "a pass read the new version")
+		})
+		Consistently(func(g Gomega) {
+			var latest v1.CamundaCluster
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
+			g.Expect(latest.Status.Management).To(Equal(&published))
+		}, "3s", interval).Should(Succeed())
+	})
+
 	It("routes an embedded gateway through the client Service, and deletes it on a standalone gateway", func() {
 		cluster := createEmbeddedGatewayCluster()
 		clientKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe-client"}

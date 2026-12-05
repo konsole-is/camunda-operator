@@ -223,6 +223,39 @@ var _ = Describe("Hub", func() {
 		}, "3s", interval).Should(Succeed())
 	})
 
+	// A spec that fails its checks renders nothing, so the minor that it asks
+	// for runs nowhere and gives back no cluster.
+	It("keeps the clusters of a Hub plane whose Identity version fails the checks", func() {
+		api := newClusterUserAPI()
+		s := newScenario(withHub, withSelector(map[string]string{}))
+		cluster := createBasicCluster(s, api.URL())
+		publishVersion(cluster, "8.10.13")
+		expectAttached(s.mc, cluster)
+		listed := func(g Gomega) {
+			env := envOf(readDeployment(g, s.namespace, components.HubRestapiName(s.mc)))
+			g.Expect(env).To(HaveKeyWithValue("CAMUNDA_HUB_CLUSTERS_0_ID", string(cluster.UID)))
+		}
+		Eventually(func(g Gomega) {
+			g.Expect(api.Exists(components.WebModelerClusterUsername)).To(BeTrue())
+			listed(g)
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			var latest v1.CamundaManagementCluster
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(s.mc), &latest)).To(Succeed())
+			latest.Spec.Identity.Version = "8.9.4"
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		expectReadyReason(s.mc, v1.ReasonUnsupportedVersion)
+
+		Consistently(func(g Gomega) {
+			latest := readOrchestrationCluster(g, cluster)
+			g.Expect(latest.Annotations).To(HaveKeyWithValue(components.ClaimAnnotation, ClaimValue(s.mc)))
+			g.Expect(api.Exists(components.WebModelerClusterUsername)).To(BeTrue())
+			listed(g)
+		}, "3s", interval).Should(Succeed())
+	})
+
 	DescribeTable(
 		"refuses a plane that mixes the web applications of two minors",
 		func(mutate func(f *fixture), want string) {

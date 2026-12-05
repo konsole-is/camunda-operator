@@ -313,7 +313,7 @@ func basicUserSecret(
 }
 
 // releaseClaims withdraws the claim of mc from every cluster that it does not
-// keep, as keepsCluster decides, except the clusters in held. Call it only
+// keep, as keepsCluster decides with byMinor, except the clusters in held. Call it only
 // once the deploy user and the Console ping of those clusters are withdrawn,
 // and put in held each cluster that refused the removal of the user, so that
 // no other management plane takes a cluster whose user this one still has to
@@ -324,6 +324,7 @@ func (r *Reconciler) releaseClaims(
 	clusters []v1.CamundaCluster,
 	namespaces map[string]bool,
 	held map[types.UID]bool,
+	byMinor bool,
 ) error {
 	selector, err := metav1.LabelSelectorAsSelector(mc.Spec.ClusterSelector)
 	if err != nil {
@@ -333,7 +334,7 @@ func (r *Reconciler) releaseClaims(
 	var errs []error
 	for i := range clusters {
 		cluster := &clusters[i]
-		if held[cluster.UID] || keepsCluster(mc, cluster, namespaces, selector) {
+		if held[cluster.UID] || keepsCluster(mc, cluster, namespaces, selector, byMinor) {
 			continue
 		}
 		errs = append(errs, r.withdrawClaim(ctx, mc, cluster))
@@ -343,16 +344,17 @@ func (r *Reconciler) releaseClaims(
 }
 
 // keepsCluster reports whether mc keeps its claim on cluster: the selectors
-// match it, and the cluster runs no newer minor than the plane.
+// match it, and with byMinor, the cluster runs no newer minor than the plane.
 func keepsCluster(
 	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
 	namespaces map[string]bool,
 	selector k8slabels.Selector,
+	byMinor bool,
 ) bool {
 	return inNamespaces(cluster, namespaces) &&
 		selector.Matches(k8slabels.Set(cluster.Labels)) &&
-		!components.NewerThanPlane(mc, clusterVersion(cluster))
+		(!byMinor || !components.NewerThanPlane(mc, clusterVersion(cluster)))
 }
 
 // selectedNamespaces returns the names of the namespaces that

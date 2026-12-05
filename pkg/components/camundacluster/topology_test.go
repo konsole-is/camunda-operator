@@ -204,6 +204,16 @@ func TestGatewayHost(t *testing.T) {
 	})))
 }
 
+func TestManagementComponentsAddTheStandaloneGatewayToTheBrokers(t *testing.T) {
+	t.Parallel()
+
+	standalone := NewEffective(v1.CamundaClusterSpec{})
+	assert.Equal(t, []string{ComponentZeebe, ComponentGateway}, ManagementComponents(standalone))
+	assert.Equal(t, []string{ComponentZeebe}, ManagementComponents(NewEffective(v1.CamundaClusterSpec{
+		Gateway: &v1.GatewaySpec{Mode: v1.ComponentModeEmbedded},
+	})))
+}
+
 func TestNames(t *testing.T) {
 	t.Parallel()
 

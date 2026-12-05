@@ -311,7 +311,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// this one still has to remove.
 	var releaseErr error
 	if userErr == nil && pingErr == nil {
-		releaseErr = stepReleaseClaims.wrap(r.releaseClaims(ctx, &mc, clusters, namespaces, removalRefused))
+		releaseErr = stepReleaseClaims.wrap(r.releaseClaims(ctx, &mc, clusters, namespaces, removalRefused, true))
 	}
 	contractErr := r.writeContract(ctx, &mc, res)
 	if contractErr == nil {
@@ -692,8 +692,8 @@ func (r *Reconciler) retryInterval() time.Duration {
 }
 
 // withdrawFromDeselected takes back what the management plane put on the
-// orchestration clusters that it does not keep, as keepsCluster decides: the
-// deploy user, the Console ping settings, and the claim.
+// orchestration clusters that left its selectors: the deploy user, the
+// Console ping settings, and the claim.
 //
 // It is the half of the reconcile that a failed pre-check does not stop.
 // Nothing here reads a resolved reference, and a claim that waits for a broken
@@ -725,9 +725,6 @@ func (r *Reconciler) withdrawFromDeselected(
 	users := make(map[types.UID]bool, len(selected))
 	pings := make(map[client.ObjectKey]bool, len(selected))
 	for _, cluster := range selected {
-		if components.NewerThanPlane(mc, clusterVersion(cluster)) {
-			continue
-		}
 		users[cluster.UID] = true
 		pings[client.ObjectKeyFromObject(cluster)] = true
 	}
@@ -738,7 +735,8 @@ func (r *Reconciler) withdrawFromDeselected(
 		return len(refused) > 0, err
 	}
 
-	return len(refused) > 0, r.releaseClaims(ctx, mc, clusters, namespaces, refused)
+	// This path renders nothing, so the minor of the spec releases no cluster.
+	return len(refused) > 0, r.releaseClaims(ctx, mc, clusters, namespaces, refused, false)
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
