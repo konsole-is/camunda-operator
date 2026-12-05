@@ -543,6 +543,15 @@ var _ = Describe("CamundaCluster schema", func() {
 			"spec.secrets.store.gcp.containerSecretID",
 		),
 		Entry(
+			"rejects a GCP path prefix longer than 255 characters without a container secret ID",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					PathPrefix: strings.Repeat("a", 256),
+				}}}
+			},
+			"spec.secrets.store.gcp.pathPrefix",
+		),
+		Entry(
 			"rejects a GCP path prefix and container secret ID longer than 255 characters together",
 			minimalCamundaCluster, func(o *v1.CamundaCluster) {
 				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{

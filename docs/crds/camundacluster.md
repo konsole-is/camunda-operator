@@ -880,7 +880,7 @@ The API server enforces these rules at admission:
 - `spec.secrets.store` sets exactly one of `file`, `aws`, and `gcp`. `file.secretRefs` lists 1 to 16 Secrets.
 - `spec.secrets.cache.ttl` is a whole number of minutes, at least `1m`. `90s` and `0m` are rejected.
 - `spec.secrets.store.aws.batch.size` is 1 to 20, and `batch.enabled: true` cannot be set together with `containerSecretID`.
-- `spec.secrets.store.gcp.pathPrefix` and `containerSecretID` hold letters, digits, `_`, and `-` only. Together they are at most 255 characters.
+- `spec.secrets.store.gcp.pathPrefix` and `containerSecretID` hold letters, digits, `_`, and `-` only. Each one, and the two together, are at most 255 characters.
 - `spec.secrets.store.aws.containerSecretID`, `spec.secrets.store.gcp.projectID`, and `spec.secrets.store.gcp.endpoint` are not only whitespace.
 
 The operator checks these rules on the merged spec after the preset and the release are applied. When one fails, it reports `Ready: InvalidReference` with a message that starts with `invalid effective spec:`.

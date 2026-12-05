@@ -117,6 +117,7 @@ type GCPSecretStoreSpec struct {
 	// ID, with no separator added. GCP secret IDs allow letters, digits, _
 	// and - only, so use a prefix such as camunda-.
 	// +kubebuilder:validation:Pattern=`^[a-zA-Z0-9_-]*$`
+	// +kubebuilder:validation:MaxLength=255
 	// +optional
 	PathPrefix string `json:"pathPrefix,omitempty"`
 	// Endpoint replaces the global Secret Manager endpoint, for example
