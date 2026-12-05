@@ -25,6 +25,8 @@ import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import { fullSchemas } from "@/generated/fieldschema";
 import { classHref } from "@/lib/databaseservers/class-view";
 import {
+  CLASSES_HREF,
+  KNOWN_SETTINGS_GROUP,
   KNOWN_SETTINGS_KIND,
   classState,
   classesOfSettings,
@@ -60,14 +62,11 @@ export type SettingsActions = {
   applyChange: (change: Change) => Promise<WriteResult>;
 };
 
-const GROUP = "providers.camunda.io";
-
 const STORAGE_CLASS_MODES: readonly (readonly [StorageClassMode, string])[] = [
   ["default", "The default StorageClass of the cluster"],
   ["none", "No StorageClass: only volumes without a class"],
   ["named", "A StorageClass by name"],
 ];
-const LIST_HREF = "/setup/database-classes";
 
 /**
  * restartNote says that a parameter change can restart the instances of
@@ -119,10 +118,13 @@ export function CloudNativePGSettingsEditor({
     isNew: false,
     listed: sources.settings.map((s) => s.metadata.name ?? ""),
     draftOf,
-    listHref: LIST_HREF,
+    listHref: CLASSES_HREF,
     hrefOf: (n) =>
-      settingsHref({ group: GROUP, kind: KNOWN_SETTINGS_KIND, name: n }) ??
-      LIST_HREF,
+      settingsHref({
+        group: KNOWN_SETTINGS_GROUP,
+        kind: KNOWN_SETTINGS_KIND,
+        name: n,
+      }) ?? CLASSES_HREF,
     onReset: () => setFieldErrors({}),
   });
   const { base, draft, reviewing, locked, trackInput } = editor;
@@ -151,7 +153,7 @@ export function CloudNativePGSettingsEditor({
   const allErrors = [...own, ...Object.values(fieldErrors).flat()];
   const ownError = (path: string) => own.find((e) => e.path === path)?.message;
   const count = changeCount(base.spec, specOf(base.spec, draft));
-  const ref = { group: GROUP, kind: KNOWN_SETTINGS_KIND, name };
+  const ref = { group: KNOWN_SETTINGS_GROUP, kind: KNOWN_SETTINGS_KIND, name };
   const classes = classesOfSettings(sources.classes, ref);
   const classesRead = !unread.includes("DatabaseServerClass");
   const servers = unread.includes("DatabaseServer")

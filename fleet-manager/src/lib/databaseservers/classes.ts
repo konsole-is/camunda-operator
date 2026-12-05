@@ -31,7 +31,8 @@ export function classState(
 /** KNOWN_SETTINGS_KIND is the settings kind that the fleet manager can edit. */
 export const KNOWN_SETTINGS_KIND = "CloudNativePGSettings";
 
-const KNOWN_SETTINGS_GROUP = "providers.camunda.io";
+/** KNOWN_SETTINGS_GROUP is the API group of KNOWN_SETTINGS_KIND. */
+export const KNOWN_SETTINGS_GROUP = "providers.camunda.io";
 
 /** SettingsRef names the settings object of a class, as spec.parametersRef does. */
 export type SettingsRef = { group: string; kind: string; name: string };
@@ -82,6 +83,12 @@ export function classesOfSettings<C extends ClassLike>(
     })
     .sort((a, b) => byCodeUnit(a.metadata.name ?? "", b.metadata.name ?? ""));
 }
+
+/** CLASSES_SLUG is the first segment under /setup of the list and the pages of the classes. */
+export const CLASSES_SLUG = "database-classes";
+
+/** CLASSES_HREF is the path of the list of the classes. */
+export const CLASSES_HREF = `/setup/${CLASSES_SLUG}`;
 
 /** CLASS_SETTINGS_SLUG is the first segment under /setup of the editor of a settings object. */
 export const CLASS_SETTINGS_SLUG = "database-class-settings";

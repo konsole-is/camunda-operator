@@ -2,6 +2,7 @@
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import {
+  CLASSES_HREF,
   type ClassState,
   type SettingsRef,
   classState,
@@ -68,7 +69,7 @@ export type ClassDetail = {
 
 /** classHref is the path of the page of the class called name. */
 export function classHref(name: string): string {
-  return `/setup/database-classes/${encodeURIComponent(name)}`;
+  return `${CLASSES_HREF}/${encodeURIComponent(name)}`;
 }
 
 /** classRow returns the row of cls, with the number of servers of servers that name it. */
