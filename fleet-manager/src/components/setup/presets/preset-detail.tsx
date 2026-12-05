@@ -45,12 +45,13 @@ import {
 /**
  * PresetDetail shows the preset name of kind, an editor of its fields and
  * description, and the resources that inherit it. A save and a delete each
- * open a review before they write. secrets are the Secret refs of each
- * namespace whose Secrets the body can name, and secretsUnread names the
- * lists that they need and that were not read. Without mode nothing can
- * change. While the presets of kind are not read, the page says that the
- * preset can be old when it has a copy, and shows no editor and says that
- * the preset is not known when it has none.
+ * open a review before they write. The delete waits while a list of users
+ * is in sources.unfresh, else in sources.pending. secrets are the Secret
+ * refs of each namespace whose Secrets the body can name, and secretsUnread
+ * names the lists that they need and that were not read. Without mode
+ * nothing can change. While the presets of kind are not read, the page says
+ * that the preset can be old when it has a copy, and shows no editor and
+ * says that the preset is not known when it has none.
  */
 export function PresetDetail({
   sources,
@@ -61,7 +62,11 @@ export function PresetDetail({
   mode,
   actions,
 }: {
-  sources: PresetSources & { errors: ReadError[]; pending: KindName[] };
+  sources: PresetSources & {
+    errors: ReadError[];
+    pending: KindName[];
+    unfresh?: KindName[];
+  };
   kind: PresetKind;
   name: string;
   secrets: Readonly<Record<string, SecretRefs>>;
@@ -85,9 +90,11 @@ export function PresetDetail({
   });
   const { base, draft, reviewing, locked } = editor;
   const { toast, show, dismiss } = useWriteToast();
-  const row = presetRows(sources, sources.errors, sources.pending).find(
-    (r) => r.kind === kind && r.name === name,
-  );
+  const row = presetRows(
+    sources,
+    sources.errors,
+    sources.unfresh ?? sources.pending,
+  ).find((r) => r.kind === kind && r.name === name);
   const shown = live ?? base;
   const count = presetChangeCount(base, draft);
   const deleting = reviewing?.kind === "delete";

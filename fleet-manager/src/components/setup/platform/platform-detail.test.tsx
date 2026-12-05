@@ -48,6 +48,7 @@ function setup(
     sources?: PlatformSources;
     errors?: ReadError[];
     stale?: string[];
+    unfresh?: string[];
     preview?: Preview;
   } = {},
 ) {
@@ -56,6 +57,7 @@ function setup(
     sources = platformFixtures(),
     errors = [],
     stale = [],
+    unfresh = stale,
     preview = { objects: [], errors: [] },
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
@@ -70,7 +72,7 @@ function setup(
     <GitPushesProvider>
       <SecretRefsReaderContext.Provider value={SECRETS}>
         <PlatformDetail
-          sources={{ ...s, errors: e, stale: st }}
+          sources={{ ...s, errors: e, stale: st, unfresh }}
           imagesTable={twoMinorTable}
           name={name}
           mode={mode}
@@ -424,6 +426,20 @@ describe("PlatformDetail", () => {
         "The users are not known while the fleet manager cannot read Environment.",
       ),
     ).toBeDefined();
+  });
+
+  it("offers no delete while the first watch of a kind that can use the config has not answered", () => {
+    setup({ name: "basic-lab", unfresh: ["Environment"] });
+
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeDefined();
+    expect(
+      screen.queryByRole("button", { name: "Review the delete" }),
+    ).toBeNull();
+    expect(screen.queryByText(/users are not known/)).toBeNull();
   });
 
   it("offers the delete while only a kind that cannot use the config has no snapshot", () => {

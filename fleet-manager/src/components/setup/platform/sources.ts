@@ -49,12 +49,15 @@ export type PlatformSnapshot = PlatformSources & { readErrors?: ReadError[] };
  * usePlatformSources follows each list of initial live. errors holds the error
  * of each failed watch, and the error of initial.readErrors of each other kind
  * until the watch of that kind answers. The lists then keep their last items,
- * which can be out of date. stale holds the kind of each list that is not
- * current (staleKinds).
+ * which can be out of date. stale and unfresh are as SourceReads says.
  */
 export function usePlatformSources(
   initial: PlatformSnapshot,
-): PlatformSources & { errors: ReadError[]; stale: string[] } {
+): PlatformSources & {
+  errors: ReadError[];
+  stale: string[];
+  unfresh: string[];
+} {
   const results = {
     platformConfigs: useLive("CamundaPlatformConfig", initial.platformConfigs),
     environments: useLive("Environment", initial.environments),
@@ -89,5 +92,6 @@ export function usePlatformSources(
     planeClaims: results.planeClaims.items,
     errors,
     stale: staleKinds(kinds, answered, fresh, overdue),
+    unfresh: kinds.filter((_, i) => !fresh[i]),
   };
 }

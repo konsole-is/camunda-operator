@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   currentReadErrors,
+  deleteWaits,
   staleKinds,
   unknownUsersText,
   unreadChangeText,
@@ -49,6 +50,23 @@ describe("staleKinds", () => {
     expect(
       staleKinds(kinds, new Set(kinds), [true, true], [false, false]),
     ).toEqual([]);
+  });
+});
+
+describe("deleteWaits", () => {
+  const reads = { stale: [], unfresh: ["Namespace"] };
+
+  it("waits while the watch of a list of kinds is not fresh", () => {
+    expect(deleteWaits(reads, ["Namespace", "Environment"])).toBe(true);
+  });
+
+  it("does not wait for a list that is not one of kinds", () => {
+    expect(deleteWaits(reads, ["Environment"])).toBe(false);
+  });
+
+  it("waits for each list of reads without kinds", () => {
+    expect(deleteWaits(reads)).toBe(true);
+    expect(deleteWaits({ stale: ["Namespace"] })).toBe(false);
   });
 });
 

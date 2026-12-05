@@ -51,12 +51,15 @@ export type ConnectionPageData = ConnectionSources & {
  * error of each failed watch, with the kind of CONNECTION_SOURCE_KINDS, and
  * the error of initial.readErrors of each other kind until the watch of that
  * kind answers. The list of a failed watch keeps its last items, which can be
- * out of date. stale holds the kind of each list that is not current
- * (staleKinds).
+ * out of date. stale and unfresh are as SourceReads says.
  */
 export function useConnectionSources(
   initial: ConnectionPageData,
-): ConnectionSources & { errors: ReadError[]; stale: string[] } {
+): ConnectionSources & {
+  errors: ReadError[];
+  stale: string[];
+  unfresh: string[];
+} {
   const namespaces = useLive("Namespace", initial.namespaces);
   const environments = useLive("Environment", initial.environments);
   const clusters = useLive("CamundaCluster", initial.clusters);
@@ -172,5 +175,6 @@ export function useConnectionSources(
     sections: sections.items,
     errors,
     stale: staleKinds(kinds, answered, fresh, overdue),
+    unfresh: kinds.filter((_, i) => !fresh[i]),
   };
 }

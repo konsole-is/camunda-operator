@@ -54,12 +54,16 @@ export type EnvironmentSnapshot = EnvironmentSources & {
  * useEnvironmentSources follows each list of initial live. errors holds
  * the error of each failed watch, and the error of initial.readErrors of
  * each other kind until the watch of that kind answers. The lists then
- * keep their last items, which can be out of date. stale holds the kind of
- * each list that is not current (staleKinds).
+ * keep their last items, which can be out of date. stale and unfresh are as
+ * SourceReads says.
  */
 export function useEnvironmentSources(
   initial: EnvironmentSnapshot,
-): EnvironmentSources & { errors: ReadError[]; stale: string[] } {
+): EnvironmentSources & {
+  errors: ReadError[];
+  stale: string[];
+  unfresh: string[];
+} {
   const environments = useLive("Environment", initial.environments);
   const namespaces = useLive("Namespace", initial.namespaces);
   const clusterClaims = useLive("CamundaClusterClaim", initial.clusterClaims);
@@ -134,5 +138,6 @@ export function useEnvironmentSources(
     platformConfigs: platformConfigs.items,
     errors,
     stale: staleKinds(kinds, answered, fresh, overdue),
+    unfresh: kinds.filter((_, i) => !fresh[i]),
   };
 }

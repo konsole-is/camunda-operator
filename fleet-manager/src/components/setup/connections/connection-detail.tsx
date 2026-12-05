@@ -12,6 +12,7 @@ import { TypedConfirm } from "@/components/fleet/typed-confirm";
 import { EditorSection } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import {
+  PENDING_DELETE_TEXT,
   type ReadError,
   type SourceReads,
   unreadChangeText,
@@ -68,8 +69,10 @@ import { UsersTable } from "./users-table";
  *
  * With actions, a contract that a person may change (writerEditable) has a
  * form with the form state of useSetupEditor, and a delete. A save and a
- * delete each show a review with a dry run before the write. Without mode
- * the form is disabled. Any other contract keeps the read view.
+ * delete each show a review with a dry run before the write. The delete
+ * also waits while the watch of a kind that can use the contract is not
+ * fresh (unfresh of SourceReads). Without mode the form is disabled. Any
+ * other contract keeps the read view.
  */
 export function ConnectionDetail({
   target,
@@ -106,6 +109,8 @@ export function ConnectionDetail({
   const unread = unreadUserKinds(target.kind, unreadKinds(sources));
   const waiting = waitingRequests(target, sources, unreadKinds(sources));
   const users = contractUsage(sources).get(contractKey(target)) ?? [];
+  const deleteWait =
+    unreadUserKinds(target.kind, sources.unfresh ?? []).length > 0;
   const { base, draft, reviewing, locked } = editor;
   // After a delete, the page shows the last copy until it moves to the list.
   const shown = live ?? base;
@@ -121,7 +126,7 @@ export function ConnectionDetail({
     !writing &&
     (!editable ||
       unread.length > 0 ||
-      (deleting && (users.length > 0 || waiting.length > 0)))
+      (deleting && (users.length > 0 || waiting.length > 0 || deleteWait)))
   )
     editor.cancel();
 
@@ -265,6 +270,8 @@ export function ConnectionDetail({
               </p>
             ) : waiting.length > 0 ? (
               <p className="text-sm text-muted">{waitingDeleteText(waiting)}</p>
+            ) : deleteWait ? (
+              <p className="text-sm text-muted">{PENDING_DELETE_TEXT}</p>
             ) : (
               <TypedConfirm
                 name={target.name}

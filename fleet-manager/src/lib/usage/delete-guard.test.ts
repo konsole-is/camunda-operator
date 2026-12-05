@@ -7,7 +7,10 @@ import type { Environment } from "@/generated/crds/environment";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import {
   deleteRefusalText,
+  ENVIRONMENT_IN_USE_TEXT,
+  environmentDeleteBlock,
   PLATFORM_IN_USE_TEXT,
+  pendingDeleteBlock,
   platformDeleteBlock,
   presetDeleteChecks,
   RELEASE_IN_USE_TEXT,
@@ -266,6 +269,59 @@ describe("releaseDeleteBlock", () => {
       reason: "Delete is possible when the fleet manager can read Namespace.",
       users: [],
     });
+  });
+});
+
+describe("environmentDeleteBlock", () => {
+  const namespace = (name: string, environment?: string): V1Namespace => ({
+    metadata: {
+      name,
+      ...(environment && {
+        labels: { "fleet.camunda.io/environment": environment },
+      }),
+    },
+  });
+  const namespaces = [
+    namespace("team-b", "staging"),
+    namespace("team-a", "staging"),
+    namespace("tools"),
+  ];
+
+  it("names each namespace that carries the label of the environment", () => {
+    expect(environmentDeleteBlock("staging", namespaces, [])).toEqual({
+      reason: ENVIRONMENT_IN_USE_TEXT,
+      users: ["Namespace team-a", "Namespace team-b"],
+    });
+  });
+
+  it("allows the delete when no namespace carries the label", () => {
+    expect(
+      environmentDeleteBlock("production", namespaces, []),
+    ).toBeUndefined();
+  });
+
+  it("blocks the delete while the namespaces are not read", () => {
+    expect(environmentDeleteBlock("production", [], ["Namespace"])).toEqual({
+      reason: "Delete is possible when the fleet manager can read Namespace.",
+      users: [],
+    });
+  });
+
+  it("does not wait for a list that cannot hold a member", () => {
+    expect(
+      environmentDeleteBlock("production", namespaces, ["CamundaCluster"]),
+    ).toBeUndefined();
+  });
+});
+
+describe("pendingDeleteBlock", () => {
+  it("blocks a delete that waits with the text of the current lists", () => {
+    expect(pendingDeleteBlock(true)).toEqual({
+      reason:
+        "Delete is possible when the fleet manager has the current lists.",
+      users: [],
+    });
+    expect(pendingDeleteBlock(false)).toBeUndefined();
   });
 });
 

@@ -249,7 +249,7 @@ export function PresetListLive({
   const sources = usePresetSources(initial);
   return (
     <PresetList
-      rows={presetRows(sources, sources.errors, sources.pending)}
+      rows={presetRows(sources, sources.errors, sources.unfresh)}
       errors={sources.errors}
       mode={mode}
       actions={actions}

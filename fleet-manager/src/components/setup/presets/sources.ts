@@ -32,11 +32,14 @@ export type PresetActions = {
  * usePresetSources follows each list of initial live. errors holds each
  * failed watch, and a failed server read until its watch sends a list, in
  * the order of the lists. pending holds each other kind whose list is not
- * current (staleKinds).
+ * current (staleKinds), and unfresh each kind whose watch is not fresh
+ * (freshKey), for the guard of a delete.
  */
-export function usePresetSources(
-  initial: PresetSnapshot,
-): PresetSources & { errors: ReadError[]; pending: KindName[] } {
+export function usePresetSources(initial: PresetSnapshot): PresetSources & {
+  errors: ReadError[];
+  pending: KindName[];
+  unfresh: KindName[];
+} {
   const lists = {
     clusterPresets: useLive("CamundaClusterPreset", initial.clusterPresets),
     elasticsearchPresets: useLive(
@@ -80,5 +83,6 @@ export function usePresetSources(
   const items = Object.fromEntries(
     keys.map((key) => [key, lists[key].items]),
   ) as PresetSources;
-  return { ...items, errors, pending };
+  const unfresh = kinds.filter((_, i) => !fresh[i]);
+  return { ...items, errors, pending, unfresh };
 }

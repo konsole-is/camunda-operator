@@ -38,12 +38,13 @@ export type ReleasesSnapshot = ReleasesData & { readErrors?: ReadError[] };
  * useReleaseSources follows each list of initial live. errors holds the error
  * of each failed watch, and the error of initial.readErrors of each other kind
  * until the watch of that kind answers. The lists then keep their last items,
- * which can be out of date. stale holds the kind of each list that is not
- * current (staleKinds).
+ * which can be out of date. stale and unfresh are as SourceReads says.
  */
-export function useReleaseSources(
-  initial: ReleasesSnapshot,
-): ReleasesData & { errors: ReadError[]; stale: string[] } {
+export function useReleaseSources(initial: ReleasesSnapshot): ReleasesData & {
+  errors: ReadError[];
+  stale: string[];
+  unfresh: string[];
+} {
   const results = {
     releases: useLive("CamundaRelease", initial.releases),
     environments: useLive("Environment", initial.environments),
@@ -77,5 +78,6 @@ export function useReleaseSources(
     claims: results.claims.items,
     errors,
     stale: staleKinds(kinds, answered, fresh, overdue),
+    unfresh: kinds.filter((_, i) => !fresh[i]),
   };
 }

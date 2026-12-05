@@ -39,6 +39,7 @@ function setup(
     sources?: PresetSources;
     errors?: ReadError[];
     pending?: KindName[];
+    unfresh?: KindName[];
     preview?: (change: Change) => Preview;
   } = {},
 ) {
@@ -48,6 +49,7 @@ function setup(
     sources = presetFixtures(),
     errors = [],
     pending = [],
+    unfresh = pending,
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
   const actions = {
@@ -62,7 +64,7 @@ function setup(
   const view = (s: PresetSources, e: ReadError[]) => (
     <GitPushesProvider>
       <PresetDetail
-        sources={{ ...s, errors: e, pending }}
+        sources={{ ...s, errors: e, pending, unfresh }}
         kind={kind}
         name={name}
         secrets={{}}
@@ -230,6 +232,16 @@ describe("PresetDetail", () => {
       ),
     ).toBeTruthy();
     expect(actions.applyChange).not.toHaveBeenCalled();
+  });
+
+  it("offers no delete until the first watch of each list of users answered", () => {
+    setup({ name: "spare", unfresh: ["CamundaCluster"] });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Type spare to confirm")).toBeNull();
   });
 
   it("offers no delete until the lists of users are current", () => {

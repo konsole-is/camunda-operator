@@ -334,6 +334,21 @@ describe("ReleaseSettings", () => {
     ).toBeTruthy();
   });
 
+  it("offers no delete while the first watch of a list has not answered", () => {
+    setup({
+      name: "camunda-8-9-1",
+      sources: { ...releaseFixtures(), unfresh: ["CamundaCluster"] },
+    });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("offers no delete while a list has no snapshot on the connection", () => {
     setup({
       name: "camunda-8-9-1",

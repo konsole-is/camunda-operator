@@ -39,7 +39,7 @@ function setup(
   opts: {
     name?: string;
     mode?: WriteMode;
-    sources?: EnvironmentSources & { stale?: string[] };
+    sources?: EnvironmentSources & { stale?: string[]; unfresh?: string[] };
     result?: WriteResult;
     errors?: ReadError[];
   } = {},
@@ -626,6 +626,20 @@ describe("EnvironmentEditor", () => {
       screen.getByRole("button", { name: "Delete the environment" }),
     ).toBeTruthy();
     expect(displayName().matches(":disabled")).toBe(true);
+  });
+
+  it("offers no Delete while the first watch of the namespaces has not answered", () => {
+    const sources = environmentFixtures();
+    sources.namespaces = [];
+    setup({ sources: { ...sources, unfresh: ["Namespace"] } });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Review the delete" }),
+    ).toBeNull();
   });
 
   it("offers no Delete while the namespace list is not fresh", () => {

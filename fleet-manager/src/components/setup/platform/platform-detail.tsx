@@ -12,12 +12,17 @@ import { TypedConfirm } from "@/components/fleet/typed-confirm";
 import { EditorSection } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import {
+  deleteWaits,
   type ReadError,
   type SourceReads,
   unreadKinds,
 } from "@/lib/k8s/unread";
 import { defaultRepositories } from "@/lib/merge";
-import { platformDeleteBlock } from "@/lib/usage";
+import {
+  PLATFORM_USER_KINDS,
+  pendingDeleteBlock,
+  platformDeleteBlock,
+} from "@/lib/usage";
 import type { WriteMode } from "@/lib/write/types";
 import type { ImagesTable } from "@/startup/bundled-data";
 import { AuthSection } from "./auth-section";
@@ -53,8 +58,9 @@ import { UsersSection } from "./users-section";
  * PlatformDetail edits the platform config name of sources with the form
  * state of useSetupEditor. A save and a delete each show a review with a dry
  * run before the write. The delete is offered only while nothing uses the
- * config and no list of a kind that can use it failed or is stale. Without
- * mode the form is disabled. While CamundaPlatformConfig is not read, the
+ * config and no list of a kind that can use it failed, is stale, or waits
+ * for its first snapshot (deleteWaits). Without mode the form is disabled.
+ * While CamundaPlatformConfig is not read, the
  * page says that the config can be old when it has a copy, and shows no
  * form and says that the config is not known when it has none.
  */
@@ -85,7 +91,9 @@ export function PlatformDetail({
   const { toast, show, dismiss } = useWriteToast();
   const users = usersOf(name, sources);
   const unread = unreadUserKinds(sources);
-  const block = platformDeleteBlock(name, sources, unread);
+  const block =
+    platformDeleteBlock(name, sources, unread) ??
+    pendingDeleteBlock(deleteWaits(sources, PLATFORM_USER_KINDS));
   const errors = draftErrors(draft);
   const count = changeCount(specOf(draftOf(base)), specOf(draft));
   const deleting = reviewing?.kind === "delete";

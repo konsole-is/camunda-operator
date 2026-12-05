@@ -258,10 +258,12 @@ function edit(
     sources?: ConnectionSources;
     errors?: ReadError[];
     stale?: string[];
+    unfresh?: string[];
     mode?: WriteMode;
   } = {},
 ) {
   const sources = opts.sources ?? connectionFixtures();
+  const unfresh = opts.unfresh ?? opts.stale ?? [];
   const mode = "mode" in opts ? opts.mode : "direct";
   const live = [
     ...sources.objectStorageConfigs,
@@ -284,7 +286,7 @@ function edit(
       <SecretRefsReaderContext.Provider value={SECRETS}>
         <ConnectionDetail
           target={target}
-          sources={{ ...s, errors: e, stale: st }}
+          sources={{ ...s, errors: e, stale: st, unfresh }}
           mode={mode}
           actions={actions}
         />
@@ -599,6 +601,22 @@ describe("ConnectionDetail with changes", () => {
         "The users are not known while the fleet manager cannot read PointInTimeRestore.",
       ),
     ).toBeTruthy();
+  });
+
+  it("refuses Delete while the first watch of a user kind has not answered", () => {
+    const sources = connectionFixtures();
+    sources.databaseConfigs = [];
+    edit(inTeamA("DatabaseServerConfig", "postgres"), {
+      sources,
+      unfresh: ["PointInTimeRestore"],
+    });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Type postgres to confirm")).toBeNull();
+    expect(screen.queryByText(/users are not known/)).toBeNull();
   });
 
   it("refuses Delete while the watch of a user kind has not answered", () => {
