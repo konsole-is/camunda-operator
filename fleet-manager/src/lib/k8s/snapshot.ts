@@ -32,3 +32,21 @@ export async function loadSnapshot<
     readErrors: reads.flatMap((r) => (r.error ? [r.error] : [])),
   } as Snapshot<M>;
 }
+
+/**
+ * knownAbsent says that readErrors has no error of kind and that objects,
+ * the list of kind in the same snapshot, has no object called name. A
+ * detail page answers not found only then. While the read of kind failed,
+ * the page shows that error.
+ */
+export function knownAbsent(
+  readErrors: readonly ReadError[] | undefined,
+  kind: string,
+  objects: readonly { metadata?: { name?: string } }[],
+  name: string,
+): boolean {
+  return (
+    !readErrors?.some((e) => e.kind === kind) &&
+    !objects.some((o) => o.metadata?.name === name)
+  );
+}
