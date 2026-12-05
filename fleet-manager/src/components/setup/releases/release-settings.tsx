@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { OldCopy } from "@/components/fleet/not-read";
 import type { SecretRefs } from "@/components/fleet/secret-ref-picker";
 import {
   secretRefsUnion,
@@ -22,14 +23,18 @@ import type {
   CamundaReleaseSpec,
 } from "@/generated/crds/camundarelease";
 import {
+  deleteWaits,
   type ReadError,
   type SourceReads,
-  unreadDeleteText,
   unreadKinds,
 } from "@/lib/k8s/unread";
 import { minorOf } from "@/lib/merge";
 import type { ValidationError } from "@/lib/schema";
-import { RELEASE_IN_USE_TEXT, releaseUsage } from "@/lib/usage";
+import {
+  pendingDeleteBlock,
+  releaseDeleteBlock,
+  releaseUsage,
+} from "@/lib/usage";
 import type { WriteMode } from "@/lib/write/types";
 import type { ImagesTable } from "@/startup/bundled-data";
 import {
@@ -48,7 +53,6 @@ import { EnvScopes, OTHER_SOURCE_REASON } from "./env-scopes";
 import { releaseImages } from "./images";
 import { ImagesPanel } from "./images-panel";
 import type { ReleaseActions } from "./release-detail";
-import { releaseRows } from "./rows";
 import type { ReleasesData } from "./sources";
 
 const LIST_HREF = "/setup/releases";
@@ -62,8 +66,11 @@ function hrefOf(name: string): string {
  * without name, with the form state of useSetupEditor. A new release starts
  * as a copy of the release copyFrom names, when it names one. secrets are
  * the Secret refs of each namespace whose Secrets an env entry can name. A
- * save and a delete each show a review with a dry run before the write.
- * Without mode the form is disabled.
+ * save and a delete each show a review with a dry run before the write. The
+ * delete is offered only while the list has the release, releaseDeleteBlock
+ * does not block it, and no delete waits (deleteWaits). Without mode the form
+ * is disabled. While CamundaRelease is not read, the page says that the
+ * release can be old when the list has it.
  */
 export function ReleaseSettings({
   sources,
@@ -108,10 +115,11 @@ export function ReleaseSettings({
   const errors = [...draftErrors(draft, { isNew, taken: names }), ...envErrors];
   const count = changeCount(base, draft, isNew);
   const usage = releaseUsage(name ?? "", sources);
-  const deletable =
-    !isNew &&
-    (releaseRows(sources).find((r) => r.name === name)?.deletable ?? false);
   const unread = unreadKinds(sources);
+  const deleteBlock =
+    releaseDeleteBlock(name ?? "", sources, unread) ??
+    pendingDeleteBlock(deleteWaits(sources));
+  const deletable = live !== undefined && deleteBlock === undefined;
   const union = secretRefsUnion(secrets);
   const refs = withSecretRefs(union.refs, namedSecretRefs(draft.spec));
   const errorAt = (path: string) =>
@@ -132,9 +140,9 @@ export function ReleaseSettings({
   }
 
   const deleting = reviewing?.kind === "delete";
-  // A claim or an environment can name the release, or a list can turn
-  // unreadable, after the delete review opened. A delete that already runs
-  // cannot stop.
+  // A claim or an environment can name the release, a list can turn
+  // unreadable, or another actor can delete the release, after the delete
+  // review opened. A delete that already runs cannot stop.
   if (deleting && !writing && !deletable) editor.cancel();
   const savedName = isNew ? draft.name : name;
 
@@ -155,6 +163,7 @@ export function ReleaseSettings({
           The release {name} was deleted.
         </p>
       )}
+      {live && unread.includes("CamundaRelease") && <OldCopy noun="release" />}
       <fieldset
         {...trackInput}
         disabled={locked || (!isNew && !live) || !mode}
@@ -259,10 +268,8 @@ export function ReleaseSettings({
               >
                 No resource uses this release, and no environment offers it.
               </TypedConfirm>
-            ) : unread.length > 0 ? (
-              <p className="text-sm text-muted">{unreadDeleteText(unread)}</p>
             ) : (
-              <p className="text-sm text-muted">{RELEASE_IN_USE_TEXT}</p>
+              <p className="text-sm text-muted">{deleteBlock?.reason}</p>
             )}
           </EditorSection>
         )}

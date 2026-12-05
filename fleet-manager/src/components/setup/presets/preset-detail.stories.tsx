@@ -66,3 +66,27 @@ export const GitMode: Story = {
   name: "Git mode",
   args: { mode: "git", name: "spare" },
 };
+
+export const OldCopy: Story = {
+  name: "Preset whose list stopped being read",
+  args: {
+    sources: {
+      ...presetFixtures(),
+      errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
+      pending: [],
+    },
+  },
+};
+
+export const NotRead: Story = {
+  name: "Presets that could not be read",
+  args: {
+    sources: {
+      ...presetFixtures(),
+      clusterPresets: [],
+      errors: [{ kind: "CamundaClusterPreset", message: "forbidden" }],
+      pending: [],
+    },
+    secretsUnread: ["CamundaClusterPreset"],
+  },
+};

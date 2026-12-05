@@ -218,6 +218,14 @@ describe("ReleaseList", () => {
     ).toHaveProperty("disabled", true);
   });
 
+  it("offers no delete while the first watch of a list has not answered", () => {
+    setup({ sources: { ...releaseFixtures(), unfresh: ["Environment"] } });
+    expect(
+      screen.getByRole("checkbox", { name: "Select camunda-8-9-1" }),
+    ).toHaveProperty("disabled", true);
+    expect(screen.queryByText(/^Delete is possible when/)).toBeNull();
+  });
+
   it("offers no delete while changes are off", async () => {
     setup({ mode: undefined });
     expect(screen.getByText(CHANGES_OFF)).toBeTruthy();

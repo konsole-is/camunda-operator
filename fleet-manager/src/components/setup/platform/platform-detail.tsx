@@ -5,14 +5,24 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
 import { EditorSection } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
-import { type ReadError, type SourceReads } from "@/lib/k8s/unread";
+import {
+  deleteWaits,
+  type ReadError,
+  type SourceReads,
+  unreadKinds,
+} from "@/lib/k8s/unread";
 import { defaultRepositories } from "@/lib/merge";
-import { platformDeleteBlock } from "@/lib/usage";
+import {
+  PLATFORM_USER_KINDS,
+  pendingDeleteBlock,
+  platformDeleteBlock,
+} from "@/lib/usage";
 import type { WriteMode } from "@/lib/write/types";
 import type { ImagesTable } from "@/startup/bundled-data";
 import { AuthSection } from "./auth-section";
@@ -48,8 +58,11 @@ import { UsersSection } from "./users-section";
  * PlatformDetail edits the platform config name of sources with the form
  * state of useSetupEditor. A save and a delete each show a review with a dry
  * run before the write. The delete is offered only while nothing uses the
- * config and no list of a kind that can use it failed or is stale. Without
- * mode the form is disabled.
+ * config and no list of a kind that can use it failed, is stale, or waits
+ * for its first snapshot (deleteWaits). Without mode the form is disabled.
+ * While CamundaPlatformConfig is not read, the page says that the config can
+ * be old when the list has it, and shows no form and says that it has no
+ * current list of CamundaPlatformConfig when the page has no copy of it.
  */
 export function PlatformDetail({
   sources,
@@ -78,20 +91,39 @@ export function PlatformDetail({
   const { toast, show, dismiss } = useWriteToast();
   const users = usersOf(name, sources);
   const unread = unreadUserKinds(sources);
-  const block = platformDeleteBlock(name, sources, unread);
+  const block =
+    platformDeleteBlock(name, sources, unread) ??
+    pendingDeleteBlock(deleteWaits(sources, PLATFORM_USER_KINDS));
   const errors = draftErrors(draft);
   const count = changeCount(specOf(draftOf(base)), specOf(draft));
   const deleting = reviewing?.kind === "delete";
-  // A user can appear, or a kind that can use the config can turn
-  // unreadable, after the delete review opened. A delete that already runs
-  // cannot stop.
-  if (deleting && !writing && block) editor.cancel();
+  // A user can appear, a kind that can use the config can turn unreadable,
+  // or another actor can delete the config, after the delete review opened.
+  // A delete that already runs cannot stop.
+  if (deleting && !writing && (block || !live)) editor.cancel();
 
   if (!live && !base) {
+    if (!unreadKinds(sources).includes("CamundaPlatformConfig")) {
+      return (
+        <p role="alert" className="text-sm text-bad">
+          The platform config {name} does not exist.
+        </p>
+      );
+    }
     return (
-      <p role="alert" className="text-sm text-bad">
-        The platform config {name} does not exist.
-      </p>
+      <div className="flex flex-col gap-6">
+        <header>
+          <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
+            {name}
+          </h1>
+        </header>
+        {sources.errors.map((e) => (
+          <p key={e.kind} role="alert" className="text-sm text-bad">
+            Could not read {e.kind}: {e.message}
+          </p>
+        ))}
+        <NotRead kinds={["CamundaPlatformConfig"]} />
+      </div>
     );
   }
 
@@ -133,6 +165,9 @@ export function PlatformDetail({
         <p role="alert" className="text-sm text-bad">
           The platform config {name} was deleted.
         </p>
+      )}
+      {live && unreadKinds(sources).includes("CamundaPlatformConfig") && (
+        <OldCopy noun="platform config" />
       )}
       <p
         role="note"

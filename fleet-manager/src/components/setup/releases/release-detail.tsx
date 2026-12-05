@@ -2,11 +2,16 @@
 
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { NotRead } from "@/components/fleet/not-read";
 import type { SecretRefs } from "@/components/fleet/secret-ref-picker";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Resource } from "@/lib/k8s/kinds";
-import type { ReadError, SourceReads } from "@/lib/k8s/unread";
+import {
+  type ReadError,
+  type SourceReads,
+  unreadKinds,
+} from "@/lib/k8s/unread";
 import type {
   Change,
   Preview,
@@ -89,7 +94,9 @@ export function ReleaseDetailLive({
  * ReleaseDetail is the page of the release name, with a tab for each
  * entry of RELEASE_TABS: the Settings tab, and the Rollout tab, which moves
  * clusters to the release and is the only tab that reads rollout. A tab
- * change sets the tab query parameter without a navigation.
+ * change sets the tab query parameter without a navigation. While
+ * CamundaRelease is not read and the page has no copy of the release, it
+ * shows no tabs and says that the release is not known.
  */
 export function ReleaseDetail({
   sources,
@@ -140,47 +147,58 @@ export function ReleaseDetail({
           </Link>
         </Button>
       </header>
-      <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList>
-          {RELEASE_TABS.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="settings">
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <ReleaseSettings
-              sources={sources}
-              name={name}
-              imagesTable={imagesTable}
-              secrets={secrets}
-              mode={mode}
-              actions={actions}
-            />
-            <ReleaseEnvironments
-              release={name}
-              environments={sources.environments}
-            />
-          </div>
-        </TabsContent>
-        <TabsContent value="rollout">
-          {release ? (
-            <RolloutTab
-              release={release}
-              data={rolloutData}
-              mode={mode}
-              actions={actions}
-              failed={failed}
-              onFailed={setFailed}
-            />
-          ) : (
-            <p role="alert" className="text-sm text-bad">
-              The release {name} does not exist.
+      {!release && unreadKinds(sources).includes("CamundaRelease") ? (
+        <>
+          {sources.errors.map((e) => (
+            <p key={e.kind} role="alert" className="text-sm text-bad">
+              Could not read {e.kind}: {e.message}
             </p>
-          )}
-        </TabsContent>
-      </Tabs>
+          ))}
+          <NotRead kinds={["CamundaRelease"]} />
+        </>
+      ) : (
+        <Tabs value={tab} onValueChange={selectTab}>
+          <TabsList>
+            {RELEASE_TABS.map((t) => (
+              <TabsTrigger key={t.value} value={t.value}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="settings">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <ReleaseSettings
+                sources={sources}
+                name={name}
+                imagesTable={imagesTable}
+                secrets={secrets}
+                mode={mode}
+                actions={actions}
+              />
+              <ReleaseEnvironments
+                release={name}
+                environments={sources.environments}
+              />
+            </div>
+          </TabsContent>
+          <TabsContent value="rollout">
+            {release ? (
+              <RolloutTab
+                release={release}
+                data={rolloutData}
+                mode={mode}
+                actions={actions}
+                failed={failed}
+                onFailed={setFailed}
+              />
+            ) : (
+              <p role="alert" className="text-sm text-bad">
+                The release {name} does not exist.
+              </p>
+            )}
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }

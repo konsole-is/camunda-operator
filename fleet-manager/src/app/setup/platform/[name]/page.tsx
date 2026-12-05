@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { PlatformDetailLive } from "@/components/setup/platform/platform-detail";
 import { loadImagesTable } from "@/lib/bundled/images";
-import { get } from "@/lib/k8s/read";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
 import {
   applyPlatformConfigChange,
@@ -17,13 +17,15 @@ export default async function PlatformConfigPage({
   params,
 }: PageProps<"/setup/platform/[name]">) {
   const { name } = await params;
-  const [found, sources, mode, imagesTable] = await Promise.all([
-    get("CamundaPlatformConfig", undefined, name),
+  const [sources, mode, imagesTable] = await Promise.all([
     loadPlatformSources(),
     writeMode().catch(() => undefined),
     loadImagesTable(),
   ]);
-  if (!found) notFound();
+  const { readErrors, platformConfigs } = sources;
+  if (knownAbsent(readErrors, "CamundaPlatformConfig", platformConfigs, name)) {
+    notFound();
+  }
   return (
     <PlatformDetailLive
       initial={sources}

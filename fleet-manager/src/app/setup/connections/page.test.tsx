@@ -17,6 +17,8 @@ vi.mock("@/lib/k8s/hooks", () => ({
     items: initial,
   }),
   useWatchesFresh: (lists: unknown[]) => lists.map(() => false),
+  // A watch that is not fresh here never answered and is overdue.
+  useWatchesOverdue: (lists: unknown[]) => lists.map(() => true),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),

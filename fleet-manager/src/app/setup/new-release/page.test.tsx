@@ -38,6 +38,7 @@ vi.mock("@/lib/k8s/hooks", () => ({
     items: initial,
   }),
   useWatchesFresh: (lists: unknown[]) => lists.map(() => true),
+  useWatchesOverdue: (lists: unknown[]) => lists.map(() => false),
   useGitSync: () => "waiting",
   useGitGone: () => "waiting",
 }));

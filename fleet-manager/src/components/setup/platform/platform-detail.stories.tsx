@@ -81,3 +81,26 @@ export const UsersNotKnown: Story = {
     },
   },
 };
+
+export const OldCopy: Story = {
+  name: "Config whose list stopped being read",
+  args: {
+    sources: {
+      ...platformFixtures(),
+      errors: [{ kind: "CamundaPlatformConfig", message: "watch failed" }],
+      stale: ["CamundaPlatformConfig"],
+    },
+  },
+};
+
+export const NotRead: Story = {
+  name: "Platform configs that could not be read",
+  args: {
+    sources: {
+      ...platformFixtures(),
+      platformConfigs: [],
+      errors: [{ kind: "CamundaPlatformConfig", message: "forbidden" }],
+      stale: ["CamundaPlatformConfig"],
+    },
+  },
+};

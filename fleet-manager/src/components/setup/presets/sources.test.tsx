@@ -23,6 +23,16 @@ afterEach(() => {
 });
 
 describe("usePresetSources", () => {
+  it("marks no list pending before the first snapshots, and each list unfresh", () => {
+    const { result } = renderHook(
+      () => usePresetSources({ ...presetFixtures(), readErrors: [] }),
+      { wrapper },
+    );
+    expect(result.current.pending).toEqual([]);
+    expect(result.current.unfresh).toContain("CamundaCluster");
+    expect(result.current.unfresh).toHaveLength(13);
+  });
+
   it("does not show a failed server read again after its watch answered and the connection dropped", async () => {
     const initial = {
       ...presetFixtures(),

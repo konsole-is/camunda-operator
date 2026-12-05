@@ -303,6 +303,39 @@ describe("ReleaseSettings", () => {
     });
   });
 
+  it("says that the release can be old while its list is not current", () => {
+    setup({
+      name: "camunda-8-9-1",
+      sources: { ...releaseFixtures(), stale: ["CamundaRelease"] },
+    });
+    expect(
+      screen.getByText(
+        "This is the release as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the release can be old while its list is current", () => {
+    setup({
+      name: "camunda-8-9-1",
+      sources: { ...releaseFixtures(), stale: ["CamundaCluster"] },
+    });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
+  });
+
+  it("closes the delete review when another actor deletes the release", () => {
+    const { rerender } = setup({ name: "camunda-8-9-1" });
+    openDeleteReview("camunda-8-9-1");
+    const sources = releaseFixtures();
+    sources.releases = sources.releases.filter(
+      (r) => r.metadata.name !== "camunda-8-9-1",
+    );
+    rerender(sources);
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("closes the delete review when a claim names the release", () => {
     const { rerender } = setup({ name: "camunda-8-9-1" });
     openDeleteReview("camunda-8-9-1");
@@ -332,6 +365,21 @@ describe("ReleaseSettings", () => {
         "Delete is possible when the fleet manager can read CamundaClusterClaim.",
       ),
     ).toBeTruthy();
+  });
+
+  it("offers no delete while the first watch of a list has not answered", () => {
+    setup({
+      name: "camunda-8-9-1",
+      sources: { ...releaseFixtures(), unfresh: ["CamundaCluster"] },
+    });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Review the delete" }),
+    ).toBeNull();
   });
 
   it("offers no delete while a list has no snapshot on the connection", () => {

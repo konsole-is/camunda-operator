@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { EnvironmentEditorLive } from "@/components/setup/environments/environment-editor";
-import { get } from "@/lib/k8s/read";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
 import {
   applyEnvironmentChange,
@@ -18,12 +18,12 @@ export default async function EnvironmentPage({
   params,
 }: PageProps<"/setup/environments/[name]">) {
   const { name } = await params;
-  const [found, sources, mode] = await Promise.all([
-    get("Environment", undefined, name),
+  const [sources, mode] = await Promise.all([
     loadEnvironments(),
     writeMode().catch(() => undefined),
   ]);
-  if (!found) notFound();
+  const { readErrors, environments } = sources;
+  if (knownAbsent(readErrors, "Environment", environments, name)) notFound();
   return (
     <EnvironmentEditorLive
       initial={sources}

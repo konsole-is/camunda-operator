@@ -19,14 +19,23 @@ import { PresetListLive } from "./preset-list";
 import type { PresetActions, PresetSources } from "./sources";
 
 const failing = vi.hoisted(() => ({ kind: "" }));
-const watch = vi.hoisted(() => ({ stale: [] as string[] }));
+// stale holds each kind whose watch never answered and is overdue, waiting
+// each kind whose watch has not answered yet and is not overdue.
+const watch = vi.hoisted(() => ({
+  stale: [] as string[],
+  waiting: [] as string[],
+}));
 vi.mock("@/lib/k8s/hooks", () => ({
   useResources: (kind: string, _opts: unknown, initial: unknown[]) => ({
     items: initial,
     ...(kind === failing.kind && { error: `${kind} is forbidden` }),
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
-    lists.map((l) => !watch.stale.includes(l.kind)),
+    lists.map(
+      (l) => !watch.stale.includes(l.kind) && !watch.waiting.includes(l.kind),
+    ),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map((l) => watch.stale.includes(l.kind)),
   useGitSync: () => "waiting",
   useGitGone: () => "waiting",
 }));
@@ -35,6 +44,7 @@ afterEach(() => {
   cleanup();
   failing.kind = "";
   watch.stale = [];
+  watch.waiting = [];
 });
 
 function setup(
@@ -287,6 +297,16 @@ describe("PresetList", () => {
       "disabled",
       false,
     );
+  });
+
+  it("offers no delete while the first watch of a list of users has not answered", () => {
+    watch.waiting = ["CamundaClusterClaim"];
+    setup();
+    expect(within(rowOf(/spare/)).getByRole("checkbox")).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(within(rowOf(/spare/)).getByText("Unused")).toBeTruthy();
   });
 
   it("closes the delete review while the watch of a list of users reconnects", () => {

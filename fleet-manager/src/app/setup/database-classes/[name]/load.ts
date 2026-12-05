@@ -3,6 +3,7 @@ import type { ClassSnapshot } from "@/components/setup/database-classes/sources"
 import { settingsHref } from "@/lib/databaseservers/classes";
 import type { SettingsRead } from "@/lib/databaseservers/settings-object";
 import { readSettingsObject } from "@/lib/k8s/settings-object";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { loadDatabaseClasses } from "../load";
 
 /**
@@ -17,12 +18,12 @@ export async function loadDatabaseClass(
   name: string,
 ): Promise<{ initial: ClassSnapshot; read?: SettingsRead } | undefined> {
   const initial = await loadDatabaseClasses();
-  if (initial.readErrors?.some((e) => e.kind === "DatabaseServerClass")) {
-    return { initial };
+  const { classes, readErrors } = initial;
+  if (knownAbsent(readErrors, "DatabaseServerClass", classes, name)) {
+    return undefined;
   }
-  const cls = initial.classes.find((c) => c.metadata.name === name);
-  if (!cls) return undefined;
-  const ref = cls.spec.parametersRef;
+  const cls = classes.find((c) => c.metadata.name === name);
+  const ref = cls?.spec.parametersRef;
   if (!ref || settingsHref(ref)) return { initial };
   return { initial, read: await readSettingsObject(ref) };
 }
