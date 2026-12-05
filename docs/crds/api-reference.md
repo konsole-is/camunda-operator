@@ -35,6 +35,25 @@ Package v1 contains API Schema definitions for the core v1 API group.
 
 
 
+#### AWSSecretStoreSpec
+
+
+
+AWSSecretStoreSpec is a store in AWS Secrets Manager.
+
+
+
+_Appears in:_
+- [SecretStoreSpec](#secretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `region` _string_ | Region is the AWS region of the secrets. When it is not set, Camunda<br />takes the region from the AWS_REGION variable of the pod or from the<br />instance metadata of the node. |  | MinLength: 1 <br />Optional: \{\} <br /> |
+| `pathPrefix` _string_ | PathPrefix is put in front of each secret name to form the AWS secret<br />ID, with no separator added. For example, the prefix camunda/ and the<br />secret db-password read the AWS secret camunda/db-password. |  | Optional: \{\} <br /> |
+| `containerSecretID` _string_ | ContainerSecretID names one AWS secret whose value is a flat JSON<br />object. Each key of the object is one secret. PathPrefix applies to<br />this ID too. It cannot be set together with batch.enabled. |  | Pattern: `\S` <br />Optional: \{\} <br /> |
+| `batch` _[SecretStoreBatchSpec](#secretstorebatchspec)_ | Batch reads several secrets in one call to AWS. The IAM role then<br />also needs the action secretsmanager:BatchGetSecretValue. |  | Optional: \{\} <br /> |
+
+
 #### AdminMappingRule
 
 
@@ -454,7 +473,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster is the configuration baseline that the clusters that reference<br />the preset get. It uses the CamundaCluster spec type. A preset must not<br />set the references of one cluster: platformConfigRef, presetRef,<br />releaseRef, storage, backupStorageRef, and documentStorageRef. It<br />must also not set externalUrl, serviceAccount,<br />connectors.serviceAccount.name, monitoring, suspend, or pause.<br />It must also not set the fields that belong to a CamundaRelease:<br />version and connectors.version. An explicit zero value, such as an<br />empty presetRef or suspend: false, counts as unset. Templated YAML<br />often renders unset fields in this way. The CamundaCluster doc gives<br />the details of each field. The CamundaClusterPreset doc gives the merge<br />rules. |  | Required: \{\} <br /> |
+| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster is the configuration baseline that the clusters that reference<br />the preset get. It uses the CamundaCluster spec type. A preset must not<br />set the references of one cluster: platformConfigRef, presetRef,<br />releaseRef, storage, backupStorageRef, and documentStorageRef. It<br />must also not set externalUrl, serviceAccount, secrets,<br />connectors.serviceAccount.name, monitoring, suspend, or pause.<br />It must also not set the fields that belong to a CamundaRelease:<br />version and connectors.version. An explicit zero value, such as an<br />empty presetRef or suspend: false, counts as unset. Templated YAML<br />often renders unset fields in this way. The CamundaCluster doc gives<br />the details of each field. The CamundaClusterPreset doc gives the merge<br />rules. |  | Required: \{\} <br /> |
 
 
 #### CamundaClusterSpec
@@ -483,6 +502,7 @@ _Appears in:_
 | `version` _string_ | Version is the Camunda version to deploy, as a full semantic version.<br />Required unless the resolved release provides it. Forbidden in a<br />preset. The operator refuses a version whose minor it does not support,<br />with Ready reason UnsupportedVersion, also when the version comes from<br />the release. The operator also refuses a version below the<br />version that the brokers run, with Ready reason VersionDowngradeRefused.<br />The annotation camunda.io/allow-version-downgrade on the CamundaCluster,<br />set to that version, permits it.<br />The operator also refuses a version more than one minor above the<br />version that the brokers run, in the same major, with Ready reason<br />VersionSkipRefused. No annotation permits that move. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the external base URL of the cluster. The operator uses<br />it for OIDC redirect URLs and web application links. It creates no<br />Ingress. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount of every workload except<br />the connectors, which connectors.serviceAccount configures. The<br />workloads get access to the buckets of backupStorageRef and<br />documentStorageRef through this identity. When the operator creates<br />the account, it adds the identity annotation of each bucket that names<br />one. When the annotations carry azure.workload.identity/client-id, the<br />pods of these workloads, the backup Jobs included, get the label<br />azure.workload.identity/use: "true". When name is unset, the account<br />is &lt;name&gt;-camunda. The pods need no account while neither the cluster<br />nor its preset sets this block and no referenced bucket uses workload<br />identity. The operator then deletes the account only when the cluster<br />owns it, because the operator created it or took it over. An account<br />of that name that you created stays. |  | Optional: \{\} <br /> |
+| `secrets` _[SecretsSpec](#secretsspec)_ | Secrets configures the store that the cluster resolves process secrets<br />from: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.<br />Every workload except the connectors reads the store. The AWS and GCP<br />stores authenticate through the workload identity of serviceAccount.<br />Needs Camunda 8.10 or later: on an older version, Ready is False with<br />reason UnsupportedVersion. Forbidden in a preset. |  | Optional: \{\} <br /> |
 | `auth` _[ClusterAuthSpec](#clusterauthspec)_ | Auth holds the credentials of this cluster and the identities that get<br />its admin role. Under OIDC, it holds the client credentials and the<br />administrators. Under basic authentication, it holds the admin<br />credential that the operator owns. |  | Optional: \{\} <br /> |
 | `zeebe` _[ZeebeSpec](#zeebespec)_ | Zeebe configures the brokers. |  | Optional: \{\} <br /> |
 | `gateway` _[GatewaySpec](#gatewayspec)_ | Gateway configures the gateway. |  | Optional: \{\} <br /> |
@@ -1658,6 +1678,41 @@ _Appears in:_
 | `caBundleSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CABundleSecretRef names the Secret key that holds the certificate<br />authority of Keycloak, in PEM form. The operator signs in to Keycloak to<br />register the login callbacks of Optimize. It then trusts this authority<br />and the trust store of its own image. Set it when a public authority did<br />not sign the certificate of Keycloak. It is valid only with an https<br />url. |  | Optional: \{\} <br /> |
 
 
+#### FileSecretStoreSpec
+
+
+
+FileSecretStoreSpec is a store of secrets in Kubernetes Secrets.
+
+
+
+_Appears in:_
+- [SecretStoreSpec](#secretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `secretRefs` _[LocalSecretRef](#localsecretref) array_ | SecretRefs names the Secrets, in the namespace of the cluster, that<br />hold the secrets. Each key of a Secret is one secret: the key is the<br />name of the secret, and the value is its value. Camunda resolves only<br />a name of letters, digits, _ and -, so a key such as api.key does not<br />resolve. A missing Secret sets Ready to False with reason<br />MissingSecret. A key that two listed Secrets hold sets Ready to False<br />with reason InvalidReference. A changed value takes effect without a<br />restart of the pods. It arrives after the kubelet updates the files of<br />the pod and after the cache ttl. |  | MaxItems: 16 <br />MinItems: 1 <br /> |
+
+
+#### GCPSecretStoreSpec
+
+
+
+GCPSecretStoreSpec is a store in GCP Secret Manager.
+
+
+
+_Appears in:_
+- [SecretStoreSpec](#secretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `projectID` _string_ | ProjectID is the GCP project that holds the secrets. When it is not<br />set, Camunda takes the default project of the application default<br />credentials, for example from the GKE metadata server. Without one,<br />the pods fail to start. |  | Pattern: `\S` <br />Optional: \{\} <br /> |
+| `pathPrefix` _string_ | PathPrefix is put in front of each secret name to form the GCP secret<br />ID, with no separator added. GCP secret IDs allow letters, digits, _<br />and - only, so use a prefix such as camunda-. |  | MaxLength: 255 <br />Pattern: `^[a-zA-Z0-9_-]*$` <br />Optional: \{\} <br /> |
+| `endpoint` _string_ | Endpoint replaces the global Secret Manager endpoint, for example<br />with a regional endpoint such as<br />secretmanager.europe-west1.rep.googleapis.com:443. |  | Pattern: `\S` <br />Optional: \{\} <br /> |
+| `containerSecretID` _string_ | ContainerSecretID names one GCP secret whose value is a flat JSON<br />object. Each key of the object is one secret. PathPrefix applies to<br />this ID too, and the two together are at most 255 characters. |  | MaxLength: 255 <br />Pattern: `^[a-zA-Z0-9_-]*$` <br />Optional: \{\} <br /> |
+
+
 #### GCSCredentials
 
 
@@ -1954,6 +2009,23 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the Secret that holds the value. |  | MinLength: 1 <br /> |
 | `key` _string_ | Key is the key in the Secret that holds the value. |  | MinLength: 1 <br /> |
+
+
+#### LocalSecretRef
+
+
+
+LocalSecretRef references a whole Secret in the namespace of the object
+that holds the reference.
+
+
+
+_Appears in:_
+- [FileSecretStoreSpec](#filesecretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | Name is the name of the Secret. |  | MinLength: 1 <br /> |
 
 
 #### LogicalBackupElasticsearch
@@ -3621,6 +3693,23 @@ _Appears in:_
 | `elasticsearch` |  |
 
 
+#### SecretCacheSpec
+
+
+
+SecretCacheSpec configures the cache of resolved secrets.
+
+
+
+_Appears in:_
+- [SecretsSpec](#secretsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `ttl` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta)_ | TTL is how long the cluster serves a resolved secret from the cache<br />before it reads the store again. It is a whole number of minutes, at<br />least 1m. Camunda defaults to 20m. |  | MaxLength: 32 <br />Type: string <br />Optional: \{\} <br /> |
+| `maxSize` _integer_ | MaxSize is the largest number of secrets in the cache. Camunda<br />defaults to 1000. |  | Minimum: 1 <br />Optional: \{\} <br /> |
+
+
 #### SecretKeyRef
 
 
@@ -3643,6 +3732,61 @@ _Appears in:_
 | `name` _string_ | Name is the name of the Secret that holds the value. |  | MinLength: 1 <br /> |
 | `namespace` _string_ | Namespace is the namespace of the Secret. |  | MinLength: 1 <br /> |
 | `key` _string_ | Key is the key in the Secret that holds the value. |  | MinLength: 1 <br /> |
+
+
+#### SecretStoreBatchSpec
+
+
+
+SecretStoreBatchSpec configures the batch reads of an AWS store.
+
+
+
+_Appears in:_
+- [AWSSecretStoreSpec](#awssecretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `enabled` _boolean_ | Enabled turns the batch reads on. Camunda defaults to false. |  | Optional: \{\} <br /> |
+| `size` _integer_ | Size is the largest number of secrets in one batch read. Camunda<br />defaults to 20. |  | Maximum: 20 <br />Minimum: 1 <br />Optional: \{\} <br /> |
+
+
+#### SecretStoreSpec
+
+
+
+SecretStoreSpec selects the store of a cluster. Exactly one of file, aws,
+and gcp is set.
+
+
+
+_Appears in:_
+- [SecretsSpec](#secretsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `file` _[FileSecretStoreSpec](#filesecretstorespec)_ | File reads secrets from Kubernetes Secrets in the namespace of the<br />cluster. |  | Optional: \{\} <br /> |
+| `aws` _[AWSSecretStoreSpec](#awssecretstorespec)_ | AWS reads secrets from AWS Secrets Manager. |  | Optional: \{\} <br /> |
+| `gcp` _[GCPSecretStoreSpec](#gcpsecretstorespec)_ | GCP reads secrets from GCP Secret Manager. |  | Optional: \{\} <br /> |
+
+
+#### SecretsSpec
+
+
+
+SecretsSpec configures the secret store that a cluster resolves process
+secrets from. It is the Camunda configuration camunda.secrets, with the
+store ID default. It needs Camunda 8.10 or later.
+
+
+
+_Appears in:_
+- [CamundaClusterSpec](#camundaclusterspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `store` _[SecretStoreSpec](#secretstorespec)_ | Store is the one store that the cluster reads secrets from. |  |  |
+| `cache` _[SecretCacheSpec](#secretcachespec)_ | Cache configures the cache of resolved secrets. When it is not set,<br />Camunda keeps its defaults: a ttl of 20m and a maxSize of 1000. |  | Optional: \{\} <br /> |
 
 
 #### ServiceAccountSpec

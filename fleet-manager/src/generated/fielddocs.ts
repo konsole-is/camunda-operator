@@ -524,6 +524,86 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.secrets": {
+        "description": "Secrets configures the store that the cluster resolves process secrets\nfrom: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.\nEvery workload except the connectors reads the store. The AWS and GCP\nstores authenticate through the workload identity of serviceAccount.\nNeeds Camunda 8.10 or later: on an older version, Ready is False with\nreason UnsupportedVersion. Forbidden in a preset.",
+        "anchor": "#camundaclusterspec"
+      },
+      "spec.secrets.cache": {
+        "description": "Cache configures the cache of resolved secrets. When it is not set,\nCamunda keeps its defaults: a ttl of 20m and a maxSize of 1000.",
+        "anchor": "#secretsspec"
+      },
+      "spec.secrets.cache.maxSize": {
+        "description": "MaxSize is the largest number of secrets in the cache. Camunda\ndefaults to 1000.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.secrets.cache.ttl": {
+        "description": "TTL is how long the cluster serves a resolved secret from the cache\nbefore it reads the store again. It is a whole number of minutes, at\nleast 1m. Camunda defaults to 20m.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.secrets.store": {
+        "description": "Store is the one store that the cluster reads secrets from.",
+        "anchor": "#secretsspec"
+      },
+      "spec.secrets.store.aws": {
+        "description": "AWS reads secrets from AWS Secrets Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.secrets.store.aws.batch": {
+        "description": "Batch reads several secrets in one call to AWS. The IAM role then\nalso needs the action secretsmanager:BatchGetSecretValue.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.aws.batch.enabled": {
+        "description": "Enabled turns the batch reads on. Camunda defaults to false.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.secrets.store.aws.batch.size": {
+        "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.secrets.store.aws.containerSecretID": {
+        "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.aws.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the AWS secret\nID, with no separator added. For example, the prefix camunda/ and the\nsecret db-password read the AWS secret camunda/db-password.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.aws.region": {
+        "description": "Region is the AWS region of the secrets. When it is not set, Camunda\ntakes the region from the AWS_REGION variable of the pod or from the\ninstance metadata of the node.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.file": {
+        "description": "File reads secrets from Kubernetes Secrets in the namespace of the\ncluster.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.secrets.store.file.secretRefs": {
+        "description": "SecretRefs names the Secrets, in the namespace of the cluster, that\nhold the secrets. Each key of a Secret is one secret: the key is the\nname of the secret, and the value is its value. Camunda resolves only\na name of letters, digits, _ and -, so a key such as api.key does not\nresolve. A missing Secret sets Ready to False with reason\nMissingSecret. A key that two listed Secrets hold sets Ready to False\nwith reason InvalidReference. A changed value takes effect without a\nrestart of the pods. It arrives after the kubelet updates the files of\nthe pod and after the cache ttl.",
+        "anchor": "#filesecretstorespec"
+      },
+      "spec.secrets.store.file.secretRefs.name": {
+        "description": "Name is the name of the Secret.",
+        "anchor": "#localsecretref"
+      },
+      "spec.secrets.store.gcp": {
+        "description": "GCP reads secrets from GCP Secret Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.secrets.store.gcp.containerSecretID": {
+        "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.secrets.store.gcp.endpoint": {
+        "description": "Endpoint replaces the global Secret Manager endpoint, for example\nwith a regional endpoint such as\nsecretmanager.europe-west1.rep.googleapis.com:443.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.secrets.store.gcp.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.secrets.store.gcp.projectID": {
+        "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
+        "anchor": "#gcpsecretstorespec"
+      },
       "spec.serviceAccount": {
         "description": "ServiceAccount configures the ServiceAccount of every workload except\nthe connectors, which connectors.serviceAccount configures. The\nworkloads get access to the buckets of backupStorageRef and\ndocumentStorageRef through this identity. When the operator creates\nthe account, it adds the identity annotation of each bucket that names\none. When the annotations carry azure.workload.identity/client-id, the\npods of these workloads, the backup Jobs included, get the label\nazure.workload.identity/use: \"true\". When name is unset, the account\nis <name>-camunda. The pods need no account while neither the cluster\nnor its preset sets this block and no referenced bucket uses workload\nidentity. The operator then deletes the account only when the cluster\nowns it, because the operator created it or took it over. An account\nof that name that you created stays.",
         "anchor": "#camundaclusterspec"
@@ -803,7 +883,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterpreset"
       },
       "spec.cluster": {
-        "description": "Cluster is the configuration baseline that the clusters that reference\nthe preset get. It uses the CamundaCluster spec type. A preset must not\nset the references of one cluster: platformConfigRef, presetRef,\nreleaseRef, storage, backupStorageRef, and documentStorageRef. It\nmust also not set externalUrl, serviceAccount,\nconnectors.serviceAccount.name, monitoring, suspend, or pause.\nIt must also not set the fields that belong to a CamundaRelease:\nversion and connectors.version. An explicit zero value, such as an\nempty presetRef or suspend: false, counts as unset. Templated YAML\noften renders unset fields in this way. The CamundaCluster doc gives\nthe details of each field. The CamundaClusterPreset doc gives the merge\nrules.",
+        "description": "Cluster is the configuration baseline that the clusters that reference\nthe preset get. It uses the CamundaCluster spec type. A preset must not\nset the references of one cluster: platformConfigRef, presetRef,\nreleaseRef, storage, backupStorageRef, and documentStorageRef. It\nmust also not set externalUrl, serviceAccount, secrets,\nconnectors.serviceAccount.name, monitoring, suspend, or pause.\nIt must also not set the fields that belong to a CamundaRelease:\nversion and connectors.version. An explicit zero value, such as an\nempty presetRef or suspend: false, counts as unset. Templated YAML\noften renders unset fields in this way. The CamundaCluster doc gives\nthe details of each field. The CamundaClusterPreset doc gives the merge\nrules.",
         "anchor": "#camundaclusterpresetspec"
       },
       "spec.cluster.admin": {
@@ -1257,6 +1337,86 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
+      },
+      "spec.cluster.secrets": {
+        "description": "Secrets configures the store that the cluster resolves process secrets\nfrom: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.\nEvery workload except the connectors reads the store. The AWS and GCP\nstores authenticate through the workload identity of serviceAccount.\nNeeds Camunda 8.10 or later: on an older version, Ready is False with\nreason UnsupportedVersion. Forbidden in a preset.",
+        "anchor": "#camundaclusterspec"
+      },
+      "spec.cluster.secrets.cache": {
+        "description": "Cache configures the cache of resolved secrets. When it is not set,\nCamunda keeps its defaults: a ttl of 20m and a maxSize of 1000.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.cache.maxSize": {
+        "description": "MaxSize is the largest number of secrets in the cache. Camunda\ndefaults to 1000.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.cache.ttl": {
+        "description": "TTL is how long the cluster serves a resolved secret from the cache\nbefore it reads the store again. It is a whole number of minutes, at\nleast 1m. Camunda defaults to 20m.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.store": {
+        "description": "Store is the one store that the cluster reads secrets from.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.store.aws": {
+        "description": "AWS reads secrets from AWS Secrets Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch": {
+        "description": "Batch reads several secrets in one call to AWS. The IAM role then\nalso needs the action secretsmanager:BatchGetSecretValue.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch.enabled": {
+        "description": "Enabled turns the batch reads on. Camunda defaults to false.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.batch.size": {
+        "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.containerSecretID": {
+        "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the AWS secret\nID, with no separator added. For example, the prefix camunda/ and the\nsecret db-password read the AWS secret camunda/db-password.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.region": {
+        "description": "Region is the AWS region of the secrets. When it is not set, Camunda\ntakes the region from the AWS_REGION variable of the pod or from the\ninstance metadata of the node.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.file": {
+        "description": "File reads secrets from Kubernetes Secrets in the namespace of the\ncluster.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs": {
+        "description": "SecretRefs names the Secrets, in the namespace of the cluster, that\nhold the secrets. Each key of a Secret is one secret: the key is the\nname of the secret, and the value is its value. Camunda resolves only\na name of letters, digits, _ and -, so a key such as api.key does not\nresolve. A missing Secret sets Ready to False with reason\nMissingSecret. A key that two listed Secrets hold sets Ready to False\nwith reason InvalidReference. A changed value takes effect without a\nrestart of the pods. It arrives after the kubelet updates the files of\nthe pod and after the cache ttl.",
+        "anchor": "#filesecretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs.name": {
+        "description": "Name is the name of the Secret.",
+        "anchor": "#localsecretref"
+      },
+      "spec.cluster.secrets.store.gcp": {
+        "description": "GCP reads secrets from GCP Secret Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.containerSecretID": {
+        "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.endpoint": {
+        "description": "Endpoint replaces the global Secret Manager endpoint, for example\nwith a regional endpoint such as\nsecretmanager.europe-west1.rep.googleapis.com:443.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.projectID": {
+        "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
+        "anchor": "#gcpsecretstorespec"
       },
       "spec.cluster.serviceAccount": {
         "description": "ServiceAccount configures the ServiceAccount of every workload except\nthe connectors, which connectors.serviceAccount configures. The\nworkloads get access to the buckets of backupStorageRef and\ndocumentStorageRef through this identity. When the operator creates\nthe account, it adds the identity annotation of each bucket that names\none. When the annotations carry azure.workload.identity/client-id, the\npods of these workloads, the backup Jobs included, get the label\nazure.workload.identity/use: \"true\". When name is unset, the account\nis <name>-camunda. The pods need no account while neither the cluster\nnor its preset sets this block and no referenced bucket uses workload\nidentity. The operator then deletes the account only when the cluster\nowns it, because the operator created it or took it over. An account\nof that name that you created stays.",
@@ -4675,6 +4835,86 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
+      },
+      "spec.cluster.secrets": {
+        "description": "Secrets configures the store that the cluster resolves process secrets\nfrom: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.\nEvery workload except the connectors reads the store. The AWS and GCP\nstores authenticate through the workload identity of serviceAccount.\nNeeds Camunda 8.10 or later: on an older version, Ready is False with\nreason UnsupportedVersion. Forbidden in a preset.",
+        "anchor": "#camundaclusterspec"
+      },
+      "spec.cluster.secrets.cache": {
+        "description": "Cache configures the cache of resolved secrets. When it is not set,\nCamunda keeps its defaults: a ttl of 20m and a maxSize of 1000.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.cache.maxSize": {
+        "description": "MaxSize is the largest number of secrets in the cache. Camunda\ndefaults to 1000.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.cache.ttl": {
+        "description": "TTL is how long the cluster serves a resolved secret from the cache\nbefore it reads the store again. It is a whole number of minutes, at\nleast 1m. Camunda defaults to 20m.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.store": {
+        "description": "Store is the one store that the cluster reads secrets from.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.store.aws": {
+        "description": "AWS reads secrets from AWS Secrets Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch": {
+        "description": "Batch reads several secrets in one call to AWS. The IAM role then\nalso needs the action secretsmanager:BatchGetSecretValue.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch.enabled": {
+        "description": "Enabled turns the batch reads on. Camunda defaults to false.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.batch.size": {
+        "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.containerSecretID": {
+        "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the AWS secret\nID, with no separator added. For example, the prefix camunda/ and the\nsecret db-password read the AWS secret camunda/db-password.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.region": {
+        "description": "Region is the AWS region of the secrets. When it is not set, Camunda\ntakes the region from the AWS_REGION variable of the pod or from the\ninstance metadata of the node.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.file": {
+        "description": "File reads secrets from Kubernetes Secrets in the namespace of the\ncluster.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs": {
+        "description": "SecretRefs names the Secrets, in the namespace of the cluster, that\nhold the secrets. Each key of a Secret is one secret: the key is the\nname of the secret, and the value is its value. Camunda resolves only\na name of letters, digits, _ and -, so a key such as api.key does not\nresolve. A missing Secret sets Ready to False with reason\nMissingSecret. A key that two listed Secrets hold sets Ready to False\nwith reason InvalidReference. A changed value takes effect without a\nrestart of the pods. It arrives after the kubelet updates the files of\nthe pod and after the cache ttl.",
+        "anchor": "#filesecretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs.name": {
+        "description": "Name is the name of the Secret.",
+        "anchor": "#localsecretref"
+      },
+      "spec.cluster.secrets.store.gcp": {
+        "description": "GCP reads secrets from GCP Secret Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.containerSecretID": {
+        "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.endpoint": {
+        "description": "Endpoint replaces the global Secret Manager endpoint, for example\nwith a regional endpoint such as\nsecretmanager.europe-west1.rep.googleapis.com:443.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.projectID": {
+        "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
+        "anchor": "#gcpsecretstorespec"
       },
       "spec.cluster.serviceAccount": {
         "description": "ServiceAccount configures the ServiceAccount of every workload except\nthe connectors, which connectors.serviceAccount configures. The\nworkloads get access to the buckets of backupStorageRef and\ndocumentStorageRef through this identity. When the operator creates\nthe account, it adds the identity annotation of each bucket that names\none. When the annotations carry azure.workload.identity/client-id, the\npods of these workloads, the backup Jobs included, get the label\nazure.workload.identity/use: \"true\". When name is unset, the account\nis <name>-camunda. The pods need no account while neither the cluster\nnor its preset sets this block and no referenced bucket uses workload\nidentity. The operator then deletes the account only when the cluster\nowns it, because the operator created it or took it over. An account\nof that name that you created stays.",
