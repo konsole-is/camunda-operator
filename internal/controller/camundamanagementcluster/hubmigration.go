@@ -58,17 +58,17 @@ func (r *Reconciler) hubMigration(
 	databases components.Databases,
 ) (components.HubMigration, error) {
 	var seen components.HubObservation
-	var restapi *appsv1.Deployment
+	var writers []corev1.PodSpec
 	if mc.Spec.Hub != nil {
 		var err error
-		if restapi, seen.WebModeler, err = r.webModelerWriters(ctx, mc); err != nil {
+		if writers, seen.WebModeler, err = r.webModelerWriters(ctx, mc); err != nil {
 			return components.HubMigration{}, err
 		}
 	}
 
 	// A lost write at the end of the pass would let Hub migrate, without a
 	// backup, a database that the record does not name.
-	if components.SetWebModelerDatabase(mc, databases, restapi) {
+	if components.SetWebModelerDatabase(mc, databases, writers) {
 		if err := component.FlushStatus(ctx, rec); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the database of Web Modeler: %w", err)
 		}
@@ -103,13 +103,13 @@ func (r *Reconciler) hubMigration(
 	return step, nil
 }
 
-// webModelerWriters returns the Web Modeler restapi Deployment of mc, nil when
-// it does not exist, and the names of the restapi Deployment, ReplicaSets, and
-// pods that can still write the Web Modeler database.
+// webModelerWriters returns the pod specs and the names of the Web Modeler
+// restapi Deployment, ReplicaSets, and pods of mc that can still write the Web
+// Modeler database.
 func (r *Reconciler) webModelerWriters(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
-) (*appsv1.Deployment, []string, error) {
+) ([]corev1.PodSpec, []string, error) {
 	var restapi *appsv1.Deployment
 	var deployment appsv1.Deployment
 	key := client.ObjectKey{Namespace: mc.Namespace, Name: components.WebModelerRestapiName(mc)}
@@ -135,7 +135,19 @@ func (r *Reconciler) webModelerWriters(
 		return nil, nil, fmt.Errorf("listing the Web Modeler pods: %w", err)
 	}
 
-	return restapi, components.WebModelerWriters(restapi, sets.Items, pods.Items), nil
+	names := components.WebModelerWriters(restapi, sets.Items, pods.Items)
+	var specs []corev1.PodSpec
+	if restapi != nil {
+		specs = append(specs, restapi.Spec.Template.Spec)
+	}
+	for i := range sets.Items {
+		specs = append(specs, sets.Items[i].Spec.Template.Spec)
+	}
+	for i := range pods.Items {
+		specs = append(specs, pods.Items[i].Spec)
+	}
+
+	return specs, names, nil
 }
 
 // clearHubMigration removes a HubReady that a step of the move staged on an
@@ -174,8 +186,11 @@ func stageHubMigration(mc *v1.CamundaManagementCluster, step components.HubMigra
 		Message:            conditions.BoundMessage(step.Message),
 		ObservedGeneration: mc.GetGeneration(),
 	}
-	if prior != nil && prior.Status == metav1.ConditionFalse {
-		condition.LastTransitionTime = prior.LastTransitionTime
-	}
 	meta.SetStatusCondition(mc.GetStatusConditions(), condition)
+	// The Hub component stamps a new time on a condition that it took over from
+	// a step, and SetStatusCondition keeps that time while the status stays
+	// False.
+	if prior != nil && prior.Status == metav1.ConditionFalse {
+		meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady).LastTransitionTime = prior.LastTransitionTime
+	}
 }

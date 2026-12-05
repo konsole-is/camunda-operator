@@ -185,7 +185,7 @@ func TestDecideHubMigrationAwaitsTheBackup(t *testing.T) {
 			step := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
 			assert.Equal(t, HubPhaseQuiesce, step.Phase)
 			assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
-			assert.Contains(t, step.Message, "DatabaseConfig modeler-db")
+			assert.Contains(t, step.Message, "the database at "+modelerAddress)
 			assert.Contains(t, step.Message, `camunda.io/hub-migration-backup-taken: "true"`)
 			assert.Equal(t, v1.HubMigrationQuiesced, step.Record)
 			assert.False(t, step.Polls, "the annotation is an edit of the plane, which a watch reports")
@@ -227,7 +227,7 @@ func TestDecideHubMigrationMigrates(t *testing.T) {
 			})
 			assert.Equal(t, HubPhaseMigrate, step.Phase)
 			assert.Equal(t, v1.ReasonMigrating, step.Reason)
-			assert.Contains(t, step.Message, "DatabaseConfig modeler-db")
+			assert.Contains(t, step.Message, "the database at "+modelerAddress)
 			assert.Equal(t, v1.HubMigrationMigrating, step.Record)
 			assert.True(t, step.Polls)
 		})
@@ -457,10 +457,8 @@ func TestSetWebModelerDatabaseRecordsWebModeler(t *testing.T) {
 func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
 	t.Parallel()
 
-	leftover := func(env ...corev1.EnvVar) *appsv1.Deployment {
-		return &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
-			Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: restapiContainer, Env: env}}},
-		}}}
+	leftover := func(env ...corev1.EnvVar) []corev1.PodSpec {
+		return []corev1.PodSpec{{Containers: []corev1.Container{{Name: restapiContainer, Env: env}}}}
 	}
 	plane := func() *v1.CamundaManagementCluster {
 		mc := &v1.CamundaManagementCluster{}
@@ -504,15 +502,56 @@ func TestSetWebModelerDatabaseFollowsTheDatabaseThatStillRuns(t *testing.T) {
 		WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler",
 	}
 	mc.Spec.Hub.DatabaseConfigRef = "old-db"
-	old := &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
-		Spec: restapiReading("jdbc:postgresql://" + modelerAddress),
-	}}}
+	old := []corev1.PodSpec{restapiReading("jdbc:postgresql://" + modelerAddress)}
 
 	assert.False(t, HubMigrationPending(mc, modelerDatabases().Hub))
 	assert.True(t, SetWebModelerDatabase(mc, modelerDatabases(), old))
 	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: modelerAddress}, mc.Status.Hub)
 	assert.True(t, HubMigrationPending(mc, modelerDatabases().Hub))
 	assert.False(t, SetWebModelerDatabase(mc, modelerDatabases(), old), "the same database needs no write")
+}
+
+// During a rollout of Web Modeler from one database to another, the
+// Deployment names the new database while an old pod still writes the old one.
+// A move to Hub on the old database waits for a backup.
+func TestSetWebModelerDatabaseFollowsAnOldPodOfARollout(t *testing.T) {
+	t.Parallel()
+
+	mc := movingPlane("", nil)
+	mc.Status.Hub = &v1.HubStatus{
+		WebModelerDatabase:        "new-db",
+		WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler",
+	}
+	mc.Spec.Hub.DatabaseConfigRef = "old-db"
+	rollout := []corev1.PodSpec{
+		restapiReading("jdbc:postgresql://new.camunda.svc:5432/modeler"),
+		restapiReading("jdbc:postgresql://" + modelerAddress),
+	}
+
+	assert.True(t, SetWebModelerDatabase(mc, modelerDatabases(), rollout))
+	assert.True(t, HubMigrationPending(mc, modelerDatabases().Hub))
+	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
+	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
+}
+
+// The messages of the move name the database that Hub reads, and say where
+// its address comes from when the operator cannot read it.
+func TestHubMigrationMessagesNameTheDatabaseThatHubReads(t *testing.T) {
+	t.Parallel()
+
+	step := DecideHubMigration(movingPlane("", nil), modelerDatabases(), HubObservation{})
+	assert.Contains(t, step.Message, "Back up the database at "+modelerAddress+",")
+
+	reference := movingPlane("", nil)
+	reference.Spec.Hub.Restapi = &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+		Name: "SPRING_DATASOURCE_URL",
+		ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "datasource"}, Key: "url",
+		}},
+	}}}
+	step = DecideHubMigration(reference, modelerDatabases(), HubObservation{})
+	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason, "the DatabaseConfig of Web Modeler still matches")
+	assert.Contains(t, step.Message, "Back up the database that SPRING_DATASOURCE_URL in hub.restapi.extraEnv names")
 }
 
 // retargeted points spec.hub of mc at a DatabaseConfig of another name, and

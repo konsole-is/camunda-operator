@@ -18,6 +18,8 @@ package camundamanagementcluster
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -121,7 +123,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 		return HubMigration{Phase: HubPhaseNormal, Record: settledHubRecord(mc)}
 	}
 
-	database := mc.Spec.Hub.DatabaseConfigRef
+	database := hubDatabaseName(hubTargetAddress(mc, databases.Hub))
 	if recorded != v1.HubMigrationMigrating {
 		if suspended {
 			return HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced}
@@ -131,7 +133,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 				Phase:  HubPhaseQuiesce,
 				Reason: v1.ReasonAwaitingBackup,
 				Message: fmt.Sprintf(
-					"Web Modeler is gone. Back up the database of DatabaseConfig %s, then set the "+
+					"Web Modeler is gone. Back up %s, then set the "+
 						"annotation %s: %q on this CamundaManagementCluster. Hub then migrates the Web "+
 						"Modeler data in that database, and the migration cannot be undone",
 					database, HubMigrationBackupAnnotation, hubBackupConfirmed,
@@ -154,13 +156,13 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	}
 
 	message := fmt.Sprintf(
-		"One Hub pod migrates the Web Modeler data in the database of DatabaseConfig %s. Hub serves "+
+		"One Hub pod migrates the Web Modeler data in %s. Hub serves "+
 			"when that pod is ready",
 		database,
 	)
 	if failure := migrationFailure(pods); failure != "" {
 		message = fmt.Sprintf(
-			"The Hub pod that migrates the database of DatabaseConfig %s failed: %s. The operator does "+
+			"The Hub pod that migrates %s failed: %s. The operator does "+
 				"not roll back. Read the log of the pod, and correct the cause or restore the database "+
 				"from your backup",
 			database, failure,
@@ -201,6 +203,17 @@ func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 	}
 
 	return mc.Status.Hub.Migration
+}
+
+// hubDatabaseName names the database that Hub reads at address, for a message
+// that a user reads. An empty address is a datasource URL that the workload
+// block of Hub takes from a reference.
+func hubDatabaseName(address string) string {
+	if address == "" {
+		return "the database that SPRING_DATASOURCE_URL in hub.restapi.extraEnv names"
+	}
+
+	return "the database at " + address
 }
 
 // hubTargetAddress returns the RestapiDatabaseAddress of the Hub restapi
@@ -380,15 +393,16 @@ func datasourceURLAddress(url string) string {
 // when Web Modeler never applies without an error.
 //
 // While spec.webModeler is set, the record names its database and holds no
-// move. On a plane with spec.hub, restapi is the Web Modeler restapi
-// Deployment that still exists, or nil. The database that it reads replaces
-// the record. A Deployment that reads no database the operator
-// can name, beside no record, records the database of Hub, so that Hub waits
-// for a backup rather than migrating a database that nobody backed up.
+// move. On a plane with spec.hub, writers are the pod specs of the Web Modeler
+// restapi Deployment, its ReplicaSets, and its pods that still exist. When
+// one of them reads the database of Hub, that database becomes the record. A
+// plane with no record takes a database that a writer reads, or the database
+// of Hub when the writers read none that the operator can name, so that Hub
+// waits for a backup rather than migrating a database that nobody backed up.
 func SetWebModelerDatabase(
 	mc *v1.CamundaManagementCluster,
 	databases Databases,
-	restapi *appsv1.Deployment,
+	writers []corev1.PodSpec,
 ) bool {
 	var record v1.HubStatus
 	if mc.Status.Hub != nil {
@@ -402,14 +416,21 @@ func SetWebModelerDatabase(
 			WebModelerDatabase:        mc.Spec.WebModeler.DatabaseConfigRef,
 			WebModelerDatabaseAddress: RestapiDatabaseAddress(databases.WebModeler, mc.Spec.WebModeler.Restapi),
 		}
-	case mc.Spec.Hub != nil && restapi != nil:
-		live := datasourceAddress(restapi.Spec.Template.Spec)
+	case mc.Spec.Hub != nil && len(writers) > 0:
+		target := hubTargetAddress(mc, databases.Hub)
+		read := writtenAddresses(writers)
 		switch {
-		case live != "" && live != record.WebModelerDatabaseAddress:
+		case target != "" && read[target] && record.WebModelerDatabaseAddress != target:
 			record.WebModelerDatabase = ""
-			record.WebModelerDatabaseAddress = live
-		case live == "" && record.WebModelerDatabase == "" && record.WebModelerDatabaseAddress == "":
-			record.WebModelerDatabaseAddress = hubTargetAddress(mc, databases.Hub)
+			record.WebModelerDatabaseAddress = target
+		case record.WebModelerDatabase == "" && record.WebModelerDatabaseAddress == "":
+			record.WebModelerDatabaseAddress = target
+			for _, address := range slices.Sorted(maps.Keys(read)) {
+				if address != "" {
+					record.WebModelerDatabaseAddress = address
+					break
+				}
+			}
 		}
 	}
 
@@ -419,6 +440,17 @@ func SetWebModelerDatabase(
 	mc.Status.Hub = &record
 
 	return true
+}
+
+// writtenAddresses returns the set of datasourceAddress of writers. A writer
+// that reads no database the operator can name adds the empty address.
+func writtenAddresses(writers []corev1.PodSpec) map[string]bool {
+	read := map[string]bool{}
+	for _, spec := range writers {
+		read[datasourceAddress(spec)] = true
+	}
+
+	return read
 }
 
 // SetHubStatus records in status.hub of mc the step that this reconcile took,

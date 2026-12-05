@@ -80,8 +80,9 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 			hub := conditionOf(g, s.mc, v1.ConditionHubReady)
 			g.Expect(hub.Status).To(Equal(metav1.ConditionFalse))
 			g.Expect(hub.Reason).To(Equal(v1.ReasonAwaitingBackup))
-			g.Expect(hub.Message).To(ContainSubstring(database))
-			g.Expect(readManagementCluster(g, s.mc).Status.Hub.Migration).To(Equal(v1.HubMigrationQuiesced))
+			status := readManagementCluster(g, s.mc).Status.Hub
+			g.Expect(hub.Message).To(ContainSubstring("the database at " + status.WebModelerDatabaseAddress))
+			g.Expect(status.Migration).To(Equal(v1.HubMigrationQuiesced))
 		}, timeout, interval).Should(Succeed())
 		Eventually(func(g Gomega) {
 			stampDeploymentReady(g, client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)})
@@ -483,4 +484,32 @@ func TestClearHubMigrationDropsAStaleStep(t *testing.T) {
 	own := staged("Updating")
 	clearHubMigration(own, components.HubMigration{})
 	assert.NotNil(t, meta.FindStatusCondition(own.Status.Conditions, v1.ConditionHubReady))
+}
+
+// Each pass of a migration whose pod is not ready keeps the transition time
+// of HubReady that the server held, although the Hub component stamps a new
+// time on the condition that it took over from the step.
+func TestStageHubMigrationKeepsTheTransitionTimeAcrossPasses(t *testing.T) {
+	t.Parallel()
+
+	held := metav1.NewTime(time.Now().Add(-time.Hour).Truncate(time.Second))
+	prior := metav1.Condition{
+		Type: v1.ConditionHubReady, Status: metav1.ConditionFalse, Reason: v1.ReasonMigrating, LastTransitionTime: held,
+	}
+	step := components.HubMigration{Phase: components.HubPhaseMigrate, Reason: v1.ReasonMigrating, Message: "migrating"}
+
+	mc := &v1.CamundaManagementCluster{}
+	for pass := range 2 {
+		mc.Status.Conditions = []metav1.Condition{{
+			Type: v1.ConditionHubReady, Status: metav1.ConditionFalse, Reason: "Creating",
+			LastTransitionTime: metav1.NewTime(time.Now().Add(time.Duration(pass) * time.Minute)),
+		}}
+
+		stageHubMigration(mc, step, &prior)
+
+		staged := meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady)
+		assert.Equal(t, held, staged.LastTransitionTime, "pass %d", pass)
+		assert.Equal(t, v1.ReasonMigrating, staged.Reason)
+		prior = *staged
+	}
 }
