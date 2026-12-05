@@ -1,3 +1,0 @@
-import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{n as t,o as n,r,s as i}from"./rows-H3qMWRK5.js";import{n as a,t as o}from"./fixtures-B8lgrJ2n.js";import{i as s,r as c}from"./kinds-BtltGSEx.js";var l,u,d,f;function p(){return(p=e((()=>{i(),o(),c(),t(),l=a(),u={title:`setup/presets/FactsList`,component:n,args:{facts:r(`CamundaClusterPreset`,s(l.clusterPresets[0]))}},d={name:`Cluster preset`},f=[`ClusterPreset`],d.parameters={...d.parameters,docs:{...d.parameters?.docs,source:{originalSource:`{
-  name: "Cluster preset"
-}`,...d.parameters?.docs?.source}}}})))()}p();export{d as ClusterPreset,f as __namedExportsOrder,u as default};
