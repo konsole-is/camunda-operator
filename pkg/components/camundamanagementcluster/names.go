@@ -105,7 +105,8 @@ const (
 	ForgetCallbackRealmAnnotation = "camunda.io/forget-callback-realm"
 	// HubMigrationBackupAnnotation is the annotation of a
 	// CamundaManagementCluster that confirms a backup of the Web Modeler
-	// database. Hub migrates that database only while the value is "true".
+	// database. Hub starts to migrate that database only when the value is
+	// "true". A started migration continues without the annotation.
 	HubMigrationBackupAnnotation = "camunda.io/hub-migration-backup-taken"
 	// HubServingLabel is the pod label that the Hub restapi Service selects
 	// on. The pod that migrates the Web Modeler database carries "false", so

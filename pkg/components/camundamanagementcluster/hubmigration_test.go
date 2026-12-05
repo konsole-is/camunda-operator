@@ -382,7 +382,9 @@ func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
 
 // A started migration belongs to the database that it was recorded for. When
 // the same DatabaseConfig names another database, the move asks for a new
-// backup of that database, and the old confirmation is spent.
+// backup of that database, and the old confirmation is spent. A Hub that an
+// alias moves to a database without Web Modeler data serves there, and a
+// later return to the database of Web Modeler waits for a backup again.
 func TestDecideHubMigrationAsksAgainWhenTheDatabaseMoves(t *testing.T) {
 	t.Parallel()
 
@@ -401,6 +403,19 @@ func TestDecideHubMigrationAsksAgainWhenTheDatabaseMoves(t *testing.T) {
 	writers := DecideHubMigration(confirmed, moved, HubObservation{WebModeler: []string{"pod/web-modeler-0"}})
 	assert.Equal(t, HubPhaseQuiesce, writers.Phase)
 	assert.Empty(t, writers.Record)
+
+	alias := movingPlane(v1.HubMigrationMigrating, nil)
+	alias.Spec.Hub.DatabaseConfigRef = "alias-db"
+	fresh := Databases{Hub: &Database{Host: "postgres-c.camunda.svc", Port: 5432, Name: "hub"}}
+	serving := DecideHubMigration(alias, fresh, HubObservation{})
+	assert.Equal(t, HubMigration{Phase: HubPhaseNormal}, serving)
+	SetHubStatus(alias, serving, true)
+	assert.Equal(
+		t,
+		&v1.HubStatus{WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress},
+		alias.Status.Hub,
+	)
+	assert.Equal(t, v1.ReasonAwaitingBackup, DecideHubMigration(alias, modelerDatabases(), HubObservation{}).Reason)
 
 	same := DecideHubMigration(movingPlane(v1.HubMigrationMigrating, nil), modelerDatabases(), HubObservation{})
 	assert.Equal(t, HubPhaseMigrate, same.Phase)
