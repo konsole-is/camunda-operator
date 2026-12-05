@@ -80,10 +80,10 @@ type rendered struct {
 
 // render produces the environment of a process in layers; a later layer wins
 // by name: cluster identity, secondary storage, authentication and platform
-// settings, process role, then user overrides (global extraEnv, then the
-// extraEnv of the embedded gateway and web applications the process hosts,
-// then the extraEnv of the process's own component). Connectors get only the client
-// layer, the license, and the user overrides.
+// settings, process role, the secret store, then user overrides (global
+// extraEnv, then the extraEnv of the embedded gateway and web applications
+// the process hosts, then the extraEnv of the process's own component).
+// Connectors get only the client layer, the license, and the user overrides.
 //
 // The trust store options of the JVM come after the layering. They are
 // appended to JAVA_TOOL_OPTIONS, so the tuning of a user stands and the
@@ -107,6 +107,7 @@ func render(in Input, p Process) rendered {
 	env = append(env, backup.env...)
 	env = append(env, authEnv(in)...)
 	env = append(env, roleEnv(p)...)
+	env = append(env, secretsLayer(in, p)...)
 	env = append(env, userEnv(in, p)...)
 	r.env = dedupeEnv(env)
 	if usesTrustStore(in, p) {

@@ -17,10 +17,10 @@ limitations under the License.
 package camundacluster
 
 import (
-	"slices"
 	"strconv"
 	"time"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/selectors"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives"
@@ -45,46 +45,51 @@ const (
 	secretsVolumeName = "camunda-secrets"
 )
 
-// secretsMutation configures the secret store of spec.secrets on a process
-// of Camunda 8.10 or later: the environment of the store and, for a file
-// store, the read-only mount of its Secrets. A name that the extraEnv of the
-// process sets keeps the value of that entry, as in render.
+// secretsMutation mounts the Secrets of the file secret store read only on a
+// process of Camunda 8.10 or later. The environment of the store comes from
+// render, see secretsLayer.
 func secretsMutation(in Input, p Process) workloadMutation {
 	secrets := in.Effective.Secrets
+	file := secrets != nil && secrets.Store.File != nil
 
 	return workloadMutation{
 		Name:    MutationSecrets,
-		Feature: camundaversion.Gate(in.Effective.Version, secretsSince).When(usesSecretStore(in, p)),
+		Feature: secretsGate(in, p).When(file),
 		Mutate: func(m primitives.WorkloadMutator) error {
-			user := userEnv(in, p)
-			file := secrets.Store.File
-
-			if file != nil {
-				m.EditPodSpec(func(spec *editors.PodSpecEditor) error {
-					spec.EnsureVolume(secretsVolume(file))
-					return nil
-				})
-			}
+			m.EditPodSpec(func(spec *editors.PodSpecEditor) error {
+				spec.EnsureVolume(secretsVolume(secrets.Store.File))
+				return nil
+			})
 
 			m.EditContainers(selectors.ContainerNamed(containerName(p)), func(c *editors.ContainerEditor) error {
-				for _, e := range secretsEnv(secrets) {
-					if !slices.ContainsFunc(user, func(u corev1.EnvVar) bool { return u.Name == e.Name }) {
-						c.EnsureEnvVar(e)
-					}
-				}
-				if file != nil {
-					ensureVolumeMount(c.Raw(), corev1.VolumeMount{
-						Name:      secretsVolumeName,
-						MountPath: SecretsMountPath,
-						ReadOnly:  true,
-					})
-				}
+				ensureVolumeMount(c.Raw(), corev1.VolumeMount{
+					Name:      secretsVolumeName,
+					MountPath: SecretsMountPath,
+					ReadOnly:  true,
+				})
 				return nil
 			})
 
 			return nil
 		},
 	}
+}
+
+// secretsGate is on for a process that reads the secret store of
+// spec.secrets on Camunda 8.10 or later.
+func secretsGate(in Input, p Process) *feature.VersionGate {
+	return camundaversion.Gate(in.Effective.Version, secretsSince).When(usesSecretStore(in, p))
+}
+
+// secretsLayer is the secret store layer of render: the environment of the
+// store when secretsGate is on, and nothing otherwise. A version that the
+// gate cannot read renders nothing, because the precheck refuses it.
+func secretsLayer(in Input, p Process) []corev1.EnvVar {
+	if on, err := secretsGate(in, p).Enabled(); err != nil || !on {
+		return nil
+	}
+
+	return secretsEnv(in.Effective.Secrets)
 }
 
 // usesSecretStore reports whether process p reads the secret store: the

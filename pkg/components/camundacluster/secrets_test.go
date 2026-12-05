@@ -17,6 +17,7 @@ limitations under the License.
 package camundacluster
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -282,15 +283,44 @@ func TestSecretsExtraEnvWins(t *testing.T) {
 	assert.Equal(t, 1, count, "the container holds one entry of each name")
 }
 
-// The config hash takes no input from spec.secrets: a changed value in a
-// Secret of the file store must not roll the pods, and every change of the
-// spec block already changes the pod template.
+// The config hash reads no Secret of the file store: a changed value must
+// not roll the pods. Another list of Secrets changes the volume of the pod
+// template, which rolls the pods without the hash.
 func TestSecretsLeaveTheConfigHashAlone(t *testing.T) {
 	t.Parallel()
 
-	without := secretsInput(t, "8.10.13", nil)
-	with := secretsInput(t, "8.10.13", fixtureSecretsFile(t).Effective.Secrets)
+	one := secretsInput(t, "8.10.13", fixtureSecretsFile(t).Effective.Secrets)
+	other := secretsInput(t, "8.10.13", &v1.SecretsSpec{
+		Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{
+			SecretRefs: []v1.LocalSecretRef{{Name: "other-secrets"}},
+		}},
+		Cache: fixtureSecretsFile(t).Effective.Secrets.Cache,
+	})
 
-	p := process(t, without, ComponentZeebe)
-	assert.Equal(t, ConfigHash(without, p), ConfigHash(with, p))
+	p := process(t, one, ComponentZeebe)
+	assert.Equal(t, ConfigHash(one, p), ConfigHash(other, p))
+}
+
+// The store settings come before the extraEnv layer, so an extraEnv value can
+// reference one of them, and Kubernetes expands it.
+func TestSecretsComeBeforeExtraEnv(t *testing.T) {
+	t.Parallel()
+
+	in := newInput(t, func(in *Input) {
+		in.Cluster.Spec.Version = "8.10.13"
+		in.Cluster.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{
+			AWS: &v1.AWSSecretStoreSpec{Region: "eu-west-1"},
+		}}
+		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{
+			{Name: "AWS_REGION", Value: "$(" + envSecretsAWSRegion + ")"},
+		}
+		in.Effective = NewEffective(in.Cluster.Spec)
+	})
+	env := processTemplates(t, in)[ComponentZeebe].Spec.Containers[0].Env
+
+	region := slices.IndexFunc(env, func(e corev1.EnvVar) bool { return e.Name == envSecretsAWSRegion })
+	user := slices.IndexFunc(env, func(e corev1.EnvVar) bool { return e.Name == "AWS_REGION" })
+	require.GreaterOrEqual(t, region, 0)
+	require.GreaterOrEqual(t, user, 0)
+	assert.Less(t, region, user, "the store setting comes before the extraEnv entry that references it")
 }

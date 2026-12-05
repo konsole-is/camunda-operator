@@ -55,7 +55,7 @@ const (
 	// MutationVolumeRetention keeps the broker volumes on deletion when
 	// spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted is Retain.
 	MutationVolumeRetention = "VolumeRetention"
-	// MutationSecrets configures the secret store of spec.secrets on the
+	// MutationSecrets mounts the Secrets of the file secret store on the
 	// process, on Camunda 8.10 and later, see secretsMutation.
 	MutationSecrets = "Secrets"
 	// MutationTrustStore builds the JVM trust store of the process when the
@@ -99,7 +99,7 @@ func statefulSetMutations(in Input, p Process) []statefulset.Mutation {
 // (Resources, SchedulingConstraints, PodMetadata, ServiceAccount),
 // ServiceAccountHash, Secrets, and TrustStore. Every builder registers them,
 // so a process with no overrides, no annotations on a rendered
-// ServiceAccount, no secret store, and no private certificate authority
+// ServiceAccount, no file secret store, and no private certificate authority
 // renders the base workload only.
 func workloadMutations(in Input, p Process) []workloadMutation {
 	e := in.Effective

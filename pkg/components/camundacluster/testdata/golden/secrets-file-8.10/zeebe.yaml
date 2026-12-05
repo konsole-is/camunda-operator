@@ -24,7 +24,7 @@ spec:
   template:
     metadata:
       annotations:
-        camunda.io/config-hash: 8aa01903b8efa8e3
+        camunda.io/config-hash: 524cab30a454db42
       labels:
         camunda.io/cluster: my-cluster
         camunda.io/cluster-uid: my-cluster-uid

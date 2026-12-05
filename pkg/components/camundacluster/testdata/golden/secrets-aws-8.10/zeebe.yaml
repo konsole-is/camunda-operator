@@ -36,7 +36,7 @@ spec:
   template:
     metadata:
       annotations:
-        camunda.io/config-hash: 8aa01903b8efa8e3
+        camunda.io/config-hash: 358827f42c316551
         camunda.io/service-account-hash: 5dbb7c6f70fdfd62
       labels:
         camunda.io/cluster: my-cluster
