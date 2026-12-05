@@ -1,5 +1,5 @@
 // This module runs in the browser and on the server.
-import { SLOT_FIELDS } from "@/lib/fields/slots";
+import { PLANE_URL_FIELDS } from "@/lib/fields/slots";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { Running } from "./versions";
 
@@ -38,11 +38,11 @@ const DOT_SEGMENT = /^[^?#]*\/[.][.]?([/?#]|$)/;
 const RAW_URL = /^(https?):\/\/[^/?#]+(.*)$/i;
 
 /**
- * planeUrlFields returns the URL fields of the running apps, from the
- * externalAccess rows of SLOT_FIELDS for the plane claim, in their order.
+ * planeUrlFields returns the URL fields of the running apps, from
+ * PLANE_URL_FIELDS, in their order.
  */
 export function planeUrlFields(running: Running): PlaneUrlField[] {
-  return planeRows().flatMap((row) => {
+  return PLANE_URL_FIELDS.flatMap((row) => {
     // The rows name the field of the CamundaManagementCluster. The claim
     // holds it under spec.management.
     const names = row.names.slice(1);
@@ -76,7 +76,7 @@ export function planeExternalUrls(
   plane: Resource<"CamundaManagementCluster"> | undefined,
 ): Partial<Record<PlaneUrlId, string>> {
   const urls: Partial<Record<PlaneUrlId, string>> = {};
-  for (const row of planeRows()) {
+  for (const row of PLANE_URL_FIELDS) {
     // names starts with "spec".
     const value = row.names.reduce<unknown>(
       (at, name) =>
@@ -149,14 +149,6 @@ function urlError(value: string, field: PlaneUrlField): string | undefined {
       : `${name} needs https when it has a path.`;
   }
   return undefined;
-}
-
-function planeRows() {
-  return SLOT_FIELDS.filter(
-    (row) =>
-      row.claimKind === "CamundaManagementClusterClaim" &&
-      row.slot === "externalAccess",
-  );
 }
 
 function idOf(names: readonly string[]): PlaneUrlId {

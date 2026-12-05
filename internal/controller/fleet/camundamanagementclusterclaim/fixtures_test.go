@@ -58,11 +58,14 @@ const (
 	ownIdentityURL = "https://own.example.com/identity"
 )
 
-// databaseOutputs are the outputs of every management-database request.
+// databaseOutputs are the outputs of every management-database request. Hub
+// gets the DatabaseConfig of Web Modeler, as the built-in registrations give
+// it.
 var databaseOutputs = map[string]string{
 	planedatabases.Of(planedatabases.Keycloak).Output:   "plane-keycloak",
 	planedatabases.Of(planedatabases.Identity).Output:   "plane-identity",
 	planedatabases.Of(planedatabases.WebModeler).Output: "plane-webmodeler",
+	planedatabases.Of(planedatabases.Hub).Output:        "plane-webmodeler",
 }
 
 // createFixtures creates the core sections, the built-in and test
@@ -230,6 +233,21 @@ func newClaim(namespace string, environments ...string) *fleetv1alpha1.CamundaMa
 				selection(pluginstartup.SectionManagementDatabase, pluginstartup.RegistrationManagementDatabaseServer),
 			},
 		},
+	}
+}
+
+// useHub changes claim to Camunda 8.10, with Hub in place of Console and Web
+// Modeler.
+func useHub(claim *fleetv1alpha1.CamundaManagementClusterClaim) {
+	m := &claim.Spec.Management
+	m.Console, m.WebModeler = nil, nil
+	m.Hub = &fleetv1alpha1.HubOverrides{
+		Mail: v1.WebModelerMailSpec{SMTPHost: "smtp.example.com", FromAddress: "hub@example.com"},
+	}
+	claim.Spec.Versions = fleetv1alpha1.ManagementVersions{
+		Identity: "8.10.7",
+		Keycloak: claim.Spec.Versions.Keycloak,
+		Hub:      "8.10.9",
 	}
 }
 

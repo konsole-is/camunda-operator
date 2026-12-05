@@ -99,12 +99,13 @@ The claim must select an option of the section `management-database`. Without it
 | `management.identityProvider.keycloak` set | `keycloak`, `identity` |
 | `management.identityProvider.externalKeycloak` or `oidc` set | `identity` |
 | `management.webModeler` set | adds `webModeler` |
+| `management.hub` set | adds `hub` |
 
-The option writes one `DatabaseConfig` for each item, and the plane names them in `databaseConfigRef` of Keycloak, Management Identity, and Web Modeler. When you turn on Web Modeler after creation, the plane stays without Web Modeler until the option reports the new `DatabaseConfig`. Until then, `ManagementClusterReady` is `False` with reason `Blocked`, and the message is `waiting for the outputs of management-database`.
+The option writes one `DatabaseConfig` for each item, and the plane names them in `databaseConfigRef` of Keycloak, Management Identity, Web Modeler, and Hub. When you turn on Web Modeler or Hub after creation, the plane stays without it until the option reports the new `DatabaseConfig`. Until then, `ManagementClusterReady` is `False` with reason `Blocked`, and the message is `waiting for the outputs of management-database`.
 
 ## Access
 
-With an option of the section `access`, the plugin reports one host, and the plane gets five URLs on that host. For the host `plane.example.com`:
+With an option of the section `access`, the plugin reports one host, and the plane gets its URLs on that host. For the host `plane.example.com`:
 
 | Field of the `CamundaManagementCluster` | URL |
 | --- | --- |
@@ -113,10 +114,12 @@ With an option of the section `access`, the plugin reports one host, and the pla
 | `spec.console.externalUrl` | `https://plane.example.com/console` |
 | `spec.webModeler.externalUrl` | `https://plane.example.com/modeler` |
 | `spec.webModeler.websocketsExternalUrl` | `https://plane.example.com/modeler-ws` |
+| `spec.hub.externalUrl` | `https://plane.example.com/hub` |
+| `spec.hub.websocketsExternalUrl` | `https://plane.example.com/hub-ws` |
 
 A URL is set only for a component that the plane runs. With an option of `access`, the claim must not set a URL in `spec.management`. Such a claim is refused with `SlotConflict`, and the message names the field.
 
-Without an option of `access`, the claim sets each URL that the plane needs in `spec.management`. The plane needs the Identity URL, and the Keycloak URL in the `keycloak` mode. It also needs the Console URL while Console is set, and both Web Modeler URLs while Web Modeler is set. A claim that leaves one of them empty is refused with `MissingInput`, and the message names each missing field:
+Without an option of `access`, the claim sets each URL that the plane needs in `spec.management`. The plane needs the Identity URL, and the Keycloak URL in the `keycloak` mode. It also needs the URL of Console, and both URLs of Web Modeler or of Hub, while the plane runs that component. A claim that leaves one of them empty is refused with `MissingInput`, and the message names each missing field:
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -136,7 +139,34 @@ spec:
 
 ## Versions
 
-`spec.versions` holds the version of each component: `identity`, `keycloak` in the `keycloak` mode, `console` while Console is set, and `webModeler` while Web Modeler is set. The plane gets them as written. The operator does not look them up. The fleet manager fills them from its images table.
+`spec.versions` holds the version of each component: `identity`, and `keycloak` in the `keycloak` mode. It also holds `console`, `webModeler`, or `hub` while the claim sets that component. The plane gets them as written. The operator does not look them up. The fleet manager fills them from its images table.
+
+## Hub
+
+On Camunda 8.10, Hub replaces Console and Web Modeler. Set `management.hub` and `versions.hub`, and remove `console` and `webModeler`. Management Identity must also be on 8.10:
+
+```yaml
+apiVersion: fleet.camunda.io/v1alpha1
+kind: CamundaManagementClusterClaim
+metadata:
+  name: my-plane
+  namespace: my-plane-ns
+spec:
+  management:
+    hub:
+      mail:
+        smtpHost: smtp.example.com
+        fromAddress: hub@example.com
+    # ... the rest of management
+  versions:
+    identity: 8.10.7
+    hub: 8.10.9
+  # ... the rest of your claim
+```
+
+The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`.
+
+Hub gets the database of Web Modeler. When a claim moves from `webModeler` to `hub`, `databases` lists `hub` in place of `webModeler`. Then `spec.hub.databaseConfigRef` of the plane names the `DatabaseConfig` that Web Modeler used. The projects of Web Modeler stay in that database. With `management-database-server`, this needs no step. With `existing-database-configs`, set its parameter `hub` to the `DatabaseConfig` of `webModeler`. See [Existing resources](pluginrequest.md#existing-resources). See [Hub](camundamanagementcluster.md#hub) on the `CamundaManagementCluster` for what the plane runs.
 
 ## Identity mode
 
@@ -151,7 +181,7 @@ The claim creates the `CamundaManagementCluster` `<claim>` when the request of e
 | `spec.platformConfigRef` | `spec.platformConfigRef` of the claim, or that of the `Environment` |
 | `spec.namespaceSelector` | `spec.environments`, see [Served environments](#served-environments) |
 | `spec.clusterSelector`, `spec.suspend`, `spec.managementAuthConfigName` | the same fields of the claim |
-| `spec.identityProvider`, `spec.identity`, `spec.console`, `spec.webModeler` | `spec.management` of the claim |
+| `spec.identityProvider`, `spec.identity`, `spec.console`, `spec.webModeler`, `spec.hub` | `spec.management` of the claim |
 | every `version` | `spec.versions` of the claim |
 | every `databaseConfigRef` | the outputs of `management-database` |
 | every `externalUrl` | the outputs of `access`, or `spec.management` |
@@ -265,7 +295,8 @@ The API server refuses a claim when:
 
 - The name is not a DNS-1035 label of at most 40 characters: `metadata.name must be a DNS-1035 label of at most 40 characters, because the claim adds a suffix to it in the names of the resources that it writes`.
 - An update adds, removes, or changes a section or a registration of `spec.plugins`: `sections and their registrations are fixed after creation`.
-- A component has no version: `versions.keycloak is required with the keycloak identity provider`, `versions.console is required when management.console is set`, or `versions.webModeler is required when management.webModeler is set`.
+- A component has no version: `versions.keycloak is required with the keycloak identity provider`, `versions.console is required when management.console is set`, `versions.webModeler is required when management.webModeler is set`, or `versions.hub is required when management.hub is set`.
+- `management.hub` is set next to `management.console` or `management.webModeler`: `hub replaces console and webModeler; remove them`.
 - `spec.management` breaks a rule of the `CamundaManagementCluster`, for example `exactly one identity provider: keycloak, externalKeycloak, or oidc`.
 
 ## A production-shaped example

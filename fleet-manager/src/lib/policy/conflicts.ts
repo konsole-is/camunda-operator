@@ -62,6 +62,16 @@ const CONFLICTS: readonly Conflict[] = [
     isSet: (o) => Boolean(o.management?.webModeler?.websocketsExternalUrl),
   },
   {
+    slot: "externalAccess",
+    path: "spec.management.hub.externalUrl",
+    isSet: (o) => Boolean(o.management?.hub?.externalUrl),
+  },
+  {
+    slot: "externalAccess",
+    path: "spec.management.hub.websocketsExternalUrl",
+    isSet: (o) => Boolean(o.management?.hub?.websocketsExternalUrl),
+  },
+  {
     slot: "workloadIdentity",
     path: "spec.cluster.serviceAccount.annotations",
     isSet: (o) =>

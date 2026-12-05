@@ -64,6 +64,24 @@ func TestMissingURLsNamesEachRequiredURL(t *testing.T) {
 			},
 			want: []string{"spec.management.webModeler.websocketsExternalUrl"},
 		},
+		{
+			name: "hub and no url",
+			management: fleetv1alpha1.ManagementOverrides{
+				IdentityProvider: fleetv1alpha1.ManagementIdentityProvider{OIDC: &v1.ManagementOIDCSpec{}},
+				Identity:         fleetv1alpha1.IdentityOverrides{ExternalURL: "https://plane.example.com/identity"},
+				Hub:              &fleetv1alpha1.HubOverrides{},
+			},
+			want: []string{"spec.management.hub.externalUrl", "spec.management.hub.websocketsExternalUrl"},
+		},
+		{
+			name: "hub with only its websockets url",
+			management: fleetv1alpha1.ManagementOverrides{
+				IdentityProvider: fleetv1alpha1.ManagementIdentityProvider{OIDC: &v1.ManagementOIDCSpec{}},
+				Identity:         fleetv1alpha1.IdentityOverrides{ExternalURL: "https://plane.example.com/identity"},
+				Hub:              &fleetv1alpha1.HubOverrides{WebsocketsExternalURL: "https://hub-ws.example.com"},
+			},
+			want: []string{"spec.management.hub.externalUrl"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

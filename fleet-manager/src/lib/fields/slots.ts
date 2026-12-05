@@ -90,6 +90,8 @@ export const SLOT_FIELDS: readonly SlotField[] = (
         [["spec", "console", "externalUrl"], "/console"],
         [["spec", "webModeler", "externalUrl"], "/modeler"],
         [["spec", "webModeler", "websocketsExternalUrl"], "/modeler-ws"],
+        [["spec", "hub", "externalUrl"], "/hub"],
+        [["spec", "hub", "websocketsExternalUrl"], "/hub-ws"],
       ] as const
     ).map(([names, suffix]): Row => ({
       claimKind: plane,
@@ -111,6 +113,7 @@ export const SLOT_FIELDS: readonly SlotField[] = (
           ["spec", "webModeler", "databaseConfigRef"],
           "webModelerDatabaseConfig",
         ],
+        [["spec", "hub", "databaseConfigRef"], "hubDatabaseConfig"],
       ] as const
     ).map(([names, output]): Row => ({
       claimKind: plane,
@@ -123,3 +126,15 @@ export const SLOT_FIELDS: readonly SlotField[] = (
 ).map((row) => ({ ...row, path: row.names.reduce(child, "") }));
 
 type Row = Omit<SlotField, "path">;
+
+/**
+ * PLANE_URL_FIELDS are the externalAccess rows of SLOT_FIELDS for the plane
+ * claim, in their order, without the rows of Hub.
+ */
+// TODO(#830): show the URLs of Hub.
+export const PLANE_URL_FIELDS: readonly SlotField[] = SLOT_FIELDS.filter(
+  (row) =>
+    row.claimKind === plane &&
+    row.slot === "externalAccess" &&
+    row.names[1] !== "hub",
+);

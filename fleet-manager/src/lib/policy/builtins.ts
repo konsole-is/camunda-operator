@@ -84,6 +84,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
       keycloak: "DatabaseConfig",
       identity: "DatabaseConfig",
       webModeler: "DatabaseConfig",
+      hub: "DatabaseConfig",
     },
     hidden: [],
   },

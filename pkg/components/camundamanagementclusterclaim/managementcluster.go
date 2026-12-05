@@ -75,6 +75,15 @@ var slotFields = map[string]slotField{
 	planedatabases.Of(planedatabases.WebModeler).FieldPath: webModelerField(func(w *v1.WebModelerSpec) *string {
 		return &w.DatabaseConfigRef
 	}),
+	claimpolicy.PathHubExternalURL: hubField(func(h *v1.HubSpec) *string {
+		return &h.ExternalURL
+	}),
+	claimpolicy.PathHubWebsocketsExternalURL: hubField(func(h *v1.HubSpec) *string {
+		return &h.WebsocketsExternalURL
+	}),
+	planedatabases.Of(planedatabases.Hub).FieldPath: hubField(func(h *v1.HubSpec) *string {
+		return &h.DatabaseConfigRef
+	}),
 }
 
 func keycloakField(field func(*v1.ManagedKeycloakSpec) *string) slotField {
@@ -92,6 +101,15 @@ func webModelerField(field func(*v1.WebModelerSpec) *string) slotField {
 			return nil
 		}
 		return field(s.WebModeler)
+	}
+}
+
+func hubField(field func(*v1.HubSpec) *string) slotField {
+	return func(s *v1.CamundaManagementClusterSpec) *string {
+		if s.Hub == nil {
+			return nil
+		}
+		return field(s.Hub)
 	}
 }
 
@@ -233,6 +251,16 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 			Mail:                  webModeler.Mail,
 			Restapi:               webModeler.Restapi,
 			Websockets:            webModeler.Websockets,
+		}
+	}
+	if hub := management.Hub; hub != nil {
+		spec.Hub = &v1.HubSpec{
+			Version:               versions.Hub,
+			ExternalURL:           hub.ExternalURL,
+			WebsocketsExternalURL: hub.WebsocketsExternalURL,
+			Mail:                  hub.Mail,
+			Restapi:               hub.Restapi,
+			Websockets:            hub.Websockets,
 		}
 	}
 

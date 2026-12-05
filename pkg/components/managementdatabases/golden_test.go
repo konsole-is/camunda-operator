@@ -36,7 +36,7 @@ var updateGolden = flag.Bool("update-golden", false, "update golden files")
 func TestBackingGoldenAllComponents(t *testing.T) {
 	t.Parallel()
 
-	assertBackingGolden(t, "testdata/golden/all.yaml", goldenValues(planedatabases.Components()...))
+	assertBackingGolden(t, "testdata/golden/all.yaml", goldenValues(planedatabases.Distinct()...))
 }
 
 func TestBackingGoldenIdentityOnly(t *testing.T) {

@@ -22,7 +22,7 @@ describe("slotOf", () => {
 });
 
 describe("slotFields", () => {
-  it("fills the three database references of a plane from the managementDatabases slot", () => {
+  it("fills the four database references of a plane from the managementDatabases slot", () => {
     const got = slotFields(
       "CamundaManagementClusterClaim",
       [section("management-databases", "managementDatabases")],
@@ -32,6 +32,7 @@ describe("slotFields", () => {
 
     expect(got).toEqual({
       value: [
+        "spec.hub.databaseConfigRef",
         "spec.identity.databaseConfigRef",
         "spec.identityProvider.keycloak.databaseConfigRef",
         "spec.webModeler.databaseConfigRef",

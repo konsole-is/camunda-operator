@@ -3843,6 +3843,10 @@ metadata:
         f:label: {}
         f:mode: {}
         f:outputs:
+          k:{"key":"hubDatabaseConfig"}:
+            .: {}
+            f:description: {}
+            f:key: {}
           k:{"key":"identityDatabaseConfig"}:
             .: {}
             f:description: {}
@@ -3858,6 +3862,12 @@ metadata:
         f:parameters:
           f:properties:
             .: {}
+            f:hub:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
             f:identity:
               .: {}
               f:description: {}
@@ -3932,8 +3942,15 @@ spec:
     key: identityDatabaseConfig
   - description: The name of the DatabaseConfig of Web Modeler.
     key: webModelerDatabaseConfig
+  - description: The name of the DatabaseConfig of Hub.
+    key: hubDatabaseConfig
   parameters:
     properties:
+      hub:
+        description: The name of the DatabaseConfig of Hub.
+        minLength: 1
+        title: Hub
+        type: string
       identity:
         description: The name of the DatabaseConfig of Management Identity.
         minLength: 1
@@ -4231,6 +4248,10 @@ metadata:
         f:label: {}
         f:mode: {}
         f:outputs:
+          k:{"key":"hubDatabaseConfig"}:
+            .: {}
+            f:description: {}
+            f:key: {}
           k:{"key":"identityDatabaseConfig"}:
             .: {}
             f:description: {}
@@ -4452,6 +4473,8 @@ spec:
     key: identityDatabaseConfig
   - description: The name of the DatabaseConfig of Web Modeler.
     key: webModelerDatabaseConfig
+  - description: The name of the DatabaseConfig of Hub.
+    key: hubDatabaseConfig
   parameters:
     properties:
       class:
@@ -4468,6 +4491,7 @@ spec:
           - keycloak
           - identity
           - webModeler
+          - hub
           type: string
         title: Databases
         type: array
@@ -4854,6 +4878,10 @@ metadata:
         f:label: {}
         f:order: {}
         f:outputs:
+          k:{"key":"hubDatabaseConfig"}:
+            .: {}
+            f:description: {}
+            f:key: {}
           k:{"key":"identityDatabaseConfig"}:
             .: {}
             f:description: {}
@@ -4876,7 +4904,7 @@ metadata:
 spec:
   appliesTo:
   - CamundaManagementClusterClaim
-  description: The databases of Keycloak, Management Identity, and Web Modeler.
+  description: The databases of Keycloak, Management Identity, Web Modeler, and Hub.
   label: Databases
   order: 80
   outputs:
@@ -4886,6 +4914,8 @@ spec:
     key: identityDatabaseConfig
   - description: The name of the DatabaseConfig of Web Modeler.
     key: webModelerDatabaseConfig
+  - description: The name of the DatabaseConfig of Hub.
+    key: hubDatabaseConfig
   selection: One
   slot: managementDatabases
 ---

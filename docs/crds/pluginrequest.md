@@ -131,8 +131,8 @@ The operator serves the requests of seven [built-in registrations](pluginregistr
 | `existing-object-storage` | `name` (required): an `ObjectStorageConfig` | none | `objectStorageConfig` |
 | `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
 | `existing-database` | `name` (required): a `DatabaseConfig` | none | `storage`, with `database` |
-| `existing-database-configs` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each name that you set for a listed component |
-| `management-database-server` | `class` (required), `version`, `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
+| `existing-database-configs` | `keycloak`, `identity`, `webModeler`, `hub`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, `hubDatabaseConfig`, one for each name that you set for a listed component |
+| `management-database-server` | `class` (required), `version`, `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, `hubDatabaseConfig`, one for each listed component |
 
 The operator serves a request only when its label `plugins.camunda.io/registration` and `spec.registration` name the same built-in registration. A request that already holds the finalizer `plugins.camunda.io/cleanup` stays served after a change of the label, so that its deletion completes.
 
@@ -221,6 +221,25 @@ status:
 `existing-database-configs` reads only the names of the components that `databases` lists. A management plane claim sets `databases` to the components of its plane that need a database. See [Databases](camundamanagementclusterclaim.md#databases). For example, a plane with the `oidc` or `externalKeycloak` identity provider does not list `keycloak`. The request then ignores a Keycloak name that the policy of the `Environment` gives. Without `databases`, the request reads each name that it holds.
 
 Two names that the request reads must be different. Otherwise the operator refuses the request with reason `InvalidParameters`, and the message names both fields.
+
+A plane that moves from Web Modeler to Hub lists `hub` in place of `webModeler`. To keep the projects of Web Modeler, give `hub` the `DatabaseConfig` of `webModeler`. Set it in the claim or in the policy of the `Environment`:
+
+```yaml
+apiVersion: fleet.camunda.io/v1alpha1
+kind: CamundaManagementClusterClaim
+metadata:
+  name: my-plane
+  namespace: my-plane-ns
+spec:
+  plugins:
+    - section: management-database
+      registration: existing-database-configs
+      parameters:
+        identity: my-identity-db
+        webModeler: my-web-modeler-db
+        hub: my-web-modeler-db
+  # ... the rest of your claim
+```
 
 When the claim or you delete the request, the contracts stay, with both deletion policies. The request goes away at once.
 
@@ -460,7 +479,7 @@ spec:
   # ... the rest of your request
 ```
 
-`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
+`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `databases` lists the components that get a database: `keycloak`, `identity`, `webModeler`, and `hub`. `webModeler` and `hub` share one `Database`, so a request lists at most one of them. A request that lists both gets reason `InvalidParameters`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
 
 A parameter that the registration does not know, or a value of the wrong type, gives `OutputsReady` and `Ready` `False` with reason `InvalidParameters`. The message names the parameter.
 
@@ -472,6 +491,9 @@ The operator applies a [`DatabaseServer`](databaseserver.md) and a [`Database`](
 | `Database` of `keycloak` | `<plane>-keycloak` | `keycloak` | `keycloakDatabaseConfig: <plane>-keycloak` |
 | `Database` of `identity` | `<plane>-identity` | `identity` | `identityDatabaseConfig: <plane>-identity` |
 | `Database` of `webModeler` | `<plane>-web-modeler` | `web_modeler` | `webModelerDatabaseConfig: <plane>-web-modeler` |
+| `Database` of `hub` | `<plane>-web-modeler` | `web_modeler` | `hubDatabaseConfig: <plane>-web-modeler` |
+
+Hub uses the `Database` of Web Modeler. A plane that moves from Web Modeler to Hub lists `hub` in place of `webModeler`. Its `Database` and its data stay, and Hub gets the `DatabaseConfig` that Web Modeler used.
 
 Each `Database` publishes a `DatabaseConfig` of its own name. `OutputsReady` turns `True` when the `DatabaseConfig` of every listed component exists. Without listed components, the operator applies the `DatabaseServer` only. The request then has no outputs, and `OutputsReady` is `True`. `Ready` follows the `DatabaseServer` and the `Database` objects. The first item of `summary` names the server and its PostgreSQL version:
 

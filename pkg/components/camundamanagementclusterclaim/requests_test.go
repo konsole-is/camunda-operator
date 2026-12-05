@@ -29,7 +29,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 )
 
-func TestDatabasesFollowTheIdentityModeAndWebModeler(t *testing.T) {
+func TestDatabasesFollowTheIdentityModeAndTheApplications(t *testing.T) {
 	tests := []struct {
 		name       string
 		management fleetv1alpha1.ManagementOverrides
@@ -61,6 +61,16 @@ func TestDatabasesFollowTheIdentityModeAndWebModeler(t *testing.T) {
 				WebModeler: &fleetv1alpha1.WebModelerOverrides{},
 			},
 			want: []string{"identity", "webModeler"},
+		},
+		{
+			name: "keycloak with hub",
+			management: fleetv1alpha1.ManagementOverrides{
+				IdentityProvider: fleetv1alpha1.ManagementIdentityProvider{
+					Keycloak: &fleetv1alpha1.KeycloakOverrides{},
+				},
+				Hub: &fleetv1alpha1.HubOverrides{},
+			},
+			want: []string{"keycloak", "identity", "hub"},
 		},
 	}
 	for _, tt := range tests {
