@@ -3282,7 +3282,10 @@
 <li>Its class. A class that is not accepted shows its state. With <code>No controller accepted the class</code>, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.</li>
 <li>The <strong>Earliest restore point</strong>, from <code>status.reachableFrom</code>.</li>
 <li><strong>Not used by the class</strong>: each field of the server that its class does not use, from <code>status.ignoredFields</code>.</li>
+<li><strong>PostgreSQL parameters</strong>: each parameter that the server gives to PostgreSQL, with its value, from <code>status.parameters</code>. The list holds the defaults of the class and the values of the option and the claim. A change of some parameters restarts the instances.</li>
+<li>The condition <code>ParametersReady</code>. It names each parameter that the server runs without, and why. See <a href="../../crds/databaseserver/#refused-parameters">Refused parameters</a>.</li>
 </ul>
+<p>To change a parameter of one cluster, edit <code>overrides.parameters</code> on the <strong>Settings</strong> tab. A name that you add there wins over the same name of the option, and the other names stay.</p>
 <p><img alt="The page of the Secondary storage option with its conditions, its summary, and the Connected box." src="../images/cluster-option-connected.png" /></p>
 <h3 id="grants">Grants<a class="headerlink" href="#grants" title="Permanent link">&para;</a></h3>
 <p>A Grant asks the cloud identity of the cluster for one permission, for example access to a bucket. The <strong>Grants</strong> box shows each Grant with its state. While a Grant is refused, the card of the option shows <strong>Not ready (GrantRejected)</strong>. Read the message of the Grant. For <code>OverCeiling</code> or <code>OverSizeLimit</code>, pick an option that asks for less, or ask the admin of the identity for a larger ceiling. A Grant that shows <strong>Not applied yet</strong> needs no action.</p>

@@ -12378,6 +12378,12 @@ set both forms, so that one value suits each kind of class.</p>
 <td>Optional: {} <br /></td>
 </tr>
 <tr>
+<td><code>parameters</code> <em>object (keys:string, values:string)</em></td>
+<td>Parameters are PostgreSQL parameters, by name, such as max_connections<br />or work_mem. The settings of the class can give defaults. A value here<br />wins over the class default of the same name, one parameter at a time.<br />The API server refuses a name that the operator or the provider sets<br />itself, such as port, wal_level, archive_mode, or the recovery_target<br />names. It also refuses each name that starts with cnpg. The limit of 64<br />is for this field, and the class defaults have a limit of their own.<br />A name holds only lower-case letters, digits, and _, with at most one<br />dot, and starts with a letter or _, also after the dot. A value must not<br />hold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks<br />these rules, and without one that the provider or PostgreSQL refuses.<br />ParametersReady reports each of these parameters, and the other<br />parameters still apply.<br />A change of some parameters restarts the instances. A server with one<br />instance is down during the restart. A class that cannot set parameters<br />lists this field in status.ignoredFields.</td>
+<td></td>
+<td>MaxProperties: 64 <br />Optional: {} <br /></td>
+</tr>
+<tr>
 <td><code>databaseServerConfig</code> <em>string</em></td>
 <td>DatabaseServerConfig names the DatabaseServerConfig that the server<br />publishes in its namespace. It holds the endpoint, the admin<br />credentials, and the point-in-time recovery capability of the server.</td>
 <td></td>
@@ -12424,6 +12430,12 @@ set both forms, so that one value suits each kind of class.</p>
 <td>Optional: {} <br /></td>
 </tr>
 <tr>
+<td><code>parameters</code> <em>object (keys:string, values:string)</em></td>
+<td>Parameters are the PostgreSQL parameters that the controller of the<br />class gives to its provider. They are the class defaults with<br />spec.parameters over them, without the names that ParametersReady reports<br />as refused or not applied. It can hold more names than spec.parameters.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
 <td><code>reachableFrom</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta">Time</a></em></td>
 <td>ReachableFrom is the start of the latest span in which a point-in-time<br />restore of the server can reach points without a break. reachableUntil<br />is the end of this span. A restore can reach some older points too, but<br />a gap lies between those and this span. A restore also cannot reach a<br />point older than spec.pitr.retentionDays. It is unset while no backup<br />can serve a restore.</td>
 <td></td>
@@ -12455,7 +12467,7 @@ set both forms, so that one value suits each kind of class.</p>
 </tr>
 <tr>
 <td><code>conditions</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta">Condition</a> array</em></td>
-<td>Conditions represent the current state. Ready holds the reason of a<br />failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,<br />BackupStorageMissing, InvalidReference, and more), or the state of the<br />server. A class controller can report more condition types. The class<br />cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and<br />MonitoringReady.</td>
+<td>Conditions represent the current state. Ready holds the reason of a<br />failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,<br />BackupStorageMissing, InvalidReference, and more), or the state of the<br />server. A class controller can report more condition types. The class<br />cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,<br />MonitoringReady, and ParametersReady.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -20049,6 +20061,12 @@ them.</p>
 <td>Archive configures the continuous archive of a server that asks for<br />point-in-time recovery.</td>
 <td>{  }</td>
 <td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>parameters</code> <em>object (keys:string, values:string)</em></td>
+<td>Parameters are the default PostgreSQL parameters of each server, by<br />name. A server that sets a parameter of the same name in spec.parameters<br />uses its own value. The API server refuses the same names as on a<br />DatabaseServer.<br />Each server also refuses the names and values that a DatabaseServer<br />describes, and CloudNativePG refuses some more. ParametersReady on each<br />server reports them, and the other parameters still apply. A change of<br />some parameters restarts the instances of each server.</td>
+<td></td>
+<td>MaxProperties: 64 <br />Optional: {} <br /></td>
 </tr>
 </tbody>
 </table>
