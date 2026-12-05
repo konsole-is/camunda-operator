@@ -57,6 +57,10 @@ const (
 		"Keep the dash of a role ID, as in READONLY-ADMIN"
 )
 
+// msgSecretsNeedCamunda810 is the UnsupportedVersion message of a cluster
+// that sets spec.secrets on a version below 8.10.
+const msgSecretsNeedCamunda810 = "spec.secrets needs Camunda 8.10 or later, but the version is %s"
+
 // defaultRoleEnvPrefix starts the usual form of the environment variables
 // that bind to camunda.security.initialization.default-roles.
 const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"
@@ -85,7 +89,7 @@ const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"
 // whole block. A release carries only versions, images, and environment, so
 // it takes part in the version and the environment rules alone. The
 // instance-bound fields (platformConfigRef, presetRef, releaseRef,
-// externalUrl, serviceAccount, storage, backupStorageRef,
+// externalUrl, serviceAccount, secrets, storage, backupStorageRef,
 // documentStorageRef, monitoring, suspend, pause) come from spec, and a
 // preset cannot set connectors.serviceAccount.name. A nil preset or release
 // is an empty layer. The result shares no memory with spec, preset, or
@@ -113,6 +117,7 @@ func MergeSpec(
 	merged.ReleaseRef = spec.ReleaseRef
 	merged.ExternalURL = spec.ExternalURL
 	merged.ServiceAccount = spec.ServiceAccount
+	merged.Secrets = spec.Secrets
 	merged.Storage = spec.Storage
 	merged.BackupStorageRef = spec.BackupStorageRef
 	merged.DocumentStorageRef = spec.DocumentStorageRef
@@ -540,15 +545,25 @@ func ReleaseImages(merged v1.CamundaClusterSpec, release *v1.CamundaReleaseSpec)
 }
 
 // CheckSupportedVersion refuses a merged spec whose version is on a minor
-// that the operator does not support. The failure has reason
-// UnsupportedVersion and the text of camundaversion.Supported. An empty
-// version passes, because ValidateMerged reports it.
+// that the operator does not support, or that sets spec.secrets below
+// Camunda 8.10. The failure has reason UnsupportedVersion. An empty version
+// passes, because ValidateMerged reports it.
 func CheckSupportedVersion(merged v1.CamundaClusterSpec) *conditions.PreCheckFailure {
 	if merged.Version == "" {
 		return nil
 	}
 	if err := camundaversion.Supported(merged.Version); err != nil {
 		return &conditions.PreCheckFailure{Reason: v1.ReasonUnsupportedVersion, Message: err.Error()}
+	}
+
+	if merged.Secrets != nil {
+		supported, err := camundaversion.Gate(merged.Version, secretsSince).Enabled()
+		if err != nil || !supported {
+			return &conditions.PreCheckFailure{
+				Reason:  v1.ReasonUnsupportedVersion,
+				Message: fmt.Sprintf(msgSecretsNeedCamunda810, merged.Version),
+			}
+		}
 	}
 
 	return nil

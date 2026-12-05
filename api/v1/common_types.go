@@ -50,6 +50,14 @@ type LocalSecretKeyRef struct {
 	Key string `json:"key"`
 }
 
+// LocalSecretRef references a whole Secret in the namespace of the object
+// that holds the reference.
+type LocalSecretRef struct {
+	// Name is the name of the Secret.
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+}
+
 // SecretKeyRef references one value in a Secret in a named namespace. A
 // cluster-scoped kind uses it, because it has no namespace of its own. A
 // namespaced kind uses LocalSecretKeyRef.

@@ -4790,6 +4790,143 @@ export interface CamundaClusterSpec {
     }[];
   };
   /**
+   * Secrets configures the store that the cluster resolves process secrets
+   * from: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.
+   * Every workload except the connectors reads the store. The AWS and GCP
+   * stores authenticate through the workload identity of serviceAccount.
+   * Needs Camunda 8.10 or later: on an older version, Ready is False with
+   * reason UnsupportedVersion. Forbidden in a preset.
+   */
+  secrets?: {
+    /**
+     * Cache configures the cache of resolved secrets. When it is not set,
+     * Camunda keeps its defaults: a ttl of 20m and a maxSize of 1000.
+     */
+    cache?: {
+      /**
+       * MaxSize is the largest number of secrets in the cache. Camunda
+       * defaults to 1000.
+       */
+      maxSize?: number;
+      /**
+       * TTL is how long the cluster serves a resolved secret from the cache
+       * before it reads the store again. It is a whole number of minutes, at
+       * least 1m. Camunda defaults to 20m.
+       */
+      ttl?: string;
+    };
+    /**
+     * Store is the one store that the cluster reads secrets from.
+     */
+    store: {
+      /**
+       * AWS reads secrets from AWS Secrets Manager.
+       */
+      aws?: {
+        /**
+         * Batch reads several secrets in one call to AWS. The IAM role then
+         * also needs the action secretsmanager:BatchGetSecretValue.
+         */
+        batch?: {
+          /**
+           * Enabled turns the batch reads on. Camunda defaults to false.
+           */
+          enabled?: boolean;
+          /**
+           * Size is the largest number of secrets in one batch read. Camunda
+           * defaults to 20.
+           */
+          size?: number;
+        };
+        /**
+         * ContainerSecretID names one AWS secret whose value is a flat JSON
+         * object. Each key of the object is one secret. PathPrefix applies to
+         * this ID too. It cannot be set together with batch.enabled.
+         */
+        containerSecretID?: string;
+        /**
+         * PathPrefix is put in front of each secret name to form the AWS secret
+         * ID, with no separator added. For example, the prefix camunda/ and the
+         * secret db-password read the AWS secret camunda/db-password.
+         */
+        pathPrefix?: string;
+        /**
+         * Region is the AWS region of the secrets. When it is not set, Camunda
+         * takes the region from the AWS_REGION variable of the pod or from the
+         * instance metadata of the node.
+         */
+        region?: string;
+      };
+      /**
+       * File reads secrets from Kubernetes Secrets in the namespace of the
+       * cluster.
+       */
+      file?: {
+        /**
+         * SecretRefs names the Secrets, in the namespace of the cluster, that
+         * hold the secrets. Each key of a Secret is one secret: the key is the
+         * name of the secret, and the value is its value. Camunda resolves only
+         * a name of letters, digits, _ and -, so a key such as api.key does not
+         * resolve. A missing Secret sets Ready to False with reason
+         * MissingSecret. A key that two listed Secrets hold sets Ready to False
+         * with reason InvalidReference. A changed value takes effect without a
+         * restart of the pods. It arrives after the kubelet updates the files of
+         * the pod and after the cache ttl.
+         *
+         * @minItems 1
+         * @maxItems 16
+         *
+         * Items: LocalSecretRef references a whole Secret in the namespace of the object
+         * that holds the reference.
+         */
+        secretRefs: [
+          {
+            /**
+             * Name is the name of the Secret.
+             */
+            name: string;
+          },
+          ...{
+            /**
+             * Name is the name of the Secret.
+             */
+            name: string;
+          }[],
+        ];
+      };
+      /**
+       * GCP reads secrets from GCP Secret Manager.
+       */
+      gcp?: {
+        /**
+         * ContainerSecretID names one GCP secret whose value is a flat JSON
+         * object. Each key of the object is one secret. PathPrefix applies to
+         * this ID too, and the two together are at most 255 characters.
+         */
+        containerSecretID?: string;
+        /**
+         * Endpoint replaces the global Secret Manager endpoint, for example
+         * with a regional endpoint such as
+         * secretmanager.europe-west1.rep.googleapis.com:443.
+         */
+        endpoint?: string;
+        /**
+         * PathPrefix is put in front of each secret name to form the GCP secret
+         * ID, with no separator added. GCP secret IDs allow letters, digits, _
+         * and - only, so use a prefix such as camunda-.
+         */
+        pathPrefix?: string;
+        /**
+         * ProjectID is the GCP project that holds the secrets. When it is not
+         * set, Camunda takes the default project of the application default
+         * credentials, for example from the GKE metadata server. Without one,
+         * the pods fail to start.
+         */
+        projectID?: string;
+      };
+    };
+  };
+  /**
    * ServiceAccount configures the ServiceAccount of every workload except
    * the connectors, which connectors.serviceAccount configures. The
    * workloads get access to the buckets of backupStorageRef and

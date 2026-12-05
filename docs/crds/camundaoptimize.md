@@ -311,7 +311,7 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 | `Ready` | `WaitingForHandover` | This resource now holds the cluster, and the importer Deployment of the previous one still exists. The message names it. The pods of that importer are a separate wait, under `Suspended`. | Wait. It clears on its own. |
 | `Ready` | `InvalidReference` | A referenced resource does not exist: the cluster, the `ManagementAuthConfig`, or a resource that the cluster references. It also reports a cluster whose effective spec is invalid. | Read the message. Create the missing resource, or correct the field it names. |
 | `Ready` | `StorageTypeMismatch` | The cluster names a `DatabaseConfig` in `spec.storage.database`, not a `SearchConfig`. | Attach Optimize to a cluster on Elasticsearch. |
-| `Ready` | `UnsupportedVersion` | The operator does not support the minor of `spec.version`, or the minor of the cluster. The message names the version. | Set a version of a supported minor. |
+| `Ready` | `UnsupportedVersion` | The operator does not support the minor of `spec.version`, or the minor of the cluster, or the cluster sets `spec.secrets` below Camunda 8.10. The message names the version. | Set a version of a supported minor, or correct the cluster. |
 | `Ready` | `VersionMismatch` | The minor of `spec.version` differs from the minor of the cluster. | Set `spec.version` to the version of the cluster. |
 | `Ready` | `MissingSecret` | A referenced Secret does not exist or lacks a key. | Create the Secret with the named key. |
 | `Ready` | `ExporterConflict` | The cluster already carries an exporter entry with the other kind of value. | Remove the named entries from the cluster. |

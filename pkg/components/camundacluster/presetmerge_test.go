@@ -313,11 +313,14 @@ func TestMergeSpec(t *testing.T) {
 		{
 			"instance-bound fields come from the cluster",
 			v1.CamundaClusterSpec{
-				PlatformConfigRef:  "pc",
-				PresetRef:          "medium",
-				ReleaseRef:         "camunda-8-9-4",
-				ExternalURL:        "https://example.com",
-				ServiceAccount:     &v1.ServiceAccountSpec{Annotations: map[string]string{"a": "b"}},
+				PlatformConfigRef: "pc",
+				PresetRef:         "medium",
+				ReleaseRef:        "camunda-8-9-4",
+				ExternalURL:       "https://example.com",
+				ServiceAccount:    &v1.ServiceAccountSpec{Annotations: map[string]string{"a": "b"}},
+				Secrets: &v1.SecretsSpec{Store: v1.SecretStoreSpec{
+					AWS: &v1.AWSSecretStoreSpec{Region: "eu-west-1"},
+				}},
 				Storage:            &v1.ClusterStorage{Search: "storage"},
 				BackupStorageRef:   "backup",
 				DocumentStorageRef: "documents",
@@ -331,6 +334,8 @@ func TestMergeSpec(t *testing.T) {
 				assert.Equal(t, "camunda-8-9-4", got.ReleaseRef)
 				assert.Equal(t, "https://example.com", got.ExternalURL)
 				assert.Equal(t, map[string]string{"a": "b"}, got.ServiceAccount.Annotations)
+				require.NotNil(t, got.Secrets)
+				assert.Equal(t, "eu-west-1", got.Secrets.Store.AWS.Region)
 				assert.Equal(t, &v1.ClusterStorage{Search: "storage"}, got.Storage)
 				assert.Equal(t, "backup", got.BackupStorageRef)
 				assert.Equal(t, "documents", got.DocumentStorageRef)
@@ -659,6 +664,21 @@ func TestCheckSupportedVersion(t *testing.T) {
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonUnsupportedVersion, failure.Reason)
 	assert.Equal(t, "Camunda 8.11.0 is not supported: the operator supports 8.9 and 8.10", failure.Message)
+}
+
+// spec.secrets configures a store that Camunda 8.9 does not have.
+func TestCheckSupportedVersionRefusesSecretsBelowCamunda810(t *testing.T) {
+	t.Parallel()
+
+	secrets := &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{Region: "eu-west-1"}}}
+
+	failure := CheckSupportedVersion(v1.CamundaClusterSpec{Version: "8.9.31", Secrets: secrets})
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonUnsupportedVersion, failure.Reason)
+	assert.Equal(t, "spec.secrets needs Camunda 8.10 or later, but the version is 8.9.31", failure.Message)
+
+	assert.Nil(t, CheckSupportedVersion(v1.CamundaClusterSpec{Version: "8.10.13", Secrets: secrets}))
+	assert.Nil(t, CheckSupportedVersion(v1.CamundaClusterSpec{Version: "8.9.31"}))
 }
 
 func TestValidateMerged(t *testing.T) {

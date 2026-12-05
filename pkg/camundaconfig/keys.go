@@ -311,6 +311,37 @@ const (
 	// KeyLicenseKey is camunda.license.key (ManagementServicesConfiguration.java).
 	KeyLicenseKey Key = "camunda.license.key"
 
+	// The keys of the secret store of a cluster, Camunda 8.10 and later
+	// (Secrets.java). Each store type is a map by store ID, and the operator
+	// renders the store ID default only.
+
+	// KeySecretsFilePath is camunda.secrets.stores.file.default.path.
+	KeySecretsFilePath Key = "camunda.secrets.stores.file.default.path"
+	// KeySecretsAWSRegion is camunda.secrets.stores.aws.default.region.
+	KeySecretsAWSRegion Key = "camunda.secrets.stores.aws.default.region"
+	// KeySecretsAWSPathPrefix is camunda.secrets.stores.aws.default.path-prefix.
+	KeySecretsAWSPathPrefix Key = "camunda.secrets.stores.aws.default.path-prefix"
+	// KeySecretsAWSBatchEnabled is camunda.secrets.stores.aws.default.batch-enabled.
+	KeySecretsAWSBatchEnabled Key = "camunda.secrets.stores.aws.default.batch-enabled"
+	// KeySecretsAWSBatchSize is camunda.secrets.stores.aws.default.batch-size.
+	KeySecretsAWSBatchSize Key = "camunda.secrets.stores.aws.default.batch-size"
+	// KeySecretsAWSContainerSecretID is
+	// camunda.secrets.stores.aws.default.container-secret-id.
+	KeySecretsAWSContainerSecretID Key = "camunda.secrets.stores.aws.default.container-secret-id"
+	// KeySecretsGCPProjectID is camunda.secrets.stores.gcp.default.project-id.
+	KeySecretsGCPProjectID Key = "camunda.secrets.stores.gcp.default.project-id"
+	// KeySecretsGCPPathPrefix is camunda.secrets.stores.gcp.default.path-prefix.
+	KeySecretsGCPPathPrefix Key = "camunda.secrets.stores.gcp.default.path-prefix"
+	// KeySecretsGCPEndpoint is camunda.secrets.stores.gcp.default.endpoint.
+	KeySecretsGCPEndpoint Key = "camunda.secrets.stores.gcp.default.endpoint"
+	// KeySecretsGCPContainerSecretID is
+	// camunda.secrets.stores.gcp.default.container-secret-id.
+	KeySecretsGCPContainerSecretID Key = "camunda.secrets.stores.gcp.default.container-secret-id"
+	// KeySecretsCacheTTL is camunda.secrets.cache.ttl.
+	KeySecretsCacheTTL Key = "camunda.secrets.cache.ttl"
+	// KeySecretsCacheMaxSize is camunda.secrets.cache.max-size.
+	KeySecretsCacheMaxSize Key = "camunda.secrets.cache.max-size"
+
 	// KeyClientMode is camunda.client.mode (CamundaClientProperties.java).
 	KeyClientMode Key = "camunda.client.mode"
 	// KeyClientGRPCAddress is camunda.client.grpc-address (CamundaClientProperties.java).
@@ -481,6 +512,18 @@ var declared = []declaredKey{
 	{Key: KeyDefaultRolesConnectorsClients},
 	{Key: KeyDefaultRolesConnectorsClientItem},
 	{Key: KeyLicenseKey},
+	{Key: KeySecretsFilePath, Since: camundaversion.Minor810},
+	{Key: KeySecretsAWSRegion, Since: camundaversion.Minor810},
+	{Key: KeySecretsAWSPathPrefix, Since: camundaversion.Minor810},
+	{Key: KeySecretsAWSBatchEnabled, Since: camundaversion.Minor810},
+	{Key: KeySecretsAWSBatchSize, Since: camundaversion.Minor810},
+	{Key: KeySecretsAWSContainerSecretID, Since: camundaversion.Minor810},
+	{Key: KeySecretsGCPProjectID, Since: camundaversion.Minor810},
+	{Key: KeySecretsGCPPathPrefix, Since: camundaversion.Minor810},
+	{Key: KeySecretsGCPEndpoint, Since: camundaversion.Minor810},
+	{Key: KeySecretsGCPContainerSecretID, Since: camundaversion.Minor810},
+	{Key: KeySecretsCacheTTL, Since: camundaversion.Minor810},
+	{Key: KeySecretsCacheMaxSize, Since: camundaversion.Minor810},
 	{Key: KeyClientMode},
 	{Key: KeyClientGRPCAddress},
 	{Key: KeyClientRESTAddress},

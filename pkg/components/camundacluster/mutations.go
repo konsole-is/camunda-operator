@@ -55,6 +55,9 @@ const (
 	// MutationVolumeRetention keeps the broker volumes on deletion when
 	// spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted is Retain.
 	MutationVolumeRetention = "VolumeRetention"
+	// MutationSecrets mounts the Secrets of the file secret store on the
+	// process, on Camunda 8.10 and later, see secretsMutation.
+	MutationSecrets = "Secrets"
 	// MutationTrustStore builds the JVM trust store of the process when the
 	// secondary storage names a certificate authority, see
 	// trustStoreMutation.
@@ -94,9 +97,10 @@ func statefulSetMutations(in Input, p Process) []statefulset.Mutation {
 // workloadMutations returns the mutations of a process that a StatefulSet and
 // a Deployment share: the override mutations, each gated on its field
 // (Resources, SchedulingConstraints, PodMetadata, ServiceAccount),
-// ServiceAccountHash, and TrustStore. Every builder registers them, so a
-// process with no overrides, no annotations on a rendered ServiceAccount, and
-// no private certificate authority renders the base workload only.
+// ServiceAccountHash, Secrets, and TrustStore. Every builder registers them,
+// so a process with no overrides, no annotations on a rendered
+// ServiceAccount, no file secret store, and no private certificate authority
+// renders the base workload only.
 func workloadMutations(in Input, p Process) []workloadMutation {
 	e := in.Effective
 	workload := e.Workload(p.Component)
@@ -179,8 +183,30 @@ func workloadMutations(in Input, p Process) []workloadMutation {
 				return nil
 			},
 		},
+		secretsMutation(in, p),
 		trustStoreMutation(in, p),
 	}
+}
+
+// ensureVolumeMount puts mount on container. It replaces the mount of the
+// same volume when the container carries one already, and appends the mount
+// when the container carries none. The volume name is the identity, so a
+// mount of that volume at another path becomes the mount the operator owns.
+//
+// The framework replays a mutation onto the object of the previous pass, so a
+// plain append doubles the entry. Server-side apply keys volumeMounts by
+// mountPath, and a duplicate key fails the typed patch, so the whole apply
+// never lands and the workload stops converging. editors.ContainerEditor
+// carries no EnsureVolumeMount, so this rule lives here.
+func ensureVolumeMount(container *corev1.Container, mount corev1.VolumeMount) {
+	for i, existing := range container.VolumeMounts {
+		if existing.Name == mount.Name {
+			container.VolumeMounts[i] = mount
+			return
+		}
+	}
+
+	container.VolumeMounts = append(container.VolumeMounts, mount)
 }
 
 // podServiceAccountName returns the ServiceAccount that the pods of p run
