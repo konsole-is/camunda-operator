@@ -614,12 +614,37 @@ func TestHubMigrateRunsOnePodThatNoServiceSelects(t *testing.T) {
 	assert.Equal(t, "1Gi", container.Resources.Requests.Memory().String(), "the workload block still applies")
 
 	pods := restapi.Spec.Template.Labels
-	assert.Subset(t, pods, HubMigrationPodLabels(in.Cluster))
+	assert.Subset(t, pods, HubRestapiPodLabels(in.Cluster))
+	assert.Equal(t, "true", pods[HubMigrationLabel])
 	assert.Subset(t, pods, restapi.Spec.Selector.MatchLabels)
 	selector := hubService(t, in, HubRestapiName).Spec.Selector
 	assert.NotEqual(t, selector[HubServingLabel], pods[HubServingLabel], "the Service must not select the pod")
 
 	assert.Equal(t, int32(0), *hubDeployment(t, in, HubWebsocketsName).Spec.Replicas)
+}
+
+// The pod that migrates the Web Modeler database gets no cluster list, so a
+// cluster that joins, leaves, or upgrades does not roll it and start the
+// migration over. The serving pods list the clusters.
+func TestHubMigrateRendersNoClusterList(t *testing.T) {
+	t.Parallel()
+
+	migrating := fixtureHubMigrating(t)
+	for name := range renderedEnv(migrating, ComponentHubRestapi) {
+		assert.False(t, strings.HasPrefix(name, "CAMUNDA_HUB_CLUSTERS_"), "the migration pod reads %s", name)
+	}
+
+	alone := fixtureHubMigrating(t)
+	alone.Clusters = nil
+	assert.Equal(t, ConfigHash(alone, ComponentHubRestapi), ConfigHash(migrating, ComponentHubRestapi))
+	assert.Equal(
+		t,
+		ConfigHash(migrating, ComponentHubRestapi),
+		hubDeployment(t, migrating, HubRestapiName).Spec.Template.Annotations[ConfigHashAnnotation],
+	)
+
+	serving := fixtureHubRealistic(t)
+	assert.Contains(t, renderedEnv(serving, ComponentHubRestapi), "CAMUNDA_HUB_CLUSTERS_0_ID")
 }
 
 // hubService returns the previewed Hub Service that name gives.

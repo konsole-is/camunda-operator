@@ -333,14 +333,11 @@ func WebModelerRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]stri
 	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentWebModelerRestapi)
 }
 
-// HubMigrationPodLabels returns the labels that select the Hub restapi pods
-// that migrate the Web Modeler database, in the namespace of the management
-// cluster.
-func HubMigrationPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
-	selector := labels.Discovery(labels.ManagementCluster(mc.Name), ComponentHubRestapi)
-	selector[HubMigrationLabel] = "true"
-
-	return selector
+// HubRestapiPodLabels returns the labels that select the pods of the Hub
+// restapi Deployment, in the namespace of the management cluster. The pod
+// that migrates the Web Modeler database carries HubMigrationLabel too.
+func HubRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentHubRestapi)
 }
 
 // IdentityServiceURL returns the root URL of the Management Identity Service

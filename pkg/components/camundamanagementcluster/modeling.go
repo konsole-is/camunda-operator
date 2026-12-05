@@ -86,11 +86,6 @@ type modelingApp struct {
 	// held removes both Deployments while the application is deployed. The
 	// pairing Secret and the Services stay, and the component stays in Ready.
 	held bool
-	// workloadsLast registers both Deployments after the Secret and the
-	// Services, and the restapi Deployment last. A component that reconciled
-	// without an error has then applied the restapi Deployment too. Without
-	// it, each Deployment goes before its Service.
-	workloadsLast bool
 	// pusher is the Secret that pairs the processes.
 	pusher *secret.Resource
 	// restapi and websockets are the Deployments, each with its Service.
@@ -168,8 +163,8 @@ type pusherTarget struct {
 }
 
 // modelingComponents renders one application as one component: the Secret
-// that pairs the two processes, then the restapi and the websockets
-// Deployment with their Services. Both processes have to answer for the
+// that pairs the two processes, the two Services, and the websockets and the
+// restapi Deployment. Both processes have to answer for the
 // product to work, so one condition covers them, and the Secret is generated
 // for them alone, so it goes when they go.
 //
@@ -192,26 +187,18 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 
 	workloads := feature.NewBooleanGate(app.deployed && !app.held)
 
-	builder := component.NewComponentBuilder().
+	// The Deployments go last, and the restapi Deployment, which writes the
+	// database, last of all. A component that reconciled without an error has
+	// then applied it too.
+	comp, err := component.NewComponentBuilder().
 		WithName(app.component).
 		WithConditionType(component.ConditionType(app.condition)).
 		WithFeatureGate(gate).
-		WithResource(app.pusher, component.GatedBy(gate), component.DeleteOnlyIfOwned())
-	if app.workloadsLast {
-		builder = builder.
-			WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-			WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-			WithResource(app.websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
-			WithResource(app.restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned())
-	} else {
-		builder = builder.
-			WithResource(app.restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
-			WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-			WithResource(app.websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
-			WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned())
-	}
-
-	comp, err := builder.
+		WithResource(app.pusher, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
+		WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
+		WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
+		WithResource(app.websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
+		WithResource(app.restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -320,7 +307,7 @@ func datasourceEnv(db *Database) []corev1.EnvVar {
 	return []corev1.EnvVar{
 		{
 			Name:  envDatasourceURL,
-			Value: fmt.Sprintf("jdbc:postgresql://%s:%d/%s", db.Host, db.Port, db.Name),
+			Value: datasourceScheme + DatabaseAddress(db),
 		},
 		{
 			Name:      envDatasourceUsername,

@@ -143,7 +143,7 @@ spec:
   template:
     metadata:
       annotations:
-        camunda.io/config-hash: 437dc8341b951b73
+        camunda.io/config-hash: b60c7e402774f513
         camunda.io/service-account-hash: 9b37da76ec7aa7bf
       labels:
         camunda.io/component: hub-restapi
@@ -240,122 +240,6 @@ spec:
             secretKeyRef:
               key: license
               name: my-management-management-license
-        - name: CAMUNDA_HUB_CLUSTERS_0_ID
-          value: 11111111-2222-3333-4444-555555555555
-        - name: CAMUNDA_HUB_CLUSTERS_0_NAME
-          value: prod-ns/prod
-        - name: CAMUNDA_HUB_CLUSTERS_0_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_0_AUTHENTICATION
-          value: BEARER_TOKEN
-        - name: CAMUNDA_HUB_CLUSTERS_0_AUTHORIZATIONS_ENABLED
-          value: "true"
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_NAME
-          value: Orchestration Cluster
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_TYPE
-          value: orchestration
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_GRPC
-          value: grpc://prod-gateway.prod-ns.svc:26500
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_REST
-          value: http://prod-gateway.prod-ns.svc:8080
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_READINESS
-          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_NAME
-          value: Admin
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_TYPE
-          value: admin
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_URLS_WEBAPP
-          value: https://prod.example.com/admin
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_URLS_READINESS
-          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_NAME
-          value: Operate
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_TYPE
-          value: operate
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_WEBAPP
-          value: https://prod.example.com/operate
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_READINESS
-          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_NAME
-          value: Tasklist
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_TYPE
-          value: tasklist
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_WEBAPP
-          value: https://prod.example.com/tasklist
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_READINESS
-          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_NAME
-          value: Connectors
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE
-          value: connectors
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_VERSION
-          value: 8.9.22
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_REST
-          value: http://prod-connectors.prod-ns.svc:8080
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_READINESS
-          value: http://prod-connectors.prod-ns.svc:8080/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_NAME
-          value: Optimize
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_TYPE
-          value: optimize
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_VERSION
-          value: 8.9.30
-        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_URLS_WEBAPP
-          value: https://optimize.example.com
-        - name: CAMUNDA_HUB_CLUSTERS_1_ID
-          value: 66666666-7777-8888-9999-000000000000
-        - name: CAMUNDA_HUB_CLUSTERS_1_NAME
-          value: staging-ns/staging
-        - name: CAMUNDA_HUB_CLUSTERS_1_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_1_AUTHENTICATION
-          value: BASIC
-        - name: CAMUNDA_HUB_CLUSTERS_1_AUTHORIZATIONS_ENABLED
-          value: "true"
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_NAME
-          value: Orchestration Cluster
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_TYPE
-          value: orchestration
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_URLS_GRPC
-          value: grpc://staging-gateway.staging-ns.svc:26500
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_URLS_REST
-          value: http://staging-gateway.staging-ns.svc:8080
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_URLS_READINESS
-          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_NAME
-          value: Admin
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_TYPE
-          value: admin
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_URLS_READINESS
-          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_NAME
-          value: Operate
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_TYPE
-          value: operate
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_URLS_READINESS
-          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_NAME
-          value: Tasklist
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_TYPE
-          value: tasklist
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_VERSION
-          value: 8.9.9
-        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_URLS_READINESS
-          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
         - name: CAMUNDA_HUB_FEATURE_AIENABLED
           value: "false"
         image: camunda/hub:8.10.9

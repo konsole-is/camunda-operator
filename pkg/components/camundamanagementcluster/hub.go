@@ -141,7 +141,6 @@ func hubComponents(in Input) (Built, error) {
 		condition:      v1.ConditionHubReady,
 		deployed:       in.Cluster.Spec.Hub != nil,
 		held:           in.HubPhase == HubPhaseQuiesce,
-		workloadsLast:  true,
 		pusher:         pusher,
 		restapi:        restapi,
 		websockets:     websockets,
@@ -267,8 +266,21 @@ func hubRestapiEnv(in Input) []corev1.EnvVar {
 			hubEnvClientPusherHost, hubEnvClientPusherPort, hubEnvClientPusherPath, hubEnvClientPusherForceTLS,
 		},
 		target:   hubPusherTarget(in),
-		clusters: hubClustersEnv(in.Clusters),
+		clusters: hubRestapiClustersEnv(in),
 	})
+}
+
+// hubRestapiClustersEnv renders the cluster list of the restapi process, and
+// none for the pod that migrates the Web Modeler database. A change of the
+// list rolls the pod, and a roll during the migration starts it over. Hub
+// builds its environments from the clusters that the stored projects name,
+// not from this list.
+func hubRestapiClustersEnv(in Input) []corev1.EnvVar {
+	if in.HubPhase == HubPhaseMigrate {
+		return nil
+	}
+
+	return hubClustersEnv(in.Clusters)
 }
 
 // hubMailEnv renders the SMTP server. The user and the password are left out

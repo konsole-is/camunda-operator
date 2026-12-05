@@ -754,9 +754,10 @@ func withWebModeler(f *fixture) {
 }
 
 // createWebModelerDatabase creates the DatabaseConfig that Web Modeler opens,
-// with a credentials Secret of its own. The spec refuses two components that
-// name one DatabaseConfig, so Web Modeler never shares the one Management
-// Identity opens.
+// with a credentials Secret of its own and a database name of its own. The
+// spec refuses two components that name one DatabaseConfig, so Web Modeler
+// never shares the one Management Identity opens, and a plane that moves to
+// Hub on another such database moves to another database.
 func createWebModelerDatabase(namespace string) string {
 	GinkgoHelper()
 
@@ -787,7 +788,7 @@ func createWebModelerDatabase(namespace string) string {
 		},
 		Spec: v1.DatabaseConfigSpec{
 			ServerRef:            server.Name,
-			DatabaseName:         "web-modeler",
+			DatabaseName:         "web-modeler-" + utilrand.String(8),
 			CredentialsSecretRef: credentials,
 		},
 	}

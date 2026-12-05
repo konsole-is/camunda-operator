@@ -174,7 +174,8 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // a realm that status.callbackRealm names and the spec does not (a
 // Keycloak-to-Keycloak move that cannot finish that withdrawal stops here, so
 // the components never move Management Identity to a new realm while the old
-// one still signs people in), the components converge, every attached cluster
+// one still signs people in), the step of the move from Web Modeler to Hub is
+// decided and recorded, the components converge, every attached cluster
 // is pointed at Console, the ManagementAuthConfig is applied, and the login
 // callback of every discovered Optimize is registered in the realm. A plane
 // that serves at least one Optimize also waits for the login callbacks of the
@@ -285,7 +286,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
-	migration, err := r.hubMigration(ctx, &mc)
+	migration, err := r.hubMigration(ctx, rec, &mc, res.Input.Databases)
 	if err != nil {
 		return ctrl.Result{}, stepHubMigration.stop(&mc, err)
 	}
@@ -306,13 +307,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	mc.Status.Endpoints = components.Endpoints(&mc)
 	mc.Status.ServiceAccountName = components.ServiceAccountName(&mc)
 
+	clearHubMigration(&mc, migration)
 	// Read before the components stage their own conditions: a step of the
 	// move keeps the transition time of the HubReady that the server holds.
 	priorHub := meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady).DeepCopy()
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
-	components.SetHubStatus(
-		&mc, migration, !failed[components.ComponentWebModeler], !failed[components.ComponentHub],
-	)
+	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
 	stageHubMigration(&mc, migration, priorHub)
 	claimRefusal, claimErr := r.recordInitialClaim(ctx, &mc, res.Input.Provider.Mode)
 	claimErr = stepRecordClaim.wrap(claimErr)

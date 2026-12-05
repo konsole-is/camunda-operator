@@ -19,6 +19,7 @@ package camundamanagementcluster
 import (
 	"testing"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -26,6 +27,10 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
+
+// modelerAddress is the address of the database that Web Modeler ran on in
+// these tests.
+const modelerAddress = "postgres.camunda.svc:5432/web-modeler"
 
 // movingPlane is a plane whose spec.hub names the database that Web Modeler
 // ran on, with the migration at recorded.
@@ -35,9 +40,22 @@ func movingPlane(recorded v1.HubMigrationPhase, annotations map[string]string) *
 	}}
 	withHub(mc)
 	mc.Spec.Hub.DatabaseConfigRef = "modeler-db"
-	mc.Status.Hub = &v1.HubStatus{WebModelerDatabase: "modeler-db", Migration: recorded}
+	mc.Status.Hub = &v1.HubStatus{
+		WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress, Migration: recorded,
+	}
 
 	return mc
+}
+
+// modelerDatabases are the resolved databases of a Hub on the database of
+// Web Modeler.
+func modelerDatabases() Databases {
+	return Databases{Hub: &Database{Host: "postgres.camunda.svc", Port: 5432, Name: "web-modeler"}}
+}
+
+// otherDatabases are the resolved databases of a Hub on a database of its own.
+func otherDatabases() Databases {
+	return Databases{Hub: hubDatabase()}
 }
 
 // backupTaken is the annotation that confirms the backup.
@@ -71,39 +89,72 @@ func readyPod(name string) corev1.Pod {
 func TestDecideHubMigrationRendersHubWhenNothingWaits(t *testing.T) {
 	t.Parallel()
 
-	noHub := &v1.CamundaManagementCluster{}
 	fresh := movingPlane("", nil)
 	fresh.Status.Hub = nil
 	otherDatabase := movingPlane("", nil)
 	otherDatabase.Spec.Hub.DatabaseConfigRef = "hub-db"
-	completed := movingPlane(v1.HubMigrationCompleted, nil)
+
+	for name, tc := range map[string]struct {
+		mc        *v1.CamundaManagementCluster
+		databases Databases
+		record    v1.HubMigrationPhase
+	}{
+		"a plane that never ran Web Modeler": {
+			mc: fresh, databases: modelerDatabases(), record: v1.HubMigrationCompleted,
+		},
+		"a completed move": {
+			mc: movingPlane(v1.HubMigrationCompleted, nil), databases: modelerDatabases(), record: v1.HubMigrationCompleted,
+		},
+		"another database than Web Modeler": {mc: otherDatabase, databases: otherDatabases(), record: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.False(t, HubMigrationPending(tc.mc, tc.databases.Hub))
+			step := DecideHubMigration(tc.mc, tc.databases, HubObservation{})
+			assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: tc.record}, step)
+		})
+	}
+
+	assert.Equal(t, HubMigration{}, DecideHubMigration(&v1.CamundaManagementCluster{}, Databases{}, HubObservation{}))
+}
+
+// Hub runs no workload while anything of Web Modeler can still run, whatever
+// status.hub and the annotation say. It does not ask for a backup then,
+// because a backup taken now misses the last writes of Web Modeler.
+func TestDecideHubMigrationHoldsHubWhileWebModelerCanRun(t *testing.T) {
+	t.Parallel()
+
+	fresh := movingPlane("", nil)
+	fresh.Status.Hub = nil
+	left := []string{"Deployment my-management-web-modeler-restapi", "Pod modeler-old"}
 
 	for name, tc := range map[string]struct {
 		mc     *v1.CamundaManagementCluster
 		record v1.HubMigrationPhase
 	}{
-		"no hub":                            {mc: noHub, record: v1.HubMigrationCompleted},
-		"a fresh hub":                       {mc: fresh, record: v1.HubMigrationCompleted},
-		"a completed move":                  {mc: completed, record: v1.HubMigrationCompleted},
-		"another database than Web Modeler": {mc: otherDatabase, record: ""},
+		"a move without the annotation": {mc: movingPlane("", nil), record: v1.HubMigrationQuiesced},
+		"a move with the annotation":    {mc: movingPlane("", backupTaken()), record: v1.HubMigrationQuiesced},
+		"a plane with no record":        {mc: fresh, record: ""},
+		"a completed move":              {mc: movingPlane(v1.HubMigrationCompleted, nil), record: v1.HubMigrationCompleted},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.False(t, HubMigrationPending(tc.mc))
-			step := DecideHubMigration(tc.mc, nil, nil)
-			assert.Equal(t, HubPhaseNormal, step.Phase)
-			assert.Empty(t, step.Reason)
-			assert.False(t, step.Polls)
-			if tc.mc.Spec.Hub != nil {
-				assert.Equal(t, tc.record, step.Record)
-			}
+			step := DecideHubMigration(tc.mc, modelerDatabases(), HubObservation{WebModeler: left})
+			assert.Equal(t, HubPhaseQuiesce, step.Phase)
+			assert.Equal(t, string(component.PrerequisiteNotMet), step.Reason)
+			assert.Contains(t, step.Message, "Deployment my-management-web-modeler-restapi, Pod modeler-old")
+			assert.NotContains(t, step.Message, "then set the annotation")
+			assert.Equal(t, tc.record, step.Record)
+			assert.True(t, step.Polls)
 		})
 	}
 }
 
-// Hub on the database of Web Modeler waits at Quiesce for the backup, and
-// tells the user what to back up and which annotation to set.
+// Hub on the database of Web Modeler waits at Quiesce for the backup once Web
+// Modeler is gone, and tells the user what to back up and which annotation to
+// set.
 func TestDecideHubMigrationAwaitsTheBackup(t *testing.T) {
 	t.Parallel()
 
@@ -115,9 +166,9 @@ func TestDecideHubMigrationAwaitsTheBackup(t *testing.T) {
 			t.Parallel()
 
 			mc := movingPlane("", annotations)
-			assert.True(t, HubMigrationPending(mc))
+			assert.True(t, HubMigrationPending(mc, modelerDatabases().Hub))
 
-			step := DecideHubMigration(mc, nil, nil)
+			step := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
 			assert.Equal(t, HubPhaseQuiesce, step.Phase)
 			assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
 			assert.Contains(t, step.Message, "DatabaseConfig modeler-db")
@@ -128,22 +179,125 @@ func TestDecideHubMigrationAwaitsTheBackup(t *testing.T) {
 	}
 }
 
-// A confirmed backup does not start the migration while anything of Web
-// Modeler can still write, and the message names what is left.
-func TestDecideHubMigrationWaitsForWebModeler(t *testing.T) {
+// The move is detected by the database, so a second DatabaseConfig of the
+// database of Web Modeler does not skip the backup.
+func TestHubMigrationPendingFollowsTheDatabase(t *testing.T) {
 	t.Parallel()
 
-	left := []string{"Deployment my-management-web-modeler-restapi", "Pod modeler-old"}
+	alias := movingPlane("", nil)
+	alias.Spec.Hub.DatabaseConfigRef = "another-name"
+	assert.True(t, HubMigrationPending(alias, modelerDatabases().Hub), "same database, another DatabaseConfig")
 
-	step := DecideHubMigration(movingPlane(v1.HubMigrationQuiesced, backupTaken()), left, nil)
-	assert.Equal(t, HubPhaseQuiesce, step.Phase)
-	assert.Equal(t, v1.ReasonMigrating, step.Reason)
-	assert.Contains(t, step.Message, "Deployment my-management-web-modeler-restapi, Pod modeler-old")
-	assert.Equal(t, v1.HubMigrationQuiesced, step.Record)
-	assert.True(t, step.Polls)
+	moved := movingPlane("", nil)
+	assert.True(t, HubMigrationPending(moved, otherDatabases().Hub), "same DatabaseConfig, moved database")
 
-	step = DecideHubMigration(movingPlane(v1.HubMigrationQuiesced, backupTaken()), nil, nil)
+	other := movingPlane("", nil)
+	other.Spec.Hub.DatabaseConfigRef = "another-name"
+	assert.False(t, HubMigrationPending(other, otherDatabases().Hub))
+}
+
+// With the backup confirmed and Web Modeler gone, one Hub pod migrates. A
+// started migration keeps going when the annotation goes.
+func TestDecideHubMigrationMigrates(t *testing.T) {
+	t.Parallel()
+
+	for name, mc := range map[string]*v1.CamundaManagementCluster{
+		"the backup confirmed":              movingPlane(v1.HubMigrationQuiesced, backupTaken()),
+		"a started move without annotation": movingPlane(v1.HubMigrationMigrating, nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			step := DecideHubMigration(mc, modelerDatabases(), HubObservation{
+				HubPods: []corev1.Pod{namedPod("hub-0", corev1.ContainerStatus{})},
+			})
+			assert.Equal(t, HubPhaseMigrate, step.Phase)
+			assert.Equal(t, v1.ReasonMigrating, step.Reason)
+			assert.Contains(t, step.Message, "DatabaseConfig modeler-db")
+			assert.Equal(t, v1.HubMigrationMigrating, step.Record)
+			assert.True(t, step.Polls)
+		})
+	}
+}
+
+// The migration completes when a Hub restapi pod is ready, also one of the
+// serving render that a lost write of Completed left behind. A ready pod that
+// terminates does not complete it.
+func TestDecideHubMigrationCompletesOnAReadyHubPod(t *testing.T) {
+	t.Parallel()
+
+	mc := movingPlane(v1.HubMigrationMigrating, nil)
+
+	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{readyPod("hub-0")}})
+	assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, step)
+
+	leaving := readyPod("hub-0")
+	leaving.DeletionTimestamp = new(metav1.Now())
+	step = DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{leaving}})
 	assert.Equal(t, HubPhaseMigrate, step.Phase)
+}
+
+// A failed migration pod puts its failure in the message and keeps the plane
+// in Migrate. A container that is still being created has not failed.
+func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
+	t.Parallel()
+
+	mc := movingPlane(v1.HubMigrationMigrating, backupTaken())
+	decide := func(pod corev1.Pod) HubMigration {
+		return DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{pod}})
+	}
+
+	step := decide(namedPod("hub-0", corev1.ContainerStatus{
+		RestartCount: 3,
+		LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
+			ExitCode: 1, Reason: "Error", Message: "Flyway migration V20260611 failed",
+		}},
+	}))
+	assert.Equal(t, HubPhaseMigrate, step.Phase)
+	assert.Equal(t, v1.ReasonMigrating, step.Reason)
+	assert.Contains(t, step.Message, "hub-0 restarted 3 times")
+	assert.Contains(t, step.Message, "exit code 1")
+	assert.Contains(t, step.Message, "Flyway migration V20260611 failed")
+	assert.Contains(t, step.Message, "does not roll back")
+
+	pulling := decide(namedPod("hub-1", corev1.ContainerStatus{State: corev1.ContainerState{
+		Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "image not found"},
+	}}))
+	assert.Contains(t, pulling.Message, "ImagePullBackOff image not found")
+
+	creating := decide(namedPod("hub-2", corev1.ContainerStatus{State: corev1.ContainerState{
+		Waiting: &corev1.ContainerStateWaiting{Reason: "ContainerCreating"},
+	}}))
+	assert.NotContains(t, creating.Message, "failed")
+}
+
+// A suspended plane starts no migration, keeps a started one where it is, and
+// reports neither, so that it reads as suspended and nothing polls it.
+func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
+	t.Parallel()
+
+	suspend := func(mc *v1.CamundaManagementCluster) *v1.CamundaManagementCluster {
+		mc.Spec.Suspend = true
+		return mc
+	}
+
+	assert.Equal(
+		t,
+		HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced},
+		DecideHubMigration(suspend(movingPlane(v1.HubMigrationQuiesced, backupTaken())), modelerDatabases(), HubObservation{}),
+	)
+	assert.Equal(
+		t,
+		HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating},
+		DecideHubMigration(suspend(movingPlane(v1.HubMigrationMigrating, nil)), modelerDatabases(), HubObservation{}),
+	)
+	assert.Equal(
+		t,
+		HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced},
+		DecideHubMigration(
+			suspend(movingPlane("", nil)), modelerDatabases(), HubObservation{WebModeler: []string{"Pod modeler-0"}},
+		),
+	)
 }
 
 // The restapi Deployment, each of its ReplicaSets, and each pod that can still
@@ -171,90 +325,58 @@ func TestWebModelerWritersNamesWhatCanStillRun(t *testing.T) {
 	assert.Empty(t, WebModelerWriters(nil, nil, []corev1.Pod{finished}))
 }
 
-// With the backup confirmed and no Web Modeler pod left, one Hub pod migrates.
-// A started migration keeps going when the annotation goes.
-func TestDecideHubMigrationMigrates(t *testing.T) {
-	t.Parallel()
-
-	for name, mc := range map[string]*v1.CamundaManagementCluster{
-		"the backup confirmed":              movingPlane(v1.HubMigrationQuiesced, backupTaken()),
-		"a started move without annotation": movingPlane(v1.HubMigrationMigrating, nil),
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			step := DecideHubMigration(mc, nil, []corev1.Pod{namedPod("hub-0", corev1.ContainerStatus{})})
-			assert.Equal(t, HubPhaseMigrate, step.Phase)
-			assert.Equal(t, v1.ReasonMigrating, step.Reason)
-			assert.Contains(t, step.Message, "DatabaseConfig modeler-db")
-			assert.Equal(t, v1.HubMigrationMigrating, step.Record)
-			assert.True(t, step.Polls)
-		})
-	}
-}
-
-// The migration completes when a migration pod is ready. A ready pod that
-// terminates does not complete it.
-func TestDecideHubMigrationCompletesOnAReadyPod(t *testing.T) {
-	t.Parallel()
-
-	mc := movingPlane(v1.HubMigrationMigrating, backupTaken())
-
-	step := DecideHubMigration(mc, nil, []corev1.Pod{readyPod("hub-0")})
-	assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, step)
-
-	leaving := readyPod("hub-0")
-	leaving.DeletionTimestamp = new(metav1.Now())
-	assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, nil, []corev1.Pod{leaving}).Phase)
-}
-
-// A failed migration pod puts its failure in the message and keeps the plane
-// in Migrate. A container that is still being created has not failed.
-func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
-	t.Parallel()
-
-	mc := movingPlane(v1.HubMigrationMigrating, backupTaken())
-
-	restarted := namedPod("hub-0", corev1.ContainerStatus{
-		RestartCount: 3,
-		LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{
-			ExitCode: 1, Reason: "Error", Message: "Flyway migration V20260611 failed",
-		}},
-	})
-	step := DecideHubMigration(mc, nil, []corev1.Pod{restarted})
-	assert.Equal(t, HubPhaseMigrate, step.Phase)
-	assert.Equal(t, v1.ReasonMigrating, step.Reason)
-	assert.Contains(t, step.Message, "hub-0 restarted 3 times")
-	assert.Contains(t, step.Message, "exit code 1")
-	assert.Contains(t, step.Message, "Flyway migration V20260611 failed")
-	assert.Contains(t, step.Message, "does not roll back")
-
-	pulling := namedPod("hub-1", corev1.ContainerStatus{State: corev1.ContainerState{
-		Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "image not found"},
-	}})
-	assert.Contains(t, DecideHubMigration(mc, nil, []corev1.Pod{pulling}).Message, "ImagePullBackOff image not found")
-
-	creating := namedPod("hub-2", corev1.ContainerStatus{State: corev1.ContainerState{
-		Waiting: &corev1.ContainerStateWaiting{Reason: "ContainerCreating"},
-	}})
-	assert.NotContains(t, DecideHubMigration(mc, nil, []corev1.Pod{creating}).Message, "failed")
-}
-
-// status.hub names the database of a Web Modeler that the API server took,
-// and holds no move while Web Modeler runs.
-func TestSetHubStatusRecordsTheWebModelerDatabase(t *testing.T) {
+// While Web Modeler is in the spec, status.hub names its DatabaseConfig and
+// its database before it applies, and holds no move. An unchanged record
+// needs no write.
+func TestSetWebModelerDatabaseRecordsWebModeler(t *testing.T) {
 	t.Parallel()
 
 	mc := &v1.CamundaManagementCluster{}
 	withWebModeler(mc)
 	mc.Status.Hub = &v1.HubStatus{WebModelerDatabase: "old-db", Migration: v1.HubMigrationCompleted}
+	databases := Databases{WebModeler: &Database{Host: "postgres.camunda.svc", Port: 5432, Name: "web-modeler"}}
 
-	refused := mc.DeepCopy()
-	SetHubStatus(refused, HubMigration{}, false, true)
-	assert.Equal(t, mc.Status.Hub, refused.Status.Hub, "a refused Web Modeler keeps the record")
+	assert.True(t, SetWebModelerDatabase(mc, databases, nil))
+	assert.Equal(t, &v1.HubStatus{
+		WebModelerDatabase: mc.Spec.WebModeler.DatabaseConfigRef, WebModelerDatabaseAddress: modelerAddress,
+	}, mc.Status.Hub)
+	assert.False(t, SetWebModelerDatabase(mc, databases, nil))
+}
 
-	SetHubStatus(mc, HubMigration{}, true, true)
-	assert.Equal(t, &v1.HubStatus{WebModelerDatabase: mc.Spec.WebModeler.DatabaseConfigRef}, mc.Status.Hub)
+// A Hub plane with no record of Web Modeler, beside a Web Modeler restapi
+// Deployment that still exists, takes the database of that Deployment, or the
+// database of Hub when the Deployment names none. Without the Deployment, or
+// with a record, nothing changes.
+func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
+	t.Parallel()
+
+	leftover := func(env ...corev1.EnvVar) *appsv1.Deployment {
+		return &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
+			Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: restapiContainer, Env: env}}},
+		}}}
+	}
+	plane := func() *v1.CamundaManagementCluster {
+		mc := &v1.CamundaManagementCluster{}
+		withHub(mc)
+		return mc
+	}
+
+	named := plane()
+	assert.True(t, SetWebModelerDatabase(named, otherDatabases(), leftover(corev1.EnvVar{
+		Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://" + modelerAddress,
+	})))
+	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: modelerAddress}, named.Status.Hub)
+
+	unnamed := plane()
+	assert.True(t, SetWebModelerDatabase(unnamed, otherDatabases(), leftover()))
+	assert.Equal(t, &v1.HubStatus{WebModelerDatabaseAddress: DatabaseAddress(hubDatabase())}, unnamed.Status.Hub)
+
+	gone := plane()
+	assert.False(t, SetWebModelerDatabase(gone, otherDatabases(), nil))
+	assert.Nil(t, gone.Status.Hub)
+
+	recorded := movingPlane(v1.HubMigrationCompleted, nil)
+	assert.False(t, SetWebModelerDatabase(recorded, otherDatabases(), leftover()))
 }
 
 // A Hub plane records the step once the Hub component reconciled.
@@ -262,18 +384,20 @@ func TestSetHubStatusRecordsTheStepOfHub(t *testing.T) {
 	t.Parallel()
 
 	mc := movingPlane(v1.HubMigrationQuiesced, backupTaken())
-	step := HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating}
+	step := HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}
 
 	refused := mc.DeepCopy()
-	SetHubStatus(refused, step, true, false)
+	SetHubStatus(refused, step, false)
 	assert.Equal(t, v1.HubMigrationQuiesced, refused.Status.Hub.Migration)
 
-	SetHubStatus(mc, step, true, true)
-	assert.Equal(t, &v1.HubStatus{WebModelerDatabase: "modeler-db", Migration: v1.HubMigrationMigrating}, mc.Status.Hub)
+	SetHubStatus(mc, step, true)
+	assert.Equal(t, &v1.HubStatus{
+		WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress, Migration: v1.HubMigrationCompleted,
+	}, mc.Status.Hub)
 
 	fresh := &v1.CamundaManagementCluster{}
 	withHub(fresh)
-	SetHubStatus(fresh, HubMigration{Record: v1.HubMigrationCompleted}, true, true)
+	SetHubStatus(fresh, HubMigration{Record: v1.HubMigrationCompleted}, true)
 	assert.Equal(t, &v1.HubStatus{Migration: v1.HubMigrationCompleted}, fresh.Status.Hub)
 }
 
@@ -290,13 +414,33 @@ func TestSetHubStatusDropsAMoveThatHubLeft(t *testing.T) {
 		mc := movingPlane(recorded, nil)
 		mc.Spec.Hub = nil
 
-		SetHubStatus(mc, HubMigration{}, true, true)
-		assert.Equal(t, &v1.HubStatus{WebModelerDatabase: "modeler-db", Migration: want}, mc.Status.Hub, recorded)
+		SetHubStatus(mc, HubMigration{}, true)
+		assert.Equal(t, want, mc.Status.Hub.Migration, recorded)
 	}
 
 	empty := &v1.CamundaManagementCluster{Status: v1.CamundaManagementClusterStatus{
 		Hub: &v1.HubStatus{Migration: v1.HubMigrationQuiesced},
 	}}
-	SetHubStatus(empty, HubMigration{}, true, true)
+	SetHubStatus(empty, HubMigration{}, true)
 	assert.Nil(t, empty.Status.Hub, "an empty record leaves status.hub out")
+}
+
+// The backup annotation is spent once no move waits for it: the move
+// completed, Web Modeler is back, or Hub left the database of Web Modeler.
+func TestSpentHubBackup(t *testing.T) {
+	t.Parallel()
+
+	back := movingPlane("", backupTaken())
+	back.Spec.Hub = nil
+	withWebModeler(back)
+
+	left := movingPlane("", backupTaken())
+	left.Spec.Hub.DatabaseConfigRef = "hub-db"
+
+	assert.True(t, SpentHubBackup(movingPlane(v1.HubMigrationCompleted, backupTaken()), modelerDatabases().Hub))
+	assert.True(t, SpentHubBackup(back, nil))
+	assert.True(t, SpentHubBackup(left, otherDatabases().Hub))
+	assert.False(t, SpentHubBackup(movingPlane("", backupTaken()), modelerDatabases().Hub))
+	assert.False(t, SpentHubBackup(movingPlane(v1.HubMigrationMigrating, backupTaken()), modelerDatabases().Hub))
+	assert.False(t, SpentHubBackup(movingPlane(v1.HubMigrationCompleted, nil), modelerDatabases().Hub))
 }

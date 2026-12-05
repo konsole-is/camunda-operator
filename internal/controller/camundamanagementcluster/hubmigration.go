@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -32,39 +33,82 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
+// hubMigrationReasons are the reasons that a step of the move from Web
+// Modeler to Hub stages on HubReady. The Hub component has no prerequisite, so
+// PrerequisiteNotMet on HubReady comes from the move alone.
+var hubMigrationReasons = map[string]bool{
+	string(component.PrerequisiteNotMet): true,
+	v1.ReasonAwaitingBackup:              true,
+	v1.ReasonMigrating:                   true,
+}
+
 // hubMigration decides the step of the move from Web Modeler to Hub that this
-// reconcile renders. It reads what can still run Web Modeler, and the Hub pods
-// that migrate the database, only while the move is pending.
+// reconcile renders, with the resolved databases of mc. It writes what the
+// step relies on before any component applies: the database that Web Modeler
+// runs on, and Migrating before Hub starts the migration. Each of these is a
+// status write of its own, because a lost write at the end of the pass would
+// let Hub migrate a database that the record no longer names. It also takes
+// off a backup annotation that no move waits for, so that a later move asks
+// for a fresh backup.
 //
 // The reads go through APIReader. The caches of the operator hold only the
 // objects that carry its managed-by label, and the pods and the ReplicaSets
 // carry the discovery labels alone.
 func (r *Reconciler) hubMigration(
 	ctx context.Context,
+	rec component.ReconcileContext,
 	mc *v1.CamundaManagementCluster,
+	databases components.Databases,
 ) (components.HubMigration, error) {
-	if !components.HubMigrationPending(mc) {
-		return components.DecideHubMigration(mc, nil, nil), nil
+	var seen components.HubObservation
+	var restapi *appsv1.Deployment
+	if mc.Spec.Hub != nil {
+		var err error
+		if restapi, seen.WebModeler, err = r.webModelerWriters(ctx, mc); err != nil {
+			return components.HubMigration{}, err
+		}
 	}
 
-	webModeler, err := r.webModelerWriters(ctx, mc)
-	if err != nil {
-		return components.HubMigration{}, err
+	if components.SetWebModelerDatabase(mc, databases, restapi) {
+		if err := component.FlushStatus(ctx, rec); err != nil {
+			return components.HubMigration{}, fmt.Errorf("recording the database of Web Modeler: %w", err)
+		}
 	}
 
-	var migration corev1.PodList
-	if err := r.APIReader.List(
-		ctx, &migration, client.InNamespace(mc.Namespace), client.MatchingLabels(components.HubMigrationPodLabels(mc)),
-	); err != nil {
-		return components.HubMigration{}, fmt.Errorf("listing the Hub migration pods: %w", err)
+	if components.SpentHubBackup(mc, databases.Hub) {
+		if err := r.removeAnnotation(ctx, mc, components.HubMigrationBackupAnnotation); err != nil {
+			return components.HubMigration{}, err
+		}
 	}
 
-	return components.DecideHubMigration(mc, webModeler, migration.Items), nil
+	if components.HubMigrationPending(mc, databases.Hub) {
+		var pods corev1.PodList
+		if err := r.APIReader.List(
+			ctx, &pods, client.InNamespace(mc.Namespace), client.MatchingLabels(components.HubRestapiPodLabels(mc)),
+		); err != nil {
+			return components.HubMigration{}, fmt.Errorf("listing the Hub pods: %w", err)
+		}
+		seen.HubPods = pods.Items
+	}
+
+	step := components.DecideHubMigration(mc, databases, seen)
+	if step.Phase == components.HubPhaseMigrate && mc.Status.Hub.Migration != v1.HubMigrationMigrating {
+		mc.Status.Hub.Migration = v1.HubMigrationMigrating
+		if err := component.FlushStatus(ctx, rec); err != nil {
+			return components.HubMigration{}, fmt.Errorf("recording the start of the migration: %w", err)
+		}
+	}
+
+	return step, nil
 }
 
-// webModelerWriters names the Web Modeler restapi Deployment, ReplicaSets, and
-// pods of mc that can still write the Web Modeler database.
-func (r *Reconciler) webModelerWriters(ctx context.Context, mc *v1.CamundaManagementCluster) ([]string, error) {
+// webModelerWriters returns the Web Modeler restapi Deployment of mc, nil when
+// it does not exist, and the names of the restapi Deployment, ReplicaSets, and
+// pods that can still write the Web Modeler database.
+func (r *Reconciler) webModelerWriters(
+	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
+) (*appsv1.Deployment, []string, error) {
 	var restapi *appsv1.Deployment
 	var deployment appsv1.Deployment
 	key := client.ObjectKey{Namespace: mc.Namespace, Name: components.WebModelerRestapiName(mc)}
@@ -72,7 +116,7 @@ func (r *Reconciler) webModelerWriters(ctx context.Context, mc *v1.CamundaManage
 	case err == nil:
 		restapi = &deployment
 	case !apierrors.IsNotFound(err):
-		return nil, fmt.Errorf("reading the Web Modeler Deployment: %w", err)
+		return nil, nil, fmt.Errorf("reading the Web Modeler Deployment: %w", err)
 	}
 
 	selector := components.WebModelerRestapiPodLabels(mc)
@@ -80,17 +124,32 @@ func (r *Reconciler) webModelerWriters(ctx context.Context, mc *v1.CamundaManage
 	if err := r.APIReader.List(
 		ctx, &sets, client.InNamespace(mc.Namespace), client.MatchingLabels(selector),
 	); err != nil {
-		return nil, fmt.Errorf("listing the Web Modeler ReplicaSets: %w", err)
+		return nil, nil, fmt.Errorf("listing the Web Modeler ReplicaSets: %w", err)
 	}
 
 	var pods corev1.PodList
 	if err := r.APIReader.List(
 		ctx, &pods, client.InNamespace(mc.Namespace), client.MatchingLabels(selector),
 	); err != nil {
-		return nil, fmt.Errorf("listing the Web Modeler pods: %w", err)
+		return nil, nil, fmt.Errorf("listing the Web Modeler pods: %w", err)
 	}
 
-	return components.WebModelerWriters(restapi, sets.Items, pods.Items), nil
+	return restapi, components.WebModelerWriters(restapi, sets.Items, pods.Items), nil
+}
+
+// clearHubMigration removes a HubReady that a step of the move staged on an
+// earlier pass, when step reports nothing. The Hub component would otherwise
+// time its grace period from the transition time of that condition, and read
+// Down at once after a long migration.
+func clearHubMigration(mc *v1.CamundaManagementCluster, step components.HubMigration) {
+	if step.Reason != "" {
+		return
+	}
+
+	if hub := meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady); hub != nil &&
+		hubMigrationReasons[hub.Reason] {
+		meta.RemoveStatusCondition(mc.GetStatusConditions(), v1.ConditionHubReady)
+	}
 }
 
 // stageHubMigration reports a step of the move on HubReady, over the
