@@ -1,33 +1,35 @@
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { KubeConfig } from "@kubernetes/client-node";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CLASS_SETTINGS_READ_LABEL } from "@/lib/databaseservers/settings-object";
 import { readSettingsObject } from "@/lib/k8s/settings-object";
 import { type Envtest, startEnvtest } from "../envtest/envtest";
 import { kubeRequest } from "../scenarios/kube";
 import { bindChartRBAC } from "../scenarios/rbac";
 
-// The fleet manager as the chart installs it, without a ClusterRole of a
-// plugin. envtest runs no aggregation controller, so the tests bind the
-// ClusterRole of a plugin to this user directly.
-const APP_USER = "class-settings-reader";
+// CHART_USER holds the rules of the chart and no ClusterRole of a plugin.
+// PLUGIN_USER also holds the ClusterRole of a plugin. envtest runs no
+// aggregation controller, so that role is bound to PLUGIN_USER directly.
+const CHART_USER = "class-settings-chart-only";
+const PLUGIN_USER = "class-settings-reader";
 const PLUGIN_ROLE = "managed-postgres-settings-reader";
 const NAMESPACE = "class-settings";
+const RBAC = "/apis/rbac.authorization.k8s.io/v1";
 
 const ref = {
   group: "example.com",
   kind: "ManagedPostgresSettings",
   name: "production",
 };
-const RBAC = "/apis/rbac.authorization.k8s.io/v1";
 
-// This file needs a user of its own and the CRDs of a plugin, so it starts
+// This file needs users of its own and the CRDs of a plugin, so it starts
 // an envtest of its own.
 let envtest: Envtest;
-const app = () => envtest.users[APP_USER].kubeConfig;
+const user = (name: string): KubeConfig => envtest.users[name].kubeConfig;
 
 beforeAll(async () => {
   envtest = await startEnvtest({
-    users: [{ name: APP_USER }],
+    users: [{ name: CHART_USER }, { name: PLUGIN_USER }],
     crdDirs: [path.resolve("test/fixtures/class-settings")],
   });
   const admin = envtest.kubeConfig;
@@ -36,7 +38,9 @@ beforeAll(async () => {
     kind: "Namespace",
     metadata: { name: NAMESPACE },
   });
-  await bindChartRBAC(admin, APP_USER, NAMESPACE);
+  await bindChartRBAC(admin, CHART_USER, NAMESPACE);
+  await bindChartRBAC(admin, PLUGIN_USER, NAMESPACE);
+  await bindPluginRole(admin, PLUGIN_USER);
   await kubeRequest(
     admin,
     "POST",
@@ -48,78 +52,89 @@ beforeAll(async () => {
       spec: { instanceClass: "db.t4g.medium" },
     },
   );
+  // RBAC reaches the authorizer a moment after the write.
+  await vi.waitFor(
+    async () => {
+      const read = await readSettingsObject(ref, user(PLUGIN_USER));
+      if (read.state !== "read") throw new Error(`The read is ${read.state}`);
+    },
+    { timeout: 10_000, interval: 200 },
+  );
 }, 120_000);
 
 afterAll(async () => {
   await envtest?.stop();
 });
 
+// bindPluginRole gives the user called name a ClusterRole with the label of
+// the chart and get on the settings kind, as a plugin chart adds it.
+async function bindPluginRole(admin: KubeConfig, name: string): Promise<void> {
+  await kubeRequest(admin, "POST", `${RBAC}/clusterroles`, {
+    apiVersion: "rbac.authorization.k8s.io/v1",
+    kind: "ClusterRole",
+    metadata: {
+      name: PLUGIN_ROLE,
+      labels: { [CLASS_SETTINGS_READ_LABEL]: "true" },
+    },
+    rules: [
+      {
+        apiGroups: ["example.com"],
+        resources: ["managedpostgressettings"],
+        verbs: ["get"],
+      },
+    ],
+  });
+  await kubeRequest(admin, "POST", `${RBAC}/clusterrolebindings`, {
+    apiVersion: "rbac.authorization.k8s.io/v1",
+    kind: "ClusterRoleBinding",
+    metadata: { name: PLUGIN_ROLE },
+    roleRef: {
+      apiGroup: "rbac.authorization.k8s.io",
+      kind: "ClusterRole",
+      name: PLUGIN_ROLE,
+    },
+    subjects: [{ apiGroup: "rbac.authorization.k8s.io", kind: "User", name }],
+  });
+}
+
 describe("readSettingsObject against envtest", () => {
   it("says that the fleet manager has no right without a ClusterRole of the plugin", async () => {
-    expect(await readSettingsObject(ref, app())).toEqual({
+    expect(await readSettingsObject(ref, user(CHART_USER))).toEqual({
       ref,
       state: "forbidden",
     });
   });
 
   it("reads the object with a ClusterRole that has the label and get on the kind", async () => {
-    const admin = envtest.kubeConfig;
-    await kubeRequest(admin, "POST", `${RBAC}/clusterroles`, {
-      apiVersion: "rbac.authorization.k8s.io/v1",
-      kind: "ClusterRole",
-      metadata: {
-        name: PLUGIN_ROLE,
-        labels: { [CLASS_SETTINGS_READ_LABEL]: "true" },
-      },
-      rules: [
-        {
-          apiGroups: ["example.com"],
-          resources: ["managedpostgressettings"],
-          verbs: ["get"],
-        },
-      ],
-    });
-    await kubeRequest(admin, "POST", `${RBAC}/clusterrolebindings`, {
-      apiVersion: "rbac.authorization.k8s.io/v1",
-      kind: "ClusterRoleBinding",
-      metadata: { name: PLUGIN_ROLE },
-      roleRef: {
-        apiGroup: "rbac.authorization.k8s.io",
-        kind: "ClusterRole",
-        name: PLUGIN_ROLE,
-      },
-      subjects: [
-        { apiGroup: "rbac.authorization.k8s.io", kind: "User", name: APP_USER },
-      ],
-    });
+    const read = await readSettingsObject(ref, user(PLUGIN_USER));
 
-    // RBAC reaches the authorizer a moment after the write.
-    await expect
-      .poll(async () => (await readSettingsObject(ref, app())).state, {
-        timeout: 10_000,
-      })
-      .toBe("read");
-    const read = await readSettingsObject(ref, app());
-    if (read.state !== "read") throw new Error(read.state);
+    expect(read.state).toBe("read");
+    if (read.state !== "read") return;
     expect(read.yaml).toContain("instanceClass: db.t4g.medium");
     expect(read.yaml).not.toContain("managedFields");
   });
 
   it("says that a group that the API server does not serve is not installed", async () => {
     expect(
-      await readSettingsObject({ ...ref, group: "other.example.com" }, app()),
+      await readSettingsObject(
+        { ...ref, group: "other.example.com" },
+        user(PLUGIN_USER),
+      ),
     ).toMatchObject({ state: "not-installed" });
   });
 
   it("says that an object that does not exist is missing", async () => {
     expect(
-      await readSettingsObject({ ...ref, name: "staging" }, app()),
+      await readSettingsObject({ ...ref, name: "staging" }, user(PLUGIN_USER)),
     ).toMatchObject({ state: "missing" });
   });
 
   it("does not read an object of a namespaced kind", async () => {
     expect(
-      await readSettingsObject({ ...ref, kind: "TeamSettings" }, app()),
+      await readSettingsObject(
+        { ...ref, kind: "TeamSettings" },
+        user(PLUGIN_USER),
+      ),
     ).toMatchObject({ state: "namespaced" });
   });
 

@@ -60,9 +60,16 @@ export function BuiltinStorage({
           <Terms>
             {facts.serverClass && (
               <Term label="Class">
-                <Link href={classHref(facts.serverClass.name)} className={LINK}>
-                  {facts.serverClass.name}
-                </Link>
+                {storage.kind === "DatabaseServer" && storage.serverClass ? (
+                  <Link
+                    href={classHref(facts.serverClass.name)}
+                    className={LINK}
+                  >
+                    {facts.serverClass.name}
+                  </Link>
+                ) : (
+                  facts.serverClass.name
+                )}
                 {unread.includes("DatabaseServerClass") ? (
                   <span className="block text-xs text-muted">Not known</span>
                 ) : (

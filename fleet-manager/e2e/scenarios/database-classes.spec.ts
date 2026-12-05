@@ -77,7 +77,7 @@ test("the list shows each class with its state and its numbers of size offers an
   });
 });
 
-test("the page of the shipped class links its settings and lists its server", async ({
+test("the page of the shipped class shows its settings and lists its server", async ({
   page,
 }) => {
   await page.goto("/setup/database-classes");
@@ -95,12 +95,10 @@ test("the page of the shipped class links its settings and lists its server", as
   const controller = page.getByRole("region", { name: "Controller" });
   await expect(controller.getByText("Accepted: True")).toBeVisible();
   const settings = page.getByRole("region", { name: "Settings" });
+  await expect(settings.getByText("CloudNativePGSettings")).toBeVisible();
   await expect(
-    settings.getByRole("link", { name: "Edit the settings" }),
-  ).toHaveAttribute(
-    "href",
-    "/setup/database-classes/settings/CloudNativePGSettings/default",
-  );
+    settings.getByText("ghcr.io/cloudnative-pg/postgresql"),
+  ).toBeVisible();
   const servers = page.getByRole("region", { name: "Servers", exact: true });
   await expect(servers.getByText("orders-db")).toBeVisible();
   await expect(servers.getByText("team-a")).toBeVisible();
@@ -129,7 +127,15 @@ test("a refused class shows the reason and the message of its refusal", async ({
 test("a class without a controller says so, and that its settings kind is not installed", async ({
   page,
 }) => {
-  await page.goto("/setup/database-classes/managed-postgres");
+  // The cache of a fresh app can miss the class that beforeEach created,
+  // and a page that answered not found does not update. So the test opens
+  // the page again until it shows the class.
+  await expect(async () => {
+    await page.goto("/setup/database-classes/managed-postgres");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "managed-postgres" }),
+    ).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(
     page
       .getByRole("region", { name: "Controller" })

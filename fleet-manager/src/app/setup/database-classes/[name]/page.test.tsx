@@ -180,13 +180,14 @@ describe("DatabaseClassPage", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("links the CloudNativePG settings to their editor and does not read them again", async () => {
+  it("shows a summary of the CloudNativePG settings from the live list and does not read them again", async () => {
     serve();
     await show("cloudnative-pg");
     const box = within(panel("Settings"));
-    expect(
-      box.getByRole("link", { name: "Edit the settings" }).getAttribute("href"),
-    ).toBe("/setup/database-classes/settings/CloudNativePGSettings/default");
+    expect(box.getByText("providers.camunda.io")).toBeTruthy();
+    expect(box.getByText("CloudNativePGSettings")).toBeTruthy();
+    expect(box.getByText("default")).toBeTruthy();
+    expect(box.queryByRole("link")).toBeNull();
     expect(box.getByText("ghcr.io/cloudnative-pg/postgresql")).toBeTruthy();
     expect(box.getByText("0 0 2 * * *")).toBeTruthy();
     expect(readSettingsObject).not.toHaveBeenCalled();
@@ -242,11 +243,24 @@ describe("DatabaseClassPage", () => {
     ],
     [
       "namespaced",
-      "The reference names a namespaced kind. The settings of a class are cluster-scoped.",
+      "The reference names a namespaced kind. The settings of a class are cluster-scoped. Correct spec.parametersRef of the class.",
+    ],
+    [
+      "refused",
+      "The fleet manager does not read a Secret or a kind of the core group. Correct spec.parametersRef of the class.",
     ],
     ["missing", "The ManagedPostgresSettings production does not exist."],
   ] as const)("says why it shows no object for %s", async (state, text) => {
-    serve({ ref: managedRef, state });
+    serve(
+      state === "refused"
+        ? {
+            ref: managedRef,
+            state,
+            reason:
+              "The fleet manager does not read a Secret or a kind of the core group.",
+          }
+        : { ref: managedRef, state },
+    );
     await show("managed-postgres");
     expect(within(panel("Settings")).getByText(text)).toBeTruthy();
   });

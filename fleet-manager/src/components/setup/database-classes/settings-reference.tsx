@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Panel, ShowYaml, Term, Terms } from "@/components/cluster/claim-tab";
-import { LINK } from "@/components/setup/plugins/tab-parts";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import type { SettingsRef } from "@/lib/databaseservers/classes";
 import {
@@ -12,12 +10,12 @@ import {
 } from "@/lib/databaseservers/settings-object";
 
 /**
- * SettingsReference is the Settings panel of a class page. settings is the
- * reference of the class, with href for a kind that the fleet manager
- * edits. known is the object of such a kind from the live list, and
- * knownUnread is true while that list is not read. read is the read of the
- * object of another kind when the page opened. A read of another reference
- * than settings is not shown.
+ * SettingsReference is the Settings panel of a class page, read-only.
+ * settings is the reference of the class, with href for a kind that the
+ * fleet manager edits. For such a kind the panel shows a summary of known,
+ * the object from the live list, and knownUnread is true while that list
+ * is not read. read is the read of the object of another kind when the page
+ * opened. A read of another reference than settings is not shown.
  */
 export function SettingsReference({
   settings,
@@ -38,16 +36,7 @@ export function SettingsReference({
     );
   }
   return (
-    <Panel
-      label="Settings"
-      action={
-        settings.href && (
-          <Link href={settings.href} className={LINK}>
-            Edit the settings
-          </Link>
-        )
-      }
-    >
+    <Panel label="Settings">
       <Terms>
         <Term label="Group">
           <span className="font-mono">{settings.group}</span>
@@ -107,8 +96,8 @@ function OtherKind({
     return (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted">
-          The fleet manager cannot edit this kind. It read the object when the
-          page opened, at <time dateTime={read.readAt}>{read.readAt}</time>.
+          The fleet manager read the object when the page opened, at{" "}
+          <time dateTime={read.readAt}>{read.readAt}</time>.
         </p>
         <ShowYaml yaml={read.yaml} label={`${settings.kind} YAML`} />
       </div>
@@ -117,18 +106,20 @@ function OtherKind({
   return <p className="text-sm text-warn">{readText(settings, read)}</p>;
 }
 
-/** readText says why the page shows no object of settings. */
+const CORRECT_REF = "Correct spec.parametersRef of the class.";
+
+/** readText says why the page shows no object of settings, and what to do. */
 function readText(
   settings: SettingsRef,
   read: Exclude<SettingsRead, { state: "read" }>,
 ): string {
   switch (read.state) {
     case "refused":
-      return read.reason;
+      return `${read.reason} ${CORRECT_REF}`;
     case "not-installed":
       return `The kind ${settings.kind} of ${settings.group} is not installed.`;
     case "namespaced":
-      return `The reference names a namespaced kind. The settings of a class are cluster-scoped.`;
+      return `The reference names a namespaced kind. The settings of a class are cluster-scoped. ${CORRECT_REF}`;
     case "missing":
       return `The ${settings.kind} ${settings.name} does not exist.`;
     case "forbidden":

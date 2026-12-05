@@ -18,35 +18,61 @@ import {
 
 const READ_TIMEOUT_MS = 10_000;
 
-type APIGroup = { preferredVersion?: { version?: string } };
+type APIGroup = {
+  preferredVersion?: { version?: string };
+  versions?: { version?: string }[];
+};
 type KubeObject = { metadata?: Record<string, unknown> };
 
 /**
  * readSettingsObject reads the cluster-scoped object ref once, as the user
  * of kc, through the discovery API, so the fleet manager needs no kind of
- * its own for it. It reads the preferred version of the group. It sends no
- * request for a ref that settingsRefusal refuses. It never rejects: each
- * failure is a state of the result.
+ * its own for it. It sends no request for a ref that settingsRefusal
+ * refuses. It gives the state failed when the answers of the API server
+ * take longer than timeoutMs in all. It never rejects: each failure is a
+ * state of the result.
  */
 export async function readSettingsObject(
   ref: SettingsRef,
   kc: KubeConfig = kubeConfig(),
+  timeoutMs: number = READ_TIMEOUT_MS,
 ): Promise<SettingsRead> {
   const refusal = settingsRefusal(ref);
   if (refusal) return { ref, state: "refused", reason: refusal };
-  const get = <T>(path: string) => getJSON<T>(kc, path, READ_TIMEOUT_MS);
+  const deadline = Date.now() + timeoutMs;
+  const get = <T>(path: string): Promise<T> => {
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      return Promise.reject(
+        new Error(`The API server did not answer within ${timeoutMs} ms`),
+      );
+    }
+    return getJSON<T>(kc, path, left);
+  };
   try {
     const group = await unlessNotFound(get<APIGroup>(`/apis/${ref.group}`));
-    const version = group?.preferredVersion?.version;
-    if (!version) return { ref, state: "not-installed" };
-    const base = `/apis/${ref.group}/${encodeURIComponent(version)}`;
-    const discovery = await unlessNotFound(get<APIResourceList>(base));
-    const resource = discovery && resourceOf(discovery, ref.kind);
-    if (!resource) return { ref, state: "not-installed" };
-    if (resource.namespaced) return { ref, state: "namespaced" };
+    const preferred = group?.preferredVersion?.version;
+    const versions = [
+      ...(preferred ? [preferred] : []),
+      ...(group?.versions ?? [])
+        .map((v) => v.version)
+        .filter((v): v is string => Boolean(v) && v !== preferred),
+    ];
+    let found: { base: string; name: string; namespaced: boolean } | undefined;
+    for (const version of versions) {
+      const base = `/apis/${ref.group}/${encodeURIComponent(version)}`;
+      const discovery = await unlessNotFound(get<APIResourceList>(base));
+      const resource = discovery && resourceOf(discovery, ref.kind);
+      if (resource) {
+        found = { base, ...resource };
+        break;
+      }
+    }
+    if (!found) return { ref, state: "not-installed" };
+    if (found.namespaced) return { ref, state: "namespaced" };
     const object = await unlessNotFound(
       get<KubeObject>(
-        `${base}/${encodeURIComponent(resource.name)}/${encodeURIComponent(ref.name)}`,
+        `${found.base}/${encodeURIComponent(found.name)}/${encodeURIComponent(ref.name)}`,
       ),
     );
     if (!object) return { ref, state: "missing" };

@@ -253,7 +253,7 @@ rules:
   verbs: ["get"]
 ```
 
-`resources` holds the plural name of your kind, as your CRD names it. The fleet manager chart adds the rules of each ClusterRole with this label to a ClusterRole of its own, so your chart needs no binding. Without this ClusterRole, the page says that the fleet manager has no right to read your kind. The fleet manager never reads a Secret or a kind of the core group as settings. Your settings kind must be cluster-scoped. [Database classes](../fleet-manager/database-classes.md) shows the page.
+`resources` holds the plural name of your kind, as your CRD names it. Grant only `get` on your settings kind. The page shows each object that this ClusterRole lets the fleet manager read. The fleet manager chart adds the rules of each ClusterRole with this label to a ClusterRole of its own, so your chart needs no binding. Without this ClusterRole, the page says that the fleet manager has no right to read your kind. The fleet manager never reads a Secret or a kind of the core group as settings. Your settings kind must be cluster-scoped. [Database classes](../fleet-manager/database-classes.md) shows the page.
 
 ## Related
 

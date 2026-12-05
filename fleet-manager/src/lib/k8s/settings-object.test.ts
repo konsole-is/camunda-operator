@@ -6,11 +6,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { readSettingsObject } from "./settings-object";
 
 // The fake API server answers each path of routes, and 404 for any other
-// path. seen holds each path that it got.
+// path, after delayMs. seen holds each path that it got.
 let server: http.Server;
 let kc: KubeConfig;
 let routes: Record<string, { status: number; body: unknown }>;
 let seen: string[];
+let delayMs: number;
 
 beforeAll(async () => {
   server = http.createServer((request, response) => {
@@ -23,8 +24,10 @@ beforeAll(async () => {
         message: "the server could not find the requested resource",
       },
     };
-    response.writeHead(route.status, { "Content-Type": "application/json" });
-    response.end(JSON.stringify(route.body));
+    setTimeout(() => {
+      response.writeHead(route.status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(route.body));
+    }, delayMs);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -65,6 +68,7 @@ const status = (code: number) => ({
 
 beforeEach(() => {
   seen = [];
+  delayMs = 0;
   routes = {
     [GROUP]: ok({ preferredVersion: { version: "v1beta1" } }),
     [VERSION]: ok({
@@ -103,6 +107,35 @@ describe("readSettingsObject", () => {
     });
     expect(Number.isNaN(Date.parse(read.readAt))).toBe(false);
     expect(seen).toEqual([GROUP, VERSION, OBJECT]);
+  });
+
+  it("reads the kind in another version when the preferred version does not serve it", async () => {
+    routes[GROUP] = ok({
+      preferredVersion: { version: "v1" },
+      versions: [{ version: "v1" }, { version: "v1beta1" }],
+    });
+    routes["/apis/example.com/v1"] = ok({
+      resources: [{ name: "others", kind: "Other", namespaced: false }],
+    });
+
+    expect(await readSettingsObject(ref, kc)).toMatchObject({
+      ref,
+      state: "read",
+    });
+    expect(seen).toEqual([GROUP, "/apis/example.com/v1", VERSION, OBJECT]);
+  });
+
+  it("ends the whole read within the timeout, not each request", async () => {
+    // Each answer comes within the timeout, the three together do not.
+    delayMs = 150;
+
+    const read = await readSettingsObject(ref, kc, 400);
+
+    expect(read).toMatchObject({
+      ref,
+      state: "failed",
+      message: expect.stringMatching(/did not answer/),
+    });
   });
 
   it("says that a group that the API server does not serve is not installed", async () => {

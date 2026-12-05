@@ -3,7 +3,7 @@
 
 A database class says which controller runs a PostgreSQL server, which settings that controller reads, and which sizes a new server can take. The operator ships the class `cloudnative-pg`. A plugin chart can add a class of its own controller. The [DatabaseServerClass](../crds/databaseserverclass.md) reference lists the fields.
 
-A class comes from the chart of its controller, or from your Git repository. The fleet manager shows the classes, but it does not create, change, or delete them. Change a class where it comes from. The one exception is the `CloudNativePGSettings` of the class `cloudnative-pg`, which the fleet manager can edit.
+A class comes from the chart of its controller, or from your Git repository. The fleet manager shows the classes, but it does not create, change, or delete them. Change a class where it comes from.
 
 ## The list
 
@@ -30,8 +30,6 @@ Select a class to open its page. It has four sections:
 
 ![The page of the class cloudnative-pg with its controller, its settings, its size offers, and its server.](images/database-class-page.png)
 
-A refused class does not stop its servers. With the reason `InvalidParameters`, each server of the class shows `Ready: False` with the reason `ClassNotAccepted`. The [DatabaseServerClass](../crds/databaseserverclass.md) reference lists the reasons.
-
 After a change to a class, a note shows until the controller checks the change. When you delete a class with kubectl or in Git, the class stays until no server uses it. Until then, its page says that it is being deleted.
 
 ## Settings
@@ -52,9 +50,9 @@ spec:
   # ... the rest of your class
 ```
 
-The class `cloudnative-pg` names the `CloudNativePGSettings` called `default`. For this kind, the **Settings** section shows the image repository and the base backup schedule. **Edit the settings** in the section opens the editor of the object.
+The class `cloudnative-pg` names the `CloudNativePGSettings` called `default`. For this kind, the **Settings** section shows the image repository and the base backup schedule.
 
-The fleet manager does not edit a settings object of another kind. It reads the object when the page opens, and **Show YAML** shows it. To see a change to the object, reload the page. When the fleet manager cannot read the object, the **Settings** section says why:
+For a settings object of another kind, the fleet manager reads the object when the page opens, and **Show YAML** shows it. To see a change to the object, reload the page. When the fleet manager cannot read the object, the **Settings** section says why:
 
 | Text | What to do |
 | --- | --- |
@@ -62,5 +60,4 @@ The fleet manager does not edit a settings object of another kind. It reads the 
 | `The ManagedPostgresSettings production does not exist.` | Create the object, or correct `spec.parametersRef` of the class. |
 | `The fleet manager has no right to read ManagedPostgresSettings.` | Ask the author of the plugin chart to add the ClusterRole of [Let the fleet manager read your settings](../guides/writing-a-class-controller.md#let-the-fleet-manager-read-your-settings). |
 | `The reference names a namespaced kind.` | Correct `spec.parametersRef` of the class. The settings of a class are cluster-scoped. |
-
-The fleet manager never reads a Secret, or another kind of the Kubernetes core API such as a ConfigMap, as settings.
+| `The fleet manager does not read a Secret or a kind of the core group.` | Correct `spec.parametersRef` of the class. |

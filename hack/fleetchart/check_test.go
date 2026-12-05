@@ -203,20 +203,33 @@ func TestCheckEnabledRequiresEachObjectOfTheApp(t *testing.T) {
 	)
 }
 
-func TestCheckEnabledRequiresTheClassSettingsRoleToAggregateTheLabel(t *testing.T) {
+func TestCheckEnabledRequiresTheClassSettingsRoleToAggregateOnlyTheLabel(t *testing.T) {
 	t.Parallel()
 
-	c := validChart()
-	c.classSettingsRole.AggregationRule.ClusterRoleSelectors[0].MatchLabels = map[string]string{"other": "true"}
+	label := map[string]string{classSettingsLabel: "true"}
+	tests := map[string][]metav1.LabelSelector{
+		"another label":     {{MatchLabels: map[string]string{"other": "true"}}},
+		"no selector":       nil,
+		"an extra selector": {{MatchLabels: label}, {MatchLabels: map[string]string{"other": "true"}}},
+		"an empty selector": {{MatchLabels: label}, {}},
+	}
+	for name, selectors := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Equal(
-		t,
-		[]string{
-			`the ClusterRole for class settings does not aggregate the label ` +
-				`fleet.camunda.io/read-class-settings: "true"`,
-		},
-		checkEnabled(render(t, c), testKinds),
-	)
+			c := validChart()
+			c.classSettingsRole.AggregationRule.ClusterRoleSelectors = selectors
+
+			assert.Equal(
+				t,
+				[]string{
+					`the ClusterRole for class settings must aggregate only the label ` +
+						`fleet.camunda.io/read-class-settings: "true"`,
+				},
+				checkEnabled(render(t, c), testKinds),
+			)
+		})
+	}
 }
 
 func TestCheckEnabledRefusesRulesOfTheClassSettingsRoleItself(t *testing.T) {

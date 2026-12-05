@@ -323,15 +323,15 @@ func checkClassSettings(c chart) []string {
 		)
 	}
 
-	want := metav1.LabelSelector{MatchLabels: map[string]string{classSettingsLabel: "true"}}
-	if role.AggregationRule == nil || !slices.ContainsFunc(
-		role.AggregationRule.ClusterRoleSelectors,
-		func(s metav1.LabelSelector) bool { return equality.Semantic.DeepEqual(s, want) },
-	) {
+	// Another selector, an empty one above all, would add the rules of
+	// other ClusterRoles, such as cluster-admin, to the app.
+	want := []metav1.LabelSelector{{MatchLabels: map[string]string{classSettingsLabel: "true"}}}
+	if role.AggregationRule == nil ||
+		!equality.Semantic.DeepEqual(role.AggregationRule.ClusterRoleSelectors, want) {
 		problems = append(
 			problems,
 			fmt.Sprintf(
-				"the ClusterRole for class settings does not aggregate the label %s: \"true\"",
+				"the ClusterRole for class settings must aggregate only the label %s: \"true\"",
 				classSettingsLabel,
 			),
 		)
