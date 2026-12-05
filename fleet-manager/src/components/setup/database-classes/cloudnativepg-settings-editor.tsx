@@ -294,6 +294,7 @@ export function CloudNativePGSettingsEditor({
             parameter of the same name uses its own value.
           </p>
           <PostgresParametersEditor
+            label="Parameters"
             rows={draft.parameters}
             onChange={(parameters) => set({ parameters })}
           />
