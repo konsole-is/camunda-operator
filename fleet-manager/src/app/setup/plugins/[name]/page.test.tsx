@@ -147,6 +147,7 @@ describe("RegistrationPage", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/no longer exists/)).toBeNull();
+    expect(screen.queryByText(/^Not read:/)).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
   });
 

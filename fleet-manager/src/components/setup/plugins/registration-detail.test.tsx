@@ -93,6 +93,27 @@ describe("RegistrationDetail", () => {
     expect(screen.getByRole("tablist")).toBeTruthy();
   });
 
+  it("says only that the registration is not known while PluginRegistration was never read", () => {
+    const data = detailData("elasticsearch");
+    detail({
+      data: {
+        ...data,
+        registration: undefined,
+        sources: { ...data.sources, registrations: [] },
+      },
+      errors: [{ kind: "PluginRegistration", message: "forbidden" }],
+      stale: ["PluginRegistration", "Grant"],
+    });
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of PluginRegistration.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Not read:/)).toBeNull();
+    expect(screen.queryByText(/no longer exists/)).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
   it("keeps saying that a registration is gone after its list is read again and fails", () => {
     const data = detailData("elasticsearch");
     const gone = {
@@ -119,9 +140,12 @@ describe("RegistrationDetail", () => {
   });
 
   it.each(["about", "contract", "parameters", "grants"] as const)(
-    "says on the %s tab that the registration can be old while PluginRegistration is not read",
+    "says on the %s tab that the registration can be old once PluginRegistration stopped being read",
     (tab) => {
-      detail({ stale: ["PluginRegistration"] }, tab);
+      detail(
+        { stale: ["PluginRegistration"], outdated: ["PluginRegistration"] },
+        tab,
+      );
       expect(
         screen.getByText(
           "This is the registration as the page last read it. It can be old.",
@@ -138,6 +162,12 @@ describe("RegistrationDetail", () => {
   it("does not say that the registration can be old while it is read", () => {
     detail();
     expect(screen.queryByText(/It can be old\./)).toBeNull();
+  });
+
+  it("does not say that the registration can be old while its first watch has not answered", () => {
+    detail({ stale: ["PluginRegistration"] });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
+    expect(screen.getByRole("tablist")).toBeTruthy();
   });
 
   it("shows each read error and names each list that is not read", () => {
