@@ -199,7 +199,7 @@ export function EnvironmentEditor({
         </p>
       )}
       <fieldset
-        ref={trackInput}
+        {...trackInput}
         disabled={locked || (!isNew && !live) || !mode}
         className="flex min-w-0 flex-col gap-4"
       >

@@ -180,7 +180,7 @@ export function CloudNativePGSettingsEditor({
       <ClassesPanel classes={classes} read={classesRead} note={note} />
       <fieldset
         key={editor.generation}
-        ref={trackInput}
+        {...trackInput}
         disabled={locked || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >

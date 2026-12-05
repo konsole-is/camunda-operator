@@ -193,7 +193,7 @@ describe("useSetupEditor before the first edit", () => {
         hrefOf,
       });
       return (
-        <fieldset ref={trackInput}>
+        <fieldset {...trackInput}>
           <legend>{base?.metadata.resourceVersion}</legend>
           <input aria-label="Text" />
         </fieldset>

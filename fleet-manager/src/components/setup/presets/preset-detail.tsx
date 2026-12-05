@@ -175,7 +175,7 @@ export function PresetDetail({
         </p>
       )}
       <fieldset
-        ref={trackInput}
+        {...trackInput}
         disabled={locked || rotating || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >

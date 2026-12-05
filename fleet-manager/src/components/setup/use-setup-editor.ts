@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type RefCallback, useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { REVISION_ANNOTATION } from "@/lib/labels";
 import { equalJSON } from "@/lib/policy";
 import { refKey } from "@/lib/write/refs";
@@ -26,10 +26,10 @@ export type SetupReview = { change: Change; kind: "save" | "delete" };
  * Setup page, cluster-scoped or namespaced. live is the object of the live list, undefined
  * for a new object and until the list shows it. base is the copy that the
  * draft started from, so a save of a stale draft fails with Stale. Until
- * setDraft runs or the element of trackInput gets input after the last
- * reset of the draft, and while the form is not locked, base follows a live
- * copy that has another resourceVersion. Put trackInput on the element that
- * holds the controls. Such a follow resets the draft only when draftOf(live)
+ * setDraft runs or a control in the element that spreads trackInput
+ * changes, after the last reset of the draft, and while the form is not
+ * locked, base follows a live copy that has another resourceVersion.
+ * Spread trackInput on the element that holds the controls. Such a follow resets the draft only when draftOf(live)
  * differs from the draft. The form
  * is locked while a change is under review and after an ok write: after a
  * save until the list shows the saved copy, in Git mode the pushed revision
@@ -61,7 +61,7 @@ export function useSetupEditor<T extends SetupObject, D>({
   base: T | undefined;
   draft: D;
   setDraft: (update: (draft: D) => D) => void;
-  trackInput: RefCallback<HTMLElement>;
+  trackInput: { onChangeCapture: () => void };
   generation: number;
   reviewing: SetupReview | undefined;
   locked: boolean;
@@ -87,16 +87,14 @@ export function useSetupEditor<T extends SetupObject, D>({
   // touched is true after any change of the draft or input in the form since
   // the last reset, also one that left the draft as it was.
   const [touched, setTouched] = useState(false);
-  const trackInput = useCallback((node: HTMLElement | null) => {
-    if (!node) return;
-    const touch = () => setTouched(true);
-    node.addEventListener("input", touch, true);
-    node.addEventListener("change", touch, true);
-    return () => {
-      node.removeEventListener("input", touch, true);
-      node.removeEventListener("change", touch, true);
-    };
-  }, []);
+  // onChange of React, which fires on each edit of a text field, and in one
+  // batch with the handler of the control. A render on the input event of
+  // a select, before its change event, sets the select back to its old
+  // value.
+  const trackInput = useMemo(
+    () => ({ onChangeCapture: () => setTouched(true) }),
+    [],
+  );
 
   const reset = (to: T | undefined) => {
     setBase(to);

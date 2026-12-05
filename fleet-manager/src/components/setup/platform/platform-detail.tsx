@@ -142,7 +142,7 @@ export function PlatformDetail({
       </p>
       <fieldset
         key={editor.generation}
-        ref={trackInput}
+        {...trackInput}
         disabled={locked || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >
