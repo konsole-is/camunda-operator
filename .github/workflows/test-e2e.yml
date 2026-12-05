@@ -30,6 +30,10 @@ jobs:
       # processes, so it installs neither CloudNativePG nor the Barman Cloud
       # plugin.
       #
+      # The postgres job also runs the class checks against the class
+      # cloudnative-pg, because it installs CloudNativePG and the Barman
+      # Cloud plugin.
+      #
       # The example job installs both storage operators, because
       # config/example holds an inventory for each backend. Its specs run one
       # at a time, and each one removes its namespaces before the next one
@@ -59,7 +63,7 @@ jobs:
             cnpgInstallSkip: "true"
           - minor: "8.9"
             suffix: " postgres"
-            labels: "camundacluster-rdbms || database || databaseserver"
+            labels: "camundacluster-rdbms || database || databaseserver || class-conformance"
             eckInstallSkip: "true"
             cnpgInstallSkip: "false"
           - minor: "8.9"
