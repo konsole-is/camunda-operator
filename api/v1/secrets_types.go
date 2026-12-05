@@ -65,7 +65,7 @@ type FileSecretStoreSpec struct {
 }
 
 // AWSSecretStoreSpec is a store in AWS Secrets Manager.
-// +kubebuilder:validation:XValidation:rule="!(has(self.batch) && has(self.batch.enabled) && self.batch.enabled && has(self.containerSecretID))",message="batch.enabled and containerSecretID cannot be set together"
+// +kubebuilder:validation:XValidation:rule="!(has(self.batch) && has(self.batch.enabled) && self.batch.enabled && has(self.containerSecretId))",message="batch.enabled and containerSecretId cannot be set together"
 type AWSSecretStoreSpec struct {
 	// Region is the AWS region of the secrets. When it is not set, Camunda
 	// takes the region from the AWS_REGION variable of the pod or from the
@@ -83,7 +83,7 @@ type AWSSecretStoreSpec struct {
 	// this ID too. It cannot be set together with batch.enabled.
 	// +kubebuilder:validation:Pattern=`\S`
 	// +optional
-	ContainerSecretID string `json:"containerSecretID,omitempty"`
+	ContainerSecretID string `json:"containerSecretId,omitempty"`
 	// Batch reads several secrets in one call to AWS. The IAM role then
 	// also needs the action secretsmanager:BatchGetSecretValue.
 	// +optional
@@ -104,7 +104,7 @@ type SecretStoreBatchSpec struct {
 }
 
 // GCPSecretStoreSpec is a store in GCP Secret Manager.
-// +kubebuilder:validation:XValidation:rule="!has(self.containerSecretID) || (has(self.pathPrefix) ? size(self.pathPrefix) : 0) + size(self.containerSecretID) <= 255",message="pathPrefix and containerSecretID together must be at most 255 characters"
+// +kubebuilder:validation:XValidation:rule="!has(self.containerSecretId) || (has(self.pathPrefix) ? size(self.pathPrefix) : 0) + size(self.containerSecretId) <= 255",message="pathPrefix and containerSecretId together must be at most 255 characters"
 type GCPSecretStoreSpec struct {
 	// ProjectID is the GCP project that holds the secrets. When it is not
 	// set, Camunda takes the default project of the application default
@@ -112,7 +112,7 @@ type GCPSecretStoreSpec struct {
 	// the pods fail to start.
 	// +kubebuilder:validation:Pattern=`\S`
 	// +optional
-	ProjectID string `json:"projectID,omitempty"`
+	ProjectID string `json:"projectId,omitempty"`
 	// PathPrefix is put in front of each secret name to form the GCP secret
 	// ID, with no separator added. GCP secret IDs allow letters, digits, _
 	// and - only, so use a prefix such as camunda-.
@@ -132,7 +132,7 @@ type GCPSecretStoreSpec struct {
 	// +kubebuilder:validation:Pattern=`^[a-zA-Z0-9_-]*$`
 	// +kubebuilder:validation:MaxLength=255
 	// +optional
-	ContainerSecretID string `json:"containerSecretID,omitempty"`
+	ContainerSecretID string `json:"containerSecretId,omitempty"`
 }
 
 // SecretCacheSpec configures the cache of resolved secrets.

@@ -495,7 +495,7 @@ var _ = Describe("CamundaCluster schema", func() {
 					Batch:             &v1.SecretStoreBatchSpec{Enabled: new(true)},
 				}}}
 			},
-			"batch.enabled and containerSecretID cannot be set together",
+			"batch.enabled and containerSecretId cannot be set together",
 		),
 		Entry(
 			"accepts a container secret with batch reads turned off",
@@ -540,7 +540,7 @@ var _ = Describe("CamundaCluster schema", func() {
 					ContainerSecretID: strings.Repeat("a", 256),
 				}}}
 			},
-			"spec.secrets.store.gcp.containerSecretID",
+			"spec.secrets.store.gcp.containerSecretId",
 		),
 		Entry(
 			"rejects a GCP path prefix longer than 255 characters without a container secret ID",
@@ -559,7 +559,7 @@ var _ = Describe("CamundaCluster schema", func() {
 					ContainerSecretID: strings.Repeat("b", 56),
 				}}}
 			},
-			"pathPrefix and containerSecretID together must be at most 255 characters",
+			"pathPrefix and containerSecretId together must be at most 255 characters",
 		),
 		Entry(
 			"accepts a GCP path prefix and container secret ID of 255 characters together",
@@ -578,14 +578,14 @@ var _ = Describe("CamundaCluster schema", func() {
 					ContainerSecretID: "   ",
 				}}}
 			},
-			"spec.secrets.store.aws.containerSecretID",
+			"spec.secrets.store.aws.containerSecretId",
 		),
 		Entry(
 			"rejects a GCP project ID of only spaces",
 			minimalCamundaCluster, func(o *v1.CamundaCluster) {
 				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{ProjectID: " "}}}
 			},
-			"spec.secrets.store.gcp.projectID",
+			"spec.secrets.store.gcp.projectId",
 		),
 		Entry(
 			"rejects a GCP endpoint of only spaces",
