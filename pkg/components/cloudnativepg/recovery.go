@@ -37,8 +37,8 @@ import (
 
 // RecoveryFieldManager owns spec.pitr.lastRecovery on the published contract.
 // The answer to a recovery request travels under a manager of its own,
-// because the server has to answer a request it refuses while it is
-// suspended, and a suspended server applies no contract at all.
+// because a suspended server whose bucket stops resolving applies no
+// component, and it still has to answer the request it refuses.
 const RecoveryFieldManager client.FieldOwner = "camunda-operator/cloudnativepgserver-recovery"
 
 // recoveryNameSeparator sits between the name of the server and the recovery

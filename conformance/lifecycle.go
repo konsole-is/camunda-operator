@@ -119,7 +119,7 @@ func (s *suite) prepare(ctx context.Context) (*lifecycle, error) {
 		return nil, err
 	}
 
-	if err := s.ensureNamespace(ctx); err != nil {
+	if err := ensureNamespace(ctx, s.client, s.cfg.Namespace, s.cfg.Timeouts.Deletion, &s.closer); err != nil {
 		return nil, err
 	}
 
@@ -281,9 +281,18 @@ func runIDOf(namespace string) string {
 	return hex.EncodeToString(sum[:5])
 }
 
-func (s *suite) ensureNamespace(ctx context.Context) error {
+// ensureNamespace creates the namespace called name when it is missing, and
+// adds the deletion of a namespace that it created to the cleanups. It waits
+// up to deletion for a terminating namespace of that name to be gone.
+func ensureNamespace(
+	ctx context.Context,
+	c client.Client,
+	name string,
+	deletion time.Duration,
+	cleanups *closer,
+) error {
 	var ns corev1.Namespace
-	err := s.client.Get(ctx, client.ObjectKey{Name: s.cfg.Namespace}, &ns)
+	err := c.Get(ctx, client.ObjectKey{Name: name}, &ns)
 	switch {
 	case err == nil && ns.DeletionTimestamp.IsZero():
 		return nil
@@ -292,35 +301,35 @@ func (s *suite) ensureNamespace(ctx context.Context) error {
 		// the API server refuses new objects in it.
 		err := waitFor(
 			ctx,
-			s.cfg.Timeouts.Deletion,
+			deletion,
 			"the terminating namespace to be gone",
 			func(ctx context.Context) error {
-				err := s.client.Get(ctx, client.ObjectKey{Name: s.cfg.Namespace}, &corev1.Namespace{})
+				err := c.Get(ctx, client.ObjectKey{Name: name}, &corev1.Namespace{})
 				if apierrors.IsNotFound(err) {
 					return nil
 				}
 				if err != nil {
 					return err
 				}
-				return fmt.Errorf("the namespace %s is still terminating", s.cfg.Namespace)
+				return fmt.Errorf("the namespace %s is still terminating", name)
 			},
 		)
 		if err != nil {
 			return err
 		}
 	case !apierrors.IsNotFound(err):
-		return fmt.Errorf("getting the namespace %s: %w", s.cfg.Namespace, err)
+		return fmt.Errorf("getting the namespace %s: %w", name, err)
 	}
 
 	ns = corev1.Namespace{}
 
-	ns.Name = s.cfg.Namespace
-	if err := s.client.Create(ctx, &ns); err != nil {
-		return fmt.Errorf("creating the namespace %s: %w", s.cfg.Namespace, err)
+	ns.Name = name
+	if err := c.Create(ctx, &ns); err != nil {
+		return fmt.Errorf("creating the namespace %s: %w", name, err)
 	}
 	uid := ns.UID
-	s.onClose(func(ctx context.Context) error {
-		err := s.client.Delete(ctx, &ns, client.Preconditions{UID: &uid})
+	cleanups.onClose(func(ctx context.Context) error {
+		err := c.Delete(ctx, &ns, client.Preconditions{UID: &uid})
 		if apierrors.IsNotFound(err) || apierrors.IsConflict(err) {
 			return nil
 		}

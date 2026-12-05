@@ -14,8 +14,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Command plugin-conformance runs the conformance checks of a plugin and
-// writes a JUnit report, for the CI of a plugin that is not written in Go.
+// Command plugin-conformance runs the conformance checks of a plugin, or the
+// class checks of a class controller, and writes a JUnit report, for the CI
+// of a plugin that is not written in Go.
 package main
 
 import (
@@ -42,7 +43,9 @@ const (
 
 const usage = `Usage: plugin-conformance --config <file> [--report <file>]
 
-Runs the conformance checks of a plugin and writes a JUnit report.
+Runs the conformance checks of a plugin, or the class checks of a class
+controller, and writes a JUnit report. A config file with the key class
+runs the class checks.
 
   --config <file>  the YAML config of the run (required)
   --report <file>  the JUnit report to write (default plugin-conformance-report.xml)
@@ -51,17 +54,24 @@ The binary reaches the cluster through KUBECONFIG, or the in-cluster
 config, or ~/.kube/config.
 `
 
-// executeFunc runs the checks of a config. main passes conformance.Execute.
-type executeFunc func(ctx context.Context, cfg conformance.Config) ([]conformance.Result, error)
+// executors run the checks of each mode. main passes conformance.Execute and
+// conformance.ExecuteClass.
+type executors struct {
+	registration func(ctx context.Context, cfg conformance.Config) ([]conformance.Result, error)
+	class        func(ctx context.Context, cfg conformance.ClassConfig) ([]conformance.Result, error)
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, conformance.Execute)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, executors{
+		registration: conformance.Execute,
+		class:        conformance.ExecuteClass,
+	})
 	stop()
 	os.Exit(code)
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer, execute executeFunc) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, execute executors) int {
 	flags := flag.NewFlagSet("plugin-conformance", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { _, _ = io.WriteString(stderr, usage) }
@@ -86,7 +96,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, execute e
 		return exitError
 	}
 
-	cfg, err := parseConfig(data)
+	file, err := parseFile(data)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "config %s: %v\n", *configPath, err)
 		return exitError
@@ -100,7 +110,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, execute e
 		return exitError
 	}
 
-	results, runErr := execute(ctx, cfg)
+	results, runErr := file.execute(ctx, execute)
 	if runErr != nil && results == nil {
 		_, _ = fmt.Fprintln(stderr, runErr)
 		_ = report.Close()
@@ -110,7 +120,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, execute e
 
 	failed := printResults(stdout, results, *reportPath)
 
-	if err := errors.Join(writeJUnit(report, cfg.Registration, results), report.Close()); err != nil {
+	if err := errors.Join(writeJUnit(report, file.name(), results), report.Close()); err != nil {
 		_, _ = fmt.Fprintf(stderr, "report %s: %v\n", *reportPath, err)
 		return exitError
 	}

@@ -68,3 +68,6 @@ same commit.
 
 Plugin authors import the conformance module to test a plugin. See
 [Run the conformance suite](guides/writing-a-plugin.md#run-the-conformance-suite).
+The authors of a class controller call `conformance.RunClass` from the same
+module. See
+[Run the conformance checks](guides/writing-a-class-controller.md#run-the-conformance-checks).

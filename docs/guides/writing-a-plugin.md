@@ -246,6 +246,8 @@ The conformance suite checks that a plugin keeps the rules of this guide. Each r
 
 Use the suite of the operator release that your plugin builds against.
 
+A plugin that serves a database class runs the class checks too. See [Run the conformance checks](writing-a-class-controller.md#run-the-conformance-checks) in the guide for class controllers.
+
 ### What the cluster needs
 
 The suite runs against a cluster that has these parts:
