@@ -306,7 +306,7 @@ func (s *classSuite) waitReachableUntil(ctx context.Context, name string, target
 // target. A restore reaches only points before until, and an unset until
 // reaches every point up to now.
 func reachesTarget(until *metav1.Time, target time.Time) error {
-	if until != nil && !until.Time.After(target) {
+	if until != nil && !until.After(target) {
 		return fmt.Errorf("status.reachableUntil is %s", until.UTC().Format(time.RFC3339))
 	}
 
