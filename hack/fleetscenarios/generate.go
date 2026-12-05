@@ -58,6 +58,9 @@ const (
 	cliImage               = "ghcr.io/konsole-is/camunda-operator-cli:scenario"
 	seedManager            = "kubectl"
 	overlayManager         = "fleetscenarios-overlay"
+	// probeManager writes the record of the probe of each SearchConfig that
+	// the scenario applies.
+	probeManager = "fleetscenarios-probe"
 	// deployedManager is the field manager of a write of the operator that
 	// names none. The API server takes it from the user agent, which starts
 	// with the name of the binary, and the image of the operator runs
@@ -134,6 +137,9 @@ func generate(ctx context.Context, sc *scenario) (_ map[string][]unstructured.Un
 	}
 	if err := applyObjects(ctx, c, sco, sim, append([]unstructured.Unstructured{*namespace}, seed...)); err != nil {
 		return nil, fmt.Errorf("applying the seed: %w", err)
+	}
+	if err := recordSearchProbes(ctx, c, seed); err != nil {
+		return nil, fmt.Errorf("recording the probes of the seed: %w", err)
 	}
 	if err := applyOverlays(ctx, c, sc.SeedOverlays); err != nil {
 		return nil, fmt.Errorf("applying the seed overlays: %w", err)
@@ -230,6 +236,52 @@ func applyObjects(
 			sim.watch(obj.GetName())
 		}
 	}
+	return nil
+}
+
+// recordSearchProbes writes, as probeManager, the record of an earlier probe
+// that reached the endpoint of each SearchConfig among objs and read
+// scenarioElasticsearchVersion. It runs while the reconcilers are stopped,
+// as a seed overlay does, so a cluster on the SearchConfig never reads it
+// without the version. A cluster that read it first would report Ready
+// before its components, and the order of its conditions would change from
+// run to run.
+func recordSearchProbes(ctx context.Context, c client.Client, objs []unstructured.Unstructured) error {
+	// The probe of the operator then always writes a later probedAt and owns
+	// that field. A record of now could fall in the second of that probe,
+	// and the owner of the field would change from run to run.
+	earlierProbe := metav1.NewTime(time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC))
+
+	for i := range objs {
+		obj := &objs[i]
+		if obj.GetKind() != "SearchConfig" {
+			continue
+		}
+
+		endpoint, _, err := unstructured.NestedString(obj.Object, "spec", "endpoint")
+		if err != nil {
+			return fmt.Errorf("reading the endpoint of %s: %w", describe(obj), err)
+		}
+		patch, err := json.Marshal(map[string]any{"status": map[string]any{
+			"serverVersion":  scenarioElasticsearchVersion,
+			"probedAt":       earlierProbe,
+			"probedEndpoint": endpoint,
+		}})
+		if err != nil {
+			return fmt.Errorf("encoding the probe of %s: %w", describe(obj), err)
+		}
+
+		err = c.Status().Patch(
+			ctx,
+			obj.DeepCopy(),
+			client.RawPatch(types.MergePatchType, patch),
+			client.FieldOwner(probeManager),
+		)
+		if err != nil {
+			return fmt.Errorf("recording the probe of %s: %w", describe(obj), err)
+		}
+	}
+
 	return nil
 }
 
@@ -449,6 +501,9 @@ func runState(
 	if err := applyObjects(ctx, c, sco, sim, apply); err != nil {
 		return nil, err
 	}
+	if err := recordSearchProbes(ctx, c, apply); err != nil {
+		return nil, err
+	}
 
 	sim.add(st.Workload)
 	*overlays = append(*overlays, st.Overlays...)
@@ -458,6 +513,9 @@ func runState(
 			return nil, fmt.Errorf("settling before thenApply: %w", err)
 		}
 		if err := applyObjects(ctx, c, sco, sim, then); err != nil {
+			return nil, err
+		}
+		if err := recordSearchProbes(ctx, c, then); err != nil {
 			return nil, err
 		}
 	}
