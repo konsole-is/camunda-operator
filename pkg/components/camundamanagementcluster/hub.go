@@ -24,7 +24,6 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 )
 
@@ -177,51 +176,27 @@ func hubRestapiContainerSpec(in Input) corev1.Container {
 	}
 }
 
-// hubRestapiEnv renders the environment of the restapi container: its
-// database, the SMTP server, where a browser reaches it, the identity
-// provider, the WebSocket pairing, the license, and the attached clusters.
+// hubRestapiEnv renders the environment of the restapi container under the
+// names of Hub, in the shape of restapiEnv.
 func hubRestapiEnv(in Input) []corev1.EnvVar {
 	spec := in.hub()
 
-	env := datasourceEnv(in.Databases.Hub)
-	env = append(env, hubMailEnv(spec.Mail, in.HubMail)...)
-	env = append(env, serverEnv(serverEnvNames{
-		url:         hubEnvServerURL,
-		httpsOnly:   hubEnvHTTPSOnly,
-		contextPath: hubEnvContextPath,
-	}, spec.ExternalURL)...)
-	env = append(env, providerEnv(in, providerEnvNames{
-		clientID:         hubEnvClientID,
-		identityBaseURL:  hubEnvIdentityBaseURL,
-		audienceInternal: hubEnvAudienceInternalAPI,
-		audiencePublic:   hubEnvAudiencePublicAPI,
-		issuerURI:        hubEnvIssuerURI,
-		issuerBackendURL: hubEnvIssuerBackendURL,
-		jwkSetURI:        hubEnvJWKSetURI,
-		usernameClaim:    hubEnvUsernameClaim,
-	})...)
-	env = append(env, pusherEnv(
-		in, pusherEnvNames{
-			host:           hubEnvPusherHost,
-			port:           hubEnvPusherPort,
-			appID:          hubEnvPusherAppID,
-			key:            hubEnvPusherKey,
-			secret:         hubEnvPusherSecret,
-			clientHost:     hubEnvClientPusherHost,
-			clientPort:     hubEnvClientPusherPort,
-			clientPath:     hubEnvClientPusherPath,
-			clientForceTLS: hubEnvClientPusherForceTLS,
-		}, hubPusherTarget(in),
-	)...)
-
-	if ref := in.Platform.LicenseSecretRef; ref != nil {
-		env = append(env, corev1.EnvVar{
-			Name:      camundaconfig.EnvLicenseKey,
-			ValueFrom: secretSource(ref.Name, ref.Key),
-		})
-	}
-
-	return append(env, hubClustersEnv(in.Clusters)...)
+	return restapiEnv(in, restapiApp{
+		database:    in.Databases.Hub,
+		mail:        hubMailEnv(spec.Mail, in.HubMail),
+		server:      serverEnvNames{hubEnvServerURL, hubEnvHTTPSOnly, hubEnvContextPath},
+		externalURL: spec.ExternalURL,
+		provider: providerEnvNames{
+			hubEnvClientID, hubEnvIdentityBaseURL, hubEnvAudienceInternalAPI, hubEnvAudiencePublicAPI,
+			hubEnvIssuerURI, hubEnvIssuerBackendURL, hubEnvJWKSetURI, hubEnvUsernameClaim,
+		},
+		pusher: pusherEnvNames{
+			hubEnvPusherHost, hubEnvPusherPort, hubEnvPusherAppID, hubEnvPusherKey, hubEnvPusherSecret,
+			hubEnvClientPusherHost, hubEnvClientPusherPort, hubEnvClientPusherPath, hubEnvClientPusherForceTLS,
+		},
+		target:   hubPusherTarget(in),
+		clusters: hubClustersEnv(in.Clusters),
+	})
 }
 
 // hubMailEnv renders the SMTP server. The user and the password are left out

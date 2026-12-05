@@ -22,7 +22,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 )
 
@@ -179,51 +178,31 @@ func webModelerRestapiContainerSpec(in Input) corev1.Container {
 	}
 }
 
-// webModelerRestapiEnv renders the environment of the restapi container: its
-// database, the SMTP server, where a browser reaches it, the identity
-// provider, the WebSocket pairing, the license, and the attached clusters.
+// webModelerRestapiEnv renders the environment of the restapi container under the
+// names of Web Modeler, in the shape of restapiEnv.
 func webModelerRestapiEnv(in Input) []corev1.EnvVar {
 	spec := in.webModeler()
 
-	env := datasourceEnv(in.Databases.WebModeler)
-	env = append(env, webModelerMailEnv(spec.Mail, in.WebModelerMail)...)
-	env = append(env, serverEnv(serverEnvNames{
-		url:         webModelerEnvServerURL,
-		httpsOnly:   webModelerEnvHTTPSOnly,
-		contextPath: webModelerEnvContextPath,
-	}, spec.ExternalURL)...)
-	env = append(env, providerEnv(in, providerEnvNames{
-		clientID:         webModelerEnvClientID,
-		identityBaseURL:  webModelerEnvIdentityBaseURL,
-		audienceInternal: webModelerEnvAudienceInternalAPI,
-		audiencePublic:   webModelerEnvAudiencePublicAPI,
-		issuerURI:        webModelerEnvIssuerURI,
-		issuerBackendURL: webModelerEnvIssuerBackendURL,
-		jwkSetURI:        webModelerEnvJWKSetURI,
-		usernameClaim:    webModelerEnvUsernameClaim,
-	})...)
-	env = append(env, pusherEnv(
-		in, pusherEnvNames{
-			host:           webModelerEnvPusherHost,
-			port:           webModelerEnvPusherPort,
-			appID:          webModelerEnvPusherAppID,
-			key:            webModelerEnvPusherKey,
-			secret:         webModelerEnvPusherSecret,
-			clientHost:     webModelerEnvClientPusherHost,
-			clientPort:     webModelerEnvClientPusherPort,
-			clientPath:     webModelerEnvClientPusherPath,
-			clientForceTLS: webModelerEnvClientPusherForceTLS,
-		}, webModelerPusherTarget(in),
-	)...)
-
-	if ref := in.Platform.LicenseSecretRef; ref != nil {
-		env = append(env, corev1.EnvVar{
-			Name:      camundaconfig.EnvLicenseKey,
-			ValueFrom: secretSource(ref.Name, ref.Key),
-		})
-	}
-
-	return append(env, clustersEnv(in.Clusters)...)
+	return restapiEnv(in, restapiApp{
+		database:    in.Databases.WebModeler,
+		mail:        webModelerMailEnv(spec.Mail, in.WebModelerMail),
+		server:      serverEnvNames{webModelerEnvServerURL, webModelerEnvHTTPSOnly, webModelerEnvContextPath},
+		externalURL: spec.ExternalURL,
+		provider: providerEnvNames{
+			webModelerEnvClientID, webModelerEnvIdentityBaseURL,
+			webModelerEnvAudienceInternalAPI, webModelerEnvAudiencePublicAPI,
+			webModelerEnvIssuerURI, webModelerEnvIssuerBackendURL,
+			webModelerEnvJWKSetURI, webModelerEnvUsernameClaim,
+		},
+		pusher: pusherEnvNames{
+			webModelerEnvPusherHost, webModelerEnvPusherPort, webModelerEnvPusherAppID,
+			webModelerEnvPusherKey, webModelerEnvPusherSecret,
+			webModelerEnvClientPusherHost, webModelerEnvClientPusherPort,
+			webModelerEnvClientPusherPath, webModelerEnvClientPusherForceTLS,
+		},
+		target:   webModelerPusherTarget(in),
+		clusters: clustersEnv(in.Clusters),
+	})
 }
 
 // webModelerMailEnv renders the SMTP server. The user and the password are

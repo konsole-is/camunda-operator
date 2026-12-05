@@ -31,6 +31,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
@@ -106,6 +107,26 @@ type serverEnvNames struct {
 type pusherEnvNames struct {
 	host, port, appID, key, secret                     string
 	clientHost, clientPort, clientPath, clientForceTLS string
+}
+
+// restapiApp is what the restapi process of one application reads, each
+// part under the names of that application.
+type restapiApp struct {
+	// database is the resolved database, nil while the spec does not run the
+	// application.
+	database *Database
+	// mail is the rendered SMTP server.
+	mail []corev1.EnvVar
+	// server names where a browser reaches the application at externalURL.
+	server      serverEnvNames
+	externalURL string
+	// provider names the settings of the identity provider.
+	provider providerEnvNames
+	// pusher names the WebSocket pairing with target.
+	pusher pusherEnvNames
+	target pusherTarget
+	// clusters is the rendered cluster list.
+	clusters []corev1.EnvVar
 }
 
 // pusherTarget is the WebSocket server that a restapi process pairs with.
@@ -231,6 +252,26 @@ func processDeployment(
 	}
 
 	return workload, nil
+}
+
+// restapiEnv renders the environment of the restapi container of app: its
+// database, the SMTP server, where a browser reaches it, the identity
+// provider, the WebSocket pairing, the license, and the attached clusters.
+func restapiEnv(in Input, app restapiApp) []corev1.EnvVar {
+	env := datasourceEnv(app.database)
+	env = append(env, app.mail...)
+	env = append(env, serverEnv(app.server, app.externalURL)...)
+	env = append(env, providerEnv(in, app.provider)...)
+	env = append(env, pusherEnv(in, app.pusher, app.target)...)
+
+	if ref := in.Platform.LicenseSecretRef; ref != nil {
+		env = append(env, corev1.EnvVar{
+			Name:      camundaconfig.EnvLicenseKey,
+			ValueFrom: secretSource(ref.Name, ref.Key),
+		})
+	}
+
+	return append(env, app.clusters...)
 }
 
 // datasourceEnv renders the connection to the database of an application. It
