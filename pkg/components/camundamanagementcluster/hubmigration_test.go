@@ -499,7 +499,10 @@ func TestSetWebModelerDatabaseFollowsTheDatabaseThatStillRuns(t *testing.T) {
 	t.Parallel()
 
 	mc := movingPlane("", nil)
-	mc.Status.Hub = &v1.HubStatus{WebModelerDatabase: "new-db", WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler"}
+	mc.Status.Hub = &v1.HubStatus{
+		WebModelerDatabase:        "new-db",
+		WebModelerDatabaseAddress: "new.camunda.svc:5432/modeler",
+	}
 	mc.Spec.Hub.DatabaseConfigRef = "old-db"
 	old := &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
 		Spec: restapiReading("jdbc:postgresql://" + modelerAddress),
