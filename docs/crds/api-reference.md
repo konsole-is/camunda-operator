@@ -3991,6 +3991,7 @@ WebModelerMailSpec configures the SMTP server of Web Modeler or of Hub.
 
 
 _Appears in:_
+- [HubOverrides](#huboverrides)
 - [HubSpec](#hubspec)
 - [WebModelerOverrides](#webmodeleroverrides)
 - [WebModelerSpec](#webmodelerspec)
@@ -4045,6 +4046,7 @@ _Appears in:_
 - [ConsoleOverrides](#consoleoverrides)
 - [ConsoleSpec](#consolespec)
 - [GatewaySpec](#gatewayspec)
+- [HubOverrides](#huboverrides)
 - [HubSpec](#hubspec)
 - [IdentityOverrides](#identityoverrides)
 - [IdentitySpec](#identityspec)
@@ -4243,10 +4245,10 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `environments` _string array_ | Environments are the names of the Environments that the plane serves.<br />The plane serves the CamundaClusters in the namespaces of these<br />environments. The claim controller refuses a name that no Environment<br />has, with the reason InvalidReference. |  | MaxItems: 64 <br />MinItems: 1 <br />items:MaxLength: 63 <br />items:MinLength: 1 <br /> |
-| `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler serve, in the namespaces of the environments. An unset<br />selector selects no cluster. An empty selector (\{\}) selects every<br />cluster. |  | Optional: \{\} <br /> |
+| `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler, or Hub, serve, in the namespaces of the environments. An<br />unset selector selects no cluster. An empty selector (\{\}) selects<br />every cluster. |  | Optional: \{\} <br /> |
 | `platformConfigRef` _string_ | PlatformConfigRef names the CamundaPlatformConfig of the plane. Empty<br />means the platformConfigRef of the Environment of the namespace of the<br />claim. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `management` _[ManagementOverrides](#managementoverrides)_ | Management holds the settings of the plane that the claim can set: the<br />identity provider, Management Identity, Console, and Web Modeler. The<br />versions are in versions. The database references come from the<br />management-database section. |  |  |
-| `versions` _[ManagementVersions](#managementversions)_ | Versions holds the version of each component of the plane. The fleet<br />manager fills them from its images table, because Identity, Console,<br />and Web Modeler have their own version lines. For example, with<br />Camunda 8.9.23, Identity is 8.9.10. |  |  |
+| `management` _[ManagementOverrides](#managementoverrides)_ | Management holds the settings of the plane that the claim can set: the<br />identity provider, Management Identity, Console, Web Modeler, and Hub.<br />The versions are in versions. The database references come from the<br />management-database section. |  |  |
+| `versions` _[ManagementVersions](#managementversions)_ | Versions holds the version of each component of the plane. The fleet<br />manager fills them from its images table, because Identity, Console,<br />Web Modeler, and Hub have their own version lines. For example, with<br />Camunda 8.9.23, Identity is 8.9.10. |  |  |
 | `plugins` _[PluginSelection](#pluginselection) array_ | Plugins holds the registration that the claim selects for each<br />section, for example access and management-database. The sections and<br />their registrations are fixed after creation. Only the parameters can<br />change. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 | `managementAuthConfigName` _string_ | ManagementAuthConfigName is the name of the cluster-scoped<br />ManagementAuthConfig that the plane writes. A CamundaOptimize reads it<br />through its managementAuthRef. Empty means the name of the claim. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy says what happens to the resources of the<br />PluginRequests of the claim when the claim is deleted. Delete deletes<br />them. Orphan keeps them. Empty means the deletion default that the<br />claim recorded from its Environment at creation, or Delete when it<br />recorded none. The claim controller refuses Orphan with the reason<br />NotAllowed when a selected registration does not support it. The<br />CamundaManagementCluster is always deleted with the claim. |  | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
@@ -4423,6 +4425,27 @@ _Appears in:_
 | `namespaces` _integer_ | Namespaces is the number of namespaces that carry the label of this<br />environment. It is unset until the environment controller counts the<br />namespaces. |  | Optional: \{\} <br /> |
 
 
+#### HubOverrides
+
+
+
+HubOverrides configures Hub for a plane claim. versions.hub is required
+while it is set.
+
+
+
+_Appears in:_
+- [ManagementOverrides](#managementoverrides)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `externalUrl` _string_ | ExternalURL is the URL where browsers reach Hub. The claim controller<br />refuses this field with the reason SlotConflict when the access section<br />has a selection, because the access section then gives the URL.<br />Without a selection, set it here. |  | Optional: \{\} <br /> |
+| `websocketsExternalUrl` _string_ | WebsocketsExternalURL is the URL where browsers get the live updates<br />of Hub. The claim controller refuses this field with the reason<br />SlotConflict when the access section has a selection, because the<br />access section then gives the URL. Without a selection, set it here. |  | Optional: \{\} <br /> |
+| `mail` _[WebModelerMailSpec](#webmodelermailspec)_ | Mail configures the SMTP server that Hub sends notifications through.<br />Hub does not start without mail.fromAddress. |  |  |
+| `restapi` _[WorkloadSpec](#workloadspec)_ | Restapi configures the workload of the restapi process. |  | Optional: \{\} <br /> |
+| `websockets` _[WorkloadSpec](#workloadspec)_ | Websockets configures the workload of the websockets process. |  | Optional: \{\} <br /> |
+
+
 #### IdentityOverrides
 
 
@@ -4537,6 +4560,7 @@ _Appears in:_
 | `identity` _[IdentityOverrides](#identityoverrides)_ | Identity configures Management Identity. The plane always runs it. |  |  |
 | `console` _[ConsoleOverrides](#consoleoverrides)_ | Console configures Console. While it is unset, the plane has no<br />Console. |  | Optional: \{\} <br /> |
 | `webModeler` _[WebModelerOverrides](#webmodeleroverrides)_ | WebModeler configures Web Modeler. While it is unset, the plane has no<br />Web Modeler. |  | Optional: \{\} <br /> |
+| `hub` _[HubOverrides](#huboverrides)_ | Hub configures Camunda Hub, which replaces Console and Web Modeler in<br />Camunda 8.10. While it is unset, the plane has no Hub. It excludes<br />console and webModeler, and it needs versions.identity 8.10 or later. |  | Optional: \{\} <br /> |
 
 
 #### ManagementVersions
@@ -4557,6 +4581,7 @@ _Appears in:_
 | `keycloak` _string_ | Keycloak is the Keycloak version. It is required in the keycloak mode.<br />Camunda 8.9 supports only Keycloak 26. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `console` _string_ | Console is the Console version. It is required while<br />management.console is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `webModeler` _string_ | WebModeler is the Web Modeler version. It is required while<br />management.webModeler is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `hub` _string_ | Hub is the Hub version, for example 8.10.9. It is required while<br />management.hub is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 
 
 #### NamedValue

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "The five URLs of a plane come from one host, and the databases fill their references",
+  "name": "The seven URLs of a plane come from one host, and the databases fill their references",
   "input": {
     "kind": "CamundaManagementClusterClaim",
     "sections": [
@@ -181,6 +181,18 @@
         "path": "spec.console.externalUrl",
         "section": "access",
         "value": "https://plane.example.com/console"
+      },
+      {
+        "kind": "CamundaManagementCluster",
+        "path": "spec.hub.externalUrl",
+        "section": "access",
+        "value": "https://plane.example.com/hub"
+      },
+      {
+        "kind": "CamundaManagementCluster",
+        "path": "spec.hub.websocketsExternalUrl",
+        "section": "access",
+        "value": "https://plane.example.com/hub-ws"
       },
       {
         "kind": "CamundaManagementCluster",

@@ -50,6 +50,34 @@ func TestManagementClusterBuildsTheFiveURLsFromTheHost(t *testing.T) {
 	assert.Equal(t, "https://plane.example.com/modeler-ws", plane.Spec.WebModeler.WebsocketsExternalURL)
 }
 
+func TestManagementClusterBuildsTheHubURLsFromTheHost(t *testing.T) {
+	plane := previewManagementCluster(t, hubInput(t))
+
+	assert.Equal(t, "https://plane.example.com/hub", plane.Spec.Hub.ExternalURL)
+	assert.Equal(t, "https://plane.example.com/hub-ws", plane.Spec.Hub.WebsocketsExternalURL)
+}
+
+func TestManagementClusterCarriesHubFromTheClaim(t *testing.T) {
+	in := hubInput(t)
+
+	plane := previewManagementCluster(t, in)
+
+	require.NotNil(t, plane.Spec.Hub)
+	assert.Nil(t, plane.Spec.Console)
+	assert.Nil(t, plane.Spec.WebModeler)
+	assert.Equal(t, "8.10.9", plane.Spec.Hub.Version)
+	assert.Equal(t, in.Claim.Spec.Management.Hub.Mail, plane.Spec.Hub.Mail)
+	assert.Equal(t, in.Claim.Spec.Management.Hub.Restapi, plane.Spec.Hub.Restapi)
+	assert.Equal(t, in.Claim.Spec.Management.Hub.Websockets, plane.Spec.Hub.Websockets)
+}
+
+func TestManagementClusterPassesTheHubURLsOfTheClaimWithoutAccess(t *testing.T) {
+	plane := previewManagementCluster(t, withoutAccess(hubInput(t)))
+
+	assert.Equal(t, "https://hub.example.com", plane.Spec.Hub.ExternalURL)
+	assert.Equal(t, "https://hub-ws.example.com", plane.Spec.Hub.WebsocketsExternalURL)
+}
+
 func TestManagementClusterCarriesTheDatabaseRefsFromTheOutputs(t *testing.T) {
 	plane := previewManagementCluster(t, fullInput(t))
 
