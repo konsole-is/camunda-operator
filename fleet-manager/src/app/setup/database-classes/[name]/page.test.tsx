@@ -294,7 +294,7 @@ describe("DatabaseClassPage", () => {
     ],
     [
       "refused",
-      "The fleet manager does not read a Secret or a kind of the core group. Correct spec.parametersRef of the class.",
+      "The fleet manager does not read a Secret or a kind of the Kubernetes core API group (apiVersion: v1). Correct spec.parametersRef of the class.",
     ],
     ["missing", "The ManagedPostgresSettings production does not exist."],
   ] as const)("says why it shows no object for %s", async (state, text) => {
@@ -304,7 +304,7 @@ describe("DatabaseClassPage", () => {
             ref: managedRef,
             state,
             reason:
-              "The fleet manager does not read a Secret or a kind of the core group.",
+              "The fleet manager does not read a Secret or a kind of the Kubernetes core API group (apiVersion: v1).",
           }
         : { ref: managedRef, state },
     );

@@ -88,9 +88,9 @@ describe("settingsRefusal", () => {
     ).toBeUndefined();
   });
 
-  it("refuses a Secret in any group and each kind of the core group", () => {
+  it("refuses a Secret in any group and each kind of the Kubernetes core API group", () => {
     const text =
-      "The fleet manager does not read a Secret or a kind of the core group.";
+      "The fleet manager does not read a Secret or a kind of the Kubernetes core API group (apiVersion: v1).";
     expect(settingsRefusal({ group: "", kind: "Secret", name: "a" })).toBe(
       text,
     );
@@ -100,6 +100,16 @@ describe("settingsRefusal", () => {
     expect(settingsRefusal({ group: "", kind: "ConfigMap", name: "a" })).toBe(
       text,
     );
+  });
+
+  it("lets the fleet manager read a kind of core.camunda.io", () => {
+    expect(
+      settingsRefusal({
+        group: "core.camunda.io",
+        kind: "Widget",
+        name: "default",
+      }),
+    ).toBeUndefined();
   });
 
   it("refuses a group or a name that does not fit into a path", () => {
