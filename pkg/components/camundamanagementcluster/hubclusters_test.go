@@ -213,3 +213,37 @@ func TestLinkOptimizes(t *testing.T) {
 	assert.Empty(t, linked[2].OptimizeURL)
 	assert.Empty(t, clusters[0].OptimizeURL, "the input is left as it was")
 }
+
+func TestLinkOptimizesLinksEachClusterOfANamespaceToItsOwnOptimize(t *testing.T) {
+	t.Parallel()
+
+	optimize := func(namespace, name, cluster, url string, created int64) v1.CamundaOptimize {
+		o := v1.CamundaOptimize{}
+		o.Namespace, o.Name = namespace, name
+		o.CreationTimestamp = metav1.Unix(created, 0)
+		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
+		o.Spec.ManagementAuthRef = "plane"
+		o.Spec.ExternalURL = url
+		o.Spec.Version = "8.9.30"
+
+		return o
+	}
+	clusters := []AttachedCluster{
+		{Name: "blue", Namespace: "shared-ns"},
+		{Name: "green", Namespace: "shared-ns"},
+		{Name: "blue", Namespace: "other-ns"},
+	}
+
+	linked := LinkOptimizes(
+		clusters, []v1.CamundaOptimize{
+			// The Optimize of green is the oldest of the namespace.
+			optimize("shared-ns", "green-optimize", "green", "https://green.example.com", 100),
+			optimize("shared-ns", "blue-optimize", "blue", "https://blue.example.com", 200),
+			optimize("other-ns", "blue-optimize", "blue", "https://other-blue.example.com", 50),
+		}, "plane",
+	)
+
+	assert.Equal(t, "https://blue.example.com", linked[0].OptimizeURL)
+	assert.Equal(t, "https://green.example.com", linked[1].OptimizeURL)
+	assert.Equal(t, "https://other-blue.example.com", linked[2].OptimizeURL)
+}

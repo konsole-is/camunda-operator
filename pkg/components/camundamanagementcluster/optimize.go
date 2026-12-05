@@ -20,6 +20,8 @@ import (
 	"slices"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/types"
+
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	optimizecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 )
@@ -89,14 +91,16 @@ func OptimizeURLs(rows []v1.AttachedOptimizeStatus) []string {
 // optimizes are every CamundaOptimize of the namespaces of clusters, because
 // one that names another contract can still hold the attachment.
 func LinkOptimizes(clusters []AttachedCluster, optimizes []v1.CamundaOptimize, contract string) []AttachedCluster {
-	byNamespace := map[string][]v1.CamundaOptimize{}
+	byCluster := map[types.NamespacedName][]v1.CamundaOptimize{}
 	for _, optimize := range optimizes {
-		byNamespace[optimize.Namespace] = append(byNamespace[optimize.Namespace], optimize)
+		key := types.NamespacedName{Namespace: optimize.Namespace, Name: optimize.Spec.ClusterRef.Name}
+		byCluster[key] = append(byCluster[key], optimize)
 	}
 
 	linked := slices.Clone(clusters)
 	for i := range linked {
-		holder := optimizecomponents.AttachmentHolder(byNamespace[linked[i].Namespace], linked[i].Name)
+		key := types.NamespacedName{Namespace: linked[i].Namespace, Name: linked[i].Name}
+		holder := optimizecomponents.AttachmentHolder(byCluster[key], linked[i].Name)
 		if holder != nil && holder.Spec.ManagementAuthRef == contract && holder.Spec.ExternalURL != "" {
 			linked[i].OptimizeURL = holder.Spec.ExternalURL
 			linked[i].OptimizeVersion = holder.Spec.Version
