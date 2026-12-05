@@ -465,6 +465,17 @@ spec:
   # ... the rest of your management cluster
 ```
 
+On Management Identity 8.9, or with a Hub version of 8.9, `Ready` is `False` with reason `UnsupportedVersion`:
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: spec.identity.version is 8.9.16; Hub needs Management Identity 8.10 or later
+```
+
 Route `externalUrl` to `my-management-hub-restapi` and `websocketsExternalUrl` to `my-management-hub-websockets`. The images are `camunda/hub` and `camunda/hub-websockets`, which `hubRestapi` and `hubWebsockets` in `spec.images` of the [CamundaPlatformConfig](camundaplatformconfig.md#images) rename. A browser opens both. The `hub` and `hub-websockets` entries of `status.endpoints` name the two routes. See [Routes](#routes).
 
 Hub needs a PostgreSQL database of its own, named by `databaseConfigRef`, and an SMTP server. Hub does not start without `mail.fromAddress`. `mail` takes the same fields as for Web Modeler, `fromName` included. Leave `credentialsSecretRef` unset for a server that needs no credentials. In the two Keycloak modes, `spec.identity.admin.email` is required.
@@ -473,7 +484,7 @@ Hub signs people in with the clients of Web Modeler. In the two Keycloak modes, 
 
 The two processes authenticate to each other with credentials in the generated Secret `my-management-hub-pusher`. Delete that Secret to rotate them. Both processes then roll together.
 
-Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that runs for a cluster, when it names this plane in `spec.managementAuthRef`. Hub shows what runs, not what a spec asks for. The connectors version comes from `status.connectorsVersion` of the cluster. The Optimize link and version come from `status.externalUrl` and `status.version` of the `CamundaOptimize`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
+Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that runs for a cluster, when it names this plane in `spec.managementAuthRef`. For the connectors version and for Optimize, Hub shows what runs, not what a spec asks for. The connectors version comes from `status.connectorsVersion` of the cluster. The Optimize link and version come from `status.externalUrl` and `status.version` of the `CamundaOptimize`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
 
 Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user on a basic-auth cluster. See [Deploy to a cluster](#deploy-to-a-cluster).
 
