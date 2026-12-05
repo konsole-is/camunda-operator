@@ -480,6 +480,45 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	assert.Equal(t, modelerAddress, same.Status.Hub.WebModelerDatabaseAddress)
 }
 
+// A Hub process of an earlier start can still write the database that a
+// backup covers. A move that goes back to the gate asks for the backup only
+// once the Hub processes are gone.
+func TestTheBackupGateWaitsForEarlierHubProcesses(t *testing.T) {
+	t.Parallel()
+
+	moved := Databases{Hub: &Database{Host: "postgres-b.camunda.svc", Port: 5432, Name: "web-modeler"}}
+	left := HubObservation{Hub: []string{"Pod hub-0"}}
+	pass := func(mc *v1.CamundaManagementCluster, databases Databases, seen HubObservation) HubMigration {
+		if SpentHubBackup(mc, databases.Hub) {
+			delete(mc.Annotations, HubMigrationBackupAnnotation)
+		}
+		RetargetHubMove(mc, databases.Hub)
+		step := DecideHubMigration(mc, databases, seen)
+		mc.Status.Hub.Migration = step.Record
+
+		return step
+	}
+
+	mc := movingPlane(v1.HubMigrationMigrating, nil)
+	assert.Equal(t, HubPhaseMigrate, pass(mc, modelerDatabases(), left).Phase)
+
+	for _, databases := range []Databases{moved, modelerDatabases()} {
+		step := pass(mc, databases, left)
+		assert.Equal(t, HubPhaseQuiesce, step.Phase)
+		assert.Equal(t, string(component.PrerequisiteNotMet), step.Reason)
+		assert.Contains(t, step.Message, "Left: Pod hub-0")
+		assert.Empty(t, step.Record)
+		assert.True(t, step.Polls)
+	}
+
+	gate := pass(mc, modelerDatabases(), HubObservation{})
+	assert.Equal(t, v1.ReasonAwaitingBackup, gate.Reason)
+	assert.Equal(t, v1.HubMigrationQuiesced, gate.Record)
+
+	mc.Annotations = backupTaken()
+	assert.Equal(t, HubPhaseMigrate, pass(mc, modelerDatabases(), HubObservation{}).Phase)
+}
+
 // A suspended plane starts no migration, keeps a started one where it is, and
 // reports neither, so that it reads as suspended and nothing polls it.
 func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
@@ -516,7 +555,7 @@ func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
 // The restapi Deployment, each of its ReplicaSets, and each pod that can still
 // run, terminating pods included, can write the Web Modeler database. A pod
 // that finished for good writes nothing.
-func TestWebModelerWritersNamesWhatCanStillRun(t *testing.T) {
+func TestRestapiWritersNamesWhatCanStillRun(t *testing.T) {
 	t.Parallel()
 
 	terminating := namedPod("modeler-old", corev1.ContainerStatus{})
@@ -533,9 +572,9 @@ func TestWebModelerWritersNamesWhatCanStillRun(t *testing.T) {
 			"ReplicaSet my-management-web-modeler-restapi-5d8f",
 			"Pod modeler-old",
 		},
-		WebModelerWriters(restapi, []appsv1.ReplicaSet{set}, []corev1.Pod{terminating, finished}),
+		RestapiWriters(restapi, []appsv1.ReplicaSet{set}, []corev1.Pod{terminating, finished}),
 	)
-	assert.Empty(t, WebModelerWriters(nil, nil, []corev1.Pod{finished}))
+	assert.Empty(t, RestapiWriters(nil, nil, []corev1.Pod{finished}))
 }
 
 // While Web Modeler is in the spec, status.hub names its DatabaseConfig and

@@ -86,13 +86,14 @@ func (r *Reconciler) hubMigration(
 	}
 
 	if components.HubMigrationPending(mc, databases.Hub) {
-		var pods corev1.PodList
-		if err := r.APIReader.List(
-			ctx, &pods, client.InNamespace(mc.Namespace), client.MatchingLabels(components.HubRestapiPodLabels(mc)),
-		); err != nil {
-			return components.HubMigration{}, fmt.Errorf("listing the Hub pods: %w", err)
+		restapi, sets, pods, err := r.restapiObjects(
+			ctx, mc, "Hub", components.HubRestapiName(mc), components.HubRestapiPodLabels(mc),
+		)
+		if err != nil {
+			return components.HubMigration{}, err
 		}
-		seen.HubPods = pods.Items
+		seen.Hub = components.RestapiWriters(restapi, sets, pods)
+		seen.HubPods = pods
 	}
 
 	step := components.DecideHubMigration(mc, databases, seen)
@@ -115,44 +116,60 @@ func (r *Reconciler) webModelerWriters(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 ) ([]corev1.PodSpec, []string, error) {
+	restapi, sets, pods, err := r.restapiObjects(
+		ctx, mc, "Web Modeler", components.WebModelerRestapiName(mc), components.WebModelerRestapiPodLabels(mc),
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var specs []corev1.PodSpec
+	if restapi != nil {
+		specs = append(specs, restapi.Spec.Template.Spec)
+	}
+	for i := range sets {
+		specs = append(specs, sets[i].Spec.Template.Spec)
+	}
+	for i := range pods {
+		specs = append(specs, pods[i].Spec)
+	}
+
+	return specs, components.RestapiWriters(restapi, sets, pods), nil
+}
+
+// restapiObjects reads the restapi Deployment called name of the application
+// app of mc, nil when it does not exist, and the ReplicaSets and the pods that
+// selector selects.
+func (r *Reconciler) restapiObjects(
+	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
+	app, name string,
+	selector map[string]string,
+) (*appsv1.Deployment, []appsv1.ReplicaSet, []corev1.Pod, error) {
 	var restapi *appsv1.Deployment
 	var deployment appsv1.Deployment
-	key := client.ObjectKey{Namespace: mc.Namespace, Name: components.WebModelerRestapiName(mc)}
-	switch err := r.APIReader.Get(ctx, key, &deployment); {
+	switch err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: mc.Namespace, Name: name}, &deployment); {
 	case err == nil:
 		restapi = &deployment
 	case !apierrors.IsNotFound(err):
-		return nil, nil, fmt.Errorf("reading the Web Modeler Deployment: %w", err)
+		return nil, nil, nil, fmt.Errorf("reading the %s Deployment: %w", app, err)
 	}
 
-	selector := components.WebModelerRestapiPodLabels(mc)
 	var sets appsv1.ReplicaSetList
 	if err := r.APIReader.List(
 		ctx, &sets, client.InNamespace(mc.Namespace), client.MatchingLabels(selector),
 	); err != nil {
-		return nil, nil, fmt.Errorf("listing the Web Modeler ReplicaSets: %w", err)
+		return nil, nil, nil, fmt.Errorf("listing the %s ReplicaSets: %w", app, err)
 	}
 
 	var pods corev1.PodList
 	if err := r.APIReader.List(
 		ctx, &pods, client.InNamespace(mc.Namespace), client.MatchingLabels(selector),
 	); err != nil {
-		return nil, nil, fmt.Errorf("listing the Web Modeler pods: %w", err)
+		return nil, nil, nil, fmt.Errorf("listing the %s pods: %w", app, err)
 	}
 
-	names := components.WebModelerWriters(restapi, sets.Items, pods.Items)
-	var specs []corev1.PodSpec
-	if restapi != nil {
-		specs = append(specs, restapi.Spec.Template.Spec)
-	}
-	for i := range sets.Items {
-		specs = append(specs, sets.Items[i].Spec.Template.Spec)
-	}
-	for i := range pods.Items {
-		specs = append(specs, pods.Items[i].Spec)
-	}
-
-	return specs, names, nil
+	return restapi, sets.Items, pods.Items, nil
 }
 
 // clearHubMigration removes a HubReady that a step of the move staged on an

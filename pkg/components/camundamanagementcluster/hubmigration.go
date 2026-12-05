@@ -60,9 +60,12 @@ const (
 // HubObservation is what the controller read of the workloads that the move
 // from Web Modeler to Hub waits on.
 type HubObservation struct {
-	// WebModeler names what can still run Web Modeler, as WebModelerWriters
+	// WebModeler names what can still run Web Modeler, as RestapiWriters
 	// returns it.
 	WebModeler []string
+	// Hub names what can still run Hub, as RestapiWriters returns it. It is
+	// read only while HubMigrationPending reports true.
+	Hub []string
 	// HubPods are the pods of the Hub restapi process. They are read only
 	// while HubMigrationPending reports true.
 	HubPods []corev1.Pod
@@ -126,6 +129,21 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	target := hubTargetAddress(mc, databases.Hub)
 	database := hubDatabaseName(target)
 	if recorded != v1.HubMigrationMigrating {
+		if len(seen.Hub) > 0 {
+			// A Hub of an earlier start can still write the database that the
+			// backup covers.
+			step := HubMigration{Phase: HubPhaseQuiesce}
+			if !suspended {
+				step.Reason = string(component.PrerequisiteNotMet)
+				step.Message = fmt.Sprintf(
+					"Hub waits until its earlier processes are gone, and asks for a backup of %s only then. Left: %s",
+					database, strings.Join(seen.Hub, ", "),
+				)
+				step.Polls = true
+			}
+
+			return step
+		}
 		if suspended {
 			return HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced}
 		}
@@ -329,11 +347,11 @@ var startingReasons = map[string]bool{
 	"PodInitializing":   true,
 }
 
-// WebModelerWriters names what can still run a Web Modeler restapi process:
-// the restapi Deployment when it exists, each of its ReplicaSets, and each pod
+// RestapiWriters names what can still run a restapi process: the restapi
+// Deployment when it exists, each of its ReplicaSets, and each pod
 // that has not finished for good, terminating pods included. A ReplicaSet
 // can start a pod after the pods were read, so the move waits for it too.
-func WebModelerWriters(
+func RestapiWriters(
 	restapi *appsv1.Deployment,
 	sets []appsv1.ReplicaSet,
 	pods []corev1.Pod,
