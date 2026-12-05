@@ -13,7 +13,11 @@ import { SchedulingEditor } from "@/components/fleet/scheduling-editor";
 import { StorageSizeEditor } from "@/components/fleet/storage-size-editor";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { YamlEditor } from "@/components/fleet/yaml-editor";
-import { EditorSection, TextField } from "@/components/setup/form-parts";
+import {
+  EditorSection,
+  SelectField,
+  TextField,
+} from "@/components/setup/form-parts";
 import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,6 +45,7 @@ import {
   draftOf,
   type SettingsDraft,
   specOf,
+  type StorageClassMode,
   updateChange,
 } from "./settings-draft";
 import {
@@ -56,6 +61,12 @@ export type SettingsActions = {
 };
 
 const GROUP = "providers.camunda.io";
+
+const STORAGE_CLASS_MODES: readonly (readonly [StorageClassMode, string])[] = [
+  ["default", "The default StorageClass of the cluster"],
+  ["none", "No StorageClass: only volumes without a class"],
+  ["named", "A StorageClass by name"],
+];
 const LIST_HREF = "/setup/database-classes";
 
 /**
@@ -182,13 +193,26 @@ export function CloudNativePGSettingsEditor({
           />
         </EditorSection>
         <EditorSection title="Storage">
-          <TextField
+          <SelectField
             label="StorageClass of the data volumes"
-            value={draft.storageClassName}
-            mono
-            hint="A server that names its own StorageClass uses that one. When both are empty, the default StorageClass applies."
-            onChange={(storageClassName) => set({ storageClassName })}
+            value={draft.storageClassMode}
+            options={STORAGE_CLASS_MODES}
+            onChange={(mode) =>
+              set({ storageClassMode: mode as StorageClassMode })
+            }
           />
+          {draft.storageClassMode === "named" && (
+            <TextField
+              label="Name of the StorageClass"
+              value={draft.storageClassName}
+              mono
+              error={ownError("spec.storageClassName")}
+              onChange={(storageClassName) => set({ storageClassName })}
+            />
+          )}
+          <p className="text-xs text-muted">
+            A server that names its own StorageClass uses that one.
+          </p>
           <StorageSizeEditor
             label="Volume of the write-ahead log"
             defaultValue={draft.walStorageSize}

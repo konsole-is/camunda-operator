@@ -207,6 +207,54 @@ describe("a field that the draft leaves as it was", () => {
   });
 });
 
+describe("the StorageClass of the data volumes", () => {
+  const withClass = (storageClassName?: string): CloudNativePGSettings => ({
+    apiVersion: "providers.camunda.io/v1",
+    kind: "CloudNativePGSettings",
+    metadata: { name: "default" },
+    spec: storageClassName === undefined ? {} : { storageClassName },
+  });
+
+  it.each([
+    [undefined, "default", ""],
+    ["", "none", ""],
+    ["fast", "named", "fast"],
+  ] as const)("reads %j as %s", (value, mode, name) => {
+    const draft = draftOf(withClass(value));
+    expect(draft.storageClassMode).toBe(mode);
+    expect(draft.storageClassName).toBe(name);
+  });
+
+  it("goes from no StorageClass back to the default StorageClass", () => {
+    const base = withClass("");
+    const draft = draftOf(base);
+    draft.storageClassMode = "default";
+    expect(specOf(base.spec, draft)).not.toHaveProperty("storageClassName");
+  });
+
+  it.each([
+    ["none", "", ""],
+    ["named", "fast", "fast"],
+  ] as const)("writes the mode %s as %j", (mode, name, written) => {
+    const base = withClass();
+    const draft = draftOf(base);
+    draft.storageClassMode = mode;
+    draft.storageClassName = name;
+    expect(specOf(base.spec, draft).storageClassName).toBe(written);
+  });
+
+  it("asks for the name of a named StorageClass", () => {
+    const draft = draftOf(withClass());
+    draft.storageClassMode = "named";
+    expect(draftErrors(draft)).toEqual([
+      {
+        path: "spec.storageClassName",
+        message: "Enter the name of the StorageClass.",
+      },
+    ]);
+  });
+});
+
 describe("the base backup schedule that a save writes", () => {
   it.each([
     [" @daily ", "@daily"],

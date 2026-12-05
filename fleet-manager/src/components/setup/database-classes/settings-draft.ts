@@ -17,6 +17,13 @@ const KIND = "CloudNativePGSettings";
 const API_VERSION = apiVersionOf(KindMap[KIND]);
 
 type Spec = CloudNativePGSettings["spec"];
+
+/**
+ * StorageClassMode says which storageClassName the settings hold: none
+ * ("default"), an empty one ("none"), or the name in the draft ("named").
+ * The storageClassName of the draft counts only in the mode "named".
+ */
+export type StorageClassMode = "default" | "none" | "named";
 type Scheduling = NonNullable<Spec["scheduling"]>;
 
 /**
@@ -28,6 +35,7 @@ type Scheduling = NonNullable<Spec["scheduling"]>;
  */
 export type SettingsDraft = {
   imageRepository: string;
+  storageClassMode: StorageClassMode;
   storageClassName: string;
   walStorageSize?: string;
   tolerations?: Toleration[];
@@ -47,7 +55,7 @@ export type SettingsDraft = {
 // the draft that edit it.
 const DRAFTED: Record<string, readonly (keyof SettingsDraft)[]> = {
   imageRepository: ["imageRepository"],
-  storageClassName: ["storageClassName"],
+  storageClassName: ["storageClassMode", "storageClassName"],
   walStorageSize: ["walStorageSize"],
   scheduling: ["tolerations", "nodeAffinity", "podAffinity"],
   podLabels: ["podLabels"],
@@ -82,6 +90,12 @@ export function draftOf(
   const monitor = spec.monitoring?.podMonitor;
   return {
     imageRepository: spec.imageRepository ?? "",
+    storageClassMode:
+      spec.storageClassName === undefined
+        ? "default"
+        : spec.storageClassName === ""
+          ? "none"
+          : "named",
     storageClassName: spec.storageClassName ?? "",
     walStorageSize:
       spec.walStorageSize === undefined
@@ -141,7 +155,11 @@ function edit(base: Spec, draft: SettingsDraft): Spec {
   const schedule = draft.baseBackupSchedule.trim();
   return {
     imageRepository: draft.imageRepository || undefined,
-    storageClassName: draft.storageClassName || undefined,
+    storageClassName: {
+      default: undefined,
+      none: "",
+      named: draft.storageClassName,
+    }[draft.storageClassMode],
     walStorageSize: draft.walStorageSize,
     scheduling,
     podLabels: filled(draft.podLabels),
@@ -178,14 +196,19 @@ export function scheduleError(value: string): string | undefined {
 
 /**
  * draftErrors returns one error for each rule that draft breaks, with the
- * spec path of the field: the base backup schedule (scheduleError), the
- * PodMonitor interval, each parameter row at spec.parameters.<row>, counted
+ * spec path of the field: a named StorageClass without a name, the base
+ * backup schedule (scheduleError), the PodMonitor interval, each parameter row at spec.parameters.<row>, counted
  * from 0, and the parameters as one map at spec.parameters. The editors of
  * the other fields report their own errors. The dry run of the review
  * checks the rules again.
  */
 export function draftErrors(draft: SettingsDraft): ValidationError[] {
   const errors: ValidationError[] = [];
+  if (draft.storageClassMode === "named" && draft.storageClassName === "")
+    errors.push({
+      path: "spec.storageClassName",
+      message: "Enter the name of the StorageClass.",
+    });
   const schedule = scheduleError(draft.baseBackupSchedule);
   if (schedule)
     errors.push({ path: "spec.archive.baseBackupSchedule", message: schedule });
