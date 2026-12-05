@@ -729,10 +729,11 @@ fleet-build: fleet-install ## Build the fleet manager with next build.
 	$(FLEET_PNPM) run build
 
 .PHONY: fleet-generate
-fleet-generate: fleet-install ## Generate fleet-manager/src/generated from the CRDs and the condition types of api/.
+fleet-generate: fleet-install ## Generate fleet-manager/src/generated from the CRDs, the condition types, and the PostgreSQL parameter rules of api/.
 	mkdir -p $(FLEET_DIR)/src/generated
 	go run ./hack/tsconditions -api api -out $(FLEET_DIR)/src/generated/conditions.ts
 	go run ./hack/tsfielddocs -crds config/crd/bases -out $(FLEET_DIR)/src/generated/fielddocs.ts -schema-out $(FLEET_DIR)/src/generated/fieldschema.ts
+	go run ./hack/tspostgres -out $(FLEET_DIR)/src/generated/postgresparameters.ts
 	$(FLEET_PNPM) run generate
 
 .PHONY: fleet-scenarios

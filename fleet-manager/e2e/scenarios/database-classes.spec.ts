@@ -99,6 +99,12 @@ test("the page of the shipped class shows its settings and lists its server", as
   await expect(
     settings.getByText("ghcr.io/cloudnative-pg/postgresql"),
   ).toBeVisible();
+  await expect(
+    settings.getByRole("link", { name: "Edit the settings" }),
+  ).toHaveAttribute(
+    "href",
+    "/setup/database-class-settings/CloudNativePGSettings/default",
+  );
   const servers = page.getByRole("region", { name: "Servers", exact: true });
   await expect(servers.getByText("orders-db")).toBeVisible();
   await expect(servers.getByText("team-a")).toBeVisible();

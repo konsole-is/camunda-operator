@@ -271,15 +271,19 @@ func checkClusterRole(rules []rbacv1.PolicyRule, kinds []groupResource) []string
 			)
 		}
 	}
-	for _, verb := range []string{"create", "update", "patch", "delete"} {
-		if allows(rules, "external-secrets.io", "externalsecrets", verb, "") {
-			problems = append(
-				problems,
-				fmt.Sprintf(
-					"the ClusterRole allows %s on externalsecrets.external-secrets.io, which the app only reads",
-					verb,
-				),
-			)
+	for _, denied := range deniedRules {
+		for _, verb := range denied.verbs {
+			if grantsAny(rules, denied.group, denied.resource, verb) {
+				problems = append(
+					problems,
+					fmt.Sprintf(
+						"the ClusterRole allows %s on %s, %s",
+						verb,
+						qualified(denied.group, denied.resource),
+						denied.reason,
+					),
+				)
+			}
 		}
 	}
 
@@ -297,6 +301,15 @@ func allows(rules []rbacv1.PolicyRule, group, resource, verb, name string) bool 
 		}
 
 		return len(r.ResourceNames) == 0 || (name != "" && slices.Contains(r.ResourceNames, name))
+	})
+}
+
+// grantsAny reports whether a rule grants verb on resource of group, for
+// every name or for some names.
+func grantsAny(rules []rbacv1.PolicyRule, group, resource, verb string) bool {
+	return slices.ContainsFunc(rules, func(r rbacv1.PolicyRule) bool {
+		return slices.Contains(r.APIGroups, group) && slices.Contains(r.Resources, resource) &&
+			slices.Contains(r.Verbs, verb)
 	})
 }
 

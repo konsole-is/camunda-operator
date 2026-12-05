@@ -56,6 +56,19 @@ func TestDeniedPostgresParametersHoldWhatTheOperatorAndTheProviderSet(t *testing
 	}
 }
 
+func TestDeniedPostgresParametersGivesACopyOfTheList(t *testing.T) {
+	t.Parallel()
+
+	denied := DeniedPostgresParameters()
+	assert.Equal(t, deniedPostgresParameters, denied)
+	assert.Contains(t, denied, "wal_level")
+	assert.Contains(t, denied, "port")
+
+	denied[0] = "work_mem"
+	assert.Equal(t, "archive_command", DeniedPostgresParameters()[0])
+	assert.False(t, DeniedPostgresParameter("work_mem"))
+}
+
 // controller-gen reads the rules from markers, which cannot name a Go
 // constant. Each field that carries the rules must state the literals that
 // this file gives, so the CRDs and the registration schemas refuse the same

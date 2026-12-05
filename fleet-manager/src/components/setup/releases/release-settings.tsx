@@ -109,7 +109,7 @@ export function ReleaseSettings({
     hrefOf,
     onReset: () => setEnvErrors([]),
   });
-  const { base, draft, reviewing, locked } = editor;
+  const { base, draft, reviewing, locked, trackInput } = editor;
   const { toast, show, dismiss } = useWriteToast();
 
   const errors = [...draftErrors(draft, { isNew, taken: names }), ...envErrors];
@@ -165,6 +165,7 @@ export function ReleaseSettings({
       )}
       {live && unread.includes("CamundaRelease") && <OldCopy noun="release" />}
       <fieldset
+        {...trackInput}
         disabled={locked || (!isNew && !live) || !mode}
         className="flex min-w-0 flex-col gap-4"
       >

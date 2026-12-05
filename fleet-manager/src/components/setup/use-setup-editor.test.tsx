@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REVISION_ANNOTATION } from "@/lib/labels";
 import type { WriteResult } from "@/lib/write/types";
@@ -105,5 +112,114 @@ describe("useSetupEditor", () => {
     );
     hook.rerender({ live: undefined, listed: ["backups"] });
     expect(router.push).toHaveBeenCalledWith("/setup/x/team-a/backups");
+  });
+});
+
+// A page can open with an old copy of its list, which the cache kept from an
+// earlier page, and get the current copy from the watch a moment later.
+describe("useSetupEditor before the first edit", () => {
+  type Valued = SetupObject & { value: string };
+  const copy = (resourceVersion: string, value: string): Valued => ({
+    kind: "Environment",
+    metadata: { name: "staging", resourceVersion },
+    value,
+  });
+  const valued = (live: Valued) =>
+    renderHook(
+      (props: { live: Valued }) =>
+        useSetupEditor({
+          live: props.live,
+          isNew: false,
+          listed: ["staging"],
+          draftOf: (o) => o?.value ?? "",
+          listHref: "/setup/x",
+          hrefOf,
+        }),
+      { initialProps: { live } },
+    );
+
+  it("takes a newer copy with other values as its base and its draft", () => {
+    const hook = valued(copy("1", "old"));
+    const generation = hook.result.current.generation;
+
+    hook.rerender({ live: copy("2", "new") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("2");
+    expect(hook.result.current.draft).toBe("new");
+    expect(hook.result.current.generation).toBe(generation + 1);
+  });
+
+  it("takes a newer copy with the same values as its base without a reset", () => {
+    const hook = valued(copy("1", "same"));
+    const generation = hook.result.current.generation;
+
+    hook.rerender({ live: copy("2", "same") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("2");
+    expect(hook.result.current.generation).toBe(generation);
+  });
+
+  it("keeps its base and the edit after the first edit", () => {
+    const hook = valued(copy("1", "old"));
+    act(() => hook.result.current.setDraft(() => "edited"));
+
+    hook.rerender({ live: copy("2", "new") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("1");
+    expect(hook.result.current.draft).toBe("edited");
+  });
+
+  // A YAML editor with text that does not parse, or a row of labels with a
+  // value and no key, reports a draft that equals the one before.
+  it("keeps its base after a change that left the draft as it was", () => {
+    const hook = valued(copy("1", "old"));
+    const generation = hook.result.current.generation;
+    act(() => hook.result.current.setDraft((d) => d));
+
+    hook.rerender({ live: copy("2", "new") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("1");
+    expect(hook.result.current.generation).toBe(generation);
+  });
+
+  it("keeps its base after input in the form that did not reach the draft", () => {
+    function Form({ live }: { live: Valued }) {
+      const { trackInput, base } = useSetupEditor({
+        live,
+        isNew: false,
+        listed: ["staging"],
+        draftOf: (o) => o?.value ?? "",
+        listHref: "/setup/x",
+        hrefOf,
+      });
+      return (
+        <fieldset {...trackInput}>
+          <legend>{base?.metadata.resourceVersion}</legend>
+          <input aria-label="Text" />
+        </fieldset>
+      );
+    }
+    const view = render(<Form live={copy("1", "old")} />);
+    fireEvent.input(screen.getByLabelText("Text"), {
+      target: { value: "partial" },
+    });
+
+    view.rerender(<Form live={copy("2", "new")} />);
+
+    expect(screen.getByRole("group").textContent).toBe("1");
+    expect((screen.getByLabelText("Text") as HTMLInputElement).value).toBe(
+      "partial",
+    );
+  });
+
+  it("follows the live copy again after a discard", () => {
+    const hook = valued(copy("1", "old"));
+    act(() => hook.result.current.setDraft(() => "edited"));
+    act(() => hook.result.current.discard());
+
+    hook.rerender({ live: copy("2", "new") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("2");
+    expect(hook.result.current.draft).toBe("new");
   });
 });

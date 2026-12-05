@@ -25,6 +25,7 @@ type grant struct {
 
 var (
 	readVerbs  = []string{"get", "list", "watch"}
+	editVerbs  = []string{"get", "list", "watch", "update", "patch"}
 	writeVerbs = []string{"get", "list", "watch", "create", "update", "patch", "delete"}
 )
 
@@ -37,6 +38,7 @@ var appRules = []grant{
 	{"fleet.camunda.io", "environments", writeVerbs},
 	{"core.camunda.io", "camundaclusterpresets", writeVerbs},
 	{"providers.camunda.io", "elasticsearchclusterpresets", writeVerbs},
+	{"providers.camunda.io", "cloudnativepgsettings", editVerbs},
 	{"core.camunda.io", "camundareleases", writeVerbs},
 	{"core.camunda.io", "camundaplatformconfigs", writeVerbs},
 	{"core.camunda.io", "objectstorageconfigs", writeVerbs},
@@ -66,4 +68,21 @@ var appRules = []grant{
 	{"metrics.k8s.io", "pods", []string{"get", "list"}},
 	{"gateway.networking.k8s.io", "httproutes", readVerbs},
 	{"gateway.networking.k8s.io", "grpcroutes", readVerbs},
+}
+
+// deniedRules are the verbs that the ClusterRole of the app must not grant on
+// a resource, each with the reason that checkClusterRole gives.
+var deniedRules = []struct {
+	grant
+
+	reason string
+}{
+	{
+		grant{"external-secrets.io", "externalsecrets", []string{"create", "update", "patch", "delete"}},
+		"which the app only reads",
+	},
+	{
+		grant{"providers.camunda.io", "cloudnativepgsettings", []string{"create", "delete"}},
+		"which the app only edits: the operator creates the settings",
+	},
 }
