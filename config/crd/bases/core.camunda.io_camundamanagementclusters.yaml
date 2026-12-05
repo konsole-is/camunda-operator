@@ -7537,20 +7537,26 @@ spec:
                   migration:
                     description: |-
                       Migration is the step that the move has reached. It is empty while
-                      Web Modeler runs, and while no move started. A Hub on a new database
-                      reads Completed at once. It stays empty for a Hub on another database
-                      than the one of Web Modeler. A later move to the Web Modeler database
-                      then waits for a backup too.
+                      Web Modeler runs, and while no move started. The Hub of a plane that
+                      never ran Web Modeler reads Completed at once. It stays empty for a Hub
+                      on another database than the one of Web Modeler. A later move to the
+                      Web Modeler database then waits for a backup too.
                     enum:
                     - Quiesced
                     - Migrating
                     - Completed
                     type: string
                   webModelerDatabase:
+                    description: WebModelerDatabase is the DatabaseConfig that Web
+                      Modeler ran on last.
+                    type: string
+                  webModelerDatabaseAddress:
                     description: |-
-                      WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
-                      When spec.hub.databaseConfigRef names it, Hub migrates that database
-                      after a confirmed backup. A Hub on another database starts at once.
+                      WebModelerDatabaseAddress is the database that Web Modeler ran on last,
+                      as <host>:<port>/<database>. When spec.hub.databaseConfigRef names this
+                      database, through the DatabaseConfig of webModelerDatabase or through
+                      any other one, Hub migrates the database after a confirmed backup. A
+                      Hub on another database starts at once.
                     type: string
                 type: object
               managementAuthConfig:

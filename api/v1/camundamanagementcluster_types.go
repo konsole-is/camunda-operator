@@ -143,17 +143,18 @@ const (
 	ReasonInvalidCABundle = "InvalidCABundle"
 
 	// ReasonAwaitingBackup means that hub names the database that Web Modeler
-	// used, and that Hub waits for a backup of it. Web Modeler is stopped.
-	// Hub migrates the Web Modeler data in that database when it first
-	// starts, and the migration cannot be undone. Back up the database, then
-	// set the annotation camunda.io/hub-migration-backup-taken: "true" on the
+	// used, and that Hub waits for a backup of it. Web Modeler is gone. Hub
+	// migrates the Web Modeler data in that database when it first starts,
+	// and the migration cannot be undone. Back up the database, then set the
+	// annotation camunda.io/hub-migration-backup-taken: "true" on the
 	// CamundaManagementCluster. HubReady and Ready carry this reason.
 	ReasonAwaitingBackup = "AwaitingBackup"
 	// ReasonMigrating means that Hub moves the Web Modeler data to its own
 	// schema. One Hub pod runs the migration, and no Service sends traffic to
 	// it. Hub serves when that pod is ready. When the pod fails, the message
 	// says why, and the operator does not roll back. HubReady and Ready carry
-	// this reason.
+	// this reason. While Web Modeler stops, HubReady reads PrerequisiteNotMet
+	// instead.
 	ReasonMigrating = "Migrating"
 )
 
@@ -720,15 +721,20 @@ const (
 // HubStatus records the move of a management plane from Web Modeler to Hub.
 type HubStatus struct {
 	// WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
-	// When spec.hub.databaseConfigRef names it, Hub migrates that database
-	// after a confirmed backup. A Hub on another database starts at once.
 	// +optional
 	WebModelerDatabase string `json:"webModelerDatabase,omitempty"`
+	// WebModelerDatabaseAddress is the database that Web Modeler ran on last,
+	// as <host>:<port>/<database>. When spec.hub.databaseConfigRef names this
+	// database, through the DatabaseConfig of webModelerDatabase or through
+	// any other one, Hub migrates the database after a confirmed backup. A
+	// Hub on another database starts at once.
+	// +optional
+	WebModelerDatabaseAddress string `json:"webModelerDatabaseAddress,omitempty"`
 	// Migration is the step that the move has reached. It is empty while
-	// Web Modeler runs, and while no move started. A Hub on a new database
-	// reads Completed at once. It stays empty for a Hub on another database
-	// than the one of Web Modeler. A later move to the Web Modeler database
-	// then waits for a backup too.
+	// Web Modeler runs, and while no move started. The Hub of a plane that
+	// never ran Web Modeler reads Completed at once. It stays empty for a Hub
+	// on another database than the one of Web Modeler. A later move to the
+	// Web Modeler database then waits for a backup too.
 	// +optional
 	Migration HubMigrationPhase `json:"migration,omitempty"`
 }
