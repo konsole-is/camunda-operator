@@ -36,6 +36,22 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 )
 
+// clusterSources reads the presets and the releases that clusters name. It
+// reads each one at most once, so it serves one reconcile.
+type clusterSources struct {
+	reader   client.Reader
+	presets  map[string]*v1.CamundaClusterPresetSpec
+	releases map[string]*v1.CamundaReleaseSpec
+}
+
+func newClusterSources(reader client.Reader) *clusterSources {
+	return &clusterSources{
+		reader:   reader,
+		presets:  map[string]*v1.CamundaClusterPresetSpec{},
+		releases: map[string]*v1.CamundaReleaseSpec{},
+	}
+}
+
 // attachedClusters selects the orchestration clusters that mc serves, claims
 // each of them, and reports what the management plane can do with each one.
 // provider is the identity provider that the pre-checks resolved.
@@ -73,10 +89,16 @@ func (r *Reconciler) attachedClusters(
 		return nil, nil, err
 	}
 
+	// Only Hub lists the version of the connectors.
+	var sources *clusterSources
+	if mc.Spec.Hub != nil {
+		sources = newClusterSources(r.APIReader)
+	}
+
 	var attached []components.AttachedCluster
 	var rows []v1.AttachedClusterStatus
 	for _, cluster := range selected {
-		row, err := r.attach(ctx, mc, cluster, provider, &attached)
+		row, err := r.attach(ctx, mc, cluster, provider, sources, &attached)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -111,12 +133,14 @@ func selectedClusters(
 }
 
 // attach claims one selected cluster and reports its row. A cluster that the
-// management plane can serve is appended to attached.
+// management plane can serve is appended to attached. When the argument
+// sources is nil, the cluster gets no ConnectorsVersion.
 func (r *Reconciler) attach(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	cluster *v1.CamundaCluster,
 	provider components.IdentityProvider,
+	sources *clusterSources,
 	attached *[]components.AttachedCluster,
 ) (v1.AttachedClusterStatus, error) {
 	row := v1.AttachedClusterStatus{Name: cluster.Name, Namespace: cluster.Namespace}
@@ -176,9 +200,11 @@ func (r *Reconciler) attach(
 		return row, nil
 	}
 
-	connectors, err := r.connectorsVersion(ctx, cluster)
-	if err != nil {
-		return row, err
+	var connectors string
+	if sources != nil {
+		if connectors, err = sources.connectorsVersion(ctx, cluster); err != nil {
+			return row, err
+		}
 	}
 
 	row.Attached = true
@@ -259,23 +285,29 @@ func (r *Reconciler) clusterAuth(
 // the cluster controller merges them. It is empty while connectors are off,
 // and while a preset or a release that the cluster names is gone. Any other
 // failure of the API is an error.
-func (r *Reconciler) connectorsVersion(ctx context.Context, cluster *v1.CamundaCluster) (string, error) {
+func (s *clusterSources) connectorsVersion(ctx context.Context, cluster *v1.CamundaCluster) (string, error) {
 	var preset *v1.CamundaClusterPresetSpec
 	if name := cluster.Spec.PresetRef; name != "" {
-		var obj v1.CamundaClusterPreset
-		if err := r.APIReader.Get(ctx, client.ObjectKey{Name: name}, &obj); err != nil {
-			return "", client.IgnoreNotFound(fmt.Errorf("reading CamundaClusterPreset %q: %w", name, err))
+		spec, err := readSpec(
+			ctx, s.reader, s.presets, name, &v1.CamundaClusterPreset{},
+			func(o *v1.CamundaClusterPreset) *v1.CamundaClusterPresetSpec { return &o.Spec },
+		)
+		if spec == nil || err != nil {
+			return "", err
 		}
-		preset = &obj.Spec
+		preset = spec
 	}
 
 	var release *v1.CamundaReleaseSpec
 	if name := cluster.Spec.ReleaseRef; name != "" {
-		var obj v1.CamundaRelease
-		if err := r.APIReader.Get(ctx, client.ObjectKey{Name: name}, &obj); err != nil {
-			return "", client.IgnoreNotFound(fmt.Errorf("reading CamundaRelease %q: %w", name, err))
+		spec, err := readSpec(
+			ctx, s.reader, s.releases, name, &v1.CamundaRelease{},
+			func(o *v1.CamundaRelease) *v1.CamundaReleaseSpec { return &o.Spec },
+		)
+		if spec == nil || err != nil {
+			return "", err
 		}
-		release = &obj.Spec
+		release = spec
 	}
 
 	effective := clustercomponents.NewEffective(clustercomponents.MergeSpec(cluster.Spec, preset, release))
@@ -284,6 +316,33 @@ func (r *Reconciler) connectorsVersion(ctx context.Context, cluster *v1.CamundaC
 	}
 
 	return effective.Connectors.Version, nil
+}
+
+// readSpec returns the spec of the object called name, or nil when it is gone.
+// It keeps each spec, and each nil for a gone object, in the map cache, and a
+// later call for that name returns it without a read.
+func readSpec[O client.Object, S any](
+	ctx context.Context,
+	reader client.Reader,
+	cache map[string]*S,
+	name string,
+	obj O,
+	spec func(O) *S,
+) (*S, error) {
+	if cached, ok := cache[name]; ok {
+		return cached, nil
+	}
+
+	err := reader.Get(ctx, client.ObjectKey{Name: name}, obj)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return nil, fmt.Errorf("reading %T %q: %w", obj, name, err)
+	}
+	cache[name] = nil
+	if err == nil {
+		cache[name] = spec(obj)
+	}
+
+	return cache[name], nil
 }
 
 // trustsIssuer reports whether a cluster that names issuer validates the
