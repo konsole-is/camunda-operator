@@ -14,10 +14,6 @@ import DatabaseClassPage, { dynamic } from "./page";
 const served = vi.hoisted(() => ({
   lists: {} as Record<string, { metadata: { name: string } }[]>,
   read: undefined as unknown,
-  // failing is a kind whose read fails, stale a kind whose watch is overdue
-  // while the cache still holds its objects, watchFailing a kind whose watch
-  // failed after the server read it, and waiting a kind whose watch has not
-  // answered yet and is not overdue.
   failing: "",
   stale: "",
   watchFailing: "",

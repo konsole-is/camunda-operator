@@ -80,8 +80,9 @@ export type EnvironmentActions = {
  * only while the namespaces are read, their watch is fresh (deleteWaits),
  * and no namespace carries the label of the environment. Without mode the
  * form is disabled. While Environment is not read, the page says that the
- * environment can be old when it has a copy, and shows no form and says
- * that the environment is not known when it has none.
+ * environment can be old when the list has it, and shows no form and says
+ * that it has no current list of Environment when the page has no copy of
+ * it.
  */
 export function EnvironmentEditor({
   sources,

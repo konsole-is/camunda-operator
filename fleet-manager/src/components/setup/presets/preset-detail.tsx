@@ -50,8 +50,9 @@ import {
  * refs of each namespace whose Secrets the body can name, and secretsUnread
  * names the lists that they need and that were not read. Without mode
  * nothing can change. While the presets of kind are not read, the page says
- * that the preset can be old when it has a copy, and shows no editor and
- * says that the preset is not known when it has none.
+ * that the preset can be old when the list has it, and shows no editor and
+ * says that it has no current list of those presets when the page has no
+ * copy of it.
  */
 export function PresetDetail({
   sources,

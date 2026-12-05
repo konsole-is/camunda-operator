@@ -60,9 +60,9 @@ import { UsersSection } from "./users-section";
  * run before the write. The delete is offered only while nothing uses the
  * config and no list of a kind that can use it failed, is stale, or waits
  * for its first snapshot (deleteWaits). Without mode the form is disabled.
- * While CamundaPlatformConfig is not read, the
- * page says that the config can be old when it has a copy, and shows no
- * form and says that the config is not known when it has none.
+ * While CamundaPlatformConfig is not read, the page says that the config can
+ * be old when the list has it, and shows no form and says that it has no
+ * current list of CamundaPlatformConfig when the page has no copy of it.
  */
 export function PlatformDetail({
   sources,
