@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { REVISION_ANNOTATION } from "@/lib/labels";
+import { equalJSON } from "@/lib/policy";
 import { refKey } from "@/lib/write/refs";
 import type { Change, WriteResult } from "@/lib/write/types";
 
@@ -24,7 +25,10 @@ export type SetupReview = { change: Change; kind: "save" | "delete" };
  * useSetupEditor holds the form state of the editor of one object of a
  * Setup page, cluster-scoped or namespaced. live is the object of the live list, undefined
  * for a new object and until the list shows it. base is the copy that the
- * draft started from, so a save of a stale draft fails with Stale. The form
+ * draft started from, so a save of a stale draft fails with Stale. While
+ * the draft equals draftOf(base) and the form is not locked, base follows a
+ * live copy that has another resourceVersion. generation changes only when
+ * draftOf(live) differs from the draft. The form
  * is locked while a change is under review and after an ok write: after a
  * save until the list shows the saved copy, in Git mode the pushed revision
  * or another one that replaced it;
@@ -87,6 +91,24 @@ export function useSetupEditor<T extends SetupObject, D>({
   };
   // The first list can miss the object that the page found by name.
   if (!isNew && live && !base) reset(live);
+  const locked =
+    reviewing !== undefined ||
+    waiting !== undefined ||
+    created !== undefined ||
+    deleted;
+  // The first list can also be an old copy that the cache kept from an
+  // earlier page.
+  if (
+    !isNew &&
+    live &&
+    base &&
+    !locked &&
+    live.metadata.resourceVersion !== base.metadata.resourceVersion &&
+    equalJSON(draft, draftOf(base))
+  ) {
+    if (equalJSON(draftOf(live), draft)) setBase(live);
+    else reset(live);
+  }
   const liveRevision = live?.metadata.annotations?.[REVISION_ANNOTATION];
   if (
     typeof waiting === "object" &&
@@ -114,11 +136,7 @@ export function useSetupEditor<T extends SetupObject, D>({
     setDraft: (update) => setDraftState(update),
     generation,
     reviewing,
-    locked:
-      reviewing !== undefined ||
-      waiting !== undefined ||
-      created !== undefined ||
-      deleted,
+    locked,
     review: setReviewing,
     cancel: () => setReviewing(undefined),
     discard: () => reset(live),

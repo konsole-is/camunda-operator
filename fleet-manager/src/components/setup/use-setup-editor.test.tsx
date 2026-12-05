@@ -107,3 +107,58 @@ describe("useSetupEditor", () => {
     expect(router.push).toHaveBeenCalledWith("/setup/x/team-a/backups");
   });
 });
+
+// A page can open with an old copy of its list, which the cache kept from an
+// earlier page, and get the current copy from the watch a moment later.
+describe("useSetupEditor before the first edit", () => {
+  type Valued = SetupObject & { value: string };
+  const copy = (resourceVersion: string, value: string): Valued => ({
+    kind: "Environment",
+    metadata: { name: "staging", resourceVersion },
+    value,
+  });
+  const valued = (live: Valued) =>
+    renderHook(
+      (props: { live: Valued }) =>
+        useSetupEditor({
+          live: props.live,
+          isNew: false,
+          listed: ["staging"],
+          draftOf: (o) => o?.value ?? "",
+          listHref: "/setup/x",
+          hrefOf,
+        }),
+      { initialProps: { live } },
+    );
+
+  it("takes a newer copy with other values as its base and its draft", () => {
+    const hook = valued(copy("1", "old"));
+    const generation = hook.result.current.generation;
+
+    hook.rerender({ live: copy("2", "new") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("2");
+    expect(hook.result.current.draft).toBe("new");
+    expect(hook.result.current.generation).toBe(generation + 1);
+  });
+
+  it("takes a newer copy with the same values as its base without a reset", () => {
+    const hook = valued(copy("1", "same"));
+    const generation = hook.result.current.generation;
+
+    hook.rerender({ live: copy("2", "same") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("2");
+    expect(hook.result.current.generation).toBe(generation);
+  });
+
+  it("keeps its base and the edit after the first edit", () => {
+    const hook = valued(copy("1", "old"));
+    act(() => hook.result.current.setDraft(() => "edited"));
+
+    hook.rerender({ live: copy("2", "new") });
+
+    expect(hook.result.current.base?.metadata.resourceVersion).toBe("1");
+    expect(hook.result.current.draft).toBe("edited");
+  });
+});
