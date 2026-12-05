@@ -289,12 +289,10 @@ func TestRuntimeBackupOn810ReadsTheAnswersWithPhysicalTenants(t *testing.T) {
 	assert.Equal(t, want, status)
 }
 
-// From 8.10 the runtime endpoints answer 503 while a partition is in
-// recovery. The partition comes back by itself, so the call is one to wait
-// out like an unreachable cluster, not a rejection that fails the backup.
-func TestRuntimeCallsWhileAPartitionRecoversAreUnreachable(t *testing.T) {
-	id := int64(11)
-	calls := map[string]func(context.Context, *camundaadmin.Client) error{
+// runtimeCalls calls each runtime backup operation of the fake for the backup
+// id, by the operation name of the fake.
+func runtimeCalls(id int64) map[string]func(context.Context, *camundaadmin.Client) error {
+	return map[string]func(context.Context, *camundaadmin.Client) error{
 		"runtimeStart": func(ctx context.Context, c *camundaadmin.Client) error {
 			_, err := c.StartRuntimeBackup(ctx, &id)
 			return err
@@ -306,58 +304,43 @@ func TestRuntimeCallsWhileAPartitionRecoversAreUnreachable(t *testing.T) {
 		"runtimeDelete": func(ctx context.Context, c *camundaadmin.Client) error {
 			return c.DeleteRuntimeBackup(ctx, id)
 		},
-	}
-
-	for op, call := range calls {
-		t.Run(op, func(t *testing.T) {
-			ctx := context.Background()
-			client, server := newClient(t)
-			server.RecoverNext(op, 1)
-
-			err := call(ctx, client)
-			require.ErrorIs(t, err, camundaadmin.ErrUnreachable)
-			assert.NotErrorIs(t, err, camundaadmin.ErrRejected)
-			assert.Contains(t, err.Error(), "returned 503")
-			assert.Contains(t, err.Error(), "Partition 1 is currently in recovery mode.")
-
-			assert.NoError(t, call(ctx, client), "the call succeeds once the partition recovered")
-		})
 	}
 }
 
-// The runtime endpoints answer 409 with a fixed message while the cluster
-// scales, the same status as a real id conflict. The scaling ends by itself,
-// so the call is one to wait out, and never ErrConflict.
-func TestRuntimeCallsWhileTheClusterScalesAreUnreachable(t *testing.T) {
-	id := int64(12)
-	calls := map[string]func(context.Context, *camundaadmin.Client) error{
-		"runtimeStart": func(ctx context.Context, c *camundaadmin.Client) error {
-			_, err := c.StartRuntimeBackup(ctx, &id)
-			return err
+// A 503 while a partition is in recovery and a 409 while the cluster scales
+// end by themselves, so each is a call to wait out, never an id conflict.
+func TestRuntimeCallsThatTheClusterCannotTakeNowAreUnavailable(t *testing.T) {
+	answers := map[string]struct {
+		inject func(server *camundaadmintest.Server, op string)
+		text   string
+	}{
+		"partition in recovery": {
+			inject: func(server *camundaadmintest.Server, op string) { server.RecoverNext(op, 1) },
+			text:   "returned 503",
 		},
-		"runtimeStatus": func(ctx context.Context, c *camundaadmin.Client) error {
-			_, err := c.RuntimeBackupStatus(ctx, id)
-			return err
-		},
-		"runtimeDelete": func(ctx context.Context, c *camundaadmin.Client) error {
-			return c.DeleteRuntimeBackup(ctx, id)
+		"scaling": {
+			inject: func(server *camundaadmintest.Server, op string) { server.ScaleNext(op, 1) },
+			text:   "returned 409: Cannot take backup while scaling is in progress",
 		},
 	}
 
-	for op, call := range calls {
-		t.Run(op, func(t *testing.T) {
-			ctx := context.Background()
-			client, server := newClient(t)
-			server.ScaleNext(op, 1)
+	for name, answer := range answers {
+		for op, call := range runtimeCalls(11) {
+			t.Run(name+"/"+op, func(t *testing.T) {
+				ctx := context.Background()
+				client, server := newClient(t)
+				answer.inject(server, op)
 
-			err := call(ctx, client)
-			require.ErrorIs(t, err, camundaadmin.ErrUnreachable)
-			assert.NotErrorIs(t, err, camundaadmin.ErrConflict)
-			assert.NotErrorIs(t, err, camundaadmin.ErrRejected)
-			assert.Contains(t, err.Error(), "scaling is in progress")
+				err := call(ctx, client)
+				require.ErrorIs(t, err, camundaadmin.ErrUnavailable)
+				assert.ErrorIs(t, err, camundaadmin.ErrRejected)
+				assert.NotErrorIs(t, err, camundaadmin.ErrConflict)
+				assert.NotErrorIs(t, err, camundaadmin.ErrUnreachable)
+				assert.Contains(t, err.Error(), answer.text)
 
-			assert.NoError(t, call(ctx, client), "the call succeeds once the scaling is done")
-		})
+				assert.NoError(t, call(ctx, client), "the call succeeds once the cluster can take it")
+			})
+		}
 	}
 }
 

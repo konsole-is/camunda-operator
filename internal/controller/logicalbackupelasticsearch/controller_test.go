@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -54,7 +55,9 @@ const rigConfigHash = "hash-1"
 // rig is everything one test needs: the fakes and the referenced resources of
 // one Elasticsearch-backed cluster, wired the way production wires them.
 type rig struct {
-	namespace  string
+	namespace string
+	// version is the Camunda version of the cluster and of its binding.
+	version    string
 	management *camundaadmintest.Server
 	search     *esadmintest.Server
 	repository string
@@ -71,15 +74,26 @@ func newNamespace() string {
 	return namespace
 }
 
-// newRig builds the fakes, the contracts, and the cluster, and publishes the
-// management binding. Everything is cleaned up in reverse order, the backup
-// CRs first, so the finalizer still reaches the fakes.
+// newRig builds the rig of a Camunda 8.9 cluster.
 func newRig() *rig {
 	GinkgoHelper()
 
-	r := &rig{namespace: newNamespace()}
+	return newRigOn("8.9.9")
+}
+
+// newRigOn builds the fakes, the contracts, and the cluster on the given
+// Camunda version, and publishes the management binding. Everything is
+// cleaned up in reverse order, the backup CRs first, so the finalizer still
+// reaches the fakes.
+func newRigOn(version string) *rig {
+	GinkgoHelper()
+
+	r := &rig{namespace: newNamespace(), version: version}
 	r.management = camundaadmintest.New()
 	DeferCleanup(r.management.Close)
+	if strings.HasPrefix(version, "8.10.") {
+		r.management.ReportPhysicalTenants()
+	}
 	r.search = esadmintest.NewTLS()
 	DeferCleanup(r.search.Close)
 
@@ -137,7 +151,7 @@ func newRig() *rig {
 		ObjectMeta: metav1.ObjectMeta{Name: clusterName, Namespace: r.namespace},
 		Spec: v1.CamundaClusterSpec{
 			PlatformConfigRef: platform.Name,
-			Version:           "8.9.9",
+			Version:           r.version,
 			Storage:           &v1.ClusterStorage{Search: storage.Name},
 			BackupStorageRef:  bucket.Name,
 		},
@@ -173,7 +187,7 @@ func (r *rig) publishBinding(partitions int32) {
 		cluster.Status.Management = &v1.ManagementBinding{
 			Endpoint:         r.management.URL(),
 			Auth:             v1.ManagementAuth{Method: v1.ManagementAuthMethodNone},
-			Version:          "8.9.9",
+			Version:          r.version,
 			Partitions:       partitions,
 			BackupRepository: r.repository,
 		}
@@ -224,7 +238,7 @@ func (r *rig) startZeebeRollout(hash, endpoint string) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name:        key.Name,
 					Namespace:   key.Namespace,
-					Annotations: map[string]string{camundacluster.BrokerVersionAnnotation: "8.9.9"},
+					Annotations: map[string]string{camundacluster.BrokerVersionAnnotation: r.version},
 				},
 				Spec: appsv1.StatefulSetSpec{
 					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": key.Name}},
@@ -337,7 +351,7 @@ func (r *rig) publishBrokenBinding() {
 					PasswordKey: "password",
 				},
 			},
-			Version:          "8.9.9",
+			Version:          r.version,
 			Partitions:       3,
 			BackupRepository: r.repository,
 		}
@@ -601,79 +615,84 @@ func expectEvent(backup *v1.LogicalBackupElasticsearch, reason, eventType string
 }
 
 var _ = Describe("LogicalBackupElasticsearch controller", func() {
-	It("takes a backup as one coordinated set and resumes exporting", func() {
-		r := newRig()
-		// A partition count that only this test uses proves the recorded
-		// value flows from the binding rather than a fixture default.
-		r.publishBinding(5)
-		// The statistics stay unavailable through the start, so the recorded
-		// size must be backfilled by a later reconcile, not lost forever.
-		r.search.FailNext("stats", 1000000)
-		Eventually(func(g Gomega) {
-			var cluster v1.CamundaCluster
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(r.cluster), &cluster)).To(Succeed())
-			cluster.Status.Volumes = []v1.VolumeStatus{{Name: "data-0", Capacity: resource.MustParse("20Gi")}}
-			g.Expect(k8sClient.Status().Update(ctx, &cluster)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+	DescribeTable(
+		"takes a backup as one coordinated set and resumes exporting",
+		func(version string) {
+			r := newRigOn(version)
+			// A partition count that only this test uses proves the recorded
+			// value flows from the binding rather than a fixture default.
+			r.publishBinding(5)
+			// The statistics stay unavailable through the start, so the recorded
+			// size must be backfilled by a later reconcile, not lost forever.
+			r.search.FailNext("stats", 1000000)
+			Eventually(func(g Gomega) {
+				var cluster v1.CamundaCluster
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(r.cluster), &cluster)).To(Succeed())
+				cluster.Status.Volumes = []v1.VolumeStatus{{Name: "data-0", Capacity: resource.MustParse("20Gi")}}
+				g.Expect(k8sClient.Status().Update(ctx, &cluster)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
 
-		backup := r.newBackup()
-		id := backupID(backup)
+			backup := r.newBackup()
+			id := backupID(backup)
 
-		r.search.SetNodeFS("node-0", 100<<30, 40<<30)
-		r.search.FailNext("stats", 0)
+			r.search.SetNodeFS("node-0", 100<<30, 40<<30)
+			r.search.FailNext("stats", 0)
 
-		By("pausing exporting softly and backing up the web-application indices")
-		Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
-		Expect(r.management.Exporting()).To(Equal("softPaused"))
-		r.management.SetHistoryState(id, "COMPLETED", "")
+			By("pausing exporting softly and backing up the web-application indices")
+			Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
+			Expect(r.management.Exporting()).To(Equal("softPaused"))
+			r.management.SetHistoryState(id, "COMPLETED", "")
 
-		By("snapshotting the exported record indices")
-		name := logicalbackup.RecordsSnapshotName(id)
-		Eventually(func() int {
-			return r.search.SnapshotCreates(r.repository, name)
-		}, timeout, interval).Should(Equal(1))
-		r.search.SetSnapshotState(r.repository, name, "SUCCESS")
+			By("snapshotting the exported record indices")
+			name := logicalbackup.RecordsSnapshotName(id)
+			Eventually(func() int {
+				return r.search.SnapshotCreates(r.repository, name)
+			}, timeout, interval).Should(Equal(1))
+			r.search.SetSnapshotState(r.repository, name, "SUCCESS")
 
-		By("backing up the Zeebe partitions")
-		Eventually(func() int { return r.management.RuntimeStarts(id) }, timeout, interval).Should(Equal(1))
-		r.management.SetRuntimeState(id, "COMPLETED", "")
+			By("backing up the Zeebe partitions")
+			Eventually(func() int { return r.management.RuntimeStarts(id) }, timeout, interval).Should(Equal(1))
+			r.management.SetRuntimeState(id, "COMPLETED", "")
 
-		By("resuming exporting and completing")
-		expectPhase(backup, v1.LogicalBackupCompleted)
-		expectReady(backup, metav1.ConditionTrue, v1.ReasonCompleted)
-		expectEvent(backup, eventReasonCompleted, corev1.EventTypeNormal)
-		Expect(r.management.Exporting()).To(Equal("running"))
+			By("resuming exporting and completing")
+			expectPhase(backup, v1.LogicalBackupCompleted)
+			expectReady(backup, metav1.ConditionTrue, v1.ReasonCompleted)
+			expectEvent(backup, eventReasonCompleted, corev1.EventTypeNormal)
+			Expect(r.management.Exporting()).To(Equal("running"))
 
-		final := currentBackup(backup)
-		Expect(final.Status.HistoryRequestedTime).NotTo(BeNil())
-		Expect(final.Status.HistoryAcceptedTime).NotTo(BeNil())
-		Expect(final.Status.PartitionsCount).To(Equal(int32(5)))
-		// A restore reads the Camunda version here. The management binding of
-		// the cluster is unset while a restore runs, because the restore runs
-		// against a suspended cluster.
-		Expect(final.Status.Version).To(Equal("8.9.9"))
-		Expect(final.Status.Repository).To(Equal(r.repository))
-		Expect(final.Status.Storage).To(Equal(&v1.PinnedStorage{
-			SearchConfig:   "storage",
-			Endpoint:       r.search.URL(),
-			BucketRef:      r.cluster.Spec.BackupStorageRef,
-			BucketLocation: "s3://backups/ (region eu-west-1)",
-		}))
-		Expect(final.Status.CompletionTime).NotTo(BeNil())
-		Expect(final.Status.HistorySnapshots).NotTo(BeEmpty())
-		Expect(final.Status.History.State).To(Equal(v1.BackupPartCompleted))
-		Expect(final.Status.Records.State).To(Equal(v1.BackupPartCompleted))
-		Expect(final.Status.Runtime.State).To(Equal(v1.BackupPartCompleted))
-		Expect(final.Status.StorageSizes.Zeebe.String()).To(Equal("20Gi"))
-		// 40Gi used of 100Gi total: used times 1.5 is 60Gi, under the total.
-		Expect(final.Status.StorageSizes.Elasticsearch.String()).To(Equal("60Gi"))
+			final := currentBackup(backup)
+			Expect(final.Status.HistoryRequestedTime).NotTo(BeNil())
+			Expect(final.Status.HistoryAcceptedTime).NotTo(BeNil())
+			Expect(final.Status.PartitionsCount).To(Equal(int32(5)))
+			// A restore reads the Camunda version here. The management binding of
+			// the cluster is unset while a restore runs, because the restore runs
+			// against a suspended cluster.
+			Expect(final.Status.Version).To(Equal(version))
+			Expect(final.Status.Repository).To(Equal(r.repository))
+			Expect(final.Status.Storage).To(Equal(&v1.PinnedStorage{
+				SearchConfig:   "storage",
+				Endpoint:       r.search.URL(),
+				BucketRef:      r.cluster.Spec.BackupStorageRef,
+				BucketLocation: "s3://backups/ (region eu-west-1)",
+			}))
+			Expect(final.Status.CompletionTime).NotTo(BeNil())
+			Expect(final.Status.HistorySnapshots).NotTo(BeEmpty())
+			Expect(final.Status.History.State).To(Equal(v1.BackupPartCompleted))
+			Expect(final.Status.Records.State).To(Equal(v1.BackupPartCompleted))
+			Expect(final.Status.Runtime.State).To(Equal(v1.BackupPartCompleted))
+			Expect(final.Status.StorageSizes.Zeebe.String()).To(Equal("20Gi"))
+			// 40Gi used of 100Gi total: used times 1.5 is 60Gi, under the total.
+			Expect(final.Status.StorageSizes.Elasticsearch.String()).To(Equal("60Gi"))
 
-		By("never repeating a start across the many reconciles that ran")
-		Expect(r.management.PauseCalls()).To(Equal(1))
-		Expect(r.management.HistoryStarts(id)).To(Equal(1))
-		Expect(r.search.SnapshotCreates(r.repository, name)).To(Equal(1))
-		Expect(r.management.RuntimeStarts(id)).To(Equal(1))
-	})
+			By("never repeating a start across the many reconciles that ran")
+			Expect(r.management.PauseCalls()).To(Equal(1))
+			Expect(r.management.HistoryStarts(id)).To(Equal(1))
+			Expect(r.search.SnapshotCreates(r.repository, name)).To(Equal(1))
+			Expect(r.management.RuntimeStarts(id)).To(Equal(1))
+		},
+		Entry("on Camunda 8.9", "8.9.9"),
+		Entry("on Camunda 8.10", "8.10.13"),
+	)
 
 	It("routes a step failure through resume before the terminal phase", func() {
 		r := newRig()
@@ -765,6 +784,35 @@ var _ = Describe("LogicalBackupElasticsearch controller", func() {
 		expectPhase(backup, v1.LogicalBackupCompleted)
 		final := currentBackup(backup)
 		Expect(final.Status.Runtime.State).To(Equal(v1.BackupPartCompleted))
+		Expect(final.Status.UnreachableSince).To(BeNil())
+		Expect(r.management.Exporting()).To(Equal("running"))
+	})
+
+	It("sends the runtime start again after a partial take, then completes", func() {
+		r := newRig()
+		// The cluster answers 503 after some partitions took the checkpoint,
+		// so the next status reports an incomplete backup under our ID.
+		r.management.TakePartiallyNext(1)
+
+		backup := r.newBackup()
+		id := backupID(backup)
+
+		Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
+		r.management.SetHistoryState(id, "COMPLETED", "")
+		name := logicalbackup.RecordsSnapshotName(id)
+		Eventually(func() int {
+			return r.search.SnapshotCreates(r.repository, name)
+		}, timeout, interval).Should(Equal(1))
+		r.search.SetSnapshotState(r.repository, name, "SUCCESS")
+
+		Eventually(func() int { return r.management.RuntimeStarts(id) }, timeout, interval).Should(Equal(1))
+		r.management.SetRuntimeState(id, "COMPLETED", "")
+
+		expectPhase(backup, v1.LogicalBackupCompleted)
+		final := currentBackup(backup)
+		Expect(final.Status.Runtime.State).To(Equal(v1.BackupPartCompleted))
+		Expect(final.Status.RuntimeAcceptedTime).NotTo(BeNil())
+		Expect(final.Status.UnreachableSince).To(BeNil())
 		Expect(r.management.Exporting()).To(Equal("running"))
 	})
 

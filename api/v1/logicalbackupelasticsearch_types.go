@@ -211,22 +211,27 @@ type LogicalBackupElasticsearchStatus struct {
 	// RuntimeAcceptedTime is when the cluster accepted the runtime backup
 	// request of this backup. Only this field shows that the runtime backup
 	// with this ID belongs to this backup. A runtime backup can exist without
-	// this field, after a lost response or when another client used the ID
-	// first. Then the step fails, and the operator does not delete that
-	// runtime backup. A crash between the request and the write of this
-	// field fails the backup. The cluster can then keep such a runtime
-	// backup, which you remove manually.
+	// this field. It happens after a lost response, or a partial take that
+	// the cluster answered 503 or 409, or when another client used the ID
+	// first. If this backup sent the request and the response was lost, or
+	// the cluster answered 503 or a scaling 409, the backup sends it again.
+	// The cluster accepts it after a partial take in which no partition holds
+	// a higher ID. In each other case the step fails, and the operator does
+	// not delete that runtime backup. A crash after the cluster accepted the
+	// request and before the write of this field fails the backup. The
+	// cluster can then keep such a runtime backup, which you remove manually.
 	//
 	// The cluster registers the backup some time after it accepts it. For a
 	// short grace period after this time, the operator waits for an absent
 	// backup. After the grace period, an absent backup fails the step.
 	// +optional
 	RuntimeAcceptedTime *metav1.Time `json:"runtimeAcceptedTime,omitempty"`
-	// UnreachableSince is when a step first failed to reach its endpoint:
-	// the management API or Elasticsearch. Exporting can be paused during
-	// every step, so the retries have a time limit. After the limit, the step
-	// fails, and the backup resumes exporting. The field clears when all
-	// calls succeed again.
+	// UnreachableSince is when a step first failed to reach its endpoint,
+	// the management API or Elasticsearch. A first answer of the management
+	// API that it cannot take the call now also sets it. Exporting can be
+	// paused during every step, so the retries have a time limit. After the
+	// limit, the step fails, and the backup resumes exporting. The field
+	// clears when all calls succeed again.
 	// +optional
 	UnreachableSince *metav1.Time `json:"unreachableSince,omitempty"`
 	// FailureMessage names the failed step and its error. The operator

@@ -52,11 +52,9 @@ import (
 
 // ErrUnreachable, ErrRejected, and ErrConflict classify every failure of the
 // client. ErrUnreachable means the endpoint did not answer (connection,
-// timeout), or that the cluster cannot serve the call of Client now: a 503,
-// for example while a partition is in recovery, or a runtime backup call
-// while the cluster scales. The caller maps it to ConnectionFailed and
-// retries. ErrRejected means the endpoint answered with
-// an error; the message carries the response body.
+// timeout); the caller maps it to ConnectionFailed and retries. ErrRejected
+// means the endpoint answered with an error; the message carries the response
+// body.
 //
 // ErrConflict is the one failure a caller must interpret itself: a runtime
 // backup with the same or a higher id already exists. Only the caller knows
@@ -83,6 +81,12 @@ var (
 	// separates a rejected call from an unreachable one is unaffected, and a
 	// caller that converges towards a state reads it as success.
 	ErrAlreadyExists = errors.New("the cluster already holds this object")
+	// ErrUnavailable marks a call of Client that the cluster refused for now:
+	// a 503, as on backpressure or while a partition is in recovery, or a 409
+	// of a runtime backup call while the cluster scales. A later call can
+	// succeed, so a caller waits it out like an unreachable cluster. It
+	// travels with ErrRejected.
+	ErrUnavailable = fmt.Errorf("%w: the cluster cannot take the call now", ErrRejected)
 )
 
 // State is the aggregated state of a backup as the management API reports
@@ -169,7 +173,7 @@ func New(binding Binding) (*Client, error) {
 		Auth:        binding.Auth,
 		Unreachable: ErrUnreachable,
 		Rejected:    ErrRejected,
-		Unavailable: ErrUnreachable,
+		Unavailable: ErrUnavailable,
 	})
 	if err != nil {
 		return nil, err
@@ -365,7 +369,7 @@ func (c *Client) StartRuntimeBackup(ctx context.Context, id *int64) (int64, erro
 		Accept: adminhttp.Status(http.StatusAccepted),
 	})
 	if err != nil {
-		if status == http.StatusConflict && errors.Is(err, ErrRejected) {
+		if status == http.StatusConflict && !errors.Is(err, ErrUnavailable) {
 			return 0, fmt.Errorf("%w: %v", ErrConflict, err)
 		}
 
@@ -392,8 +396,7 @@ func (c *Client) StartRuntimeBackup(ctx context.Context, id *int64) (int64, erro
 const scalingRejection = "Cannot take backup while scaling is in progress"
 
 // doRuntime sends a call of the runtime backup endpoints. A 409 for a scaling
-// in progress is ErrUnreachable, because the call succeeds once the scaling
-// is done. Every other answer is the one of adminhttp.
+// in progress is ErrUnavailable. Every other answer is the one of adminhttp.
 func (c *Client) doRuntime(ctx context.Context, req adminhttp.Request) ([]byte, int, error) {
 	payload, status, err := c.api.Do(ctx, req)
 	if err == nil || status != http.StatusConflict {
@@ -409,7 +412,7 @@ func (c *Client) doRuntime(ctx context.Context, req adminhttp.Request) ([]byte, 
 
 	return payload, status, fmt.Errorf(
 		"%w: %s %s returned 409: %s",
-		ErrUnreachable, req.Method, req.Path, answer.Message,
+		ErrUnavailable, req.Method, req.Path, answer.Message,
 	)
 }
 

@@ -94,6 +94,9 @@ type Server struct {
 	// scaling counts, per runtime operation, the calls left that answer 409
 	// for a scaling in progress.
 	scaling map[string]int
+	// partialTakes is how many more runtime starts with an explicit id take
+	// the backup on some partitions only and answer 503.
+	partialTakes int
 	// physicalTenants makes the runtime answers carry the physical tenant
 	// fields of Camunda 8.10.
 	physicalTenants bool
@@ -200,6 +203,16 @@ func (s *Server) ScaleNext(op string, n int) {
 	s.Lock()
 	defer s.Unlock()
 	s.scaling[op] = n
+}
+
+// TakePartiallyNext makes the next n runtime starts with an explicit id take
+// the backup on some partitions only: the status reports the backup as
+// INCOMPLETE, and the start answers 503 like a partition in recovery. A later
+// start with the same id completes the take and is accepted.
+func (s *Server) TakePartiallyNext(n int) {
+	s.Lock()
+	defer s.Unlock()
+	s.partialTakes = n
 }
 
 // ReportPhysicalTenants makes the runtime answers carry the fields that
@@ -439,7 +452,11 @@ func (s *Server) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	if r.ContentLength != 0 {
 		id = decodeBackupID(r)
-		conflicts := func(existing int64) bool { return existing >= id }
+		// A second start of a partial take with the same id completes it.
+		conflicts := func(existing int64) bool {
+			partial := existing == id && s.runtime[id] != nil && s.runtime[id].State == "INCOMPLETE"
+			return existing >= id && !partial
+		}
 		conflicted := false
 		for existing := range s.runtime {
 			conflicted = conflicted || conflicts(existing)
@@ -451,6 +468,12 @@ func (s *Server) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 		}
 		if conflicted {
 			conflictBody(w)
+			return
+		}
+		if s.partialTakes > 0 {
+			s.partialTakes--
+			s.runtime[id] = &Backup{ID: id, State: "INCOMPLETE"}
+			errorBody(w, http.StatusServiceUnavailable, "Partition 2 is currently in recovery mode.")
 			return
 		}
 	} else {
