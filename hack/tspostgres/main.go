@@ -64,6 +64,11 @@ func render() string {
 			quoted(v1.PostgresParameterValueMessage),
 		},
 		{
+			"POSTGRES_PARAMETER_VALUE_PATTERN",
+			"the pattern that a parameter value matches",
+			quoted(v1.PostgresParameterValuePattern),
+		},
+		{
 			"RESERVED_POSTGRES_PARAMETER_PREFIX",
 			"the prefix of the names that CloudNativePG keeps for itself",
 			quoted(v1.ReservedPostgresParameterPrefix),

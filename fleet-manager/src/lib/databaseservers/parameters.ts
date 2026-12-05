@@ -5,6 +5,7 @@ import {
   POSTGRES_PARAMETER_NAME_MESSAGE,
   POSTGRES_PARAMETER_NAME_PATTERN,
   POSTGRES_PARAMETER_VALUE_MESSAGE,
+  POSTGRES_PARAMETER_VALUE_PATTERN,
   RESERVED_POSTGRES_PARAMETER_PREFIX,
 } from "@/generated/postgresparameters";
 
@@ -12,6 +13,7 @@ import {
 export type ParameterRow = { name: string; value: string };
 
 const NAME = new RegExp(POSTGRES_PARAMETER_NAME_PATTERN);
+const VALUE = new RegExp(POSTGRES_PARAMETER_VALUE_PATTERN);
 
 /**
  * parameterRowError returns why the operator refuses row, with the rules of
@@ -30,7 +32,7 @@ export function parameterRowError(row: ParameterRow): string | undefined {
     problems.push(
       `Parameter ${row.name} belongs to the operator or the provider and cannot be set.`,
     );
-  if (!validValue(row.value))
+  if (!VALUE.test(row.value))
     problems.push(sentence(POSTGRES_PARAMETER_VALUE_MESSAGE));
   return problems.length > 0 ? problems.join(" ") : undefined;
 }
@@ -52,15 +54,6 @@ export function parametersError(
     seen.add(name);
   }
   return undefined;
-}
-
-// validValue applies ValidPostgresParameterValue of the api module: no
-// control character of ASCII and no backslash.
-function validValue(value: string): boolean {
-  return [...value].every((c) => {
-    const code = c.charCodeAt(0);
-    return code >= 0x20 && code !== 0x7f && c !== "\\";
-  });
 }
 
 function sentence(rule: string): string {

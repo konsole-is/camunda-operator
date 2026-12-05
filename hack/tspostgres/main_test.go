@@ -35,6 +35,7 @@ func TestRenderWritesEachRuleOfTheAPIModule(t *testing.T) {
 		`export const POSTGRES_PARAMETER_NAME_PATTERN = "^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$";`,
 		`export const POSTGRES_PARAMETER_NAME_MESSAGE = "` + v1.PostgresParameterNameMessage + `";`,
 		`export const POSTGRES_PARAMETER_VALUE_MESSAGE = "` + v1.PostgresParameterValueMessage + `";`,
+		`export const POSTGRES_PARAMETER_VALUE_PATTERN = "^[^\\x00-\\x1f\\x7f\\\\]*$";`,
 		`export const RESERVED_POSTGRES_PARAMETER_PREFIX = "cnpg.";`,
 		`export const MAX_POSTGRES_PARAMETERS = 64;`,
 	} {

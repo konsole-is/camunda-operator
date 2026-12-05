@@ -10,6 +10,9 @@ export const POSTGRES_PARAMETER_NAME_MESSAGE = "a parameter name holds only lowe
 /** POSTGRES_PARAMETER_VALUE_MESSAGE is the rule of a parameter value, in the words of the operator. */
 export const POSTGRES_PARAMETER_VALUE_MESSAGE = "a parameter value must not hold a control character, such as a line break, or a backslash";
 
+/** POSTGRES_PARAMETER_VALUE_PATTERN is the pattern that a parameter value matches. */
+export const POSTGRES_PARAMETER_VALUE_PATTERN = "^[^\\x00-\\x1f\\x7f\\\\]*$";
+
 /** RESERVED_POSTGRES_PARAMETER_PREFIX is the prefix of the names that CloudNativePG keeps for itself. */
 export const RESERVED_POSTGRES_PARAMETER_PREFIX = "cnpg.";
 

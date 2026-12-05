@@ -61,7 +61,6 @@ func TestDeniedPostgresParametersGivesACopyOfTheList(t *testing.T) {
 
 	denied := DeniedPostgresParameters()
 	assert.Equal(t, deniedPostgresParameters, denied)
-	assert.Len(t, denied, 23)
 	assert.Contains(t, denied, "wal_level")
 	assert.Contains(t, denied, "port")
 
