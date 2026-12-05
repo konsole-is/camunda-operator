@@ -19,6 +19,8 @@ package camundacluster
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -152,6 +154,29 @@ var _ = Describe("CamundaCluster endpoints", func() {
 		expectReady(cluster, metav1.ConditionFalse, Equal(v1.ReasonMissingSecret), ContainSubstring(name))
 	})
 
+	It("keeps the connectors version that runs while the API server refuses the new one", func() {
+		ns := newNamespace()
+		cluster := newCluster(ns, createPlatformConfig(), createSearchConfig(ns, true))
+		cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: new(true), Version: "8.9.7"}
+		createCluster(cluster)
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ConnectorsVersion).To(Equal("8.9.7"))
+		})
+
+		connectorsKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-connectors"}
+		refuseDeploymentImage(connectorsKey, ":8.9.12")
+		updateCluster(cluster, func(c *v1.CamundaCluster) { c.Spec.Connectors.Version = "8.9.12" })
+
+		expectEndpoints(cluster, func(g Gomega, latest *v1.CamundaCluster) {
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "a pass read the new version")
+		})
+		Consistently(func(g Gomega) {
+			var latest v1.CamundaCluster
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest)).To(Succeed())
+			g.Expect(latest.Status.ConnectorsVersion).To(Equal("8.9.7"))
+		}, "3s", interval).Should(Succeed())
+	})
+
 	It("routes an embedded gateway through the client Service, and deletes it on a standalone gateway", func() {
 		cluster := createEmbeddedGatewayCluster()
 		clientKey := client.ObjectKey{Namespace: cluster.Namespace, Name: cluster.Name + "-zeebe-client"}
@@ -182,3 +207,57 @@ var _ = Describe("CamundaCluster endpoints", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 })
+
+// refuseDeploymentImage makes the API server refuse the Deployment at key
+// while one of its containers runs an image that ends with suffix, and waits
+// until it does. The policy goes away when the spec ends.
+func refuseDeploymentImage(key client.ObjectKey, suffix string) {
+	GinkgoHelper()
+	name := "refuse-" + key.Namespace
+	policy := &admissionregistrationv1.ValidatingAdmissionPolicy{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
+			MatchConstraints: &admissionregistrationv1.MatchResources{
+				ResourceRules: []admissionregistrationv1.NamedRuleWithOperations{{
+					RuleWithOperations: admissionregistrationv1.RuleWithOperations{
+						Operations: []admissionregistrationv1.OperationType{
+							admissionregistrationv1.Create,
+							admissionregistrationv1.Update,
+						},
+						Rule: admissionregistrationv1.Rule{
+							APIGroups:   []string{"apps"},
+							APIVersions: []string{"v1"},
+							Resources:   []string{"deployments"},
+						},
+					},
+				}},
+			},
+			Validations: []admissionregistrationv1.Validation{{
+				Expression: "object.metadata.namespace != '" + key.Namespace + "' || " +
+					"object.metadata.name != '" + key.Name + "' || " +
+					"!object.spec.template.spec.containers.exists(c, c.image.endsWith('" + suffix + "'))",
+			}},
+		},
+	}
+	binding := &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        name,
+			ValidationActions: []admissionregistrationv1.ValidationAction{admissionregistrationv1.Deny},
+		},
+	}
+	Expect(k8sClient.Create(ctx, policy)).To(Succeed())
+	Expect(k8sClient.Create(ctx, binding)).To(Succeed())
+	DeferCleanup(func() {
+		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, binding))).To(Succeed())
+		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, policy))).To(Succeed())
+	})
+
+	Eventually(func(g Gomega) {
+		var deployment appsv1.Deployment
+		g.Expect(k8sClient.Get(ctx, key, &deployment)).To(Succeed())
+		deployment.Spec.Template.Spec.Containers[0].Image = "probe" + suffix
+		err := k8sClient.Update(ctx, &deployment, client.DryRunAll)
+		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).To(BeTrue(), "the policy refuses the image")
+	}, timeout, interval).Should(Succeed())
+}

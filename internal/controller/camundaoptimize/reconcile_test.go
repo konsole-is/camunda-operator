@@ -114,6 +114,42 @@ func TestReconcileRecordsOneResumeWhenAnApplyFails(t *testing.T) {
 	assert.Equal(t, map[string]int{eventReasonClusterResumed: 1}, h.suspensionEvents())
 }
 
+// TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails covers a change
+// of spec.version and spec.externalUrl that the API server refuses. The old
+// Deployment keeps running, so the status keeps the old values until an apply
+// of the change succeeds.
+func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+	deployed := h.latest(t).Status
+	require.Equal(t, "8.9.4", deployed.Version)
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	webapp := h.workloadKey(components.ComponentWebapp).Name
+	h.failApply = func(obj client.Object) error {
+		if obj.GetName() == webapp {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.Error(t, h.reconcile(t))
+
+	refused := h.latest(t).Status
+	assert.Equal(t, deployed.Version, refused.Version)
+	assert.Equal(t, deployed.ExternalURL, refused.ExternalURL)
+
+	h.failApply = nil
+	require.NoError(t, h.reconcile(t))
+
+	applied := h.latest(t).Status
+	assert.Equal(t, "8.9.5", applied.Version)
+	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
+}
+
 // TestReconcileRecordsOneSuspensionWhenTheFlushConflicts covers a status
 // conflict on the failure path, which loses the status write of that pass. The
 // suspension is recorded once over the two passes.

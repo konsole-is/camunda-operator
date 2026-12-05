@@ -276,13 +276,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	reconcileErr := reconcileComponents(ctx, rec, built.all)
 	conditions.Stage(&optimize, conditions.Aggregate(&optimize, built.ready...))
 	optimize.Status.Endpoints = components.Endpoints(&optimize)
-	optimize.Status.Version = optimize.Spec.Version
-	optimize.Status.ExternalURL = optimize.Spec.ExternalURL
 	announce = r.stageSuspensionChange(&optimize, prior, suspendedBy(res))
 
 	if reconcileErr != nil {
 		return ctrl.Result{}, reconcileErr
 	}
+
+	// A rejected apply leaves Optimize on the version and the URL it runs.
+	optimize.Status.Version = optimize.Spec.Version
+	optimize.Status.ExternalURL = optimize.Spec.ExternalURL
 
 	var wait time.Duration
 

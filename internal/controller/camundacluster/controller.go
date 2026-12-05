@@ -312,7 +312,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	priorAdminSecret := meta.FindStatusCondition(cluster.Status.Conditions, v1.ConditionAdminSecretReady).
 		DeepCopy()
 
-	reconcileErr := reconcileComponents(ctx, rec, built.all)
+	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
 
 	cred.stageFailure(&cluster, priorAdminSecret)
 	// The claim reason is the gate that Suspended reports to extensions and
@@ -338,7 +338,10 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	// binding and the gateway binding are cleared.
 	cluster.Status.ServiceAccountName = components.PodServiceAccountName(in)
 	cluster.Status.ConnectorsServiceAccountName = components.PodConnectorsServiceAccountName(in)
-	cluster.Status.ConnectorsVersion = in.Effective.ConnectorsVersion()
+	// A rejected apply leaves the connectors on the version they run.
+	if !failed[built.connectors] {
+		cluster.Status.ConnectorsVersion = in.Effective.ConnectorsVersion()
+	}
 	cred.recordRotation(&cluster)
 
 	if reconcileErr != nil {
@@ -527,8 +530,9 @@ func (r *CamundaClusterReconciler) serviceMonitorSupported() bool {
 // clusterComponents are the components of one cluster: all of them are
 // reconciled in order, and the ready ones make up Ready.
 type clusterComponents struct {
-	all   []*component.Component
-	ready []*component.Component
+	all        []*component.Component
+	ready      []*component.Component
+	connectors *component.Component
 }
 
 // buildComponents builds every component of the cluster in reconcile order:
@@ -581,21 +585,32 @@ func (r *CamundaClusterReconciler) buildComponents(
 	}
 	for _, pc := range processes {
 		add(pc.Component, pc.Process.Enabled)
+		if pc.Process.Component == components.ComponentConnectors {
+			comps.connectors = pc.Component
+		}
 	}
 
 	return comps, nil
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
-// component, so one failure does not stall the rest, and returns the first
-// error.
-func reconcileComponents(ctx context.Context, rec component.ReconcileContext, comps []*component.Component) error {
+// component, so one failure does not stall the rest. It returns the
+// components that failed, and the first error.
+func reconcileComponents(
+	ctx context.Context,
+	rec component.ReconcileContext,
+	comps []*component.Component,
+) (map[*component.Component]bool, error) {
+	failed := map[*component.Component]bool{}
 	var firstErr error
 	for _, comp := range comps {
-		if err := comp.Reconcile(ctx, rec); err != nil && firstErr == nil {
-			firstErr = err
+		if err := comp.Reconcile(ctx, rec); err != nil {
+			failed[comp] = true
+			if firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
 
-	return firstErr
+	return failed, firstErr
 }

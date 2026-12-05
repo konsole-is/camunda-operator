@@ -672,9 +672,9 @@ type CamundaClusterStatus struct {
 	ConnectorsServiceAccountName string `json:"connectorsServiceAccountName,omitempty"`
 	// ConnectorsVersion is the version of the connectors that the operator
 	// deployed last, for example 8.9.7. It is empty when connectors are not
-	// enabled, and before the first deployment. A failed check keeps the
-	// value, so it tells the version that runs and not the one that
-	// spec.connectors.version asks for.
+	// enabled, and before the first deployment. A failed check or a refused
+	// change keeps the value, so it tells the version that runs and not the
+	// one that spec.connectors.version asks for.
 	// +optional
 	ConnectorsVersion string `json:"connectorsVersion,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
