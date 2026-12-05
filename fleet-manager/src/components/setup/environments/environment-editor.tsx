@@ -183,12 +183,13 @@ export function EnvironmentEditor({
   const condition = live?.status?.conditions?.find((c) => c.type === READY);
   const title = draft.spec.displayName || draft.name || "New environment";
   const deleting = reviewing?.kind === "delete";
-  // A namespace can get the label, or the namespaces can turn unreadable,
-  // after the delete review opened. A delete that already runs cannot stop.
+  // A namespace can get the label, the namespaces can turn unreadable, or
+  // another actor can delete the environment, after the delete review
+  // opened. A delete that already runs cannot stop.
   if (
     deleting &&
     !writing &&
-    (members.length > 0 || namespacesUnread || deleteWait)
+    (!live || members.length > 0 || namespacesUnread || deleteWait)
   )
     editor.cancel();
 

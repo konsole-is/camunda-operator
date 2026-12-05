@@ -809,6 +809,41 @@ describe("ConnectionDetail with changes", () => {
     });
   });
 
+  it("says that the contract can be old while its list is not current", () => {
+    edit(inTeamA("DatabaseConfig", "orders-db"), {
+      stale: ["DatabaseConfig"],
+    });
+    expect(
+      screen.getByText(
+        "This is the contract as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the contract can be old while its list is current", () => {
+    edit(inTeamA("DatabaseConfig", "orders-db"), {
+      stale: ["CamundaManagementCluster"],
+    });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
+  });
+
+  it("closes the delete review when another actor deletes the contract", async () => {
+    const sources = connectionFixtures();
+    const { rerender } = edit(inTeamA("DatabaseConfig", "orders-db"), {
+      sources,
+    });
+    await openDelete("orders-db");
+    rerender({
+      ...sources,
+      databaseConfigs: sources.databaseConfigs.filter(
+        (c) => c.metadata.name !== "orders-db",
+      ),
+    });
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("closes the delete review when a user appears", async () => {
     const sources = connectionFixtures();
     const { rerender } = edit(inTeamA("DatabaseConfig", "orders-db"), {

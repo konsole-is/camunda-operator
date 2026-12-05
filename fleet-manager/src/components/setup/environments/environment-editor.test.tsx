@@ -137,6 +137,28 @@ describe("EnvironmentEditor", () => {
     ).toBeTruthy();
   });
 
+  it("closes the delete review when another actor deletes the environment", () => {
+    const sources = environmentFixtures();
+    sources.namespaces = [];
+    const { rerender } = setup({ sources });
+    fireEvent.change(screen.getByLabelText(/to confirm/), {
+      target: { value: "production" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review the delete" }));
+    expect(
+      screen.getByRole("region", { name: "Review the delete" }),
+    ).toBeTruthy();
+    rerender({
+      ...sources,
+      environments: sources.environments.filter(
+        (e) => e.metadata.name !== "production",
+      ),
+    });
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("a confirmed delete writes the delete change", async () => {
     const sources = environmentFixtures();
     sources.namespaces = [];

@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { OldCopy } from "@/components/fleet/not-read";
 import type { SecretRefs } from "@/components/fleet/secret-ref-picker";
 import {
   secretRefsUnion,
@@ -66,8 +67,10 @@ function hrefOf(name: string): string {
  * as a copy of the release copyFrom names, when it names one. secrets are
  * the Secret refs of each namespace whose Secrets an env entry can name. A
  * save and a delete each show a review with a dry run before the write. The
- * delete is offered only while releaseDeleteBlock does not block it and no
- * delete waits (deleteWaits). Without mode the form is disabled.
+ * delete is offered only while the list has the release, releaseDeleteBlock
+ * does not block it, and no delete waits (deleteWaits). Without mode the form
+ * is disabled. While CamundaRelease is not read, the page says that the
+ * release can be old when the list has it.
  */
 export function ReleaseSettings({
   sources,
@@ -116,7 +119,7 @@ export function ReleaseSettings({
   const deleteBlock =
     releaseDeleteBlock(name ?? "", sources, unread) ??
     pendingDeleteBlock(deleteWaits(sources));
-  const deletable = !isNew && deleteBlock === undefined;
+  const deletable = live !== undefined && deleteBlock === undefined;
   const union = secretRefsUnion(secrets);
   const refs = withSecretRefs(union.refs, namedSecretRefs(draft.spec));
   const errorAt = (path: string) =>
@@ -137,9 +140,9 @@ export function ReleaseSettings({
   }
 
   const deleting = reviewing?.kind === "delete";
-  // A claim or an environment can name the release, or a list can turn
-  // unreadable, after the delete review opened. A delete that already runs
-  // cannot stop.
+  // A claim or an environment can name the release, a list can turn
+  // unreadable, or another actor can delete the release, after the delete
+  // review opened. A delete that already runs cannot stop.
   if (deleting && !writing && !deletable) editor.cancel();
   const savedName = isNew ? draft.name : name;
 
@@ -160,6 +163,7 @@ export function ReleaseSettings({
           The release {name} was deleted.
         </p>
       )}
+      {live && unread.includes("CamundaRelease") && <OldCopy noun="release" />}
       <fieldset
         disabled={locked || (!isNew && !live) || !mode}
         className="flex min-w-0 flex-col gap-4"

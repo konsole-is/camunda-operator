@@ -5,7 +5,7 @@ import { Panel, Term, Terms } from "@/components/cluster/claim-tab";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
-import { NotRead } from "@/components/fleet/not-read";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -64,7 +64,8 @@ import { UsersTable } from "./users-table";
  * its settings, and the objects that use it. A contract that sources does
  * not hold shows as missing, or as not known while its kind is not read.
  * One that leaves sources while the page shows it keeps its last copy and
- * shows as deleted.
+ * shows as deleted. While its kind is not read, the page says that the
+ * contract can be old when the list has it.
  * Each of the read errors shows above.
  *
  * With actions, a contract that a person may change (writerEditable) has a
@@ -119,14 +120,16 @@ export function ConnectionDetail({
   const editable =
     actions !== undefined && writer !== undefined && writerEditable(writer);
   const deleting = reviewing?.kind === "delete";
-  // A writer, a user, or a kind that cannot be read can appear after the
-  // review opened. A write that already runs cannot stop.
+  // A writer, a user, or a kind that cannot be read can appear, or another
+  // actor can delete the contract, after the review opened. A write that
+  // already runs cannot stop.
   if (
     reviewing &&
     !writing &&
     (!editable ||
       unread.length > 0 ||
-      (deleting && (users.length > 0 || waiting.length > 0 || deleteWait)))
+      (deleting &&
+        (!live || users.length > 0 || waiting.length > 0 || deleteWait)))
   )
     editor.cancel();
 
@@ -193,6 +196,9 @@ export function ConnectionDetail({
         <p role="alert" className="text-sm text-bad">
           The contract {target.name} was deleted.
         </p>
+      )}
+      {live && unreadKinds(sources).includes(target.kind) && (
+        <OldCopy noun="contract" />
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel label="Status">

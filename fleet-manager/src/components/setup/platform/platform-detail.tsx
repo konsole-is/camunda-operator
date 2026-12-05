@@ -97,10 +97,10 @@ export function PlatformDetail({
   const errors = draftErrors(draft);
   const count = changeCount(specOf(draftOf(base)), specOf(draft));
   const deleting = reviewing?.kind === "delete";
-  // A user can appear, or a kind that can use the config can turn
-  // unreadable, after the delete review opened. A delete that already runs
-  // cannot stop.
-  if (deleting && !writing && block) editor.cancel();
+  // A user can appear, a kind that can use the config can turn unreadable,
+  // or another actor can delete the config, after the delete review opened.
+  // A delete that already runs cannot stop.
+  if (deleting && !writing && (block || !live)) editor.cancel();
 
   if (!live && !base) {
     if (!unreadKinds(sources).includes("CamundaPlatformConfig")) {

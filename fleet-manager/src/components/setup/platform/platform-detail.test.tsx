@@ -450,6 +450,23 @@ describe("PlatformDetail", () => {
     ).toBeDefined();
   });
 
+  it("closes the delete review when another actor deletes the config", async () => {
+    const { rerender } = setup({ name: "basic-lab" });
+    await openDelete("basic-lab");
+
+    const sources = platformFixtures();
+    rerender({
+      ...sources,
+      platformConfigs: sources.platformConfigs.filter(
+        (c) => c.metadata.name !== "basic-lab",
+      ),
+    });
+
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("closes the delete review when a user appears", async () => {
     const { rerender } = setup({ name: "basic-lab" });
     await openDelete("basic-lab");

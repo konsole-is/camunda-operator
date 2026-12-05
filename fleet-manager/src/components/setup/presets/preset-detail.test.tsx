@@ -133,6 +133,22 @@ describe("PresetDetail", () => {
     expect(screen.queryByLabelText("Type medium to confirm")).toBeNull();
   });
 
+  it("closes the delete review when another actor deletes the preset", () => {
+    const { rerender } = setup({ name: "spare" });
+    openDelete("spare");
+    expect(
+      screen.getByRole("region", { name: "Review the delete" }),
+    ).toBeTruthy();
+    const sources = presetFixtures();
+    sources.clusterPresets = sources.clusterPresets.filter(
+      (p) => p.metadata.name !== "spare",
+    );
+    rerender(sources);
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("deletes an unused preset after the typed confirm and the review", async () => {
     const { actions } = setup({ name: "spare" });
     openDelete("spare");
