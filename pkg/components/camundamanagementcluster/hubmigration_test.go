@@ -78,8 +78,8 @@ func namedPod(name string, status corev1.ContainerStatus) corev1.Pod {
 	}
 }
 
-// restapiReading is a pod spec whose restapi container reads the datasource
-// URL called url.
+// restapiReading is a pod spec whose restapi container reads its datasource
+// from url.
 func restapiReading(url string) corev1.PodSpec {
 	return corev1.PodSpec{Containers: []corev1.Container{{
 		Name: restapiContainer,
@@ -250,9 +250,8 @@ func TestDecideHubMigrationCompletesOnAReadyHubPod(t *testing.T) {
 	assert.Equal(t, HubPhaseMigrate, step.Phase)
 }
 
-// Only a ready pod on the database of the move completes it: the migration
-// pod, or a serving pod that a lost write of Completed left behind. A ready
-// Hub pod of an earlier database does not.
+// Only a ready pod on the database of the move completes it, and a serving
+// pod counts. A ready Hub pod of another database does not.
 func TestDecideHubMigrationCompletesOnlyOnTheTargetDatabase(t *testing.T) {
 	t.Parallel()
 
@@ -300,8 +299,31 @@ func TestTheDatasourceOverrideDecidesTheDatabase(t *testing.T) {
 	assert.True(t, HubMigrationPending(hub, otherDatabases().Hub))
 }
 
-// A JDBC URL with parameters, or without a port, names the same database as
-// the DatabaseConfig of it.
+// A datasource URL from a reference names no database that the operator can
+// read. It matches no record, and the pods that read it complete a move that
+// already started, so the move does not wait forever.
+func TestADatasourceReferenceNamesNoDatabase(t *testing.T) {
+	t.Parallel()
+
+	reference := &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+		Name: "SPRING_DATASOURCE_URL",
+		ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "datasource"}, Key: "url",
+		}},
+	}}}
+	assert.Empty(t, RestapiDatabaseAddress(hubDatabase(), reference))
+
+	mc := movingPlane(v1.HubMigrationMigrating, nil)
+	mc.Spec.Hub.Restapi = reference
+	pod := readyPod("hub-0")
+	pod.Spec.Containers[0].Env = reference.ExtraEnv
+
+	step := DecideHubMigration(mc, modelerDatabases(), HubObservation{HubPods: []corev1.Pod{pod}})
+	assert.Equal(t, HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}, step)
+}
+
+// A JDBC URL with parameters, or without a port, gives the same address as
+// the plain URL.
 func TestDatasourceAddressIgnoresParametersAndTheDefaultPort(t *testing.T) {
 	t.Parallel()
 
@@ -470,9 +492,9 @@ func TestSetWebModelerDatabaseRecordsALeftoverWebModeler(t *testing.T) {
 	assert.False(t, SetWebModelerDatabase(recorded, otherDatabases(), leftover()))
 }
 
-// A Web Modeler whose update to another database the API server refused still
-// runs on its old database. The database of that Deployment replaces the
-// record, so a move to Hub on the old database waits for a backup.
+// A Web Modeler Deployment can read an older database than the record names.
+// The database of that Deployment replaces the record, so a move to Hub on the
+// old database waits for a backup.
 func TestSetWebModelerDatabaseFollowsTheDatabaseThatStillRuns(t *testing.T) {
 	t.Parallel()
 
@@ -490,8 +512,8 @@ func TestSetWebModelerDatabaseFollowsTheDatabaseThatStillRuns(t *testing.T) {
 	assert.False(t, SetWebModelerDatabase(mc, modelerDatabases(), old), "the same database needs no write")
 }
 
-// retargeted is mc with spec.hub on the database of Web Modeler under a
-// DatabaseConfig of another name.
+// retargeted points spec.hub of mc at a DatabaseConfig of another name, and
+// returns mc.
 func retargeted(mc *v1.CamundaManagementCluster) *v1.CamundaManagementCluster {
 	mc.Spec.Hub.DatabaseConfigRef = "another-name"
 	return mc

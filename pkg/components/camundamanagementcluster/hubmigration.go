@@ -142,8 +142,8 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	}
 
 	// A record of Migrating can outlive the render of the migration when the
-	// write of Completed was lost, so a ready serving pod on the database
-	// shows that it is done as well as the migration pod.
+	// write of Completed was lost, so a ready serving pod counts as well as the
+	// migration pod.
 	target := hubTargetAddress(mc, databases.Hub)
 	pods := podsOn(seen.HubPods, target)
 	if anyReady(pods) {
@@ -177,9 +177,10 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 }
 
 // HubMigrationPending reports whether spec.hub of mc names the database that
-// Web Modeler ran on last, by the name of its DatabaseConfig or by the address
-// that Hub reads, and the migration of that database has not completed. hub
-// is the resolved database of spec.hub, nil while it is not resolved.
+// Web Modeler ran on last, by the name of its DatabaseConfig or by the
+// RestapiDatabaseAddress of Hub, and the migration of that database has not
+// completed. hub is the resolved database of spec.hub, nil while it is not
+// resolved.
 func HubMigrationPending(mc *v1.CamundaManagementCluster, hub *Database) bool {
 	status := mc.Status.Hub
 	if mc.Spec.Hub == nil || status == nil || status.Migration == v1.HubMigrationCompleted {
@@ -202,14 +203,14 @@ func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 	return mc.Status.Hub.Migration
 }
 
-// hubTargetAddress returns the address of the database that the Hub restapi
-// process of mc reads, with hub the resolved database of spec.hub.
+// hubTargetAddress returns the RestapiDatabaseAddress of the Hub restapi
+// process of mc, with hub the resolved database of spec.hub.
 func hubTargetAddress(mc *v1.CamundaManagementCluster, hub *Database) string {
 	return RestapiDatabaseAddress(hub, mc.Spec.Hub.Restapi)
 }
 
-// podsOn returns the pods of pods whose restapi container reads the database
-// at address.
+// podsOn returns the pods whose datasourceAddress is address. An empty
+// address matches the pods that read no database it can name.
 func podsOn(pods []corev1.Pod, address string) []corev1.Pod {
 	var on []corev1.Pod
 	for i := range pods {
@@ -307,8 +308,8 @@ func WebModelerWriters(
 	return names
 }
 
-// DatabaseAddress returns "<host>:<port>/<database>" of db, the address that
-// two DatabaseConfigs of one database share. It is empty for a nil db.
+// DatabaseAddress returns "<host>:<port>/<database>" of db, with the host in
+// lower case, the address that two DatabaseConfigs of one database share. It is empty for a nil db.
 func DatabaseAddress(db *Database) string {
 	if db == nil {
 		return ""
@@ -318,13 +319,16 @@ func DatabaseAddress(db *Database) string {
 }
 
 // RestapiDatabaseAddress returns the DatabaseAddress that a restapi process
-// reads: the datasource URL of the extraEnv of workload when it sets one as a
-// plain value, and db otherwise. A URL that this package cannot read gives an
-// empty address.
+// reads: the datasource URL of the extraEnv of workload when it sets one, and
+// db otherwise. A URL that this package cannot read, or one that comes from a
+// reference, gives an empty address.
 func RestapiDatabaseAddress(db *Database, workload *v1.WorkloadSpec) string {
 	if workload != nil {
 		for _, env := range workload.ExtraEnv {
-			if env.Name == envDatasourceURL && env.ValueFrom == nil {
+			if env.Name == envDatasourceURL {
+				if env.ValueFrom != nil {
+					return ""
+				}
 				return datasourceURLAddress(env.Value)
 			}
 		}
@@ -351,7 +355,7 @@ func datasourceAddress(spec corev1.PodSpec) string {
 }
 
 // datasourceURLAddress returns the DatabaseAddress of a PostgreSQL JDBC URL,
-// without its parameters and with the default port when it names none. It is
+// without its parameters and with the default port when a host name has none. It is
 // empty for a URL that it cannot read.
 func datasourceURLAddress(url string) string {
 	rest, ok := strings.CutPrefix(url, datasourceScheme)
@@ -378,8 +382,7 @@ func datasourceURLAddress(url string) string {
 // While spec.webModeler is set, the record names its database and holds no
 // move. On a plane with spec.hub, restapi is the Web Modeler restapi
 // Deployment that still exists, or nil. The database that it reads replaces
-// the record, because a refused update can leave it on an older database
-// than the record names. A Deployment that reads no database the operator
+// the record. A Deployment that reads no database the operator
 // can name, beside no record, records the database of Hub, so that Hub waits
 // for a backup rather than migrating a database that nobody backed up.
 func SetWebModelerDatabase(
