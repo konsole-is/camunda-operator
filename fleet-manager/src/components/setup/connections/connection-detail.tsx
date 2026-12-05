@@ -5,6 +5,7 @@ import { Panel, Term, Terms } from "@/components/cluster/claim-tab";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { NotRead } from "@/components/fleet/not-read";
 import { StatusChip } from "@/components/fleet/status-chip";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
@@ -60,8 +61,9 @@ import { UsersTable } from "./users-table";
 /**
  * ConnectionDetail is the page of one contract: its own Ready, its writer,
  * its settings, and the objects that use it. A contract that sources does
- * not hold shows as missing, unless its kind is not read. One that leaves
- * sources while the page shows it keeps its last copy and shows as deleted.
+ * not hold shows as missing, or as not known while its kind is not read.
+ * One that leaves sources while the page shows it keeps its last copy and
+ * shows as deleted.
  * Each of the read errors shows above.
  *
  * With actions, a contract that a person may change (writerEditable) has a
@@ -129,10 +131,21 @@ export function ConnectionDetail({
     </p>
   ));
   if (!shown) {
+    const kindUnread = unreadKinds(sources).includes(target.kind);
     return (
       <div className="flex flex-col gap-6">
+        {kindUnread && (
+          <header className="flex flex-col gap-2">
+            <p className="text-sm text-muted">{tab.label}</p>
+            <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">
+              {target.name}
+            </h1>
+          </header>
+        )}
         {errors}
-        {!unreadKinds(sources).includes(target.kind) && (
+        {kindUnread ? (
+          <NotRead kinds={[target.kind]} />
+        ) : (
           <p role="alert" className="text-sm text-bad">
             The contract {target.name} does not exist.
           </p>

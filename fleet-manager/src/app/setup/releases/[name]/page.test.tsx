@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { listSecretRefsIn } from "@/lib/secrets";
 import ReleasePage, { dynamic } from "./page";
 
@@ -22,25 +23,44 @@ const fixtures = vi.hoisted(() => ({
     },
   ],
 }));
-const failing = vi.hoisted(() => ({ bundled: false }));
-const seen = vi.hoisted(() => ({ props: undefined as unknown }));
+const failing = vi.hoisted(() => ({ bundled: false, kind: "" }));
+const seen = vi.hoisted(() => ({
+  props: undefined as unknown,
+  // real renders the detail itself, for a test of what the user sees.
+  real: false,
+}));
 
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/k8s/read", () => ({
-  list: vi.fn(async (kind: string) =>
-    kind === "CamundaRelease"
+  list: vi.fn(async (kind: string) => {
+    if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
+    return kind === "CamundaRelease"
       ? fixtures.releases
       : kind === "CamundaCluster"
         ? fixtures.clusters
-        : [],
-  ),
-  get: vi.fn(async (_kind: string, _ns: unknown, name: string) =>
-    fixtures.releases.find((r) => r.metadata.name === name),
-  ),
+        : [];
+  }),
+  get: vi.fn(async (kind: string, _ns: unknown, name: string) => {
+    if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
+    return fixtures.releases.find((r) => r.metadata.name === name);
+  }),
+}));
+// The watch of a kind whose server read failed has not answered yet.
+vi.mock("@/lib/k8s/hooks", () => ({
+  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: initial,
+  }),
+  useWatchesFresh: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind !== failing.kind),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind === failing.kind),
+  useGitSync: () => "waiting",
+  useGitGone: () => "waiting",
 }));
 vi.mock("@/lib/write/writer", () => ({
   writeMode: vi.fn(async () => "direct"),
@@ -60,20 +80,34 @@ vi.mock("@/app/setup/releases/actions", () => ({
   previewReleaseMove: vi.fn(),
   applyReleaseMove: vi.fn(),
 }));
-vi.mock("@/components/setup/releases/release-detail", () => ({
-  ReleaseDetailLive: (props: { data: { name: string }; tab: string }) => {
-    seen.props = props;
-    return (
-      <p>
-        release {props.data.name} {props.tab}
-      </p>
-    );
+vi.mock(
+  "@/components/setup/releases/release-detail",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@/components/setup/releases/release-detail")
+      >();
+    return {
+      ReleaseDetailLive: (
+        props: Parameters<typeof actual.ReleaseDetailLive>[0],
+      ) => {
+        if (seen.real) return <actual.ReleaseDetailLive {...props} />;
+        seen.props = props;
+        return (
+          <p>
+            release {props.data.name} {props.tab}
+          </p>
+        );
+      },
+    };
   },
-}));
+);
 
 afterEach(() => {
   cleanup();
   failing.bundled = false;
+  failing.kind = "";
+  seen.real = false;
   vi.mocked(listSecretRefsIn).mockClear();
 });
 
@@ -109,6 +143,27 @@ describe("ReleasePage", () => {
     failing.bundled = true;
     render(await ReleasePage(params("camunda-8-9-0")));
     expect(data().imagesTable).toEqual({ schemaVersion: 1, minors: {} });
+  });
+
+  it("shows the read error and no release when the releases cannot be read", async () => {
+    failing.kind = "CamundaRelease";
+    seen.real = true;
+    render(await ReleasePage(params("camunda-8-9-0")), {
+      wrapper: GitPushesProvider,
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "camunda-8-9-0" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read CamundaRelease: CamundaRelease is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of CamundaRelease.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByText(/does not exist/)).toBeNull();
   });
 
   it("selects the Settings tab for an unknown tab", async () => {

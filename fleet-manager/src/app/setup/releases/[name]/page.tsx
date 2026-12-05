@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { ReleaseDetailLive } from "@/components/setup/releases/release-detail";
 import { releaseTabOf } from "@/components/setup/releases/release-tabs";
 import { loadImagesTable } from "@/lib/bundled/images";
-import { get } from "@/lib/k8s/read";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { listSecretRefsIn } from "@/lib/secrets";
 import { releaseSecretNamespaces } from "@/lib/usage";
 import { writeMode } from "@/lib/write/writer";
@@ -24,14 +24,14 @@ export default async function ReleasePage({
 }: PageProps<"/setup/releases/[name]">) {
   const { name } = await params;
   const { tab } = await searchParams;
-  const [found, sources, rollout, mode, imagesTable] = await Promise.all([
-    get("CamundaRelease", undefined, name),
+  const [sources, rollout, mode, imagesTable] = await Promise.all([
     loadReleases(),
     loadRolloutLists(),
     writeMode().catch(() => undefined),
     loadImagesTable(),
   ]);
-  if (!found) notFound();
+  const { readErrors, releases } = sources;
+  if (knownAbsent(readErrors, "CamundaRelease", releases, name)) notFound();
   // The Secret lists are read once, when the page opens.
   const secrets = await listSecretRefsIn(
     releaseSecretNamespaces(name, sources),

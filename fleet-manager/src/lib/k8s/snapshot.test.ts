@@ -58,6 +58,16 @@ describe("knownAbsent", () => {
     expect(knownAbsent(errors, "Environment", [], "gone")).toBe(false);
   });
 
+  it("matches the namespace when one is given", () => {
+    const namespaced = [{ metadata: { namespace: "team-a", name: "orders" } }];
+    expect(
+      knownAbsent([], "SearchConfig", namespaced, "orders", "team-a"),
+    ).toBe(false);
+    expect(
+      knownAbsent([], "SearchConfig", namespaced, "orders", "team-b"),
+    ).toBe(true);
+  });
+
   it("is true when only the read of another kind failed", () => {
     const errors = [{ kind: "Namespace", message: "forbidden" }];
     expect(knownAbsent(errors, "Environment", objects, "gone")).toBe(true);

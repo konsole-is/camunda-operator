@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { ConnectionDetailLive } from "@/components/setup/connections/connection-detail";
-import { contractRefOf } from "@/components/setup/connections/tabs";
-import { get } from "@/lib/k8s/read";
+import {
+  contractRefOf,
+  contractsOf,
+} from "@/components/setup/connections/tabs";
+import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
 import { applyContractChange, previewContractChange } from "../../actions";
 import { loadConnections } from "../../load";
@@ -16,14 +19,17 @@ export default async function ConnectionPage({
   const { kind, ref } = await params;
   const target = contractRefOf(kind, ref);
   if (!target) notFound();
-  // A failed read gives null: the page shows the read error, because the
-  // contract is not known to be missing.
-  const [found, sources, mode] = await Promise.all([
-    get(target.kind, target.namespace, target.name).catch(() => null),
+  const [sources, mode] = await Promise.all([
     loadConnections(),
     writeMode().catch(() => undefined),
   ]);
-  if (found === undefined) notFound();
+  const { kind: contractKind, namespace, name } = target;
+  const contracts = contractsOf(sources, contractKind);
+  if (
+    knownAbsent(sources.readErrors, contractKind, contracts, name, namespace)
+  ) {
+    notFound();
+  }
   return (
     <ConnectionDetailLive
       initial={sources}

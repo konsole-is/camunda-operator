@@ -5,28 +5,39 @@ import {
   applyContractChange,
   previewContractChange,
 } from "@/app/setup/connections/actions";
-import { get } from "@/lib/k8s/read";
+import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { writeMode } from "@/lib/write/writer";
 import ConnectionPage, { dynamic } from "./page";
 
+const failing = vi.hoisted(() => ({ kind: "" }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/k8s/read", () => ({
-  list: vi.fn(async () => []),
-  get: vi.fn(
-    async (kind: string, namespace: string | undefined, name: string) =>
-      (kind === "ObjectStorageConfig" &&
-        namespace === "team-a" &&
-        name === "backups") ||
-      (kind === "ManagementAuthConfig" &&
-        namespace === undefined &&
-        name === "plane-a")
-        ? { kind, metadata: { namespace, name } }
-        : undefined,
-  ),
+  list: vi.fn(async (kind: string) => {
+    if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
+    if (kind === "ObjectStorageConfig")
+      return [{ kind, metadata: { namespace: "team-a", name: "backups" } }];
+    if (kind === "ManagementAuthConfig")
+      return [{ kind, metadata: { name: "plane-a" } }];
+    return [];
+  }),
+}));
+// The watch of a kind whose server read failed has not answered yet.
+vi.mock("@/lib/k8s/hooks", () => ({
+  useResources: (_kind: string, _opts: unknown, initial: unknown[]) => ({
+    items: initial,
+  }),
+  useWatchesFresh: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind !== failing.kind),
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists.map(({ kind }) => kind === failing.kind),
+  useGitSync: () => "waiting",
+  useGitGone: () => "waiting",
 }));
 vi.mock("@/lib/write/writer", () => ({
   writeMode: vi.fn(async () => "git"),
@@ -35,22 +46,40 @@ vi.mock("@/app/setup/connections/actions", () => ({
   previewContractChange: vi.fn(),
   applyContractChange: vi.fn(),
 }));
-const passed = vi.hoisted(() => ({ props: undefined as unknown }));
-vi.mock("@/components/setup/connections/connection-detail", () => ({
-  ConnectionDetailLive: (props: {
-    target: { kind: string; namespace?: string; name: string };
-  }) => {
-    passed.props = props;
-    return (
-      <p>
-        detail {props.target.kind} {props.target.namespace ?? "-"}{" "}
-        {props.target.name}
-      </p>
-    );
-  },
+const passed = vi.hoisted(() => ({
+  props: undefined as unknown,
+  // real renders the detail itself, for a test of what the user sees.
+  real: false,
 }));
+vi.mock(
+  "@/components/setup/connections/connection-detail",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@/components/setup/connections/connection-detail")
+      >();
+    return {
+      ConnectionDetailLive: (
+        props: Parameters<typeof actual.ConnectionDetailLive>[0],
+      ) => {
+        if (passed.real) return <actual.ConnectionDetailLive {...props} />;
+        passed.props = props;
+        return (
+          <p>
+            detail {props.target.kind} {props.target.namespace ?? "-"}{" "}
+            {props.target.name}
+          </p>
+        );
+      },
+    };
+  },
+);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  failing.kind = "";
+  passed.real = false;
+});
 
 const params = (kind: string, ref: string[]) => ({
   params: Promise.resolve({ kind, ref }),
@@ -94,21 +123,27 @@ describe("ConnectionPage", () => {
     expect(
       screen.getByText("detail ManagementAuthConfig - plane-a"),
     ).toBeTruthy();
-    expect(vi.mocked(get)).toHaveBeenCalledWith(
-      "ManagementAuthConfig",
-      undefined,
-      "plane-a",
-    );
   });
 
-  it("opens the page when the read of the kind fails, so that it can show the error", async () => {
-    vi.mocked(get).mockRejectedValueOnce(new Error("forbidden"));
+  it("shows the read error and no contract when the contracts of the kind cannot be read", async () => {
+    failing.kind = "ObjectStorageConfig";
+    passed.real = true;
     render(
       await ConnectionPage(params("object-storage", ["team-a", "orders"])),
+      { wrapper: GitPushesProvider },
     );
     expect(
-      screen.getByText("detail ObjectStorageConfig team-a orders"),
+      screen.getByRole("heading", { level: 1, name: "orders" }),
     ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not read ObjectStorageConfig: ObjectStorageConfig is forbidden",
+    );
+    expect(
+      screen.getByText(
+        "Not known: the fleet manager has no current list of ObjectStorageConfig.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/does not exist/)).toBeNull();
   });
 
   it.each<[string, string[]]>([
@@ -116,6 +151,7 @@ describe("ConnectionPage", () => {
     ["object-storage", ["backups"]],
     ["management-identity", ["team-a", "plane-a"]],
     ["object-storage", ["team-a", "gone"]],
+    ["object-storage", ["team-b", "backups"]],
   ])("is not found for the tab %j and the segments %j", async (kind, ref) => {
     await expect(ConnectionPage(params(kind, ref))).rejects.toThrow(
       "NEXT_NOT_FOUND",
