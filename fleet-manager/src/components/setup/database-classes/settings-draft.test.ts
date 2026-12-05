@@ -149,10 +149,10 @@ describe("updateChange", () => {
 
   it("leaves out the blocks that have nothing set", () => {
     const base = full();
+    delete base.spec.monitoring!.podMonitor!.enabled;
     const draft = draftOf(base);
     draft.tolerations = [];
     draft.nodeAffinity = undefined;
-    draft.podMonitorEnabled = undefined;
     draft.podMonitorLabels = undefined;
     draft.baseBackupSchedule = "";
     const spec = updateChange(base, draft).apply[0].spec as object;
@@ -160,6 +160,69 @@ describe("updateChange", () => {
     expect(spec).not.toHaveProperty("monitoring");
     expect(spec).not.toHaveProperty("archive");
   });
+});
+
+describe("a field that the draft leaves as it was", () => {
+  // Settings as kubectl apply can leave them: empty maps, an empty string,
+  // and a size as an integer.
+  const raw = (): CloudNativePGSettings => ({
+    apiVersion: "providers.camunda.io/v1",
+    kind: "CloudNativePGSettings",
+    metadata: { name: "default", resourceVersion: "3" },
+    spec: {
+      storageClassName: "",
+      walStorageSize: 10,
+      scheduling: {},
+      podLabels: {},
+      monitoring: { podMonitor: {} },
+      archive: { baseBackupSchedule: "0 0 2 * * *" },
+      parameters: {},
+    },
+  });
+
+  it("counts no change and writes the spec as it is", () => {
+    const base = raw();
+    const spec = specOf(base.spec, draftOf(base));
+    expect(changeCount(base.spec, spec)).toBe(0);
+    expect(updateChange(base, draftOf(base)).apply[0].spec).toEqual(base.spec);
+  });
+
+  it("keeps each untouched field in its form when another field changes", () => {
+    const base = raw();
+    const draft = draftOf(base);
+    draft.parameters = [{ name: "work_mem", value: "16MB" }];
+    const spec = specOf(base.spec, draft);
+    expect(changeCount(base.spec, spec)).toBe(1);
+    expect(spec).toEqual({ ...base.spec, parameters: { work_mem: "16MB" } });
+  });
+
+  it("counts no change when the PodMonitor is turned on and off again", () => {
+    const base = raw();
+    const draft = draftOf(base);
+    draft.podMonitorEnabled = true;
+    expect(changeCount(base.spec, specOf(base.spec, draft))).toBe(1);
+    draft.podMonitorEnabled = false;
+    expect(changeCount(base.spec, specOf(base.spec, draft))).toBe(0);
+    expect(specOf(base.spec, draft)).toEqual(base.spec);
+  });
+});
+
+describe("the base backup schedule that a save writes", () => {
+  it.each([
+    [" @daily ", "@daily"],
+    ["  0 0 3 * * *", "0 0 3 * * *"],
+  ])(
+    "is %j without its outer spaces, as scheduleError checks it",
+    (typed, sent) => {
+      const base = full();
+      const draft = draftOf(base);
+      draft.baseBackupSchedule = typed;
+      expect(scheduleError(typed)).toBeUndefined();
+      expect(specOf(base.spec, draft).archive).toEqual({
+        baseBackupSchedule: sent,
+      });
+    },
+  );
 });
 
 describe("changeCount", () => {

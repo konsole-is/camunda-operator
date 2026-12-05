@@ -22,7 +22,7 @@ type Scheduling = NonNullable<Spec["scheduling"]>;
 /**
  * SettingsDraft is the spec of one CloudNativePGSettings as the editor
  * holds it, one field for each control of the editor. An empty string is
- * not set. podMonitorEnabled is undefined while the settings do not set
+ * not set. podMonitorEnabled is false also while the settings do not set
  * enabled. parameters keeps the rows as the user typed them, so a row
  * without a name or a name in two rows stays until draftErrors reports it.
  */
@@ -35,7 +35,7 @@ export type SettingsDraft = {
   podAffinity?: Scheduling["podAffinity"];
   podLabels?: Record<string, string>;
   podAnnotations?: Record<string, string>;
-  podMonitorEnabled?: boolean;
+  podMonitorEnabled: boolean;
   podMonitorLabels?: Record<string, string>;
   podMonitorAnnotations?: Record<string, string>;
   podMonitorInterval: string;
@@ -43,19 +43,24 @@ export type SettingsDraft = {
   parameters: ParameterRow[];
 };
 
-// The fields of the spec that SettingsDraft holds. specOf keeps any other
-// field of the settings as it is.
-const DRAFTED = [
-  "imageRepository",
-  "storageClassName",
-  "walStorageSize",
-  "scheduling",
-  "podLabels",
-  "podAnnotations",
-  "monitoring",
-  "archive",
-  "parameters",
-] as const;
+// The fields of the spec that SettingsDraft holds, each with the fields of
+// the draft that edit it.
+const DRAFTED: Record<string, readonly (keyof SettingsDraft)[]> = {
+  imageRepository: ["imageRepository"],
+  storageClassName: ["storageClassName"],
+  walStorageSize: ["walStorageSize"],
+  scheduling: ["tolerations", "nodeAffinity", "podAffinity"],
+  podLabels: ["podLabels"],
+  podAnnotations: ["podAnnotations"],
+  monitoring: [
+    "podMonitorEnabled",
+    "podMonitorLabels",
+    "podMonitorAnnotations",
+    "podMonitorInterval",
+  ],
+  archive: ["baseBackupSchedule"],
+  parameters: ["parameters"],
+};
 
 // The Pattern of PodMonitorSpec.Interval in api/v1/workload_types.go.
 const INTERVAL =
@@ -87,7 +92,7 @@ export function draftOf(
     podAffinity: structuredClone(spec.scheduling?.podAffinity),
     podLabels: copy(spec.podLabels),
     podAnnotations: copy(spec.podAnnotations),
-    podMonitorEnabled: monitor?.enabled,
+    podMonitorEnabled: monitor?.enabled ?? false,
     podMonitorLabels: copy(monitor?.labels),
     podMonitorAnnotations: copy(monitor?.annotations),
     podMonitorInterval: monitor?.interval ?? "",
@@ -99,44 +104,55 @@ export function draftOf(
 }
 
 /**
- * specOf returns the spec that a save of draft writes over base: the fields
- * of draft that are set, and each field of base that the draft does not
- * hold. A scheduling, monitoring, or archive block with nothing set is
- * left out.
+ * specOf returns the spec that a save of draft writes over base. A field of
+ * base whose controls draft leaves as draftOf gave them stays as base holds
+ * it, so a draft without an edit gives base. Another field takes the value
+ * of draft when draft sets it. A scheduling, monitoring, or archive block
+ * with nothing set is left out. The schedule is written without its outer
+ * spaces. A field of base that the draft does not hold stays.
  */
 export function specOf(base: Spec, draft: SettingsDraft): Spec {
+  const start = draftOf({ spec: base } as CloudNativePGSettings);
+  const edited = edit(base, draft) as Record<string, unknown>;
   const spec = { ...base } as Record<string, unknown>;
-  for (const field of DRAFTED) delete spec[field];
+  for (const [field, controls] of Object.entries(DRAFTED)) {
+    if (controls.every((c) => equalJSON(draft[c], start[c]))) continue;
+    delete spec[field];
+    if (edited[field] !== undefined) spec[field] = edited[field];
+  }
+  return spec as Spec;
+}
+
+// edit returns the fields of the spec that draft sets, over base.
+function edit(base: Spec, draft: SettingsDraft): Spec {
   const scheduling = compact({
     tolerations: draft.tolerations?.length ? draft.tolerations : undefined,
     nodeAffinity: draft.nodeAffinity,
     podAffinity: draft.podAffinity,
   });
+  // false is the default, so it is written only where base sets enabled.
+  const setsEnabled = base.monitoring?.podMonitor?.enabled !== undefined;
   const podMonitor = compact({
-    enabled: draft.podMonitorEnabled,
+    enabled: draft.podMonitorEnabled || (setsEnabled ? false : undefined),
     labels: filled(draft.podMonitorLabels),
     annotations: filled(draft.podMonitorAnnotations),
     interval: draft.podMonitorInterval || undefined,
   });
+  const schedule = draft.baseBackupSchedule.trim();
   return {
-    ...spec,
-    ...compact({
-      imageRepository: draft.imageRepository || undefined,
-      storageClassName: draft.storageClassName || undefined,
-      walStorageSize: draft.walStorageSize,
-      scheduling,
-      podLabels: filled(draft.podLabels),
-      podAnnotations: filled(draft.podAnnotations),
-      monitoring: podMonitor && { podMonitor },
-      archive: draft.baseBackupSchedule
-        ? { baseBackupSchedule: draft.baseBackupSchedule }
+    imageRepository: draft.imageRepository || undefined,
+    storageClassName: draft.storageClassName || undefined,
+    walStorageSize: draft.walStorageSize,
+    scheduling,
+    podLabels: filled(draft.podLabels),
+    podAnnotations: filled(draft.podAnnotations),
+    monitoring: podMonitor && { podMonitor },
+    archive: schedule ? { baseBackupSchedule: schedule } : undefined,
+    parameters:
+      draft.parameters.length > 0
+        ? Object.fromEntries(draft.parameters.map((p) => [p.name, p.value]))
         : undefined,
-      parameters:
-        draft.parameters.length > 0
-          ? Object.fromEntries(draft.parameters.map((p) => [p.name, p.value]))
-          : undefined,
-    }),
-  } as Spec;
+  };
 }
 
 /**
