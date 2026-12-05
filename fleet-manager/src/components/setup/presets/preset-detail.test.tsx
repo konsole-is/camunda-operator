@@ -38,7 +38,7 @@ function setup(
     mode?: WriteMode;
     sources?: PresetSources;
     errors?: ReadError[];
-    pending?: KindName[];
+    stale?: KindName[];
     unfresh?: KindName[];
     preview?: (change: Change) => Preview;
   } = {},
@@ -48,8 +48,8 @@ function setup(
     name = "medium",
     sources = presetFixtures(),
     errors = [],
-    pending = [],
-    unfresh = pending,
+    stale = [],
+    unfresh = stale,
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
   const actions = {
@@ -64,7 +64,7 @@ function setup(
   const view = (s: PresetSources, e: ReadError[]) => (
     <GitPushesProvider>
       <PresetDetail
-        sources={{ ...s, errors: e, pending, unfresh }}
+        sources={{ ...s, errors: e, stale, unfresh }}
         kind={kind}
         name={name}
         secrets={{}}
@@ -261,7 +261,7 @@ describe("PresetDetail", () => {
   });
 
   it("offers no delete until the lists of users are current", () => {
-    setup({ name: "spare", pending: ["CamundaCluster"] });
+    setup({ name: "spare", stale: ["CamundaCluster"] });
     expect(
       screen.getByText(
         "Delete is possible when the fleet manager has the current lists.",
@@ -335,7 +335,7 @@ describe("PresetDetail", () => {
   });
 
   it("says that the preset can be old while its list is not current", () => {
-    setup({ pending: ["CamundaClusterPreset"] });
+    setup({ stale: ["CamundaClusterPreset"] });
     expect(
       screen.getByText(
         "This is the preset as the page last read it. It can be old.",
@@ -344,7 +344,7 @@ describe("PresetDetail", () => {
   });
 
   it("does not say that the preset can be old while its list is current", () => {
-    setup({ pending: ["Environment"] });
+    setup({ stale: ["Environment"] });
     expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 
@@ -625,7 +625,7 @@ describe("PresetDetail", () => {
   });
 
   it("holds the save and says why while the users of the impact cannot be read", async () => {
-    setup({ preview: dryRun(), pending: ["CamundaCluster"] });
+    setup({ preview: dryRun(), stale: ["CamundaCluster"] });
     editReplicas("5");
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     const review = screen.getByRole("region", { name: "Review the preset" });

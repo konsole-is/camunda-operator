@@ -8,7 +8,7 @@ const meta = {
   title: "setup/presets/PresetDetail",
   component: PresetDetail,
   args: {
-    sources: { ...presetFixtures(), errors: [], pending: [] },
+    sources: { ...presetFixtures(), errors: [], stale: [] },
     kind: "CamundaClusterPreset",
     name: "medium",
     secrets: {},
@@ -73,7 +73,7 @@ export const OldCopy: Story = {
     sources: {
       ...presetFixtures(),
       errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
-      pending: [],
+      stale: [],
     },
   },
 };
@@ -85,7 +85,7 @@ export const NotRead: Story = {
       ...presetFixtures(),
       clusterPresets: [],
       errors: [{ kind: "CamundaClusterPreset", message: "forbidden" }],
-      pending: [],
+      stale: [],
     },
     secretsUnread: ["CamundaClusterPreset"],
   },

@@ -31,13 +31,13 @@ export type PresetActions = {
 /**
  * usePresetSources follows each list of initial live. errors holds each
  * failed watch, and a failed server read until its watch sends a list, in
- * the order of the lists. pending holds each other kind whose list is not
+ * the order of the lists. stale holds each other kind whose list is not
  * current (staleKinds), and unfresh each kind whose watch is not fresh
  * (freshKey), for the guard of a delete.
  */
 export function usePresetSources(initial: PresetSnapshot): PresetSources & {
   errors: ReadError[];
-  pending: KindName[];
+  stale: KindName[];
   unfresh: KindName[];
 } {
   const lists = {
@@ -77,12 +77,12 @@ export function usePresetSources(initial: PresetSnapshot): PresetSources & {
     initial.readErrors.filter((e) => order(e) >= 0),
     answered,
   ).sort((a, b) => order(a) - order(b));
-  const pending = staleKinds(kinds, answered, fresh, overdue).filter(
+  const stale = staleKinds(kinds, answered, fresh, overdue).filter(
     (kind) => !errors.some((e) => e.kind === kind),
   );
   const items = Object.fromEntries(
     keys.map((key) => [key, lists[key].items]),
   ) as PresetSources;
   const unfresh = kinds.filter((_, i) => !fresh[i]);
-  return { ...items, errors, pending, unfresh };
+  return { ...items, errors, stale, unfresh };
 }
