@@ -86,6 +86,16 @@ func TestManagementClusterCarriesTheDatabaseRefsFromTheOutputs(t *testing.T) {
 	assert.Equal(t, "my-plane-webmodeler", plane.Spec.WebModeler.DatabaseConfigRef)
 }
 
+func TestManagementClusterGivesTheDatabaseToTheApplicationOfTheMinor(t *testing.T) {
+	webModeler := previewManagementCluster(t, fullInput(t))
+	hub := previewManagementCluster(t, hubInput(t))
+
+	assert.Equal(t, "my-plane-webmodeler", webModeler.Spec.WebModeler.DatabaseConfigRef, "8.9 runs Web Modeler")
+	assert.Nil(t, webModeler.Spec.Hub)
+	assert.Equal(t, "my-plane-webmodeler", hub.Spec.Hub.DatabaseConfigRef, "8.10 runs Hub")
+	assert.Nil(t, hub.Spec.WebModeler)
+}
+
 func TestManagementClusterPassesTheURLsOfTheClaimWithoutAccess(t *testing.T) {
 	plane := previewManagementCluster(t, withoutAccess(fullInput(t)))
 

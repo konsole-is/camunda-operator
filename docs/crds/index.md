@@ -237,6 +237,7 @@ The management plane reads one `DatabaseConfig` for each database that it runs:
 | `spec.identity.databaseConfigRef` | Management Identity |
 | `spec.identityProvider.keycloak.databaseConfigRef` | Keycloak, when the operator runs it |
 | `spec.webModeler.databaseConfigRef` | Web Modeler, when `spec.webModeler` is set |
+| `spec.hub.databaseConfigRef` | Hub, when `spec.hub` is set |
 
 ### Optimize
 

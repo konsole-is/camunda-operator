@@ -81,6 +81,9 @@ var slotFields = map[string]slotField{
 	claimpolicy.PathHubWebsocketsExternalURL: hubField(func(h *v1.HubSpec) *string {
 		return &h.WebsocketsExternalURL
 	}),
+	planedatabases.Of(planedatabases.Hub).FieldPath: hubField(func(h *v1.HubSpec) *string {
+		return &h.DatabaseConfigRef
+	}),
 }
 
 func keycloakField(field func(*v1.ManagedKeycloakSpec) *string) slotField {

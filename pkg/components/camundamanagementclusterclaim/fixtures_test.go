@@ -58,11 +58,13 @@ var registrations = []pluginsv1alpha1.PluginRegistration{
 	},
 }
 
-// databaseOutputs are the outputs of the database request of my-plane.
+// databaseOutputs are the outputs of the database request of my-plane. Hub
+// gets the DatabaseConfig of Web Modeler.
 var databaseOutputs = map[string]string{
 	"keycloakDatabaseConfig":   "my-plane-keycloak",
 	"identityDatabaseConfig":   "my-plane-identity",
 	"webModelerDatabaseConfig": "my-plane-webmodeler",
+	"hubDatabaseConfig":        "my-plane-webmodeler",
 }
 
 // fullInput is the input of a claim my-plane in Keycloak mode with Console

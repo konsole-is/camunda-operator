@@ -67,6 +67,36 @@ func TestBackingDeletesTheUnlistedDatabasesOnlyIfOwned(t *testing.T) {
 	)
 }
 
+// A plane that moves from Web Modeler to Hub lists hub in place of
+// webModeler, and keeps the data of Web Modeler.
+func TestBackingKeepsTheDatabaseOfWebModeler(t *testing.T) {
+	t.Parallel()
+
+	owner := testOwner()
+	shared := &v1.Database{ObjectMeta: metav1.ObjectMeta{
+		Name: "ops-web-modeler", Namespace: "ops-ns",
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: pluginsv1alpha1.GroupVersion.String(), Kind: "PluginRequest", Name: owner.Name, UID: owner.UID,
+		}},
+	}}
+	c := testClient(t, owner, shared)
+
+	b, err := NewBacking(
+		goldenValues(planedatabases.Identity, planedatabases.Hub), pluginbacking.Lifecycle{}, "Ready",
+	)
+	require.NoError(t, err)
+	require.NoError(t, b.Component.Reconcile(t.Context(), component.ReconcileContext{
+		Client: c, APIReader: c, Scheme: c.Scheme(), Owner: owner, EventRecorder: events.NewFakeRecorder(100),
+	}))
+
+	var db v1.Database
+	require.NoError(t, c.Get(t.Context(), key("ops-web-modeler"), &db), "the Database of Web Modeler stays")
+	assert.Equal(t, "web_modeler", db.Spec.DatabaseName)
+	assert.Equal(t, "ops-web-modeler", db.Spec.DatabaseConfig)
+	assert.NotNil(t, b.Databases[planedatabases.Hub], "Hub reads the condition of the Database")
+	assert.Nil(t, b.Databases[planedatabases.WebModeler], "an unlisted component has no cell")
+}
+
 func TestBackingOfADeletedRequestDeletesEveryOwnedObjectAndNothingElse(t *testing.T) {
 	t.Parallel()
 
@@ -115,7 +145,7 @@ func TestBackingOfAnOrphanedRequestRemovesTheOwnerReferenceAndKeepsTheObjects(t 
 	v := goldenValues()
 	objs := make([]client.Object, 0, len(planedatabases.All)+2)
 	objs = append(objs, owner)
-	for _, c := range planedatabases.Components() {
+	for _, c := range planedatabases.Distinct() {
 		db := Database(v, c)
 		db.OwnerReferences = ref
 		objs = append(objs, db)

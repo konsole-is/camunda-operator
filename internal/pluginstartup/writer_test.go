@@ -64,7 +64,9 @@ var (
 		"objectStorageConfig":       "backup-storage/objectStorageConfig",
 		"serviceAccountAnnotations": "cloud-identity/serviceAccountAnnotations",
 	}
-	databaseOut = []string{"keycloakDatabaseConfig", "identityDatabaseConfig", "webModelerDatabaseConfig"}
+	databaseOut = []string{
+		"keycloakDatabaseConfig", "identityDatabaseConfig", "webModelerDatabaseConfig", "hubDatabaseConfig",
+	}
 )
 
 var _ = Describe("Writer", Ordered, func() {
@@ -205,7 +207,7 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("existing-database-configs", "existing-database-configs", wantRegistration{
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeOptional,
-			properties: []string{"keycloak", "identity", "webModeler"}, inputs: map[string]string{},
+			properties: []string{"keycloak", "identity", "webModeler", "hub"}, inputs: map[string]string{},
 			outputs: databaseOut, deletionPolicies: bothPolicies,
 		}),
 	)

@@ -39,8 +39,8 @@ The operator writes seven built-in registrations:
 | `existing-search` | `secondary-storage` | `Optional` | `name` (required): a `SearchConfig` in the namespace of the claim | none | none | `storage`, with `search` |
 | `existing-database` | `secondary-storage` | `Optional` | `name` (required): a `DatabaseConfig` in the namespace of the claim | none | none | `storage`, with `database` |
 | `existing-object-storage` | `backup-storage` | `Optional` | `name` (required): an `ObjectStorageConfig` in the namespace of the claim | none | none | `objectStorageConfig` |
-| `management-database-server` | `management-database` | `Default` | `class` (required), `version` (the PostgreSQL major version, default `17`), `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
-| `existing-database-configs` | `management-database` | `Optional` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names | none | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
+| `management-database-server` | `management-database` | `Default` | `class` (required), `version` (the PostgreSQL major version, default `17`), `databases`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, `hubDatabaseConfig` |
+| `existing-database-configs` | `management-database` | `Optional` | `keycloak`, `identity`, `webModeler`, `hub`: `DatabaseConfig` names | none | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, `hubDatabaseConfig` |
 
 Without an `Environment`, a new cluster claim selects `elasticsearch` for its secondary storage, and a new management plane claim selects `management-database-server` for its databases. A claim selects the other options only when you pick them.
 

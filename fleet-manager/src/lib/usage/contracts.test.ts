@@ -1020,6 +1020,7 @@ describe("contractUsage", () => {
             request("management-database", {
               identityDatabaseConfig: "identity-db",
               webModelerDatabaseConfig: "modeler-db",
+              hubDatabaseConfig: "hub-db",
             }),
           ],
         });
@@ -1034,6 +1035,9 @@ describe("contractUsage", () => {
         expect(
           usersOf(sources, databaseConfig("modeler-db")).map((u) => u.fields),
         ).toEqual([["status.outputs.webModelerDatabaseConfig"]]);
+        expect(
+          usersOf(sources, databaseConfig("hub-db")).map((u) => u.fields),
+        ).toEqual([["status.outputs.hubDatabaseConfig"]]);
       });
 
       it("counts the contract that the storage output names by its key", () => {

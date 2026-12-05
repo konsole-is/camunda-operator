@@ -95,7 +95,7 @@ const (
 	// management cluster.
 	SlotExternalAccess Slot = "externalAccess"
 	// SlotManagementDatabases fills the database references of Keycloak,
-	// Identity, and Web Modeler in a management cluster.
+	// Identity, Web Modeler, and Hub in a management cluster.
 	SlotManagementDatabases Slot = "managementDatabases"
 	// SlotConnectorsIdentity fills the ServiceAccount annotations of the
 	// Connectors.
