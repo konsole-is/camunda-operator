@@ -30,7 +30,7 @@ Select a class to open its page. It has four sections:
 
 ![The page of the class cloudnative-pg with its controller, its settings, its size offers, and its server.](images/database-class-page.png)
 
-After a change to a class, a note shows until the controller checks the change. When you delete a class with kubectl or in Git, the class stays until no server uses it. Until then, its page says that it is being deleted. A class that no controller serves goes at once, because only its controller keeps it.
+After a change to a class, a note shows until the controller checks the change. When you delete a class with kubectl or in Git, the class stays until no server uses it. Until then, its page says that it is being deleted. A class that no controller ever served goes at once, because only its controller keeps it. A class whose controller you removed stays in deletion: install the controller again, and it finishes the deletion.
 
 ## Settings
 
