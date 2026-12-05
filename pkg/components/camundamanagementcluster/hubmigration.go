@@ -80,9 +80,6 @@ type HubMigration struct {
 	// once the Hub component reconciled without an error. A step to
 	// HubPhaseMigrate needs the record Migrating before Hub applies.
 	Record v1.HubMigrationPhase
-	// Target is the DatabaseAddress that a step to HubPhaseMigrate migrates.
-	// The caller records it with Migrating.
-	Target string
 	// Polls reports that the step waits on a workload. No watch reports a
 	// change of it, so the caller comes back on its own.
 	Polls bool
@@ -95,8 +92,7 @@ type HubMigration struct {
 // status.hub says. A Hub on the database of Web Modeler then waits for
 // HubMigrationBackupAnnotation, migrates until a Hub restapi pod is ready,
 // and stays at Migrate when a pod fails: the operator never rolls back. A move
-// that reached Migrate does not go back when the annotation goes, unless Hub
-// now reads another database, which needs a new backup. A suspended
+// that reached Migrate does not go back when the annotation goes. A suspended
 // plane does not start a migration, and the step reports nothing on it.
 func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, seen HubObservation) HubMigration {
 	if mc.Spec.Hub == nil {
@@ -104,11 +100,6 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	}
 
 	recorded := recordedMigration(mc)
-	confirmed := mc.Annotations[HubMigrationBackupAnnotation] == hubBackupConfirmed
-	if migrationRetargeted(mc, databases.Hub) {
-		// The backup and the start were for the database that the record names.
-		recorded, confirmed = "", false
-	}
 	suspended := mc.Spec.Suspend
 	if len(seen.WebModeler) > 0 {
 		// Quiesced means that Web Modeler is gone, so the record waits too.
@@ -138,7 +129,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 		if suspended {
 			return HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced}
 		}
-		if !confirmed {
+		if mc.Annotations[HubMigrationBackupAnnotation] != hubBackupConfirmed {
 			return HubMigration{
 				Phase:  HubPhaseQuiesce,
 				Reason: v1.ReasonAwaitingBackup,
@@ -161,7 +152,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 		return HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}
 	}
 	if suspended {
-		return HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating, Target: target}
+		return HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating}
 	}
 
 	message := fmt.Sprintf(
@@ -183,7 +174,6 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 		Reason:  v1.ReasonMigrating,
 		Message: message,
 		Record:  v1.HubMigrationMigrating,
-		Target:  target,
 		Polls:   true,
 	}
 }
@@ -215,16 +205,26 @@ func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 	return mc.Status.Hub.Migration
 }
 
-// migrationRetargeted reports whether a recorded Migrating belongs to another
-// database than the one that spec.hub of mc reads now, with hub the resolved
-// database of spec.hub. Such a move needs a new backup.
-func migrationRetargeted(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	status := mc.Status.Hub
-	if mc.Spec.Hub == nil || status == nil || status.Migration != v1.HubMigrationMigrating {
+// moveRetargeted reports whether a pending move now reads another database
+// than the address that the record names, with hub the resolved database of
+// spec.hub.
+func moveRetargeted(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	return HubMigrationPending(mc, hub) && mc.Status.Hub.WebModelerDatabaseAddress != hubTargetAddress(mc, hub)
+}
+
+// RetargetHubMove points the record of a pending move at the database that
+// spec.hub reads now, with hub its resolved database, and reports whether it
+// did. The move then starts again at the backup of that database. A
+// confirmation of the old database does not count, so the caller removes the
+// annotation first, as SpentHubBackup reports.
+func RetargetHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	if !moveRetargeted(mc, hub) {
 		return false
 	}
+	mc.Status.Hub.WebModelerDatabaseAddress = hubTargetAddress(mc, hub)
+	mc.Status.Hub.Migration = ""
 
-	return status.WebModelerDatabaseAddress != hubTargetAddress(mc, hub)
+	return true
 }
 
 // hubDatabaseName names the database that Hub reads at address, for a message
@@ -510,12 +510,12 @@ func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied
 
 // SpentHubBackup reports whether mc carries HubMigrationBackupAnnotation and
 // no move waits for it: the move completed, the spec runs Web Modeler again,
-// Hub left the database of Web Modeler, or a started migration now names
-// another database. hub is the resolved database of
+// Hub left the database of Web Modeler, or the move now reads another
+// database. hub is the resolved database of
 // spec.hub. The caller removes the annotation, so that a later move asks for
 // a fresh backup.
 func SpentHubBackup(mc *v1.CamundaManagementCluster, hub *Database) bool {
 	_, ok := mc.Annotations[HubMigrationBackupAnnotation]
 
-	return ok && (!HubMigrationPending(mc, hub) || migrationRetargeted(mc, hub))
+	return ok && (!HubMigrationPending(mc, hub) || moveRetargeted(mc, hub))
 }

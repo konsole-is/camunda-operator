@@ -79,6 +79,11 @@ func (r *Reconciler) hubMigration(
 			return components.HubMigration{}, err
 		}
 	}
+	if components.RetargetHubMove(mc, databases.Hub) {
+		if err := component.FlushStatus(ctx, rec); err != nil {
+			return components.HubMigration{}, fmt.Errorf("recording the database that Hub moves to: %w", err)
+		}
+	}
 
 	if components.HubMigrationPending(mc, databases.Hub) {
 		var pods corev1.PodList
@@ -95,7 +100,6 @@ func (r *Reconciler) hubMigration(
 	// migration pod in the middle of the migration.
 	if step.Phase == components.HubPhaseMigrate && mc.Status.Hub.Migration != v1.HubMigrationMigrating {
 		mc.Status.Hub.Migration = v1.HubMigrationMigrating
-		mc.Status.Hub.WebModelerDatabaseAddress = step.Target
 		if err := component.FlushStatus(ctx, rec); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the start of the migration: %w", err)
 		}

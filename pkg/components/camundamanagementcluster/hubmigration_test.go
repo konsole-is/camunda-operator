@@ -380,47 +380,89 @@ func TestDecideHubMigrationReportsAFailedPod(t *testing.T) {
 	assert.Contains(t, ended.Message, "does not roll back")
 }
 
-// A started migration belongs to the database that it was recorded for. When
-// the same DatabaseConfig names another database, the move asks for a new
-// backup of that database, and the old confirmation is spent. A Hub that an
-// alias moves to a database without Web Modeler data serves there, and a
-// later return to the database of Web Modeler waits for a backup again.
-func TestDecideHubMigrationAsksAgainWhenTheDatabaseMoves(t *testing.T) {
+// A backup confirmation belongs to the database that the record names. When
+// a pending move reads another database, in any step before Completed, it
+// starts again at the backup of that database, and a fresh confirmation then
+// starts the migration there. A Hub that an alias moves to
+// a database without Web Modeler data serves there, and a later return to
+// the database of Web Modeler waits for a backup again.
+func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	t.Parallel()
 
+	// pass runs the steps of one reconcile in the order of the controller.
+	pass := func(mc *v1.CamundaManagementCluster, databases Databases, seen HubObservation) HubMigration {
+		if SpentHubBackup(mc, databases.Hub) {
+			delete(mc.Annotations, HubMigrationBackupAnnotation)
+		}
+		RetargetHubMove(mc, databases.Hub)
+
+		return DecideHubMigration(mc, databases, seen)
+	}
 	moved := Databases{Hub: &Database{Host: "postgres-b.camunda.svc", Port: 5432, Name: "web-modeler"}}
+	movedAddress := "postgres-b.camunda.svc:5432/web-modeler"
+	reference := &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+		Name:      "SPRING_DATASOURCE_URL",
+		ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: "url"}},
+	}}}
 
-	step := DecideHubMigration(movingPlane(v1.HubMigrationMigrating, nil), moved, HubObservation{})
-	assert.Equal(t, HubPhaseQuiesce, step.Phase)
-	assert.Equal(t, v1.ReasonAwaitingBackup, step.Reason)
-	assert.Contains(t, step.Message, "the database at postgres-b.camunda.svc:5432/web-modeler")
-	assert.Equal(t, v1.HubMigrationQuiesced, step.Record)
+	for _, tc := range []struct {
+		name      string
+		recorded  v1.HubMigrationPhase
+		suspended bool
+		writers   []string
+		restapi   *v1.WorkloadSpec
+		reason    string
+		record    v1.HubMigrationPhase
+		address   string
+	}{
+		{name: "awaiting the backup", recorded: v1.HubMigrationQuiesced,
+			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced, address: movedAddress},
+		{name: "suspended", recorded: v1.HubMigrationQuiesced, suspended: true,
+			record: v1.HubMigrationQuiesced, address: movedAddress},
+		{name: "migrating", recorded: v1.HubMigrationMigrating,
+			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced, address: movedAddress},
+		{name: "Web Modeler left", writers: []string{"pod/web-modeler-0"},
+			reason: string(component.PrerequisiteNotMet), address: movedAddress},
+		{name: "a datasource reference", recorded: v1.HubMigrationQuiesced, restapi: reference,
+			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	confirmed := movingPlane(v1.HubMigrationMigrating, backupTaken())
-	assert.Equal(t, v1.ReasonAwaitingBackup, DecideHubMigration(confirmed, moved, HubObservation{}).Reason)
-	assert.True(t, SpentHubBackup(confirmed, moved.Hub))
+			mc := movingPlane(tc.recorded, backupTaken())
+			mc.Spec.Suspend = tc.suspended
+			mc.Spec.Hub.Restapi = tc.restapi
 
-	writers := DecideHubMigration(confirmed, moved, HubObservation{WebModeler: []string{"pod/web-modeler-0"}})
-	assert.Equal(t, HubPhaseQuiesce, writers.Phase)
-	assert.Empty(t, writers.Record)
+			step := pass(mc, moved, HubObservation{WebModeler: tc.writers})
+			assert.Equal(t, HubPhaseQuiesce, step.Phase)
+			assert.Equal(t, tc.reason, step.Reason)
+			assert.Equal(t, tc.record, step.Record)
+			assert.NotContains(t, mc.Annotations, HubMigrationBackupAnnotation)
+			assert.Equal(t, tc.address, mc.Status.Hub.WebModelerDatabaseAddress)
+			if tc.reason == v1.ReasonAwaitingBackup {
+				assert.Contains(t, step.Message, hubDatabaseName(tc.address))
+			}
+
+			mc.Spec.Suspend = false
+			mc.Status.Hub.Migration = step.Record
+			mc.Annotations = backupTaken()
+			assert.Equal(t, HubPhaseMigrate, pass(mc, moved, HubObservation{}).Phase)
+		})
+	}
 
 	alias := movingPlane(v1.HubMigrationMigrating, nil)
 	alias.Spec.Hub.DatabaseConfigRef = "alias-db"
 	fresh := Databases{Hub: &Database{Host: "postgres-c.camunda.svc", Port: 5432, Name: "hub"}}
-	serving := DecideHubMigration(alias, fresh, HubObservation{})
+	serving := pass(alias, fresh, HubObservation{})
 	assert.Equal(t, HubMigration{Phase: HubPhaseNormal}, serving)
 	SetHubStatus(alias, serving, true)
-	assert.Equal(
-		t,
-		&v1.HubStatus{WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress},
-		alias.Status.Hub,
-	)
-	assert.Equal(t, v1.ReasonAwaitingBackup, DecideHubMigration(alias, modelerDatabases(), HubObservation{}).Reason)
+	kept := &v1.HubStatus{WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress}
+	assert.Equal(t, kept, alias.Status.Hub)
+	assert.Equal(t, v1.ReasonAwaitingBackup, pass(alias, modelerDatabases(), HubObservation{}).Reason)
 
-	same := DecideHubMigration(movingPlane(v1.HubMigrationMigrating, nil), modelerDatabases(), HubObservation{})
-	assert.Equal(t, HubPhaseMigrate, same.Phase)
-	assert.Equal(t, modelerAddress, same.Target)
-	assert.False(t, SpentHubBackup(confirmed, modelerDatabases().Hub))
+	same := movingPlane(v1.HubMigrationMigrating, nil)
+	assert.Equal(t, HubPhaseMigrate, pass(same, modelerDatabases(), HubObservation{}).Phase)
+	assert.Equal(t, modelerAddress, same.Status.Hub.WebModelerDatabaseAddress)
 }
 
 // A suspended plane starts no migration, keeps a started one where it is, and
@@ -444,7 +486,7 @@ func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
 	)
 	assert.Equal(
 		t,
-		HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating, Target: modelerAddress},
+		HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating},
 		DecideHubMigration(suspend(movingPlane(v1.HubMigrationMigrating, nil)), modelerDatabases(), HubObservation{}),
 	)
 	assert.Equal(
