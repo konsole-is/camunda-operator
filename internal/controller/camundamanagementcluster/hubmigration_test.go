@@ -448,7 +448,8 @@ func refuseDeployment(key client.ObjectKey) {
 	}
 	Eventually(func(g Gomega) {
 		err := k8sClient.Create(ctx, probe.DeepCopy(), client.DryRunAll)
-		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).To(BeTrue(), "the policy refuses the Deployment")
+		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).
+			To(BeTrue(), "the policy refuses the Deployment")
 	}, timeout, interval).Should(Succeed())
 }
 

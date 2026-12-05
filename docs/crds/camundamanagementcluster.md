@@ -492,7 +492,7 @@ Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user o
 
 ### Move from Web Modeler to Hub
 
-Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler, or at another `DatabaseConfig` of the same database. Hub then migrates that database when it first starts, and the migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
+Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. Another `DatabaseConfig` of the same database counts as the same database. Hub then migrates that database when it first starts, and the migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
 
 1. Back up the database of Management Identity. Camunda does not support a move from 8.10 back to 8.9, so you need this backup to go back. See [Upgrade Camunda 8.9 to 8.10 using Helm](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#prerequisites).
 2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler:
@@ -518,7 +518,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
       # ... the rest of your management cluster
     ```
 
-3. Wait until `HubReady` reads `AwaitingBackup`. Web Modeler is then gone, and no Hub pod runs. While Web Modeler stops, `HubReady` reads `PrerequisiteNotMet`, and the message names what is left. Do not back up the database before `AwaitingBackup`, because Web Modeler can still write to it.
+3. Wait until `HubReady` reads `AwaitingBackup` and `status.hub.migration` reads `Quiesced`. Web Modeler is then gone, and no Hub pod runs. While Web Modeler stops, `HubReady` reads `PrerequisiteNotMet`, and the message names what is left. Do not back up the database before `AwaitingBackup`, because Web Modeler can still write to it.
 
     ```yaml
     status:
@@ -534,7 +534,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
     ```
 
 4. Back up the database that `my-web-modeler-db` names, with the tools of your database server. Camunda describes the backup in [Backup and restore Hub data](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore).
-5. Confirm the backup. An annotation that you set before `AwaitingBackup` also counts, so set it only after the backup of step 4:
+5. Confirm the backup with the annotation below. `HubReady` then moves to `Migrating`. An annotation that you set before `AwaitingBackup` also counts. The migration then starts as soon as Web Modeler is gone. So set it only after the backup of step 4:
 
     ```shell
     kubectl annotate camundamanagementcluster my-management -n my-management-ns \
@@ -547,17 +547,17 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
     kubectl logs -n my-management-ns deployment/my-management-hub-restapi
     ```
 
-Nobody can sign in to Hub during the migration. No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of `spec.hub` or of a Secret that Hub reads restarts the migration pod. Hub then runs the part of the migration that is not complete yet. When the migration is complete, Hub serves with all its replicas. `status.hub.migration` then reads `Completed`, and the migration does not run again. The operator then removes the annotation, so that a later move asks for a new backup.
+Nobody can sign in to Hub during the migration. No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of `spec.hub` or of a Secret that Hub reads restarts the migration pod. Hub then continues with the part of the migration that did not complete. When the migration is complete, Hub serves with all its replicas. `status.hub.migration` then reads `Completed`, and the migration does not run again. After that, the operator removes the annotation. A later move then needs a new backup.
 
-A plane that you suspend during the move stops the migration pod, and `HubReady` reads `Suspended`. When you resume the plane, the move goes on. A suspended plane does not start a migration that has not started yet.
+A plane that you suspend during the move stops the migration pod, and `HubReady` reads `Suspended`. When you resume the plane, the move goes on. If you suspend the plane before the migration starts, the migration starts only after you resume it.
 
-When the migration fails, the message of `HubReady` carries the error, and the plane stays at `Migrating`. The operator does not roll back. If a field of `spec.hub` caused the error, for example the resources of `hub.restapi`, correct it. The migration then starts again on the database as it is. To start again from your backup, remove `spec.hub`, and wait until no Hub pod is left. Then restore the database, and add `spec.hub` again. The plane then asks for the backup again, as in step 3.
+When the migration fails, the message of `HubReady` carries the error, and `HubReady` keeps the reason `Migrating`. The operator does not roll back. If a field of `spec.hub` caused the error, for example the resources of `hub.restapi`, correct it. The migration then starts again on the database as it is. To start again from your backup, remove `spec.hub`, and wait until no Hub pod is left. Then restore the database, and add `spec.hub` again. `HubReady` then reads `AwaitingBackup` again, as in step 3.
 
 While `HubReady` reads `PrerequisiteNotMet` or `AwaitingBackup`, the database of Web Modeler is not changed yet, and you can go back to Web Modeler. Restore the database of Management Identity from your backup. Then, in one change, remove `hub` and put back `console`, `webModeler`, and the 8.9 version of `identity`.
 
 After the migration started, Web Modeler 8.9 does not work on the database any more. To go back then, remove `spec.hub`, and wait until no Hub pod is left. Then restore the databases of Web Modeler and of Management Identity from your backups, and put back Web Modeler as above.
 
-A Hub on another database starts when Web Modeler is gone, without the backup step and without the projects of Web Modeler. The projects stay in the database of Web Modeler, and `status.hub.webModelerDatabase` still names it. If you later point Hub at that database, the plane stops Hub and waits for a backup, as in step 3.
+A Hub on another database skips the backup step and starts when Web Modeler is gone. It starts without the projects of Web Modeler. The projects stay in the database of Web Modeler, and `status.hub.webModelerDatabase` still names it. If you later point that Hub at the database of Web Modeler, the plane stops Hub and waits for a backup, as in step 3.
 
 In the two Keycloak modes, the realm keeps the `console` client of Management Identity 8.9. Management Identity 8.10 does not remove it, and Hub does not use it. Remove it in Keycloak when you no longer need it. The first administrator keeps the roles `Console`, `Web Modeler`, and `Web Modeler Admin`. These roles give the same access in Hub as `DevOps`, `Hub`, and `Hub Admin`, as Camunda describes in [Manage roles](https://docs.camunda.io/docs/self-managed/components/management-identity/application-user-group-role-management/manage-roles/).
 

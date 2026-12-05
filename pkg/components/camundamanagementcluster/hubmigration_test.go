@@ -283,7 +283,11 @@ func TestDecideHubMigrationOnASuspendedPlane(t *testing.T) {
 	assert.Equal(
 		t,
 		HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced},
-		DecideHubMigration(suspend(movingPlane(v1.HubMigrationQuiesced, backupTaken())), modelerDatabases(), HubObservation{}),
+		DecideHubMigration(
+			suspend(movingPlane(v1.HubMigrationQuiesced, backupTaken())),
+			modelerDatabases(),
+			HubObservation{},
+		),
 	)
 	assert.Equal(
 		t,
@@ -336,9 +340,10 @@ func TestSetWebModelerDatabaseRecordsWebModeler(t *testing.T) {
 	databases := Databases{WebModeler: &Database{Host: "postgres.camunda.svc", Port: 5432, Name: "web-modeler"}}
 
 	assert.True(t, SetWebModelerDatabase(mc, databases, nil))
-	assert.Equal(t, &v1.HubStatus{
+	want := &v1.HubStatus{
 		WebModelerDatabase: mc.Spec.WebModeler.DatabaseConfigRef, WebModelerDatabaseAddress: modelerAddress,
-	}, mc.Status.Hub)
+	}
+	assert.Equal(t, want, mc.Status.Hub)
 	assert.False(t, SetWebModelerDatabase(mc, databases, nil))
 }
 
@@ -390,9 +395,12 @@ func TestSetHubStatusRecordsTheStepOfHub(t *testing.T) {
 	assert.Equal(t, v1.HubMigrationQuiesced, refused.Status.Hub.Migration)
 
 	SetHubStatus(mc, step, true)
-	assert.Equal(t, &v1.HubStatus{
-		WebModelerDatabase: "modeler-db", WebModelerDatabaseAddress: modelerAddress, Migration: v1.HubMigrationCompleted,
-	}, mc.Status.Hub)
+	want := &v1.HubStatus{
+		WebModelerDatabase:        "modeler-db",
+		WebModelerDatabaseAddress: modelerAddress,
+		Migration:                 v1.HubMigrationCompleted,
+	}
+	assert.Equal(t, want, mc.Status.Hub)
 
 	fresh := &v1.CamundaManagementCluster{}
 	withHub(fresh)
