@@ -530,10 +530,10 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
         - type: HubReady
           status: "False"
           reason: AwaitingBackup
-          message: 'Web Modeler is gone. Back up the database of DatabaseConfig my-web-modeler-db, then set the annotation camunda.io/hub-migration-backup-taken: "true" on this CamundaManagementCluster. Hub then migrates the Web Modeler data in that database, and the migration cannot be undone'
+          message: 'Web Modeler is gone. Back up the database at postgres.my-management-ns.svc:5432/web-modeler, then set the annotation camunda.io/hub-migration-backup-taken: "true" on this CamundaManagementCluster. Hub then migrates the Web Modeler data in that database, and the migration cannot be undone'
     ```
 
-4. Back up the database that `my-web-modeler-db` names, with the tools of your database server. Camunda describes the backup in [Backup and restore Hub data](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore).
+4. Back up the database that the message names, with the tools of your database server. Camunda describes the backup in [Backup and restore Hub data](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore).
 5. Confirm the backup with the annotation below. `HubReady` then moves to `Migrating`. An annotation that you set before `AwaitingBackup` also counts. The migration then starts as soon as Web Modeler is gone. So set it only after the backup of step 4:
 
     ```shell
