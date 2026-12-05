@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -564,6 +564,8 @@
       
         
       
+        
+      
     
     
     
@@ -815,6 +817,34 @@
     
   
     Environments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fleet-manager/database-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database classes
   
 
     
@@ -2997,7 +3027,10 @@ conformance modules instead of a release. A program that pins the root module
 at a commit on <code>main</code> must also require the api and conformance modules at the
 same commit.</p>
 <p>Plugin authors import the conformance module to test a plugin. See
-<a href="../guides/writing-a-plugin/#run-the-conformance-suite">Run the conformance suite</a>.</p>
+<a href="../guides/writing-a-plugin/#run-the-conformance-suite">Run the conformance suite</a>.
+The authors of a class controller call <code>conformance.RunClass</code> from the same
+module. See
+<a href="../guides/writing-a-class-controller/#run-the-conformance-checks">Run the conformance checks</a>.</p>
 
 
 

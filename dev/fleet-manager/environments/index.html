@@ -16,7 +16,7 @@
         <link rel="prev" href="../management-planes/">
       
       
-        <link rel="next" href="../platform-and-connections/">
+        <link rel="next" href="../database-classes/">
       
       
         
@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -461,6 +461,8 @@
   
     
     
+      
+        
       
         
       
@@ -919,6 +921,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3175,7 +3205,7 @@
 </span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">  </span><span class="c1"># ... the rest of your environment</span>
 </span></code></pre></div>
 <p>A cluster can use only the presets, the database server classes, and the releases that its environment allows. The Elasticsearch presets are for the built-in option <strong>New Elasticsearch cluster</strong>. The classes are for the built-in option <strong>New PostgreSQL server</strong>, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.</p>
-<p>A database server class says which controller runs a PostgreSQL server. The operator ships the class <code>cloudnative-pg</code>. The list shows the state of each class that is not accepted. With <code>No controller accepted the class</code>, no controller serves the class, and its servers get no status and do not start. A class that its controller refused shows the reason of the refusal. Its servers keep running. With <code>InvalidParameters</code>, they are not Ready, with the reason <code>ClassNotAccepted</code>.</p>
+<p>A database server class says which controller runs a PostgreSQL server. The operator ships the class <code>cloudnative-pg</code>. <a href="../database-classes/">Database classes</a> shows each class with its settings, its size offers, and its servers. The list in the editor shows the state of each class that is not accepted. With <code>No controller accepted the class</code>, no controller serves the class, and its servers get no status and do not start. A class that its controller refused shows the reason of the refusal. Its servers keep running. With <code>InvalidParameters</code>, they are not Ready, with the reason <code>ClassNotAccepted</code>.</p>
 <p>A cluster that names no release uses the default release. A cluster that names no platform config uses the one of the environment. So a change of either default moves such clusters to the new value.</p>
 <h2 id="storage-and-access-options">Storage and access options<a class="headerlink" href="#storage-and-access-options" title="Permanent link">&para;</a></h2>
 <p>Each storage and access choice of a cluster, such as <strong>Backup storage</strong> or <strong>Access</strong>, has a row in the part <strong>Sections</strong> of the editor. The API calls such a choice a section. An option is a registration that serves the choice, for example <code>rustfs</code> for backups:</p>
@@ -3365,13 +3395,13 @@
         
         
           
-          <a href="../platform-and-connections/" class="md-footer__link md-footer__link--next" aria-label="Next: Platform config and connections">
+          <a href="../database-classes/" class="md-footer__link md-footer__link--next" aria-label="Next: Database classes">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Platform config and connections
+                Database classes
               </div>
             </div>
             <div class="md-footer__button md-icon">

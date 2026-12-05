@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -461,6 +461,8 @@
   
     
     
+      
+        
       
         
       
@@ -928,6 +930,34 @@
     
   
     Environments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database classes
   
 
     
@@ -3279,7 +3309,7 @@
 <p>The <strong>Settings</strong> tab lists the parameters of the option. <strong>Edit settings</strong> opens the same editor as on the <strong>Claim</strong> tab.</p>
 <p>The options <strong>New Elasticsearch cluster</strong> and <strong>New PostgreSQL server</strong> also show the version and the conditions of the storage that they made. An Elasticsearch cluster also shows its volumes. A PostgreSQL server also shows:</p>
 <ul>
-<li>Its class. A class that is not accepted shows its state. With <code>No controller accepted the class</code>, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.</li>
+<li>Its class, which links to the page of the class in <a href="../database-classes/">Database classes</a> when the class exists. A class that is not accepted shows its state. With <code>No controller accepted the class</code>, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.</li>
 <li>The <strong>Earliest restore point</strong>, from <code>status.reachableFrom</code>.</li>
 <li><strong>Not used by the class</strong>: each field of the server that its class does not use, from <code>status.ignoredFields</code>.</li>
 <li><strong>PostgreSQL parameters</strong>: each parameter that the server gives to PostgreSQL, with its value, from <code>status.parameters</code>. The list holds the defaults of the class and the values of the option and the claim. A change of some parameters restarts the instances.</li>
