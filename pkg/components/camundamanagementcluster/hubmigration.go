@@ -206,8 +206,8 @@ func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
 }
 
 // hubDatabaseName names the database that Hub reads at address, for a message
-// that a user reads. An empty address is a datasource URL that the workload
-// block of Hub takes from a reference.
+// that a user reads. An empty address is one that the operator cannot read
+// from hub.restapi.extraEnv.
 func hubDatabaseName(address string) string {
 	if address == "" {
 		return "the database that SPRING_DATASOURCE_URL in hub.restapi.extraEnv names"
