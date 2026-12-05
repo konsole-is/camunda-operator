@@ -65,10 +65,13 @@ type postgresValues struct {
 	Instances     *int32
 	StorageSize   *resource.Quantity
 	RetentionDays *int32
+	Parameters    map[string]string
 }
 
-// merged returns v with each value of overrides that is set over it.
+// merged returns v with each value of overrides that is set over it. The
+// parameters of overrides go over those of v one by one.
 func (v postgresValues) merged(overrides postgresValues) postgresValues {
+	v.Parameters = adapter.MergePostgresParameters(v.Parameters, overrides.Parameters)
 	if overrides.Size != nil {
 		v.Size = overrides.Size
 	}
@@ -136,9 +139,10 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 }
 
 // decodePostgresParameters decodes parameters with no unknown field. A value
-// that does not decode, and a size that adapter.CheckServerSize refuses,
-// return a *conditions.PreCheckFailure with reason InvalidParameters, whose
-// message names the field.
+// that does not decode, a size that adapter.CheckServerSize refuses, and
+// PostgreSQL parameters that adapter.CheckPostgresParameters refuses return a
+// *conditions.PreCheckFailure with reason InvalidParameters, whose message
+// names the field.
 func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParameters, error) {
 	var top map[string]json.RawMessage
 	if err := adapter.DecodeStrict(parameters, &top); err != nil {
@@ -154,6 +158,7 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 		"instances":     &p.Instances,
 		"storageSize":   &p.StorageSize,
 		"retentionDays": &p.RetentionDays,
+		"parameters":    &p.Parameters,
 		"overrides":     &overrides,
 	}); err != nil {
 		return postgresParameters{}, err
@@ -164,11 +169,16 @@ func decodePostgresParameters(parameters *apiextensionsv1.JSON) (postgresParamet
 		"instances":     &p.Overrides.Instances,
 		"storageSize":   &p.Overrides.StorageSize,
 		"retentionDays": &p.Overrides.RetentionDays,
+		"parameters":    &p.Overrides.Parameters,
 	}); err != nil {
 		return postgresParameters{}, err
 	}
 
 	if err := adapter.CheckServerSize(p.Size, p.Overrides.Size); err != nil {
+		return postgresParameters{}, err
+	}
+
+	if err := adapter.CheckPostgresParameters(p.Parameters, p.Overrides.Parameters); err != nil {
 		return postgresParameters{}, err
 	}
 
@@ -195,6 +205,7 @@ func postgresServer(
 			ReleaseRef: p.ReleaseRef,
 			Size:       values.Size,
 			Instances:  values.Instances,
+			Parameters: values.Parameters,
 			Identity: &v1.DatabaseServerIdentity{
 				ServiceAccountName: name + pluginstartup.SuffixDatabaseServerAccount,
 			},

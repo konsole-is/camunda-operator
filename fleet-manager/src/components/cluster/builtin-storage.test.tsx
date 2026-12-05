@@ -148,6 +148,86 @@ describe("BuiltinStorage", () => {
     ).toEqual(["spec.size.instanceClass", "spec.storage.encryption"]);
   });
 
+  it("lists the PostgreSQL parameters that the server runs, from its status", () => {
+    const object = databaseServer({
+      parameters: { work_mem: "16MB", log_min_duration_statement: "1s" },
+      conditions: [
+        fixtureCondition(
+          "ParametersReady",
+          "False",
+          "ParameterRefused",
+          "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it.",
+        ),
+      ],
+    });
+    // The spec can run ahead of the status, so the table never reads it.
+    object.spec.parameters = { work_mem: "32MB", log_destination: "stderr" };
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object,
+          serverClass: serverClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    const table = within(box).getByRole("table", {
+      name: "PostgreSQL parameters",
+    });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual(["log_min_duration_statement1s", "work_mem16MB"]);
+    expect(
+      within(box).getByText(/A change of some parameters restarts/),
+    ).toBeTruthy();
+    expect(within(box).getByText("ParametersReady")).toBeTruthy();
+  });
+
+  it("shows no parameter table for a server that runs none", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer({}),
+          serverClass: serverClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(
+      within(box).queryByRole("table", { name: "PostgreSQL parameters" }),
+    ).toBeNull();
+  });
+
+  it("names parameters that are not a map of texts", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer({ parameters: { max_connections: 300 } }),
+          serverClass: serverClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "DatabaseServer" });
+    expect(
+      within(box).getByText("The parameters are not a map of texts."),
+    ).toBeTruthy();
+  });
+
   it.each([
     [
       "has no Accepted condition",

@@ -19,8 +19,11 @@ const NOT_REPORTED = "Not reported yet";
  * request of built-in storage, with what its status holds. For an
  * ElasticsearchCluster: the version, the snapshot repository, and the
  * volumes. For a DatabaseServer: its class with the state of the class, the
- * version, the earliest restore point, the recovery, and the fields that
- * the class does not use. Then the conditions. A field that the status does
+ * version, the earliest restore point, the recovery, the fields that the
+ * class does not use, and the PostgreSQL parameters that the server runs,
+ * from status.parameters, with a note that a change can restart the
+ * instances. Then the conditions, which
+ * hold ParametersReady. A field that the status does
  * not hold says "Not reported yet". unread holds the kinds that the page
  * could not read or that are out of date: while it holds the kind of
  * storage, the box names that kind, and for an object that it has, it
@@ -106,6 +109,37 @@ export function BuiltinStorage({
               </>
             )}
           </Terms>
+          {facts.parameters && (
+            <>
+              <table
+                aria-label="PostgreSQL parameters"
+                className="w-full text-sm"
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>PostgreSQL parameter</TableHead>
+                    <TableHead>Value</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {facts.parameters.map((parameter) => (
+                    <TableRow key={parameter.name}>
+                      <TableCell className="font-mono text-xs whitespace-normal wrap-anywhere">
+                        {parameter.name}
+                      </TableCell>
+                      <TableCell className="whitespace-normal wrap-anywhere">
+                        {parameter.value}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </table>
+              <p className="text-sm text-muted">
+                A change of some parameters restarts the instances of the
+                server. A server with one instance is down during the restart.
+              </p>
+            </>
+          )}
           {storage.kind === "DatabaseServer" ? null : facts.volumes.length >
             0 ? (
             <table aria-label="Volumes" className="w-full text-sm">

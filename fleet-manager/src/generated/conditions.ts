@@ -100,6 +100,7 @@ export const coreDatabaseServerConditionTypes = [
   "ContractReady",
   "MirroredSecretsReady",
   "MonitoringReady",
+  "ParametersReady",
   "Ready",
 ] as const;
 export type CoreDatabaseServerConditionType = (typeof coreDatabaseServerConditionTypes)[number];

@@ -18,6 +18,7 @@ package adapter
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,6 +27,55 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
+
+func TestMergePostgresParametersTakesEachOverrideOverTheBase(t *testing.T) {
+	base := map[string]string{"work_mem": "8MB", "max_connections": "200"}
+	overrides := map[string]string{"work_mem": "32MB", "log_min_duration_statement": "1s"}
+
+	merged := MergePostgresParameters(base, overrides)
+
+	assert.Equal(
+		t, map[string]string{
+			"work_mem":                   "32MB",
+			"max_connections":            "200",
+			"log_min_duration_statement": "1s",
+		}, merged,
+	)
+	assert.Equal(t, "8MB", base["work_mem"], "the base is not changed")
+}
+
+// Each map fits the schema of the registration, and the merge does not fit
+// the DatabaseServer. The API server would refuse the server on every pass.
+func TestCheckPostgresParametersRefusesAMergeOverTheLimitOfTheServer(t *testing.T) {
+	numbered := func(from, to int) map[string]string {
+		m := map[string]string{}
+		for i := from; i < to; i++ {
+			m[fmt.Sprintf("custom.p%d", i)] = "on"
+		}
+		return m
+	}
+
+	require.NoError(t, CheckPostgresParameters(numbered(0, 64), nil))
+	require.NoError(t, CheckPostgresParameters(numbered(0, 64), numbered(0, 64)), "the same names merge into one")
+	require.NoError(t, CheckPostgresParameters(numbered(0, 40), numbered(30, 64)))
+
+	err := CheckPostgresParameters(numbered(0, 40), numbered(40, 65))
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+	assert.Contains(t, failure.Message, "hold 65 PostgreSQL parameters")
+	assert.Contains(t, failure.Message, "at most 64")
+}
+
+func TestMergePostgresParametersOfNothingIsNil(t *testing.T) {
+	assert.Nil(t, MergePostgresParameters(nil, nil))
+	assert.Nil(t, MergePostgresParameters(map[string]string{}, nil))
+	assert.Equal(
+		t,
+		map[string]string{"work_mem": "8MB"},
+		MergePostgresParameters(nil, map[string]string{"work_mem": "8MB"}),
+	)
+}
 
 func TestDecodeFieldsDecodesEachFieldByItsExactName(t *testing.T) {
 	var name string
