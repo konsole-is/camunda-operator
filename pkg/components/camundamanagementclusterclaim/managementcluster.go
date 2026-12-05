@@ -51,13 +51,13 @@ var slotFields = map[string]slotField{
 	claimpolicy.PathKeycloakExternalURL: keycloakField(func(k *v1.ManagedKeycloakSpec) *string {
 		return &k.ExternalURL
 	}),
-	planedatabases.Of(planedatabases.Keycloak).FieldPath: keycloakField(func(k *v1.ManagedKeycloakSpec) *string {
+	planedatabases.Of(planedatabases.Keycloak).FieldPaths[0]: keycloakField(func(k *v1.ManagedKeycloakSpec) *string {
 		return &k.DatabaseConfigRef
 	}),
 	claimpolicy.PathIdentityExternalURL: func(s *v1.CamundaManagementClusterSpec) *string {
 		return &s.Identity.ExternalURL
 	},
-	planedatabases.Of(planedatabases.Identity).FieldPath: func(s *v1.CamundaManagementClusterSpec) *string {
+	planedatabases.Of(planedatabases.Identity).FieldPaths[0]: func(s *v1.CamundaManagementClusterSpec) *string {
 		return &s.Identity.DatabaseConfigRef
 	},
 	claimpolicy.PathConsoleExternalURL: func(s *v1.CamundaManagementClusterSpec) *string {
@@ -72,7 +72,9 @@ var slotFields = map[string]slotField{
 	claimpolicy.PathWebModelerWebsocketsExternalURL: webModelerField(func(w *v1.WebModelerSpec) *string {
 		return &w.WebsocketsExternalURL
 	}),
-	planedatabases.Of(planedatabases.WebModeler).FieldPath: webModelerField(func(w *v1.WebModelerSpec) *string {
+	// Hub uses the database of Web Modeler, so the output of Web Modeler
+	// fills the field of the one of the two that the plane runs.
+	planedatabases.Of(planedatabases.WebModeler).FieldPaths[0]: webModelerField(func(w *v1.WebModelerSpec) *string {
 		return &w.DatabaseConfigRef
 	}),
 	claimpolicy.PathHubExternalURL: hubField(func(h *v1.HubSpec) *string {
@@ -81,7 +83,7 @@ var slotFields = map[string]slotField{
 	claimpolicy.PathHubWebsocketsExternalURL: hubField(func(h *v1.HubSpec) *string {
 		return &h.WebsocketsExternalURL
 	}),
-	planedatabases.Of(planedatabases.Hub).FieldPath: hubField(func(h *v1.HubSpec) *string {
+	planedatabases.Of(planedatabases.WebModeler).FieldPaths[1]: hubField(func(h *v1.HubSpec) *string {
 		return &h.DatabaseConfigRef
 	}),
 }

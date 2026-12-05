@@ -190,18 +190,6 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 				c.Spec.Versions.Console = "8.9.122"
 			}, "hub replaces console and webModeler; remove them",
 		),
-		Entry(
-			"refuses Hub in a keycloak mode without the email of the admin",
-			hubPlaneClaim, func(c *planeClaim) { c.Spec.Management.Identity.Admin.Email = "" },
-			"identity.admin.email is required when hub is set in a keycloak mode",
-		),
-		Entry(
-			"admits Hub in the oidc mode without the email of the admin",
-			validPlaneClaim, func(c *planeClaim) {
-				c.Spec.Management.Hub = hubPlaneClaim().Spec.Management.Hub
-				c.Spec.Versions = fleetv1alpha1.ManagementVersions{Identity: "8.10.7", Hub: "8.10.9"}
-			}, "",
-		),
 
 		Entry(
 			"admits versions.keycloak in the oidc mode",

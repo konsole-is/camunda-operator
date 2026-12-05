@@ -25,78 +25,46 @@ import (
 func TestComponentsKeepTheOrderOfAll(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, []Component{Keycloak, Identity, WebModeler, Hub}, Components())
+	assert.Equal(t, []Component{Keycloak, Identity, WebModeler}, Components())
 }
 
-// Two components with one name would publish one output or fill one field
+// Two components with one name would publish one output or one Database
 // twice.
 func TestEachComponentHasNamesOfItsOwn(t *testing.T) {
 	t.Parallel()
 
 	columns := map[string]func(Database) string{
-		"component":  func(d Database) string { return string(d.Component) },
-		"title":      func(d Database) string { return d.Title },
-		"output":     func(d Database) string { return d.Output },
-		"field path": func(d Database) string { return d.FieldPath },
+		"component":    func(d Database) string { return string(d.Component) },
+		"title":        func(d Database) string { return d.Title },
+		"output":       func(d Database) string { return d.Output },
+		"name suffix":  func(d Database) string { return d.NameSuffix },
+		"logical name": func(d Database) string { return d.LogicalName },
 	}
 
 	for column, value := range columns {
-		assertUnique(t, All, column, value)
+		seen := map[string]bool{}
+		for _, d := range All {
+			v := value(d)
+			assert.NotEmpty(t, v, "%s of %s", column, d.Component)
+			assert.False(t, seen[v], "%s %q of %s is not unique", column, v, d.Component)
+			seen[v] = true
+		}
 	}
 }
 
-// Two Databases with one name or one logical database would write one
-// object or one database twice.
-func TestEachDatabaseHasNamesOfItsOwn(t *testing.T) {
+// Two outputs that fill one field would overwrite each other.
+func TestEachFieldPathHasOneOutput(t *testing.T) {
 	t.Parallel()
-
-	var databases []Database
-	for _, c := range Distinct() {
-		databases = append(databases, Of(c))
-	}
-
-	assertUnique(t, databases, "name suffix", func(d Database) string { return d.NameSuffix })
-	assertUnique(t, databases, "logical name", func(d Database) string { return d.LogicalName })
-}
-
-func assertUnique(t *testing.T, databases []Database, column string, value func(Database) string) {
-	t.Helper()
 
 	seen := map[string]bool{}
-	for _, d := range databases {
-		v := value(d)
-		assert.NotEmpty(t, v, "%s of %s", column, d.Component)
-		assert.False(t, seen[v], "%s %q of %s is not unique", column, v, d.Component)
-		seen[v] = true
+	for _, d := range All {
+		assert.NotEmpty(t, d.FieldPaths, d.Component)
+		for _, path := range d.FieldPaths {
+			assert.NotEmpty(t, path, d.Component)
+			assert.False(t, seen[path], "field path %q of %s is not unique", path, d.Component)
+			seen[path] = true
+		}
 	}
-}
-
-// A plane that moves from Web Modeler to Hub keeps the data of Web Modeler.
-func TestHubUsesTheDatabaseOfWebModeler(t *testing.T) {
-	t.Parallel()
-
-	hub, webModeler := Of(Hub), Of(WebModeler)
-
-	assert.True(t, Shares(Hub, WebModeler))
-	assert.Equal(t, webModeler.NameSuffix, hub.NameSuffix)
-	assert.Equal(t, webModeler.LogicalName, hub.LogicalName)
-	assert.Equal(t, "hubDatabaseConfig", hub.Output)
-	assert.Equal(t, "spec.hub.databaseConfigRef", hub.FieldPath)
-}
-
-func TestSharesOnlyTheDatabaseOfOneName(t *testing.T) {
-	t.Parallel()
-
-	assert.True(t, Shares(Identity, Identity))
-	assert.False(t, Shares(Identity, WebModeler))
-	assert.False(t, Shares(Hub, Keycloak))
-	assert.False(t, Shares("console", "console"), "a component that is not in All shares none")
-}
-
-func TestDistinctNamesTheFirstComponentOfEachDatabase(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, []Component{Keycloak, Identity, WebModeler}, Distinct())
 }
 
 func TestOfReturnsTheDatabaseOfTheComponent(t *testing.T) {
@@ -108,7 +76,7 @@ func TestOfReturnsTheDatabaseOfTheComponent(t *testing.T) {
 	assert.Equal(t, "webModelerDatabaseConfig", d.Output)
 	assert.Equal(t, "web-modeler", d.NameSuffix)
 	assert.Equal(t, "web_modeler", d.LogicalName)
-	assert.Equal(t, "spec.webModeler.databaseConfigRef", d.FieldPath)
+	assert.Equal(t, []string{"spec.webModeler.databaseConfigRef", "spec.hub.databaseConfigRef"}, d.FieldPaths)
 }
 
 func TestOfAnUnknownComponentIsTheZeroDatabase(t *testing.T) {

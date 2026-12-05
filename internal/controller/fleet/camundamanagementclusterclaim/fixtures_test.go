@@ -58,14 +58,11 @@ const (
 	ownIdentityURL = "https://own.example.com/identity"
 )
 
-// databaseOutputs are the outputs of every management-database request. Hub
-// gets the DatabaseConfig of Web Modeler, as the built-in registrations give
-// it.
+// databaseOutputs are the outputs of every management-database request.
 var databaseOutputs = map[string]string{
 	planedatabases.Of(planedatabases.Keycloak).Output:   "plane-keycloak",
 	planedatabases.Of(planedatabases.Identity).Output:   "plane-identity",
 	planedatabases.Of(planedatabases.WebModeler).Output: "plane-webmodeler",
-	planedatabases.Of(planedatabases.Hub).Output:        "plane-webmodeler",
 }
 
 // createFixtures creates the core sections, the built-in and test

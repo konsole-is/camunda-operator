@@ -190,12 +190,14 @@ var slotTable = append([]slotField{
 }, managementDatabaseFields()...)
 
 func managementDatabaseFields() []slotField {
-	fields := make([]slotField, 0, len(planedatabases.All))
+	var fields []slotField
 	for _, d := range planedatabases.All {
-		fields = append(fields, slotField{
-			claimKind: planeClaim, slot: pluginsv1alpha1.SlotManagementDatabases,
-			kind: KindCamundaManagementCluster, path: d.FieldPath, output: d.Output,
-		})
+		for _, path := range d.FieldPaths {
+			fields = append(fields, slotField{
+				claimKind: planeClaim, slot: pluginsv1alpha1.SlotManagementDatabases,
+				kind: KindCamundaManagementCluster, path: path, output: d.Output,
+			})
+		}
 	}
 
 	return fields

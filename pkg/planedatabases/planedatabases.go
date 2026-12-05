@@ -15,16 +15,14 @@ limitations under the License.
 */
 
 // Package planedatabases lists the components of a management plane that get
-// a database, with each name that the plugin contract publishes for that
-// database. It imports only the standard library, so the packages under pkg/
-// and internal/ can all read it.
+// a database of their own, with each name that the plugin contract publishes
+// for that database. It imports nothing, so the packages under pkg/ and
+// internal/ can all read it.
 package planedatabases
 
-import "slices"
-
-// Component is a component of a management plane that gets a database. Its
-// value is the key of the component in the parameters of the management
-// database registrations.
+// Component is a component of a management plane that gets a database of its
+// own. Its value is the key of the component in the parameters of the
+// management database registrations.
 type Component string
 
 // The components of a management plane that get a database.
@@ -32,7 +30,6 @@ const (
 	Keycloak   Component = "keycloak"
 	Identity   Component = "identity"
 	WebModeler Component = "webModeler"
-	Hub        Component = "hub"
 )
 
 // Database holds the names of the database of one component.
@@ -43,14 +40,15 @@ type Database struct {
 	Title string
 	// Output is the output key that holds the name of the DatabaseConfig.
 	Output string
-	// NameSuffix ends the name of the Database: <plane>-<NameSuffix>. Two
-	// components with one NameSuffix share one Database, see Shares.
+	// NameSuffix ends the name of the Database: <plane>-<NameSuffix>.
 	NameSuffix string
 	// LogicalName is the logical database on the server.
 	LogicalName string
-	// FieldPath is the field of the CamundaManagementCluster that the output
-	// fills, in the field path grammar of the fleet manager.
-	FieldPath string
+	// FieldPaths are the fields of the CamundaManagementCluster that the
+	// output fills, in the field path grammar of the fleet manager. A plane
+	// runs at most one of their components, and only its field gets the
+	// value.
+	FieldPaths []string
 }
 
 // OutputDescription returns the description of the output of d.
@@ -59,10 +57,9 @@ func (d Database) OutputDescription() string {
 }
 
 // All are the databases of all components, in the order keycloak, identity,
-// webModeler, hub. The schemas, the outputs, and the Databases follow this
-// order. Hub uses the Database of Web Modeler, so that a plane that moves
-// from Web Modeler to Hub keeps its data. Its output and its field are its
-// own.
+// webModeler. The schemas, the outputs, and the Databases follow this order.
+// Hub uses the database of Web Modeler, so that a plane that moves from Web
+// Modeler to Hub keeps its projects.
 var All = []Database{
 	{
 		Component:   Keycloak,
@@ -70,7 +67,7 @@ var All = []Database{
 		Output:      "keycloakDatabaseConfig",
 		NameSuffix:  "keycloak",
 		LogicalName: "keycloak",
-		FieldPath:   "spec.identityProvider.keycloak.databaseConfigRef",
+		FieldPaths:  []string{"spec.identityProvider.keycloak.databaseConfigRef"},
 	},
 	{
 		Component:   Identity,
@@ -78,7 +75,7 @@ var All = []Database{
 		Output:      "identityDatabaseConfig",
 		NameSuffix:  "identity",
 		LogicalName: "identity",
-		FieldPath:   "spec.identity.databaseConfigRef",
+		FieldPaths:  []string{"spec.identity.databaseConfigRef"},
 	},
 	{
 		Component:   WebModeler,
@@ -86,15 +83,7 @@ var All = []Database{
 		Output:      "webModelerDatabaseConfig",
 		NameSuffix:  "web-modeler",
 		LogicalName: "web_modeler",
-		FieldPath:   "spec.webModeler.databaseConfigRef",
-	},
-	{
-		Component:   Hub,
-		Title:       "Hub",
-		Output:      "hubDatabaseConfig",
-		NameSuffix:  "web-modeler",
-		LogicalName: "web_modeler",
-		FieldPath:   "spec.hub.databaseConfigRef",
+		FieldPaths:  []string{"spec.webModeler.databaseConfigRef", "spec.hub.databaseConfigRef"},
 	},
 }
 
@@ -118,25 +107,4 @@ func Components() []Component {
 	}
 
 	return components
-}
-
-// Shares reports whether the components a and b use one Database. A
-// component shares its own Database. A component that is not in All shares
-// none.
-func Shares(a, b Component) bool {
-	suffix := Of(a).NameSuffix
-	return suffix != "" && suffix == Of(b).NameSuffix
-}
-
-// Distinct returns one component for each Database of All: the first
-// component of All that uses it, in the order of All.
-func Distinct() []Component {
-	var distinct []Component
-	for _, c := range Components() {
-		if !slices.ContainsFunc(distinct, func(d Component) bool { return Shares(c, d) }) {
-			distinct = append(distinct, c)
-		}
-	}
-
-	return distinct
 }

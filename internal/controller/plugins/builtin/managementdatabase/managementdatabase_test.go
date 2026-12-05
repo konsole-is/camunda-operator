@@ -55,34 +55,6 @@ func TestManagementDatabasesParseDeduplicatesAndOrders(t *testing.T) {
 	)
 }
 
-// A plane that moves from Web Modeler to Hub keeps the data of Web Modeler.
-func TestManagementDatabasesGiveHubTheDatabaseConfigOfWebModeler(t *testing.T) {
-	request := planeRequest(`["identity","hub"]`)
-
-	assert.Equal(
-		t, []adapter.ContractRef{
-			{Output: "identityDatabaseConfig", Kind: adapter.KindDatabaseConfig, Name: "ops-identity"},
-			{Output: "hubDatabaseConfig", Kind: adapter.KindDatabaseConfig, Name: "ops-web-modeler"},
-		}, Handler{}.Contracts(request),
-	)
-}
-
-func TestManagementDatabasesRefuseWebModelerAndHubTogether(t *testing.T) {
-	request := planeRequest(`["hub","identity","webModeler"]`)
-
-	_, err := Handler{}.Build(request, nil)
-
-	var failure *conditions.PreCheckFailure
-	require.ErrorAs(t, err, &failure)
-	assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
-	assert.Equal(
-		t,
-		"spec.parameters.databases lists webModeler and hub, which share one Database. List one of them",
-		failure.Message,
-	)
-	assert.Nil(t, Handler{}.Contracts(request))
-}
-
 func TestManagementDatabasesReadTheListedDatabaseConfigs(t *testing.T) {
 	s := buildFor(t, planeRequest(`["keycloak","identity"]`))
 
@@ -237,7 +209,7 @@ func TestManagementDatabasesReportTheServer(t *testing.T) {
 func TestManagementDatabasesWarnAboutTheOwnedDatabaseOfARemovedComponent(t *testing.T) {
 	request := planeRequest(`["identity"]`)
 	request.UID = requestUID
-	owned := liveDatabases(liveWebModelerDatabase(request.UID))
+	owned := liveDatabases(liveDatabase("ops-web-modeler", request.UID))
 
 	s, err := Handler{}.Build(request, owned)
 	require.NoError(t, err)
@@ -252,13 +224,10 @@ func TestManagementDatabasesDoNotWarnWithoutAnOwnedDatabase(t *testing.T) {
 	}{
 		"the Database is gone": {`["identity"]`, liveDatabases()},
 		"the Database has another owner": {
-			`["identity"]`, liveDatabases(liveWebModelerDatabase("other-uid")),
+			`["identity"]`, liveDatabases(liveDatabase("ops-web-modeler", "other-uid")),
 		},
 		"the component is listed": {
-			`["identity","webModeler"]`, liveDatabases(liveWebModelerDatabase(requestUID)),
-		},
-		"a component that shares the Database is listed": {
-			`["identity","hub"]`, liveDatabases(liveWebModelerDatabase(requestUID)),
+			`["identity","webModeler"]`, liveDatabases(liveDatabase("ops-web-modeler", requestUID)),
 		},
 	}
 
@@ -444,11 +413,11 @@ func buildFor(t *testing.T, request *pluginsv1alpha1.PluginRequest) adapter.Serv
 	return s
 }
 
-// liveWebModelerDatabase returns the Database ops-web-modeler in the
-// namespace of planeRequest, with an owner reference to uid.
-func liveWebModelerDatabase(uid types.UID) *v1.Database {
+// liveDatabase returns the Database name in the namespace of planeRequest,
+// with an owner reference to uid.
+func liveDatabase(name string, uid types.UID) *v1.Database {
 	return &v1.Database{ObjectMeta: metav1.ObjectMeta{
-		Name: "ops-web-modeler", Namespace: "my-cluster-ns",
+		Name: name, Namespace: "my-cluster-ns",
 		OwnerReferences: []metav1.OwnerReference{{
 			APIVersion: pluginsv1alpha1.GroupVersion.String(), Kind: "PluginRequest", Name: "ops", UID: uid,
 		}},

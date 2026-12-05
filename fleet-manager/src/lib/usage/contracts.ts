@@ -595,7 +595,6 @@ const OUTPUT_CONTRACTS: Readonly<Record<string, readonly ContractKind[]>> = {
   keycloakDatabaseConfig: ["DatabaseConfig"],
   identityDatabaseConfig: ["DatabaseConfig"],
   webModelerDatabaseConfig: ["DatabaseConfig"],
-  hubDatabaseConfig: ["DatabaseConfig"],
 };
 
 // outputContractsOf returns the contracts that value of output names. For the

@@ -113,7 +113,8 @@ export const SLOT_FIELDS: readonly SlotField[] = (
           ["spec", "webModeler", "databaseConfigRef"],
           "webModelerDatabaseConfig",
         ],
-        [["spec", "hub", "databaseConfigRef"], "hubDatabaseConfig"],
+        // Hub uses the database of Web Modeler.
+        [["spec", "hub", "databaseConfigRef"], "webModelerDatabaseConfig"],
       ] as const
     ).map(([names, output]): Row => ({
       claimKind: plane,

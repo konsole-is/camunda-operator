@@ -40,15 +40,15 @@ type Backing struct {
 	Server *concepts.Data[v1.DatabaseServer]
 	// Databases holds the Ready condition of the Database of each listed
 	// component once it is read. The zero condition means it has none.
-	// Components that share a Database share its cell.
 	Databases map[planedatabases.Component]*concepts.Data[metav1.Condition]
 }
 
 // NewBacking returns the component with condition type conditionType. While
 // the request lives, it applies the server and the listed databases, and
-// deletes each Database that no listed component uses. While the request is
-// deleted, it applies the deletion policy to the server and to the Database
-// of every component. Every object is deleted only if the owner owns it.
+// deletes the Database of each component that is not listed. While the
+// request is deleted, it applies the deletion policy to the server and to the
+// Database of every component. Every object is deleted only if the owner owns
+// it.
 func NewBacking(v Values, lifecycle pluginbacking.Lifecycle, conditionType string) (Backing, error) {
 	backing := Backing{
 		Server:    concepts.NewData[v1.DatabaseServer]("server"),
@@ -68,12 +68,9 @@ func NewBacking(v Values, lifecycle pluginbacking.Lifecycle, conditionType strin
 		WithName("backing").
 		WithConditionType(component.ConditionType(conditionType)).
 		WithResource(server, lifecycle.Options(false)...)
-	for _, c := range planedatabases.Distinct() {
+	for _, c := range planedatabases.Components() {
 		db := database.NewBuilder(Database(v, c))
-		users := slices.DeleteFunc(slices.Clone(v.Databases), func(l planedatabases.Component) bool {
-			return !planedatabases.Shares(l, c)
-		})
-		listed := len(users) > 0
+		listed := slices.Contains(v.Databases, c)
 		if listed {
 			cell := concepts.NewData[metav1.Condition](string(c))
 			database.ExtractInto(db, cell, func(d v1.Database) (metav1.Condition, error) {
@@ -82,9 +79,7 @@ func NewBacking(v Values, lifecycle pluginbacking.Lifecycle, conditionType strin
 				}
 				return metav1.Condition{}, nil
 			})
-			for _, u := range users {
-				backing.Databases[u] = cell
-			}
+			backing.Databases[c] = cell
 		}
 
 		res, err := db.Build()

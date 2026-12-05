@@ -105,46 +105,6 @@ var _ = Describe("Built-in management databases", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("gives Hub the Database of Web Modeler when hub takes the place of webModeler", func() {
-		request, plane := newPlaneRequest(`["identity","webModeler"]`, pluginsv1alpha1.DeletionPolicyDelete)
-		for _, c := range []string{"-identity", "-web-modeler"} {
-			createContract(newDatabaseConfig(plane + c))
-		}
-		db := &v1.Database{ObjectMeta: metav1.ObjectMeta{Name: plane + "-web-modeler", Namespace: "default"}}
-		Eventually(func(g Gomega) {
-			g.Expect(liveRequest(g, request).Status.Outputs).
-				To(HaveKeyWithValue("webModelerDatabaseConfig", plane+"-web-modeler"))
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(db), db)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		uid := db.UID
-
-		Eventually(func() error {
-			var live pluginsv1alpha1.PluginRequest
-			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(request), &live); err != nil {
-				return err
-			}
-			live.Spec.Parameters = &apiextensionsv1.JSON{
-				Raw: []byte(`{"class":"cloudnative-pg","storageSize":"10Gi","databases":["identity","hub"]}`),
-			}
-			return k8sClient.Update(ctx, &live)
-		}, timeout, interval).Should(Succeed())
-
-		Eventually(func(g Gomega) {
-			live := liveRequest(g, request)
-			g.Expect(live.Status.Outputs).To(Equal(map[string]string{
-				"identityDatabaseConfig": plane + "-identity",
-				"hubDatabaseConfig":      plane + "-web-modeler",
-			}))
-		}, timeout, interval).Should(Succeed())
-		Consistently(func(g Gomega) {
-			var live v1.Database
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(db), &live)).To(Succeed())
-			g.Expect(live.UID).To(Equal(uid))
-			g.Expect(live.DeletionTimestamp.IsZero()).To(BeTrue())
-			g.Expect(live.Spec.DatabaseName).To(Equal("web_modeler"))
-		}, 2*time.Second, interval).Should(Succeed())
-	})
-
 	It("deletes the server with the Databases, and keeps the request until each one is gone", func() {
 		request, plane := newPlaneRequest(`["identity"]`, pluginsv1alpha1.DeletionPolicyDelete)
 		server := &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: plane + "-db", Namespace: "default"}}

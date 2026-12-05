@@ -70,12 +70,32 @@ func TestDatabasesFollowTheIdentityModeAndTheApplications(t *testing.T) {
 				},
 				Hub: &fleetv1alpha1.HubOverrides{},
 			},
-			want: []string{"keycloak", "identity", "hub"},
+			want: []string{"keycloak", "identity", "webModeler"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, Databases(tt.management))
+		})
+	}
+}
+
+// A plugin gets the same databases parameter for a plane that runs Hub as
+// for one that runs Web Modeler. So it serves Hub with no change, and a move
+// keeps its Database.
+func TestDatabasesOfHubAreTheDatabasesOfWebModeler(t *testing.T) {
+	for name, provider := range map[string]fleetv1alpha1.ManagementIdentityProvider{
+		"keycloak": {Keycloak: &fleetv1alpha1.KeycloakOverrides{}},
+		"oidc":     {OIDC: &v1.ManagementOIDCSpec{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			webModeler := fleetv1alpha1.ManagementOverrides{
+				IdentityProvider: provider,
+				WebModeler:       &fleetv1alpha1.WebModelerOverrides{},
+			}
+			hub := fleetv1alpha1.ManagementOverrides{IdentityProvider: provider, Hub: &fleetv1alpha1.HubOverrides{}}
+
+			assert.Equal(t, Databases(webModeler), Databases(hub))
 		})
 	}
 }

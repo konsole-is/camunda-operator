@@ -20,7 +20,6 @@ package managementdatabase
 
 import (
 	"encoding/json"
-	"fmt"
 	"slices"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -33,15 +32,14 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	mdb "github.com/konsole-is/camunda-operator/pkg/components/managementdatabases"
-	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 	"github.com/konsole-is/camunda-operator/pkg/pluginbacking"
 )
 
 // Handler serves management-database-server. It applies the
-// DatabaseServer <plane>-db and the Database of each component that the
-// parameters list. Hub uses the Database of Web Modeler.
+// DatabaseServer <plane>-db and one Database for each component that the
+// parameters list.
 type Handler struct{}
 
 // Build implements adapter.Handler.
@@ -110,7 +108,7 @@ func (Handler) Cleanup(
 
 	remaining := make([]client.Object, 0, 1+len(planedatabases.All))
 	remaining = append(remaining, mdb.Server(v))
-	for _, c := range planedatabases.Distinct() {
+	for _, c := range planedatabases.Components() {
 		remaining = append(remaining, mdb.Database(v, c))
 	}
 
@@ -132,7 +130,7 @@ func (Handler) Backing(request *pluginsv1alpha1.PluginRequest) []adapter.Backing
 	v := managementValues(request)
 	refs := make([]adapter.BackingRef, 0, 1+len(planedatabases.All))
 	refs = append(refs, adapter.BackingRef{Kind: adapter.KindDatabaseServer, Object: mdb.Server(v)})
-	for _, c := range planedatabases.Distinct() {
+	for _, c := range planedatabases.Components() {
 		refs = append(refs, adapter.BackingRef{Kind: adapter.KindDatabase, Object: mdb.Database(v, c)})
 	}
 
@@ -242,9 +240,7 @@ func (v sizeValues) merged(overrides sizeValues) sizeValues {
 // refuses, return a *conditions.PreCheckFailure with reason
 // InvalidParameters, whose message names the field. An absent version
 // is pluginstartup.ManagementDatabaseServerVersion. The databases have no
-// duplicates and follow the order of planedatabases.All. Two databases that
-// share one Database, such as webModeler and hub, return a
-// *conditions.PreCheckFailure with reason InvalidParameters.
+// duplicates and follow the order of planedatabases.All.
 func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementParameters, error) {
 	var top map[string]json.RawMessage
 	if err := adapter.DecodeStrict(parameters, &top); err != nil {
@@ -283,23 +279,9 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 	}
 
 	for _, c := range planedatabases.Components() {
-		if !slices.Contains(listed, c) {
-			continue
+		if slices.Contains(listed, c) {
+			p.Databases = append(p.Databases, c)
 		}
-
-		if i := slices.IndexFunc(p.Databases, func(d planedatabases.Component) bool {
-			return planedatabases.Shares(c, d)
-		}); i >= 0 {
-			return managementParameters{}, &conditions.PreCheckFailure{
-				Reason: pluginsv1alpha1.ReasonInvalidParameters,
-				Message: fmt.Sprintf(
-					"spec.parameters.databases lists %s and %s, which share one Database. List one of them",
-					p.Databases[i],
-					c,
-				),
-			}
-		}
-		p.Databases = append(p.Databases, c)
 	}
 
 	return p, nil
@@ -326,13 +308,10 @@ func keptComponents(
 	live adapter.LiveObjects,
 ) []pluginsv1alpha1.SummaryItem {
 	var items []pluginsv1alpha1.SummaryItem
-	for _, c := range planedatabases.Distinct() {
+	for _, c := range planedatabases.Components() {
 		name := mdb.DatabaseName(v.Plane, c)
 		current, ok := adapter.LiveAs[*v1.Database](live, adapter.KindDatabase, name)
-		used := slices.ContainsFunc(v.Databases, func(l planedatabases.Component) bool {
-			return planedatabases.Shares(l, c)
-		})
-		if used || !ok || !adapter.OwnedBy(current, request.UID) {
+		if slices.Contains(v.Databases, c) || !ok || !adapter.OwnedBy(current, request.UID) {
 			continue
 		}
 

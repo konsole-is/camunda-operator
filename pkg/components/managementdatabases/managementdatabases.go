@@ -76,8 +76,7 @@ func Server(v Values) *v1.DatabaseServer {
 }
 
 // Database returns the Database of c on the server of v. It publishes its
-// DatabaseConfig under its own name. Components that share a Database get
-// the same object.
+// DatabaseConfig under its own name.
 func Database(v Values, c planedatabases.Component) *v1.Database {
 	name := DatabaseName(v.Plane, c)
 	return &v1.Database{

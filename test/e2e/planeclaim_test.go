@@ -168,15 +168,16 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 
 		By("running Hub on the database of Web Modeler")
 		requests := claimRequests(Default, planeClaimResource, planeClaimName, planeClaimNamespace)
-		hubDatabase := requestOutput(
+		webModelerDatabase := requestOutput(
 			Default,
 			requests[pluginstartup.SectionManagementDatabase],
 			planeClaimNamespace,
-			planedatabases.Of(planedatabases.Hub).Output,
+			planedatabases.Of(planedatabases.WebModeler).Output,
 		)
-		Expect(hubDatabase).To(Equal(planeClaimName + "-" + planedatabases.Of(planedatabases.WebModeler).NameSuffix))
+		Expect(webModelerDatabase).
+			To(Equal(planeClaimName + "-" + planedatabases.Of(planedatabases.WebModeler).NameSuffix))
 		Expect(plane.Spec.Hub).NotTo(BeNil())
-		Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal(hubDatabase))
+		Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal(webModelerDatabase))
 		Expect(plane.Spec.WebModeler).To(BeNil())
 		Expect(plane.Spec.Console).To(BeNil())
 	})

@@ -174,14 +174,6 @@ func TestDatabaseConfigsReadOnlyTheListedDatabases(t *testing.T) {
 			`{"databases":[],"keycloak":"kc","identity":"id"}`,
 			nil,
 		},
-		{
-			"hub on the DatabaseConfig of Web Modeler",
-			`{"databases":["identity","hub"],"identity":"id","webModeler":"wm","hub":"wm"}`,
-			[]adapter.ContractRef{
-				{Output: "identityDatabaseConfig", Kind: adapter.KindDatabaseConfig, Name: "id"},
-				{Output: "hubDatabaseConfig", Kind: adapter.KindDatabaseConfig, Name: "wm"},
-			},
-		},
 	}
 
 	for _, tt := range tests {

@@ -38,7 +38,6 @@ func TestDatabaseNameAndLogicalName(t *testing.T) {
 		{planedatabases.Keycloak, "ops-keycloak", "keycloak"},
 		{planedatabases.Identity, "ops-identity", "identity"},
 		{planedatabases.WebModeler, "ops-web-modeler", "web_modeler"},
-		{planedatabases.Hub, "ops-web-modeler", "web_modeler"},
 	}
 
 	for _, tt := range tests {

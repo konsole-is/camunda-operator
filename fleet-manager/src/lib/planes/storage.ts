@@ -43,7 +43,6 @@ export const DATABASE_SUFFIX = {
   keycloak: "keycloak",
   identity: "identity",
   webModeler: "web-modeler",
-  hub: "web-modeler",
 } as const;
 
 const MANAGEMENT_HOST = "managementHostnamePattern";

@@ -30,6 +30,7 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
 
 var _ = Describe("CamundaManagementClusterClaim controller", func() {
@@ -113,12 +114,12 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		expectDatabases(claim, "keycloak", "identity")
 	})
 
-	It("runs Hub on the plane, with its URLs and its database", func() {
+	It("runs Hub on the plane, with its URLs and the database of Web Modeler", func() {
 		claim := newPlaneClaim()
 		useHub(claim)
 		create(claim)
 
-		expectDatabases(claim, "keycloak", "identity", "hub")
+		expectDatabases(claim, "keycloak", "identity", "webModeler")
 		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
 			g.Expect(plane.Spec.Console).To(BeNil())
 			g.Expect(plane.Spec.WebModeler).To(BeNil())
@@ -127,26 +128,37 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 			g.Expect(plane.Spec.Hub.Mail.FromAddress).To(Equal("hub@example.com"))
 			g.Expect(plane.Spec.Hub.ExternalURL).To(Equal("https://" + managementHost + "/hub"))
 			g.Expect(plane.Spec.Hub.WebsocketsExternalURL).To(Equal("https://" + managementHost + "/hub-ws"))
-			g.Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal("plane-webmodeler"))
+			g.Expect(plane.Spec.Hub.DatabaseConfigRef).
+				To(Equal(databaseOutputs[planedatabases.Of(planedatabases.WebModeler).Output]))
 		})
 	})
 
-	It("moves the plane from Web Modeler to Hub on the database of Web Modeler", func() {
+	// The move keeps the request and its databases parameter, and gives Hub
+	// the webModelerDatabaseConfig output that Web Modeler had. So the plugin
+	// keeps the Database, and no plugin can give Hub a new one.
+	It("moves the plane from Web Modeler to Hub on the same request and DatabaseConfig", func() {
 		claim := newPlaneClaim()
 		create(claim)
-		webModeler := eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+		expectDatabases(claim, "keycloak", "identity", "webModeler")
+		before := eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
 			g.Expect(plane.Spec.WebModeler).NotTo(BeNil())
 		}).Spec.WebModeler.DatabaseConfigRef
+		Expect(before).To(Equal(databaseOutputs[planedatabases.Of(planedatabases.WebModeler).Output]))
+		request, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
+		Expect(err).NotTo(HaveOccurred())
 
 		update(claim, useHub)
 
-		expectDatabases(claim, "keycloak", "identity", "hub")
 		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
 			g.Expect(plane.Spec.WebModeler).To(BeNil())
 			g.Expect(plane.Spec.Console).To(BeNil())
 			g.Expect(plane.Spec.Hub).NotTo(BeNil())
-			g.Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal(webModeler))
+			g.Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal(before))
 		})
+		after, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after.UID).To(Equal(request.UID))
+		Expect(after.Spec.Parameters).To(Equal(request.Spec.Parameters))
 	})
 
 	It("moves the plane to a new identity mode", func() {
