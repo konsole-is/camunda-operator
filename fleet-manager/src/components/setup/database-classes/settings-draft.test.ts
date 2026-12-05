@@ -168,7 +168,8 @@ describe("updateChange", () => {
     draft.podMonitorLabels = undefined;
     draft.baseBackupSchedule = "";
     draft.podAffinity = undefined;
-    const spec = updateChange(base, draft).apply[0].spec;
+    const spec = updateChange(base, draft).apply[0]
+      .spec as CloudNativePGSettings["spec"];
     expect(spec.scheduling).toEqual({});
     expect(spec.monitoring).toEqual({ podMonitor: { enabled: false } });
     expect(spec.archive).toEqual({});
