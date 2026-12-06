@@ -46,7 +46,7 @@ export function WarningSummary({
               className="flex flex-col items-start gap-1"
             >
               <WarningChip warning={warning} />
-              <span className="break-words">
+              <span className="self-stretch break-words">
                 {warning.since
                   ? `${sentence(warning.detail)}, ${age(warning.since, now)} ago.`
                   : `${sentence(warning.detail)}.`}
