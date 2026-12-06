@@ -128,3 +128,11 @@ func previousMinor(m camundaversion.Minor) (camundaversion.Minor, bool) {
 
 	return minors[i-1], true
 }
+
+// runsHub reports whether the management planes of the run serve Hub in place
+// of Console and Web Modeler, by the minor of the run.
+func runsHub() bool {
+	facts, _ := camundaversion.FactsFor(camundaversion.Minor(os.Getenv(envCamundaMinor)))
+
+	return facts.Management == camundaversion.Hub
+}
