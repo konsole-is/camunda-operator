@@ -66,12 +66,13 @@ var serviceConfigEnv = []string{
 	envIdentityAudience,
 }
 
-// tokenClaimEnv lists the variables of the camunda.security keys that this
+// securityEnv lists the variables of the camunda.security keys that this
 // package sets from 8.10. pkg/camundaconfig proves each key in the source of
 // every minor that declares it.
-var tokenClaimEnv = []string{
+var securityEnv = []string{
 	camundaconfig.KeyOIDCUsernameClaim.Env(),
 	camundaconfig.KeyOIDCClientIDClaim.Env(),
+	camundaconfig.KeyOIDCAudiences.Env(),
 }
 
 // sourceTags are the tags of camunda/camunda that the scan reads, one per
@@ -114,15 +115,24 @@ func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 			if order < 0 {
 				return
 			}
-			for _, name := range tokenClaimEnv {
+			for _, name := range securityEnv {
 				assert.True(t, camundaconfig.IsDeclaredFor(m, name), "%s is not declared for %s", name, m)
 			}
+			bridge := read("optimize/backend/src/main/java/io/camunda/optimize/rest/security/csl/" +
+				"OptimizeSecurityConfigCompatibilityPostProcessor.java")
 			assert.Contains(
 				t,
-				read("optimize/backend/src/main/java/io/camunda/optimize/rest/security/csl/"+
-					"OptimizeSecurityConfigCompatibilityPostProcessor.java"),
+				bridge,
 				`OIDC_PREFIX = "camunda.security.authentication.oidc."`,
 				"Optimize does not bind the camunda.security OIDC keys",
+			)
+			// An explicit audience list replaces the one that Optimize
+			// derives from this variable, so audiencesMutation repeats it.
+			assert.Contains(
+				t,
+				bridge,
+				`addAudience(env, audiences, "`+envIdentityAudience+`")`,
+				"Optimize no longer derives its audiences from "+envIdentityAudience,
 			)
 			// The Identity SDK reads the CAMUNDA_OPTIMIZE_IDENTITY_* variables
 			// through camunda.identity.*, so the 8.10 render keeps them.

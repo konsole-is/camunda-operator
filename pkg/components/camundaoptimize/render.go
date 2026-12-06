@@ -18,7 +18,9 @@ package camundaoptimize
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/selectors"
@@ -305,6 +307,36 @@ func tokenClaimsMutation(in Input) deployment.Mutation {
 	return deployment.Mutation{
 		Name:    mutationTokenClaims,
 		Feature: camundaversion.Gate(in.Optimize.Spec.Version, tokenClaimsSince),
+		Mutate: func(m *deployment.Mutator) error {
+			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
+				c.EnsureEnvVars(env)
+				return nil
+			})
+			return nil
+		},
+	}
+}
+
+// audiencesMutation sets the audiences that an Optimize of 8.10 or later
+// accepts: the audience of the contract and its additional audiences. It
+// fires only when the contract names an additional audience.
+func audiencesMutation(in Input) deployment.Mutation {
+	auth := in.Auth.Spec
+	// The list replaces the one that Optimize derives from
+	// CAMUNDA_OPTIMIZE_IDENTITY_AUDIENCE, so it names that audience too
+	// (OptimizeSecurityConfigCompatibilityPostProcessor.java, bridgeAudiences).
+	audiences := []string{auth.Audience}
+	for _, audience := range auth.AdditionalAudiences {
+		if !slices.Contains(audiences, audience) {
+			audiences = append(audiences, audience)
+		}
+	}
+	env := []corev1.EnvVar{camundaconfig.Var(camundaconfig.KeyOIDCAudiences, strings.Join(audiences, ","))}
+
+	return deployment.Mutation{
+		Name: mutationAudiences,
+		Feature: camundaversion.Gate(in.Optimize.Spec.Version, audiencesSince).
+			When(len(auth.AdditionalAudiences) > 0),
 		Mutate: func(m *deployment.Mutator) error {
 			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
 				c.EnsureEnvVars(env)

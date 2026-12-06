@@ -728,6 +728,8 @@ The operator writes one cluster-scoped [ManagementAuthConfig](managementauthconf
 
 In the two Keycloak modes, the contract names `client_id` as the client ID claim and no username claim. Optimize then identifies a person by the `sub` claim, as on 8.9. In the `oidc` mode, the claims are `usernameClaim` and `clientIdClaim` of the [CamundaPlatformConfig](camundaplatformconfig.md#claims).
 
+A plane that runs Hub also names the audience of the Hub API in `additionalAudiences` of the contract. Hub calls Optimize with the token of the person who is signed in to Hub, and Optimize 8.10 then accepts that token. In the two Keycloak modes, the audience is `web-modeler-api`. In the `oidc` mode, it is the audience of the `webModelerApi` client of the [CamundaPlatformConfig](camundaplatformconfig.md#the-clients-of-the-management-plane).
+
 The contract has the name of this resource, unless `spec.managementAuthConfigName` names another. `status.managementAuthConfig` reports the name in use:
 
 ```yaml
