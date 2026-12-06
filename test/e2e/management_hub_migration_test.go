@@ -37,13 +37,14 @@ import (
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
 // The fixtures of the move from Web Modeler to Hub: a management plane in the
 // externalKeycloak mode, on a realm of its own of the Keycloak that the
-// keycloak flow runs, which starts on Camunda 8.9 and moves to 8.10.
+// keycloak flow runs, which starts with Web Modeler and moves to Hub.
 const (
 	mcMoveName  = "camunda-management-move"
 	mcMoveRealm = "e2e-hub-move"
@@ -76,16 +77,19 @@ const (
 )
 
 // itMovesAPlaneFromWebModelerToHub registers the move of a management plane
-// from Web Modeler 8.9 to Hub 8.10, with a project of Web Modeler, on the
-// Keycloak that keycloak runs. The move starts on 8.9 and ends on 8.10, so the
-// 8.10 jobs run it, with the 8.9 versions of the matrix entry of 8.9.
+// from Web Modeler to Hub, with a project of Web Modeler, on the Keycloak that
+// keycloak runs. The plane starts on the minor before the one of the run, with
+// the versions of its matrix entry, so a run whose minor follows the last
+// minor with Web Modeler runs the move.
 func itMovesAPlaneFromWebModelerToHub(keycloak *v1.CamundaManagementCluster) {
 	It("moves a plane from Web Modeler to Hub after a confirmed backup and keeps its projects", func() {
-		if !runsHub() {
-			Skip("the move ends on Camunda 8.10, so the 8.10 jobs run it")
+		from, ok := previousMinor(camundaversion.Minor(os.Getenv(envCamundaMinor)))
+		facts, _ := camundaversion.FactsFor(from)
+		if !runsHub() || !ok || facts.Management != camundaversion.ConsoleAndWebModeler {
+			Skip("the move starts on a minor with Web Modeler and ends on one with Hub")
 		}
 
-		start, err := matrixEntry("8.9")
+		start, err := matrixEnv(from)
 		Expect(err).NotTo(HaveOccurred())
 		mc := movePlane(keycloak, start)
 		address := managementDatabaseAddress(mcKeycloakNamespace, mcMoveModelingDBName)
@@ -104,7 +108,7 @@ func itMovesAPlaneFromWebModelerToHub(keycloak *v1.CamundaManagementCluster) {
 			}
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-		By("starting the plane with Management Identity, Console, and Web Modeler of Camunda 8.9")
+		By("starting the plane with Management Identity, Console, and Web Modeler of the earlier minor")
 		Expect(apply(mc)).To(Succeed())
 		Eventually(func(g Gomega) {
 			for _, condition := range []string{
@@ -254,10 +258,10 @@ func itMovesAPlaneFromWebModelerToHub(keycloak *v1.CamundaManagementCluster) {
 }
 
 // movePlane returns the plane of the move as it starts: Management Identity,
-// Console, and Web Modeler at the 8.9 versions of start, a matrix entry.
+// Console, and Web Modeler at the versions of start, a matrix entry.
 func movePlane(keycloak *v1.CamundaManagementCluster, start map[string]string) *v1.CamundaManagementCluster {
 	for _, name := range []string{envIdentityVersion, envConsoleVersion, envWebModelerVersion} {
-		Expect(start).To(HaveKeyWithValue(name, Not(BeEmpty())), "the matrix entry of 8.9 has no %s", name)
+		Expect(start).To(HaveKeyWithValue(name, Not(BeEmpty())), "the matrix entry of the start has no %s", name)
 	}
 
 	mc := externalKeycloakPlane(mcMoveName, mcMoveRealm, mcMoveIdentityDB, mcMoveAdmin, keycloak)
@@ -303,7 +307,7 @@ func readMoveSample(g Gomega, mc *v1.CamundaManagementCluster) moveSample {
 // it waited for Web Modeler to stop, and it neither asked for the backup nor
 // reported Hub as migrating or serving while a Web Modeler pod was left. A
 // sample from before the change to Hub reads the HubReady condition of the
-// 8.9 plane, which is Disabled.
+// plane with Web Modeler, which is Disabled.
 func expectQuiesce(samples []moveSample) {
 	var reasons []string
 	for _, sample := range samples {

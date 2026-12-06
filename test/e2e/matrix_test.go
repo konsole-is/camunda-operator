@@ -136,35 +136,3 @@ func runsHub() bool {
 
 	return facts.Management == camundaversion.Hub
 }
-
-// matrixEntry returns the variables of test/e2e/matrix/<minor>.env, by name.
-// A journey that starts on another minor than the one of the run reads its
-// start versions here, because make test-e2e exports the file of the run
-// alone.
-func matrixEntry(minor string) (map[string]string, error) {
-	dir, err := utils.GetProjectDir()
-	if err != nil {
-		return nil, err
-	}
-
-	path := filepath.Join(dir, "test", "e2e", "matrix", minor+".env")
-	content, err := os.ReadFile(path) // nolint:gosec // a path of this repository
-	if err != nil {
-		return nil, fmt.Errorf("reading the matrix entry of Camunda %s: %w", minor, err)
-	}
-
-	entry := map[string]string{}
-	for line := range strings.Lines(string(content)) {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		name, value, ok := strings.Cut(line, "=")
-		if !ok {
-			return nil, fmt.Errorf("%s: the line %q is no NAME=value", path, line)
-		}
-		entry[name] = value
-	}
-
-	return entry, nil
-}
