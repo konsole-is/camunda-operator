@@ -264,8 +264,9 @@ export function DataTable({
               data-state={selected.has(row.id) ? "selected" : undefined}
             >
               {selection && (
-                <TableCell>
+                <TableCell className="align-top">
                   <Checkbox
+                    className="mt-0.5"
                     aria-label={`Select ${row.label ?? row.id}`}
                     disabled={!applicable(row)}
                     checked={selected.has(row.id)}
@@ -279,7 +280,7 @@ export function DataTable({
                 </TableCell>
               )}
               {columns.map((column, index) => (
-                <TableCell key={column.key}>
+                <TableCell key={column.key} className="align-top">
                   {index === 0 && row.href ? (
                     <Link
                       href={row.href}

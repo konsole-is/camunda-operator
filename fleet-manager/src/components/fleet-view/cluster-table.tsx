@@ -149,6 +149,9 @@ export function WaitingTable({
             <Button
               variant="ghost"
               size="sm"
+              // The cells are top-aligned. The button is taller than a line
+              // of text, so it reaches 4 px above and below the first line.
+              className="-my-1"
               onClick={() => onStopWaiting?.(row.key)}
             >
               Stop waiting

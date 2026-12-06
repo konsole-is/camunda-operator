@@ -81,23 +81,25 @@ function Row({ condition, now }: { condition: ConditionRow; now: string }) {
     <TableRow>
       <th
         scope="row"
-        className="px-2 py-2 text-left font-medium whitespace-nowrap text-text"
+        className="px-2 py-2 text-left align-top font-medium whitespace-nowrap text-text"
       >
         {condition.type}
       </th>
       <TableCell
         className={cn(
-          "font-medium",
+          "align-top font-medium",
           TEXT_TONE[CONDITION_TONE[condition.status]],
         )}
       >
         {condition.status}
       </TableCell>
-      <TableCell className="text-text-2">{condition.reason ?? "-"}</TableCell>
-      <TableCell className="min-w-48 whitespace-normal text-text-2">
+      <TableCell className="align-top text-text-2">
+        {condition.reason ?? "-"}
+      </TableCell>
+      <TableCell className="min-w-48 align-top whitespace-normal text-text-2">
         {condition.message || "-"}
       </TableCell>
-      <TableCell className="text-muted">
+      <TableCell className="align-top text-muted">
         {age(condition.lastTransitionTime, now)}
       </TableCell>
     </TableRow>
