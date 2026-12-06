@@ -165,7 +165,15 @@ spec:
 
 The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`. When the versions move to 8.10 and the claim keeps `console` or `webModeler`, the plane reports `UnsupportedVersion`. Its message names `spec.hub`, which is `spec.management.hub` in the claim.
 
-Hub uses the management database of Web Modeler. When a claim moves from `webModeler` to `hub`, the request of `management-database` does not change. The plane then gives Hub the `DatabaseConfig` that Web Modeler used, so the projects of Web Modeler stay. On a plane that runs Hub, that database still carries the name of Web Modeler, for example the `Database` `my-plane-web-modeler`. See [Hub](camundamanagementcluster.md#hub) on the `CamundaManagementCluster` for what the plane runs.
+Hub uses the management database of Web Modeler. When a claim moves from `webModeler` to `hub`, the request of `management-database` does not change, and Hub gets the `DatabaseConfig` that Web Modeler used. On a plane that runs Hub, that database still carries the name of Web Modeler, for example the `Database` `my-plane-web-modeler`.
+
+The plane migrates the database of Hub as [Move from Web Modeler to Hub](camundamanagementcluster.md#move-from-web-modeler-to-hub) describes. Hub always starts as one migration pod on a database with no completed migration, also on a new plane. A plane that ran Web Modeler waits for a backup of that database first, with `HubReady` reason `AwaitingBackup`.
+
+Set the annotation of that step on the `CamundaManagementCluster` `my-plane`, not on the claim. The claim keeps an annotation that you set on the plane:
+
+```bash
+kubectl annotate camundamanagementcluster my-plane -n my-plane-ns camunda.io/hub-migration-backup-taken=true
+```
 
 ## Identity mode
 

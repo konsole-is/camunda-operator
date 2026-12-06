@@ -30,6 +30,7 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	planecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
 
@@ -310,6 +311,33 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 			plane, err := planeOf(claim)
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(plane.Spec.Identity.ExternalURL).To(Equal("https://" + managementHost + "/identity"))
+		}, consistently, interval).Should(Succeed())
+	})
+
+	// The user confirms the backup of the move to Hub on the plane, and the
+	// claim must not take that annotation away on its next apply.
+	It("keeps an annotation that the user set on the plane", func() {
+		claim := newPlaneClaim()
+		create(claim)
+		eventuallyPlane(claim, nil)
+
+		Eventually(func() error {
+			plane, err := planeOf(claim)
+			if err != nil {
+				return err
+			}
+			plane.Annotations = map[string]string{planecomponents.HubMigrationBackupAnnotation: "true"}
+			return k8sClient.Update(ctx, plane)
+		}, timeout, interval).Should(Succeed())
+		update(claim, useHub)
+
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.Hub).NotTo(BeNil())
+		})
+		Consistently(func(g Gomega) {
+			plane, err := planeOf(claim)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(plane.Annotations).To(HaveKeyWithValue(planecomponents.HubMigrationBackupAnnotation, "true"))
 		}, consistently, interval).Should(Succeed())
 	})
 
