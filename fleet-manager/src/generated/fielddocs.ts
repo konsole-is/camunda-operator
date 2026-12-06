@@ -3990,6 +3990,10 @@ export const fieldDocs: FieldDocs = {
         "description": "spec defines the desired state of ManagementAuthConfig",
         "anchor": "#managementauthconfig"
       },
+      "spec.additionalAudiences": {
+        "description": "AdditionalAudiences are the audiences of other applications that call\nOptimize with the token of a person, for example Camunda Hub. Optimize\n8.10 and later accepts a token with one of these audiences or with\nAudience. An older Optimize ignores them.",
+        "anchor": "#managementauthconfigspec"
+      },
       "spec.audience": {
         "description": "Audience is the audience that access tokens for this client must have.",
         "anchor": "#managementauthconfigspec"

@@ -2670,6 +2670,7 @@ _Appears in:_
 | `jwksUrl` _string_ | JwksURL is the JWKS endpoint that gives the token signing keys. |  |  |
 | `clientId` _string_ | ClientID is the ID of the client that Optimize signs in with. |  | MinLength: 1 <br /> |
 | `audience` _string_ | Audience is the audience that access tokens for this client must have. |  | MinLength: 1 <br /> |
+| `additionalAudiences` _string array_ | AdditionalAudiences are the audiences of other applications that call<br />Optimize with the token of a person, for example Camunda Hub. Optimize<br />8.10 and later accepts a token with one of these audiences or with<br />Audience. An older Optimize ignores them. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `usernameClaim` _string_ | UsernameClaim is the token claim that holds the username of a person.<br />Optimize 8.10 and later reads it. Empty means the default of Optimize,<br />which is "sub". |  | Optional: \{\} <br /> |
 | `clientIdClaim` _string_ | ClientIDClaim is the token claim that holds the ID of a machine client.<br />Optimize 8.10 and later reads it. Empty means that Optimize treats each<br />token as the token of a person, and the Optimize API answers 401 to<br />each client. |  | Optional: \{\} <br /> |
 | `clientSecretRef` _[SecretKeyRef](#secretkeyref)_ | ClientSecretRef names the Secret key that holds the secret of that<br />client. |  |  |

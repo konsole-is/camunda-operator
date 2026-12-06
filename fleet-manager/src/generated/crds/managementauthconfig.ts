@@ -21,6 +21,13 @@ export interface ManagementAuthConfig {
  */
 export interface ManagementAuthConfigSpec {
   /**
+   * AdditionalAudiences are the audiences of other applications that call
+   * Optimize with the token of a person, for example Camunda Hub. Optimize
+   * 8.10 and later accepts a token with one of these audiences or with
+   * Audience. An older Optimize ignores them.
+   */
+  additionalAudiences?: string[];
+  /**
    * Audience is the audience that access tokens for this client must have.
    */
   audience: string;
