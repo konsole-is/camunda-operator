@@ -300,7 +300,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			"delete", ccResource, ccName, "-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
-			"delete", mcResource, mcKeycloakName, mcRetargetName, mcClaimantName,
+			"delete", mcResource, mcKeycloakName, mcRetargetName, mcClaimantName, mcMoveName,
 			"-n", mcKeycloakNamespace, "--ignore-not-found",
 		)
 		_, _ = utils.Kubectl(
@@ -308,7 +308,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		)
 		_, _ = utils.Kubectl(
 			"delete", dbResource, mcKeycloakDatabase, mcKeycloakIdentityDB, mcKeycloakWebModelerDB,
-			mcRetargetIdentityDB, mcClaimantIdentityDB,
+			mcRetargetIdentityDB, mcClaimantIdentityDB, mcMoveIdentityDB, mcMoveModelingDB,
 			"-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
@@ -328,7 +328,8 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			"delete", esResource, esName, "-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
-			"delete", "secret", mcClusterSecretName, "-n", mcKeycloakNamespace, "--ignore-not-found",
+			"delete", "secret", mcClusterSecretName, mcMoveAPISecretName,
+			"-n", mcKeycloakNamespace, "--ignore-not-found",
 		)
 		for _, manifest := range []string{"postgres.yaml", "smtp.yaml"} {
 			_, _ = utils.Kubectl(
@@ -561,6 +562,10 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		)
 		Expect(err).NotTo(HaveOccurred())
 	})
+
+	// The move runs a plane of its own on the Keycloak of this flow, so it
+	// runs here too, and it takes that plane down when it is through.
+	itMovesAPlaneFromWebModelerToHub(mc)
 
 	It("attaches an orchestration cluster on the realm and hands it to the web applications", func() {
 		By("registering the client of the orchestration cluster in the realm")
