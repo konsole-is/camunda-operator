@@ -443,7 +443,7 @@ func (r *Reconciler) backupRuntime(
 	// before the answer. A runtime backup under this ID that was never
 	// accepted can then be a partial take of this backup.
 	unaccepted := backup.Status.RuntimeAcceptedTime == nil
-	if status.State == camundaadmin.StateDoesNotExist || (unaccepted && backup.Status.RuntimeUnavailableTime != nil) {
+	if status.State == camundaadmin.StateDoesNotExist || (unaccepted && backup.Status.RuntimeUnavailableSince != nil) {
 		return r.requestRuntimeBackup(ctx, mgmt, backup, part)
 	}
 	answered(backup)
@@ -551,10 +551,10 @@ func (r *Reconciler) requestRuntimeBackup(
 	case errors.Is(err, camundaadmin.ErrUnavailable):
 		// The answer is the only proof that a partial take under this ID is
 		// ours, so it is recorded at once, like the acceptance.
-		if backup.Status.RuntimeUnavailableTime == nil {
+		if backup.Status.RuntimeUnavailableSince == nil {
 			before := backup.DeepCopy()
 			unavailable := metav1.Now()
-			backup.Status.RuntimeUnavailableTime = &unavailable
+			backup.Status.RuntimeUnavailableSince = &unavailable
 			if err := ownerstatus.Record(ctx, r.Client, r.APIReader, before, backup); err != nil {
 				return ctrl.Result{}, err
 			}

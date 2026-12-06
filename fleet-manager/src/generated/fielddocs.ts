@@ -3907,15 +3907,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#backuppart"
       },
       "status.runtimeAcceptedTime": {
-        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field. It happens after a lost response, or a partial take that\nthe cluster answered 503 or 409, or when another client used the ID\nfirst. After a partial take, the backup sends the request again, as\nruntimeUnavailableTime describes. In each other case the step fails,\nand the operator does not delete that runtime backup. A crash between\nthe request and the write of this field fails the backup. The cluster\ncan then keep such a runtime backup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
+        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field. It happens after a lost response, or a partial take that\nthe cluster answered 503 or 409, or when another client used the ID\nfirst. After a partial take, the backup sends the request again, as\nruntimeUnavailableSince describes. In each other case the step fails,\nand the operator does not delete that runtime backup. A crash between\nthe request and the write of this field fails the backup. The cluster\ncan then keep such a runtime backup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.runtimeRequestedTime": {
         "description": "RuntimeRequestedTime is when the operator decided to request the\nruntime backup. The operator writes it before it sends the request, so\nthe decision stays after a lost response or a restart. It shows that\nthis backup intended to send the request. It does not prove that a\nruntime backup with this ID belongs to this backup.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
-      "status.runtimeUnavailableTime": {
-        "description": "RuntimeUnavailableTime is when the cluster first answered the runtime\nbackup request of this backup with 503, or with 409 while it scales.\nSome partitions can take the backup before such an answer. While this field is set, the operator sends the request\nagain for a runtime backup with this ID that it never saw accepted. The\ncluster accepts the request when no partition holds a higher ID.",
+      "status.runtimeUnavailableSince": {
+        "description": "RuntimeUnavailableSince is when the cluster first answered the runtime\nbackup request of this backup with 503, or with 409 while it scales.\nSome partitions can take the backup before such an answer. While this\nfield is set, the operator sends the request again for a runtime backup\nwith this ID that it never saw accepted. The cluster accepts the request\nwhen no partition holds a higher ID.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.step": {

@@ -3046,8 +3046,8 @@ func (in *LogicalBackupElasticsearchStatus) DeepCopyInto(out *LogicalBackupElast
 		in, out := &in.RuntimeAcceptedTime, &out.RuntimeAcceptedTime
 		*out = (*in).DeepCopy()
 	}
-	if in.RuntimeUnavailableTime != nil {
-		in, out := &in.RuntimeUnavailableTime, &out.RuntimeUnavailableTime
+	if in.RuntimeUnavailableSince != nil {
+		in, out := &in.RuntimeUnavailableSince, &out.RuntimeUnavailableSince
 		*out = (*in).DeepCopy()
 	}
 	if in.UnreachableSince != nil {
