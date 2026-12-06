@@ -161,8 +161,8 @@ func itMovesAPlaneFromWebModelerToHub(keycloak *v1.CamundaManagementCluster) {
 		// still write to the database, so a ReplicaSet that the test holds
 		// keeps the plane waiting for as long as the test needs.
 		By("holding the ReplicaSets of Web Modeler with a finalizer of the test")
-		held := holdWebModeler(mc)
 		DeferCleanup(releaseWebModeler, mc)
+		held := holdWebModeler(mc)
 
 		By("moving the plane to Management Identity 8.10 and Hub on the database of Web Modeler")
 		patch, err := json.Marshal(map[string]any{"spec": map[string]any{
