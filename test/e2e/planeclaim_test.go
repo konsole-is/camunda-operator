@@ -20,6 +20,7 @@ limitations under the License.
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"time"
@@ -33,6 +34,7 @@ import (
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
@@ -75,6 +77,16 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 			"rollout", "status", "deployment/keycloak", "-n", planeClaimNamespace, "--timeout", "6m",
 		)
 		Expect(err).NotTo(HaveOccurred())
+
+		if planeClaimRunsHub() {
+			By("deploying the SMTP sink of Hub")
+			_, err = utils.Kubectl("apply", "-n", planeClaimNamespace, "-f", "test/e2e/testdata/smtp.yaml")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = utils.Kubectl(
+				"rollout", "status", "deployment/smtp", "-n", planeClaimNamespace, "--timeout", "5m",
+			)
+			Expect(err).NotTo(HaveOccurred())
+		}
 
 		By("creating the client secret and the platform config")
 		Expect(apply(oidcManagementClientSecret())).To(Succeed())
@@ -149,6 +161,25 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		Expect(plane.Spec.PlatformConfigRef).To(Equal(planeClaimPlatform))
 		Expect(plane.Spec.Identity.DatabaseConfigRef).To(Equal(database))
 		Expect(plane.Spec.IdentityProvider.OIDC).NotTo(BeNil())
+
+		if !planeClaimRunsHub() {
+			return
+		}
+
+		By("running Hub on the database of Web Modeler")
+		requests := claimRequests(Default, planeClaimResource, planeClaimName, planeClaimNamespace)
+		webModelerDatabase := requestOutput(
+			Default,
+			requests[pluginstartup.SectionManagementDatabase],
+			planeClaimNamespace,
+			planedatabases.Of(planedatabases.WebModeler).Output,
+		)
+		Expect(webModelerDatabase).
+			To(Equal(planeClaimName + "-" + planedatabases.Of(planedatabases.WebModeler).NameSuffix))
+		Expect(plane.Spec.Hub).NotTo(BeNil())
+		Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal(webModelerDatabase))
+		Expect(plane.Spec.WebModeler).To(BeNil())
+		Expect(plane.Spec.Console).To(BeNil())
 	})
 })
 
@@ -188,7 +219,7 @@ func planeClaimObject() *fleetv1alpha1.CamundaManagementClusterClaim {
 		ObjectMeta: metav1.ObjectMeta{Name: planeClaimName, Namespace: planeClaimNamespace},
 	}
 
-	return &fleetv1alpha1.CamundaManagementClusterClaim{
+	claim := &fleetv1alpha1.CamundaManagementClusterClaim{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: fleetv1alpha1.GroupVersion.String(),
 			Kind:       "CamundaManagementClusterClaim",
@@ -214,5 +245,43 @@ func planeClaimObject() *fleetv1alpha1.CamundaManagementClusterClaim {
 				Registration: pluginstartup.RegistrationManagementDatabaseServer,
 			}},
 		},
+	}
+	if planeClaimRunsHub() {
+		claim.Spec.Management.Hub = planeClaimHub(plane)
+		claim.Spec.Versions.Hub = os.Getenv(envHubVersion)
+	}
+
+	return claim
+}
+
+// planeClaimRunsHub reports whether the minor of the run puts Hub on its
+// management plane.
+func planeClaimRunsHub() bool {
+	facts, ok := camundaversion.FactsFor(camundaversion.Minor(os.Getenv(envCamundaMinor)))
+	return ok && facts.Management == camundaversion.Hub
+}
+
+// planeClaimHub returns the Hub of the claimed plane, on the SMTP sink of the
+// namespace. No browser reaches Hub in this flow, and Hub refuses to start
+// without its two URLs, so they are the addresses of its Services.
+func planeClaimHub(plane *v1.CamundaManagementCluster) *fleetv1alpha1.HubOverrides {
+	return &fleetv1alpha1.HubOverrides{
+		ExternalURL: fmt.Sprintf(
+			"http://%s.%s.svc:%d",
+			components.HubRestapiName(plane), plane.Namespace, components.HubRestapiServicePortHTTP,
+		),
+		WebsocketsExternalURL: fmt.Sprintf(
+			"http://%s.%s.svc:%d",
+			components.HubWebsocketsName(plane), plane.Namespace, components.HubWebsocketsServicePortHTTP,
+		),
+		Mail: v1.WebModelerMailSpec{
+			SMTPHost:    "smtp." + plane.Namespace + ".svc",
+			SMTPPort:    smtpPort,
+			FromAddress: mcMailFromAddress,
+			// The SMTP sink speaks no STARTTLS.
+			TLS: new(false),
+		},
+		Restapi:    &v1.WorkloadSpec{Resources: capped("150m", "512Mi", "1280Mi")},
+		Websockets: &v1.WorkloadSpec{Resources: capped("50m", "128Mi", "256Mi")},
 	}
 }

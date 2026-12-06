@@ -233,6 +233,21 @@ func newClaim(namespace string, environments ...string) *fleetv1alpha1.CamundaMa
 	}
 }
 
+// useHub changes claim to Camunda 8.10, with Hub in place of Console and Web
+// Modeler.
+func useHub(claim *fleetv1alpha1.CamundaManagementClusterClaim) {
+	m := &claim.Spec.Management
+	m.Console, m.WebModeler = nil, nil
+	m.Hub = &fleetv1alpha1.HubOverrides{
+		Mail: v1.WebModelerMailSpec{SMTPHost: "smtp.example.com", FromAddress: "hub@example.com"},
+	}
+	claim.Spec.Versions = fleetv1alpha1.ManagementVersions{
+		Identity: "8.10.7",
+		Keycloak: claim.Spec.Versions.Keycloak,
+		Hub:      "8.10.9",
+	}
+}
+
 // newPlaneClaim creates an Environment and a namespace with its label, and
 // returns newClaim in that namespace, serving that Environment.
 func newPlaneClaim() *fleetv1alpha1.CamundaManagementClusterClaim {

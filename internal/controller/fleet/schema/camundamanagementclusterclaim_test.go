@@ -91,6 +91,29 @@ func realisticPlaneClaim() *planeClaim {
 	return claim
 }
 
+// hubPlaneClaim returns realisticPlaneClaim on Camunda 8.10, with Hub in
+// place of Console and Web Modeler.
+func hubPlaneClaim() *planeClaim {
+	claim := realisticPlaneClaim()
+	claim.Spec.Management.Console = nil
+	claim.Spec.Management.WebModeler = nil
+	claim.Spec.Management.Hub = &fleetv1alpha1.HubOverrides{
+		ExternalURL:           "https://camunda.example.com/hub",
+		WebsocketsExternalURL: "https://camunda.example.com/hub-ws",
+		Mail: v1.WebModelerMailSpec{
+			SMTPHost:    "smtp.example.com",
+			FromAddress: "camunda@example.com",
+		},
+	}
+	claim.Spec.Versions = fleetv1alpha1.ManagementVersions{
+		Identity: "8.10.7",
+		Keycloak: keycloakVersion,
+		Hub:      "8.10.9",
+	}
+
+	return claim
+}
+
 // planeNameMessage is the message of the rule on metadata.name.
 const planeNameMessage = "metadata.name must be a DNS-1035 label of at most 40 characters"
 
@@ -138,6 +161,36 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 			realisticPlaneClaim, func(c *planeClaim) { c.Spec.Versions.WebModeler = "" },
 			"versions.webModeler is required when management.webModeler is set",
 		),
+		Entry(
+			"refuses Hub without versions.hub",
+			hubPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Hub = "" },
+			"versions.hub is required when management.hub is set",
+		),
+		Entry(
+			"refuses a versions.hub of two parts",
+			hubPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Hub = "8.10" },
+			"spec.versions.hub in body should match",
+		),
+
+		Entry("admits a claim that runs Hub", hubPlaneClaim, func(*planeClaim) {}, ""),
+		Entry(
+			"refuses Hub next to Web Modeler",
+			realisticPlaneClaim, func(c *planeClaim) {
+				c.Spec.Management.Console = nil
+				c.Spec.Management.Hub = hubPlaneClaim().Spec.Management.Hub
+				c.Spec.Versions.Hub = "8.10.9"
+			}, "hub replaces console and webModeler; remove them",
+		),
+		Entry(
+			"refuses Hub next to Console",
+			hubPlaneClaim, func(c *planeClaim) {
+				c.Spec.Management.Console = &fleetv1alpha1.ConsoleOverrides{
+					ExternalURL: "https://camunda.example.com/console",
+				}
+				c.Spec.Versions.Console = "8.9.122"
+			}, "hub replaces console and webModeler; remove them",
+		),
+
 		Entry(
 			"admits versions.keycloak in the oidc mode",
 			validPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Keycloak = keycloakVersion }, "",
@@ -196,17 +249,26 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 				c.Spec.Management.Identity.ExternalURL = "http://identity.example.com"
 			}, "",
 		),
-		pathRuleEntries("Identity", "externalUrl", func(c *planeClaim, url string) {
+		pathRuleEntries(realisticPlaneClaim, "Identity", "externalUrl", func(c *planeClaim, url string) {
 			c.Spec.Management.Identity.ExternalURL = url
 		}),
-		pathRuleEntries("Console", "externalUrl", func(c *planeClaim, url string) {
+		pathRuleEntries(realisticPlaneClaim, "Console", "externalUrl", func(c *planeClaim, url string) {
 			c.Spec.Management.Console.ExternalURL = url
 		}),
-		pathRuleEntries("Web Modeler", "externalUrl", func(c *planeClaim, url string) {
+		pathRuleEntries(realisticPlaneClaim, "Web Modeler", "externalUrl", func(c *planeClaim, url string) {
 			c.Spec.Management.WebModeler.ExternalURL = url
 		}),
-		pathRuleEntries("Web Modeler websockets", "websocketsExternalUrl", func(c *planeClaim, url string) {
-			c.Spec.Management.WebModeler.WebsocketsExternalURL = url
+		pathRuleEntries(
+			realisticPlaneClaim,
+			"Web Modeler websockets",
+			"websocketsExternalUrl",
+			func(c *planeClaim, url string) { c.Spec.Management.WebModeler.WebsocketsExternalURL = url },
+		),
+		pathRuleEntries(hubPlaneClaim, "Hub", "externalUrl", func(c *planeClaim, url string) {
+			c.Spec.Management.Hub.ExternalURL = url
+		}),
+		pathRuleEntries(hubPlaneClaim, "Hub websockets", "websocketsExternalUrl", func(c *planeClaim, url string) {
+			c.Spec.Management.Hub.WebsocketsExternalURL = url
 		}),
 
 		Entry(
@@ -353,11 +415,15 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 })
 
 // pathRuleEntries returns the entries of the rules that every URL field of
-// Identity, Console, and Web Modeler has. label names the field in the
-// entry descriptions, and field starts each message.
-func pathRuleEntries(label, field string, set func(*planeClaim, string)) []TableEntry {
+// Identity, Console, Web Modeler, and Hub has, on claims from build. label
+// names the field in the entry descriptions, and field starts each message.
+func pathRuleEntries(
+	build func() *planeClaim,
+	label, field string,
+	set func(*planeClaim, string),
+) []TableEntry {
 	entry := func(description, url, wantErr string) TableEntry {
-		return Entry(description, realisticPlaneClaim, func(c *planeClaim) { set(c, url) }, wantErr)
+		return Entry(description, build, func(c *planeClaim) { set(c, url) }, wantErr)
 	}
 
 	return []TableEntry{

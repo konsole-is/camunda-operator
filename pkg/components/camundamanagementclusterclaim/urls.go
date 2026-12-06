@@ -23,8 +23,9 @@ import (
 // MissingURLs returns the claim path of each URL that the plane of
 // management needs and management leaves empty, in this order: the
 // Keycloak URL in the keycloak mode, the Identity URL, the Console URL
-// while Console is set, and the two Web Modeler URLs while Web Modeler is
-// set. A claim without an access selection must set each of them.
+// while Console is set, the two Web Modeler URLs while Web Modeler is set,
+// and the two Hub URLs while Hub is set. A claim without an access selection
+// must set each of them.
 func MissingURLs(management fleetv1alpha1.ManagementOverrides) []string {
 	var missing []string
 	check := func(value, path string) {
@@ -43,6 +44,10 @@ func MissingURLs(management fleetv1alpha1.ManagementOverrides) []string {
 	if webModeler := management.WebModeler; webModeler != nil {
 		check(webModeler.ExternalURL, "spec.management.webModeler.externalUrl")
 		check(webModeler.WebsocketsExternalURL, "spec.management.webModeler.websocketsExternalUrl")
+	}
+	if hub := management.Hub; hub != nil {
+		check(hub.ExternalURL, "spec.management.hub.externalUrl")
+		check(hub.WebsocketsExternalURL, "spec.management.hub.websocketsExternalUrl")
 	}
 
 	return missing

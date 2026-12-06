@@ -35,67 +35,92 @@ const (
 	modeExternalKeycloak identityMode = "externalKeycloak"
 )
 
+// modelingApp is the application of a management plane that has users who
+// need an email address: none, Web Modeler on 8.9, or Hub on 8.10.
+type modelingApp string
+
+const (
+	appNone       modelingApp = ""
+	appWebModeler modelingApp = "webModeler"
+	appHub        modelingApp = "hub"
+)
+
 // The admin rules exist twice: on CamundaManagementClusterSpec and on
 // ManagementOverrides. Each case creates both kinds with the same admin, so a
 // change to one copy alone fails here.
 var _ = Describe("the admin rules of a management plane", func() {
 	DescribeTable(
 		"admission of a CamundaManagementCluster and of a plane claim",
-		func(mode identityMode, admin v1.IdentityAdminSpec, webModeler bool, wantErr string) {
+		func(mode identityMode, admin v1.IdentityAdminSpec, app modelingApp, wantErr string) {
 			By("creating the CamundaManagementCluster")
-			expectAdmission(managementClusterFor(mode, admin, webModeler), wantErr)
+			expectAdmission(managementClusterFor(mode, admin, app), wantErr)
 
 			By("creating the plane claim")
-			expectAdmission(planeClaimFor(mode, admin, webModeler), wantErr)
+			expectAdmission(planeClaimFor(mode, admin, app), wantErr)
 		},
-		Entry("admits a claim admin in the oidc mode", modeOIDC, claimAdmin(), false, ""),
+		Entry("admits a claim admin in the oidc mode", modeOIDC, claimAdmin(), appNone, ""),
 		Entry(
 			"refuses a username admin in the oidc mode",
-			modeOIDC, v1.IdentityAdminSpec{Username: "admin"}, false,
+			modeOIDC, v1.IdentityAdminSpec{Username: "admin"}, appNone,
 			"identity.admin: set claimName and claimValue in oidc mode, username in the keycloak modes",
 		),
 		Entry(
 			"refuses a claim admin in the keycloak mode",
-			modeKeycloak, claimAdmin(), false,
+			modeKeycloak, claimAdmin(), appNone,
 			"identity.admin: set claimName and claimValue in oidc mode, username in the keycloak modes",
 		),
 		Entry(
 			"refuses a claim admin in the externalKeycloak mode",
-			modeExternalKeycloak, claimAdmin(), false,
+			modeExternalKeycloak, claimAdmin(), appNone,
 			"identity.admin: set claimName and claimValue in oidc mode, username in the keycloak modes",
 		),
 		Entry(
 			"admits a username admin in the keycloak mode",
-			modeKeycloak, v1.IdentityAdminSpec{Username: "admin"}, false, "",
+			modeKeycloak, v1.IdentityAdminSpec{Username: "admin"}, appNone, "",
 		),
 		Entry(
 			"admits a username admin in the externalKeycloak mode",
-			modeExternalKeycloak, v1.IdentityAdminSpec{Username: "admin"}, false, "",
+			modeExternalKeycloak, v1.IdentityAdminSpec{Username: "admin"}, appNone, "",
 		),
 		Entry(
 			"refuses a passwordSecretRef in the oidc mode",
-			modeOIDC, withPassword(claimAdmin()), false,
+			modeOIDC, withPassword(claimAdmin()), appNone,
 			"identity.admin.passwordSecretRef applies to the keycloak modes only",
 		),
 		Entry(
 			"admits a passwordSecretRef in the keycloak mode",
-			modeKeycloak, withPassword(v1.IdentityAdminSpec{Username: "admin"}), false, "",
+			modeKeycloak, withPassword(v1.IdentityAdminSpec{Username: "admin"}), appNone, "",
 		),
 		Entry(
 			"refuses Web Modeler without an admin email in the keycloak mode",
-			modeKeycloak, v1.IdentityAdminSpec{Username: "admin"}, true,
+			modeKeycloak, v1.IdentityAdminSpec{Username: "admin"}, appWebModeler,
 			"identity.admin.email is required when webModeler is set in a keycloak mode",
 		),
 		Entry(
 			"refuses Web Modeler without an admin email in the externalKeycloak mode",
-			modeExternalKeycloak, v1.IdentityAdminSpec{Username: "admin"}, true,
+			modeExternalKeycloak, v1.IdentityAdminSpec{Username: "admin"}, appWebModeler,
 			"identity.admin.email is required when webModeler is set in a keycloak mode",
 		),
 		Entry(
 			"admits Web Modeler with an admin email in the keycloak mode",
-			modeKeycloak, v1.IdentityAdminSpec{Username: "admin", Email: "admin@example.com"}, true, "",
+			modeKeycloak, v1.IdentityAdminSpec{Username: "admin", Email: "admin@example.com"}, appWebModeler, "",
 		),
-		Entry("admits Web Modeler without an admin email in the oidc mode", modeOIDC, claimAdmin(), true, ""),
+		Entry("admits Web Modeler without an admin email in the oidc mode", modeOIDC, claimAdmin(), appWebModeler, ""),
+		Entry(
+			"refuses Hub without an admin email in the keycloak mode",
+			modeKeycloak, v1.IdentityAdminSpec{Username: "admin"}, appHub,
+			"identity.admin.email is required when hub is set in a keycloak mode",
+		),
+		Entry(
+			"refuses Hub without an admin email in the externalKeycloak mode",
+			modeExternalKeycloak, v1.IdentityAdminSpec{Username: "admin"}, appHub,
+			"identity.admin.email is required when hub is set in a keycloak mode",
+		),
+		Entry(
+			"admits Hub with an admin email in the keycloak mode",
+			modeKeycloak, v1.IdentityAdminSpec{Username: "admin", Email: "admin@example.com"}, appHub, "",
+		),
+		Entry("admits Hub without an admin email in the oidc mode", modeOIDC, claimAdmin(), appHub, ""),
 	)
 })
 
@@ -110,8 +135,8 @@ func withPassword(admin v1.IdentityAdminSpec) v1.IdentityAdminSpec {
 }
 
 // managementClusterFor returns a CamundaManagementCluster with a unique name
-// in mode, with admin, and with Web Modeler when webModeler is true.
-func managementClusterFor(mode identityMode, admin v1.IdentityAdminSpec, webModeler bool) *v1.CamundaManagementCluster {
+// in mode, with admin, and with app. Hub puts the plane on Camunda 8.10.
+func managementClusterFor(mode identityMode, admin v1.IdentityAdminSpec, app modelingApp) *v1.CamundaManagementCluster {
 	mc := &v1.CamundaManagementCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "mc-" + utilrand.String(8), Namespace: metav1.NamespaceDefault},
 		Spec: v1.CamundaManagementClusterSpec{
@@ -138,11 +163,21 @@ func managementClusterFor(mode identityMode, admin v1.IdentityAdminSpec, webMode
 		mc.Spec.IdentityProvider.ExternalKeycloak = externalKeycloak()
 	}
 
-	if webModeler {
+	switch app {
+	case appWebModeler:
 		mc.Spec.WebModeler = &v1.WebModelerSpec{
 			Version:               "8.9.10",
 			ExternalURL:           "https://modeler.example.com",
 			WebsocketsExternalURL: "https://modeler-ws.example.com",
+			DatabaseConfigRef:     "web-modeler-db",
+			Mail:                  mail(),
+		}
+	case appHub:
+		mc.Spec.Identity.Version = "8.10.7"
+		mc.Spec.Hub = &v1.HubSpec{
+			Version:               "8.10.9",
+			ExternalURL:           "https://hub.example.com",
+			WebsocketsExternalURL: "https://hub-ws.example.com",
 			DatabaseConfigRef:     "web-modeler-db",
 			Mail:                  mail(),
 		}
@@ -152,8 +187,8 @@ func managementClusterFor(mode identityMode, admin v1.IdentityAdminSpec, webMode
 }
 
 // planeClaimFor returns a plane claim with a unique name in mode, with admin,
-// and with Web Modeler when webModeler is true.
-func planeClaimFor(mode identityMode, admin v1.IdentityAdminSpec, webModeler bool) *planeClaim {
+// and with app. Hub puts the plane on Camunda 8.10.
+func planeClaimFor(mode identityMode, admin v1.IdentityAdminSpec, app modelingApp) *planeClaim {
 	claim := validPlaneClaim()
 	claim.Spec.Management.Identity.Admin = admin
 
@@ -173,9 +208,14 @@ func planeClaimFor(mode identityMode, admin v1.IdentityAdminSpec, webModeler boo
 		}
 	}
 
-	if webModeler {
+	switch app {
+	case appWebModeler:
 		claim.Spec.Management.WebModeler = &fleetv1alpha1.WebModelerOverrides{Mail: mail()}
 		claim.Spec.Versions.WebModeler = "8.9.10"
+	case appHub:
+		claim.Spec.Management.Hub = &fleetv1alpha1.HubOverrides{Mail: mail()}
+		claim.Spec.Versions.Identity = "8.10.7"
+		claim.Spec.Versions.Hub = "8.10.9"
 	}
 
 	return claim

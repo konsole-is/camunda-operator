@@ -51,13 +51,13 @@ var slotFields = map[string]slotField{
 	claimpolicy.PathKeycloakExternalURL: keycloakField(func(k *v1.ManagedKeycloakSpec) *string {
 		return &k.ExternalURL
 	}),
-	planedatabases.Of(planedatabases.Keycloak).FieldPath: keycloakField(func(k *v1.ManagedKeycloakSpec) *string {
+	planedatabases.Of(planedatabases.Keycloak).FieldPaths[0]: keycloakField(func(k *v1.ManagedKeycloakSpec) *string {
 		return &k.DatabaseConfigRef
 	}),
 	claimpolicy.PathIdentityExternalURL: func(s *v1.CamundaManagementClusterSpec) *string {
 		return &s.Identity.ExternalURL
 	},
-	planedatabases.Of(planedatabases.Identity).FieldPath: func(s *v1.CamundaManagementClusterSpec) *string {
+	planedatabases.Of(planedatabases.Identity).FieldPaths[0]: func(s *v1.CamundaManagementClusterSpec) *string {
 		return &s.Identity.DatabaseConfigRef
 	},
 	claimpolicy.PathConsoleExternalURL: func(s *v1.CamundaManagementClusterSpec) *string {
@@ -72,8 +72,19 @@ var slotFields = map[string]slotField{
 	claimpolicy.PathWebModelerWebsocketsExternalURL: webModelerField(func(w *v1.WebModelerSpec) *string {
 		return &w.WebsocketsExternalURL
 	}),
-	planedatabases.Of(planedatabases.WebModeler).FieldPath: webModelerField(func(w *v1.WebModelerSpec) *string {
+	// Hub uses the database of Web Modeler, so the output of Web Modeler
+	// fills the field of the one of the two that the plane runs.
+	planedatabases.Of(planedatabases.WebModeler).FieldPaths[0]: webModelerField(func(w *v1.WebModelerSpec) *string {
 		return &w.DatabaseConfigRef
+	}),
+	claimpolicy.PathHubExternalURL: hubField(func(h *v1.HubSpec) *string {
+		return &h.ExternalURL
+	}),
+	claimpolicy.PathHubWebsocketsExternalURL: hubField(func(h *v1.HubSpec) *string {
+		return &h.WebsocketsExternalURL
+	}),
+	planedatabases.Of(planedatabases.WebModeler).FieldPaths[1]: hubField(func(h *v1.HubSpec) *string {
+		return &h.DatabaseConfigRef
 	}),
 }
 
@@ -92,6 +103,15 @@ func webModelerField(field func(*v1.WebModelerSpec) *string) slotField {
 			return nil
 		}
 		return field(s.WebModeler)
+	}
+}
+
+func hubField(field func(*v1.HubSpec) *string) slotField {
+	return func(s *v1.CamundaManagementClusterSpec) *string {
+		if s.Hub == nil {
+			return nil
+		}
+		return field(s.Hub)
 	}
 }
 
@@ -233,6 +253,16 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 			Mail:                  webModeler.Mail,
 			Restapi:               webModeler.Restapi,
 			Websockets:            webModeler.Websockets,
+		}
+	}
+	if hub := management.Hub; hub != nil {
+		spec.Hub = &v1.HubSpec{
+			Version:               versions.Hub,
+			ExternalURL:           hub.ExternalURL,
+			WebsocketsExternalURL: hub.WebsocketsExternalURL,
+			Mail:                  hub.Mail,
+			Restapi:               hub.Restapi,
+			Websockets:            hub.Websockets,
 		}
 	}
 

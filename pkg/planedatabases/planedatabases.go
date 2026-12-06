@@ -44,9 +44,11 @@ type Database struct {
 	NameSuffix string
 	// LogicalName is the logical database on the server.
 	LogicalName string
-	// FieldPath is the field of the CamundaManagementCluster that the output
-	// fills, in the field path grammar of the fleet manager.
-	FieldPath string
+	// FieldPaths are the fields of the CamundaManagementCluster that the
+	// output fills, in the field path grammar of the fleet manager. A plane
+	// runs at most one of their components, and only its field gets the
+	// value.
+	FieldPaths []string
 }
 
 // OutputDescription returns the description of the output of d.
@@ -56,6 +58,8 @@ func (d Database) OutputDescription() string {
 
 // All are the databases of all components, in the order keycloak, identity,
 // webModeler. The schemas, the outputs, and the Databases follow this order.
+// Hub uses the database of Web Modeler, so that a plane that moves from Web
+// Modeler to Hub keeps its projects.
 var All = []Database{
 	{
 		Component:   Keycloak,
@@ -63,7 +67,7 @@ var All = []Database{
 		Output:      "keycloakDatabaseConfig",
 		NameSuffix:  "keycloak",
 		LogicalName: "keycloak",
-		FieldPath:   "spec.identityProvider.keycloak.databaseConfigRef",
+		FieldPaths:  []string{"spec.identityProvider.keycloak.databaseConfigRef"},
 	},
 	{
 		Component:   Identity,
@@ -71,7 +75,7 @@ var All = []Database{
 		Output:      "identityDatabaseConfig",
 		NameSuffix:  "identity",
 		LogicalName: "identity",
-		FieldPath:   "spec.identity.databaseConfigRef",
+		FieldPaths:  []string{"spec.identity.databaseConfigRef"},
 	},
 	{
 		Component:   WebModeler,
@@ -79,7 +83,7 @@ var All = []Database{
 		Output:      "webModelerDatabaseConfig",
 		NameSuffix:  "web-modeler",
 		LogicalName: "web_modeler",
-		FieldPath:   "spec.webModeler.databaseConfigRef",
+		FieldPaths:  []string{"spec.webModeler.databaseConfigRef", "spec.hub.databaseConfigRef"},
 	},
 }
 

@@ -28,8 +28,8 @@ func TestComponentsKeepTheOrderOfAll(t *testing.T) {
 	assert.Equal(t, []Component{Keycloak, Identity, WebModeler}, Components())
 }
 
-// Two components with one name would publish one output, one Database, or
-// one field twice.
+// Two components with one name would publish one output or one Database
+// twice.
 func TestEachComponentHasNamesOfItsOwn(t *testing.T) {
 	t.Parallel()
 
@@ -39,7 +39,6 @@ func TestEachComponentHasNamesOfItsOwn(t *testing.T) {
 		"output":       func(d Database) string { return d.Output },
 		"name suffix":  func(d Database) string { return d.NameSuffix },
 		"logical name": func(d Database) string { return d.LogicalName },
-		"field path":   func(d Database) string { return d.FieldPath },
 	}
 
 	for column, value := range columns {
@@ -53,6 +52,21 @@ func TestEachComponentHasNamesOfItsOwn(t *testing.T) {
 	}
 }
 
+// Two outputs that fill one field would overwrite each other.
+func TestEachFieldPathHasOneOutput(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, d := range All {
+		assert.NotEmpty(t, d.FieldPaths, d.Component)
+		for _, path := range d.FieldPaths {
+			assert.NotEmpty(t, path, d.Component)
+			assert.False(t, seen[path], "field path %q of %s is not unique", path, d.Component)
+			seen[path] = true
+		}
+	}
+}
+
 func TestOfReturnsTheDatabaseOfTheComponent(t *testing.T) {
 	t.Parallel()
 
@@ -62,7 +76,7 @@ func TestOfReturnsTheDatabaseOfTheComponent(t *testing.T) {
 	assert.Equal(t, "webModelerDatabaseConfig", d.Output)
 	assert.Equal(t, "web-modeler", d.NameSuffix)
 	assert.Equal(t, "web_modeler", d.LogicalName)
-	assert.Equal(t, "spec.webModeler.databaseConfigRef", d.FieldPath)
+	assert.Equal(t, []string{"spec.webModeler.databaseConfigRef", "spec.hub.databaseConfigRef"}, d.FieldPaths)
 }
 
 func TestOfAnUnknownComponentIsTheZeroDatabase(t *testing.T) {

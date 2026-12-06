@@ -5387,7 +5387,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaim"
       },
       "spec.clusterSelector": {
-        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler serve, in the namespaces of the environments. An unset\nselector selects no cluster. An empty selector ({}) selects every\ncluster.",
+        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler, or Hub, serve, in the namespaces of the environments. An\nunset selector selects no cluster. An empty selector ({}) selects\nevery cluster.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.deletionPolicy": {
@@ -5399,7 +5399,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.management": {
-        "description": "Management holds the settings of the plane that the claim can set: the\nidentity provider, Management Identity, Console, and Web Modeler. The\nversions are in versions. The database references come from the\nmanagement-database section.",
+        "description": "Management holds the settings of the plane that the claim can set: the\nidentity provider, Management Identity, Console, Web Modeler, and Hub.\nThe versions are in versions. The database references come from the\nmanagement-database section.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.management.console": {
@@ -5449,6 +5449,146 @@ export const fieldDocs: FieldDocs = {
       "spec.management.console.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
+      },
+      "spec.management.hub": {
+        "description": "Hub configures Camunda Hub, which replaces Console and Web Modeler in\nCamunda 8.10. While it is unset, the plane has no Hub. It excludes\nconsole and webModeler, and it needs versions.identity 8.10 or later.",
+        "anchor": "#managementoverrides"
+      },
+      "spec.management.hub.externalUrl": {
+        "description": "ExternalURL is the URL where browsers reach Hub. The claim controller\nrefuses this field with the reason SlotConflict when the access section\nhas a selection, because the access section then gives the URL.\nWithout a selection, set it here.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.mail": {
+        "description": "Mail configures the SMTP server that Hub sends notifications through.\nHub does not start without mail.fromAddress.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.mail.credentialsSecretRef": {
+        "description": "CredentialsSecretRef names the Secret with the user and the password of\nthe SMTP server. Leave it unset for a server that needs no credentials.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.credentialsSecretRef.name": {
+        "description": "Name is the name of the Secret that holds the credentials.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.management.hub.mail.credentialsSecretRef.passwordKey": {
+        "description": "PasswordKey is the key in the Secret that holds the plaintext password.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.management.hub.mail.credentialsSecretRef.usernameKey": {
+        "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.management.hub.mail.fromAddress": {
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.fromName": {
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.smtpHost": {
+        "description": "SMTPHost is the host name of the SMTP server.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.smtpPort": {
+        "description": "SMTPPort is the port of the SMTP server. Defaults to 587.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.tls": {
+        "description": "TLS turns STARTTLS on. Defaults to true.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.restapi": {
+        "description": "Restapi configures the workload of the restapi process.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.restapi.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.restapi.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.restapi.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets": {
+        "description": "Websockets configures the workload of the websockets process.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.websockets.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websocketsExternalUrl": {
+        "description": "WebsocketsExternalURL is the URL where browsers get the live updates\nof Hub. The claim controller refuses this field with the reason\nSlotConflict when the access section has a selection, because the\naccess section then gives the URL. Without a selection, set it here.",
+        "anchor": "#huboverrides"
       },
       "spec.management.identity": {
         "description": "Identity configures Management Identity. The plane always runs it.",
@@ -5779,11 +5919,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.versions": {
-        "description": "Versions holds the version of each component of the plane. The fleet\nmanager fills them from its images table, because Identity, Console,\nand Web Modeler have their own version lines. For example, with\nCamunda 8.9.23, Identity is 8.9.10.",
+        "description": "Versions holds the version of each component of the plane. The fleet\nmanager fills them from its images table, because Identity, Console,\nWeb Modeler, and Hub have their own version lines. For example, with\nCamunda 8.9.23, Identity is 8.9.10.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.versions.console": {
         "description": "Console is the Console version. It is required while\nmanagement.console is set.",
+        "anchor": "#managementversions"
+      },
+      "spec.versions.hub": {
+        "description": "Hub is the Hub version, for example 8.10.9. It is required while\nmanagement.hub is set.",
         "anchor": "#managementversions"
       },
       "spec.versions.identity": {

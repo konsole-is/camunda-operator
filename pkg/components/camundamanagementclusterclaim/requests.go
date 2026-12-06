@@ -41,14 +41,14 @@ const (
 
 // Databases returns the components of management that get a database:
 // keycloak only in the keycloak mode, identity always, and webModeler only
-// while Web Modeler is set.
+// while Web Modeler or Hub is set. Hub uses the database of Web Modeler.
 func Databases(management fleetv1alpha1.ManagementOverrides) []string {
 	var databases []string
 	if management.IdentityProvider.Keycloak != nil {
 		databases = append(databases, DatabaseKeycloak)
 	}
 	databases = append(databases, DatabaseIdentity)
-	if management.WebModeler != nil {
+	if management.WebModeler != nil || management.Hub != nil {
 		databases = append(databases, DatabaseWebModeler)
 	}
 

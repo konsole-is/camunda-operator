@@ -33,8 +33,8 @@ A claim generates a `CamundaCluster` or a `CamundaManagementCluster`. A slot is 
 | `volumeEncryption` | `storageClassName` | The StorageClass of the Zeebe volumes. |
 | `backupStorage` | `objectStorageConfig` | `spec.backupStorageRef` of the `CamundaCluster`. |
 | `secondaryStorage` | `storage` | `spec.storage` of the `CamundaCluster`. The value is an object with one key: `search` names a `SearchConfig`, and `database` names a `DatabaseConfig`. |
-| `externalAccess` | `externalUrl`, `grpcHost`, `optimizeUrl`, `managementHost` | `externalUrl` fills the external URL of the `CamundaCluster`, and `optimizeUrl` the external URL of its `CamundaOptimize`. `managementHost` fills the five URLs of the `CamundaManagementCluster`: `https://<host>/auth`, `/identity`, `/console`, `/modeler`, and `/modeler-ws`. `grpcHost` fills no field. |
-| `managementDatabases` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` | The database references of Keycloak, Management Identity, and Web Modeler in the `CamundaManagementCluster`. |
+| `externalAccess` | `externalUrl`, `grpcHost`, `optimizeUrl`, `managementHost` | `externalUrl` fills the external URL of the `CamundaCluster`, and `optimizeUrl` the external URL of its `CamundaOptimize`. `managementHost` fills the seven URLs of the `CamundaManagementCluster`: `https://<host>/auth`, `/identity`, `/console`, `/modeler`, `/modeler-ws`, `/hub`, and `/hub-ws`. `grpcHost` fills no field. |
+| `managementDatabases` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` | The database references of Keycloak, Management Identity, and Web Modeler or Hub in the `CamundaManagementCluster`. Hub uses the management database of Web Modeler, so a plane that moves to Hub keeps its projects. |
 | `connectorsIdentity` | `principal`, `serviceAccountAnnotations` | `serviceAccountAnnotations` fills the ServiceAccount annotations of the Connectors. `principal` fills no field. |
 
 An output that fills no field, such as `principal` or `grpcHost`, is still in `status.outputs` of the request. Another option can read it as an input, for example `cloud-identity/principal`.
