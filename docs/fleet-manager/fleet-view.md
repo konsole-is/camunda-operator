@@ -47,7 +47,7 @@ Each table of clusters has these columns:
 | Version | The Camunda version that the cluster runs, and its preset. |
 | Components | One dot for each part of the cluster, as the next section shows. |
 | Last backup | The phase and the start time of the newest backup, or **No backups**. |
-| Warnings | One chip for each warning, errors first, as [Warnings](#warnings) shows. |
+| Warnings | The most severe warning, and a count of the other warnings such as **+2**, as [Warnings](#warnings) shows. |
 
 A new cluster shows before the operator has built it. Its row shows the `Ready` condition of its [claim](install.md#what-the-fleet-manager-writes), for example `Not ready · NotAllowed` when the environment does not allow a choice. The message says what to change.
 
@@ -57,13 +57,15 @@ The dots show the Camunda processes that run in their own pods, Optimize, and ea
 
 ## Warnings
 
-A warning is a fact that needs your attention, also while the cluster is ready. Hold the pointer on a chip to see the details.
+A warning is a fact that needs your attention, also while the cluster is ready. A red warning is an error, and it is more severe than a yellow warning. Each row shows its most severe warning.
+
+When a row has more than one warning, a count such as **+2** shows next to that warning. Select the warning or the count to open a list of all warnings of the row, with the details of each. To close the list, press Escape, select the warning again, or select a place outside the list. A row with one warning shows no count and no list.
 
 | Warning | When it shows |
 | --- | --- |
 | Out of memory | A container stopped with `OOMKilled` in the last hour. |
 | Restarts | A container restarted more than 3 times, and its last restart was in the last hour. |
-| Near memory limit, near CPU limit | A pod uses 75 % or more of its limit. At 90 % the chip is an error. |
+| Near memory limit, near CPU limit | A pod uses 75 % or more of its limit. At 90 % the warning is an error. |
 | Backpressure | The brokers dropped more than 1 % of the requests in the last 5 minutes. |
 | Backup failed | The newest backup of the cluster failed. |
 | `<choice>` not ready, such as `Backup storage not ready` | The storage or access option of that choice is not ready. |

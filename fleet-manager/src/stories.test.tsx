@@ -100,6 +100,7 @@ describe("the Storybook stories", () => {
       "FleetView",
       "AttentionPanel",
       "ComponentDots",
+      "WarningSummary",
       "ClusterTable",
       "PlaneList",
       "PlanesTable",

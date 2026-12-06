@@ -10,7 +10,7 @@ import type { RefKey } from "@/lib/write/types";
 import type { Warning } from "@/lib/warnings";
 import { ComponentDots } from "./component-dots";
 import type { ClusterRow, WaitingRow } from "./model";
-import { WarningChips } from "./warning-chips";
+import { WarningSummary } from "./warning-summary";
 
 const CHIP =
   "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
@@ -94,7 +94,11 @@ export function ClusterTable({
               <span className="text-muted">No backups</span>
             ),
             warnings: (
-              <WarningChips warnings={warnings.get(row.id) ?? []} now={now} />
+              <WarningSummary
+                warnings={warnings.get(row.id) ?? []}
+                name={row.name}
+                now={now}
+              />
             ),
           },
         }))}

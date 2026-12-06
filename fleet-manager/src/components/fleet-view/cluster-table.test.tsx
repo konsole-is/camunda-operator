@@ -201,11 +201,9 @@ describe("ClusterTable", () => {
         rows={[row("orders"), row("billing")]}
       />,
     );
-    expect(
-      within(rowOf("orders")).getByRole("button", {
-        name: "Warning: Backup failed",
-      }),
-    ).toBeTruthy();
+    expect(within(rowOf("orders")).getAllByRole("cell")[5].textContent).toBe(
+      "Warning: Backup failed",
+    );
     expect(within(rowOf("billing")).getAllByRole("cell")[5].textContent).toBe(
       "-",
     );

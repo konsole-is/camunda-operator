@@ -55,7 +55,7 @@ import {
   rowWarnings,
   waitingRows,
 } from "./model";
-import { MissingSources } from "./warning-chips";
+import { MissingSources } from "./warning-summary";
 
 /**
  * FleetPageData is the first snapshot of the fleet page. readErrors holds
