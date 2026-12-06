@@ -43,7 +43,7 @@ var hubMigrationReasons = map[string]bool{
 }
 
 // hubMigration decides the step of the move from Web Modeler to Hub that this
-// reconcile renders, with the resolved databases of mc. It writes what the
+// reconcile renders, with the input in that the reconcile resolved. It writes what the
 // step relies on before any component applies: the database that Web Modeler
 // runs on, and Migrating before Hub starts the migration. It also takes off a
 // backup annotation that no move waits for.
@@ -55,9 +55,10 @@ func (r *Reconciler) hubMigration(
 	ctx context.Context,
 	rec component.ReconcileContext,
 	mc *v1.CamundaManagementCluster,
-	databases components.Databases,
+	in components.Input,
 ) (components.HubMigration, error) {
-	var seen components.HubObservation
+	databases := in.Databases
+	seen := components.HubObservation{HubSecretsUnread: components.HubSecretsUnread(in)}
 	var writers []corev1.PodSpec
 	if mc.Spec.Hub != nil {
 		var err error

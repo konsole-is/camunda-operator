@@ -282,27 +282,27 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 	It("starts a confirmed migration once Hub reads its Secret, and keeps the migration pod", func() {
 		s := newScenario(withWebModeler)
 		database := awaitWebModelerDatabase(s)
-		modeler := readManagementCluster(Default, s.mc).Spec.WebModeler.DeepCopy()
-		Eventually(func() error {
-			var latest v1.CamundaManagementCluster
-			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(s.mc), &latest); err != nil {
-				return err
-			}
-			latest.Spec.WebModeler = nil
-
-			return k8sClient.Update(ctx, &latest)
-		}, timeout, interval).Should(Succeed())
-		Eventually(func(g Gomega) {
-			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
-		}, timeout, interval).Should(Succeed())
+		modeler := removeWebModeler(s)
 
 		startHub(s.mc, modeler, database, true)
 
-		hash := awaitMigrationDeployment(s).Spec.Template.Annotations[components.ConfigHashAnnotation]
-		Consistently(func(g Gomega) {
-			restapi := readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
-			g.Expect(restapi.Spec.Template.Annotations).To(HaveKeyWithValue(components.ConfigHashAnnotation, hash))
-		}, "3s", interval).Should(Succeed())
+		expectSteadyMigration(s)
+	})
+
+	It("starts a migration confirmed on a suspended plane once Hub reads its Secret", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		modeler := removeWebModeler(s)
+		updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) { mc.Spec.Suspend = true })
+
+		startHub(s.mc, modeler, database, true)
+		Eventually(func(g Gomega) {
+			latest := readManagementCluster(g, s.mc)
+			g.Expect(conditionOf(g, s.mc, v1.ConditionReady).ObservedGeneration).To(Equal(latest.Generation))
+		}, timeout, interval).Should(Succeed())
+		updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) { mc.Spec.Suspend = false })
+
+		expectSteadyMigration(s)
 	})
 
 	It("does not wait for a backup again after the move completed", func() {
@@ -344,6 +344,47 @@ func moveToHubOn(mc *v1.CamundaManagementCluster, database string, confirmed boo
 	GinkgoHelper()
 
 	startHub(mc, readManagementCluster(Default, mc).Spec.WebModeler, database, confirmed)
+}
+
+// updatePlane applies edit to the latest copy of the plane of mc.
+func updatePlane(mc *v1.CamundaManagementCluster, edit func(*v1.CamundaManagementCluster)) {
+	GinkgoHelper()
+
+	Eventually(func() error {
+		var latest v1.CamundaManagementCluster
+		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(mc), &latest); err != nil {
+			return err
+		}
+		edit(&latest)
+
+		return k8sClient.Update(ctx, &latest)
+	}, timeout, interval).Should(Succeed())
+}
+
+// removeWebModeler takes Web Modeler out of the plane of s, waits until its
+// restapi Deployment is gone, and returns the spec it had.
+func removeWebModeler(s scenario) *v1.WebModelerSpec {
+	GinkgoHelper()
+
+	modeler := readManagementCluster(Default, s.mc).Spec.WebModeler.DeepCopy()
+	updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) { mc.Spec.WebModeler = nil })
+	Eventually(func(g Gomega) {
+		expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
+	}, timeout, interval).Should(Succeed())
+
+	return modeler
+}
+
+// expectSteadyMigration waits for the migration Deployment of s, and asserts
+// for a while that the config hash of its template does not change.
+func expectSteadyMigration(s scenario) {
+	GinkgoHelper()
+
+	hash := awaitMigrationDeployment(s).Spec.Template.Annotations[components.ConfigHashAnnotation]
+	Consistently(func(g Gomega) {
+		restapi := readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
+		g.Expect(restapi.Spec.Template.Annotations).To(HaveKeyWithValue(components.ConfigHashAnnotation, hash))
+	}, "3s", interval).Should(Succeed())
 }
 
 // startHub moves the plane of mc to Hub on database in one update, with the

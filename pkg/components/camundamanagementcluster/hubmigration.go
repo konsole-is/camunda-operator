@@ -73,6 +73,17 @@ type HubObservation struct {
 	// HubPods are the pods of the Hub restapi process. They are read only
 	// while HubMigrationPending reports true.
 	HubPods []corev1.Pod
+	// HubSecretsUnread reports that a Secret whose UID enters the config hash
+	// of the Hub restapi template did not exist when this pass read it, as
+	// HubSecretsUnread of the Input reports.
+	HubSecretsUnread bool
+}
+
+// HubSecretsUnread reports whether the pusher Secret of Hub did not exist
+// when the reconcile that built in read it. The config hash of the Hub
+// restapi template then changes once the Secret is read back.
+func HubSecretsUnread(in Input) bool {
+	return in.HubPusher.Key.SourceUID == "" || in.HubPusher.Secret.SourceUID == ""
 }
 
 // HubMigration is the step of the move from Web Modeler to Hub that one
@@ -111,7 +122,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 	if len(seen.WebModeler) > 0 {
 		// Quiesced means that Web Modeler is gone, so the record waits too.
 		step := HubMigration{Phase: HubPhaseQuiesce}
-		if recorded == v1.HubMigrationMigrating || recorded == v1.HubMigrationCompleted {
+		if suspended || recorded == v1.HubMigrationMigrating || recorded == v1.HubMigrationCompleted {
 			step.Record = recorded
 		}
 		if !suspended {
@@ -137,7 +148,9 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 			// A Hub of an earlier start can still write the database that the
 			// backup covers.
 			step := HubMigration{Phase: HubPhaseQuiesce}
-			if !suspended {
+			if suspended {
+				step.Record = recorded
+			} else {
 				step.Reason = string(component.PrerequisiteNotMet)
 				step.Message = fmt.Sprintf(
 					"Hub waits until its earlier processes are gone, and asks for a backup of %s only then. Left: %s",
@@ -149,7 +162,7 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 			return step
 		}
 		if suspended {
-			return HubMigration{Phase: HubPhaseQuiesce, Record: v1.HubMigrationQuiesced}
+			return HubMigration{Phase: HubPhaseQuiesce, Record: recorded}
 		}
 		if mc.Annotations[HubMigrationBackupAnnotation] != hubBackupConfirmed {
 			return HubMigration{
@@ -164,9 +177,9 @@ func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, se
 				Record: v1.HubMigrationQuiesced,
 			}
 		}
-		if recorded != v1.HubMigrationQuiesced {
-			// A pass at the gate applies the Secrets that the migration pod
-			// reads, so that their read-back does not restart it.
+		if seen.HubSecretsUnread {
+			// The read-back of the Secret would change the template of the
+			// migration pod, and restart the pod.
 			return HubMigration{
 				Phase:   HubPhaseQuiesce,
 				Reason:  v1.ReasonMigrating,

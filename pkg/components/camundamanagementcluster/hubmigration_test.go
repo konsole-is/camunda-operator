@@ -455,8 +455,7 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 	}{
 		{name: "awaiting the backup", recorded: v1.HubMigrationQuiesced,
 			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced, address: movedAddress},
-		{name: "suspended", recorded: v1.HubMigrationQuiesced, suspended: true,
-			record: v1.HubMigrationQuiesced, address: movedAddress},
+		{name: "suspended", recorded: v1.HubMigrationQuiesced, suspended: true, address: movedAddress},
 		{name: "migrating", recorded: v1.HubMigrationMigrating,
 			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced, address: movedAddress},
 		{name: "Web Modeler left", writers: []string{"pod/web-modeler-0"},
@@ -485,11 +484,6 @@ func TestAHubMoveToAnotherDatabaseAsksForItsBackup(t *testing.T) {
 			mc.Spec.Suspend = false
 			mc.Status.Hub.Migration = step.Record
 			mc.Annotations = backupTaken()
-			if tc.record != v1.HubMigrationQuiesced {
-				gate := pass(mc, moved, HubObservation{})
-				assert.Equal(t, v1.HubMigrationQuiesced, gate.Record)
-				mc.Status.Hub.Migration = gate.Record
-			}
 			assert.Equal(t, HubPhaseMigrate, pass(mc, moved, HubObservation{}).Phase)
 		})
 	}
@@ -560,20 +554,21 @@ func TestTheBackupGateWaitsForEarlierHubProcesses(t *testing.T) {
 	assert.Equal(t, HubPhaseMigrate, pass(mc, modelerDatabases(), HubObservation{}).Phase)
 }
 
-// A backup that is confirmed before the gate first asks for it starts the
-// migration only after one pass at the gate.
-func TestAConfirmedMoveSpendsOnePassAtTheGate(t *testing.T) {
+// A confirmed migration starts only in a pass that read the Secrets that the
+// migration pod hashes, whatever step the record holds.
+func TestAMigrationStartsOnceHubReadsItsSecrets(t *testing.T) {
 	t.Parallel()
 
-	mc := movingPlane("", backupTaken())
-	gate := DecideHubMigration(mc, modelerDatabases(), HubObservation{})
-	assert.Equal(t, HubPhaseQuiesce, gate.Phase)
-	assert.Equal(t, v1.ReasonMigrating, gate.Reason)
-	assert.Equal(t, v1.HubMigrationQuiesced, gate.Record)
-	assert.True(t, gate.Polls)
+	for _, recorded := range []v1.HubMigrationPhase{"", v1.HubMigrationQuiesced} {
+		mc := movingPlane(recorded, backupTaken())
+		gate := DecideHubMigration(mc, modelerDatabases(), HubObservation{HubSecretsUnread: true})
+		assert.Equal(t, HubPhaseQuiesce, gate.Phase)
+		assert.Equal(t, v1.ReasonMigrating, gate.Reason)
+		assert.Equal(t, v1.HubMigrationQuiesced, gate.Record)
+		assert.True(t, gate.Polls)
 
-	mc.Status.Hub.Migration = gate.Record
-	assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, modelerDatabases(), HubObservation{}).Phase)
+		assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, modelerDatabases(), HubObservation{}).Phase)
+	}
 }
 
 // A suspended plane starts no migration, keeps a started one where it is, and

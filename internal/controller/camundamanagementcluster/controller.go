@@ -287,7 +287,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
-	migration, err := r.hubMigration(ctx, rec, &mc, res.Input.Databases)
+	migration, err := r.hubMigration(ctx, rec, &mc, res.Input)
 	if err != nil {
 		return ctrl.Result{}, stepHubMigration.stop(&mc, err)
 	}
