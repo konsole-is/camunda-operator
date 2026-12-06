@@ -317,7 +317,7 @@ func startControlPlane(t *testing.T) (client.Client, *runtime.Scheme) {
 	})
 	require.NoError(t, err)
 
-	cfg, err := control.Start()
+	cfg, err := testenvtest.StartControlPlane(control)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, control.Stop())
