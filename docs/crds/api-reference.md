@@ -1848,9 +1848,9 @@ _Appears in:_
 
 | Field | Description |
 | --- | --- |
-| `Quiesced` | HubMigrationQuiesced means that Web Modeler is stopped, and that Hub<br />waits for a backup of the Web Modeler database.<br /> |
-| `Migrating` | HubMigrationMigrating means that one Hub pod migrates the Web Modeler<br />data in the database. The move does not go back from here.<br /> |
-| `Completed` | HubMigrationCompleted means that Hub serves from its database. The<br />migration does not run again.<br /> |
+| `Quiesced` | HubMigrationQuiesced means that no Hub pod runs, and that Hub waits for<br />a backup of the database, or for its first migration pod.<br /> |
+| `Migrating` | HubMigrationMigrating means that one Hub pod migrates the database. The<br />operator does not roll the migration back.<br /> |
+| `Completed` | HubMigrationCompleted means that Hub serves from its database. The<br />migration does not run again while migratedDatabases lists it.<br /> |
 
 
 #### HubSpec
@@ -1890,8 +1890,11 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `webModelerDatabase` _string_ | WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.<br />When spec.hub.databaseConfigRef names it, Hub migrates that database<br />after a confirmed backup. A Hub on another database starts at once. |  | Optional: \{\} <br /> |
-| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move has reached. It is empty while<br />Web Modeler runs, and while no move started. A Hub on a new database<br />reads Completed at once. It stays empty for a Hub on another database<br />than the one of Web Modeler. A later move to the Web Modeler database<br />then waits for a backup too. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
+| `ranWebModeler` _boolean_ | RanWebModeler reports that the plane ran Web Modeler. Hub then starts on<br />a database with no completed migration only after a confirmed backup. |  | Optional: \{\} <br /> |
+| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move to migrationDatabaseAddress has<br />reached. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
+| `migrationDatabaseAddress` _string_ | MigrationDatabaseAddress is the database that migration and the backup<br />annotation belong to, as &lt;host&gt;:&lt;port&gt;/&lt;database&gt;, or as the reference<br />that Hub reads its datasource URL from. |  | Optional: \{\} <br /> |
+| `interruptedDatabases` _string array_ | InterruptedDatabases are the databases whose migration stopped before it<br />completed, because Hub moved to another database or left the plane,<br />oldest first. Keep their backups from before the migration. Running Web<br />Modeler clears the list. Beyond 16 databases, the oldest one is dropped. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
+| `migratedDatabases` _string array_ | MigratedDatabases are the databases that a migration completed on since<br />Web Modeler last ran, oldest first. Hub starts on one of them without a<br />migration. Beyond 16 databases, the oldest one is dropped, and Hub<br />migrates it again when it returns to it. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
 
 
 #### IdentityAdminSpec

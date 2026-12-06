@@ -4818,7 +4818,7 @@ metadata:
             f:service: {}
         f:hub:
           .: {}
-          f:webModelerDatabase: {}
+          f:ranWebModeler: {}
         f:managementAuthConfig: {}
         f:observedGeneration: {}
         f:serviceAccountName: {}
@@ -4961,7 +4961,7 @@ status:
     protocol: HTTP
     service: plane-a-web-modeler-websockets
   hub:
-    webModelerDatabase: modeler-db
+    ranWebModeler: true
   managementAuthConfig: plane-a
   observedGeneration: 1
   serviceAccountName: plane-a-management

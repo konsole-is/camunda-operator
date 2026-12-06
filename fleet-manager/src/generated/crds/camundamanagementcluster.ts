@@ -5913,19 +5913,39 @@ export interface CamundaManagementClusterStatus {
    */
   hub?: {
     /**
-     * Migration is the step that the move has reached. It is empty while
-     * Web Modeler runs, and while no move started. A Hub on a new database
-     * reads Completed at once. It stays empty for a Hub on another database
-     * than the one of Web Modeler. A later move to the Web Modeler database
-     * then waits for a backup too.
+     * InterruptedDatabases are the databases whose migration stopped before it
+     * completed, because Hub moved to another database or left the plane,
+     * oldest first. Keep their backups from before the migration. Running Web
+     * Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
+     *
+     * @maxItems 16
+     */
+    interruptedDatabases?: string[];
+    /**
+     * MigratedDatabases are the databases that a migration completed on since
+     * Web Modeler last ran, oldest first. Hub starts on one of them without a
+     * migration. Beyond 16 databases, the oldest one is dropped, and Hub
+     * migrates it again when it returns to it.
+     *
+     * @maxItems 16
+     */
+    migratedDatabases?: string[];
+    /**
+     * Migration is the step that the move to migrationDatabaseAddress has
+     * reached.
      */
     migration?: "Quiesced" | "Migrating" | "Completed";
     /**
-     * WebModelerDatabase is the DatabaseConfig that Web Modeler ran on last.
-     * When spec.hub.databaseConfigRef names it, Hub migrates that database
-     * after a confirmed backup. A Hub on another database starts at once.
+     * MigrationDatabaseAddress is the database that migration and the backup
+     * annotation belong to, as <host>:<port>/<database>, or as the reference
+     * that Hub reads its datasource URL from.
      */
-    webModelerDatabase?: string;
+    migrationDatabaseAddress?: string;
+    /**
+     * RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+     * a database with no completed migration only after a confirmed backup.
+     */
+    ranWebModeler?: boolean;
   };
   /**
    * ManagementAuthConfig is the name of the ManagementAuthConfig that this
