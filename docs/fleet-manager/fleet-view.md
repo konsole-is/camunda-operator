@@ -53,13 +53,15 @@ A new cluster shows before the operator has built it. Its row shows the `Ready` 
 
 ### Component dots
 
-The dots show the Camunda processes that run in their own pods, Optimize, and each storage and access option of the cluster. Green is ready, red is not ready, yellow is unknown, and grey is off or has no status yet. Hold the pointer on the dots to see the state and the message of each part.
+The dots show the Camunda processes that run in their own pods, Optimize, and each storage and access option of the cluster. Green is ready, red is not ready, yellow is unknown, and grey is off or has no status yet. Select the dots to open a list of each part with its state and message. To close the list, press Escape, select the dots again, or select a place outside the list.
 
 ## Warnings
 
 A warning is a fact that needs your attention, also while the cluster is ready. A red warning is an error, and it is more severe than a yellow warning. Each row shows its most severe warning.
 
-When a row has more than one warning, a count such as **+2** shows next to that warning. Select the warning or the count to open a list of all warnings of the row and their details. To close the list, press Escape, select the warning again, or select a place outside the list. A row with one warning shows no count and no list.
+When a row has more than one warning, a count such as **+2** shows next to that warning.
+
+Select the warning of a row to open a list of all its warnings and their details. To close the list, press Escape, select the warning again, or select a place outside the list.
 
 | Warning | When it shows |
 | --- | --- |

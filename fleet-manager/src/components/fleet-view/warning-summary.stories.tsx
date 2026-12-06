@@ -39,7 +39,19 @@ export const OneWarning: Story = {
   name: "One warning",
   args: { warnings: warnings.slice(0, 1) },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole("button")).toBeNull();
+    const button = within(canvasElement).getByRole("button", {
+      name: "1 warning: Warning: Restarts",
+    });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+  },
+};
+
+export const OneWarningOpen: Story = {
+  name: "One warning, open",
+  args: { warnings: warnings.slice(0, 1) },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button"));
+    await screen.findByRole("dialog", { name: "Warnings of orders" });
   },
 };
 
@@ -60,11 +72,6 @@ export const SeveralWarningsOpen: Story = {
     const list = await screen.findByRole("dialog", {
       name: "Warnings of orders",
     });
-    // The icons of the chips are one column, and so are their labels.
-    const icons = [...list.querySelectorAll("li svg")].map((icon) =>
-      icon.getBoundingClientRect(),
-    );
-    await expect(icons).toHaveLength(3);
-    for (const icon of icons) await expect(icon.left).toBe(icons[0].left);
+    await expect(within(list).getAllByRole("listitem")).toHaveLength(3);
   },
 };

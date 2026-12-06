@@ -39,14 +39,22 @@ const backup: Warning = {
 
 describe("WarningSummary", () => {
   const summary = () =>
-    screen.getByRole("button", { name: /warnings, most severe/ });
+    screen.getByRole("button", { name: /^\d+ warnings?[,:]/ });
 
-  it("shows one warning as a plain label, with no button", () => {
-    const { container } = render(
-      <WarningSummary warnings={[oom]} name="orders" now={NOW} />,
-    );
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(container.textContent).toBe("Error: Out of memory");
+  it("shows one warning as a button without a count, whose list holds its detail", async () => {
+    render(<WarningSummary warnings={[oom]} name="orders" now={NOW} />);
+    const button = screen.getByRole("button", {
+      name: "1 warning: Error: Out of memory",
+    });
+    expect(within(button).queryByText(/^\+/)).toBeNull();
+    await userEvent.click(button);
+    expect(
+      within(screen.getByRole("dialog", { name: "Warnings of orders" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Error: Out of memoryContainer zeebe of pod orders-zeebe-0 ran out of memory, 12m ago.",
+    ]);
   });
 
   it("shows the first Error, a count of the others, and the number of warnings in the name", () => {
@@ -127,12 +135,20 @@ describe("WarningSummary", () => {
     await userEvent.tab();
     expect(document.activeElement).toBe(summary());
     await userEvent.keyboard("{Enter}");
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+      true,
+    );
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(summary());
     await userEvent.keyboard(" ");
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps the focus on the button when a click opens the list", async () => {
+    render(<WarningSummary warnings={[oom, backup]} name="orders" now={NOW} />);
+    await userEvent.click(summary());
+    expect(document.activeElement).toBe(summary());
   });
 
   it("does not open on hover", async () => {
@@ -176,6 +192,19 @@ describe("WarningSummary", () => {
       "Error: Storage not readyThe bucket is failing, 5m ago.",
       "Error: Storage not readyThe bucket is failing.",
     ]);
+  });
+
+  it("comes back closed after its warnings cleared while the list was open", async () => {
+    const { rerender } = render(
+      <WarningSummary warnings={[oom, backup]} name="orders" now={NOW} />,
+    );
+    await userEvent.click(summary());
+    rerender(<WarningSummary warnings={[]} name="orders" now={NOW} />);
+    rerender(
+      <WarningSummary warnings={[oom, backup]} name="orders" now={NOW} />,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(summary().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("shows a dash without warnings", () => {
