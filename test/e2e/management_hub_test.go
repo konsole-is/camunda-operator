@@ -287,8 +287,24 @@ func expectClusterListedInHub(mc *v1.CamundaManagementCluster, cluster *v1.Camun
 
 	}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-	// A new list rolls the restapi pods. HubReady can still read Healthy from
-	// before the roll, so the wait reads the rollout and the pods first.
+	expectHubServesClusterList(mc, cluster)
+
+	By("leaving the cluster without a ping setting")
+	Consistently(func(g Gomega) {
+		var attached v1.CamundaCluster
+		g.Expect(utils.Get(ccResource, cluster.Name, cluster.Namespace, &attached)).To(Succeed())
+		for _, env := range attached.Spec.ExtraEnv {
+			g.Expect(env.Name).NotTo(MatchRegexp(`^CAMUNDA_[A-Z]+_PING_`))
+		}
+	}, 30*time.Second, 5*time.Second).Should(Succeed())
+}
+
+// expectHubServesClusterList waits until Hub of mc serves from restapi pods
+// that started with cluster in their cluster list, and then asserts HubReady
+// Healthy. A new list rolls the restapi pods, and HubReady can still read
+// Healthy from before the roll, so the wait reads the rollout and the pods
+// first.
+func expectHubServesClusterList(mc *v1.CamundaManagementCluster, cluster *v1.CamundaCluster) {
 	By("serving Hub from pods that started with the cluster list")
 	Eventually(func(g Gomega) {
 		var attached v1.CamundaCluster
@@ -321,15 +337,6 @@ func expectClusterListedInHub(mc *v1.CamundaManagementCluster, cluster *v1.Camun
 
 		expectCondition(g, mcResource, mc.Name, mc.Namespace, v1.ConditionHubReady, v1.ReasonHealthy)
 	}, 5*time.Minute, 5*time.Second).Should(Succeed())
-
-	By("leaving the cluster without a ping setting")
-	Consistently(func(g Gomega) {
-		var attached v1.CamundaCluster
-		g.Expect(utils.Get(ccResource, cluster.Name, cluster.Namespace, &attached)).To(Succeed())
-		for _, env := range attached.Spec.ExtraEnv {
-			g.Expect(env.Name).NotTo(MatchRegexp(`^CAMUNDA_[A-Z]+_PING_`))
-		}
-	}, 30*time.Second, 5*time.Second).Should(Succeed())
 }
 
 // managementDatabaseAddress is the address that the plane records for the

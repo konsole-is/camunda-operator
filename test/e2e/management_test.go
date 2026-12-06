@@ -1002,6 +1002,10 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 			g.Expect(env).To(HaveKeyWithValue(prefix+"NAME", mcOIDCNamespace+"/"+ccName))
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
+		if runsHub() {
+			expectHubServesClusterList(mc, cluster)
+		}
+
 		By("publishing the password of that user")
 		userSecret := components.WebModelerClusterUserSecretName(mc, attached.UID)
 		Eventually(func(g Gomega) {
