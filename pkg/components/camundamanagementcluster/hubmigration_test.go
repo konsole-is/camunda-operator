@@ -136,7 +136,7 @@ func TestDecideHubMigration(t *testing.T) {
 	}{
 		{name: "a fresh Hub migrates first", phase: HubPhaseMigrate, reason: v1.ReasonMigrating,
 			record: v1.HubMigrationMigrating},
-		{name: "a migrated database serves", status: migrated, seen: webModeler, phase: HubPhaseNormal,
+		{name: "a migrated database serves", status: migrated, phase: HubPhaseNormal,
 			record: v1.HubMigrationCompleted},
 		{name: "a plane that ran Web Modeler waits for a backup", status: ran, phase: HubPhaseQuiesce,
 			reason: v1.ReasonAwaitingBackup, record: v1.HubMigrationQuiesced},
@@ -554,4 +554,24 @@ func TestStoppedMigrationsStayNamed(t *testing.T) {
 	assert.Equal(t, []string{hubAddress, modelerAddress}, mc.Status.Hub.InterruptedDatabases)
 	assert.Contains(t, step.Message, "The migration of the database at "+hubAddress+" stopped")
 	assert.Contains(t, step.Message, "The migration of the database at "+modelerAddress+" stopped")
+}
+
+// A Hub that moves from an unfinished migration to a migrated database serves
+// there, and keeps naming the database whose migration stopped.
+func TestAMoveToAMigratedDatabaseKeepsTheStoppedMigration(t *testing.T) {
+	t.Parallel()
+
+	mc := hubPlane()
+	mc.Status.Hub = &v1.HubStatus{
+		RanWebModeler: true, Migration: v1.HubMigrationMigrating, MigrationDatabaseAddress: modelerAddress,
+		MigratedDatabases: []string{hubAddress},
+	}
+
+	assert.Equal(t, HubPhaseNormal, pass(mc, hubDatabases(), HubObservation{}).Phase)
+	assert.Equal(t, []string{modelerAddress}, mc.Status.Hub.InterruptedDatabases)
+
+	back := pass(mc, modelerDatabases(), HubObservation{})
+	assert.Equal(t, v1.ReasonAwaitingBackup, back.Reason)
+	assert.Contains(t, back.Message, "The migration of the database at "+modelerAddress+
+		" stopped before it completed. Keep the backup from before it")
 }

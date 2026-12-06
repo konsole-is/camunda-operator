@@ -732,8 +732,8 @@ type HubStatus struct {
 	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
 	// InterruptedDatabases are the databases whose migration stopped before it
 	// completed, because Hub moved to another database or left the plane,
-	// oldest first. Keep their backups from before the migration. Beyond 16
-	// databases, the oldest one is dropped.
+	// oldest first. Keep their backups from before the migration. Running Web
+	// Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
 	// +listType=set
 	// +kubebuilder:validation:MaxItems=16
 	// +optional

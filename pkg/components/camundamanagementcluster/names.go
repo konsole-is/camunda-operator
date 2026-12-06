@@ -335,8 +335,8 @@ func WebModelerRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]stri
 }
 
 // HubRestapiPodLabels returns the labels that select the pods of the Hub
-// restapi Deployment, in the namespace of the management cluster. The pod
-// that migrates the Web Modeler database carries HubMigrationLabel too.
+// restapi Deployment, in the namespace of the management cluster. The
+// migration pod carries HubMigrationLabel too.
 func HubRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
 	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentHubRestapi)
 }

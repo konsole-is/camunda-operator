@@ -245,8 +245,8 @@ func migrating(mc *v1.CamundaManagementCluster, target string, pods []corev1.Pod
 	if anyReady(on) {
 		return HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted, Target: target}
 	}
-	// A suspension or a drain can leave a pod that still migrates while the
-	// Deployment starts the next one.
+	// After a suspension, or after its Deployment was deleted, a stopping pod
+	// can still migrate when the next pod starts.
 	var stopping []string
 	for i := range pods {
 		if pods[i].DeletionTimestamp != nil {
@@ -519,14 +519,11 @@ func SpentHubBackup(mc *v1.CamundaManagementCluster, hub *Database) bool {
 // AimHubMove points the record of the move of mc at the database that
 // spec.hub reads now, with hub its resolved database, and reports whether
 // the record changed. A plane without spec.hub records no move, and the
-// record of a Hub on a migrated database stays. A migration that stops
+// record of a Hub on a migrated database stays, unless it holds a running migration
+// of another database. A migration that stops
 // because of the new aim joins the interrupted databases. Call SpentHubBackup
 // first: the annotation belongs to the old aim.
 func AimHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	if HubTargetMigrated(mc, hub) {
-		return false
-	}
-
 	var target string
 	if mc.Spec.Hub != nil {
 		target = hubTargetAddress(mc, hub)
@@ -536,6 +533,9 @@ func AimHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
 		status = *mc.Status.Hub.DeepCopy()
 	}
 	if status.MigrationDatabaseAddress == target && (target != "" || status.Migration == "") {
+		return false
+	}
+	if HubTargetMigrated(mc, hub) && status.Migration != v1.HubMigrationMigrating {
 		return false
 	}
 

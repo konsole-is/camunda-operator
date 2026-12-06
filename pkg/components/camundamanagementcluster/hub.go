@@ -271,7 +271,7 @@ func hubRestapiEnv(in Input) []corev1.EnvVar {
 }
 
 // hubRestapiClustersEnv renders the cluster list of the restapi process, and
-// none for the pod that migrates the Web Modeler database. A change of the
+// none for the migration pod. A change of the
 // list rolls the pod, and a roll during the migration starts it over. Hub
 // builds its environments from the clusters that the stored projects name,
 // not from this list.
