@@ -911,7 +911,9 @@ export interface CamundaClusterPresetSpec {
          * applies does not set it, the Job gets 86400 (24 hours). In the block of
          * the cluster, an unset value takes the value of the preset. The
          * spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so
-         * an unset value there gives 86400, not the value of the cluster.
+         * an unset value there gives 86400, not the value of the cluster. An unset
+         * value in the spec.pod of a DatabaseBackup or a DatabaseRestore also
+         * gives 86400.
          *
          * The default is large, so that a very large dump can complete. The Job
          * always has a deadline. A pod that cannot start uses no retry, so
@@ -934,7 +936,8 @@ export interface CamundaClusterPresetSpec {
          *
          * In the spec.backup.dump of the cluster, no name is reserved, and the
          * variables reach every container. The cluster owner sets the connection
-         * policy, PGSSLMODE included.
+         * policy, PGSSLMODE included. The same holds for the spec.pod of a
+         * DatabaseBackup and of a DatabaseRestore.
          *
          * Unlike the extraEnv of a workload, this list is atomic. One field
          * manager owns the whole list, because no extension adds entries to a
@@ -1077,8 +1080,9 @@ export interface CamundaClusterPresetSpec {
          * spec.dump of a LogicalBackupRDBMS, every source needs a prefix that
          * cannot make a PG* or UPLOAD_* name. The writer of the referenced object
          * chooses its keys. As with ExtraEnv, the sources of a
-         * backup reach only the dump container. The block of the cluster needs no
-         * prefix, and its sources reach every container.
+         * backup reach only the dump container. The block of the cluster and the
+         * spec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and
+         * their sources reach every container.
          *
          * Items: EnvFromSource represents the source of a set of ConfigMaps or Secrets
          */

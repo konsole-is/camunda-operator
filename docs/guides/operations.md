@@ -325,7 +325,7 @@ status:
         no longer holds the cluster
 ```
 
-Nothing limits this wait, and usually you do not act. If the message names a claim Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed `LogicalRestoreElasticsearch` also keeps the cluster while its `status.recoveryHeld` is `true`.
+Nothing limits this wait, and usually you do not act. If the message names a Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed `LogicalRestoreElasticsearch` also keeps the cluster while its `status.recoveryHeld` is `true`. After a `LogicalBackupRDBMS` or a `LogicalRestoreRDBMS` ends, the next operation starts only when the Job of its `DatabaseBackup` or `DatabaseRestore` has stopped. Its `Ready` message says so while it waits.
 
 ### A failed restore holds the broker volumes
 
@@ -338,7 +338,7 @@ kubectl get job -n my-cluster-ns -l camunda.io/logical-restore-rdbms=my-cluster-
 kubectl logs -n my-cluster-ns job/my-cluster-restore-lrrdbms-0
 ```
 
-The label key is `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.
+The label key is `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`. The `pg_restore` Job of a `LogicalRestoreRDBMS` belongs to its `DatabaseRestore` and carries `camunda.io/database-restore` instead. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.
 
 ### Delete a restore
 

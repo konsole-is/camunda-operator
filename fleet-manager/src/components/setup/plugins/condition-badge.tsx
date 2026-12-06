@@ -1,13 +1,7 @@
 import type { ReactNode } from "react";
 import type { ConditionRow } from "@/components/fleet/conditions-table";
-import {
-  CHIP_TONE,
-  CONDITION_TONE,
-  DOT_TONE,
-  HEALTHY_REASON,
-  type StatusTone,
-} from "@/components/fleet/status";
-import { cn } from "@/lib/utils";
+import { CONDITION_TONE, HEALTHY_REASON } from "@/components/fleet/status";
+import { ToneChip } from "@/components/fleet/status-chip";
 
 /**
  * ConditionBadge shows one condition of a row by its type: "<type>: <status>",
@@ -24,7 +18,7 @@ export function ConditionBadge({
   condition?: ConditionRow;
   unknown?: boolean;
 }): ReactNode {
-  if (unknown) return <Badge tone="off" text={`${type}: Not known`} />;
+  if (unknown) return <ToneChip tone="off">{`${type}: Not known`}</ToneChip>;
   const tone = condition ? CONDITION_TONE[condition.status] : "off";
   const reason =
     condition?.reason &&
@@ -35,32 +29,8 @@ export function ConditionBadge({
     ? `${type}: ${condition.status}${reason ? ` · ${reason}` : ""}`
     : `${type}: No status`;
   return (
-    <Badge tone={tone} text={text} title={condition?.message || undefined} />
-  );
-}
-
-function Badge({
-  tone,
-  text,
-  title,
-}: {
-  tone: StatusTone;
-  text: string;
-  title?: string;
-}) {
-  return (
-    <span
-      title={title}
-      className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-        CHIP_TONE[tone],
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn("size-1.5 shrink-0 rounded-full", DOT_TONE[tone])}
-      />
-      <span className="truncate">{text}</span>
-    </span>
+    <ToneChip tone={tone} title={condition?.message || undefined}>
+      {text}
+    </ToneChip>
   );
 }

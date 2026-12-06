@@ -65,13 +65,13 @@ type junitSkipped struct {
 }
 
 // writeJUnit writes results as a JUnit report with one test suite, named
-// by registration, and one test case for each result, in the order of
-// results.
-func writeJUnit(w io.Writer, registration string, results []conformance.Result) error {
-	suite := junitTestSuite{Name: registration}
+// after the registration or the class called name, and one test case for
+// each result, in the order of results.
+func writeJUnit(w io.Writer, name string, results []conformance.Result) error {
+	suite := junitTestSuite{Name: name}
 	var total time.Duration
 	for _, r := range results {
-		tc := junitTestCase{Name: string(r.ID), ClassName: registration, Time: seconds(r.Duration)}
+		tc := junitTestCase{Name: string(r.ID), ClassName: name, Time: seconds(r.Duration)}
 
 		switch r.Outcome {
 		case conformance.OutcomeFailed:

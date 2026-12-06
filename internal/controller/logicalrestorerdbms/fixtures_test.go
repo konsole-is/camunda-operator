@@ -28,6 +28,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
+	eventsv1 "k8s.io/api/events/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -42,8 +43,9 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
+	"github.com/konsole-is/camunda-operator/pkg/components/databaserestore"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	restorepkg "github.com/konsole-is/camunda-operator/pkg/restore"
 	"github.com/konsole-is/camunda-operator/pkg/storagewriter"
 )
@@ -396,8 +398,9 @@ func probeServer(server *v1.DatabaseServerConfig, version string) {
 	}, timeout, interval).Should(Succeed())
 }
 
-// createBackup creates a completed relational backup of the world. Mutators
-// shape its status before it is written.
+// createBackup creates a completed relational backup of the world with the
+// Completed DatabaseBackup that holds its dump, as the backup controllers
+// leave them. Mutators shape the status of the backup before it is written.
 func createBackup(w *world, mutate ...func(*v1.LogicalBackupRDBMS)) *v1.LogicalBackupRDBMS {
 	GinkgoHelper()
 
@@ -407,17 +410,33 @@ func createBackup(w *world, mutate ...func(*v1.LogicalBackupRDBMS)) *v1.LogicalB
 	}
 	Expect(k8sClient.Create(ctx, backup)).To(Succeed())
 
+	dump := &v1.DatabaseBackup{
+		ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: w.namespace},
+		Spec:       v1.DatabaseBackupSpec{DatabaseConfigRef: w.dbConfig.Name, StorageRef: w.bucket.Name},
+	}
+	Expect(controllerutil.SetControllerReference(backup, dump, k8sClient.Scheme())).To(Succeed())
+	Expect(k8sClient.Create(ctx, dump)).To(Succeed())
+	now := metav1.Now()
+	dump.Status = v1.DatabaseBackupStatus{
+		Phase:          v1.DatabaseBackupCompleted,
+		ObjectKey:      databasebackup.ObjectKey(w.bucket.BasePath(), w.namespace, w.dbConfig.Name, dump.UID),
+		BucketRef:      w.bucket.Name,
+		BucketLocation: w.bucket.Location(),
+		Database:       w.recordedDatabase(),
+		CompletionTime: &now,
+	}
+	Expect(k8sClient.Status().Update(ctx, dump)).To(Succeed())
+
 	size := resource.MustParse(worldRestoreSize)
 	backup.Status = v1.LogicalBackupRDBMSStatus{
 		Phase:          v1.LogicalBackupCompleted,
 		BackupID:       backupID,
 		Version:        worldVersion,
+		DatabaseBackup: dump.Name,
 		BucketRef:      w.bucket.Name,
 		BucketLocation: w.bucket.Location(),
-		ObjectKey: logicalbackup.ObjectKeyPrefix(
-			w.bucket.BasePath(), w.namespace, w.cluster.Name, backupID,
-		) + "/" + string(backup.UID) + "/camunda.dump",
-		StorageSizes: v1.LogicalBackupStorageSizes{Zeebe: &size},
+		ObjectKey:      dump.Status.ObjectKey,
+		StorageSizes:   v1.LogicalBackupStorageSizes{Zeebe: &size},
 	}
 	for _, m := range mutate {
 		m(backup)
@@ -425,6 +444,49 @@ func createBackup(w *world, mutate ...func(*v1.LogicalBackupRDBMS)) *v1.LogicalB
 	Expect(k8sClient.Status().Update(ctx, backup)).To(Succeed())
 
 	return backup
+}
+
+// setDumpStatus writes the status of the DatabaseBackup that holds the dump
+// of backup.
+func setDumpStatus(w *world, backup *v1.LogicalBackupRDBMS, mutate func(*v1.DatabaseBackup)) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		var dump v1.DatabaseBackup
+		key := types.NamespacedName{Namespace: w.namespace, Name: backup.Status.DatabaseBackup}
+		g.Expect(k8sClient.Get(ctx, key, &dump)).To(Succeed())
+		mutate(&dump)
+		g.Expect(k8sClient.Status().Update(ctx, &dump)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// waitNotes lists the notes of the Normal WaitingForChild events about the
+// object named name in namespace.
+func waitNotes(namespace, name string) []string {
+	GinkgoHelper()
+	var list eventsv1.EventList
+	Expect(k8sClient.List(ctx, &list, client.InNamespace(namespace))).To(Succeed())
+
+	var notes []string
+	for i := range list.Items {
+		event := &list.Items[i]
+		if event.Regarding.Name == name && event.Reason == "WaitingForChild" && event.Type == corev1.EventTypeNormal {
+			notes = append(notes, event.Note)
+		}
+	}
+
+	return notes
+}
+
+// recordedDatabase is the database of the world as a DatabaseBackup or a
+// DatabaseRestore records it.
+func (w *world) recordedDatabase() *v1.RecordedDatabase {
+	return &v1.RecordedDatabase{
+		Server:        w.server.Name,
+		Host:          w.server.Spec.Host,
+		Port:          w.server.Spec.Port,
+		Name:          w.dbConfig.Spec.DatabaseName,
+		ServerVersion: "17",
+	}
 }
 
 // createRestore creates a LogicalRestoreRDBMS of the world that names the
@@ -478,7 +540,7 @@ func deleteAtSpecEnd(lrr *v1.LogicalRestoreRDBMS) {
 			ctx,
 			&coordinationv1.Lease{},
 			client.InNamespace(claimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 	})
 }
@@ -637,6 +699,22 @@ func holdCluster(w *world) *v1.LogicalBackupRDBMS {
 	Expect(holder).To(BeEmpty(), "the backup must hold the claim before the restore looks")
 
 	return backup
+}
+
+// rival creates a backup of the cluster of the world, which no controller of
+// this suite runs, and returns it as a claimant of the cluster.
+func rival(w *world) clusterclaim.Claimant {
+	GinkgoHelper()
+
+	backup := &v1.LogicalBackupRDBMS{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "rival-" + utilrand.String(6), Namespace: w.namespace,
+		},
+		Spec: v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: w.cluster.Name}},
+	}
+	Expect(k8sClient.Create(ctx, backup)).To(Succeed())
+
+	return clusterclaim.Claimant{Kind: backup.GetKind(), Name: backup.Name, UID: backup.UID}
 }
 
 // claimHolder returns the identity that the claim Lease of the cluster
@@ -863,7 +941,7 @@ func writersNaming(restore *v1.LogicalRestoreRDBMS) []string {
 
 	var writers []string
 	for i := range leases.Items {
-		writer := leases.Items[i].Annotations[storagewriter.WriterAnnotation]
+		writer := leases.Items[i].Annotations[storagewriter.HolderAnnotation]
 		if writer == "LogicalRestoreRDBMS "+restore.Namespace+"/"+restore.Name {
 			writers = append(writers, writer)
 		}
@@ -872,18 +950,202 @@ func writersNaming(restore *v1.LogicalRestoreRDBMS) []string {
 	return writers
 }
 
-// failRestore fails the pg_restore Job of the restore and waits until the
+// failRestore fails the DatabaseRestore of the restore and waits until the
 // restore reports Failed.
-func failRestore(w *world, lrr *v1.LogicalRestoreRDBMS) {
+func failRestore(lrr *v1.LogicalRestoreRDBMS) {
 	GinkgoHelper()
-	var jobName string
+	startChild(lrr)
+	failChild(lrr, "pg_restore exited with code 1")
+	expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+}
+
+// startChild reports the DatabaseRestore of lrr Restoring, so the restore
+// holds no clock on a child that has not started. The grace of the suite is
+// short, and a spec that does something else first would outwait it.
+func startChild(lrr *v1.LogicalRestoreRDBMS) {
+	GinkgoHelper()
+	setChildStatus(lrr, func(child *v1.DatabaseRestore) {
+		child.Status.Phase = v1.DatabaseRestoreRestoring
+		meta.SetStatusCondition(&child.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionFalse,
+			Reason: v1.ReasonProgressing, Message: "the pg_restore Job runs",
+		})
+	})
+}
+
+// childHold stands in for the finalizer of the DatabaseRestore controller,
+// which stops the pg_restore Job before the DatabaseRestore goes.
+const childHold = "test.camunda.io/pg-restore"
+
+// holdChild keeps child in deletion until releaseChild.
+func holdChild(child *v1.DatabaseRestore) {
+	GinkgoHelper()
 	Eventually(func(g Gomega) {
-		jobName = latest(g, lrr).Status.SecondaryJobName
-		g.Expect(jobName).NotTo(BeEmpty())
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)).To(Succeed())
+		controllerutil.AddFinalizer(child, childHold)
+		g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// releaseChild lets child go.
+func releaseChild(child *v1.DatabaseRestore) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(child), child)
+		if apierrors.IsNotFound(err) {
+			return
+		}
+		g.Expect(err).NotTo(HaveOccurred())
+		controllerutil.RemoveFinalizer(child, childHold)
+		g.Expect(k8sClient.Update(ctx, child)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// expectGone waits until obj no longer exists.
+func expectGone(obj client.Object) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(obj), obj)
+		g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "%v", err)
+	}, timeout, interval).Should(Succeed())
+}
+
+// claimPod creates a running pod named name on the storage claim of backend,
+// with podLabels, and removes it when the spec ends.
+func claimPod(w *world, backend, name string, podLabels map[string]string) {
+	GinkgoHelper()
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: w.namespace,
+			Labels: labels.Merge(podLabels, map[string]string{
+				labels.StorageClaimKey: labels.OwnerName(clusterstorage.ClaimLeaseName(backend)),
+			}),
+		},
+		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "restore", Image: "postgres:17"}}},
+	}
+	Expect(k8sClient.Create(ctx, pod)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0)) })
+}
+
+// backend returns the claim key of the database of the world.
+func (w *world) backend() string {
+	return clusterstorage.DatabaseClaimKey(
+		w.namespace, w.server.Spec.Host, w.server.Spec.Port, w.dbConfig.Spec.DatabaseName,
+	)
+}
+
+// childJob creates an unfinished Job with the UID label of child, as the
+// DatabaseRestore controller labels its pg_restore Job.
+func childJob(w *world, child *v1.DatabaseRestore) *batchv1.Job {
+	GinkgoHelper()
+	job := &batchv1.Job{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: child.Name + "-pg-restore", Namespace: w.namespace,
+			Labels: map[string]string{databaserestore.RestoreUIDLabel: string(child.UID)},
+		},
+		Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			RestartPolicy: corev1.RestartPolicyNever,
+			Containers:    []corev1.Container{{Name: "restore", Image: "postgres:17"}},
+		}}},
+	}
+	Expect(k8sClient.Create(ctx, job)).To(Succeed())
+
+	return job
+}
+
+// readDatabase registers a running DatabaseBackup as a reader of the
+// database of the world, and returns it.
+func readDatabase(w *world) storagewriter.Writer {
+	GinkgoHelper()
+	reader := storagewriter.Writer{
+		Kind:      "DatabaseBackup",
+		Namespace: w.namespace,
+		Name:      "dumping",
+		UID:       types.UID("uid-" + utilrand.String(8)),
+		Contract: clusterstorage.DatabaseContract(
+			types.NamespacedName{Namespace: w.namespace, Name: w.server.Name}, w.dbConfig.Spec.DatabaseName,
+		),
+	}
+	key := w.backend()
+	Expect(storagewriter.RegisterReader(
+		ctx, k8sClient, k8sClient, claimNamespace, key, clusterstorage.ClaimLeaseName(key), reader,
+	)).To(Succeed())
+	DeferCleanup(func() {
+		Expect(storagewriter.ReleaseAllReaders(ctx, k8sClient, k8sClient, claimNamespace, reader.UID)).To(Succeed())
+	})
+
+	return reader
+}
+
+// childOf waits for the DatabaseRestore of lrr and returns it.
+func childOf(lrr *v1.LogicalRestoreRDBMS) *v1.DatabaseRestore {
+	GinkgoHelper()
+	var child v1.DatabaseRestore
+	Eventually(func(g Gomega) {
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(lrr), &child)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 
-	markJob(w.namespace, jobName, batchv1.JobFailed)
-	expectReason(lrr, v1.LogicalRestoreFailed, v1.ReasonFailed)
+	return &child
+}
+
+// setChildStatus stands in for the DatabaseRestore controller, which this
+// suite does not run. It writes the status of the DatabaseRestore of lrr.
+func setChildStatus(lrr *v1.LogicalRestoreRDBMS, mutate func(*v1.DatabaseRestore)) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		var child v1.DatabaseRestore
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(lrr), &child)).To(Succeed())
+		mutate(&child)
+		g.Expect(k8sClient.Status().Update(ctx, &child)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+// completeChild reports the DatabaseRestore of lrr Completed on the database
+// and the bucket of the world, with the dump that its backupRef names, as its
+// controller records them.
+func completeChild(w *world, lrr *v1.LogicalRestoreRDBMS) {
+	GinkgoHelper()
+	completeChildAs(w, lrr, func(*v1.DatabaseRestoreStatus) {})
+}
+
+// completeChildAs is completeChild with a change to the recorded status.
+func completeChildAs(w *world, lrr *v1.LogicalRestoreRDBMS, mutate func(*v1.DatabaseRestoreStatus)) {
+	GinkgoHelper()
+	setChildStatus(lrr, func(child *v1.DatabaseRestore) {
+		var dump v1.DatabaseBackup
+		Expect(k8sClient.Get(
+			ctx, types.NamespacedName{
+				Namespace: child.Namespace, Name: child.Spec.Source.BackupRef.Name,
+			}, &dump,
+		)).To(Succeed())
+		now := metav1.Now()
+		child.Status.Phase = v1.DatabaseRestoreCompleted
+		child.Status.BackupUID = dump.UID
+		child.Status.ObjectKey = dump.Status.ObjectKey
+		child.Status.BucketRef = w.bucket.Name
+		child.Status.BucketLocation = w.bucket.Location()
+		child.Status.Database = w.recordedDatabase()
+		child.Status.CompletionTime = &now
+		meta.SetStatusCondition(&child.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionTrue, Reason: v1.ReasonCompleted, Message: "done",
+		})
+		mutate(&child.Status)
+	})
+}
+
+// failChild reports the DatabaseRestore of lrr Failed with message.
+func failChild(lrr *v1.LogicalRestoreRDBMS, message string) {
+	GinkgoHelper()
+	setChildStatus(lrr, func(child *v1.DatabaseRestore) {
+		now := metav1.Now()
+		child.Status.Phase = v1.DatabaseRestoreFailed
+		child.Status.FailureMessage = message
+		child.Status.CompletionTime = &now
+		meta.SetStatusCondition(&child.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionFalse, Reason: v1.ReasonFailed, Message: message,
+		})
+	})
 }
 
 // ageWriterLeases makes every writer Lease of the writer with UID uid read as
@@ -897,7 +1159,7 @@ func ageWriterLeases(uid types.UID) {
 			ctx,
 			&leases,
 			client.InNamespace(claimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 		g.Expect(leases.Items).NotTo(BeEmpty())
 		for i := range leases.Items {

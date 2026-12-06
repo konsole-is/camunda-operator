@@ -9,7 +9,7 @@ The contract is in the namespace of the consumer. A `CamundaCluster` finds it by
 | Role | Who |
 | --- | --- |
 | Producers | [Database](database.md) (after it creates the logical database, named by its `databaseConfig` field), or you, by hand, for a database created outside the operator |
-| Consumers | [CamundaCluster](camundacluster.md) (through `spec.storage.database`), [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the storage of its cluster, with `backupCredentialsSecretRef`) |
+| Consumers | [CamundaCluster](camundacluster.md) (through `spec.storage.database`), [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the storage of its cluster, with `backupCredentialsSecretRef`), [DatabaseBackup](databasebackup.md) (through `databaseConfigRef`, with `backupCredentialsSecretRef`), [DatabaseRestore](databaserestore.md) (through `databaseConfigRef`, with `credentialsSecretRef`) |
 
 The smallest contract names the server, the database, and the application credentials:
 
@@ -49,6 +49,8 @@ graph LR
     DBC -.->|credentialsSecretRef, backupCredentialsSecretRef| SEC[Secret]
     CC[CamundaCluster] -.->|storage.database| DBC
     LBR[LogicalBackupRDBMS] -.->|through the storage of the cluster| DBC
+    DBB[DatabaseBackup] -.->|databaseConfigRef| DBC
+    DBR[DatabaseRestore] -.->|databaseConfigRef| DBC
 ```
 
 ## Validation checks
@@ -116,6 +118,8 @@ spec:
 - [Database](database.md): creates the logical database and its users, then creates this contract.
 - [CamundaCluster](camundacluster.md): connects to this database when its `spec.storage.database` names this contract.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): dumps this database with `backupCredentialsSecretRef`.
+- [DatabaseBackup](databasebackup.md): dumps this database with `backupCredentialsSecretRef`, with no cluster.
+- [DatabaseRestore](databaserestore.md): writes a dump back into this database with `credentialsSecretRef`.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up a relational database for a cluster.
 - [Backup guide](../guides/backup.md): how to back up a relational cluster.
 - [Getting started](../getting-started.md): the order in which you create the resources.

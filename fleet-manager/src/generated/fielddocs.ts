@@ -193,15 +193,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#clusterbackupspec"
       },
       "spec.backup.dump.activeDeadlineSeconds": {
-        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
+        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster. An unset\nvalue in the spec.pod of a DatabaseBackup or a DatabaseRestore also\ngives 86400.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
         "anchor": "#backupdumpspec"
       },
       "spec.backup.dump.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
+        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included. The same holds for the spec.pod of a\nDatabaseBackup and of a DatabaseRestore.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
         "anchor": "#backupdumpspec"
       },
       "spec.backup.dump.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster needs no\nprefix, and its sources reach every container.",
+        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster and the\nspec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and\ntheir sources reach every container.",
         "anchor": "#backupdumpspec"
       },
       "spec.backup.dump.podAnnotations": {
@@ -1011,15 +1011,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#clusterbackupspec"
       },
       "spec.cluster.backup.dump.activeDeadlineSeconds": {
-        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
+        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster. An unset\nvalue in the spec.pod of a DatabaseBackup or a DatabaseRestore also\ngives 86400.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
         "anchor": "#backupdumpspec"
       },
       "spec.cluster.backup.dump.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
+        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included. The same holds for the spec.pod of a\nDatabaseBackup and of a DatabaseRestore.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
         "anchor": "#backupdumpspec"
       },
       "spec.cluster.backup.dump.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster needs no\nprefix, and its sources reach every container.",
+        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster and the\nspec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and\ntheir sources reach every container.",
         "anchor": "#backupdumpspec"
       },
       "spec.cluster.backup.dump.podAnnotations": {
@@ -2993,6 +2993,164 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databasestatus"
       }
     },
+    "DatabaseBackup": {
+      "spec": {
+        "description": "spec names the database and the bucket. It is immutable. A backup runs\none time. To try again, create a new resource.",
+        "anchor": "#databasebackup"
+      },
+      "spec.databaseConfigRef": {
+        "description": "DatabaseConfigRef is the DatabaseConfig of the logical database to dump,\nin the namespace of the backup. The dump connects as the user of its\nbackupCredentialsSecretRef.",
+        "anchor": "#databasebackupspec"
+      },
+      "spec.dumpEnv": {
+        "description": "DumpEnv is extra environment of the pg_dump container only. The upload\ncontainer never gets it. An extraEnv name cannot start with PG or\nUPLOAD_, and the API server refuses such a name. Each extraEnvFrom\nsource needs a prefix that cannot make such a name. A source without a\nsafe prefix holds the backup in Pending with reason InvalidReference.",
+        "anchor": "#databasebackupspec"
+      },
+      "spec.dumpEnv.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the pg_dump container. A\nname that starts with PG or UPLOAD_ is reserved. The list is atomic.",
+        "anchor": "#dumpenvspec"
+      },
+      "spec.dumpEnv.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources of the pg_dump container.\nEach source needs a prefix that cannot make a PG* or UPLOAD_* name,\nbecause the writer of the referenced object chooses its keys.",
+        "anchor": "#dumpenvspec"
+      },
+      "spec.pod": {
+        "description": "Pod shapes the pod of the backup: resources, scratch volume, scheduling,\nlabels, annotations, and the deadline. Its extraEnv and extraEnvFrom\nreach every container of the pod, the upload container included.",
+        "anchor": "#databasebackupspec"
+      },
+      "spec.pod.activeDeadlineSeconds": {
+        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster. An unset\nvalue in the spec.pod of a DatabaseBackup or a DatabaseRestore also\ngives 86400.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included. The same holds for the spec.pod of a\nDatabaseBackup and of a DatabaseRestore.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster and the\nspec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and\ntheir sources reach every container.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the dump pod. A service mesh\nsidecar keeps running after the dump finishes, and the Job does not\ncomplete. Set the injection annotation of the mesh to false here.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.podLabels": {
+        "description": "PodLabels are extra labels of the dump pod.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.resources": {
+        "description": "Resources are the CPU and memory of the dump pod.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the dump pod. When set,\nit replaces the block of a preset, with no merge.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scratchVolume": {
+        "description": "ScratchVolume is where the pod writes the dump before the upload. When\nset, it replaces the block of a preset, with no merge. The dump pod\nruns with fsGroup 999, the postgres group. Thus pg_dump can write to a\nvolume that a storage class gives with the root owner.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.scratchVolume.sizeLimit": {
+        "description": "SizeLimit is the size of the emptyDir that holds the dump. Set it to\nthe size the dump needs, with room to spare.",
+        "anchor": "#scratchvolumespec"
+      },
+      "spec.pod.scratchVolume.storageClassName": {
+        "description": "StorageClassName makes the scratch volume a PersistentVolumeClaim of\nthis class, not an emptyDir. Use it when the dump is larger than the\nephemeral storage of a node.",
+        "anchor": "#scratchvolumespec"
+      },
+      "spec.postgresImage": {
+        "description": "PostgresImage is the full image reference of the dump container. Empty\nmeans postgres:<major>, with the major version that the\nDatabaseServerConfig reports. Set it in an air-gapped installation.\nWhoever can create a DatabaseBackup chooses the program that runs with\nthe database credentials. Give that right only to a person who can\ncreate pods in the namespace.",
+        "anchor": "#databasebackupspec"
+      },
+      "spec.serviceAccountName": {
+        "description": "ServiceAccountName is the ServiceAccount that the pod of the backup runs\nunder. Empty means the default ServiceAccount of the namespace. A bucket\nwith workload identity needs an account that the identity is bound to.\nWhoever can create a DatabaseBackup can run a pod under any account of\nthe namespace. Give that right only to a person who can create pods\nthere.",
+        "anchor": "#databasebackupspec"
+      },
+      "spec.storageRef": {
+        "description": "StorageRef is the ObjectStorageConfig of the bucket that receives the\ndump, in the namespace of the backup.",
+        "anchor": "#databasebackupspec"
+      },
+      "status": {
+        "description": "status defines the observed state of the backup",
+        "anchor": "#databasebackup"
+      },
+      "status.bucketLocation": {
+        "description": "BucketLocation is the storage type, the bucket, the base path, and the\nendpoint of the ObjectStorageConfig at the start. On deletion, the\noperator removes the dump only while the contract still points there.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.bucketRef": {
+        "description": "BucketRef is the ObjectStorageConfig that the dump went to. On deletion,\nthe operator removes the dump through this contract.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.completionTime": {
+        "description": "CompletionTime is when the backup reached a final phase.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.conditions": {
+        "description": "Conditions hold the Ready condition. Its reasons are Progressing,\nCompleted, Failed, InvalidReference, MissingSecret, MissingCredentials,\nand DatabaseBusy.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.database": {
+        "description": "Database is the logical database that the backup dumps, as it was at the\nstart.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.database.host": {
+        "description": "Host is the host of the server.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.name": {
+        "description": "Name is the name of the logical database.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.port": {
+        "description": "Port is the port of the server.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.server": {
+        "description": "Server is the name of the DatabaseServerConfig.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.serverVersion": {
+        "description": "ServerVersion is the major version of the server. The pod runs client\ntools of this major.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.failureMessage": {
+        "description": "FailureMessage tells why the backup failed. The Ready condition has the\nsame message.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.firstFailedAt": {
+        "description": "FirstFailedAt is when a dependency of the running backup first stopped\nresolving. After 10 minutes the backup fails. It clears when the\ndependency recovers.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.jobName": {
+        "description": "JobName is the Job that dumps and uploads the database, while the Job\nexists. The operator removes the Job of a completed backup and clears\nthe name. A failed Job stays until the backup is deleted.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.objectKey": {
+        "description": "ObjectKey is the key of the dump in the bucket:\n<basePath>/<namespace>/_databases/<databaseConfigRef>/<uid>/database.dump.\nThe uid is the UID of this backup.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the operator processed.",
+        "anchor": "#databasebackupstatus"
+      },
+      "status.phase": {
+        "description": "Phase is the phase of the backup. Completed and Failed are final.",
+        "anchor": "#databasebackupstatus"
+      }
+    },
     "DatabaseConfig": {
       "spec": {
         "description": "spec defines the desired state of DatabaseConfig",
@@ -3051,6 +3209,176 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseconfigstatus"
       }
     },
+    "DatabaseRestore": {
+      "spec": {
+        "description": "spec names the database and the dump. It is immutable. A restore runs\none time. To try again, create a new resource.",
+        "anchor": "#databaserestore"
+      },
+      "spec.databaseConfigRef": {
+        "description": "DatabaseConfigRef is the DatabaseConfig of the logical database to\nrestore into, in the namespace of the restore. The restore connects as\nthe user of its credentialsSecretRef, because only the owner of a table\ncan drop it.",
+        "anchor": "#databaserestorespec"
+      },
+      "spec.pod": {
+        "description": "Pod shapes the pod of the restore: resources, scratch volume,\nscheduling, labels, annotations, and the deadline. Its extraEnv and\nextraEnvFrom reach every container of the pod.",
+        "anchor": "#databaserestorespec"
+      },
+      "spec.pod.activeDeadlineSeconds": {
+        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster. An unset\nvalue in the spec.pod of a DatabaseBackup or a DatabaseRestore also\ngives 86400.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included. The same holds for the spec.pod of a\nDatabaseBackup and of a DatabaseRestore.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster and the\nspec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and\ntheir sources reach every container.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the dump pod. A service mesh\nsidecar keeps running after the dump finishes, and the Job does not\ncomplete. Set the injection annotation of the mesh to false here.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.podLabels": {
+        "description": "PodLabels are extra labels of the dump pod.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.resources": {
+        "description": "Resources are the CPU and memory of the dump pod.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the dump pod. When set,\nit replaces the block of a preset, with no merge.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scratchVolume": {
+        "description": "ScratchVolume is where the pod writes the dump before the upload. When\nset, it replaces the block of a preset, with no merge. The dump pod\nruns with fsGroup 999, the postgres group. Thus pg_dump can write to a\nvolume that a storage class gives with the root owner.",
+        "anchor": "#dumppodspec"
+      },
+      "spec.pod.scratchVolume.sizeLimit": {
+        "description": "SizeLimit is the size of the emptyDir that holds the dump. Set it to\nthe size the dump needs, with room to spare.",
+        "anchor": "#scratchvolumespec"
+      },
+      "spec.pod.scratchVolume.storageClassName": {
+        "description": "StorageClassName makes the scratch volume a PersistentVolumeClaim of\nthis class, not an emptyDir. Use it when the dump is larger than the\nephemeral storage of a node.",
+        "anchor": "#scratchvolumespec"
+      },
+      "spec.postgresImage": {
+        "description": "PostgresImage is the full image reference of the containers that run\npsql and pg_restore. Empty means postgres:<major>, with the major\nversion that the DatabaseServerConfig reports. Whoever can create a\nDatabaseRestore chooses the program that runs with the database\ncredentials. Give that right only to a person who can create pods in\nthe namespace.",
+        "anchor": "#databaserestorespec"
+      },
+      "spec.serviceAccountName": {
+        "description": "ServiceAccountName is the ServiceAccount that the pod of the restore\nruns under. Empty means the default ServiceAccount of the namespace. A\nbucket with workload identity needs an account that the identity is\nbound to. Whoever can create a DatabaseRestore can run a pod under any\naccount of the namespace. Give that right only to a person who can\ncreate pods there.",
+        "anchor": "#databaserestorespec"
+      },
+      "spec.source": {
+        "description": "Source is the dump to restore.",
+        "anchor": "#databaserestorespec"
+      },
+      "spec.source.backupRef": {
+        "description": "BackupRef names a Completed DatabaseBackup in the namespace of the\nrestore. The restore reads its dump through the ObjectStorageConfig that\nthe backup wrote to.",
+        "anchor": "#databaserestoresource"
+      },
+      "spec.source.backupRef.name": {
+        "description": "Name is the name of the backup, in the namespace of this restore.",
+        "anchor": "#logicalbackupref"
+      },
+      "spec.source.object": {
+        "description": "Object names a dump in a bucket directly. It is the way back when the\nDatabaseBackup is gone and only the bucket holds the dump, as after the\nloss of a Kubernetes cluster.",
+        "anchor": "#databaserestoresource"
+      },
+      "spec.source.object.key": {
+        "description": "Key is the full key of the dump in the bucket, as the status.objectKey\nof its DatabaseBackup gave it.",
+        "anchor": "#databasedumpobject"
+      },
+      "spec.source.object.storageRef": {
+        "description": "StorageRef is the ObjectStorageConfig of the bucket that holds the dump,\nin the namespace of the restore.",
+        "anchor": "#databasedumpobject"
+      },
+      "status": {
+        "description": "status defines the observed state of the restore",
+        "anchor": "#databaserestore"
+      },
+      "status.backupUID": {
+        "description": "BackupUID is the UID of the DatabaseBackup of source.backupRef at the\nstart. A backup that is deleted and created again under the same name\nis another backup, and the restore does not read it.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.bucketLocation": {
+        "description": "BucketLocation is the storage type, the bucket, the base path, and the\nendpoint of the ObjectStorageConfig at the start. The restore reads the\ndump only while the contract still points there.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.bucketRef": {
+        "description": "BucketRef is the ObjectStorageConfig that holds the dump.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.completionTime": {
+        "description": "CompletionTime is when the restore reached a final phase.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.conditions": {
+        "description": "Conditions hold the Ready condition. Its reasons are Progressing,\nCompleted, Failed, InvalidReference, MissingSecret, MissingCredentials,\nand DatabaseBusy.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.database": {
+        "description": "Database is the logical database that the restore writes, as it was at\nthe start.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.database.host": {
+        "description": "Host is the host of the server.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.name": {
+        "description": "Name is the name of the logical database.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.port": {
+        "description": "Port is the port of the server.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.server": {
+        "description": "Server is the name of the DatabaseServerConfig.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.database.serverVersion": {
+        "description": "ServerVersion is the major version of the server. The pod runs client\ntools of this major.",
+        "anchor": "#recordeddatabase"
+      },
+      "status.failureMessage": {
+        "description": "FailureMessage tells why the restore failed. The Ready condition has\nthe same message.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.firstFailedAt": {
+        "description": "FirstFailedAt is when a dependency of the running restore first stopped\nresolving. After 10 minutes the restore fails. It clears when the\ndependency recovers.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.jobName": {
+        "description": "JobName is the Job that downloads the dump and runs pg_restore. A Job\nthat ends on its own stays until the restore is deleted, so its logs stay\navailable. A restore that fails while its Job runs deletes the Job.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.objectKey": {
+        "description": "ObjectKey is the key of the dump that the restore reads.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the operator processed.",
+        "anchor": "#databaserestorestatus"
+      },
+      "status.phase": {
+        "description": "Phase is the phase of the restore. Completed and Failed are final.",
+        "anchor": "#databaserestorestatus"
+      }
+    },
     "DatabaseServer": {
       "spec": {
         "description": "spec defines the desired state of DatabaseServer",
@@ -3086,6 +3414,10 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.instances": {
         "description": "Instances is the number of database instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
+        "anchor": "#databaseserverspec"
+      },
+      "spec.parameters": {
+        "description": "Parameters are PostgreSQL parameters, by name, such as max_connections\nor work_mem. The settings of the class can give defaults. A value here\nwins over the class default of the same name, one parameter at a time.\n\nThe API server refuses a name that the operator or the provider sets\nitself, such as port, wal_level, archive_mode, or the recovery_target\nnames. It also refuses each name that starts with cnpg. The limit of 64\nis for this field, and the class defaults have a limit of their own.\n\nA name holds only lower-case letters, digits, and _, with at most one\ndot, and starts with a letter or _, also after the dot. A value must not\nhold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks\nthese rules, and without one that the provider or PostgreSQL refuses.\nParametersReady reports each of these parameters, and the other\nparameters still apply.\n\nA change of some parameters restarts the instances. A server with one\ninstance is down during the restart. A class that cannot set parameters\nlists this field in status.ignoredFields.",
         "anchor": "#databaseserverspec"
       },
       "spec.pitr": {
@@ -3169,7 +3501,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserver"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nBackupStorageMissing, InvalidReference, and more), or the state of the\nserver. A class controller can report more condition types. The class\ncloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and\nMonitoringReady.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nBackupStorageMissing, InvalidReference, and more), or the state of the\nserver. A class controller can report more condition types. The class\ncloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,\nMonitoringReady, and ParametersReady.",
         "anchor": "#databaseserverstatus"
       },
       "status.ignoredFields": {
@@ -3182,6 +3514,10 @@ export const fieldDocs: FieldDocs = {
       },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the controller of the\nclass processed.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.parameters": {
+        "description": "Parameters are the PostgreSQL parameters that the controller of the\nclass gives to its provider. They are the class defaults with\nspec.parameters over them, without the names that ParametersReady reports\nas refused or not applied. It can hold more names than spec.parameters.",
         "anchor": "#databaseserverstatus"
       },
       "status.provider": {
@@ -3649,19 +3985,19 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#clusterref"
       },
       "spec.dump": {
-        "description": "Dump replaces all the pod settings of the spec.backup.dump block of\nthe cluster for this backup. When unset, the settings of the cluster\napply. The two never merge. The image of the dump is not one of these\nsettings. The Job runs under the ServiceAccount of the cluster, so the\nimage always comes from the block of the cluster.\n\nThe environment has limits too. The extraEnv of a backup cannot set a\nname that starts with PG or UPLOAD_, and the API server refuses such a\nname. Every extraEnvFrom source needs a prefix that cannot make such a\nname. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the\nlimit, a source can send the dump, with the credentials of the Job, to\nanother host. The API server accepts a source without a safe prefix.\nThe backup then stays Pending with reason InvalidReference, and its Job\nnever starts.\n\nThe environment of this block reaches only the dump container, never\nthe upload container. Cloud SDKs read endpoint, proxy, and\nconfiguration variables from the environment, and a backup must not\nchange where its dump goes. The block of the cluster has no prefix\nlimit, and its environment reaches every container.",
+        "description": "Dump replaces all the pod settings of the spec.backup.dump block of\nthe cluster for this backup. When unset, the settings of the cluster\napply. The two never merge. The image of the dump is not one of these\nsettings. The Job runs under the ServiceAccount of the cluster, so the\nimage always comes from the block of the cluster.\n\nThe environment has limits too. The extraEnv of a backup cannot set a\nname that starts with PG or UPLOAD_, and the API server refuses such a\nname. Every extraEnvFrom source needs a prefix that cannot make such a\nname. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the\nlimit, a source can send the dump, with the credentials of the Job, to\nanother host. The API server accepts a source without a safe prefix.\nThe backup then stays Pending with reason InvalidReference, and its\ndump never starts.\n\nThe environment of this block reaches only the dump container, never\nthe upload container. Cloud SDKs read endpoint, proxy, and\nconfiguration variables from the environment, and a backup must not\nchange where its dump goes. The block of the cluster has no prefix\nlimit, and its environment reaches every container.",
         "anchor": "#logicalbackuprdbmsspec"
       },
       "spec.dump.activeDeadlineSeconds": {
-        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
+        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster. An unset\nvalue in the spec.pod of a DatabaseBackup or a DatabaseRestore also\ngives 86400.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
         "anchor": "#dumppodspec"
       },
       "spec.dump.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
+        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included. The same holds for the spec.pod of a\nDatabaseBackup and of a DatabaseRestore.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
         "anchor": "#dumppodspec"
       },
       "spec.dump.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster needs no\nprefix, and its sources reach every container.",
+        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster and the\nspec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and\ntheir sources reach every container.",
         "anchor": "#dumppodspec"
       },
       "spec.dump.podAnnotations": {
@@ -3717,11 +4053,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.bucketLocation": {
-        "description": "BucketLocation records where the Job wrote the object: the storage\ntype, the bucket, the base path, and the endpoint of the\nObjectStorageConfig at the start. On deletion, the operator removes the\nobject only while the contract still points there. If the contract\npoints somewhere else, the object stays. Thus the operator never\ndeletes an unrelated object with the same key.",
+        "description": "BucketLocation records the storage type, the bucket, the base path,\nand the endpoint of the ObjectStorageConfig at the start. The backup\nfails when the DatabaseBackup wrote the dump to another location, or\nwhen the contract points somewhere else before the Zeebe backup.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.bucketRef": {
-        "description": "BucketRef records the ObjectStorageConfig through which the Job wrote\nthe dump. On deletion, the operator uses this contract, not the\ncurrent backupStorageRef of the cluster. It removes the object only\nwhile the cluster and this contract exist, and the contract points to\nthe same place. For a bucket with static credentials, the credentials\nSecret must also exist.",
+        "description": "BucketRef records the ObjectStorageConfig that the backup writes\nthrough, the backupStorageRef of the cluster at the start. The\nDatabaseBackup writes the dump through this contract, and the Zeebe\nbackup must go to the same bucket.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.clusterUID": {
@@ -3733,7 +4069,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. The Ready condition has the\nphase as its reason, and its message names a failed step. For a\nPending backup, Ready has the reason of the check that holds it, and\nthe message explains that check.",
+        "description": "Conditions represent the current state. The Ready condition has the\nphase as its reason, and its message names a failed step. For a\nPending backup, Ready has the reason of the check that holds it, and\nthe message explains that check. While the DatabaseBackup waits,\nReady has its reason, for example MissingSecret, MissingCredentials,\nor DatabaseBusy, and a message that starts with\n\"DatabaseBackup <name>:\".",
+        "anchor": "#logicalbackuprdbmsstatus"
+      },
+      "status.databaseBackup": {
+        "description": "DatabaseBackup names the DatabaseBackup that holds the dump of this\nbackup. It has the name of this backup, and this backup controls it.\nDeleting this backup deletes the DatabaseBackup and its dump.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.failureMessage": {
@@ -3744,12 +4084,8 @@ export const fieldDocs: FieldDocs = {
         "description": "FirstFailedAt is when a dependency of the running backup first stopped\nresolving, or the management API first stopped answering. The grace\nperiod starts at this time. It clears when the backup recovers.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
-      "status.jobName": {
-        "description": "JobName is the Job that dumps and uploads the database, while the Job\nexists. It clears when the operator recorded the dump and removed the\nJob. A failed Job stays until the backup is deleted, and its name stays\ntoo.",
-        "anchor": "#logicalbackuprdbmsstatus"
-      },
       "status.objectKey": {
-        "description": "ObjectKey is the full key of the dump in the backup bucket:\n<basePath>/<namespace>/<cluster>/<backupId>/<uid>/camunda.dump. The\nuid is the UID of this resource. Thus a backup id that is used again\nnever names the dump of another backup.",
+        "description": "ObjectKey is the full key of the dump in the backup bucket:\n<basePath>/<namespace>/_databases/<databaseConfig>/<uid>/database.dump.\nIt is the key that the DatabaseBackup recorded, and the uid is the\nUID of that DatabaseBackup. It is set when the dump completed.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.observedGeneration": {
@@ -3781,7 +4117,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.workloadConfigHash": {
-        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after every Zeebe pod runs this template, and the template\nuses the bucket of the backup storage contract. The operator compares\nit with the current hash before it renders the dump Job and before it\nrequests the Zeebe backup. It compares again until the Zeebe\nbackup is final. Before the request, a different hash fails the backup\nafter the grace period. After the request, a different hash fails the\nbackup at once, also when the Zeebe backup completed. The generation\nof the cluster is not sufficient, because a change of a referenced\nobject changes the hash but not the generation.",
+        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after every Zeebe pod runs this template, and the template\nuses the bucket of the backup storage contract. The operator compares\nit with the current hash before it creates the DatabaseBackup and\nbefore it requests the Zeebe backup. It compares again until the Zeebe\nbackup is final. Before the request, a different hash fails the backup\nafter the grace period. After the request, a different hash fails the\nbackup at once, also when the Zeebe backup completed. The generation\nof the cluster is not sufficient, because a change of a referenced\nobject changes the hash but not the generation.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
       "status.zeebeBackupId": {
@@ -3901,7 +4237,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalrestorerdbms"
       },
       "spec.backupRef": {
-        "description": "BackupRef references the completed LogicalBackupRDBMS to restore from,\nin the namespace of this restore.",
+        "description": "BackupRef references the completed LogicalBackupRDBMS to restore from,\nin the namespace of this restore. The DatabaseBackup that the backup\nnames in status.databaseBackup holds the dump, and it must exist and be\nCompleted.",
         "anchor": "#logicalrestorerdbmsspec"
       },
       "spec.backupRef.name": {
@@ -3948,6 +4284,10 @@ export const fieldDocs: FieldDocs = {
         "description": "Contract is the DatabaseServerConfig and the database name of Backend\nwhen the restore started. When the DatabaseServerConfig moves to\nanother address, the restore still holds this contract.",
         "anchor": "#logicalrestorerdbmsstatus"
       },
+      "status.databaseRestore": {
+        "description": "DatabaseRestore names the DatabaseRestore that writes the dump of the\nbackup into the logical database of the target. It has the name of this\nrestore, and this restore controls it.",
+        "anchor": "#logicalrestorerdbmsstatus"
+      },
       "status.failureMessage": {
         "description": "FailureMessage names the failed phase and its error. The Ready\ncondition has the same message.",
         "anchor": "#logicalrestorerdbmsstatus"
@@ -3970,10 +4310,6 @@ export const fieldDocs: FieldDocs = {
       },
       "status.recreatedClaims": {
         "description": "RecreatedClaims names the broker data claims that the restore deleted\nand created again. Thus the restore does not delete a claim two times.",
-        "anchor": "#logicalrestorerdbmsstatus"
-      },
-      "status.secondaryJobName": {
-        "description": "SecondaryJobName is the Job that runs pg_restore, while the Job exists.",
         "anchor": "#logicalrestorerdbmsstatus"
       },
       "status.targetClusterUID": {
@@ -4717,15 +5053,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#clusterbackupspec"
       },
       "spec.cluster.backup.dump.activeDeadlineSeconds": {
-        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
+        "description": "ActiveDeadlineSeconds is the number of seconds that the dump Job can\nrun before it fails, counted from its start. When the dump block that\napplies does not set it, the Job gets 86400 (24 hours). In the block of\nthe cluster, an unset value takes the value of the preset. The\nspec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so\nan unset value there gives 86400, not the value of the cluster. An unset\nvalue in the spec.pod of a DatabaseBackup or a DatabaseRestore also\ngives 86400.\n\nThe default is large, so that a very large dump can complete. The Job\nalways has a deadline. A pod that cannot start uses no retry, so\nwithout a deadline a broken Job stays active for the life of the\nbackup. A lower value fails a stuck dump sooner. A higher value gives a\nlong dump the time that it needs.",
         "anchor": "#backupdumpspec"
       },
       "spec.cluster.backup.dump.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
+        "description": "ExtraEnv are extra environment variables of the dump pod.\n\nIn the spec.dump of a LogicalBackupRDBMS, every name that starts with\nPG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is\nconnection policy, because libpq reads PGHOSTADDR, PGSERVICE,\nPGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of\na backup reach only the dump container, never the upload container.\nCloud SDKs read endpoint, proxy, and configuration variables from the\nenvironment, and the author of a backup must not change where the dump\ngoes.\n\nIn the spec.backup.dump of the cluster, no name is reserved, and the\nvariables reach every container. The cluster owner sets the connection\npolicy, PGSSLMODE included. The same holds for the spec.pod of a\nDatabaseBackup and of a DatabaseRestore.\n\nUnlike the extraEnv of a workload, this list is atomic. One field\nmanager owns the whole list, because no extension adds entries to a\ndump pod.",
         "anchor": "#backupdumpspec"
       },
       "spec.cluster.backup.dump.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster needs no\nprefix, and its sources reach every container.",
+        "description": "ExtraEnvFrom are extra environment sources of the dump pod. In the\nspec.dump of a LogicalBackupRDBMS, every source needs a prefix that\ncannot make a PG* or UPLOAD_* name. The writer of the referenced object\nchooses its keys. As with ExtraEnv, the sources of a\nbackup reach only the dump container. The block of the cluster and the\nspec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and\ntheir sources reach every container.",
         "anchor": "#backupdumpspec"
       },
       "spec.cluster.backup.dump.podAnnotations": {
@@ -6557,6 +6893,10 @@ export const fieldDocs: FieldDocs = {
       "spec.monitoring.podMonitor.labels": {
         "description": "Labels are extra labels applied to the PodMonitor.",
         "anchor": "#podmonitorspec"
+      },
+      "spec.parameters": {
+        "description": "Parameters are the default PostgreSQL parameters of each server, by\nname. A server that sets a parameter of the same name in spec.parameters\nuses its own value. The API server refuses the same names as on a\nDatabaseServer.\n\nEach server also refuses the names and values that a DatabaseServer\ndescribes, and CloudNativePG refuses some more. ParametersReady on each\nserver reports them, and the other parameters still apply. A change of\nsome parameters restarts the instances of each server.",
+        "anchor": "#cloudnativepgsettingsspec"
       },
       "spec.podAnnotations": {
         "description": "PodAnnotations are extra annotations applied to the instance pods.",

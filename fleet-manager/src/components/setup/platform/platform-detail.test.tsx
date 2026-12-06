@@ -48,6 +48,7 @@ function setup(
     sources?: PlatformSources;
     errors?: ReadError[];
     stale?: string[];
+    unfresh?: string[];
     preview?: Preview;
   } = {},
 ) {
@@ -56,6 +57,7 @@ function setup(
     sources = platformFixtures(),
     errors = [],
     stale = [],
+    unfresh = stale,
     preview = { objects: [], errors: [] },
   } = opts;
   const mode = "mode" in opts ? opts.mode : "direct";
@@ -70,7 +72,7 @@ function setup(
     <GitPushesProvider>
       <SecretRefsReaderContext.Provider value={SECRETS}>
         <PlatformDetail
-          sources={{ ...s, errors: e, stale: st }}
+          sources={{ ...s, errors: e, stale: st, unfresh }}
           imagesTable={twoMinorTable}
           name={name}
           mode={mode}
@@ -426,12 +428,43 @@ describe("PlatformDetail", () => {
     ).toBeDefined();
   });
 
+  it("offers no delete while the first watch of a kind that can use the config has not answered", () => {
+    setup({ name: "basic-lab", unfresh: ["Environment"] });
+
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeDefined();
+    expect(
+      screen.queryByRole("button", { name: "Review the delete" }),
+    ).toBeNull();
+    expect(screen.queryByText(/users are not known/)).toBeNull();
+  });
+
   it("offers the delete while only a kind that cannot use the config has no snapshot", () => {
     setup({ name: "basic-lab", stale: ["Namespace", "CamundaRelease"] });
 
     expect(
       screen.getByRole("button", { name: "Review the delete" }),
     ).toBeDefined();
+  });
+
+  it("closes the delete review when another actor deletes the config", async () => {
+    const { rerender } = setup({ name: "basic-lab" });
+    await openDelete("basic-lab");
+
+    const sources = platformFixtures();
+    rerender({
+      ...sources,
+      platformConfigs: sources.platformConfigs.filter(
+        (c) => c.metadata.name !== "basic-lab",
+      ),
+    });
+
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
   });
 
   it("closes the delete review when a user appears", async () => {
@@ -577,6 +610,23 @@ describe("PlatformDetail", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "The platform config nope does not exist.",
     );
+  });
+
+  it("says that the config can be old while its list is not current", () => {
+    setup({ stale: ["CamundaPlatformConfig"] });
+
+    expect(
+      screen.getByText(
+        "This is the platform config as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+    expect(input("Issuer URL")).toBeTruthy();
+  });
+
+  it("does not say that the config can be old while its list is current", () => {
+    setup({ stale: ["Environment"] });
+
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 
   it("shows the defaults of the minors that the users run", () => {

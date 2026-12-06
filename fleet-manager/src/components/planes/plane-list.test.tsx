@@ -200,12 +200,12 @@ describe("PlaneList", () => {
     expect(cells[7]).toBe("Ready · Suspended");
   });
 
-  it("shows a not-attached warning chip with each cluster on hover", async () => {
+  it("shows a not-attached warning chip with each cluster on a click", async () => {
     render(<PlaneList planes={keycloakPlane} />);
-    await userEvent.hover(
+    await userEvent.click(
       screen.getByRole("button", { name: "1 not attached" }),
     );
-    const note = screen.getByRole("note");
+    const note = screen.getByRole("dialog");
     expect(note.textContent).toContain("team-b/billing");
     expect(note.textContent).toContain("ClaimedElsewhere: plane-b holds it");
   });

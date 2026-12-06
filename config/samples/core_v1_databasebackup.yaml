@@ -1,0 +1,11 @@
+apiVersion: core.camunda.io/v1
+kind: DatabaseBackup
+metadata:
+  name: keycloak-20261203
+  namespace: camunda-management
+spec:
+  databaseConfigRef: my-plane-keycloak
+  storageRef: plane-backups
+  pod:
+    scratchVolume:
+      sizeLimit: 20Gi

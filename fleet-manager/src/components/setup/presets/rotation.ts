@@ -47,13 +47,13 @@ export function rotationTargets(
   });
 }
 
-/** rotationUnread returns each list of ROTATION_KINDS that is in errors (not read) or pending (not current). */
+/** rotationUnread returns each list of ROTATION_KINDS that is in errors (not read) or stale (not current). */
 export function rotationUnread(
   errors: readonly ReadError[],
-  pending: readonly string[],
+  stale: readonly string[],
 ): string[] {
   return ROTATION_KINDS.filter(
-    (k) => pending.includes(k) || errors.some((e) => e.kind === k),
+    (k) => stale.includes(k) || errors.some((e) => e.kind === k),
   );
 }
 

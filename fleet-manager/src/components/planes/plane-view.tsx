@@ -27,6 +27,7 @@ import {
   currentReadErrors,
   type ReadError,
   type SourceReads,
+  staleKinds,
   unreadKinds,
 } from "@/lib/k8s/unread";
 import { CLAIM_LABEL, isManaged, MANAGEMENT_CLUSTER_LABEL } from "@/lib/labels";
@@ -204,10 +205,12 @@ export function PlaneView({
   const fresh = useWatchesFresh(followed);
   const overdue = useWatchesOverdue(followed);
   const errors = currentReadErrors(liveErrors, data.readErrors, answered);
-  // Before its first answer, a list can also be the cache of an earlier visit.
-  const stale = followed
-    .filter(({ kind }, i) => (answered.has(kind) ? !fresh[i] : overdue[i]))
-    .map(({ kind }) => kind);
+  const stale = staleKinds(
+    followed.map(({ kind }) => kind),
+    answered,
+    fresh,
+    overdue,
+  );
   const reads: SourceReads = { errors, stale };
   const unreadOf = (kinds: readonly KindName[]) =>
     unreadKinds(reads).filter((k) => kinds.includes(k as KindName));

@@ -78,14 +78,20 @@ Other pages of these docs tell you to select on more `camunda.io/` labels. These
 | `camunda.io/cluster`, `camunda.io/cluster-namespace`, and `camunda.io/component: web-modeler-cluster-user` | The user Secrets of Web Modeler and Hub | [CamundaManagementCluster: Deploy to a cluster](crds/camundamanagementcluster.md#deploy-to-a-cluster) |
 | `camunda.io/storage-claim` | The pods that write to a backend | [CamundaCluster: Waiting for a handover](crds/camundacluster.md#waiting-for-a-handover) |
 | `camunda.io/writer-uid`, `camunda.io/component: storage-writer`, and `app.kubernetes.io/managed-by` | The storage writer Leases | [CamundaCluster: A restore that is gone still holds the backend](crds/camundacluster.md#a-restore-that-is-gone-still-holds-the-backend) |
+| `camunda.io/writer-uid`, `camunda.io/component: storage-reader`, and `app.kubernetes.io/managed-by` | The storage reader Leases | [DatabaseRestore: A backup or restore that is gone still blocks the database](crds/databaserestore.md#a-backup-or-restore-that-is-gone-still-blocks-the-database) |
 | `camunda.io/backup-schedule`, `camunda.io/cluster` | The backups that a schedule creates. You can also put the schedule label on a backup that you create. | [BackupSchedule: The backups that a schedule creates](crds/backupschedule.md#the-backups-that-a-schedule-creates) |
-| `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`, with `camunda.io/cluster` and `camunda.io/component: restore` | The restore Jobs | [Operations: Delete a restore](guides/operations.md#delete-a-restore) |
+| `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`, with `camunda.io/cluster` and `camunda.io/component: restore` | The restore Jobs of the brokers | [Operations: Delete a restore](guides/operations.md#delete-a-restore) |
+| `camunda.io/logical-backup-rdbms` and `camunda.io/cluster` | The `DatabaseBackup` of a `LogicalBackupRDBMS` | [DatabaseBackup: Owned by a LogicalBackupRDBMS](crds/databasebackup.md#owned-by-a-logicalbackuprdbms) |
+| `camunda.io/logical-restore-rdbms` and `camunda.io/cluster` | The `DatabaseRestore` of a `LogicalRestoreRDBMS`. Its `pg_restore` Job carries `camunda.io/database-restore`. | [LogicalRestoreRDBMS: Secondary storage](crds/logicalrestorerdbms.md#secondary-storage) |
+| `camunda.io/database-backup` with `camunda.io/component: dump` or `cleanup`, or `camunda.io/database-restore` with `camunda.io/component: pg-restore` | The Jobs of a `DatabaseBackup` and a `DatabaseRestore` | [DatabaseBackup](crds/databasebackup.md), [DatabaseRestore](crds/databaserestore.md) |
 
 The operator also sets `camunda.io/` labels for its own use, for example `camunda.io/cluster-uid` and `camunda.io/optimize-uid`. A `camunda.io/` label that this page does not list is not part of the promise. It can change in a minor release.
 
 ## How a feature acts on a cluster
 
 A feature that must stop a cluster, such as a restore, adds an annotation with the prefix `suspension-hold.camunda.io/` to the `CamundaCluster`. The value says why. The cluster stays suspended while it has at least one of these annotations, and its `Ready` condition reports `SuspensionHeld`. When the feature removes its annotation, the cluster starts again, unless `spec.suspend` is true. See [Suspension holds](crds/camundacluster.md#suspension-holds).
+
+The annotation `camunda.io/keep-claim` on a backup or a restore means that its `DatabaseBackup` or `DatabaseRestore` can still run. While it is there, no other backup or restore of the cluster starts, also after the backup or restore ended. The operator sets and removes it, so do not change it by hand. If it stays after that Job is gone, delete the backup or restore that carries it.
 
 ## Contracts carry connection details
 
@@ -136,7 +142,7 @@ A few fields cannot change after the resource exists. The API server rejects the
 | `spec.identity.serviceAccountName` of a `DatabaseServer` | `identity.serviceAccountName is immutable` |
 | `spec.storage.className` of a `DatabaseServer`, once set | `storage.className cannot change once set` |
 | `spec.controller` of a `DatabaseServerClass` | `controller is immutable` |
-| The whole spec of a logical backup, a logical restore, or a `PointInTimeRestore` | Starts with `spec is immutable`. To try again, create a new resource. |
+| The whole spec of a logical backup, a logical restore, a `DatabaseBackup`, a `DatabaseRestore`, or a `PointInTimeRestore` | Starts with `spec is immutable`. To try again, create a new resource. |
 
 ## Status conventions
 

@@ -3,11 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { NotRead } from "@/components/fleet/not-read";
-import {
-  DOT_TONE,
-  type StatusTone,
-  TEXT_TONE,
-} from "@/components/fleet/status";
+import { StatusLabel } from "@/components/fleet/status-label";
 import { dateTime } from "@/components/fleet/units";
 import {
   Table,
@@ -145,9 +141,13 @@ function DatabaseTerms({ database }: { database: DatabaseView }) {
         <>
           {archive.state && (
             <Term label="Archive">
-              <Tone tone={archive.state.tone} title={archive.state.message}>
+              <StatusLabel
+                tone={archive.state.tone}
+                title={archive.state.message}
+                colored
+              >
                 {archive.state.label}
-              </Tone>
+              </StatusLabel>
             </Term>
           )}
           {archive.bucket && (
@@ -285,7 +285,9 @@ function BackupsSection({
                       {row.duration}
                     </TableCell>
                     <TableCell>
-                      <Tone tone={row.tone}>{row.phase}</Tone>
+                      <StatusLabel tone={row.tone} colored>
+                        {row.phase}
+                      </StatusLabel>
                     </TableCell>
                     <TableCell className="text-text-2">{row.step}</TableCell>
                     <TableCell className="text-text-2">{row.version}</TableCell>
@@ -358,7 +360,9 @@ function RestoresSection({
                 <TableCell className="text-text-2">{row.started}</TableCell>
                 <TableCell className="tabular-nums">{row.duration}</TableCell>
                 <TableCell className="whitespace-normal">
-                  <Tone tone={row.tone}>{row.phase}</Tone>
+                  <StatusLabel tone={row.tone} colored>
+                    {row.phase}
+                  </StatusLabel>
                   {row.failureMessage && (
                     <span className="block text-xs text-text-2">
                       {row.failureMessage}
@@ -380,29 +384,6 @@ function Term({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-muted">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </>
-  );
-}
-
-function Tone({
-  tone,
-  title,
-  children,
-}: {
-  tone: StatusTone;
-  title?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      title={title}
-      className={`inline-flex items-center gap-1.5 ${TEXT_TONE[tone]}`}
-    >
-      <span
-        aria-hidden
-        className={`inline-block size-2 shrink-0 rounded-full ${DOT_TONE[tone]}`}
-      />
-      {children}
-    </span>
   );
 }
 

@@ -24,6 +24,11 @@ vi.mock("@/lib/k8s/hooks", () => ({
   }),
   useWatchesFresh: (lists: { kind: string }[]) =>
     lists.map(({ kind }) => !watch.unanswered.includes(kind)),
+  // A watch that is not fresh here never answered and is overdue.
+  useWatchesOverdue: (lists: { kind: string }[]) =>
+    lists
+      .map(({ kind }) => !watch.unanswered.includes(kind))
+      .map((fresh) => !fresh),
 }));
 
 afterEach(() => {

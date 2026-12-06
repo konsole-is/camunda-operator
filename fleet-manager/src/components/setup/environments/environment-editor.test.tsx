@@ -39,7 +39,7 @@ function setup(
   opts: {
     name?: string;
     mode?: WriteMode;
-    sources?: EnvironmentSources & { stale?: string[] };
+    sources?: EnvironmentSources & { stale?: string[]; unfresh?: string[] };
     result?: WriteResult;
     errors?: ReadError[];
   } = {},
@@ -135,6 +135,28 @@ describe("EnvironmentEditor", () => {
     expect(
       screen.getByRole("button", { name: "Review the delete" }),
     ).toBeTruthy();
+  });
+
+  it("closes the delete review when another actor deletes the environment", () => {
+    const sources = environmentFixtures();
+    sources.namespaces = [];
+    const { rerender } = setup({ sources });
+    fireEvent.change(screen.getByLabelText(/to confirm/), {
+      target: { value: "production" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review the delete" }));
+    expect(
+      screen.getByRole("region", { name: "Review the delete" }),
+    ).toBeTruthy();
+    rerender({
+      ...sources,
+      environments: sources.environments.filter(
+        (e) => e.metadata.name !== "production",
+      ),
+    });
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
   });
 
   it("a confirmed delete writes the delete change", async () => {
@@ -628,6 +650,20 @@ describe("EnvironmentEditor", () => {
     expect(displayName().matches(":disabled")).toBe(true);
   });
 
+  it("offers no Delete while the first watch of the namespaces has not answered", () => {
+    const sources = environmentFixtures();
+    sources.namespaces = [];
+    setup({ sources: { ...sources, unfresh: ["Namespace"] } });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Review the delete" }),
+    ).toBeNull();
+  });
+
   it("offers no Delete while the namespace list is not fresh", () => {
     const sources = environmentFixtures();
     sources.namespaces = [];
@@ -658,6 +694,21 @@ describe("EnvironmentEditor", () => {
     });
     await waitFor(() => expect(review.textContent).toContain(unread));
     expect(review.textContent).not.toContain("new claims only");
+  });
+
+  it("says that the environment can be old while its list is not current", () => {
+    setup({ sources: { ...environmentFixtures(), stale: ["Environment"] } });
+    expect(
+      screen.getByText(
+        "This is the environment as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+    expect(displayName()).toBeTruthy();
+  });
+
+  it("does not say that the environment can be old while its list is current", () => {
+    setup({ sources: { ...environmentFixtures(), stale: ["Namespace"] } });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
   });
 
   it("disables the form when the environment was deleted", () => {

@@ -4162,6 +4162,16 @@ metadata:
                   f:minimum: {}
                   f:title: {}
                   f:type: {}
+                f:parameters:
+                  .: {}
+                  f:additionalProperties:
+                    .: {}
+                    f:type: {}
+                  f:description: {}
+                  f:maxProperties: {}
+                  f:title: {}
+                  f:type: {}
+                  f:x-kubernetes-validations: {}
                 f:retentionDays:
                   .: {}
                   f:description: {}
@@ -4222,6 +4232,16 @@ metadata:
                   f:type: {}
               f:title: {}
               f:type: {}
+            f:parameters:
+              .: {}
+              f:additionalProperties:
+                .: {}
+                f:type: {}
+              f:description: {}
+              f:maxProperties: {}
+              f:title: {}
+              f:type: {}
+              f:x-kubernetes-validations: {}
             f:releaseRef:
               .: {}
               f:description: {}
@@ -4366,6 +4386,7 @@ spec:
         type: integer
       overrides:
         description: The values of the claim that replace the values of the registration.
+          The parameters merge by name.
         properties:
           instances:
             description: The number of PostgreSQL instances.
@@ -4373,6 +4394,40 @@ spec:
             minimum: 1
             title: Instances
             type: integer
+          parameters:
+            additionalProperties:
+              type: string
+            description: PostgreSQL parameters of the claim, by name. Each one wins
+              over the parameter of the same name above, and the other parameters
+              stay. This map does not replace the parameters above as a whole.
+            maxProperties: 64
+            title: PostgreSQL parameters
+            type: object
+            x-kubernetes-validations:
+            - messageExpression: '''parameter '' + self.filter(k, k in [''archive_command'',
+                ''archive_library'', ''archive_mode'', ''hot_standby'', ''listen_addresses'',
+                ''port'', ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+                ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+                ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+                ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+                ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
+                ''wal_level''] || k.startsWith(''cnpg.''))[0] + '' belongs to the
+                operator or the provider and cannot be set'''
+              rule: '!self.exists(k, k in [''archive_command'', ''archive_library'',
+                ''archive_mode'', ''hot_standby'', ''listen_addresses'', ''port'',
+                ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+                ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+                ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+                ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+                ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
+                ''wal_level''] || k.startsWith(''cnpg.''))'
+            - message: a parameter name holds only lower-case letters, digits, and
+                _, with at most one dot, and starts with a letter or _, also after
+                the dot
+              rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+            - message: a parameter value must not hold a control character, such as
+                a line break, or a backslash
+              rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
           retentionDays:
             description: How many days into the past a point-in-time restore can reach.
               It applies only with a bucket from the backup storage section.
@@ -4424,6 +4479,38 @@ spec:
             type: string
         title: Overrides
         type: object
+      parameters:
+        additionalProperties:
+          type: string
+        description: PostgreSQL parameters of the server, by name, for example work_mem.
+          A parameter here wins over the default of the class with the same name.
+          A change of some parameters restarts the instances.
+        maxProperties: 64
+        title: PostgreSQL parameters
+        type: object
+        x-kubernetes-validations:
+        - messageExpression: '''parameter '' + self.filter(k, k in [''archive_command'',
+            ''archive_library'', ''archive_mode'', ''hot_standby'', ''listen_addresses'',
+            ''port'', ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+            ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+            ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+            ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+            ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'', ''wal_level'']
+            || k.startsWith(''cnpg.''))[0] + '' belongs to the operator or the provider
+            and cannot be set'''
+          rule: '!self.exists(k, k in [''archive_command'', ''archive_library'', ''archive_mode'',
+            ''hot_standby'', ''listen_addresses'', ''port'', ''primary_conninfo'',
+            ''primary_slot_name'', ''recovery_target'', ''recovery_target_action'',
+            ''recovery_target_inclusive'', ''recovery_target_lsn'', ''recovery_target_name'',
+            ''recovery_target_time'', ''recovery_target_timeline'', ''recovery_target_xid'',
+            ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
+            ''synchronous_standby_names'', ''wal_level''] || k.startsWith(''cnpg.''))'
+        - message: a parameter name holds only lower-case letters, digits, and _,
+            with at most one dot, and starts with a letter or _, also after the dot
+          rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+        - message: a parameter value must not hold a control character, such as a
+            line break, or a backslash
+          rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
       releaseRef:
         description: The name of the CamundaRelease that gives the PostgreSQL major
           version. The claim controller sets it to the release of the claim.
@@ -5294,6 +5381,16 @@ metadata:
                   f:minimum: {}
                   f:title: {}
                   f:type: {}
+                f:parameters:
+                  .: {}
+                  f:additionalProperties:
+                    .: {}
+                    f:type: {}
+                  f:description: {}
+                  f:maxProperties: {}
+                  f:title: {}
+                  f:type: {}
+                  f:x-kubernetes-validations: {}
                 f:size:
                   .: {}
                   f:description: {}
@@ -5346,6 +5443,16 @@ metadata:
                   f:type: {}
               f:title: {}
               f:type: {}
+            f:parameters:
+              .: {}
+              f:additionalProperties:
+                .: {}
+                f:type: {}
+              f:description: {}
+              f:maxProperties: {}
+              f:title: {}
+              f:type: {}
+              f:x-kubernetes-validations: {}
             f:size:
               .: {}
               f:description: {}
@@ -5493,6 +5600,7 @@ spec:
         type: integer
       overrides:
         description: The values of the claim that replace the values of the registration.
+          The parameters merge by name.
         properties:
           instances:
             description: The number of PostgreSQL instances.
@@ -5500,6 +5608,40 @@ spec:
             minimum: 1
             title: Instances
             type: integer
+          parameters:
+            additionalProperties:
+              type: string
+            description: PostgreSQL parameters of the claim, by name. Each one wins
+              over the parameter of the same name above, and the other parameters
+              stay. This map does not replace the parameters above as a whole.
+            maxProperties: 64
+            title: PostgreSQL parameters
+            type: object
+            x-kubernetes-validations:
+            - messageExpression: '''parameter '' + self.filter(k, k in [''archive_command'',
+                ''archive_library'', ''archive_mode'', ''hot_standby'', ''listen_addresses'',
+                ''port'', ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+                ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+                ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+                ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+                ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
+                ''wal_level''] || k.startsWith(''cnpg.''))[0] + '' belongs to the
+                operator or the provider and cannot be set'''
+              rule: '!self.exists(k, k in [''archive_command'', ''archive_library'',
+                ''archive_mode'', ''hot_standby'', ''listen_addresses'', ''port'',
+                ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+                ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+                ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+                ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+                ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'',
+                ''wal_level''] || k.startsWith(''cnpg.''))'
+            - message: a parameter name holds only lower-case letters, digits, and
+                _, with at most one dot, and starts with a letter or _, also after
+                the dot
+              rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+            - message: a parameter value must not hold a control character, such as
+                a line break, or a backslash
+              rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
           size:
             description: The size of each instance, as spec.size of a DatabaseServer.
               A class that runs pods reads resources, and a class that orders a managed
@@ -5543,6 +5685,38 @@ spec:
             type: string
         title: Overrides
         type: object
+      parameters:
+        additionalProperties:
+          type: string
+        description: PostgreSQL parameters of the server, by name, for example work_mem.
+          A parameter here wins over the default of the class with the same name.
+          A change of some parameters restarts the instances.
+        maxProperties: 64
+        title: PostgreSQL parameters
+        type: object
+        x-kubernetes-validations:
+        - messageExpression: '''parameter '' + self.filter(k, k in [''archive_command'',
+            ''archive_library'', ''archive_mode'', ''hot_standby'', ''listen_addresses'',
+            ''port'', ''primary_conninfo'', ''primary_slot_name'', ''recovery_target'',
+            ''recovery_target_action'', ''recovery_target_inclusive'', ''recovery_target_lsn'',
+            ''recovery_target_name'', ''recovery_target_time'', ''recovery_target_timeline'',
+            ''recovery_target_xid'', ''restore_command'', ''ssl'', ''ssl_ca_file'',
+            ''ssl_cert_file'', ''ssl_key_file'', ''synchronous_standby_names'', ''wal_level'']
+            || k.startsWith(''cnpg.''))[0] + '' belongs to the operator or the provider
+            and cannot be set'''
+          rule: '!self.exists(k, k in [''archive_command'', ''archive_library'', ''archive_mode'',
+            ''hot_standby'', ''listen_addresses'', ''port'', ''primary_conninfo'',
+            ''primary_slot_name'', ''recovery_target'', ''recovery_target_action'',
+            ''recovery_target_inclusive'', ''recovery_target_lsn'', ''recovery_target_name'',
+            ''recovery_target_time'', ''recovery_target_timeline'', ''recovery_target_xid'',
+            ''restore_command'', ''ssl'', ''ssl_ca_file'', ''ssl_cert_file'', ''ssl_key_file'',
+            ''synchronous_standby_names'', ''wal_level''] || k.startsWith(''cnpg.''))'
+        - message: a parameter name holds only lower-case letters, digits, and _,
+            with at most one dot, and starts with a letter or _, also after the dot
+          rule: self.all(k, k.matches('^[a-z_][a-z0-9_]*([.][a-z_][a-z0-9_]*)?$'))
+        - message: a parameter value must not hold a control character, such as a
+            line break, or a backslash
+          rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed

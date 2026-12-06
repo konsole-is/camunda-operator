@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { ToneChip } from "@/components/fleet/status-chip";
 import { ErrorText, SelectField } from "@/components/setup/form-parts";
 import type { ValidationError } from "@/lib/schema";
 import type { SectionGroup, SectionPolicyForm, SectionRow } from "./sections";
@@ -165,9 +166,7 @@ function SectionPolicyRow({
                 <Checkbox checked onCheckedChange={() => toggle(name, false)} />
                 <span className="font-mono">{name}</span>
               </label>
-              <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs text-bad">
-                Not offered
-              </span>
+              <ToneChip tone="bad">Not offered</ToneChip>
             </li>
           ))}
         </ul>

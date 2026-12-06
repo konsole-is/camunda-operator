@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import { useClock } from "@/components/fleet/use-clock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
@@ -27,11 +28,11 @@ import { UsedByTab } from "./used-by-tab";
  * RegistrationDetail is the page of the registration data.name, opened on
  * tab. A tab change sets the tab query parameter without a navigation.
  * errors holds the error of each failed watch, and stale the kind of each
- * list whose watch is not fresh (freshKey). Once a read
- * of PluginRegistration has no registration of the name, the page says
- * that it no longer exists. Before that, while the kind is not read, it
- * shows the registration of its list, else data.registration, as possibly
- * old. now is the time that the ages count to.
+ * list that is not current (staleKinds). Once a read of PluginRegistration
+ * has no registration of the name, the page says that it no longer exists.
+ * Before that, while the kind is not read, it shows the registration of its
+ * list, else data.registration, as possibly old. With neither, it says that
+ * the registration is not known. now is the time that the ages count to.
  */
 export function RegistrationDetail({
   data,
@@ -60,10 +61,11 @@ export function RegistrationDetail({
   if (!registrationUnread && gone !== !live) setGone(!live);
   const registration =
     live ?? (registrationUnread && !gone ? data.registration : undefined);
+  const notKnown = !registration && registrationUnread && !gone;
   const old = registrationUnread && (
-    <p className="mb-4 text-sm text-muted">
-      This is the registration as the page last read it. It can be old.
-    </p>
+    <div className="mb-4">
+      <OldCopy noun="registration" />
+    </div>
   );
   return (
     <div className="flex flex-col gap-6">
@@ -78,15 +80,19 @@ export function RegistrationDetail({
           Could not read {e.kind}: {e.message}
         </p>
       ))}
-      {unread.length > 0 && (
+      {unread.length > 0 && !notKnown && (
         <p className="text-sm text-muted">
           {`Not read: ${unread.join(", ")}. What needs them shows as not known${registrationUnread && registration ? ", and the registration as the page last read it" : ""}.`}
         </p>
       )}
       {!registration ? (
-        <p className="text-sm">
-          {`This registration no longer exists.${registrationUnread ? " It was gone when the page last read it." : ""}`}
-        </p>
+        notKnown ? (
+          <NotRead kinds={["PluginRegistration"]} />
+        ) : (
+          <p className="text-sm">
+            {`This registration no longer exists.${registrationUnread ? " It was gone when the page last read it." : ""}`}
+          </p>
+        )
       ) : (
         <Tabs value={tab} onValueChange={selectTab}>
           <TabsList className="h-auto max-w-full flex-wrap">

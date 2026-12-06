@@ -312,7 +312,7 @@ The hold lasts until the restore reaches `Completed` or `Failed`, even when the 
 
 This happens only when somebody removed the finalizers of a restore by hand. The restore is gone, but its hold stays, and nothing removes the hold for you. The hold is a Lease in the namespace of the operator, `camunda-operator-system` in the commands below.
 
-Before you remove it, make sure that the work of the restore has stopped. For a `LogicalRestoreRDBMS`, no pod with its storage claim label runs. For a `LogicalRestoreElasticsearch`, no index recovery is active. For a `PointInTimeRestore`, `spec.pitr.lastRecovery` on the `DatabaseServerConfig` answers its request.
+A [DatabaseRestore](databaserestore.md) that no `core.camunda.io` resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a `LogicalRestoreRDBMS` or a `DatabaseRestore`, no pod with its storage claim label runs. For a `LogicalRestoreElasticsearch`, no index recovery is active. For a `PointInTimeRestore`, `spec.pitr.lastRecovery` on the `DatabaseServerConfig` answers its request.
 
 1. List the Leases. The `WRITER` column shows the restore that the `WaitingForHandover` message names:
 

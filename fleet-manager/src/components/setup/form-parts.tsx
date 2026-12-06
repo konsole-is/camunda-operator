@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useId } from "react";
+import { ToneChip } from "@/components/fleet/status-chip";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -202,11 +203,7 @@ export function NameChecklist({
                 {!missing && notes?.[name] && (
                   <span className="text-xs text-warn">{notes[name]}</span>
                 )}
-                {missing && (
-                  <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs text-bad">
-                    Not found
-                  </span>
-                )}
+                {missing && <ToneChip tone="bad">Not found</ToneChip>}
               </label>
             </li>
           );

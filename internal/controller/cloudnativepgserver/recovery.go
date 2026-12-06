@@ -1008,8 +1008,9 @@ func (r *Reconciler) deleteOwned(ctx context.Context, obj client.Object) error {
 // the whole of it in status.
 //
 // The outcome goes on the contract under a field manager of its own, not
-// through the contract component. A suspended server publishes no contract at
-// all, and it still has to answer the request it refuses.
+// through the contract component. A suspended server whose bucket stops
+// resolving applies no component, and it still has to answer the request it
+// refuses.
 func (r *Reconciler) answerRecovery(
 	ctx context.Context,
 	server *components.Server,

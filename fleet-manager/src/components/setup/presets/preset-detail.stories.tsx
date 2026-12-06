@@ -8,7 +8,7 @@ const meta = {
   title: "setup/presets/PresetDetail",
   component: PresetDetail,
   args: {
-    sources: { ...presetFixtures(), errors: [], pending: [] },
+    sources: { ...presetFixtures(), errors: [], stale: [] },
     kind: "CamundaClusterPreset",
     name: "medium",
     secrets: {},
@@ -65,4 +65,28 @@ export const UnusedElasticsearchPresetWithDelete: Story = {
 export const GitMode: Story = {
   name: "Git mode",
   args: { mode: "git", name: "spare" },
+};
+
+export const OldCopy: Story = {
+  name: "Preset whose list stopped being read",
+  args: {
+    sources: {
+      ...presetFixtures(),
+      errors: [{ kind: "CamundaClusterPreset", message: "watch failed" }],
+      stale: [],
+    },
+  },
+};
+
+export const NotRead: Story = {
+  name: "Presets that could not be read",
+  args: {
+    sources: {
+      ...presetFixtures(),
+      clusterPresets: [],
+      errors: [{ kind: "CamundaClusterPreset", message: "forbidden" }],
+      stale: [],
+    },
+    secretsUnread: ["CamundaClusterPreset"],
+  },
 };

@@ -1,0 +1,10 @@
+apiVersion: core.camunda.io/v1
+kind: DatabaseRestore
+metadata:
+  name: keycloak-restore
+  namespace: camunda-management
+spec:
+  databaseConfigRef: my-plane-keycloak
+  source:
+    backupRef:
+      name: keycloak-20261203

@@ -678,6 +678,8 @@ func TestHolderActive(t *testing.T) {
 		{"running", holderResource(first, v1.LogicalBackupRunning), true},
 		{"completed", holderResource(first, v1.LogicalBackupCompleted), false},
 		{"failed", holderResource(first, v1.LogicalBackupFailed), false},
+		{"failed, and keeping the claim", keepingClaim(holderResource(first, v1.LogicalBackupFailed)), true},
+		{"completed, and keeping the claim", keepingClaim(holderResource(first, v1.LogicalBackupCompleted)), true},
 		{"gone", nil, false},
 		{
 			"another UID",
@@ -700,6 +702,42 @@ func TestHolderActive(t *testing.T) {
 			assert.Equal(t, tt.active, active)
 		})
 	}
+}
+
+// keepingClaim puts clusterclaim.KeepClaimAnnotation on object.
+func keepingClaim(object client.Object) client.Object {
+	object.SetAnnotations(map[string]string{clusterclaim.KeepClaimAnnotation: ""})
+
+	return object
+}
+
+// A claimant takes over a failed holder only after it took the annotation
+// off, and KeepClaim keeps the status that the caller staged in memory.
+func TestKeepClaim(t *testing.T) {
+	holder := holderResource(second, v1.LogicalBackupRunning).(*v1.LogicalBackupRDBMS)
+	c := claimClient(t, holder.DeepCopy())
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(holder), holder))
+	_, err := clusterclaim.Claim(t.Context(), c, c, claimNamespace, "prod", second)
+	require.NoError(t, err)
+
+	holder.Status.Phase = v1.LogicalBackupFailed
+	require.NoError(t, clusterclaim.KeepClaim(t.Context(), c, holder, true))
+	assert.Equal(t, v1.LogicalBackupFailed, holder.Status.Phase, "the staged status stays")
+	require.NoError(t, c.Update(t.Context(), holder), "an update carries the resourceVersion of the patch")
+
+	blocked, err := clusterclaim.Claim(t.Context(), c, c, claimNamespace, "prod", first)
+	require.NoError(t, err)
+	assert.Equal(t, second.String(), blocked, "a failed holder with the annotation keeps the claim")
+
+	require.NoError(t, clusterclaim.KeepClaim(t.Context(), c, holder, false))
+	var live v1.LogicalBackupRDBMS
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(holder), &live))
+	assert.NotContains(t, live.Annotations, clusterclaim.KeepClaimAnnotation)
+
+	blocked, err = clusterclaim.Claim(t.Context(), c, c, claimNamespace, "prod", first)
+	require.NoError(t, err)
+	assert.Empty(t, blocked, "a failed holder without the annotation is taken over")
+	assert.Equal(t, first.String(), leaseHolder(t, c))
 }
 
 // The message names a holder by its kind and name, without the UID. A holder

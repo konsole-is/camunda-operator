@@ -18,6 +18,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+
+// The cells start at the top of the row, so that the first lines of the
+// cells are level. A button in a cell is taller than a line of text: a
+// negative margin centers it on the first line.
+const CELL = cn(
+  "align-top",
+  "[&>[data-slot=button][data-size=xs]]:-my-0.5 [&>[data-slot=button][data-size=icon-xs]]:-my-0.5",
+  "[&>[data-slot=button][data-size=sm]]:-my-1 [&>[data-slot=button][data-size=icon-sm]]:-my-1",
+  "[&>[data-slot=button][data-size=default]]:-my-1.5 [&>[data-slot=button][data-size=icon]]:-my-1.5",
+  "[&>[data-slot=button][data-size=lg]]:-my-2 [&>[data-slot=button][data-size=icon-lg]]:-my-2",
+);
 
 export type DataTableColumn = {
   key: string;
@@ -264,8 +276,9 @@ export function DataTable({
               data-state={selected.has(row.id) ? "selected" : undefined}
             >
               {selection && (
-                <TableCell>
+                <TableCell className="align-top">
                   <Checkbox
+                    className="mt-0.5"
                     aria-label={`Select ${row.label ?? row.id}`}
                     disabled={!applicable(row)}
                     checked={selected.has(row.id)}
@@ -279,7 +292,7 @@ export function DataTable({
                 </TableCell>
               )}
               {columns.map((column, index) => (
-                <TableCell key={column.key}>
+                <TableCell key={column.key} className={CELL}>
                   {index === 0 && row.href ? (
                     <Link
                       href={row.href}

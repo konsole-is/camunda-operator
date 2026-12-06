@@ -92,15 +92,29 @@ func runChecks(
 		t.Error(err)
 		return
 	}
+
+	runSubtests(t, &s.closer, steps, func(ctx context.Context, st step) Result { return runStep(ctx, s, st) })
+}
+
+// runSubtests runs each of steps as a subtest of t named by its ID, with the
+// outcome that result reports, and then the cleanups of c.
+func runSubtests[S interface{ checkID() CheckID }](
+	t *testing.T,
+	c *closer,
+	steps []S,
+	result func(ctx context.Context, st S) Result,
+) {
+	t.Helper()
+
 	defer func() {
-		if err := s.close(t.Context()); err != nil {
+		if err := c.close(t.Context()); err != nil {
 			t.Errorf("conformance: the cleanup of the run failed: %v", err)
 		}
 	}()
 
 	for _, st := range steps {
-		t.Run(string(st.check.ID), func(t *testing.T) {
-			r := runStep(t.Context(), s, st)
+		t.Run(string(st.checkID()), func(t *testing.T) {
+			r := result(t.Context(), st)
 			switch r.Outcome {
 			case OutcomeSkipped:
 				t.Skip(r.Message)
@@ -122,13 +136,29 @@ func execute(
 		return nil, err
 	}
 
+	return collectResults(
+		ctx,
+		&s.closer,
+		steps,
+		func(ctx context.Context, st step) Result { return runStep(ctx, s, st) },
+	)
+}
+
+// collectResults returns the outcome that result reports for each of steps,
+// and then runs the cleanups of c, also when ctx is done.
+func collectResults[S any](
+	ctx context.Context,
+	c *closer,
+	steps []S,
+	result func(ctx context.Context, st S) Result,
+) ([]Result, error) {
 	results := make([]Result, 0, len(steps))
 	for _, st := range steps {
-		results = append(results, runStep(ctx, s, st))
+		results = append(results, result(ctx, st))
 	}
 
-	// Each wait of a cleanup is bounded by Timeouts.Deletion.
-	if err := s.close(context.WithoutCancel(ctx)); err != nil {
+	// Each wait of a cleanup is bounded by the Deletion timeout.
+	if err := c.close(context.WithoutCancel(ctx)); err != nil {
 		return results, fmt.Errorf("conformance: the cleanup of the run failed: %w", err)
 	}
 
@@ -158,7 +188,9 @@ func start(
 
 // connect returns the REST config of the run and a client for it, after
 // the API server answered a request. A nil restConfig is resolved as
-// Config.RESTConfig says.
+// Config.RESTConfig says. Each request of the client ends after
+// requestTimeout, unless restConfig sets a timeout of its own. The returned
+// config keeps the timeout of restConfig.
 func connect(ctx context.Context, restConfig *rest.Config) (*rest.Config, client.Client, error) {
 	if restConfig == nil {
 		var err error
@@ -172,7 +204,14 @@ func connect(ctx context.Context, restConfig *rest.Config) (*rest.Config, client
 		return nil, nil, err
 	}
 
-	c, err := client.New(restConfig, client.Options{Scheme: scheme})
+	// A timeout on a config ends a watch that uses it, so the bound goes on a
+	// copy that only the client uses.
+	bounded := rest.CopyConfig(restConfig)
+	if bounded.Timeout == 0 {
+		bounded.Timeout = requestTimeout
+	}
+
+	c, err := client.New(bounded, client.Options{Scheme: scheme})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -195,6 +234,10 @@ func connect(ctx context.Context, restConfig *rest.Config) (*rest.Config, client
 // connectTimeout bounds the first request of a run.
 const connectTimeout = 30 * time.Second
 
+// requestTimeout bounds each request of the client of a run, so that a
+// stalled request fails and does not hold the check.
+const requestTimeout = time.Minute
+
 // newScheme holds the Kubernetes kinds of client-go, the core kinds of the
 // operator, and the plugin kinds.
 func newScheme() (*runtime.Scheme, error) {
@@ -215,10 +258,18 @@ func newScheme() (*runtime.Scheme, error) {
 // runStep is the one place that runs a check, so that Run and Execute
 // report the same outcome for it.
 func runStep(ctx context.Context, s *suite, st step) Result {
-	r := Result{ID: st.check.ID}
+	return resultOf(ctx, st.check.ID, st.skipReason, func(ctx context.Context) error {
+		return st.check.run(ctx, s)
+	})
+}
 
-	if st.skipReason != "" {
-		r.Outcome, r.Message = OutcomeSkipped, "skipped by the config: "+st.skipReason
+// resultOf runs the check id with run, unless the config skips it with
+// skipReason, and reports its outcome.
+func resultOf(ctx context.Context, id CheckID, skipReason string, run func(ctx context.Context) error) Result {
+	r := Result{ID: id}
+
+	if skipReason != "" {
+		r.Outcome, r.Message = OutcomeSkipped, "skipped by the config: "+skipReason
 		return r
 	}
 
@@ -228,7 +279,7 @@ func runStep(ctx context.Context, s *suite, st step) Result {
 	}
 
 	began := time.Now()
-	err := st.check.run(ctx, s)
+	err := run(ctx)
 	r.Duration = time.Since(began)
 
 	reason, skipped := skipReasonOf(err)
@@ -250,6 +301,8 @@ type step struct {
 	check      Check
 	skipReason string
 }
+
+func (st step) checkID() CheckID { return st.check.ID }
 
 // plan checks cfg and its skips against registry. It returns one step for
 // each check of registry in its order, or an error that names every problem.

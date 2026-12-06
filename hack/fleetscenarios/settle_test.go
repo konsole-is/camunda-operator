@@ -30,6 +30,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -40,7 +41,7 @@ import (
 func TestSettle(t *testing.T) {
 	plane, err := envtest.ControlPlane(envtest.Options{})
 	require.NoError(t, err)
-	cfg, err := plane.Start()
+	cfg, err := envtest.StartControlPlane(plane)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = plane.Stop() })
 
@@ -60,6 +61,21 @@ func TestSettle(t *testing.T) {
 		start := time.Now()
 		require.NoError(t, settle(ctx, sim, sc, 10*time.Second, before))
 		assert.Less(t, time.Since(start), 10*time.Second)
+	})
+
+	// On a loaded machine a read of the full scope took more than 3 seconds.
+	// A quiet scenario must settle after the first read and one tick.
+	t.Run("returns after one slow tick once the scenario is quiet", func(t *testing.T) {
+		slow := rest.CopyConfig(cfg)
+		slow.WrapTransport = func(rt http.RoundTripper) http.RoundTripper {
+			return delayed{next: rt, delay: 2500 * time.Millisecond}
+		}
+		slowClient, err := dynamic.NewForConfig(slow)
+		require.NoError(t, err)
+		// One request for each read: the Namespace alone.
+		namespace := &scope{client: slowClient, observed: sc.observed, namespaces: []string{"fight"}}
+
+		require.NoError(t, settle(ctx, sim, namespace, 6500*time.Millisecond, before))
 	})
 
 	t.Run("fails within its timeout and names an object that keeps changing", func(t *testing.T) {

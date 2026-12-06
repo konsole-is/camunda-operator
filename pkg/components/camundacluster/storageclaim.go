@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/leaseclaim"
 )
@@ -41,9 +42,6 @@ const StorageClaimComponent = "storage-claim"
 // podPhaseField is the field of a pod that the API server serves as a field
 // selector, so a list can leave the pods that ended to the API server.
 const podPhaseField = "status.phase"
-
-// storageClaimLeasePrefix starts the name of every storage claim Lease.
-const storageClaimLeasePrefix = "camunda-storage-"
 
 // The annotations of a storage claim Lease. The first three name the
 // CamundaCluster that holds the backend, the fourth the backend itself. A
@@ -70,7 +68,7 @@ func (p PodClaims) Carries(name string) bool {
 // names.
 func StorageClaimSchema() leaseclaim.Schema[*v1.CamundaCluster] {
 	return leaseclaim.Schema[*v1.CamundaCluster]{
-		Prefix:                    storageClaimLeasePrefix,
+		Prefix:                    clusterstorage.ClaimLeasePrefix,
 		Noun:                      "storage claim",
 		HolderNamespaceAnnotation: StorageClaimHolderNamespaceAnnotation,
 		HolderNameAnnotation:      StorageClaimHolderNameAnnotation,

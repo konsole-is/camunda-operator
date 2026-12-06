@@ -23,6 +23,9 @@ limitations under the License.
 // them from a pod event. A controller that uses both still polls: a pod that
 // no node can schedule sits in Pending without a further event, and a mid-run
 // grace is a deadline that no watch can announce.
+//
+// Stopped reports that the Jobs and the pods under a selector can write
+// nothing more.
 package podstate
 
 import (

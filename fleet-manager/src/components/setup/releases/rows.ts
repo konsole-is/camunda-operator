@@ -1,4 +1,4 @@
-import { type SourceReads, unreadKinds } from "@/lib/k8s/unread";
+import { deleteWaits, type SourceReads, unreadKinds } from "@/lib/k8s/unread";
 import { byCodeUnit } from "@/lib/policy";
 import {
   allowedIn,
@@ -17,7 +17,7 @@ export type EnvironmentName = { name: string; label: string };
  * ReleaseRow is one release of the Releases list. The optional versions are
  * unset when the release does not set them. deletable is true only when
  * releaseDeleteBlock, with every list of the sources that is not read,
- * does not block the release.
+ * does not block the release, and no delete waits (deleteWaits).
  */
 export type ReleaseRow = {
   name: string;
@@ -70,7 +70,9 @@ export function releaseRows(sources: ReleasesData & SourceReads): ReleaseRow[] {
         defaultIn: defaults,
         allowedIn: allowed,
         usage,
-        deletable: releaseDeleteBlock(name, sources, unread) === undefined,
+        deletable:
+          releaseDeleteBlock(name, sources, unread) === undefined &&
+          !deleteWaits(sources),
       };
     })
     .sort((a, b) => byCodeUnit(a.name, b.name));

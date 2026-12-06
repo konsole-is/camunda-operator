@@ -20,7 +20,9 @@ Package v1 contains API Schema definitions for the core v1 API group.
 - [CamundaPlatformConfig](#camundaplatformconfig)
 - [CamundaRelease](#camundarelease)
 - [Database](#database)
+- [DatabaseBackup](#databasebackup)
 - [DatabaseConfig](#databaseconfig)
+- [DatabaseRestore](#databaserestore)
 - [DatabaseServer](#databaseserver)
 - [DatabaseServerClass](#databaseserverclass)
 - [DatabaseServerConfig](#databaseserverconfig)
@@ -249,7 +251,7 @@ settings that a backup can also set for one run, and the image that runs
 the dump. Only the cluster sets the image. The Job runs under the
 ServiceAccount of the cluster, with the cloud identity and the database
 credentials of the cluster. Thus the cluster owner chooses the program
-that the Job runs, never the person who creates a backup. A
+that the Job runs, never the person who creates a LogicalBackupRDBMS. A
 LogicalBackupRDBMS replaces all the pod settings and always uses the image
 of the cluster.
 
@@ -261,13 +263,13 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the dump pod. |  | Optional: \{\} <br /> |
-| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of the dump pod.<br />In the spec.dump of a LogicalBackupRDBMS, every name that starts with<br />PG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is<br />connection policy, because libpq reads PGHOSTADDR, PGSERVICE,<br />PGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of<br />a backup reach only the dump container, never the upload container.<br />Cloud SDKs read endpoint, proxy, and configuration variables from the<br />environment, and the author of a backup must not change where the dump<br />goes.<br />In the spec.backup.dump of the cluster, no name is reserved, and the<br />variables reach every container. The cluster owner sets the connection<br />policy, PGSSLMODE included.<br />Unlike the extraEnv of a workload, this list is atomic. One field<br />manager owns the whole list, because no extension adds entries to a<br />dump pod. |  | Optional: \{\} <br /> |
-| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources of the dump pod. In the<br />spec.dump of a LogicalBackupRDBMS, every source needs a prefix that<br />cannot make a PG* or UPLOAD_* name. The writer of the referenced object<br />chooses its keys. As with ExtraEnv, the sources of a<br />backup reach only the dump container. The block of the cluster needs no<br />prefix, and its sources reach every container. |  | Optional: \{\} <br /> |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of the dump pod.<br />In the spec.dump of a LogicalBackupRDBMS, every name that starts with<br />PG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is<br />connection policy, because libpq reads PGHOSTADDR, PGSERVICE,<br />PGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of<br />a backup reach only the dump container, never the upload container.<br />Cloud SDKs read endpoint, proxy, and configuration variables from the<br />environment, and the author of a backup must not change where the dump<br />goes.<br />In the spec.backup.dump of the cluster, no name is reserved, and the<br />variables reach every container. The cluster owner sets the connection<br />policy, PGSSLMODE included. The same holds for the spec.pod of a<br />DatabaseBackup and of a DatabaseRestore.<br />Unlike the extraEnv of a workload, this list is atomic. One field<br />manager owns the whole list, because no extension adds entries to a<br />dump pod. |  | Optional: \{\} <br /> |
+| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources of the dump pod. In the<br />spec.dump of a LogicalBackupRDBMS, every source needs a prefix that<br />cannot make a PG* or UPLOAD_* name. The writer of the referenced object<br />chooses its keys. As with ExtraEnv, the sources of a<br />backup reach only the dump container. The block of the cluster and the<br />spec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and<br />their sources reach every container. |  | Optional: \{\} <br /> |
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the dump pod. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the dump pod. A service mesh<br />sidecar keeps running after the dump finishes, and the Job does not<br />complete. Set the injection annotation of the mesh to false here. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the dump pod. When set,<br />it replaces the block of a preset, with no merge. |  | Optional: \{\} <br /> |
 | `scratchVolume` _[ScratchVolumeSpec](#scratchvolumespec)_ | ScratchVolume is where the pod writes the dump before the upload. When<br />set, it replaces the block of a preset, with no merge. The dump pod<br />runs with fsGroup 999, the postgres group. Thus pg_dump can write to a<br />volume that a storage class gives with the root owner. |  | Optional: \{\} <br /> |
-| `activeDeadlineSeconds` _integer_ | ActiveDeadlineSeconds is the number of seconds that the dump Job can<br />run before it fails, counted from its start. When the dump block that<br />applies does not set it, the Job gets 86400 (24 hours). In the block of<br />the cluster, an unset value takes the value of the preset. The<br />spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so<br />an unset value there gives 86400, not the value of the cluster.<br />The default is large, so that a very large dump can complete. The Job<br />always has a deadline. A pod that cannot start uses no retry, so<br />without a deadline a broken Job stays active for the life of the<br />backup. A lower value fails a stuck dump sooner. A higher value gives a<br />long dump the time that it needs. |  | Minimum: 1 <br />Optional: \{\} <br /> |
+| `activeDeadlineSeconds` _integer_ | ActiveDeadlineSeconds is the number of seconds that the dump Job can<br />run before it fails, counted from its start. When the dump block that<br />applies does not set it, the Job gets 86400 (24 hours). In the block of<br />the cluster, an unset value takes the value of the preset. The<br />spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so<br />an unset value there gives 86400, not the value of the cluster. An unset<br />value in the spec.pod of a DatabaseBackup or a DatabaseRestore also<br />gives 86400.<br />The default is large, so that a very large dump can complete. The Job<br />always has a deadline. A pod that cannot start uses no retry, so<br />without a deadline a broken Job stays active for the life of the<br />backup. A lower value fails a stuck dump sooner. A higher value gives a<br />long dump the time that it needs. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `postgresImage` _string_ | PostgresImage is the full image reference of the dump container. It<br />replaces the default postgres:&lt;major&gt; of the upstream registry. Set it<br />in an air-gapped installation, where the default image is not<br />available. |  | Optional: \{\} <br /> |
 
 
@@ -1079,6 +1081,96 @@ The logical database and the SQL users stay on the server.
 | `status` _[DatabaseStatus](#databasestatus)_ | status defines the observed state of Database |  | Optional: \{\} <br /> |
 
 
+#### DatabaseBackup
+
+
+
+DatabaseBackup is one dump of a logical database to a bucket. It needs a
+DatabaseConfig and an ObjectStorageConfig, and no CamundaCluster. The dump
+is a pg_dump archive. A DatabaseRestore writes it back.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `core.camunda.io/v1` | | |
+| `kind` _string_ | `DatabaseBackup` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[DatabaseBackupSpec](#databasebackupspec)_ | spec names the database and the bucket. It is immutable. A backup runs<br />one time. To try again, create a new resource. |  | Required: \{\} <br /> |
+| `status` _[DatabaseBackupStatus](#databasebackupstatus)_ | status defines the observed state of the backup |  | Optional: \{\} <br /> |
+
+
+#### DatabaseBackupPhase
+
+_Underlying type:_ _string_
+
+DatabaseBackupPhase is the phase of a DatabaseBackup. Completed and Failed
+are final. To try again, create a new resource.
+
+_Validation:_
+- Enum: [Pending Running Completed Failed]
+
+_Appears in:_
+- [DatabaseBackupStatus](#databasebackupstatus)
+
+| Field | Description |
+| --- | --- |
+| `Pending` | DatabaseBackupPending means that the backup did not start. A reference<br />does not resolve yet, or another writer holds the database.<br /> |
+| `Running` | DatabaseBackupRunning means that the dump runs.<br /> |
+| `Completed` | DatabaseBackupCompleted means that the dump is in the bucket and a<br />restore can read it.<br /> |
+| `Failed` | DatabaseBackupFailed means that the backup failed. The message of the<br />Ready condition tells why.<br /> |
+
+
+#### DatabaseBackupSpec
+
+
+
+DatabaseBackupSpec names the database to dump and the bucket to write the
+dump to.
+
+
+
+_Appears in:_
+- [DatabaseBackup](#databasebackup)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `databaseConfigRef` _string_ | DatabaseConfigRef is the DatabaseConfig of the logical database to dump,<br />in the namespace of the backup. The dump connects as the user of its<br />backupCredentialsSecretRef. |  | MinLength: 1 <br />Required: \{\} <br /> |
+| `storageRef` _string_ | StorageRef is the ObjectStorageConfig of the bucket that receives the<br />dump, in the namespace of the backup. |  | MinLength: 1 <br />Required: \{\} <br /> |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount that the pod of the backup runs<br />under. Empty means the default ServiceAccount of the namespace. A bucket<br />with workload identity needs an account that the identity is bound to.<br />Whoever can create a DatabaseBackup can run a pod under any account of<br />the namespace. Give that right only to a person who can create pods<br />there. |  | Optional: \{\} <br /> |
+| `postgresImage` _string_ | PostgresImage is the full image reference of the dump container. Empty<br />means postgres:&lt;major&gt;, with the major version that the<br />DatabaseServerConfig reports. Set it in an air-gapped installation.<br />Whoever can create a DatabaseBackup chooses the program that runs with<br />the database credentials. Give that right only to a person who can<br />create pods in the namespace. |  | Optional: \{\} <br /> |
+| `pod` _[DumpPodSpec](#dumppodspec)_ | Pod shapes the pod of the backup: resources, scratch volume, scheduling,<br />labels, annotations, and the deadline. Its extraEnv and extraEnvFrom<br />reach every container of the pod, the upload container included. |  | Optional: \{\} <br /> |
+| `dumpEnv` _[DumpEnvSpec](#dumpenvspec)_ | DumpEnv is extra environment of the pg_dump container only. The upload<br />container never gets it. An extraEnv name cannot start with PG or<br />UPLOAD_, and the API server refuses such a name. Each extraEnvFrom<br />source needs a prefix that cannot make such a name. A source without a<br />safe prefix holds the backup in Pending with reason InvalidReference. |  | Optional: \{\} <br /> |
+
+
+#### DatabaseBackupStatus
+
+
+
+DatabaseBackupStatus is the observed state of one DatabaseBackup.
+
+
+
+_Appears in:_
+- [DatabaseBackup](#databasebackup)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `phase` _[DatabaseBackupPhase](#databasebackupphase)_ | Phase is the phase of the backup. Completed and Failed are final. |  | Enum: [Pending Running Completed Failed] <br />Optional: \{\} <br /> |
+| `jobName` _string_ | JobName is the Job that dumps and uploads the database, while the Job<br />exists. The operator removes the Job of a completed backup and clears<br />the name. A failed Job stays until the backup is deleted. |  | Optional: \{\} <br /> |
+| `objectKey` _string_ | ObjectKey is the key of the dump in the bucket:<br />&lt;basePath&gt;/&lt;namespace&gt;/_databases/&lt;databaseConfigRef&gt;/&lt;uid&gt;/database.dump.<br />The uid is the UID of this backup. |  | Optional: \{\} <br /> |
+| `bucketRef` _string_ | BucketRef is the ObjectStorageConfig that the dump went to. On deletion,<br />the operator removes the dump through this contract. |  | Optional: \{\} <br /> |
+| `bucketLocation` _string_ | BucketLocation is the storage type, the bucket, the base path, and the<br />endpoint of the ObjectStorageConfig at the start. On deletion, the<br />operator removes the dump only while the contract still points there. |  | Optional: \{\} <br /> |
+| `database` _[RecordedDatabase](#recordeddatabase)_ | Database is the logical database that the backup dumps, as it was at the<br />start. |  | Optional: \{\} <br /> |
+| `firstFailedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | FirstFailedAt is when a dependency of the running backup first stopped<br />resolving. After 10 minutes the backup fails. It clears when the<br />dependency recovers. |  | Optional: \{\} <br /> |
+| `failureMessage` _string_ | FailureMessage tells why the backup failed. The Ready condition has the<br />same message. |  | Optional: \{\} <br /> |
+| `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the backup reached a final phase. |  | Optional: \{\} <br /> |
+| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions hold the Ready condition. Its reasons are Progressing,<br />Completed, Failed, InvalidReference, MissingSecret, MissingCredentials,<br />and DatabaseBusy. |  | Optional: \{\} <br /> |
+
+
 #### DatabaseConfig
 
 
@@ -1138,6 +1230,23 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, InvalidReference, or MissingSecret. |  | Optional: \{\} <br /> |
 
 
+#### DatabaseDumpObject
+
+
+
+DatabaseDumpObject is one dump in a bucket.
+
+
+
+_Appears in:_
+- [DatabaseRestoreSource](#databaserestoresource)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `storageRef` _string_ | StorageRef is the ObjectStorageConfig of the bucket that holds the dump,<br />in the namespace of the restore. |  | MinLength: 1 <br />Required: \{\} <br /> |
+| `key` _string_ | Key is the full key of the dump in the bucket, as the status.objectKey<br />of its DatabaseBackup gave it. |  | MinLength: 1 <br />Required: \{\} <br /> |
+
+
 #### DatabaseEngine
 
 _Underlying type:_ _string_
@@ -1153,6 +1262,121 @@ _Appears in:_
 | Field | Description |
 | --- | --- |
 | `postgres` |  |
+
+
+#### DatabaseRestore
+
+
+
+DatabaseRestore writes one dump back into a logical database. The dump is
+the one of a DatabaseBackup in source.backupRef, or a key in a bucket in
+source.object. It drops every table, view, and sequence that the
+application user owns, then runs pg_restore. It needs a DatabaseConfig and
+an ObjectStorageConfig, and no CamundaCluster.
+
+A restore without a controller owner of the group core.camunda.io holds
+the database while it runs. No CamundaCluster starts on it, and another
+restore of it waits. It does not stop a program that already uses the
+database. Stop those first.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `core.camunda.io/v1` | | |
+| `kind` _string_ | `DatabaseRestore` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[DatabaseRestoreSpec](#databaserestorespec)_ | spec names the database and the dump. It is immutable. A restore runs<br />one time. To try again, create a new resource. |  | Required: \{\} <br /> |
+| `status` _[DatabaseRestoreStatus](#databaserestorestatus)_ | status defines the observed state of the restore |  | Optional: \{\} <br /> |
+
+
+#### DatabaseRestorePhase
+
+_Underlying type:_ _string_
+
+DatabaseRestorePhase is the phase of a DatabaseRestore. Completed and Failed
+are final. To try again, create a new resource.
+
+_Validation:_
+- Enum: [Pending Restoring Completed Failed]
+
+_Appears in:_
+- [DatabaseRestoreStatus](#databaserestorestatus)
+
+| Field | Description |
+| --- | --- |
+| `Pending` | DatabaseRestorePending means that the restore did not start. A<br />reference does not resolve yet, or another writer holds the database.<br /> |
+| `Restoring` | DatabaseRestoreRestoring means that the restore writes the dump into the<br />database.<br /> |
+| `Completed` | DatabaseRestoreCompleted means that the database holds the data of the<br />dump.<br /> |
+| `Failed` | DatabaseRestoreFailed means that the restore failed. The message of the<br />Ready condition tells why. The database can hold a partial restore.<br /> |
+
+
+#### DatabaseRestoreSource
+
+
+
+DatabaseRestoreSource is the dump that a restore reads. Set exactly one of
+the two fields.
+
+
+
+_Appears in:_
+- [DatabaseRestoreSpec](#databaserestorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef names a Completed DatabaseBackup in the namespace of the<br />restore. The restore reads its dump through the ObjectStorageConfig that<br />the backup wrote to. |  | Optional: \{\} <br /> |
+| `object` _[DatabaseDumpObject](#databasedumpobject)_ | Object names a dump in a bucket directly. It is the way back when the<br />DatabaseBackup is gone and only the bucket holds the dump, as after the<br />loss of a Kubernetes cluster. |  | Optional: \{\} <br /> |
+
+
+#### DatabaseRestoreSpec
+
+
+
+DatabaseRestoreSpec names the database to restore into and the dump to
+restore.
+
+
+
+_Appears in:_
+- [DatabaseRestore](#databaserestore)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `databaseConfigRef` _string_ | DatabaseConfigRef is the DatabaseConfig of the logical database to<br />restore into, in the namespace of the restore. The restore connects as<br />the user of its credentialsSecretRef, because only the owner of a table<br />can drop it. |  | MinLength: 1 <br />Required: \{\} <br /> |
+| `source` _[DatabaseRestoreSource](#databaserestoresource)_ | Source is the dump to restore. |  | Required: \{\} <br /> |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount that the pod of the restore<br />runs under. Empty means the default ServiceAccount of the namespace. A<br />bucket with workload identity needs an account that the identity is<br />bound to. Whoever can create a DatabaseRestore can run a pod under any<br />account of the namespace. Give that right only to a person who can<br />create pods there. |  | Optional: \{\} <br /> |
+| `postgresImage` _string_ | PostgresImage is the full image reference of the containers that run<br />psql and pg_restore. Empty means postgres:&lt;major&gt;, with the major<br />version that the DatabaseServerConfig reports. Whoever can create a<br />DatabaseRestore chooses the program that runs with the database<br />credentials. Give that right only to a person who can create pods in<br />the namespace. |  | Optional: \{\} <br /> |
+| `pod` _[DumpPodSpec](#dumppodspec)_ | Pod shapes the pod of the restore: resources, scratch volume,<br />scheduling, labels, annotations, and the deadline. Its extraEnv and<br />extraEnvFrom reach every container of the pod. |  | Optional: \{\} <br /> |
+
+
+#### DatabaseRestoreStatus
+
+
+
+DatabaseRestoreStatus is the observed state of one DatabaseRestore.
+
+
+
+_Appears in:_
+- [DatabaseRestore](#databaserestore)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `phase` _[DatabaseRestorePhase](#databaserestorephase)_ | Phase is the phase of the restore. Completed and Failed are final. |  | Enum: [Pending Restoring Completed Failed] <br />Optional: \{\} <br /> |
+| `jobName` _string_ | JobName is the Job that downloads the dump and runs pg_restore. A Job<br />that ends on its own stays until the restore is deleted, so its logs stay<br />available. A restore that fails while its Job runs deletes the Job. |  | Optional: \{\} <br /> |
+| `backupUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | BackupUID is the UID of the DatabaseBackup of source.backupRef at the<br />start. A backup that is deleted and created again under the same name<br />is another backup, and the restore does not read it. |  | Optional: \{\} <br /> |
+| `objectKey` _string_ | ObjectKey is the key of the dump that the restore reads. |  | Optional: \{\} <br /> |
+| `bucketRef` _string_ | BucketRef is the ObjectStorageConfig that holds the dump. |  | Optional: \{\} <br /> |
+| `bucketLocation` _string_ | BucketLocation is the storage type, the bucket, the base path, and the<br />endpoint of the ObjectStorageConfig at the start. The restore reads the<br />dump only while the contract still points there. |  | Optional: \{\} <br /> |
+| `database` _[RecordedDatabase](#recordeddatabase)_ | Database is the logical database that the restore writes, as it was at<br />the start. |  | Optional: \{\} <br /> |
+| `firstFailedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | FirstFailedAt is when a dependency of the running restore first stopped<br />resolving. After 10 minutes the restore fails. It clears when the<br />dependency recovers. |  | Optional: \{\} <br /> |
+| `failureMessage` _string_ | FailureMessage tells why the restore failed. The Ready condition has<br />the same message. |  | Optional: \{\} <br /> |
+| `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the restore reached a final phase. |  | Optional: \{\} <br /> |
+| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions hold the Ready condition. Its reasons are Progressing,<br />Completed, Failed, InvalidReference, MissingSecret, MissingCredentials,<br />and DatabaseBusy. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseServer
@@ -1510,6 +1734,7 @@ _Appears in:_
 | `pitr` _[DatabaseServerPITR](#databaseserverpitr)_ | PITR asks for point-in-time recovery. Without it, no point-in-time<br />restore can reach the server, and its contract publishes<br />pitr.enabled false. |  | Optional: \{\} <br /> |
 | `backupStorage` _[DatabaseServerBackupStorage](#databaseserverbackupstorage)_ | BackupStorage names the bucket that a class uses for the backups of the<br />server. A class that keeps its own backups lists this field in<br />status.ignoredFields. The class cloudnative-pg needs it for pitr: a<br />server with pitr and no backupStorage is not Ready, with the reason<br />BackupStorageMissing. |  | Optional: \{\} <br /> |
 | `identity` _[DatabaseServerIdentity](#databaseserveridentity)_ | Identity is the identity of the workloads of the server. |  | Optional: \{\} <br /> |
+| `parameters` _object (keys:string, values:string)_ | Parameters are PostgreSQL parameters, by name, such as max_connections<br />or work_mem. The settings of the class can give defaults. A value here<br />wins over the class default of the same name, one parameter at a time.<br />The API server refuses a name that the operator or the provider sets<br />itself, such as port, wal_level, archive_mode, or the recovery_target<br />names. It also refuses each name that starts with cnpg. The limit of 64<br />is for this field, and the class defaults have a limit of their own.<br />A name holds only lower-case letters, digits, and _, with at most one<br />dot, and starts with a letter or _, also after the dot. A value must not<br />hold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks<br />these rules, and without one that the provider or PostgreSQL refuses.<br />ParametersReady reports each of these parameters, and the other<br />parameters still apply.<br />A change of some parameters restarts the instances. A server with one<br />instance is down during the restart. A class that cannot set parameters<br />lists this field in status.ignoredFields. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 | `databaseServerConfig` _string_ | DatabaseServerConfig names the DatabaseServerConfig that the server<br />publishes in its namespace. It holds the endpoint, the admin<br />credentials, and the point-in-time recovery capability of the server. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `suspend` _boolean_ | Suspend stops the database instances and keeps their data. Defaults to<br />false. When you set the field back to false, the instances start again<br />on the same data. |  | Optional: \{\} <br /> |
 
@@ -1530,12 +1755,13 @@ _Appears in:_
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the controller of the<br />class processed. |  | Optional: \{\} <br /> |
 | `version` _string_ | Version is the PostgreSQL major version that the server runs, as a<br />number such as "17". It comes from the server or from its release.<br />While the server refuses a version change, it shows the major version<br />of the data directory. It is empty until the controller of the class<br />resolves the references of the server for the first time. |  | Optional: \{\} <br /> |
 | `ignoredFields` _string array_ | IgnoredFields lists each field of the spec that is set and that the<br />class of the server does not use. Each entry is a path from spec, for<br />example size.instanceClass. |  | Optional: \{\} <br /> |
+| `parameters` _object (keys:string, values:string)_ | Parameters are the PostgreSQL parameters that the controller of the<br />class gives to its provider. They are the class defaults with<br />spec.parameters over them, without the names that ParametersReady reports<br />as refused or not applied. It can hold more names than spec.parameters. |  | Optional: \{\} <br /> |
 | `reachableFrom` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ReachableFrom is the start of the latest span in which a point-in-time<br />restore of the server can reach points without a break. reachableUntil<br />is the end of this span. A restore can reach some older points too, but<br />a gap lies between those and this span. A restore also cannot reach a<br />point older than spec.pitr.retentionDays. It is unset while no backup<br />can serve a restore. |  | Optional: \{\} <br /> |
 | `reachableUntil` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ReachableUntil is the end of the span that starts at reachableFrom. A<br />point-in-time restore of the server can reach only points before it.<br />It is unset when a restore can reach every point up to now. It is set,<br />for example, while the uploads of the backups fail, or after the backups<br />move back to an earlier location. It is also unset while reachableFrom<br />is unset. |  | Optional: \{\} <br /> |
 | `objectStorageRefs` _string array_ | ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of<br />the server, whose buckets hold backups of the server. A bucket stays<br />listed after spec.backupStorage moves away from it, because it still<br />holds the backups that the server wrote there. |  | Optional: \{\} <br /> |
 | `recovery` _[DatabaseServerRecoveryStatus](#databaseserverrecoverystatus)_ | Recovery is the recovery request that the server works on now, or the<br />last one it answered. The answer itself is published on the contract,<br />in spec.pitr.lastRecovery. |  | Optional: \{\} <br /> |
 | `provider` _[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#json-v1-apiextensions-k8s-io)_ | Provider is the state that the controller of the class keeps for the<br />server. Only that controller writes and reads it. Its keys are not part<br />of the API, and no other reader can depend on them. |  | Type: object <br />Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,<br />BackupStorageMissing, InvalidReference, and more), or the state of the<br />server. A class controller can report more condition types. The class<br />cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and<br />MonitoringReady. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,<br />BackupStorageMissing, InvalidReference, and more), or the state of the<br />server. A class controller can report more condition types. The class<br />cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,<br />MonitoringReady, and ParametersReady. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseServerStorage
@@ -1594,6 +1820,23 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check (InvalidReference, MissingSecret,<br />ServerIdentityUnknown, ConnectionFailed). Otherwise it takes the status<br />and the reason of the BindingsReady condition, which also appears here. |  | Optional: \{\} <br /> |
 
 
+#### DumpEnvSpec
+
+
+
+DumpEnvSpec is environment that reaches the pg_dump container only.
+
+
+
+_Appears in:_
+- [DatabaseBackupSpec](#databasebackupspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of the pg_dump container. A<br />name that starts with PG or UPLOAD_ is reserved. The list is atomic. |  | Optional: \{\} <br /> |
+| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources of the pg_dump container.<br />Each source needs a prefix that cannot make a PG* or UPLOAD_* name,<br />because the writer of the referenced object chooses its keys. |  | Optional: \{\} <br /> |
+
+
 #### DumpPodSpec
 
 
@@ -1602,24 +1845,27 @@ DumpPodSpec configures the pod of the Job that dumps the logical database
 of a relational cluster and uploads it to the backup bucket. It holds all
 the settings that a backup can set for one run. The pod runs the dump and
 then the upload, so one resource block sizes both. It never names the
-image. BackupDumpSpec gives the reason.
+image. BackupDumpSpec gives the reason. The spec.pod of a DatabaseBackup and
+of a DatabaseRestore has the same shape.
 
 
 
 _Appears in:_
 - [BackupDumpSpec](#backupdumpspec)
+- [DatabaseBackupSpec](#databasebackupspec)
+- [DatabaseRestoreSpec](#databaserestorespec)
 - [LogicalBackupRDBMSSpec](#logicalbackuprdbmsspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the dump pod. |  | Optional: \{\} <br /> |
-| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of the dump pod.<br />In the spec.dump of a LogicalBackupRDBMS, every name that starts with<br />PG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is<br />connection policy, because libpq reads PGHOSTADDR, PGSERVICE,<br />PGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of<br />a backup reach only the dump container, never the upload container.<br />Cloud SDKs read endpoint, proxy, and configuration variables from the<br />environment, and the author of a backup must not change where the dump<br />goes.<br />In the spec.backup.dump of the cluster, no name is reserved, and the<br />variables reach every container. The cluster owner sets the connection<br />policy, PGSSLMODE included.<br />Unlike the extraEnv of a workload, this list is atomic. One field<br />manager owns the whole list, because no extension adds entries to a<br />dump pod. |  | Optional: \{\} <br /> |
-| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources of the dump pod. In the<br />spec.dump of a LogicalBackupRDBMS, every source needs a prefix that<br />cannot make a PG* or UPLOAD_* name. The writer of the referenced object<br />chooses its keys. As with ExtraEnv, the sources of a<br />backup reach only the dump container. The block of the cluster needs no<br />prefix, and its sources reach every container. |  | Optional: \{\} <br /> |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of the dump pod.<br />In the spec.dump of a LogicalBackupRDBMS, every name that starts with<br />PG or UPLOAD_ is reserved, and the API server refuses it. A PG* name is<br />connection policy, because libpq reads PGHOSTADDR, PGSERVICE,<br />PGOPTIONS, and more. UPLOAD_* is the upload contract. The variables of<br />a backup reach only the dump container, never the upload container.<br />Cloud SDKs read endpoint, proxy, and configuration variables from the<br />environment, and the author of a backup must not change where the dump<br />goes.<br />In the spec.backup.dump of the cluster, no name is reserved, and the<br />variables reach every container. The cluster owner sets the connection<br />policy, PGSSLMODE included. The same holds for the spec.pod of a<br />DatabaseBackup and of a DatabaseRestore.<br />Unlike the extraEnv of a workload, this list is atomic. One field<br />manager owns the whole list, because no extension adds entries to a<br />dump pod. |  | Optional: \{\} <br /> |
+| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources of the dump pod. In the<br />spec.dump of a LogicalBackupRDBMS, every source needs a prefix that<br />cannot make a PG* or UPLOAD_* name. The writer of the referenced object<br />chooses its keys. As with ExtraEnv, the sources of a<br />backup reach only the dump container. The block of the cluster and the<br />spec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and<br />their sources reach every container. |  | Optional: \{\} <br /> |
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the dump pod. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the dump pod. A service mesh<br />sidecar keeps running after the dump finishes, and the Job does not<br />complete. Set the injection annotation of the mesh to false here. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the dump pod. When set,<br />it replaces the block of a preset, with no merge. |  | Optional: \{\} <br /> |
 | `scratchVolume` _[ScratchVolumeSpec](#scratchvolumespec)_ | ScratchVolume is where the pod writes the dump before the upload. When<br />set, it replaces the block of a preset, with no merge. The dump pod<br />runs with fsGroup 999, the postgres group. Thus pg_dump can write to a<br />volume that a storage class gives with the root owner. |  | Optional: \{\} <br /> |
-| `activeDeadlineSeconds` _integer_ | ActiveDeadlineSeconds is the number of seconds that the dump Job can<br />run before it fails, counted from its start. When the dump block that<br />applies does not set it, the Job gets 86400 (24 hours). In the block of<br />the cluster, an unset value takes the value of the preset. The<br />spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so<br />an unset value there gives 86400, not the value of the cluster.<br />The default is large, so that a very large dump can complete. The Job<br />always has a deadline. A pod that cannot start uses no retry, so<br />without a deadline a broken Job stays active for the life of the<br />backup. A lower value fails a stuck dump sooner. A higher value gives a<br />long dump the time that it needs. |  | Minimum: 1 <br />Optional: \{\} <br /> |
+| `activeDeadlineSeconds` _integer_ | ActiveDeadlineSeconds is the number of seconds that the dump Job can<br />run before it fails, counted from its start. When the dump block that<br />applies does not set it, the Job gets 86400 (24 hours). In the block of<br />the cluster, an unset value takes the value of the preset. The<br />spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so<br />an unset value there gives 86400, not the value of the cluster. An unset<br />value in the spec.pod of a DatabaseBackup or a DatabaseRestore also<br />gives 86400.<br />The default is large, so that a very large dump can complete. The Job<br />always has a deadline. A pod that cannot start uses no retry, so<br />without a deadline a broken Job stays active for the life of the<br />backup. A lower value fails a stuck dump sooner. A higher value gives a<br />long dump the time that it needs. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
 #### Endpoint
@@ -2281,7 +2527,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `clusterRef` _[ClusterRef](#clusterref)_ | ClusterRef references the CamundaCluster to back up. The cluster must<br />store its data in a relational database and have a backupStorageRef. |  | Required: \{\} <br /> |
-| `dump` _[DumpPodSpec](#dumppodspec)_ | Dump replaces all the pod settings of the spec.backup.dump block of<br />the cluster for this backup. When unset, the settings of the cluster<br />apply. The two never merge. The image of the dump is not one of these<br />settings. The Job runs under the ServiceAccount of the cluster, so the<br />image always comes from the block of the cluster.<br />The environment has limits too. The extraEnv of a backup cannot set a<br />name that starts with PG or UPLOAD_, and the API server refuses such a<br />name. Every extraEnvFrom source needs a prefix that cannot make such a<br />name. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the<br />limit, a source can send the dump, with the credentials of the Job, to<br />another host. The API server accepts a source without a safe prefix.<br />The backup then stays Pending with reason InvalidReference, and its Job<br />never starts.<br />The environment of this block reaches only the dump container, never<br />the upload container. Cloud SDKs read endpoint, proxy, and<br />configuration variables from the environment, and a backup must not<br />change where its dump goes. The block of the cluster has no prefix<br />limit, and its environment reaches every container. |  | Optional: \{\} <br /> |
+| `dump` _[DumpPodSpec](#dumppodspec)_ | Dump replaces all the pod settings of the spec.backup.dump block of<br />the cluster for this backup. When unset, the settings of the cluster<br />apply. The two never merge. The image of the dump is not one of these<br />settings. The Job runs under the ServiceAccount of the cluster, so the<br />image always comes from the block of the cluster.<br />The environment has limits too. The extraEnv of a backup cannot set a<br />name that starts with PG or UPLOAD_, and the API server refuses such a<br />name. Every extraEnvFrom source needs a prefix that cannot make such a<br />name. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the<br />limit, a source can send the dump, with the credentials of the Job, to<br />another host. The API server accepts a source without a safe prefix.<br />The backup then stays Pending with reason InvalidReference, and its<br />dump never starts.<br />The environment of this block reaches only the dump container, never<br />the upload container. Cloud SDKs read endpoint, proxy, and<br />configuration variables from the environment, and a backup must not<br />change where its dump goes. The block of the cluster has no prefix<br />limit, and its environment reaches every container. |  | Optional: \{\} <br /> |
 
 
 #### LogicalBackupRDBMSStatus
@@ -2300,22 +2546,22 @@ _Appears in:_
 | `phase` _[LogicalBackupPhase](#logicalbackupphase)_ | Phase is the phase of the backup. Completed and Failed are final. |  | Enum: [Pending Running Completed Failed] <br />Optional: \{\} <br /> |
 | `step` _[LogicalBackupRDBMSStep](#logicalbackuprdbmsstep)_ | Step is the current step of the backup. After an interruption, the<br />backup continues at this step. |  | Enum: [Dumping ZeebeBackup] <br />Optional: \{\} <br /> |
 | `backupId` _integer_ | BackupID identifies the dump object in the bucket. The operator sets<br />it one time, when the backup leaves Pending. |  | Optional: \{\} <br /> |
-| `jobName` _string_ | JobName is the Job that dumps and uploads the database, while the Job<br />exists. It clears when the operator recorded the dump and removed the<br />Job. A failed Job stays until the backup is deleted, and its name stays<br />too. |  | Optional: \{\} <br /> |
-| `objectKey` _string_ | ObjectKey is the full key of the dump in the backup bucket:<br />&lt;basePath&gt;/&lt;namespace&gt;/&lt;cluster&gt;/&lt;backupId&gt;/&lt;uid&gt;/camunda.dump. The<br />uid is the UID of this resource. Thus a backup id that is used again<br />never names the dump of another backup. |  | Optional: \{\} <br /> |
+| `databaseBackup` _string_ | DatabaseBackup names the DatabaseBackup that holds the dump of this<br />backup. It has the name of this backup, and this backup controls it.<br />Deleting this backup deletes the DatabaseBackup and its dump. |  | Optional: \{\} <br /> |
+| `objectKey` _string_ | ObjectKey is the full key of the dump in the backup bucket:<br />&lt;basePath&gt;/&lt;namespace&gt;/_databases/&lt;databaseConfig&gt;/&lt;uid&gt;/database.dump.<br />It is the key that the DatabaseBackup recorded, and the uid is the<br />UID of that DatabaseBackup. It is set when the dump completed. |  | Optional: \{\} <br /> |
 | `zeebeBackupId` _integer_ | ZeebeBackupID is the id of the Zeebe backup that the cluster generated<br />after the dump. It is unset until the operator requests that backup. |  | Optional: \{\} <br /> |
 | `zeebeBackupRequestedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ZeebeBackupRequestedAt is when the operator requested the Zeebe<br />backup. It limits how long the operator waits for the cluster to report<br />the backup. |  | Optional: \{\} <br /> |
-| `workloadConfigHash` _string_ | WorkloadConfigHash records the configuration of Zeebe when the backup<br />started. It is the config hash of the Zeebe pod template. The backup<br />starts only after every Zeebe pod runs this template, and the template<br />uses the bucket of the backup storage contract. The operator compares<br />it with the current hash before it renders the dump Job and before it<br />requests the Zeebe backup. It compares again until the Zeebe<br />backup is final. Before the request, a different hash fails the backup<br />after the grace period. After the request, a different hash fails the<br />backup at once, also when the Zeebe backup completed. The generation<br />of the cluster is not sufficient, because a change of a referenced<br />object changes the hash but not the generation. |  | Optional: \{\} <br /> |
+| `workloadConfigHash` _string_ | WorkloadConfigHash records the configuration of Zeebe when the backup<br />started. It is the config hash of the Zeebe pod template. The backup<br />starts only after every Zeebe pod runs this template, and the template<br />uses the bucket of the backup storage contract. The operator compares<br />it with the current hash before it creates the DatabaseBackup and<br />before it requests the Zeebe backup. It compares again until the Zeebe<br />backup is final. Before the request, a different hash fails the backup<br />after the grace period. After the request, a different hash fails the<br />backup at once, also when the Zeebe backup completed. The generation<br />of the cluster is not sufficient, because a change of a referenced<br />object changes the hash but not the generation. |  | Optional: \{\} <br /> |
 | `clusterUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | ClusterUID records the CamundaCluster of the backup. A cluster that is<br />deleted and created again with the same name is another cluster, with<br />other primary storage. If the UID of the cluster changes, the backup<br />fails. Thus a dump never pairs with the Zeebe backup of another<br />cluster. |  | Optional: \{\} <br /> |
 | `version` _string_ | Version is the Camunda version of the cluster when the backup started,<br />as the management binding reported it. A restore sets this version on<br />its target, and it refuses a backup that recorded no version of the<br />form x.y.z. A restore can read the version only here,<br />because a suspended cluster has no management binding. The backup<br />starts only when Zeebe runs this version. After the Zeebe backup<br />request, a poll that finds Zeebe on another version fails the backup<br />at once with both versions in the message. |  | Optional: \{\} <br /> |
 | `firstFailedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | FirstFailedAt is when a dependency of the running backup first stopped<br />resolving, or the management API first stopped answering. The grace<br />period starts at this time. It clears when the backup recovers. |  | Optional: \{\} <br /> |
-| `bucketRef` _string_ | BucketRef records the ObjectStorageConfig through which the Job wrote<br />the dump. On deletion, the operator uses this contract, not the<br />current backupStorageRef of the cluster. It removes the object only<br />while the cluster and this contract exist, and the contract points to<br />the same place. For a bucket with static credentials, the credentials<br />Secret must also exist. |  | Optional: \{\} <br /> |
-| `bucketLocation` _string_ | BucketLocation records where the Job wrote the object: the storage<br />type, the bucket, the base path, and the endpoint of the<br />ObjectStorageConfig at the start. On deletion, the operator removes the<br />object only while the contract still points there. If the contract<br />points somewhere else, the object stays. Thus the operator never<br />deletes an unrelated object with the same key. |  | Optional: \{\} <br /> |
+| `bucketRef` _string_ | BucketRef records the ObjectStorageConfig that the backup writes<br />through, the backupStorageRef of the cluster at the start. The<br />DatabaseBackup writes the dump through this contract, and the Zeebe<br />backup must go to the same bucket. |  | Optional: \{\} <br /> |
+| `bucketLocation` _string_ | BucketLocation records the storage type, the bucket, the base path,<br />and the endpoint of the ObjectStorageConfig at the start. The backup<br />fails when the DatabaseBackup wrote the dump to another location, or<br />when the contract points somewhere else before the Zeebe backup. |  | Optional: \{\} <br /> |
 | `bucketGeneration` _integer_ | BucketGeneration is the generation of the recorded ObjectStorageConfig<br />when the backup started. It is information only. BucketLocation<br />decides whether a deletion can run. |  | Optional: \{\} <br /> |
 | `storageSizes` _[LogicalBackupStorageSizes](#logicalbackupstoragesizes)_ | StorageSizes are the effective restore sizes that the operator<br />recorded when the backup started. The RDBMS kind records only the Zeebe<br />size. |  | Optional: \{\} <br /> |
 | `failureMessage` _string_ | FailureMessage tells why the backup failed. It is set with the Failed<br />phase. The Ready condition has the same message. |  | Optional: \{\} <br /> |
 | `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the backup reached a final phase. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. The Ready condition has the<br />phase as its reason, and its message names a failed step. For a<br />Pending backup, Ready has the reason of the check that holds it, and<br />the message explains that check. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. The Ready condition has the<br />phase as its reason, and its message names a failed step. For a<br />Pending backup, Ready has the reason of the check that holds it, and<br />the message explains that check. While the DatabaseBackup waits,<br />Ready has its reason, for example MissingSecret, MissingCredentials,<br />or DatabaseBusy, and a message that starts with<br />"DatabaseBackup &lt;name&gt;:". |  | Optional: \{\} <br /> |
 
 
 #### LogicalBackupRDBMSStep
@@ -2348,6 +2594,7 @@ restore sets the kind of the backup, so the reference holds only a name.
 
 
 _Appears in:_
+- [DatabaseRestoreSource](#databaserestoresource)
 - [LogicalRestoreElasticsearchSpec](#logicalrestoreelasticsearchspec)
 - [LogicalRestoreRDBMSSpec](#logicalrestorerdbmsspec)
 
@@ -2551,7 +2798,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef references the completed LogicalBackupRDBMS to restore from,<br />in the namespace of this restore. |  | Required: \{\} <br /> |
+| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef references the completed LogicalBackupRDBMS to restore from,<br />in the namespace of this restore. The DatabaseBackup that the backup<br />names in status.databaseBackup holds the dump, and it must exist and be<br />Completed. |  | Required: \{\} <br /> |
 | `targetClusterRef` _[ClusterRef](#clusterref)_ | TargetClusterRef references the CamundaCluster to restore into. It<br />must name the cluster of the backup, because the restore application<br />reads the primary-storage backup under the prefix of that cluster. The<br />cluster must be suspended for the whole restore. |  | Required: \{\} <br /> |
 
 
@@ -2572,7 +2819,7 @@ _Appears in:_
 | `backupId` _integer_ | BackupID is the id of the dump that the restore reads, as the backup<br />records it. The operator records it when the restore starts. Later<br />phases of the restore still read the backup resource, so keep it until<br />the restore completes. |  | Optional: \{\} <br /> |
 | `backend` _string_ | Backend is the logical database that the restore writes, as the host,<br />the port, and the database name. The operator records it when the<br />restore starts. From then until the final phase, no other<br />CamundaCluster starts on this backend. The restore waits while its<br />target does not hold the backend. |  | Optional: \{\} <br /> |
 | `contract` _string_ | Contract is the DatabaseServerConfig and the database name of Backend<br />when the restore started. When the DatabaseServerConfig moves to<br />another address, the restore still holds this contract. |  | Optional: \{\} <br /> |
-| `secondaryJobName` _string_ | SecondaryJobName is the Job that runs pg_restore, while the Job exists. |  | Optional: \{\} <br /> |
+| `databaseRestore` _string_ | DatabaseRestore names the DatabaseRestore that writes the dump of the<br />backup into the logical database of the target. It has the name of this<br />restore, and this restore controls it. |  | Optional: \{\} <br /> |
 | `targetClusterUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | TargetClusterUID records the identity of the target cluster. A cluster<br />that is deleted and created again with the same name is another<br />cluster, and this restore does not apply to it. |  | Optional: \{\} <br /> |
 | `brokers` _integer_ | Brokers is the broker count of the broker StatefulSet. The operator<br />records it before the restore deletes a volume. It sets how many<br />volumes the restore creates again and how many Jobs run. |  | Optional: \{\} <br /> |
 | `primaryJobNames` _string array_ | PrimaryJobNames are the restore application Jobs, one for each broker,<br />in broker order. The operator records them before it creates the Jobs.<br />A completed restore removes these Jobs. The logs of these Jobs explain<br />a failed restore. |  | Optional: \{\} <br /> |
@@ -3318,6 +3565,28 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `clientId` _string_ | ClientID is the client id at the identity provider. |  | MinLength: 1 <br /> |
 | `audience` _string_ | Audience is the audience that the component validates in access tokens.<br />Empty means the client id. |  | Optional: \{\} <br /> |
+
+
+#### RecordedDatabase
+
+
+
+RecordedDatabase is the logical database that a backup or a restore
+started on. It does not change when the contracts change later.
+
+
+
+_Appears in:_
+- [DatabaseBackupStatus](#databasebackupstatus)
+- [DatabaseRestoreStatus](#databaserestorestatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `server` _string_ | Server is the name of the DatabaseServerConfig. |  | Optional: \{\} <br /> |
+| `host` _string_ | Host is the host of the server. |  | Optional: \{\} <br /> |
+| `port` _integer_ | Port is the port of the server. |  | Optional: \{\} <br /> |
+| `name` _string_ | Name is the name of the logical database. |  | Optional: \{\} <br /> |
+| `serverVersion` _string_ | ServerVersion is the major version of the server. The pod runs client<br />tools of this major. |  | Optional: \{\} <br /> |
 
 
 #### RecoveryMode
@@ -5562,6 +5831,7 @@ _Appears in:_
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the instance pods. |  | Optional: \{\} <br /> |
 | `monitoring` _[CloudNativePGMonitoring](#cloudnativepgmonitoring)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
 | `archive` _[CloudNativePGArchive](#cloudnativepgarchive)_ | Archive configures the continuous archive of a server that asks for<br />point-in-time recovery. | \{  \} | Optional: \{\} <br /> |
+| `parameters` _object (keys:string, values:string)_ | Parameters are the default PostgreSQL parameters of each server, by<br />name. A server that sets a parameter of the same name in spec.parameters<br />uses its own value. The API server refuses the same names as on a<br />DatabaseServer.<br />Each server also refuses the names and values that a DatabaseServer<br />describes, and CloudNativePG refuses some more. ParametersReady on each<br />server reports them, and the other parameters still apply. A change of<br />some parameters restarts the instances of each server. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 
 
 #### ElasticsearchCluster
