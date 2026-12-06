@@ -187,7 +187,7 @@ ECK_VERSION ?= 3.5.0
 # versions of that minor and the list of spec flows that run for it. The
 # recipe exports the file and the minor to the suite. The e2e workflow runs one
 # job for each entry of its matrix, each with an E2E_LABEL_FILTER of its own.
-E2E_CAMUNDA_MINOR ?= 8.9
+E2E_CAMUNDA_MINOR ?= 8.10
 
 # E2E_LABEL_FILTER is a Ginkgo label filter for one run of the suite. It wins
 # over the E2E_LABELS list of the matrix entry. The e2e workflow runs one job

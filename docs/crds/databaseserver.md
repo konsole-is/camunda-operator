@@ -341,7 +341,7 @@ metadata:
   name: my-db
   namespace: my-cluster-ns
 spec:
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   # ... the rest of your server
 ```
 
@@ -505,7 +505,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   class: cloudnative-pg
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   size:
     resources:
       requests:

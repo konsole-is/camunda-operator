@@ -334,7 +334,7 @@
       // .github/workflows/test-e2e.yml, and a rule like this one with its own
       // bound. The example inventories show one minor at a time. They move to
       // the rule of the new minor when they adopt it.
-      matchFileNames: ["test/e2e/matrix/8.9.env", "config/example/**"],
+      matchFileNames: ["test/e2e/matrix/8.9.env"],
       matchDepNames: [
         "camunda/camunda",
         "camunda/connectors-bundle",
@@ -350,7 +350,7 @@
       // The Camunda images of the 8.10 line, for the same reasons. Hub
       // replaces Console and Web Modeler in 8.10, and one version tags
       // camunda/hub and camunda/hub-websockets.
-      matchFileNames: ["test/e2e/matrix/8.10.env"],
+      matchFileNames: ["test/e2e/matrix/8.10.env", "config/example/**"],
       matchDepNames: [
         "camunda/camunda",
         "camunda/connectors-bundle",

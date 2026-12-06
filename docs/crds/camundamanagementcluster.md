@@ -101,7 +101,7 @@ spec:
 
 `version` is the Keycloak version. The operator accepts `26.0.0` and later, below `27.0.0`. Camunda 8.9 supports Keycloak 26 only, as its [supported environments](https://docs.camunda.io/docs/reference/supported-environments/) page states.
 
-> **Caution:** With Management Identity 8.9, use a Keycloak version below `26.7.0`. From 26.7.0, Keycloak refuses every change to its `realm-management` client (the fix of [CVE-2026-9796](https://github.com/keycloak/keycloak/pull/49624)). Management Identity 8.9 changes that client when it creates the realm. It then stops with `HTTP 403 Forbidden`, and `IdentityReady` stays at `Creating`.
+> **Caution:** With Management Identity 8.9 or 8.10, use a Keycloak version below `26.7.0`. From 26.7.0, Keycloak refuses every change to its `realm-management` client (the fix of [CVE-2026-9796](https://github.com/keycloak/keycloak/pull/49624)). Management Identity 8.9 changes that client when it creates the realm. It then stops with `HTTP 403 Forbidden`, and `IdentityReady` stays at `Creating`. No test shows that Management Identity 8.10 starts against Keycloak 26.7.0 or later.
 
 Install the Keycloak Operator of the same release as `version`. The [Keycloak Operator](https://www.keycloak.org/operator/customizing-keycloak) supports the Keycloak that it was released with.
 
@@ -496,7 +496,7 @@ Hub starts on each database in two steps. First, one Hub pod migrates the databa
 
 A plane that never ran Web Modeler takes both steps by itself. On a plane that ran Web Modeler, the migration waits until you confirm a backup of the database. This holds for every database without a completed migration, also one that Web Modeler never used. The operator cannot tell which database holds the projects of Web Modeler.
 
-Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. The migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
+Hub can take over the projects of Web Modeler 8.9. Each project becomes a workspace in Hub, with the same key. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. The migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
 
 1. Back up the database of Management Identity. Camunda does not support a move from 8.10 back to 8.9, so you need this backup to go back. See [Upgrade Camunda 8.9 to 8.10 using Helm](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#prerequisites).
 2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler:
@@ -1061,7 +1061,7 @@ spec:
           cpu: "500m"
           memory: 1Gi
   identity:
-    version: "8.9.0"
+    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: "my-identity-db"
     admin:
@@ -1072,14 +1072,11 @@ spec:
       requests:
         cpu: "250m"
         memory: 512Mi
-  console:
-    version: "8.9.0"
-    externalUrl: "https://console.camunda.example.com"
-  webModeler:
-    version: "8.9.0"
-    externalUrl: "https://modeler.camunda.example.com"
-    websocketsExternalUrl: "https://modeler.camunda.example.com/ws"
-    databaseConfigRef: "my-web-modeler-db"
+  hub:
+    version: "8.10.9"
+    externalUrl: "https://hub.camunda.example.com"
+    websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+    databaseConfigRef: "my-hub-db"
     mail:
       smtpHost: "smtp.example.com"
       fromAddress: "noreply@example.com"

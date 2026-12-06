@@ -200,7 +200,7 @@ func TestCheckRepeatedPath(t *testing.T) {
 func TestExampleInventories(t *testing.T) {
 	problems, err := check(
 		filepath.Join("..", "..", "config", "example"),
-		filepath.Join("..", "..", "test", "e2e", "matrix", "8.9.env"),
+		filepath.Join("..", "..", "test", "e2e", "matrix", "8.10.env"),
 		pins,
 	)
 	require.NoError(t, err)

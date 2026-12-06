@@ -12,8 +12,8 @@ spec:
       - large
   releases:
     allowed:
-      - camunda-8-9
-    default: camunda-8-9
+      - camunda-8-10
+    default: camunda-8-10
   sections:
     backup-storage:
       required: true

@@ -14,7 +14,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   # renovate: datasource=docker depName=camunda/optimize
-  version: "8.9.30"
+  version: "8.10.13"
   managementAuthRef: my-management
   externalUrl: "https://optimize.camunda.example.com"
   clusterRef:

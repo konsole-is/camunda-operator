@@ -29,16 +29,16 @@ in [`presets`](presets) and the one copy in [`releases`](releases), so a
 ```yaml
 spec:
   presetRef: small
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   platformConfigRef: my-platform-config
   storage:
     search: my-storage-config
 ```
 
-That is the point. A platform team writes `small` and `camunda-8-9` once, and
+That is the point. A platform team writes `small` and `camunda-8-10` once, and
 a second cluster of the same shape is the lines above with another name.
 Change `small`, and every cluster that names it follows. Raise the version in
-`camunda-8-9`, and every cluster that names it rolls.
+`camunda-8-10`, and every cluster that names it rolls.
 
 Both kinds are cluster scoped, so a copy in each inventory collides by name.
 That collision undoes the sharing. There is one copy of each, and the
@@ -92,7 +92,7 @@ so a reader sees both and can compare its `CamundaCluster` with the one in
 ## Versions
 
 Every version here is one that the end-to-end suite of this repository runs,
-which `test/e2e/matrix/8.9.env` pins. Renovate reads the marker comment above
+which `test/e2e/matrix/8.10.env` pins. Renovate reads the marker comment above
 a version and raises it, so one pull request carries the inventories and the
 matrix entry. The PostgreSQL major carries no marker, because a new major is a
 step you take on purpose. `make lint` fails when any version here and the
@@ -107,5 +107,5 @@ The `ElasticsearchCluster` and the `CamundaCluster` of
 `camunda-cluster/elasticsearch` name no release and pin their versions inline.
 
 The other versions stay on the instance. `CamundaOptimize` pins its own.
-Management Identity, Console, and Web Modeler each carry a patch line of their
-own on the `CamundaManagementCluster`.
+Management Identity and Hub each carry a patch line of their own on the
+`CamundaManagementCluster`.

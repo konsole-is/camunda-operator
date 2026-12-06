@@ -1,6 +1,6 @@
 # camunda-operator Helm chart
 
-The Kubernetes operator that runs Camunda 8.9+ orchestration clusters, their storage backends, backups, Optimize, and the management plane.
+The Kubernetes operator that runs Camunda 8.9 and 8.10 orchestration clusters, their storage backends, backups, Optimize, and the management plane.
 
 ```bash
 helm install camunda-operator \

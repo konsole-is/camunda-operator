@@ -4,7 +4,7 @@
 #
 # databaseName starts with a lowercase letter or an underscore, then takes
 # lowercase letters, digits, and underscores, up to 63 characters. A hyphen
-# is not one of them, so Web Modeler gets web_modeler.
+# is not one of them.
 apiVersion: core.camunda.io/v1
 kind: Database
 metadata:
@@ -26,8 +26,8 @@ spec:
 apiVersion: core.camunda.io/v1
 kind: Database
 metadata:
-  name: my-web-modeler-db
+  name: my-hub-db
   namespace: my-management-ns
 spec:
   serverRef: my-db-server
-  databaseName: web_modeler
+  databaseName: hub

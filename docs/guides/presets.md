@@ -157,7 +157,7 @@ The backup policy of the preset takes effect on a cluster that sets `spec.backup
 
 The [CamundaClusterPreset](../crds/camundaclusterpreset.md) and [ElasticsearchClusterPreset](../crds/elasticsearchclusterpreset.md) pages give the merge rules and the fields that a preset must not set.
 
-Two ready-to-apply presets are in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets), and the release that the example clusters and their storage name is in [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases). The [example inventories](https://github.com/konsole-is/camunda-operator/tree/main/config/example) next to them name both. A `CamundaCluster` there keeps its references and the fields that belong to that one cluster. The example release is `camunda-8-9`, a release that you edit in place, see [Change a fleet](#change-a-fleet).
+Two ready-to-apply presets are in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets), and the release that the example clusters and their storage name is in [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases). The [example inventories](https://github.com/konsole-is/camunda-operator/tree/main/config/example) next to them name both. A `CamundaCluster` there keeps its references and the fields that belong to that one cluster. The example release is `camunda-8-10`, a release that you edit in place, see [Change a fleet](#change-a-fleet).
 
 ## Override one field
 
@@ -188,7 +188,7 @@ When you edit a preset, every cluster that references it takes the new baseline 
 
 You can roll versions in two ways. Name the release for the way you pick:
 
-- To move every resource at one time, edit the release in place. Name it for the minor line, for example `camunda-8-9`. Every resource that references it rolls its pods, whatever preset sizes it.
+- To move every resource at one time, edit the release in place. Name it for the minor line, for example `camunda-8-10`. Every resource that references it rolls its pods, whatever preset sizes it.
 - To move resources in steps, keep one release per version, for example `camunda-8-9-4`. Create the next one, for example `camunda-8-9-5`. Then move resources to it one at a time by changing `releaseRef`. When every resource is on the new release, delete the old one.
 
 The examples on this page use the second way.

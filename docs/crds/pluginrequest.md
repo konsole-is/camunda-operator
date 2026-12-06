@@ -246,7 +246,7 @@ spec:
     name: orders
   parameters:
     preset: small
-    releaseRef: camunda-8-9
+    releaseRef: camunda-8-10
     overrides:
       replicas: 5
       storageSize: 80Gi
@@ -340,7 +340,7 @@ spec:
     name: orders
   parameters:
     class: cloudnative-pg
-    releaseRef: camunda-8-9
+    releaseRef: camunda-8-10
     size:
       resources:
         requests:

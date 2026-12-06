@@ -947,7 +947,7 @@ spec:
 - [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): `spec.storage` names one of them, in the namespace of the cluster.
 - [ObjectStorageConfig](objectstorageconfig.md): `backupStorageRef` and `documentStorageRef` name the buckets.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): they reference this cluster through `clusterRef` and back it up.
-- [CamundaManagementCluster](camundamanagementcluster.md): selects this cluster through `clusterSelector`, so that Console lists it and Web Modeler deploys to it.
+- [CamundaManagementCluster](camundamanagementcluster.md): selects this cluster through `clusterSelector`, so that Hub lists it and deploys to it. On Camunda 8.9, Console lists it and Web Modeler deploys to it.
 - [Getting started](../getting-started.md): the order in which you create the resources.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up Elasticsearch or a database.
 - [Authentication guide](../guides/authentication.md): basic and OIDC authentication, and the admin role.
