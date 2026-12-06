@@ -371,11 +371,17 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			expectReady(g, mcResource, mcKeycloakName, mcKeycloakNamespace, v1.ReasonHealthy)
 		}, mcReadyTimeout, 10*time.Second).Should(Succeed())
 
+		// Hub pairs its two processes with a pusher Secret of its own.
+		pusher := components.PusherSecretName(mc)
+		if runsHub() {
+			pusher = components.HubPusherSecretName(mc)
+		}
+
 		By("publishing the generated credentials")
 		for _, name := range []string{
 			components.OptimizeClientSecretName(mc),
 			components.IdentityAdminSecretName(mc),
-			components.PusherSecretName(mc),
+			pusher,
 		} {
 			exists, err := utils.Exists("secret", name, mcKeycloakNamespace)
 			Expect(err).NotTo(HaveOccurred())
