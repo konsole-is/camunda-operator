@@ -3171,15 +3171,17 @@
 </tr>
 <tr>
 <td>Warnings</td>
-<td>One chip for each warning, errors first, as <a href="#warnings">Warnings</a> shows.</td>
+<td>The most severe warning, and a count of the other warnings such as <strong>+2</strong>, as <a href="#warnings">Warnings</a> shows.</td>
 </tr>
 </tbody>
 </table>
 <p>A new cluster shows before the operator has built it. Its row shows the <code>Ready</code> condition of its <a href="../install/#what-the-fleet-manager-writes">claim</a>, for example <code>Not ready · NotAllowed</code> when the environment does not allow a choice. The message says what to change.</p>
 <h3 id="component-dots">Component dots<a class="headerlink" href="#component-dots" title="Permanent link">&para;</a></h3>
-<p>The dots show the Camunda processes that run in their own pods, Optimize, and each storage and access option of the cluster. Green is ready, red is not ready, yellow is unknown, and grey is off or has no status yet. Hold the pointer on the dots to see the state and the message of each part.</p>
+<p>The dots show the Camunda processes that run in their own pods, Optimize, and each storage and access option of the cluster. Green is ready, red is not ready, yellow is unknown, and grey is off or has no status yet. Select the dots to open a list of each part with its state and message. To close the list, press Escape, select the dots again, or select a place outside the list.</p>
 <h2 id="warnings">Warnings<a class="headerlink" href="#warnings" title="Permanent link">&para;</a></h2>
-<p>A warning is a fact that needs your attention, also while the cluster is ready. Hold the pointer on a chip to see the details.</p>
+<p>A warning is a fact that needs your attention, also while the cluster is ready. A red warning is an error, and it is more severe than a yellow warning. Each row shows its most severe warning.</p>
+<p>When a row has more than one warning, a count such as <strong>+2</strong> shows next to that warning.</p>
+<p>Select the warning of a row to open a list of all its warnings and their details. To close the list, press Escape, select the warning again, or select a place outside the list.</p>
 <table>
 <thead>
 <tr>
@@ -3198,7 +3200,7 @@
 </tr>
 <tr>
 <td>Near memory limit, near CPU limit</td>
-<td>A pod uses 75 % or more of its limit. At 90 % the chip is an error.</td>
+<td>A pod uses 75 % or more of its limit. At 90 % the warning is an error.</td>
 </tr>
 <tr>
 <td>Backpressure</td>
