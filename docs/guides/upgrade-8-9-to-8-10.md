@@ -29,15 +29,16 @@ Move the management plane first, then the clusters, then the Optimize of each cl
 
 ## Move the management plane to Hub
 
-On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub can take over the projects of Web Modeler 8.9. The plane migrates the database of Web Modeler for Hub, and it waits for your backup of that database first. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
+On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub needs a database. If the plane ran Web Modeler, give Hub the database of Web Modeler, and Hub takes over its projects. Otherwise, give Hub a new database. `status.hub.ranWebModeler` reads `true` on a plane that ran Web Modeler. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
 
 1. Back up the database of Management Identity with the tools of your database server.
-2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler.
-3. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, with the same tools.
-4. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
-5. Wait until `HubReady` reads `Healthy`.
+2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with its database.
+3. If the plane ran Web Modeler, confirm a backup of its database before Hub migrates it:
+    1. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, with the same tools.
+    2. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
+4. Wait until `HubReady` reads `Healthy`. Before that, Hub runs one pod that migrates the database, and `HubReady` reads `Migrating`.
 
-The plane of a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) moves the same way. Change the claim, and set the annotation on the plane.
+The plane of a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) moves the same way. In the claim, set `versions.identity` to 8.10, set `management.hub` and `versions.hub`, and remove `console` and `webModeler`. Hub gets the management database of the claim, so you add no database. If the plane ran Web Modeler, set the annotation on the plane, not on the claim.
 
 ## Upgrade a cluster
 
@@ -171,8 +172,8 @@ Camunda does not support a downgrade of a running cluster. See [Version compatib
       # ... the rest of your cluster
     ```
 
-4. Set `spec.version` of each `CamundaOptimize` to the version of its cluster. The backups of the operator do not hold the data of Optimize. So Optimize keeps the data that it has on 8.10.
-5. Move the management plane back to Web Modeler, with the restore of its databases. The last part of [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps.
+4. Set `spec.version` of each `CamundaOptimize` to the version of its cluster. The backups that the operator takes do not hold the data of Optimize. So Optimize keeps the data that it has on 8.10.
+5. Move the management plane back to 8.9, with the restore of its databases. The last part of [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps.
 
 ## Related
 
