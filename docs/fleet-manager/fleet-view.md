@@ -59,7 +59,7 @@ The dots show the Camunda processes that run in their own pods, Optimize, and ea
 
 A warning is a fact that needs your attention, also while the cluster is ready. A red warning is an error, and it is more severe than a yellow warning. Each row shows its most severe warning.
 
-When a row has more than one warning, a count such as **+2** shows next to that warning. Select the warning or the count to open a list of all warnings of the row, with the details of each. To close the list, press Escape, select the warning again, or select a place outside the list. A row with one warning shows no count and no list.
+When a row has more than one warning, a count such as **+2** shows next to that warning. Select the warning or the count to open a list of all warnings of the row and their details. To close the list, press Escape, select the warning again, or select a place outside the list. A row with one warning shows no count and no list.
 
 | Warning | When it shows |
 | --- | --- |
