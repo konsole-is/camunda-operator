@@ -249,7 +249,7 @@ func migrating(mc *v1.CamundaManagementCluster, target string, pods []corev1.Pod
 	// can still migrate when the next pod starts.
 	var stopping []string
 	for i := range pods {
-		if pods[i].DeletionTimestamp != nil {
+		if pods[i].DeletionTimestamp != nil && !podDone(&pods[i]) {
 			stopping = append(stopping, "Pod "+pods[i].Name)
 		}
 	}

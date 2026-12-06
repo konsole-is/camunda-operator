@@ -506,6 +506,14 @@ func TestAStoppingMigrationPodHoldsTheNextOne(t *testing.T) {
 	assert.Equal(t, v1.HubMigrationMigrating, step.Record)
 	assert.True(t, step.Polls)
 	assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, hubDatabases(), HubObservation{}).Phase)
+
+	// A finished pod cannot write, also while it waits for its removal.
+	evicted := namedPod("hub-evicted", corev1.ContainerStatus{})
+	evicted.Status.Phase = corev1.PodFailed
+	evicted.DeletionTimestamp = new(metav1.Now())
+	replacement := namedPod("hub-1", corev1.ContainerStatus{})
+	pods := HubObservation{HubPods: []corev1.Pod{evicted, replacement}}
+	assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, hubDatabases(), pods).Phase)
 }
 
 // A confirmation belongs to the database that the move records in the pass
