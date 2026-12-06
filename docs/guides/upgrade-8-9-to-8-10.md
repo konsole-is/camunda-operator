@@ -29,7 +29,7 @@ Move the management plane first, then the clusters, then the Optimize of each cl
 
 ## Move the management plane to Hub
 
-On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub needs a database. If the plane ran Web Modeler, give Hub the database of Web Modeler, and Hub takes over its projects. Otherwise, give Hub a new database. `status.hub.ranWebModeler` reads `true` on a plane that ran Web Modeler. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
+On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub needs a database. If the plane ran Web Modeler, give Hub the database of Web Modeler. Hub then takes over its projects as workspaces. Otherwise, give Hub a new database. `status.hub.ranWebModeler` reads `true` on a plane that ran Web Modeler. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
 
 1. Back up the database of Management Identity with the tools of your database server.
 2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with its database.

@@ -496,7 +496,7 @@ Hub starts on each database in two steps. First, one Hub pod migrates the databa
 
 A plane that never ran Web Modeler takes both steps by itself. On a plane that ran Web Modeler, the migration waits until you confirm a backup of the database. This holds for every database without a completed migration, also one that Web Modeler never used. The operator cannot tell which database holds the projects of Web Modeler.
 
-Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. The migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
+Hub can take over the projects of Web Modeler 8.9. Each project becomes a workspace in Hub, with the same key. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. The migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). The management plane stops Web Modeler for you and waits until you confirm the backup.
 
 1. Back up the database of Management Identity. Camunda does not support a move from 8.10 back to 8.9, so you need this backup to go back. See [Upgrade Camunda 8.9 to 8.10 using Helm](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#prerequisites).
 2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler:
