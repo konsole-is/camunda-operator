@@ -45,7 +45,7 @@ A contract is a resource that carries connection details and credential referenc
 
 | Kind | Scope | What it is |
 | --- | --- | --- |
-| [CamundaManagementCluster](camundamanagementcluster.md) | Namespaced | The management plane: Management Identity, its identity provider, Console, and Web Modeler. |
+| [CamundaManagementCluster](camundamanagementcluster.md) | Namespaced | The management plane: Management Identity, its identity provider, and Hub, or Console and Web Modeler on Camunda 8.9. |
 
 ## Analytics
 

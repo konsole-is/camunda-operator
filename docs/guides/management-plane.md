@@ -1,8 +1,8 @@
 # Management plane
 
-Console, Web Modeler, and Optimize are not part of an orchestration cluster. They sign in through Management Identity, which is a separate identity system. Camunda explains the split in [Management Identity](https://docs.camunda.io/docs/self-managed/components/management-identity/overview/).
+Hub and Optimize are not part of an orchestration cluster, and neither are Console and Web Modeler on Camunda 8.9. They sign in through Management Identity, which is a separate identity system. Camunda explains the split in [Management Identity](https://docs.camunda.io/docs/self-managed/components/management-identity/overview/).
 
-This guide brings one management plane up, from the databases to the first sign-in. To try a management plane on a local kind cluster first, follow [Getting started with the management plane](../getting-started-management-plane.md). It takes one path, with port forwards instead of an Ingress. The management plane is a [CamundaManagementCluster](../crds/camundamanagementcluster.md). It runs Management Identity, Console, and Web Modeler, and it writes the contract that Optimize reads. The [CamundaManagementCluster](../crds/camundamanagementcluster.md) page describes every condition and links every field. This page gives the order of the steps.
+This guide brings one management plane up, from the databases to the first sign-in. To try a management plane on a local kind cluster first, follow [Getting started with the management plane](../getting-started-management-plane.md). It takes one path, with port forwards instead of an Ingress. The management plane is a [CamundaManagementCluster](../crds/camundamanagementcluster.md). It runs Management Identity and Hub, and it writes the contract that Optimize reads. On Camunda 8.9, it runs Console and Web Modeler in place of Hub. The [CamundaManagementCluster](../crds/camundamanagementcluster.md) page describes every condition and links every field. This page gives the order of the steps.
 
 ## Before you start
 
@@ -29,7 +29,7 @@ Two complete sets of manifests follow this order and are ready to apply: [`confi
 
 ## Step 1: The databases
 
-Management Identity, Web Modeler, and Keycloak each need a database of their own. Two components that name one [DatabaseConfig](../crds/databaseconfig.md) report `Ready=False` with reason `InvalidReference`.
+Management Identity and Hub each need a database of their own, and so does Keycloak when the operator runs it. Two components that name one [DatabaseConfig](../crds/databaseconfig.md) report `Ready=False` with reason `InvalidReference`.
 
 Let the operator create them with a [Database](../crds/database.md), one per component:
 
@@ -44,9 +44,11 @@ spec:
   databaseName: "identity"
 ```
 
-Repeat it for `my-keycloak-db` and `my-web-modeler-db`, each with a different `databaseName`. Each `Database` creates a `DatabaseConfig` of the same name in its namespace, and the `CamundaManagementCluster` references that name. The `DatabaseServerConfig` that `serverRef` names is in the management namespace too.
+Repeat it for `my-hub-db`, and for `my-keycloak-db` in [step 3a](#step-3a-the-operator-runs-keycloak), each with a different `databaseName`. Each `Database` creates a `DatabaseConfig` of the same name in its namespace, and the `CamundaManagementCluster` references that name. The `DatabaseServerConfig` that `serverRef` names is in the management namespace too.
 
-To use databases that already exist, write the three [DatabaseConfig](../crds/databaseconfig.md) resources by hand instead.
+To use databases that already exist, write the [DatabaseConfig](../crds/databaseconfig.md) resources by hand instead.
+
+Management Identity 8.10 supports PostgreSQL 14 to 17, as [Supported environments](https://docs.camunda.io/docs/reference/supported-environments/#component-requirements) lists. The operator does not check the version of these servers.
 
 ## Step 2: The platform configuration
 
@@ -66,7 +68,7 @@ spec:
     key: "license-key"
 ```
 
-The `auth` block sets how the **orchestration** clusters authenticate. This is a separate choice from the identity provider of the management plane. For example, a basic-auth orchestration cluster works with a management plane on Keycloak, and Web Modeler deploys to that cluster.
+The `auth` block sets how the **orchestration** clusters authenticate. This is a separate choice from the identity provider of the management plane. For example, a basic-auth orchestration cluster works with a management plane on Keycloak, and Hub deploys to that cluster.
 
 Only the `oidc` mode of the management plane needs a platform config with `spec.auth.method: oidc`. That platform config can be a second `CamundaPlatformConfig`, so the orchestration clusters can stay on basic authentication. [Step 3c](#step-3c-your-own-oidc-provider) covers the mode.
 
@@ -93,15 +95,12 @@ spec:
       externalUrl: "https://camunda.example.com/auth"
       databaseConfigRef: "my-keycloak-db"
   identity:
-    version: "8.9.0"
+    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: "my-identity-db"
     admin:
       username: "admin"
       email: "admin@example.com"
-  console:
-    version: "8.9.0"
-    externalUrl: "https://console.camunda.example.com"
 ```
 
 Two things about this manifest are easy to miss:
@@ -115,7 +114,6 @@ Route each URL to its Service:
 | --- | --- |
 | `https://camunda.example.com/auth` | `my-management-keycloak-service`, port 8080 |
 | `https://identity.camunda.example.com` | `my-management-identity`, port 80 |
-| `https://console.camunda.example.com` | `my-management-console`, port 80 |
 
 `status.endpoints` of the resource lists the same routes. See [Routes](../crds/camundamanagementcluster.md#routes).
 
@@ -166,7 +164,7 @@ spec:
         usernameKey: "username"
         passwordKey: "password"
   identity:
-    version: "8.9.0"
+    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: "my-identity-db"
     admin:
@@ -187,8 +185,7 @@ First register one application per component at your provider. Camunda lists whi
 Register the applications of the components you deploy:
 
 - Management Identity and Optimize, always.
-- Console, when you deploy Console.
-- Two for Web Modeler, when you deploy Web Modeler.
+- Two for Hub, when you deploy Hub. Hub signs in with the two applications of Web Modeler.
 
 Then name them on the platform config:
 
@@ -224,14 +221,20 @@ spec:
               name: "my-optimize-credentials"
               namespace: "camunda-system"
               key: "client-secret"
-          console:
-            clientId: "camunda-console"
+          webModeler:
+            clientId: "camunda-web-modeler"
+          webModelerApi:
+            clientId: "camunda-web-modeler-api"
+            clientSecretRef:
+              name: "my-web-modeler-api-credentials"
+              namespace: "camunda-system"
+              key: "client-secret"
   # ... the rest of your platform config
 ```
 
 The management plane needs `authUrl`, `tokenUrl`, and `jwksUrl`. Copy them from the discovery document at `https://<your provider>/.well-known/openid-configuration`.
 
-Console is a public client, so it has no `clientSecretRef`. Management Identity and Optimize are confidential clients.
+`webModeler` is a public client, so it has no `clientSecretRef`. The other three are confidential clients. On Camunda 8.9, Console needs a `console` client too. See [The clients of the management plane](../crds/camundaplatformconfig.md#the-clients-of-the-management-plane).
 
 Then point the `CamundaManagementCluster` at that provider:
 
@@ -247,24 +250,21 @@ spec:
   identityProvider:
     oidc: {}
   identity:
-    version: "8.9.0"
+    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: "my-identity-db"
     admin:
       claimName: "oid"
       claimValue: "8f1c...e2"
-  console:
-    version: "8.9.0"
-    externalUrl: "https://console.camunda.example.com"
 ```
 
 `spec.identity.admin` names a token claim instead of a user. Sign in to your provider once and decode the access token. Then read the value of the claim that you want to use. Camunda explains how in [JWT token claims](https://docs.camunda.io/docs/self-managed/deployment/helm/configure/authentication-and-authorization/jwt-token-claims/).
 
 Set the correct claim before the first start. Management Identity reads it on its first start only, and a later change has no effect. If you must change it, see [The first administrator](../crds/camundamanagementcluster.md#the-first-administrator).
 
-### Step 3d: Web Modeler
+### Step 3d: Hub
 
-Web Modeler is optional. Add this block to the manifest of your mode before you apply it, or to the resource later. Web Modeler needs a database of its own (`my-web-modeler-db` from step 1) and an SMTP server.
+Hub is optional. Add this block to the manifest of your mode before you apply it, or to the resource later. Hub needs a database of its own (`my-hub-db` from step 1) and an SMTP server.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -273,11 +273,11 @@ metadata:
   name: my-management
   namespace: my-management-ns
 spec:
-  webModeler:
-    version: "8.9.0"
-    externalUrl: "https://modeler.camunda.example.com"
-    websocketsExternalUrl: "https://modeler.camunda.example.com/ws"
-    databaseConfigRef: "my-web-modeler-db"
+  hub:
+    version: "8.10.9"
+    externalUrl: "https://hub.camunda.example.com"
+    websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+    databaseConfigRef: "my-hub-db"
     mail:
       smtpHost: "smtp.example.com"
       fromAddress: "noreply@example.com"
@@ -288,15 +288,17 @@ spec:
   # ... the rest of your management cluster
 ```
 
-Route `externalUrl` to `my-management-web-modeler-restapi` and `websocketsExternalUrl` to `my-management-web-modeler-websockets`, both on port 80. A browser opens both.
+Route `externalUrl` to `my-management-hub-restapi` and `websocketsExternalUrl` to `my-management-hub-websockets`, both on port 80. A browser opens both.
 
-In the two Keycloak modes, Web Modeler needs an email address for every person who signs in. The API server refuses a `spec.webModeler` block when `identity.admin.email` is not set. The examples above set it.
+In the two Keycloak modes, Hub needs `identity.admin.email`. The examples above set it.
 
-In the `oidc` mode, declare two more clients on the platform config: `webModeler` for the user interface, and `webModelerApi` for the API behind it. See [The clients of the management plane](../crds/camundaplatformconfig.md#the-clients-of-the-management-plane).
+On a new database, Hub first starts as one pod that migrates the database, and nobody can sign in. Then Hub serves with all its replicas, and `HubReady` reads `Healthy`. Sign in to Hub at `https://hub.camunda.example.com` as the first administrator. See [Hub](../crds/camundamanagementcluster.md#hub).
+
+On Camunda 8.9, the plane runs Console and Web Modeler in place of Hub, on Management Identity 8.9. See [Console](../crds/camundamanagementcluster.md#console) and [Web Modeler](../crds/camundamanagementcluster.md#web-modeler).
 
 ## Step 4: The orchestration clusters
 
-`spec.clusterSelector` selects the clusters that Console lists and Web Modeler deploys to. `spec.namespaceSelector` limits the search to the namespaces whose labels match. See [Clusters](../crds/camundamanagementcluster.md#clusters).
+`spec.clusterSelector` selects the clusters that Hub lists and deploys to. `spec.namespaceSelector` limits the search to the namespaces whose labels match. See [Clusters](../crds/camundamanagementcluster.md#clusters).
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -338,11 +340,11 @@ An OIDC cluster must also accept the tokens of the management plane. Set `spec.a
 
 One cluster answers to one management plane. A cluster that another management plane serves reads `ClaimedElsewhere`, and the message names the holder. To move the cluster, remove it from the selector of the holder. The next management plane that selects it then takes it.
 
-An attached cluster appears in Console without a change on your side. See [Console](../crds/camundamanagementcluster.md#console).
+An attached cluster appears in Hub without a change on your side. See [Hub](../crds/camundamanagementcluster.md#hub).
 
-### Deploy from Web Modeler
+### Deploy from Hub
 
-The deploy dialog of Web Modeler lists every attached cluster. An OIDC cluster takes the token of the person who is signed in. A basic-auth cluster asks that person for a user name and a password.
+Hub deploys to every attached cluster, as Web Modeler does on Camunda 8.9. An OIDC cluster takes the token of the person who is signed in. A basic-auth cluster asks that person for a user name and a password.
 
 For a basic-auth cluster, the operator creates the user `web-modeler` on that cluster. Read its password from the management namespace:
 
@@ -352,7 +354,7 @@ kubectl get secret -n my-management-ns \
   -o jsonpath='{.items[0].data.password}' | base64 -d
 ```
 
-Give the password to the people who deploy from Web Modeler. They type `web-modeler` and that password in the deploy dialog, so nobody needs the administrator of the orchestration cluster. See [Deploy to a cluster](../crds/camundamanagementcluster.md#deploy-to-a-cluster).
+Give the password to the people who deploy from Hub. They type `web-modeler` and that password in the deploy dialog, so nobody needs the administrator of the orchestration cluster. See [Deploy to a cluster](../crds/camundamanagementcluster.md#deploy-to-a-cluster).
 
 ## Step 5: Optimize
 
@@ -365,7 +367,7 @@ metadata:
   name: my-cluster-optimize
   namespace: my-cluster-ns
 spec:
-  version: "8.9.0"
+  version: "8.10.13"
   managementAuthRef: "my-management"
   externalUrl: "https://optimize.camunda.example.com"
   clusterRef:
@@ -413,12 +415,12 @@ kubectl get camundamanagementcluster my-management -n my-management-ns \
 
 ## Change the management plane later
 
-- **Add or remove Console or Web Modeler.** Add or remove `spec.console` or `spec.webModeler`. When you remove a block, the operator removes its workloads, and its condition reads `Disabled`.
-- **Serve another cluster.** Change `spec.clusterSelector`, or label the cluster. A cluster that leaves the selector loses the Console settings and the Web Modeler user.
+- **Add or remove Hub.** Add or remove `spec.hub`, or `spec.console` and `spec.webModeler` on 8.9. When you remove a block, the operator removes its workloads, and its condition reads `Disabled`.
+- **Serve another cluster.** Change `spec.clusterSelector`, or label the cluster. A cluster that leaves the selector leaves Hub and loses the `web-modeler` user.
 - **Rotate the Optimize client secret.** In the two Keycloak modes, delete `my-management-optimize-client`. The operator generates a new value and rolls the pods that read it. In the `oidc` mode, rotate the secret at your provider and update the Secret that the platform config names.
-- **Stop the management plane for maintenance.** Set `spec.suspend: true`. Every workload goes to zero, and `Ready` reads `True` with reason `Suspended`. Nobody can sign in to Console, Web Modeler, or Optimize until you set it back to `false`. The orchestration clusters continue to run. See [Suspension](../crds/camundamanagementcluster.md#suspension).
-- **Move from Web Modeler to Hub.** Replace `console` and `webModeler` with `hub` on Management Identity 8.10. Hub keeps the projects of Web Modeler when it uses the same database. The plane waits for your backup of the database before Hub migrates it. See [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub).
-- **Upgrade a component.** Increase `identity.version`, `console.version`, `webModeler.version`, or `identityProvider.keycloak.version`. Each component rolls on its own. The realm, its clients, and its users stay.
+- **Stop the management plane for maintenance.** Set `spec.suspend: true`. Every workload goes to zero, and `Ready` reads `True` with reason `Suspended`. Nobody can sign in to Hub, Console, Web Modeler, or Optimize until you set it back to `false`. The orchestration clusters continue to run. See [Suspension](../crds/camundamanagementcluster.md#suspension).
+- **Move from Web Modeler to Hub.** Replace `console` and `webModeler` with `hub` on Management Identity 8.10. The plane waits for your backup of the database before Hub migrates it. See [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) and [Upgrade Camunda 8.9 to 8.10](upgrade-8-9-to-8-10.md).
+- **Upgrade a component.** Increase `identity.version`, `hub.version`, or `identityProvider.keycloak.version`. Each component rolls on its own. The realm, its clients, and its users stay.
 - **Move to another identity provider.** Change `spec.identityProvider`. The first administrator does not move with it. If the old mode is `externalKeycloak`, keep the old Keycloak and its Secrets until `status.callbackRealm` stops naming the old realm. See [Change the identity provider](../crds/camundamanagementcluster.md#change-the-identity-provider).
 
 ## Related

@@ -1,11 +1,11 @@
 # Getting started with the management plane
 
-This guide takes you from an empty [kind](https://kind.sigs.k8s.io/) cluster to a sign-in to Console. Console then lists one orchestration cluster.
-The management plane is a `CamundaManagementCluster`. It runs Management Identity, Console, and a Keycloak that the operator creates for you. Management Identity is the identity system that Console, Web Modeler, and Optimize sign in through. Camunda explains it in [Management Identity](https://docs.camunda.io/docs/self-managed/components/management-identity/overview/).
+This guide takes you from an empty [kind](https://kind.sigs.k8s.io/) cluster to a sign-in to Hub on Camunda 8.10. Hub then lists one orchestration cluster.
+The management plane is a `CamundaManagementCluster`. It runs Management Identity, Hub, and a Keycloak that the operator creates for you. Management Identity is the identity system that Hub and Optimize sign in through. Camunda explains it in [Management Identity](https://docs.camunda.io/docs/self-managed/components/management-identity/overview/).
 
 The guide follows one path. CloudNativePG runs the PostgreSQL server for the databases. You reach each component through a port forward, not an Ingress. The sizes fit a local kind cluster. They are not production sizes.
 
-The [Management plane](guides/management-plane.md) guide covers the other identity providers, Web Modeler, and the routing for a real domain.
+The [Management plane](guides/management-plane.md) guide covers the other identity providers, Console and Web Modeler on Camunda 8.9, and the routing for a real domain.
 
 The [fleet manager](fleet-manager/management-planes.md) creates a management plane from a form, as a claim.
 
@@ -17,9 +17,9 @@ That directory is written for a real domain, so this page changes some values. T
 
 | File | On this page |
 | --- | --- |
-| `02-secrets.yaml` | Not used. The page sets no license key and runs no Web Modeler, so it needs neither Secret. |
+| `02-secrets.yaml` | Not used. The page sets no license key, and its SMTP server needs no credentials, so the page needs neither Secret. |
 | `05-platform-config.yaml` | No `licenseSecretRef`. |
-| `06-management-cluster.yaml` | The Keycloak `externalUrl` is the address of the Keycloak Service inside the cluster, `http://my-management-keycloak-service.my-management-ns.svc:8080/auth`. The `externalUrl` of Management Identity and of Console is a `localhost` address of a port forward. No `webModeler` block. |
+| `06-management-cluster.yaml` | The Keycloak `externalUrl` is the address of the Keycloak Service inside the cluster, `http://my-management-keycloak-service.my-management-ns.svc:8080/auth`. The `externalUrl` of Management Identity and the two URLs of Hub are `localhost` addresses of port forwards. Hub sends mail through the SMTP server of step 6, without credentials or STARTTLS. |
 | `08-camunda-cluster.yaml` | `externalUrl` is `http://localhost:8088`. |
 | `09-optimize.yaml` | An optional last step. `externalUrl` is `http://localhost:8090`. |
 
@@ -184,13 +184,13 @@ spec:
 apiVersion: core.camunda.io/v1
 kind: CamundaRelease
 metadata:
-  name: camunda-8-9
+  name: camunda-8-10
 spec:
-  version: "8.9.23"
+  version: "8.10.13"
   connectors:
-    version: "8.9.14"
+    version: "8.10.11"
   elasticsearch:
-    version: "9.2.8"
+    version: "9.4.10"
   databaseServer:
     version: "17"
 ```
@@ -199,7 +199,7 @@ The same manifests are in [`config/example/presets`](https://github.com/konsole-
 
 ## 5. Create the databases
 
-Keycloak, Management Identity, and Web Modeler each need a PostgreSQL database of their own. A `DatabaseServer` runs the PostgreSQL server. It names the class `cloudnative-pg`, which the operator creates when it starts. The field `databaseServerConfig` names the contract that the server publishes, here `my-db-server`.
+Keycloak, Management Identity, and Hub each need a PostgreSQL database of their own. A `DatabaseServer` runs the PostgreSQL server. It names the class `cloudnative-pg`, which the operator creates when it starts. The field `databaseServerConfig` names the contract that the server publishes, here `my-db-server`.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -209,7 +209,7 @@ metadata:
   namespace: my-management-ns
 spec:
   class: cloudnative-pg
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   size:
     resources:
       requests:
@@ -252,18 +252,16 @@ spec:
 apiVersion: core.camunda.io/v1
 kind: Database
 metadata:
-  name: my-web-modeler-db
+  name: my-hub-db
   namespace: my-management-ns
 spec:
   serverRef: my-db-server
-  databaseName: web_modeler
+  databaseName: hub
 ```
-
-This guide runs no Web Modeler, so nothing uses `my-web-modeler-db` yet. It is there for the moment you add Web Modeler.
 
 ## 6. Create the management plane
 
-A `CamundaPlatformConfig` holds the settings that all clusters share. This one selects basic authentication for the orchestration cluster. That choice is separate from the sign-in to Console, which goes through Keycloak.
+A `CamundaPlatformConfig` holds the settings that all clusters share. This one selects basic authentication for the orchestration cluster. That choice is separate from the sign-in to Hub, which goes through Keycloak.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -276,6 +274,45 @@ spec:
 ```
 
 This configuration sets no license key, because it has no `licenseSecretRef`. `CamundaPlatformConfig` is cluster-scoped. It has no namespace.
+
+Hub sends notification mail, and it needs an SMTP server. On this local cluster, run [Mailpit](https://mailpit.axllent.org/), which accepts every message and delivers none:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smtp
+  namespace: my-management-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smtp
+  template:
+    metadata:
+      labels:
+        app: smtp
+    spec:
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.31.6
+          ports:
+            - containerPort: 1025
+              name: smtp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smtp
+  namespace: my-management-ns
+spec:
+  selector:
+    app: smtp
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+```
 
 Then create the management plane:
 
@@ -296,24 +333,31 @@ spec:
       externalUrl: "http://my-management-keycloak-service.my-management-ns.svc:8080/auth"
       databaseConfigRef: my-keycloak-db
   identity:
-    version: "8.9.10"
+    version: "8.10.7"
     externalUrl: "http://localhost:8084"
     databaseConfigRef: my-identity-db
     admin:
       username: admin
       email: admin@example.com
-  console:
-    version: "8.9.122"
+  hub:
+    version: "8.10.9"
     externalUrl: "http://localhost:8087"
+    websocketsExternalUrl: "http://localhost:8089"
+    databaseConfigRef: my-hub-db
+    mail:
+      smtpHost: smtp.my-management-ns.svc
+      smtpPort: 1025
+      fromAddress: hub@example.com
+      tls: false
 ```
 
 Each `externalUrl` is the address that your browser opens. Step 8 forwards each of these ports to its Service.
 
 The Keycloak `externalUrl` is different. The pods of the management plane reach Keycloak at this address too, so it is the address of the Keycloak Service inside the cluster. Its path must be exactly `/auth`. Step 8 makes your browser reach the same address.
 
-`clusterSelector` selects the orchestration clusters that Console lists. This one selects every `CamundaCluster` with the label `environment: production`.
+`clusterSelector` selects the orchestration clusters that Hub lists. This one selects every `CamundaCluster` with the label `environment: production`.
 
-Wait until it is ready. The first start pulls the images of Keycloak, Management Identity, and Console, and can take a few minutes.
+Wait until it is ready. The first start pulls the images of Keycloak, Management Identity, and Hub, and can take a few minutes. On its new database, Hub first runs one pod that migrates the database, and then starts in full.
 
 ```bash
 kubectl wait camundamanagementcluster/my-management -n my-management-ns \
@@ -340,7 +384,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   presetRef: standard
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   searchConfig: my-storage-config
 ```
 
@@ -356,7 +400,7 @@ metadata:
     environment: production
 spec:
   presetRef: small
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   platformConfigRef: my-platform-config
   storage:
     search: my-storage-config
@@ -385,7 +429,7 @@ my-cluster	true
 
 If the wait ends without success, the line shows `false` and a reason. [Clusters](crds/camundamanagementcluster.md#clusters) lists the other reasons.
 
-## 8. Sign in to Console
+## 8. Sign in to Hub
 
 The operator creates the first administrator, `admin`. The Secret `my-management-identity-admin` holds the password:
 
@@ -400,17 +444,18 @@ Your browser must reach Keycloak at its `externalUrl` from step 6. Add this line
 127.0.0.1 my-management-keycloak-service.my-management-ns.svc
 ```
 
-Forward the ports of Keycloak, Management Identity, and Console. Each command runs until you stop it, so run each one in a terminal of its own:
+Forward the ports of Keycloak, Management Identity, and the two Hub processes. Each command runs until you stop it, so run each one in a terminal of its own:
 
 ```bash
 kubectl port-forward svc/my-management-keycloak-service -n my-management-ns 8080:8080
 kubectl port-forward svc/my-management-identity -n my-management-ns 8084:80
-kubectl port-forward svc/my-management-console -n my-management-ns 8087:80
+kubectl port-forward svc/my-management-hub-restapi -n my-management-ns 8087:80
+kubectl port-forward svc/my-management-hub-websockets -n my-management-ns 8089:80
 ```
 
-The local ports are the ports in the `externalUrl` fields of step 6. If you change the local port of Management Identity or Console, change its `externalUrl` too. Keep Keycloak on local port 8080, because its `externalUrl` names that port.
+The local ports are the ports in the URLs of step 6. If you change the local port of Management Identity or Hub, change its URL too. Keep Keycloak on local port 8080, because its `externalUrl` names that port.
 
-Open <http://localhost:8087>. Console sends you to the Keycloak sign-in page. Sign in as `admin` with the password above. Console lists `my-cluster`. The cluster restarts its pods once after it attaches, and it reports to Console when it starts again. If the list is empty, wait one minute and reload the page. Camunda marks the cluster list of Console as experimental in 8.9, under [experimental features](https://docs.camunda.io/docs/self-managed/components/console/configuration/#experimental-features).
+Open <http://localhost:8087>. Hub sends you to the Keycloak sign-in page. Sign in as `admin` with the password above. Hub lists `my-cluster`. Hub restarts its pods when a cluster joins. If a port forward of Hub stops, start it again. If the list is empty, wait one minute and reload the page.
 
 Management Identity is at <http://localhost:8084>. Sign in there with the same user.
 
@@ -440,7 +485,7 @@ metadata:
   name: my-cluster-optimize
   namespace: my-cluster-ns
 spec:
-  version: "8.9.23"
+  version: "8.10.13"
   managementAuthRef: my-management
   externalUrl: "http://localhost:8090"
   clusterRef:
@@ -472,8 +517,6 @@ Open <http://localhost:8090> and sign in as `admin`. The Keycloak port forward a
 
 This local setup has one limit for Optimize. The Optimize pod calls Management Identity at its `externalUrl`, `http://localhost:8084`, and that address does not answer inside the cluster. The parts of Optimize that read users or tenants from Management Identity can fail. The limit goes away when the `externalUrl` of Management Identity also answers inside the cluster, as a real domain usually does.
 
-Web Modeler needs an SMTP server, so this guide leaves it out. [Step 3d of the Management plane guide](guides/management-plane.md#step-3d-web-modeler) adds it.
-
 ## 10. Clean up
 
 ```bash
@@ -492,7 +535,7 @@ Deleting the namespace `my-management-ns` also removes the Keycloak Operator. Th
 ```bash
 kubectl delete camundaclusterpreset small
 kubectl delete elasticsearchclusterpreset standard
-kubectl delete camundarelease camunda-8-9
+kubectl delete camundarelease camunda-8-10
 ```
 
 To remove the whole Kubernetes cluster at once, delete the kind cluster instead:
@@ -505,7 +548,7 @@ Neither way removes the line that you added to the hosts file in step 8. Remove 
 
 ## Next steps
 
-- [Management plane](guides/management-plane.md): run the management plane on your own domain, with your own Keycloak or OIDC provider, and with Web Modeler.
+- [Management plane](guides/management-plane.md): run the management plane on your own domain or with your own identity provider. It also covers Camunda 8.9.
 - [CamundaManagementCluster reference](crds/camundamanagementcluster.md): every condition and generated Secret, with a link to every field.
 - [Presets](guides/presets.md): write the sizes once and create each cluster in a few lines.
 - [Getting started](getting-started.md): an orchestration cluster alone, without a management plane.

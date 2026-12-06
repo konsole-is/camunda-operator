@@ -75,7 +75,7 @@ Other pages of these docs tell you to select on more `camunda.io/` labels. These
 | --- | --- | --- |
 | `camunda.io/management-cluster` | The Deployments and Services of a `CamundaManagementCluster` | [CamundaManagementCluster: What you get](crds/camundamanagementcluster.md#what-you-get) |
 | `camunda.io/management-cluster`, `camunda.io/management-cluster-namespace` | A `ManagementAuthConfig` that a `CamundaManagementCluster` wrote | [ManagementAuthConfig](crds/managementauthconfig.md#who-wrote-this-contract) |
-| `camunda.io/cluster`, `camunda.io/cluster-namespace`, and `camunda.io/component: web-modeler-cluster-user` | The Web Modeler user Secrets | [CamundaManagementCluster: Deploy to a cluster](crds/camundamanagementcluster.md#deploy-to-a-cluster) |
+| `camunda.io/cluster`, `camunda.io/cluster-namespace`, and `camunda.io/component: web-modeler-cluster-user` | The user Secrets of Web Modeler and Hub | [CamundaManagementCluster: Deploy to a cluster](crds/camundamanagementcluster.md#deploy-to-a-cluster) |
 | `camunda.io/storage-claim` | The pods that write to a backend | [CamundaCluster: Waiting for a handover](crds/camundacluster.md#waiting-for-a-handover) |
 | `camunda.io/writer-uid`, `camunda.io/component: storage-writer`, and `app.kubernetes.io/managed-by` | The storage writer Leases | [CamundaCluster: A restore that is gone still holds the backend](crds/camundacluster.md#a-restore-that-is-gone-still-holds-the-backend) |
 | `camunda.io/backup-schedule`, `camunda.io/cluster` | The backups that a schedule creates. You can also put the schedule label on a backup that you create. | [BackupSchedule: The backups that a schedule creates](crds/backupschedule.md#the-backups-that-a-schedule-creates) |

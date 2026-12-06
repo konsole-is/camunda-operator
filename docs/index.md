@@ -2,11 +2,11 @@
 
 ![Camunda Operator: run Camunda 8 as a service on Kubernetes](assets/landing-hero.webp)
 
-A Kubernetes operator that runs [Camunda 8.9+](https://docs.camunda.io/) orchestration clusters.
+A Kubernetes operator that runs [Camunda 8.9 and 8.10](https://docs.camunda.io/) orchestration clusters.
 You describe a cluster in one resource. The operator creates the workloads, wires the storage, and keeps the cluster healthy.
 
 The operator also runs what a cluster needs around it: Elasticsearch through ECK, PostgreSQL through CloudNativePG, and backups to a bucket.
-It runs the management plane too: Management Identity, Console, and Web Modeler, over as many orchestration clusters as you give it. A `CamundaOptimize` runs Optimize for one cluster.
+It runs the management plane too, over as many orchestration clusters as you give it. The plane is Management Identity with Hub, or with Console and Web Modeler on Camunda 8.9. A `CamundaOptimize` runs Optimize for one cluster.
 
 ## Start here
 
@@ -21,9 +21,10 @@ It runs the management plane too: Management Identity, Console, and Web Modeler,
 - [Presets](guides/presets.md): write the sizing and the defaults once, then create a cluster in a few lines.
 - [Secondary storage](guides/secondary-storage.md): Elasticsearch or PostgreSQL, and how each connects to a cluster.
 - [Authentication](guides/authentication.md): basic authentication, OIDC, administrators.
-- [Management plane](guides/management-plane.md): Management Identity, Console, and Web Modeler over your clusters.
+- [Management plane](guides/management-plane.md): Management Identity and Hub, or Console and Web Modeler, over your clusters.
 - [Backup](guides/backup.md): set up a bucket and take backups.
 - [Operations](guides/operations.md): status, suspend, storage growth, password rotation, monitoring.
+- [Upgrade Camunda 8.9 to 8.10](guides/upgrade-8-9-to-8-10.md): move the clusters, Optimize, and the management plane to 8.10.
 
 ## Reference
 

@@ -1,0 +1,167 @@
+# Upgrade Camunda 8.9 to 8.10
+
+This guide moves the resources of the operator from Camunda 8.9 to 8.10: the orchestration clusters, Optimize, and the management plane. Camunda describes the upgrade itself in [Prepare for upgrade](https://docs.camunda.io/docs/self-managed/upgrade/prepare-for-upgrade/). This page says what to do with the operator, and which Camunda defaults change under you.
+
+Upgrade the clusters first, then the Optimize of each cluster. The management plane can move before or after the clusters, because Hub lists clusters on 8.9 and on 8.10.
+
+## Before you start
+
+1. Make sure that the storage of each cluster meets the floor of Camunda 8.10. Camunda lists the versions in [Supported environments](https://docs.camunda.io/docs/reference/supported-environments/#component-requirements).
+
+    | Storage | Camunda 8.9 | Camunda 8.10 |
+    | --- | --- | --- |
+    | Elasticsearch | 8.19 or later, or 9.2 or later | 8.19 or later, or 9.4 or later |
+    | PostgreSQL | 14 or later | 15 or later |
+
+    The storage contract of a cluster shows the version of its server:
+
+    ```bash
+    kubectl get searchconfig my-storage-config -n my-cluster-ns -o jsonpath='{.status.serverVersion}'
+    kubectl get databaseserverconfig my-db-server -n my-cluster-ns -o jsonpath='{.status.serverVersion}'
+    ```
+
+    A cluster on 8.10 refuses a server below the floor. Upgrade the storage first. See [Secondary storage](../crds/camundacluster.md#secondary-storage).
+
+2. Make sure that the PostgreSQL server of the management plane runs PostgreSQL 14 to 17. Management Identity 8.10 supports these versions only. The operator does not check this version, so read it in the `DatabaseServerConfig` of the plane, as above.
+3. Move each cluster to the latest patch of 8.9. Camunda recommends the latest patch before a move to the next minor. See [Upgrade](../crds/camundacluster.md#upgrade).
+4. Back up each cluster. Camunda does not support a move back from 8.10 to 8.9, so a backup is the only way back. See [Backup](backup.md).
+5. Read [Changed defaults](#changed-defaults), and decide which behavior of 8.9 you keep.
+
+## Upgrade a cluster
+
+Create a release for 8.10, with the connectors on the same minor:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaRelease
+metadata:
+  name: camunda-8-10
+spec:
+  version: "8.10.13"
+  connectors:
+    version: "8.10.11"
+  # ... the storage versions, which meet the floors above
+```
+
+Then point a cluster at it:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  releaseRef: camunda-8-10
+  # ... the rest of your cluster
+```
+
+A cluster that sets `spec.version` or `spec.connectors.version` itself takes the new version in these fields instead. The operator rolls the cluster, and `Ready` reads `Updating` until every process is healthy again:
+
+```bash
+kubectl get camundacluster my-cluster -n my-cluster-ns
+```
+
+```
+NAME         READY   REASON    VERSION   AGE
+my-cluster   True    Healthy   8.10.13   40d
+```
+
+A cluster that cannot move reports why on `Ready`, and keeps its workloads on 8.9. `UnsupportedVersion` names a storage server below the floor. `VersionSkipRefused` names brokers that run a minor below 8.9. [Version](../crds/camundacluster.md#version) gives the step for each reason.
+
+From 8.10, a cluster can also resolve process secrets. See [Secrets](../crds/camundacluster.md#secrets).
+
+## Upgrade Optimize
+
+After its cluster runs 8.10, set `spec.version` of the `CamundaOptimize` to the version of the cluster:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaOptimize
+metadata:
+  name: my-cluster-optimize
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  # ... the rest of your Optimize
+```
+
+Until then, Optimize reports `VersionMismatch` and keeps running on 8.9. See [Versions](../crds/camundaoptimize.md#versions).
+
+Optimize 8.10 reads two claims of a token to decide if the token belongs to a person or to an API client. The public API of Optimize answers `401` to a token that Optimize cannot classify as the token of a client. A management plane sets these claims in its `ManagementAuthConfig`. If you wrote the `ManagementAuthConfig` by hand, set `clientIdClaim`. See [Token claims](../crds/camundaoptimize.md#token-claims).
+
+Optimize 8.9 keeps the reports, dashboards, and collections of a person under the `sub` claim of the token. Optimize 8.10 keeps them under the claim that `usernameClaim` of the `ManagementAuthConfig` names. In the `oidc` mode, the management plane copies that value from `spec.auth.oidc.usernameClaim` of the platform config. If the claim is not `sub`, each person loses access to the data that they own in Optimize 8.9. To keep that data, set the claim of Optimize back to `sub` in `extraEnv` of both workloads:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaOptimize
+metadata:
+  name: my-cluster-optimize
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  webapp:
+    extraEnv:
+      - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM
+        value: sub
+  importer:
+    extraEnv:
+      - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM
+        value: sub
+  # ... the rest of your Optimize
+```
+
+## Changed defaults
+
+Camunda 8.10 changes these defaults. The operator does not set them back. Each row gives the variable that keeps the behavior of 8.9:
+
+| Process | The change in 8.10 | To keep the behavior of 8.9 |
+| --- | --- | --- |
+| Brokers | RocksDB takes a fraction of the memory, by default 10%, not an amount for each partition. See [Data](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/#data). | `CAMUNDA_DATA_PRIMARYSTORAGE_ROCKSDB_MEMORYALLOCATIONSTRATEGY=PARTITION` |
+| Brokers | The event of a completed job carries no variables. See [APIs and tools](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/#apis--tools). | `CAMUNDA_PROCESSING_ENGINE_JOB_INCLUDEVARIABLESINJOBCOMPLETEDEVENT=true` |
+| Optimize | Optimize does not import the values of object variables. See [Object variables](https://docs.camunda.io/docs/self-managed/components/optimize/configuration/object-variables/). | `CAMUNDA_OPTIMIZE_ZEEBE_INCLUDE_OBJECT_VARIABLE=true` |
+
+Set a variable of the brokers in `spec.zeebe.extraEnv` of the cluster:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  zeebe:
+    extraEnv:
+      - name: CAMUNDA_DATA_PRIMARYSTORAGE_ROCKSDB_MEMORYALLOCATIONSTRATEGY
+        value: PARTITION
+  # ... the rest of your cluster
+```
+
+Set a variable of Optimize in `extraEnv` of the webapp and the importer, as in [Upgrade Optimize](#upgrade-optimize).
+
+## Move the management plane to Hub
+
+On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub can take over the projects of Web Modeler 8.9. The plane migrates the database of Web Modeler for Hub, and it waits for your backup of that database first. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
+
+1. Back up the database of Management Identity with the tools of your database server.
+2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler.
+3. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, with the same tools.
+4. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
+5. Wait until `HubReady` reads `Healthy`.
+
+A plane that a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) makes moves the same way. Change the claim, and set the annotation on the plane.
+
+## Go back to 8.9
+
+Camunda does not support a downgrade of a running cluster, see [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/). To go back, restore the backups that you took on 8.9:
+
+1. Restore each cluster from its backup with a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md). The restore sets the version of the backup on the cluster. To give the version back to the release, see [The version after a logical restore](operations.md#the-version-after-a-logical-restore).
+2. Set `spec.version` of each `CamundaOptimize` to the version of its cluster.
+3. Move the management plane back to Web Modeler, with the restore of its databases. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps.
+
+## Related
+
+- [CamundaCluster: Version](../crds/camundacluster.md#version): the upgrade rules of a cluster.
+- [CamundaOptimize](../crds/camundaoptimize.md): the versions and the token claims of Optimize.
+- [CamundaManagementCluster: Hub](../crds/camundamanagementcluster.md#hub): Hub and the move from Web Modeler.
+- [Backup](backup.md): take the backups that a move back needs.

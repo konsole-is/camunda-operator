@@ -1061,7 +1061,7 @@ spec:
           cpu: "500m"
           memory: 1Gi
   identity:
-    version: "8.9.0"
+    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: "my-identity-db"
     admin:
@@ -1072,14 +1072,11 @@ spec:
       requests:
         cpu: "250m"
         memory: 512Mi
-  console:
-    version: "8.9.0"
-    externalUrl: "https://console.camunda.example.com"
-  webModeler:
-    version: "8.9.0"
-    externalUrl: "https://modeler.camunda.example.com"
-    websocketsExternalUrl: "https://modeler.camunda.example.com/ws"
-    databaseConfigRef: "my-web-modeler-db"
+  hub:
+    version: "8.10.9"
+    externalUrl: "https://hub.camunda.example.com"
+    websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+    databaseConfigRef: "my-hub-db"
     mail:
       smtpHost: "smtp.example.com"
       fromAddress: "noreply@example.com"
