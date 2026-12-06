@@ -25,12 +25,14 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -155,6 +157,13 @@ func itMovesAPlaneFromWebModelerToHub(keycloak *v1.CamundaManagementCluster) {
 			g.Expect(projectKey).NotTo(BeEmpty(), resp.Body)
 		}, 3*time.Minute, 10*time.Second).Should(Succeed())
 
+		// The plane counts a Web Modeler ReplicaSet as a process that can
+		// still write to the database, so a ReplicaSet that the test holds
+		// keeps the plane waiting for as long as the test needs.
+		By("holding the ReplicaSets of Web Modeler with a finalizer of the test")
+		held := holdWebModeler(mc)
+		DeferCleanup(releaseWebModeler, mc)
+
 		By("moving the plane to Management Identity 8.10 and Hub on the database of Web Modeler")
 		patch, err := json.Marshal(map[string]any{"spec": map[string]any{
 			"identity":   map[string]any{"version": os.Getenv(envIdentityVersion)},
@@ -171,8 +180,25 @@ func itMovesAPlaneFromWebModelerToHub(keycloak *v1.CamundaManagementCluster) {
 		// Every sample reads the condition before the pods. A pod that
 		// the later read finds was there when the plane wrote the
 		// condition, because no Web Modeler pod starts again.
-		By("stopping Web Modeler and waiting for the backup, with no Hub pod")
+		By("waiting for the held Web Modeler, with no Hub pod")
 		var samples []moveSample
+		Eventually(func(g Gomega) {
+			sample := readMoveSample(g, mc)
+			samples = append(samples, sample)
+			g.Expect(sample.reason).To(Equal(string(component.PrerequisiteNotMet)), sample.message)
+			for _, name := range held {
+				g.Expect(sample.message).To(ContainSubstring("ReplicaSet "+name), sample.message)
+			}
+		}, mcMoveQuiesceTimeout, 2*time.Second).Should(Succeed())
+		Consistently(func(g Gomega) {
+			sample := readMoveSample(g, mc)
+			samples = append(samples, sample)
+			g.Expect(sample.reason).To(Equal(string(component.PrerequisiteNotMet)), sample.message)
+			g.Expect(sample.hubPods).To(BeZero(), "a Hub pod runs while Web Modeler is left")
+		}, 20*time.Second, 5*time.Second).Should(Succeed())
+
+		By("releasing Web Modeler and waiting for the backup, with no Hub pod")
+		releaseWebModeler(mc)
 		Eventually(func(g Gomega) {
 			sample := readMoveSample(g, mc)
 			samples = append(samples, sample)
@@ -303,11 +329,8 @@ func readMoveSample(g Gomega, mc *v1.CamundaManagementCluster) moveSample {
 }
 
 // expectQuiesce asserts the samples of a plane that went from Web Modeler to
-// AwaitingBackup: no Hub pod ran, the plane reported PrerequisiteNotMet while
-// it waited for Web Modeler to stop, and it neither asked for the backup nor
-// reported Hub as migrating or serving while a Web Modeler pod was left. A
-// sample from before the change to Hub reads the HubReady condition of the
-// plane with Web Modeler, which is Disabled.
+// AwaitingBackup: no Hub pod ran, and the plane neither asked for the backup
+// nor reported Hub as migrating or serving while a Web Modeler pod was left.
 func expectQuiesce(samples []moveSample) {
 	var reasons []string
 	for _, sample := range samples {
@@ -319,7 +342,6 @@ func expectQuiesce(samples []moveSample) {
 	report := strings.Join(reasons, "\n")
 	_, _ = fmt.Fprintf(GinkgoWriter, "samples of the move:\n%s\n", report)
 
-	waited := false
 	for _, sample := range samples {
 		Expect(sample.hubPods).To(BeZero(), "a Hub pod ran before the backup was confirmed:\n%s", report)
 		if sample.webModelerPods > 0 {
@@ -328,9 +350,63 @@ func expectQuiesce(samples []moveSample) {
 				"the plane reported %s while Web Modeler ran:\n%s", sample.reason, report,
 			)
 		}
-		waited = waited || sample.reason == string(component.PrerequisiteNotMet)
 	}
-	Expect(waited).To(BeTrue(), "no sample found the plane waiting for Web Modeler to stop:\n%s", report)
+}
+
+// webModelerHold is the finalizer that holds the Web Modeler ReplicaSets of
+// the move.
+const webModelerHold = "e2e.camunda.io/hold-web-modeler"
+
+// holdWebModeler puts webModelerHold on every Web Modeler restapi ReplicaSet
+// of mc, and returns their names. A held ReplicaSet stays after the plane
+// deletes it, and so do its pods.
+func holdWebModeler(mc *v1.CamundaManagementCluster) []string {
+	var sets appsv1.ReplicaSetList
+	Expect(utils.List(
+		"replicasets", mc.Namespace, podSelector(components.WebModelerRestapiPodLabels(mc)), &sets,
+	)).To(Succeed())
+	Expect(sets.Items).NotTo(BeEmpty(), "Web Modeler runs no ReplicaSet")
+
+	names := make([]string, 0, len(sets.Items))
+	for _, set := range sets.Items {
+		_, err := utils.Kubectl(
+			"patch", "replicaset", set.Name, "-n", mc.Namespace, "--type=json",
+			"-p", `[{"op":"add","path":"/metadata/finalizers","value":["`+webModelerHold+`"]}]`,
+		)
+		Expect(err).NotTo(HaveOccurred())
+		names = append(names, set.Name)
+	}
+
+	return names
+}
+
+// releaseWebModeler takes webModelerHold off every Web Modeler restapi
+// ReplicaSet of mc and keeps every other finalizer. A ReplicaSet that is gone
+// needs nothing. The test pins the resourceVersion of the read, so a
+// finalizer that the garbage collector adds in between is not lost.
+func releaseWebModeler(mc *v1.CamundaManagementCluster) {
+	Eventually(func(g Gomega) {
+		var sets appsv1.ReplicaSetList
+		g.Expect(utils.List(
+			"replicasets", mc.Namespace, podSelector(components.WebModelerRestapiPodLabels(mc)), &sets,
+		)).To(Succeed())
+
+		for _, set := range sets.Items {
+			if !slices.Contains(set.Finalizers, webModelerHold) {
+				continue
+			}
+			kept := slices.DeleteFunc(slices.Clone(set.Finalizers), func(f string) bool { return f == webModelerHold })
+			patch, err := json.Marshal([]map[string]any{
+				{"op": "test", "path": "/metadata/resourceVersion", "value": set.ResourceVersion},
+				{"op": "replace", "path": "/metadata/finalizers", "value": kept},
+			})
+			g.Expect(err).NotTo(HaveOccurred())
+			_, err = utils.Kubectl(
+				"patch", "replicaset", set.Name, "-n", mc.Namespace, "--type=json", "-p", string(patch),
+			)
+			g.Expect(err).NotTo(HaveOccurred())
+		}
+	}, time.Minute, 2*time.Second).Should(Succeed())
 }
 
 // moveAPIClientSecret returns the Secret that holds the secret of the client

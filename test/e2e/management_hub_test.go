@@ -20,13 +20,17 @@ limitations under the License.
 package e2e
 
 import (
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -38,36 +42,47 @@ import (
 // the cluster list of Hub.
 const hubClusterEnvPrefix = "CAMUNDA_HUB_CLUSTERS_0_"
 
-// expectHubFirstStart waits until Hub of mc serves, and asserts that Hub first
-// ran on the database at address as one migration pod: one restapi pod that
-// no Service selects, without a liveness or a startup probe and without a
-// cluster list, while no websockets pod ran. It then asserts that Hub serves
-// with its probes and its websockets pods, and that status.hub lists the
-// database as migrated.
+// expectHubFirstStart waits until Hub of mc serves, and asserts that it first
+// ran on the database at address as one migration pod, by the rules of
+// hubMigrationProblems and by the ReplicaSet that the pod leaves. It then
+// asserts that Hub serves through its Service, with its probes and its
+// websockets pods, and that status.hub lists the database as migrated.
 func expectHubFirstStart(mc *v1.CamundaManagementCluster, address string) {
 	var migrating int
 	var problems []string
+	ready := map[string]bool{}
 	Eventually(func(g Gomega) {
-		if found, ok := hubMigrationProblems(mc); ok {
+		found, seen := hubMigrationProblems(g, mc, ready)
+		problems = append(problems, found...)
+		if seen {
 			migrating++
-			problems = append(problems, found...)
 		}
 		expectCondition(g, mcResource, mc.Name, mc.Namespace, v1.ConditionHubReady, v1.ReasonHealthy)
 	}, mcReadyTimeout, 2*time.Second).Should(Succeed())
 
-	Expect(migrating).To(BeNumerically(">", 0), "no sample found the Hub migration pod")
-	Expect(problems).To(BeEmpty(), "the Hub migration pod ran in another shape")
+	Expect(problems).To(BeEmpty(), "Hub did not start through one migration pod")
+	// The migration pod fails its first readiness probe and waits ten
+	// seconds for the next, so a read every few seconds finds it not ready.
+	Expect(migrating).To(BeNumerically(">", 0), "no sample found the migration pod before it was ready")
 
 	By("keeping the ReplicaSet of the migration pod in the history of Hub")
 	var sets appsv1.ReplicaSetList
 	Expect(utils.List(
 		"replicasets", mc.Namespace, podSelector(components.HubRestapiPodLabels(mc)), &sets,
 	)).To(Succeed())
-	Expect(sets.Items).To(ContainElement(HaveField(
-		"Spec.Template.Labels", HaveKeyWithValue(components.HubMigrationLabel, "true"),
-	)))
+	var migrationSets int
+	for _, set := range sets.Items {
+		template := set.Spec.Template
+		if template.Labels[components.HubMigrationLabel] != "true" {
+			continue
+		}
+		migrationSets++
+		Expect(migrationPodProblems(set.Name, template.Labels, template.Spec)).To(BeEmpty())
+		Expect(set.Annotations).To(HaveKeyWithValue("deployment.kubernetes.io/desired-replicas", "1"))
+	}
+	Expect(migrationSets).To(BeNumerically(">", 0), "no ReplicaSet of the restapi Deployment ran the migration")
 
-	By("serving Hub with its probes and its websockets pods")
+	By("serving Hub through its Service, with its probes and its websockets pods")
 	var restapi, websockets appsv1.Deployment
 	Expect(utils.Get("deployment", components.HubRestapiName(mc), mc.Namespace, &restapi)).To(Succeed())
 	Expect(utils.Get("deployment", components.HubWebsocketsName(mc), mc.Namespace, &websockets)).To(Succeed())
@@ -78,6 +93,22 @@ func expectHubFirstStart(mc *v1.CamundaManagementCluster, address string) {
 	Expect(restapi.Spec.Template.Spec.Containers[0].StartupProbe).NotTo(BeNil())
 	Expect(websockets.Spec.Replicas).To(HaveValue(BeNumerically(">", 0)))
 	Expect(websockets.Status.ReadyReplicas).To(Equal(*websockets.Spec.Replicas))
+	Eventually(func(g Gomega) {
+		pods := listPods(g, mc.Namespace, components.HubRestapiPodLabels(mc))
+		selector, endpoints := hubServiceEndpoints(g, mc)
+		var serving int
+		for _, pod := range pods {
+			if pod.DeletionTimestamp != nil || !podIsReady(pod) {
+				continue
+			}
+			serving++
+			g.Expect(selector.Matches(k8slabels.Set(pod.Labels))).To(
+				BeTrue(), "the Service does not select %s", pod.Name,
+			)
+			g.Expect(endpoints).To(HaveKeyWithValue(pod.Name, true), "the Service does not route to %s", pod.Name)
+		}
+		g.Expect(serving).To(BeNumerically(">", 0), "no restapi pod of Hub is ready")
+	}, 2*time.Minute, 5*time.Second).Should(Succeed())
 
 	By("listing the database as migrated")
 	plane := managementPlane(Default, mc.Name)
@@ -86,50 +117,150 @@ func expectHubFirstStart(mc *v1.CamundaManagementCluster, address string) {
 	Expect(plane.Status.Hub.MigratedDatabases).To(ContainElement(address))
 }
 
-// hubMigrationProblems reads the Hub Deployments of mc. It reports false
-// unless the restapi Deployment renders the migration pod, and otherwise
-// lists how the two Deployments depart from that pod.
+// hubMigrationProblems reads the Hub pods of mc once and lists the rules of a
+// first start that they break: a migration pod has no liveness or startup
+// probe, no cluster list, and no place in the Service or its endpoints, and
+// while a migration pod is not ready, no other restapi pod and no websockets
+// pod runs. It reports true when it found such a pod. ready collects the
+// migration pods found ready, which no longer count as not ready.
 //
-// It reads the websockets Deployment first, and it judges only a migration
-// pod that is not ready yet. The plane starts the websockets pods only after
-// the migration pod is ready, so the earlier read is one from before that.
-func hubMigrationProblems(mc *v1.CamundaManagementCluster) ([]string, bool) {
-	var websockets, restapi appsv1.Deployment
-	websocketsErr := utils.Get("deployment", components.HubWebsocketsName(mc), mc.Namespace, &websockets)
-	if err := utils.Get("deployment", components.HubRestapiName(mc), mc.Namespace, &restapi); err != nil {
-		return nil, false
+// The plane starts the other pods only after it read the migration pod as
+// ready, so the websockets pods are read first and the restapi pods in one
+// list. A ready pod turns not ready only after three failed probes, ten
+// seconds apart, so a caller that reads every few seconds records it in ready
+// first.
+func hubMigrationProblems(
+	g Gomega,
+	mc *v1.CamundaManagementCluster,
+	ready map[string]bool,
+) ([]string, bool) {
+	var websockets []corev1.Pod
+	exists, err := utils.Exists("deployment", components.HubWebsocketsName(mc), mc.Namespace)
+	g.Expect(err).NotTo(HaveOccurred())
+	if exists {
+		var deployment appsv1.Deployment
+		g.Expect(utils.Get("deployment", components.HubWebsocketsName(mc), mc.Namespace, &deployment)).To(Succeed())
+		websockets = listPods(g, mc.Namespace, deployment.Spec.Selector.MatchLabels)
 	}
-
-	template := restapi.Spec.Template
-	if template.Labels[components.HubMigrationLabel] != "true" || restapi.Status.ReadyReplicas > 0 {
-		return nil, false
-	}
+	restapi := listPods(g, mc.Namespace, components.HubRestapiPodLabels(mc))
+	selector, endpoints := hubServiceEndpoints(g, mc)
 
 	var problems []string
-	if replicas := restapi.Spec.Replicas; replicas == nil || *replicas != 1 {
-		problems = append(problems, "the restapi Deployment does not run exactly one pod")
-	}
-	if template.Labels[components.HubServingLabel] != "false" {
-		problems = append(problems, "the Service of Hub selects the migration pod")
-	}
-	for _, container := range template.Spec.Containers {
-		if container.LivenessProbe != nil || container.StartupProbe != nil {
-			problems = append(problems, "container "+container.Name+" has a liveness or a startup probe")
+	waiting := false
+	for _, pod := range restapi {
+		if pod.Labels[components.HubMigrationLabel] != "true" {
+			continue
 		}
-		for _, env := range container.Env {
-			if strings.HasPrefix(env.Name, "CAMUNDA_HUB_CLUSTERS_") {
-				problems = append(problems, "container "+container.Name+" carries the cluster list")
+		problems = append(problems, migrationPodProblems(pod.Name, pod.Labels, pod.Spec)...)
+		if selector != nil && selector.Matches(k8slabels.Set(pod.Labels)) {
+			problems = append(problems, "the Service of Hub selects the migration pod "+pod.Name)
+		}
+		if _, ok := endpoints[pod.Name]; ok {
+			problems = append(problems, "the Service of Hub routes to the migration pod "+pod.Name)
+		}
+		if podIsReady(pod) {
+			ready[pod.Name] = true
+		}
+		waiting = waiting || (pod.DeletionTimestamp == nil && !ready[pod.Name])
+	}
+	if !waiting {
+		return problems, false
+	}
 
-				break
-			}
-		}
+	if running := runningPods(restapi); running > 1 {
+		problems = append(problems, fmt.Sprintf(
+			"%d restapi pods run beside a migration pod that is not ready", running,
+		))
 	}
-	// A websockets Deployment that is not there yet runs no pod either.
-	if websocketsErr == nil && (websockets.Spec.Replicas == nil || *websockets.Spec.Replicas != 0) {
-		problems = append(problems, "the websockets Deployment runs pods")
+	if running := runningPods(websockets); running > 0 {
+		problems = append(problems, fmt.Sprintf(
+			"%d websockets pods run while the migration pod is not ready", running,
+		))
 	}
 
 	return problems, true
+}
+
+// migrationPodProblems lists how the pod name, with labels and spec, departs
+// from the migration pod of Hub.
+func migrationPodProblems(name string, labels map[string]string, spec corev1.PodSpec) []string {
+	var problems []string
+	if labels[components.HubServingLabel] != "false" {
+		problems = append(problems, name+" does not carry the label that keeps it out of the Service")
+	}
+	for _, container := range spec.Containers {
+		if container.LivenessProbe != nil || container.StartupProbe != nil {
+			problems = append(problems, name+": container "+container.Name+" has a liveness or a startup probe")
+		}
+		if slices.ContainsFunc(container.Env, func(env corev1.EnvVar) bool {
+			return strings.HasPrefix(env.Name, "CAMUNDA_HUB_CLUSTERS_")
+		}) {
+			problems = append(problems, name+": container "+container.Name+" carries the cluster list")
+		}
+	}
+
+	return problems
+}
+
+// hubServiceEndpoints reads the restapi Service of Hub. It returns the
+// selector of the Service, nil while the Service does not exist, and the pods
+// that its EndpointSlices name, with the readiness of each.
+func hubServiceEndpoints(g Gomega, mc *v1.CamundaManagementCluster) (k8slabels.Selector, map[string]bool) {
+	name := components.HubRestapiName(mc)
+	exists, err := utils.Exists("service", name, mc.Namespace)
+	g.Expect(err).NotTo(HaveOccurred())
+	if !exists {
+		return nil, nil
+	}
+
+	var service corev1.Service
+	g.Expect(utils.Get("service", name, mc.Namespace, &service)).To(Succeed())
+
+	var endpointSlices discoveryv1.EndpointSliceList
+	g.Expect(utils.List(
+		"endpointslices", mc.Namespace, discoveryv1.LabelServiceName+"="+name, &endpointSlices,
+	)).To(Succeed())
+	endpoints := map[string]bool{}
+	for _, slice := range endpointSlices.Items {
+		for _, endpoint := range slice.Endpoints {
+			if endpoint.TargetRef != nil && endpoint.TargetRef.Kind == "Pod" {
+				endpoints[endpoint.TargetRef.Name] = endpoint.Conditions.Ready != nil && *endpoint.Conditions.Ready
+			}
+		}
+	}
+
+	return k8slabels.SelectorFromSet(service.Spec.Selector), endpoints
+}
+
+// listPods returns the pods of namespace that carry labels.
+func listPods(g Gomega, namespace string, labels map[string]string) []corev1.Pod {
+	var pods corev1.PodList
+	g.Expect(utils.List("pods", namespace, podSelector(labels), &pods)).To(Succeed())
+
+	return pods.Items
+}
+
+// runningPods counts the pods that do not stop.
+func runningPods(pods []corev1.Pod) int {
+	var running int
+	for _, pod := range pods {
+		if pod.DeletionTimestamp == nil {
+			running++
+		}
+	}
+
+	return running
+}
+
+// podIsReady reports the Ready condition of pod.
+func podIsReady(pod corev1.Pod) bool {
+	for _, condition := range pod.Status.Conditions {
+		if condition.Type == corev1.PodReady {
+			return condition.Status == corev1.ConditionTrue
+		}
+	}
+
+	return false
 }
 
 // expectClusterListedInHub asserts that Hub of mc lists the OIDC cluster as
