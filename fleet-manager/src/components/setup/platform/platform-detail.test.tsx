@@ -667,7 +667,7 @@ describe("PlatformDetail", () => {
     ).toBeNull();
     expect(
       screen.getByText(
-        "No Camunda version is known for the clusters and management planes that use this config. The defaults are those of Camunda 8.10, the newest in the images table with Console.",
+        "No Camunda version is known for the clusters and management planes that use this config. The defaults are those of Camunda 8.9, the newest in the images table with Console.",
       ),
     ).toBeDefined();
   });
@@ -701,7 +701,7 @@ describe("PlatformDetail", () => {
 
     expect(
       screen.getByText(
-        "No cluster or management plane uses this config. The defaults are those of Camunda 8.10, the newest in the images table with Console.",
+        "No cluster or management plane uses this config. The defaults are those of Camunda 8.9, the newest in the images table with Console.",
       ),
     ).toBeDefined();
     expect(screen.queryByText(/can be incomplete/)).toBeNull();

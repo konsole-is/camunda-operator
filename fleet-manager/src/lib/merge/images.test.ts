@@ -65,16 +65,14 @@ const twoMinors = parseImagesTable({
   minors: {
     "8.9": {
       camunda: { repository: "camunda/camunda", version: "8.9.28" },
-      "web-modeler-restapi": {
-        repository: "camunda/web-modeler-restapi",
-        version: "8.9.15",
-      },
+      identity: { repository: "camunda/identity", version: "8.9.16" },
       postgres: { version: "17" },
       elasticsearch: { version: "9.2.8" },
     },
     "8.10": {
       camunda: { repository: "camunda/camunda", version: "8.10.2" },
-      "web-modeler-restapi": { repository: "camunda/hub", version: "8.10.1" },
+      // A made-up rename, so that one image changes its repository.
+      identity: { repository: "camunda/renamed-identity", version: "8.10.7" },
       postgres: { version: "17" },
     },
   },
@@ -117,8 +115,8 @@ describe("defaultRepositories", () => {
 
     expect(d.minors).toEqual(["8.9"]);
     expect(d.fromUsers).toBe(true);
-    expect(d.fields.webModelerRestapi).toEqual([
-      { repository: "camunda/web-modeler-restapi", from: "8.9", to: "8.9" },
+    expect(d.fields.identity).toEqual([
+      { repository: "camunda/identity", from: "8.9", to: "8.9" },
     ]);
   });
 
@@ -129,9 +127,9 @@ describe("defaultRepositories", () => {
     expect(d.fields.camunda).toEqual([
       { repository: "camunda/camunda", from: "8.9", to: "8.10" },
     ]);
-    expect(d.fields.webModelerRestapi).toEqual([
-      { repository: "camunda/web-modeler-restapi", from: "8.9", to: "8.9" },
-      { repository: "camunda/hub", from: "8.10", to: "8.10" },
+    expect(d.fields.identity).toEqual([
+      { repository: "camunda/identity", from: "8.9", to: "8.9" },
+      { repository: "camunda/renamed-identity", from: "8.10", to: "8.10" },
     ]);
   });
 
