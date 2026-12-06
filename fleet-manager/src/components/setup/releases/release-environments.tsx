@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { type ReactNode, useId } from "react";
-import { CHIP_TONE, DOT_TONE } from "@/components/fleet/status";
+import { ToneChip } from "@/components/fleet/status-chip";
+import { StatusRows } from "@/components/fleet/status-rows";
 import type { Environment } from "@/generated/crds/environment";
-import { cn } from "@/lib/utils";
 import {
   type ReleaseEnvironmentState,
   releaseEnvironments,
@@ -47,36 +47,21 @@ export function ReleaseEnvironments({
           </Link>
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-divider">
-          {rows.map((row) => (
-            <li
-              key={row.name}
-              className="flex items-center justify-between gap-3 py-2"
-            >
+        <StatusRows
+          label="Environments of the release"
+          rows={rows.map((row) => ({
+            key: row.name,
+            name: (
               <Link
                 href={`/setup/environments/${encodeURIComponent(row.name)}`}
-                className="relative min-w-0 text-sm font-medium break-words text-text hit-area hover:text-info"
+                className="relative text-sm font-medium text-text hit-area hover:text-info"
               >
                 {row.label}
               </Link>
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                  CHIP_TONE[TONE[row.state]],
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    DOT_TONE[TONE[row.state]],
-                  )}
-                />
-                {row.state}
-              </span>
-            </li>
-          ))}
-        </ul>
+            ),
+            status: <ToneChip tone={TONE[row.state]}>{row.state}</ToneChip>,
+          }))}
+        />
       )}
     </section>
   );

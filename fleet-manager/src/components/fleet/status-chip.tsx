@@ -1,8 +1,10 @@
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import {
   CHIP_TONE,
   type ConditionLike,
   DOT_TONE,
+  type StatusTone,
   describeReady,
 } from "./status";
 
@@ -31,21 +33,40 @@ export function StatusChip({
       ? { tone: "muted" as const, label: "Not known", reason: undefined }
       : describeReady(condition, { trueReason: readyReason });
   return (
-    <span
+    <ToneChip
+      tone={ready.tone}
       aria-busy={loading || undefined}
       title={loading || unknown ? undefined : condition?.message}
+    >
+      {ready.reason ? `${ready.label} · ${ready.reason}` : ready.label}
+    </ToneChip>
+  );
+}
+
+/**
+ * ToneChip is the pill of a state: a dot and a text in the colors of tone,
+ * one line high. A text that does not fit is cut, never wrapped.
+ */
+export function ToneChip({
+  tone,
+  className,
+  children,
+  ...props
+}: ComponentProps<"span"> & { tone: StatusTone }) {
+  return (
+    <span
+      {...props}
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-        CHIP_TONE[ready.tone],
+        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        CHIP_TONE[tone],
+        className,
       )}
     >
       <span
         aria-hidden
-        className={cn("size-1.5 shrink-0 rounded-full", DOT_TONE[ready.tone])}
+        className={cn("size-1.5 shrink-0 rounded-full", DOT_TONE[tone])}
       />
-      <span className="truncate">
-        {ready.reason ? `${ready.label} · ${ready.reason}` : ready.label}
-      </span>
+      <span className="truncate">{children}</span>
     </span>
   );
 }

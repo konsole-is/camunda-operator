@@ -101,7 +101,7 @@ export function TopologyBoxes({
               (box.pods.length > 0 ? (
                 <ul
                   aria-label={`Pods of ${box.label}`}
-                  className="flex flex-col gap-1"
+                  className="grid grid-cols-[max-content_minmax(0,max-content)_max-content] gap-x-2 gap-y-1"
                 >
                   {box.pods.map((pod) => (
                     <PodState key={pod.name} pod={pod} />
@@ -119,7 +119,7 @@ export function TopologyBoxes({
 
 function PodState({ pod }: { pod: PodDot }) {
   return (
-    <li className="flex min-w-0 items-center gap-2 text-xs">
+    <li className="col-span-full grid grid-cols-subgrid items-center text-xs">
       <span
         aria-hidden
         className={`inline-block size-2 shrink-0 rounded-full ${DOT_TONE[pod.tone]}`}

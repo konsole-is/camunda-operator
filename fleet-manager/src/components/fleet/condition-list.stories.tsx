@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, within } from "storybook/test";
 import { ConditionList } from "./condition-list";
 
 const meta = {
@@ -50,3 +51,68 @@ export const OneAppDegraded: Story = {
 };
 
 export const NoConditions: Story = { name: "No conditions" };
+
+export const ReasonsOfDifferentLength: Story = {
+  name: "Reasons of different length",
+  decorators: [
+    (Story) => (
+      <div className="w-[min(40rem,100%)]">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    label: "orders-db conditions",
+    conditions: [
+      {
+        type: "Ready",
+        status: "True",
+        reason: "Healthy",
+        lastTransitionTime: "2026-10-15T11:40:00Z",
+      },
+      {
+        type: "ParametersReady",
+        status: "False",
+        reason: "ParameterRefused",
+        message:
+          "The server does not give these parameters to PostgreSQL: log_destination: CloudNativePG refused it: Can't set fixed configuration parameter.",
+        lastTransitionTime: "2026-10-15T11:40:00Z",
+      },
+      {
+        type: "ArchiveReady",
+        status: "Unknown",
+        reason: "WaitingForTheFirstWalArchiveOfTheServer",
+      },
+    ],
+  },
+  // The dots and the reasons are one column, and each dot is level with the
+  // first line of its type. A long reason is cut inside its row.
+  play: async ({ canvasElement }) => {
+    const boxes = within(canvasElement)
+      .getAllByRole("listitem")
+      .map((item) => {
+        const dot = within(item).getByRole("img");
+        const label = dot.parentElement!;
+        const reason = document.createRange();
+        reason.selectNode(label.lastChild!);
+        return {
+          type: within(item)
+            .getByText(/Ready$/)
+            .getBoundingClientRect(),
+          dot: dot.getBoundingClientRect(),
+          reason: reason.getBoundingClientRect(),
+          label: label.getBoundingClientRect(),
+          row: item.getBoundingClientRect(),
+        };
+      });
+    for (const box of boxes) {
+      await expect(box.dot.left).toBe(boxes[0].dot.left);
+      await expect(box.reason.left).toBe(boxes[0].reason.left);
+    }
+    for (const box of boxes) {
+      await expect(box.dot.top + box.dot.height / 2).toBe(box.type.top + 8);
+      await expect(box.label.height).toBe(16);
+      await expect(box.label.right).toBeLessThanOrEqual(box.row.right);
+    }
+  },
+};

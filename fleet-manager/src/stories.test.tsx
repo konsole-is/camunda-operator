@@ -77,6 +77,7 @@ describe("the Storybook stories", () => {
       "FieldHelp",
       "ConditionsTable",
       "ConditionList",
+      "StatusRows",
       "PodTable",
       "UsageBars",
       "MetricChart",

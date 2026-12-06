@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { type ConditionLike } from "./status";
 import { StatusChip } from "./status-chip";
 import { StatusDot } from "./status-dot";
@@ -38,21 +38,26 @@ export function ProgressRows({
           )}
         </div>
       )}
-      <ol className="flex flex-col divide-y divide-divider rounded-md border border-border">
+      <ol
+        // From sm, the checks of each row stand in shared columns, so that
+        // their dots line up from row to row.
+        style={{ "--progress-columns": columnsOf(rows) } as CSSProperties}
+        className="flex flex-col divide-y divide-divider rounded-md border border-border sm:grid sm:grid-cols-(--progress-columns) sm:gap-x-4"
+      >
         {rows.map((row) => (
           <li
             key={row.id}
-            className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:gap-4"
+            className="flex flex-col gap-1 px-3 py-2 sm:col-span-full sm:grid sm:grid-cols-subgrid sm:items-start sm:gap-x-4"
           >
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <p className="text-sm font-medium text-text">{row.label}</p>
               {row.detail && <p className="text-xs text-muted">{row.detail}</p>}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 sm:contents">
               {row.checks.map((check) => (
                 <span
                   key={check.label}
-                  className="inline-flex items-center gap-1.5 text-xs text-text-2"
+                  className="inline-flex h-5 items-center gap-1.5 text-xs whitespace-nowrap text-text-2"
                 >
                   <StatusDot label={check.label} condition={check.condition} />
                   <span aria-hidden>{check.label}</span>
@@ -60,7 +65,9 @@ export function ProgressRows({
               ))}
             </div>
             {row.summary && (
-              <p className="text-xs text-muted sm:w-56">{row.summary}</p>
+              <p className="text-xs text-muted sm:col-start-[-2] sm:py-0.5">
+                {row.summary}
+              </p>
             )}
           </li>
         ))}
@@ -68,4 +75,10 @@ export function ProgressRows({
       {done}
     </div>
   );
+}
+
+function columnsOf(rows: ProgressRow[]): string {
+  const checks = Math.max(0, ...rows.map((row) => row.checks.length));
+  const summary = rows.some((row) => row.summary) ? " 14rem" : "";
+  return `minmax(0,1fr)${" max-content".repeat(checks)}${summary}`;
 }
