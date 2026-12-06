@@ -58,10 +58,12 @@ describe("WarningSummary", () => {
       />,
     );
     expect(screen.getAllByRole("button")).toHaveLength(1);
-    expect(summary().getAttribute("aria-label")).toBe(
-      "3 warnings, most severe: Out of memory",
-    );
-    expect(summary().textContent).toBe("Error: Out of memory+2");
+    expect(
+      screen.getByRole("button", {
+        name: "3 warnings, most severe: Error: Out of memory",
+      }),
+    ).toBe(summary());
+    expect(within(summary()).getByText("+2")).toBeTruthy();
     expect(summary().getAttribute("aria-expanded")).toBe("false");
   });
 
@@ -69,7 +71,12 @@ describe("WarningSummary", () => {
     render(
       <WarningSummary warnings={[backup, restarts]} name="orders" now={NOW} />,
     );
-    expect(summary().textContent).toBe("Warning: Backup failed+1");
+    expect(
+      screen.getByRole("button", {
+        name: "2 warnings, most severe: Warning: Backup failed",
+      }),
+    ).toBe(summary());
+    expect(within(summary()).getByText("+1")).toBeTruthy();
   });
 
   it("opens a list of every warning, Error first, with its detail and age, on a click", async () => {

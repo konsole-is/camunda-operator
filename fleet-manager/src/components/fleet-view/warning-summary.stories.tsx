@@ -47,7 +47,7 @@ export const SeveralWarnings: Story = {
   name: "Several warnings",
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole("button", {
-      name: "3 warnings, most severe: Near memory limit",
+      name: "3 warnings, most severe: Error: Near memory limit",
     });
     await expect(button).toHaveAttribute("aria-expanded", "false");
   },

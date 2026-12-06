@@ -49,16 +49,18 @@ export function WarningSummary({
         <button
           ref={trigger}
           type="button"
-          aria-label={`${ordered.length} warnings, most severe: ${first.label}`}
           className="group relative inline-flex max-w-full items-center gap-1 rounded-full outline-none hit-area focus-visible:ring-3 focus-visible:ring-ring/50"
         >
+          <span className="sr-only">
+            {`${ordered.length} warnings, most severe:`}
+          </span>{" "}
           <WarningChip warning={first} />
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-panel-2 py-px pr-1 pl-1.5 text-xs font-medium text-text-2 tabular-nums">
+          <span
+            aria-hidden
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-panel-2 py-px pr-1 pl-1.5 text-xs font-medium text-text-2 tabular-nums"
+          >
             {`+${ordered.length - 1}`}
-            <ChevronDown
-              aria-hidden
-              className="size-3 transition-transform group-aria-expanded:rotate-180"
-            />
+            <ChevronDown className="size-3 transition-transform group-aria-expanded:rotate-180" />
           </span>
         </button>
       </PopoverTrigger>
