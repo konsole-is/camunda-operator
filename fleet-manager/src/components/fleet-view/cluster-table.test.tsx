@@ -138,8 +138,8 @@ describe("ClusterTable", () => {
       />,
     );
     expect(
-      within(rowOf("orders")).getByRole("img", {
-        name: "Connectors: Not used",
+      within(rowOf("orders")).getByRole("button", {
+        name: "1 component: 1 not used",
       }),
     ).toBeTruthy();
   });
@@ -203,7 +203,7 @@ describe("ClusterTable", () => {
     );
     expect(
       within(rowOf("orders")).getByRole("button", {
-        name: "Warning: Backup failed",
+        name: "1 warning: Warning: Backup failed",
       }),
     ).toBeTruthy();
     expect(within(rowOf("billing")).getAllByRole("cell")[5].textContent).toBe(

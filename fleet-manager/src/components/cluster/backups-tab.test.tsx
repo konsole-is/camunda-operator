@@ -278,7 +278,10 @@ describe("BackupsTab", () => {
     );
     const storage = screen.getByRole("region", { name: "Backup storage" });
     expect(
-      within(storage).getByText("ArchiveFailing").getAttribute("title"),
+      within(storage)
+        .getByText("ArchiveFailing")
+        .closest("[title]")
+        ?.getAttribute("title"),
     ).toBe("The upload of WAL failed");
     expect(within(storage).getByText("gs://acme-wal")).toBeTruthy();
     expect(

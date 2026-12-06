@@ -1,4 +1,4 @@
-import { CHIP_TONE, DOT_TONE } from "@/components/fleet/status";
+import { ToneChip } from "@/components/fleet/status-chip";
 import { UsageMeter } from "@/components/fleet/usage-bars";
 import {
   Table,
@@ -9,7 +9,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { PodUsage, Unavailable } from "@/lib/observe/types";
-import { cn } from "@/lib/utils";
 import { type ContainerStateLike, type PodStateLike, podDot } from "./topology";
 
 /**
@@ -105,21 +104,7 @@ export function PodTable({
                   </span>
                 </th>
                 <TableCell className="align-top">
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
-                      CHIP_TONE[state.tone],
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        DOT_TONE[state.tone],
-                      )}
-                    />
-                    {state.state}
-                  </span>
+                  <ToneChip tone={state.tone}>{state.state}</ToneChip>
                 </TableCell>
                 <TableCell className="align-top tabular-nums">
                   {podRestarts(pod)}

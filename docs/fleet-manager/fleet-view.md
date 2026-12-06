@@ -47,23 +47,27 @@ Each table of clusters has these columns:
 | Version | The Camunda version that the cluster runs, and its preset. |
 | Components | One dot for each part of the cluster, as the next section shows. |
 | Last backup | The phase and the start time of the newest backup, or **No backups**. |
-| Warnings | One chip for each warning, errors first, as [Warnings](#warnings) shows. |
+| Warnings | The most severe warning, and a count of the other warnings such as **+2**, as [Warnings](#warnings) shows. |
 
 A new cluster shows before the operator has built it. Its row shows the `Ready` condition of its [claim](install.md#what-the-fleet-manager-writes), for example `Not ready · NotAllowed` when the environment does not allow a choice. The message says what to change.
 
 ### Component dots
 
-The dots show the Camunda processes that run in their own pods, Optimize, and each storage and access option of the cluster. Green is ready, red is not ready, yellow is unknown, and grey is off or has no status yet. Hold the pointer on the dots to see the state and the message of each part.
+The dots show the Camunda processes that run in their own pods, Optimize, and each storage and access option of the cluster. Green is ready, red is not ready, yellow is unknown, and grey is off or has no status yet. Select the dots to open a list of each part with its state and message. To close the list, press Escape, select the dots again, or select a place outside the list.
 
 ## Warnings
 
-A warning is a fact that needs your attention, also while the cluster is ready. Hold the pointer on a chip to see the details.
+A warning is a fact that needs your attention, also while the cluster is ready. A red warning is an error, and it is more severe than a yellow warning. Each row shows its most severe warning.
+
+When a row has more than one warning, a count such as **+2** shows next to that warning.
+
+Select the warning of a row to open a list of all its warnings and their details. To close the list, press Escape, select the warning again, or select a place outside the list.
 
 | Warning | When it shows |
 | --- | --- |
 | Out of memory | A container stopped with `OOMKilled` in the last hour. |
 | Restarts | A container restarted more than 3 times, and its last restart was in the last hour. |
-| Near memory limit, near CPU limit | A pod uses 75 % or more of its limit. At 90 % the chip is an error. |
+| Near memory limit, near CPU limit | A pod uses 75 % or more of its limit. At 90 % the warning is an error. |
 | Backpressure | The brokers dropped more than 1 % of the requests in the last 5 minutes. |
 | Backup failed | The newest backup of the cluster failed. |
 | `<choice>` not ready, such as `Backup storage not ready` | The storage or access option of that choice is not ready. |

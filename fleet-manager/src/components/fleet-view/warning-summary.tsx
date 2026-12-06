@@ -4,29 +4,28 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { age } from "@/components/fleet/age";
-import { CHIP_TONE } from "@/components/fleet/status";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { ListDisclosure } from "@/components/fleet/list-disclosure";
+import { ToneChip } from "@/components/fleet/status-chip";
 import type { Unavailable } from "@/lib/observe/types";
 import type { PodWarnings, Warning } from "@/lib/warnings";
-import { cn } from "@/lib/utils";
 
 const SETTINGS = "/setup/settings";
 const LINK = "text-info underline underline-offset-2";
 
 /**
- * WarningChips shows one chip for each warning, Error first, with the
- * detail and the age of since as a tooltip. Without warnings it shows "-".
+ * WarningSummary shows the most severe warning of a row: the first Error,
+ * else the first Warning, with a count of the others when there are more.
+ * The label is the button of a ListDisclosure, whose list shows every
+ * warning, Error first, with its detail and the age of since. name is the
+ * name of the row. Without warnings it shows "-".
  */
-export function WarningChips({
+export function WarningSummary({
   warnings,
+  name,
   now,
 }: {
   warnings: Warning[];
+  name: string;
   now: string;
 }): ReactNode {
   if (warnings.length === 0) return <span className="text-muted">-</span>;
@@ -34,37 +33,50 @@ export function WarningChips({
     ...warnings.filter((w) => w.severity === "Error"),
     ...warnings.filter((w) => w.severity !== "Error"),
   ];
+  const [first] = ordered;
   return (
-    <TooltipProvider>
-      <span className="flex flex-wrap gap-1">
-        {ordered.map((warning, i) => {
-          const Icon =
-            warning.severity === "Error" ? CircleAlert : TriangleAlert;
-          return (
-            <Tooltip key={`${warning.kind}-${i}`}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    "relative inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium outline-none hit-area focus-visible:ring-3 focus-visible:ring-ring/50",
-                    CHIP_TONE[warning.severity === "Error" ? "bad" : "warn"],
-                  )}
-                >
-                  <Icon aria-hidden className="size-3 shrink-0" />
-                  <span className="sr-only">{warning.severity}:</span>{" "}
-                  <span className="truncate">{warning.label}</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>
+    <ListDisclosure
+      label={`Warnings of ${name}`}
+      more={ordered.length - 1}
+      list={
+        <ul className="flex flex-col gap-2.5">
+          {ordered.map((warning, i) => (
+            <li
+              key={`${warning.kind}-${i}`}
+              className="flex flex-col items-start gap-1"
+            >
+              <WarningChip warning={warning} />
+              <span className="self-stretch break-words">
                 {warning.since
                   ? `${sentence(warning.detail)}, ${age(warning.since, now)} ago.`
                   : `${sentence(warning.detail)}.`}
-              </TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </span>
-    </TooltipProvider>
+              </span>
+            </li>
+          ))}
+        </ul>
+      }
+    >
+      <span className="sr-only">
+        {ordered.length === 1
+          ? "1 warning:"
+          : `${ordered.length} warnings, most severe:`}
+      </span>{" "}
+      <WarningChip warning={first} />
+    </ListDisclosure>
+  );
+}
+
+// WarningChip is the chip of one warning. A screen reader hears the severity
+// before the label.
+function WarningChip({ warning }: { warning: Warning }) {
+  const error = warning.severity === "Error";
+  return (
+    <ToneChip
+      tone={error ? "bad" : "warn"}
+      icon={error ? <CircleAlert /> : <TriangleAlert />}
+    >
+      <span className="sr-only">{warning.severity}:</span> {warning.label}
+    </ToneChip>
   );
 }
 

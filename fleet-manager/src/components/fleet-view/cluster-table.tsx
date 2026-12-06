@@ -3,17 +3,13 @@ import type { ReactNode } from "react";
 import { age } from "@/components/fleet/age";
 import { DataTable } from "@/components/fleet/data-table";
 import { Button } from "@/components/ui/button";
-import { CHIP_TONE } from "@/components/fleet/status";
-import { StatusChip } from "@/components/fleet/status-chip";
+import { StatusChip, ToneChip } from "@/components/fleet/status-chip";
 import { cn } from "@/lib/utils";
 import type { RefKey } from "@/lib/write/types";
 import type { Warning } from "@/lib/warnings";
 import { ComponentDots } from "./component-dots";
 import type { ClusterRow, WaitingRow } from "./model";
-import { WarningChips } from "./warning-chips";
-
-const CHIP =
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
+import { WarningSummary } from "./warning-summary";
 
 // The groups of the fleet view stack several cluster tables. Fixed column
 // widths keep their columns in line from one table to the next.
@@ -63,9 +59,9 @@ export function ClusterTable({
             cluster: (
               <Name name={row.name} namespace={row.namespace} href={row.href}>
                 {!row.managed && (
-                  <span className={cn(CHIP, "mt-1 w-fit", CHIP_TONE.muted)}>
+                  <ToneChip tone="muted" dot={false} className="mt-1 w-fit">
                     Not managed
-                  </span>
+                  </ToneChip>
                 )}
               </Name>
             ),
@@ -78,14 +74,12 @@ export function ClusterTable({
                 )}
               </span>
             ),
-            components: <ComponentDots dots={row.components} />,
+            components: <ComponentDots dots={row.components} name={row.name} />,
             backup: row.lastBackup ? (
               <span className="flex flex-col gap-1">
-                <span
-                  className={cn(CHIP, "w-fit", CHIP_TONE[row.lastBackup.tone])}
-                >
+                <ToneChip tone={row.lastBackup.tone} className="w-fit">
                   {row.lastBackup.phase}
-                </span>
+                </ToneChip>
                 <span className="text-xs whitespace-nowrap text-muted">
                   {row.lastBackup.started}
                 </span>
@@ -94,7 +88,11 @@ export function ClusterTable({
               <span className="text-muted">No backups</span>
             ),
             warnings: (
-              <WarningChips warnings={warnings.get(row.id) ?? []} now={now} />
+              <WarningSummary
+                warnings={warnings.get(row.id) ?? []}
+                name={row.name}
+                now={now}
+              />
             ),
           },
         }))}
@@ -132,11 +130,7 @@ export function WaitingTable({
         label: row.name,
         cells: {
           cluster: <Name name={row.name} namespace={row.namespace} />,
-          status: (
-            <span className={cn(CHIP, "bg-info/15 text-info")}>
-              Waiting for GitOps
-            </span>
-          ),
+          status: <ToneChip tone="info">Waiting for GitOps</ToneChip>,
           file: <code className="font-mono text-xs break-all">{row.path}</code>,
           pushed: (
             <span className="whitespace-nowrap">{`${age(row.pushedAt, now)} ago`}</span>

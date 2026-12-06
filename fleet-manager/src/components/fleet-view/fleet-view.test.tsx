@@ -372,17 +372,16 @@ describe("FleetView", () => {
     expect(waiting().some((t) => t.includes("p00"))).toBe(true);
   });
 
-  it("shows the warning chips of each cluster", () => {
+  it("shows the warnings of each cluster", () => {
     render(view({ podWarnings }));
     expect(
-      within(screen.getByRole("row", { name: /orders/ })).getByRole("button", {
-        name: "Error: Out of memory",
-      }),
+      within(screen.getByRole("row", { name: /orders/ })).getByText(
+        "Out of memory",
+      ),
     ).toBeTruthy();
     expect(
-      within(screen.getByRole("row", { name: /billing/ })).queryByRole(
-        "button",
-        { name: "Error: Out of memory" },
+      within(screen.getByRole("row", { name: /billing/ })).queryByText(
+        "Out of memory",
       ),
     ).toBeNull();
   });
@@ -813,9 +812,7 @@ describe("FleetViewLive", () => {
   it("shows the warnings of the route", () => {
     live.warnings = podWarnings;
     render(<FleetViewLive initial={initial} now={NOW} />);
-    expect(
-      screen.getByRole("button", { name: "Error: Out of memory" }),
-    ).toBeTruthy();
+    expect(screen.getByText("Out of memory")).toBeTruthy();
   });
 
   it("shows a pushed claim of this browser tab", () => {
