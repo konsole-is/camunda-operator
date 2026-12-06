@@ -285,7 +285,40 @@ func expectClusterListedInHub(mc *v1.CamundaManagementCluster, cluster *v1.Camun
 			hubClusterEnvPrefix+"COMPONENTS_0_URLS_REST", attached.Status.Gateway.RESTEndpoint,
 		))
 
-		// A new list rolls the restapi pods, and Hub serves again after it.
+	}, 5*time.Minute, 5*time.Second).Should(Succeed())
+
+	// A new list rolls the restapi pods. HubReady can still read Healthy from
+	// before the roll, so the wait reads the rollout and the pods first.
+	By("serving Hub from pods that started with the cluster list")
+	Eventually(func(g Gomega) {
+		var attached v1.CamundaCluster
+		g.Expect(utils.Get(ccResource, cluster.Name, cluster.Namespace, &attached)).To(Succeed())
+
+		var restapi appsv1.Deployment
+		g.Expect(utils.Get("deployment", components.HubRestapiName(mc), mc.Namespace, &restapi)).To(Succeed())
+		g.Expect(restapi.Status.ObservedGeneration).To(Equal(restapi.Generation), "the rollout is not observed yet")
+		g.Expect(restapi.Spec.Replicas).NotTo(BeNil())
+		replicas := *restapi.Spec.Replicas
+		g.Expect(restapi.Status.UpdatedReplicas).To(Equal(replicas), "the rollout has not replaced every pod")
+		g.Expect(restapi.Status.ReadyReplicas).To(Equal(replicas))
+		g.Expect(restapi.Status.Replicas).To(Equal(replicas), "a pod of an earlier template is left")
+
+		var listed int
+		for _, pod := range listPods(g, mc.Namespace, components.HubRestapiPodLabels(mc)) {
+			if pod.DeletionTimestamp != nil {
+				continue
+			}
+			g.Expect(pod.Spec.Containers).To(HaveLen(1))
+			g.Expect(envByName(pod.Spec.Containers[0].Env)).To(
+				HaveKeyWithValue(hubClusterEnvPrefix+"ID", string(attached.UID)),
+				"pod %s started without the cluster list", pod.Name,
+			)
+			if podIsReady(pod) {
+				listed++
+			}
+		}
+		g.Expect(listed).To(BeNumerically(">", 0), "no pod with the cluster list is ready")
+
 		expectCondition(g, mcResource, mc.Name, mc.Namespace, v1.ConditionHubReady, v1.ReasonHealthy)
 	}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
