@@ -46,7 +46,7 @@ var _ = Describe("CamundaCluster PostgreSQL floor", func() {
 		expectReady(
 			cluster, metav1.ConditionFalse,
 			Equal(v1.ReasonUnsupportedVersion),
-			Equal("Camunda 8.10 needs PostgreSQL 15 or later: the server runs 14"),
+			Equal("Camunda 8.10 needs PostgreSQL 15 or later: the server version is 14"),
 		)
 		Consistently(func(g Gomega) {
 			zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
@@ -118,7 +118,7 @@ var _ = Describe("CamundaCluster Elasticsearch floor", func() {
 		expectReady(
 			cluster, metav1.ConditionFalse,
 			Equal(v1.ReasonUnsupportedVersion),
-			Equal("Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server runs 9.2.8"),
+			Equal("Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server version is 9.2.8"),
 		)
 		Consistently(func(g Gomega) {
 			zeebeKey := client.ObjectKey{Namespace: ns, Name: cluster.Name + "-zeebe"}
@@ -203,29 +203,29 @@ func TestStorageFloor(t *testing.T) {
 	}{
 		{
 			name: "8.10 on PostgreSQL 14", cluster: "8.10.13", kind: storageKindPostgres, server: "14",
-			wantMessage: "Camunda 8.10 needs PostgreSQL 15 or later: the server runs 14",
+			wantMessage: "Camunda 8.10 needs PostgreSQL 15 or later: the server version is 14",
 		},
 		{name: "8.10 on PostgreSQL 15", cluster: "8.10.13", kind: storageKindPostgres, server: "15"},
 		{name: "8.9 on PostgreSQL 14", cluster: "8.9.31", kind: storageKindPostgres, server: "14"},
 		{
 			name: "8.9 on PostgreSQL 13", cluster: "8.9.31", kind: storageKindPostgres, server: "13",
-			wantMessage: "Camunda 8.9 needs PostgreSQL 14 or later: the server runs 13",
+			wantMessage: "Camunda 8.9 needs PostgreSQL 14 or later: the server version is 13",
 		},
 		{
 			name: "a PostgreSQL version that is not a number", cluster: "8.9.31", kind: storageKindPostgres,
 			server:      "latest",
-			wantMessage: "Camunda 8.9 needs PostgreSQL 14 or later: the server runs latest",
+			wantMessage: "Camunda 8.9 needs PostgreSQL 14 or later: the server version is latest",
 		},
 		{
 			name: "8.10 on Elasticsearch 9.2", cluster: "8.10.13", kind: storageKindElasticsearch, server: "9.2.8",
-			wantMessage: "Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server runs 9.2.8",
+			wantMessage: "Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server version is 9.2.8",
 		},
 		{name: "8.10 on Elasticsearch 9.4", cluster: "8.10.13", kind: storageKindElasticsearch, server: "9.4.0"},
 		{name: "8.10 on Elasticsearch 8.19", cluster: "8.10.13", kind: storageKindElasticsearch, server: "8.19.26"},
 		{name: "8.9 on Elasticsearch 9.2", cluster: "8.9.31", kind: storageKindElasticsearch, server: "9.2.8"},
 		{
 			name: "8.9 on Elasticsearch 8.18", cluster: "8.9.31", kind: storageKindElasticsearch, server: "8.18.3",
-			wantMessage: "Camunda 8.9 needs Elasticsearch 8.19 or later, or 9.2 or later: the server runs 8.18.3",
+			wantMessage: "Camunda 8.9 needs Elasticsearch 8.19 or later, or 9.2 or later: the server version is 8.18.3",
 		},
 	}
 

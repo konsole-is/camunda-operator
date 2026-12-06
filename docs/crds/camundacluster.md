@@ -228,10 +228,10 @@ status:
     - type: Ready
       status: "False"
       reason: UnsupportedVersion
-      message: 'Camunda 8.10 needs PostgreSQL 15 or later: the server runs 14'
+      message: 'Camunda 8.10 needs PostgreSQL 15 or later: the server version is 14'
 ```
 
-To clear the refusal, upgrade the server to the floor of the minor. The operator reads the version of the server again within 10 minutes, and the cluster then continues. On Elasticsearch, the message names both majors, for example `Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server runs 9.2.8`.
+To clear the refusal, upgrade the server to the floor of the minor. The operator reads the version of the server again within 10 minutes, and the cluster then continues. On Elasticsearch, the message names both majors, for example `Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server version is 9.2.8`.
 
 One `CamundaCluster` writes one backend. Camunda fixes the index names and the tables, so two clusters on one backend write each other's data. A restore of one of them deletes the data of the other.
 
