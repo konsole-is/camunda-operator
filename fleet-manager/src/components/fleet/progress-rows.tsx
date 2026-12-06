@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { type ConditionLike } from "./status";
 import { StatusChip } from "./status-chip";
 import { StatusDot } from "./status-dot";
+import { StatusLabel } from "./status-label";
 
 /** ProgressRow is one row of the progress after a create: a request or the cluster. */
 export type ProgressRow = {
@@ -28,6 +29,9 @@ export function ProgressRows({
   rows: ProgressRow[];
   done?: ReactNode;
 }) {
+  const labels = [
+    ...new Set(rows.flatMap((row) => row.checks.map((check) => check.label))),
+  ];
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {ready && (
@@ -39,9 +43,11 @@ export function ProgressRows({
         </div>
       )}
       <ol
-        // From sm, the checks of each row stand in shared columns, so that
-        // their dots line up from row to row.
-        style={{ "--progress-columns": columnsOf(rows) } as CSSProperties}
+        // From sm, each check label has its own column, so that the dots of
+        // one check line up from row to row.
+        style={
+          { "--progress-columns": columnsOf(rows, labels) } as CSSProperties
+        }
         className="flex flex-col divide-y divide-divider rounded-md border border-border sm:grid sm:grid-cols-(--progress-columns) sm:gap-x-4"
       >
         {rows.map((row) => (
@@ -49,23 +55,32 @@ export function ProgressRows({
             key={row.id}
             className="flex flex-col gap-1 px-3 py-2 sm:col-span-full sm:grid sm:grid-cols-subgrid sm:items-start sm:gap-x-4"
           >
-            <div className="min-w-0">
+            <div className="min-w-0 sm:col-start-1 sm:row-start-1">
               <p className="text-sm font-medium text-text">{row.label}</p>
               {row.detail && <p className="text-xs text-muted">{row.detail}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:contents">
               {row.checks.map((check) => (
-                <span
+                <StatusLabel
                   key={check.label}
-                  className="inline-flex h-5 items-center gap-1.5 text-xs whitespace-nowrap text-text-2"
+                  dot={
+                    <StatusDot
+                      label={check.label}
+                      condition={check.condition}
+                    />
+                  }
+                  className="text-xs leading-5 whitespace-nowrap text-text-2"
+                  style={{
+                    gridColumnStart: labels.indexOf(check.label) + 2,
+                    gridRowStart: 1,
+                  }}
                 >
-                  <StatusDot label={check.label} condition={check.condition} />
                   <span aria-hidden>{check.label}</span>
-                </span>
+                </StatusLabel>
               ))}
             </div>
             {row.summary && (
-              <p className="text-xs text-muted sm:col-start-[-2] sm:py-0.5">
+              <p className="text-xs text-muted sm:col-start-[-2] sm:row-start-1 sm:py-0.5">
                 {row.summary}
               </p>
             )}
@@ -77,8 +92,7 @@ export function ProgressRows({
   );
 }
 
-function columnsOf(rows: ProgressRow[]): string {
-  const checks = Math.max(0, ...rows.map((row) => row.checks.length));
+function columnsOf(rows: ProgressRow[], labels: string[]): string {
   const summary = rows.some((row) => row.summary) ? " 14rem" : "";
-  return `minmax(0,1fr)${" max-content".repeat(checks)}${summary}`;
+  return `minmax(0,1fr)${" max-content".repeat(labels.length)}${summary}`;
 }
