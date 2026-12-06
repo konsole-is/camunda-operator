@@ -96,6 +96,10 @@ const (
 //     https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/search-process-instances/
 //   - GET /v2/authentication/me
 //     https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/get-authentication/
+//   - POST /v2/jobs/activation ({"type": ..., "maxJobsToActivate": ..., "timeout": ...})
+//     https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/activate-jobs/
+//   - POST /v2/jobs/{jobKey}/completion
+//     https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/complete-job/
 //
 // The web applications answer under /operate/, /tasklist/, and /admin/
 // (https://docs.camunda.io/docs/reference/announcements-release-notes/890/890-announcements/#identity).
@@ -108,9 +112,21 @@ const (
 	// without credentials, and the user of a browser session with the value
 	// of the username claim.
 	pathAuthenticationMe = "/v2/authentication/me"
+	pathJobActivation    = "/v2/jobs/activation"
+	// pathJobCompletion takes the job key.
+	pathJobCompletion = "/v2/jobs/%s/completion"
 )
 
 var webAppPaths = []string{"/operate/", "/tasklist/", "/admin/"}
+
+// activatedJob is a job as the job activation of the gateway returns it.
+// Variables holds every variable of the task scope, with each secret
+// reference of an input mapping replaced by the value from the secret store.
+type activatedJob struct {
+	JobKey             string         `json:"jobKey"`
+	ProcessInstanceKey string         `json:"processInstanceKey"`
+	Variables          map[string]any `json:"variables"`
+}
 
 // newCluster returns the CamundaCluster of a flow: the 8.9 default topology
 // (one broker, one standalone gateway that hosts the web applications) on
@@ -709,19 +725,7 @@ func itRunsTheOrchestrationCluster(cluster *v1.CamundaCluster) {
 
 	It("deploys a process, starts an instance, and finds it in secondary storage", func() {
 		By("deploying the process")
-		dir, err := utils.GetProjectDir()
-		Expect(err).NotTo(HaveOccurred())
-		bpmn, err := os.ReadFile(filepath.Join(dir, "test", "e2e", "testdata", processFile))
-		Expect(err).NotTo(HaveOccurred())
-
-		resp, err := camundaREST(
-			cluster, "deploy", http.MethodPost, pathDeployments,
-			map[string]string{processFile: string(bpmn)},
-			"-F", "resources=@/tmp/"+processFile,
-		)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
-		Expect(resp.Body).To(ContainSubstring(`"processDefinitionId":"` + processID + `"`))
+		deployProcess(cluster, processFile, processID)
 
 		By("starting an instance")
 		startInstance(cluster)
@@ -731,12 +735,36 @@ func itRunsTheOrchestrationCluster(cluster *v1.CamundaCluster) {
 	})
 }
 
+// deployProcess deploys the BPMN file testdata/<file> through the gateway and
+// asserts that the deployment holds the process id.
+func deployProcess(cluster *v1.CamundaCluster, file, id string) {
+	dir, err := utils.GetProjectDir()
+	Expect(err).NotTo(HaveOccurred())
+	bpmn, err := os.ReadFile(filepath.Join(dir, "test", "e2e", "testdata", file))
+	Expect(err).NotTo(HaveOccurred())
+
+	resp, err := camundaREST(
+		cluster, "deploy", http.MethodPost, pathDeployments,
+		map[string]string{file: string(bpmn)},
+		"-F", "resources=@/tmp/"+file,
+	)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
+	Expect(resp.Body).To(ContainSubstring(`"processDefinitionId":"` + id + `"`))
+}
+
 // startInstance starts one instance of the e2e process through the gateway
 // and returns its process instance key.
 func startInstance(cluster *v1.CamundaCluster) string {
+	return startInstanceOf(cluster, processID)
+}
+
+// startInstanceOf starts one instance of the process with id through the
+// gateway and returns its process instance key.
+func startInstanceOf(cluster *v1.CamundaCluster, id string) string {
 	resp, err := camundaREST(
 		cluster, "start", http.MethodPost, pathProcessInstances, nil,
-		"-H", "Content-Type: application/json", "-d", `{"processDefinitionId":"`+processID+`"}`,
+		"-H", "Content-Type: application/json", "-d", `{"processDefinitionId":"`+id+`"}`,
 	)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
@@ -816,6 +844,66 @@ func expectInstanceGone(g Gomega, cluster *v1.CamundaCluster, key string) {
 	g.Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
 	g.Expect(json.Unmarshal([]byte(resp.Body), &result)).To(Succeed(), resp.Body)
 	g.Expect(result.Items).To(BeEmpty(), resp.Body)
+}
+
+// expectInstanceCompleted waits until the process instance search reports the
+// instance with key as completed. The search reads secondary storage, so it
+// proves that the exporter wrote the completion.
+func expectInstanceCompleted(cluster *v1.CamundaCluster, key string) {
+	var result struct {
+		Items []struct {
+			ProcessInstanceKey string `json:"processInstanceKey"`
+			State              string `json:"state"`
+		} `json:"items"`
+	}
+
+	Eventually(func(g Gomega) {
+		resp, err := camundaREST(
+			cluster, "search-completed", http.MethodPost, pathInstanceSearch, nil,
+			"-H", "Content-Type: application/json", "-d", `{"filter":{"processInstanceKey":"`+key+`"}}`,
+		)
+		g.Expect(err).NotTo(HaveOccurred())
+		g.Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
+		g.Expect(json.Unmarshal([]byte(resp.Body), &result)).To(Succeed(), resp.Body)
+		g.Expect(result.Items).To(HaveLen(1), resp.Body)
+		g.Expect(result.Items[0].State).To(Equal("COMPLETED"), resp.Body)
+	}, ccAPITimeout).Should(Succeed())
+}
+
+// activateJob activates one job of jobType through the gateway and returns
+// it. It is written for Eventually: it fails while no job of the type is
+// ready. The job stays with this call for a minute. After that, another call
+// can activate it again.
+func activateJob(g Gomega, cluster *v1.CamundaCluster, jobType string) activatedJob {
+	request := fmt.Sprintf(
+		`{"type":%q,"worker":"e2e","maxJobsToActivate":1,"timeout":60000,"requestTimeout":10000}`,
+		jobType,
+	)
+	resp, err := camundaREST(
+		cluster, "activate", http.MethodPost, pathJobActivation, nil,
+		"-H", "Content-Type: application/json", "-d", request,
+	)
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
+
+	var result struct {
+		Jobs []activatedJob `json:"jobs"`
+	}
+	g.Expect(json.Unmarshal([]byte(resp.Body), &result)).To(Succeed(), resp.Body)
+	g.Expect(result.Jobs).To(HaveLen(1), "no job of type %q is ready: %s", jobType, resp.Body)
+
+	return result.Jobs[0]
+}
+
+// completeJob completes the job with key through the gateway, with no
+// variables. It is written for Eventually.
+func completeJob(g Gomega, cluster *v1.CamundaCluster, key string) {
+	resp, err := camundaREST(
+		cluster, "complete", http.MethodPost, fmt.Sprintf(pathJobCompletion, key), nil,
+		"-H", "Content-Type: application/json", "-d", `{}`,
+	)
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(resp.Status).To(Equal(http.StatusNoContent), resp.Body)
 }
 
 // camundaREST calls path on the gateway Service of cluster with the

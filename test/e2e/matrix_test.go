@@ -21,7 +21,10 @@ package e2e
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -79,4 +82,49 @@ func versionEnv(minor string) ([]string, error) {
 	}
 
 	return slices.Concat(sharedVersionEnv, managementVersionEnv[facts.Management]), nil
+}
+
+// matrixEnv returns the variables of the matrix entry of minor, as the file
+// test/e2e/matrix/<minor>.env holds them. A flow that crosses two minors
+// reads the versions of the other minor with it.
+func matrixEnv(minor camundaversion.Minor) (map[string]string, error) {
+	dir, err := utils.GetProjectDir()
+	if err != nil {
+		return nil, err
+	}
+
+	path := filepath.Join(dir, "test", "e2e", "matrix", string(minor)+".env")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading the matrix entry of %s: %w", minor, err)
+	}
+
+	env := map[string]string{}
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		name, value, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("%s: line %q is not NAME=VALUE", path, line)
+		}
+		env[name] = value
+	}
+
+	return env, nil
+}
+
+// previousMinor returns the supported minor before m, the minor that a
+// cluster of m upgrades from. It reports false for the oldest supported minor
+// and for a minor that the operator does not support.
+func previousMinor(m camundaversion.Minor) (camundaversion.Minor, bool) {
+	minors := camundaversion.Minors()
+	i := slices.Index(minors, m)
+	if i <= 0 {
+		return "", false
+	}
+
+	return minors[i-1], true
 }
