@@ -122,7 +122,7 @@ kubectl apply --server-side -n my-management-ns -f $KC/kubernetes.yml
 kubectl rollout status deployment/keycloak-operator -n my-management-ns
 ```
 
-The Keycloak Operator release must match the Keycloak `version` of step 6. With Camunda 8.9, keep that version below 26.7.0. [The operator runs Keycloak](crds/camundamanagementcluster.md#the-operator-runs-keycloak) gives the reason.
+The Keycloak Operator release must match the Keycloak `version` of step 6. With Camunda 8.9 or 8.10, keep that version below 26.7.0. [The operator runs Keycloak](crds/camundamanagementcluster.md#the-operator-runs-keycloak) gives the reason.
 
 Use `--server-side` for each file above. Some of these files carry a CRD that is larger than the annotation that client-side apply writes. Server-side apply works for every file.
 
