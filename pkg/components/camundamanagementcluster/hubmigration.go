@@ -380,7 +380,8 @@ func RestapiWriters(restapi *appsv1.Deployment, sets []appsv1.ReplicaSet, pods [
 }
 
 // DatabaseAddress returns "<host>:<port>/<database>" of db, with the host in
-// lower case, the address that two DatabaseConfigs of one database share. It is empty for a nil db.
+// lower case. Two DatabaseConfigs of one database share this address. It is
+// empty for a nil db.
 func DatabaseAddress(db *Database) string {
 	if db == nil {
 		return ""
@@ -518,11 +519,11 @@ func SpentHubBackup(mc *v1.CamundaManagementCluster, hub *Database) bool {
 
 // AimHubMove points the record of the move of mc at the database that
 // spec.hub reads now, with hub its resolved database, and reports whether
-// the record changed. A plane without spec.hub records no move, and the
-// record of a Hub on a migrated database stays, unless it holds a running migration
-// of another database. A migration that stops
-// because of the new aim joins the interrupted databases. Call SpentHubBackup
-// first: the annotation belongs to the old aim.
+// the record changed. A plane without spec.hub records no move. The record
+// of a Hub on a migrated database stays, unless it holds a running migration
+// of another database. A migration that stops because of the new aim joins
+// the interrupted databases. Call SpentHubBackup first: the annotation
+// belongs to the old aim.
 func AimHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
 	var target string
 	if mc.Spec.Hub != nil {

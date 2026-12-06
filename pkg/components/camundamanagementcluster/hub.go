@@ -271,10 +271,9 @@ func hubRestapiEnv(in Input) []corev1.EnvVar {
 }
 
 // hubRestapiClustersEnv renders the cluster list of the restapi process, and
-// none for the migration pod. A change of the
-// list rolls the pod, and a roll during the migration starts it over. Hub
-// builds its environments from the clusters that the stored projects name,
-// not from this list.
+// none for the migration pod, because a change of the list rolls the pod.
+// Hub builds its environments from the clusters that the stored projects
+// name, not from this list.
 func hubRestapiClustersEnv(in Input) []corev1.EnvVar {
 	if in.HubPhase == HubPhaseMigrate {
 		return nil
