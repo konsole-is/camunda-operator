@@ -45,7 +45,7 @@ var hubMigrationReasons = map[string]bool{
 // hubMigration decides the step of the move from Web Modeler to Hub that this
 // reconcile renders, with the input in that the reconcile resolved. It writes
 // what the step relies on before any component applies: that the plane ran
-// Web Modeler, a migration that stopped, and Migrating before Hub starts the
+// Web Modeler, the database of the move, and Migrating before Hub starts the
 // migration. It also takes off a backup annotation that no move waits for.
 //
 // The reads go through APIReader. The caches of the operator hold only the
@@ -87,9 +87,9 @@ func (r *Reconciler) hubMigration(
 			return components.HubMigration{}, err
 		}
 	}
-	if components.RetargetHubMove(mc, hub) {
+	if components.AimHubMove(mc, hub) {
 		if err := component.FlushStatus(ctx, rec); err != nil {
-			return components.HubMigration{}, fmt.Errorf("recording the stopped migration: %w", err)
+			return components.HubMigration{}, fmt.Errorf("recording the database of the move: %w", err)
 		}
 	}
 

@@ -104,16 +104,16 @@ const (
 	// Keycloak of that realm is gone for good.
 	ForgetCallbackRealmAnnotation = "camunda.io/forget-callback-realm"
 	// HubMigrationBackupAnnotation is the annotation of a
-	// CamundaManagementCluster that confirms a backup of the Web Modeler
-	// database. Hub starts to migrate that database only when the value is
-	// "true". A started migration continues without the annotation.
+	// CamundaManagementCluster that confirms a backup of the database of Hub.
+	// On a plane that ran Web Modeler, Hub starts to migrate that database
+	// only when the value is "true". A started migration continues without
+	// the annotation.
 	HubMigrationBackupAnnotation = "camunda.io/hub-migration-backup-taken"
 	// HubServingLabel is the pod label that the Hub restapi Service selects
-	// on. The pod that migrates the Web Modeler database carries "false", so
-	// no traffic reaches it.
+	// on. The migration pod carries "false", so no traffic reaches it.
 	HubServingLabel = "camunda.io/hub-serving"
-	// HubMigrationLabel marks the Hub restapi pod that migrates the Web
-	// Modeler database, with the value "true".
+	// HubMigrationLabel marks the Hub restapi pod that migrates the database
+	// of Hub, with the value "true".
 	HubMigrationLabel = "camunda.io/hub-migration"
 	// FieldManager owns every resource of the management cluster itself, the
 	// ManagementAuthConfig included.

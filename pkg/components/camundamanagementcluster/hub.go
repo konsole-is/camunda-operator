@@ -33,7 +33,7 @@ import (
 )
 
 // MutationHubMigration is the mutation of both Hub Deployments that renders
-// the migration of the Web Modeler database. It is active only while
+// the migration of the database of Hub. It is active only while
 // Input.HubPhase is HubPhaseMigrate.
 const MutationHubMigration = "HubMigration"
 
@@ -152,11 +152,11 @@ func hubComponents(in Input) (Built, error) {
 }
 
 // hubMigrationRestapi runs the restapi process as the one pod that migrates
-// the Web Modeler database, while in.HubPhase is HubPhaseMigrate. Hub runs
+// the database of Hub, while in.HubPhase is HubPhaseMigrate. Hub runs
 // the migration before its health endpoints answer, so a liveness or a
 // startup probe would restart a migration that takes longer than the probe
 // allows. The Recreate strategy stops the pod before a changed template
-// starts another one, so two pods never migrate at once.
+// starts another one.
 func hubMigrationRestapi(in Input) deployment.Mutation {
 	return deployment.Mutation{
 		Name:    MutationHubMigration,

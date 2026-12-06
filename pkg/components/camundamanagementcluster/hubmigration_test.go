@@ -68,7 +68,7 @@ func pass(mc *v1.CamundaManagementCluster, databases Databases, seen HubObservat
 	if SpentHubBackup(mc, databases.Hub) {
 		delete(mc.Annotations, HubMigrationBackupAnnotation)
 	}
-	RetargetHubMove(mc, databases.Hub)
+	AimHubMove(mc, databases.Hub)
 	step := DecideHubMigration(mc, databases, seen)
 	SetHubStatus(mc, step, true)
 
@@ -268,11 +268,11 @@ func TestAStoppedMigrationIsNamedUntilItCompletes(t *testing.T) {
 	mc.Annotations = backupTaken()
 	assert.Equal(t, HubPhaseMigrate, pass(mc, hubDatabases(), HubObservation{}).Phase)
 	pass(mc, hubDatabases(), HubObservation{HubPods: []corev1.Pod{readyPod("hub-0", hubAddress)}})
-	assert.Empty(t, mc.Status.Hub.InterruptedDatabaseAddress)
+	assert.Empty(t, mc.Status.Hub.InterruptedDatabases)
 }
 
 // A migration pod reports a failure of its restapi container. A pod that
-// finished or that terminates reports nothing.
+// finished reports nothing.
 func TestAMigrationReportsOnlyAFailureOfALivePod(t *testing.T) {
 	t.Parallel()
 
@@ -286,17 +286,10 @@ func TestAMigrationReportsOnlyAFailureOfALivePod(t *testing.T) {
 		Terminated: &corev1.ContainerStateTerminated{ExitCode: 137, Reason: "Error"},
 	}})
 	evicted.Status.Phase = corev1.PodFailed
-	terminating := namedPod(
-		"hub-old",
-		corev1.ContainerStatus{RestartCount: 2, LastTerminationState: corev1.ContainerState{
-			Terminated: &corev1.ContainerStateTerminated{ExitCode: 1, Reason: "Error"},
-		}},
-	)
-	terminating.DeletionTimestamp = new(metav1.Now())
 	replacement := namedPod("hub-new", corev1.ContainerStatus{})
 	assert.Equal(
 		t, "One Hub pod migrates the database at "+hubAddress+". Hub serves when that pod is ready",
-		decide(evicted, terminating, replacement).Message,
+		decide(evicted, replacement).Message,
 	)
 
 	for pod, want := range map[string]corev1.ContainerStatus{
@@ -325,8 +318,8 @@ func TestSetHubStatusKeepsTheMigratedDatabases(t *testing.T) {
 	t.Parallel()
 
 	mc := hubPlane()
-	mc.Status.Hub = &v1.HubStatus{RanWebModeler: true, InterruptedDatabaseAddress: hubAddress}
-	for i := range maxMigratedDatabases {
+	mc.Status.Hub = &v1.HubStatus{RanWebModeler: true, InterruptedDatabases: []string{hubAddress}}
+	for i := range maxRecordedDatabases {
 		mc.Status.Hub.MigratedDatabases = append(mc.Status.Hub.MigratedDatabases, fmt.Sprintf("db-%d", i))
 	}
 	completed := HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted, Target: hubAddress}
@@ -336,17 +329,17 @@ func TestSetHubStatusKeepsTheMigratedDatabases(t *testing.T) {
 	assert.Equal(t, mc.Status.Hub, refused.Status.Hub)
 
 	SetHubStatus(mc, completed, true)
-	assert.Len(t, mc.Status.Hub.MigratedDatabases, maxMigratedDatabases)
+	assert.Len(t, mc.Status.Hub.MigratedDatabases, maxRecordedDatabases)
 	assert.Equal(t, "db-1", mc.Status.Hub.MigratedDatabases[0])
-	assert.Equal(t, hubAddress, mc.Status.Hub.MigratedDatabases[maxMigratedDatabases-1])
-	assert.Empty(t, mc.Status.Hub.InterruptedDatabaseAddress)
+	assert.Equal(t, hubAddress, mc.Status.Hub.MigratedDatabases[maxRecordedDatabases-1])
+	assert.Empty(t, mc.Status.Hub.InterruptedDatabases)
 
 	mc.Spec.Hub = nil
 	SetHubStatus(mc, HubMigration{}, true)
 	assert.Empty(t, mc.Status.Hub.Migration)
 	assert.Empty(t, mc.Status.Hub.MigrationDatabaseAddress)
 	assert.True(t, mc.Status.Hub.RanWebModeler)
-	assert.Len(t, mc.Status.Hub.MigratedDatabases, maxMigratedDatabases)
+	assert.Len(t, mc.Status.Hub.MigratedDatabases, maxRecordedDatabases)
 }
 
 // The annotation is spent when no move waits for it: without Hub, once the
@@ -475,4 +468,90 @@ func TestRestapiWritersNamesWhatCanStillRun(t *testing.T) {
 		RestapiWriters(restapi, []appsv1.ReplicaSet{set}, []corev1.Pod{terminating, finished}),
 	)
 	assert.Empty(t, RestapiWriters(nil, nil, []corev1.Pod{finished}))
+}
+
+// Running Web Modeler again makes each database need its migration again, so
+// a Hub that returns to a migrated database waits for a backup.
+func TestWebModelerClearsTheMigratedDatabases(t *testing.T) {
+	t.Parallel()
+
+	mc := hubPlane()
+	mc.Status.Hub = &v1.HubStatus{RanWebModeler: true, MigratedDatabases: []string{hubAddress}}
+	assert.Equal(t, HubPhaseNormal, pass(mc, hubDatabases(), HubObservation{}).Phase)
+
+	hub := mc.Spec.Hub
+	mc.Spec.Hub = nil
+	withWebModeler(mc)
+	pass(mc, Databases{}, HubObservation{})
+	assert.Empty(t, mc.Status.Hub.MigratedDatabases)
+
+	mc.Spec.WebModeler, mc.Spec.Hub = nil, hub
+	assert.Equal(t, v1.ReasonAwaitingBackup, pass(mc, hubDatabases(), HubObservation{}).Reason)
+}
+
+// A migration pod that still stops, after a suspension or a drain, holds the
+// next migration pod back.
+func TestAStoppingMigrationPodHoldsTheNextOne(t *testing.T) {
+	t.Parallel()
+
+	mc := hubPlane()
+	mc.Status.Hub = &v1.HubStatus{Migration: v1.HubMigrationMigrating, MigrationDatabaseAddress: hubAddress}
+	stopping := namedPod("hub-0", corev1.ContainerStatus{})
+	stopping.DeletionTimestamp = new(metav1.Now())
+
+	step := DecideHubMigration(mc, hubDatabases(), HubObservation{HubPods: []corev1.Pod{stopping}})
+	assert.Equal(t, HubPhaseQuiesce, step.Phase)
+	assert.Equal(t, string(component.PrerequisiteNotMet), step.Reason)
+	assert.Contains(t, step.Message, "Pod hub-0")
+	assert.Equal(t, v1.HubMigrationMigrating, step.Record)
+	assert.True(t, step.Polls)
+	assert.Equal(t, HubPhaseMigrate, DecideHubMigration(mc, hubDatabases(), HubObservation{}).Phase)
+}
+
+// A confirmation belongs to the database that the move records in the pass
+// that sees it, also while the move waits for writers. When that database
+// changes, the confirmation is spent.
+func TestAConfirmationBelongsToTheDatabaseOfItsPass(t *testing.T) {
+	t.Parallel()
+
+	mc := hubPlane()
+	mc.Status.Hub = &v1.HubStatus{RanWebModeler: true}
+	mc.Annotations = backupTaken()
+	writers := HubObservation{WebModeler: []string{"Pod web-modeler-0"}}
+
+	assert.Equal(t, string(component.PrerequisiteNotMet), pass(mc, hubDatabases(), writers).Reason)
+	assert.Equal(t, hubAddress, mc.Status.Hub.MigrationDatabaseAddress)
+	assert.Empty(t, mc.Status.Hub.Migration)
+	assert.Contains(t, mc.Annotations, HubMigrationBackupAnnotation)
+
+	pass(mc, modelerDatabases(), writers)
+	assert.NotContains(t, mc.Annotations, HubMigrationBackupAnnotation)
+	assert.Equal(t, modelerAddress, mc.Status.Hub.MigrationDatabaseAddress)
+	assert.Equal(t, v1.ReasonAwaitingBackup, pass(mc, modelerDatabases(), HubObservation{}).Reason)
+}
+
+// Each migration that stopped before it completed stays named, also when Hub
+// leaves the plane or moves twice, until that migration completes.
+func TestStoppedMigrationsStayNamed(t *testing.T) {
+	t.Parallel()
+
+	mc := hubPlane()
+	mc.Status.Hub = &v1.HubStatus{
+		RanWebModeler:            true,
+		Migration:                v1.HubMigrationMigrating,
+		MigrationDatabaseAddress: hubAddress,
+	}
+	hub := mc.Spec.Hub
+	mc.Spec.Hub = nil
+	pass(mc, Databases{}, HubObservation{})
+	assert.Equal(t, []string{hubAddress}, mc.Status.Hub.InterruptedDatabases)
+
+	mc.Spec.Hub = hub
+	mc.Annotations = backupTaken()
+	assert.Equal(t, HubPhaseMigrate, pass(mc, modelerDatabases(), HubObservation{}).Phase)
+	third := Databases{Hub: &Database{Host: "postgres.camunda.svc", Port: 5432, Name: "third"}}
+	step := pass(mc, third, HubObservation{})
+	assert.Equal(t, []string{hubAddress, modelerAddress}, mc.Status.Hub.InterruptedDatabases)
+	assert.Contains(t, step.Message, "The migration of the database at "+hubAddress+" stopped")
+	assert.Contains(t, step.Message, "The migration of the database at "+modelerAddress+" stopped")
 }

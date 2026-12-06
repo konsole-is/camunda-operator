@@ -310,6 +310,33 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("waits for a backup again after the plane ran Web Modeler on a migrated database", func() {
+		s := newScenario(withWebModeler)
+		database := awaitWebModelerDatabase(s)
+		latest := readManagementCluster(Default, s.mc)
+		modeler, identity := latest.Spec.WebModeler.DeepCopy(), latest.Spec.Identity.Version
+		moveToHubOn(s.mc, database, true)
+		serveHub(s)
+
+		updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) {
+			mc.Spec.Hub, mc.Spec.WebModeler, mc.Spec.Identity.Version = nil, modeler, identity
+		})
+		Eventually(func(g Gomega) {
+			g.Expect(readManagementCluster(g, s.mc).Status.Hub.MigratedDatabases).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+		Expect(k8sClient.DeleteAllOf(
+			ctx, &corev1.Pod{}, client.InNamespace(s.namespace),
+			client.MatchingLabels(components.HubRestapiPodLabels(s.mc)), client.GracePeriodSeconds(0),
+		)).To(Succeed())
+
+		startHub(s.mc, modeler, database, false)
+
+		Eventually(func(g Gomega) {
+			g.Expect(conditionOf(g, s.mc, v1.ConditionHubReady).Reason).To(Equal(v1.ReasonAwaitingBackup))
+		}, timeout, interval).Should(Succeed())
+		expectDeploymentGone(Default, s.namespace, components.HubRestapiName(s.mc))
+	})
+
 	It("does not wait for a backup again after the move completed", func() {
 		s := newScenario(withWebModeler)
 		database := awaitWebModelerDatabase(s)

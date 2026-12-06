@@ -142,19 +142,16 @@ const (
 	// PEM form.
 	ReasonInvalidCABundle = "InvalidCABundle"
 
-	// ReasonAwaitingBackup means that hub names the database that Web Modeler
-	// used, and that Hub waits for a backup of it. Web Modeler is gone. Hub
-	// migrates the Web Modeler data in that database when it first starts,
-	// and the migration cannot be undone. Back up the database, then set the
-	// annotation camunda.io/hub-migration-backup-taken: "true" on the
+	// ReasonAwaitingBackup means that the plane ran Web Modeler, and that Hub
+	// waits for a backup of a database with no completed migration. Back up
+	// the database, then set the annotation
+	// camunda.io/hub-migration-backup-taken: "true" on the
 	// CamundaManagementCluster. HubReady and Ready carry this reason.
 	ReasonAwaitingBackup = "AwaitingBackup"
-	// ReasonMigrating means that Hub moves the Web Modeler data to its own
-	// schema. One Hub pod runs the migration, and no Service sends traffic to
-	// it. Hub serves when that pod is ready. When the pod fails, the message
-	// says why, and the operator does not roll back. HubReady and Ready carry
-	// this reason. While Web Modeler stops, HubReady reads PrerequisiteNotMet
-	// instead.
+	// ReasonMigrating means that one Hub pod migrates the database of Hub, or
+	// starts to. No Service sends traffic to it, and Hub serves when it is
+	// ready. When the pod fails, the message says why, and the operator does
+	// not roll back. HubReady and Ready carry this reason.
 	ReasonMigrating = "Migrating"
 )
 
@@ -733,15 +730,18 @@ type HubStatus struct {
 	// that Hub reads its datasource URL from.
 	// +optional
 	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
-	// InterruptedDatabaseAddress is a database whose migration stopped before
-	// it completed, because Hub moved to another database. Keep its backup
-	// from before the migration.
+	// InterruptedDatabases are the databases whose migration stopped before it
+	// completed, because Hub moved to another database or left the plane,
+	// oldest first. Keep their backups from before the migration. Beyond 16
+	// databases, the oldest one is dropped.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
 	// +optional
-	InterruptedDatabaseAddress string `json:"interruptedDatabaseAddress,omitempty"`
-	// MigratedDatabases are the databases that a migration completed on,
-	// oldest first. Hub starts on one of them without a migration. Beyond 16
-	// databases, the oldest one is dropped, and Hub migrates it again when it
-	// returns to it.
+	InterruptedDatabases []string `json:"interruptedDatabases,omitempty"`
+	// MigratedDatabases are the databases that a migration completed on since
+	// Web Modeler last ran, oldest first. Hub starts on one of them without a
+	// migration. Beyond 16 databases, the oldest one is dropped, and Hub
+	// migrates it again when it returns to it.
 	// +listType=set
 	// +kubebuilder:validation:MaxItems=16
 	// +optional

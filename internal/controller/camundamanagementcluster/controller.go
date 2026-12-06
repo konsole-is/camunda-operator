@@ -192,8 +192,7 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // them together. The pass that first records the realm of the login callbacks
 // writes it once more, before the components apply, because Management
 // Identity registers those callbacks as it starts. The move from Web Modeler
-// to Hub writes the database of Web Modeler and the start of a migration the
-// same way, before the components apply. A pass that deletes the
+// to Hub writes its record the same way, before the components apply. A pass that deletes the
 // resource writes the status once, to clear that record before it gives the
 // realm back.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {

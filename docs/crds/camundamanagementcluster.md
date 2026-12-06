@@ -492,7 +492,7 @@ Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user o
 
 ### Move from Web Modeler to Hub
 
-Hub starts on each database in two steps. First, one Hub pod migrates the database, and nobody can sign in to Hub. When that pod is ready, Hub serves with all its replicas. `status.hub.migratedDatabases` then lists the database, and Hub starts on it at once from then on.
+Hub starts on each database in two steps. First, one Hub pod migrates the database, and nobody can sign in to Hub. When that pod is ready, Hub serves with all its replicas. `status.hub.migratedDatabases` then lists the database, and Hub starts on it at once from then on, until the plane runs Web Modeler again.
 
 A plane that never ran Web Modeler takes both steps by itself. On a plane that ran Web Modeler, the migration waits until you confirm a backup of the database. This holds for every database without a completed migration, also one that Web Modeler never used. The operator cannot tell which database holds the projects of Web Modeler.
 
@@ -538,7 +538,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
     ```
 
 4. Back up the database that the message names, with the tools of your database server. Camunda describes the backup in [Backup and restore Hub data](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore).
-5. Confirm the backup with the annotation below. `HubReady` then moves to `Migrating`. An annotation that you set before `AwaitingBackup` also counts. The migration then starts as soon as Web Modeler is gone. So set it only after the backup of step 4:
+5. Confirm the backup with the annotation below. `HubReady` then moves to `Migrating`. An annotation that you set before `AwaitingBackup` also counts, as long as the database of Hub does not change. The migration then starts as soon as Web Modeler is gone. So set it only after the backup of step 4:
 
     ```shell
     kubectl annotate camundamanagementcluster my-management -n my-management-ns \
@@ -551,7 +551,7 @@ Hub can take over the projects of Web Modeler 8.9. Point `hub.databaseConfigRef`
     kubectl logs -n my-management-ns deployment/my-management-hub-restapi
     ```
 
-No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of `spec.hub`, or of a Secret that `spec.hub` names, restarts the migration pod. A change of a Secret that only `hub.restapi.extraEnv` references does not restart it. After a restart, Hub continues with the part of the migration that did not complete. When the migration is complete, `status.hub.migration` reads `Completed`, and the operator removes the annotation.
+No health check restarts Hub while it migrates. An attached cluster that joins, leaves, or upgrades does not restart it either. A change of the Hub configuration can restart the migration pod. After a restart, Hub continues with the part of the migration that did not complete. When the migration is complete, `status.hub.migration` reads `Completed`, and the operator removes the annotation.
 
 If you point Hub at another database during the migration, the migration pod stops. The operator removes the annotation, and the plane asks for a backup of the new database. The message also names the database whose migration stopped. Keep the backup of that database from before the migration, because the database is now partly migrated. If you point Hub back at it, the plane asks for the annotation again and continues that migration.
 
