@@ -67,6 +67,45 @@ func TestManagementAuthSpecInOIDCModeCarriesTheClaimsOfThePlatformConfig(t *test
 	assert.Equal(t, "azp", spec.ClientIDClaim)
 }
 
+// Hub calls Optimize with the token of the person who is signed in to Hub, and
+// that token carries the audience of the Hub API. A plane that runs Hub names
+// that audience in the contract, in every mode, so Optimize accepts the token.
+func TestManagementAuthSpecNamesTheHubAudienceOnAPlaneThatRunsHub(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		in   Input
+		want string
+	}{
+		"oidc":     {fixtureHubMinimal(t), fixtureWebModelerAPIAudience},
+		"keycloak": {fixtureHubKeycloak(t), keycloakAudienceWebModeler},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, []string{tc.want}, ManagementAuthSpec(tc.in).AdditionalAudiences)
+		})
+	}
+}
+
+// The additional audience follows Hub alone. A plane without Hub names none,
+// also when it runs Web Modeler with the same clients.
+func TestManagementAuthSpecNamesNoAdditionalAudienceWithoutHub(t *testing.T) {
+	t.Parallel()
+
+	for name, in := range map[string]Input{
+		"oidc":                 fixtureMinimal(t),
+		"keycloak":             newKeycloakInput(t, true, nil),
+		"keycloak web modeler": fixtureKeycloakRealistic(t, true),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Empty(t, ManagementAuthSpec(in).AdditionalAudiences)
+		})
+	}
+}
+
 // The contract is cluster-scoped and its owner is namespaced, so the owner
 // labels carry both the name and the namespace of the management cluster.
 func TestContractLabelsCarryTheOwnerAndItsNamespace(t *testing.T) {

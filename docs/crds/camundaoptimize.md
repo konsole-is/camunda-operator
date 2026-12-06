@@ -164,6 +164,12 @@ spec:
 
 Optimize 8.10 still reads the `CAMUNDA_OPTIMIZE_IDENTITY_*` variables that the operator sets. It checks the Optimize permission and looks up users and tenants with them.
 
+### Audiences
+
+On 8.10, Optimize also accepts a token that carries one of the `additionalAudiences` of the [ManagementAuthConfig](managementauthconfig.md#additional-audiences). A management plane that runs Hub names the audience of the Hub API there. Hub then calls Optimize for the person who is signed in to Hub. Optimize 8.9 ignores `additionalAudiences`.
+
+When the contract names an additional audience, the operator sets `CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES` to the `audience` and the `additionalAudiences` of the contract. An `extraEnv` entry with that name replaces the whole list, so name every audience in it.
+
 ### The login callback
 
 After a person signs in, the identity provider sends the browser back to Optimize. The provider accepts only the callback URLs that its Optimize client lists.

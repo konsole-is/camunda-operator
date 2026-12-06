@@ -34,6 +34,7 @@ import (
 // order.
 var registeredMutations = []string{
 	mutationTokenClaims,
+	mutationAudiences,
 	workloadmutations.MutationResources,
 	workloadmutations.MutationSchedulingConstraints,
 	workloadmutations.MutationPodMetadata,
@@ -244,6 +245,73 @@ func TestOptimize89RendersNoTokenClaims(t *testing.T) {
 		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
 		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM")
 		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM")
+	}
+}
+
+// Hub calls the API of Optimize 8.10 with the token of the person who is
+// signed in to Hub. Both workloads accept the audiences of the contract next
+// to the Optimize audience, and keep the variable that the Identity SDK reads.
+func TestOptimize810AcceptsTheAdditionalAudiencesOfTheContract(t *testing.T) {
+	t.Parallel()
+
+	in := withHubAudience(on810(fixtureMinimal(t)))
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assert.Equal(
+			t,
+			"optimize-api,web-modeler-api",
+			envValueNamed(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES"),
+			comp.GetName(),
+		)
+		assert.Equal(t, "optimize-api", envValueNamed(t, env, envIdentityAudience), comp.GetName())
+	}
+}
+
+// The Optimize audience is named once, also when the contract repeats it.
+func TestOptimize810NamesTheOptimizeAudienceOnce(t *testing.T) {
+	t.Parallel()
+
+	in := on810(fixtureMinimal(t))
+	in.Auth.Spec.AdditionalAudiences = []string{"web-modeler-api", "optimize-api"}
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	env := previewedPodTemplate(t, previewObjects(t, comps[0])).Spec.Containers[0].Env
+	assert.Equal(
+		t,
+		"optimize-api,web-modeler-api",
+		envValueNamed(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES"),
+	)
+}
+
+// Without an additional audience, Optimize derives its list from the
+// Optimize audience alone, so the operator renders no list.
+func TestOptimize810RendersNoAudienceListWithoutAnAdditionalAudience(t *testing.T) {
+	t.Parallel()
+
+	comps, err := Build(on810(fixtureRealistic(t)))
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES")
+	}
+}
+
+// The audience list is a setting of 8.10. An 8.9 Optimize gets none, also
+// when the contract names an additional audience.
+func TestOptimize89RendersNoAudienceList(t *testing.T) {
+	t.Parallel()
+
+	comps, err := Build(withHubAudience(fixtureRealistic(t)))
+	require.NoError(t, err)
+
+	for _, comp := range comps {
+		env := previewedPodTemplate(t, previewObjects(t, comp)).Spec.Containers[0].Env
+		assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES")
 	}
 }
 

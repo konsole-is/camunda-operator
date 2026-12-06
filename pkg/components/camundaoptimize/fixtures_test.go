@@ -163,6 +163,14 @@ func on810(in Input) Input {
 	return in
 }
 
+// withHubAudience returns a fixture whose contract names the audience of the
+// Hub API, as a management plane that runs Hub writes it.
+func withHubAudience(in Input) Input {
+	in.Auth.Spec.AdditionalAudiences = []string{"web-modeler-api"}
+
+	return in
+}
+
 // goldenFixtures are the fixtures that the golden test renders, by directory
 // name.
 func goldenFixtures(t *testing.T) map[string]Input {
@@ -174,5 +182,6 @@ func goldenFixtures(t *testing.T) map[string]Input {
 		"under-path":     fixtureUnderPath(t),
 		"minimal-8.10":   on810(fixtureMinimal(t)),
 		"realistic-8.10": on810(fixtureRealistic(t)),
+		"hub-8.10":       withHubAudience(on810(fixtureMinimal(t))),
 	}
 }

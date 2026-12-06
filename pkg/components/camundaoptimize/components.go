@@ -61,6 +61,15 @@ const mutationTokenClaims = "TokenClaims"
 // to tell the bearer token of a person from the token of a client.
 const tokenClaimsSince = ">= 8.10.0-0"
 
+// mutationAudiences is the name of the mutation of audiencesMutation. It comes
+// before the override mutations of the workload, so an extraEnv entry
+// replaces the list.
+const mutationAudiences = "Audiences"
+
+// audiencesSince is the version constraint of audiencesMutation, in the syntax
+// of camundaversion.Gate: Optimize 8.10 and later accept a list of audiences.
+const audiencesSince = ">= 8.10.0-0"
+
 // components are the components of one CamundaOptimize, in reconcile order.
 var components = []string{ComponentWebapp, ComponentImporter}
 
@@ -122,6 +131,7 @@ func Build(in Input) ([]*component.Component, error) {
 func buildComponent(in Input, name string) (*component.Component, error) {
 	workload, err := deployment.NewBuilder(deploymentFor(in, name)).
 		WithMutation(tokenClaimsMutation(in)).
+		WithMutation(audiencesMutation(in)).
 		WithMutation(workloadmutations.Mutations(in.workload(name), optimizeContainer)...).
 		Build()
 	if err != nil {

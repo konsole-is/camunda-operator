@@ -50,6 +50,14 @@ type ManagementAuthConfigSpec struct {
 	// Audience is the audience that access tokens for this client must have.
 	// +kubebuilder:validation:MinLength=1
 	Audience string `json:"audience"`
+	// AdditionalAudiences are the audiences of other applications that call
+	// Optimize with the token of a person, for example Camunda Hub. Optimize
+	// 8.10 and later accepts a token with one of these audiences or with
+	// Audience. An older Optimize ignores them.
+	// +listType=set
+	// +kubebuilder:validation:items:MinLength=1
+	// +optional
+	AdditionalAudiences []string `json:"additionalAudiences,omitempty"`
 	// UsernameClaim is the token claim that holds the username of a person.
 	// Optimize 8.10 and later reads it. Empty means the default of Optimize,
 	// which is "sub".

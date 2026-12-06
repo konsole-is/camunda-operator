@@ -39,6 +39,10 @@ func ContractLabels(mc *v1.CamundaManagementCluster) map[string]string {
 // of Management Identity, and the Optimize client. Every field comes from in.Provider, so the derivation
 // is the same in all three identity provider modes.
 //
+// On a plane that runs Hub, the contract also names the audience of the Hub
+// API as an additional audience: Hub calls Optimize with the token of the
+// person who is signed in to Hub.
+//
 // The client secret reference keeps the namespace it was declared in. The
 // contract is cluster-scoped, so a consumer in another namespace copies the
 // Secret for itself; a rewritten reference would name a copy that only the
@@ -60,6 +64,9 @@ func ManagementAuthSpec(in Input) v1.ManagementAuthConfigSpec {
 	}
 	if optimize.SecretRef != nil {
 		spec.ClientSecretRef = *optimize.SecretRef
+	}
+	if in.Cluster.Spec.Hub != nil {
+		spec.AdditionalAudiences = []string{in.Provider.Clients.WebModelerAPI.Audience}
 	}
 
 	return spec
