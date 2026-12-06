@@ -300,8 +300,10 @@ func readMoveSample(g Gomega, mc *v1.CamundaManagementCluster) moveSample {
 
 // expectQuiesce asserts the samples of a plane that went from Web Modeler to
 // AwaitingBackup: no Hub pod ran, the plane reported PrerequisiteNotMet while
-// a Web Modeler pod was left, and it asked for the backup only after the
-// last one was gone.
+// it waited for Web Modeler to stop, and it neither asked for the backup nor
+// reported Hub as migrating or serving while a Web Modeler pod was left. A
+// sample from before the change to Hub reads the HubReady condition of the
+// 8.9 plane, which is Disabled.
 func expectQuiesce(samples []moveSample) {
 	var reasons []string
 	for _, sample := range samples {
@@ -316,9 +318,9 @@ func expectQuiesce(samples []moveSample) {
 	waited := false
 	for _, sample := range samples {
 		Expect(sample.hubPods).To(BeZero(), "a Hub pod ran before the backup was confirmed:\n%s", report)
-		if sample.webModelerPods > 0 && sample.reason != "" {
-			Expect(sample.reason).To(
-				Equal(string(component.PrerequisiteNotMet)),
+		if sample.webModelerPods > 0 {
+			Expect(sample.reason).NotTo(
+				BeElementOf(v1.ReasonAwaitingBackup, v1.ReasonMigrating, v1.ReasonHealthy),
 				"the plane reported %s while Web Modeler ran:\n%s", sample.reason, report,
 			)
 		}
