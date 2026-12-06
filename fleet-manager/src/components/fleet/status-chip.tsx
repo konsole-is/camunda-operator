@@ -63,7 +63,7 @@ export function ToneChip({
     <span
       {...props}
       className={cn(
-        "inline-flex max-w-full items-start gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex max-w-full min-w-0 items-start gap-1.5 rounded-full px-2.5 py-0.5 text-left text-xs font-medium",
         CHIP_TONE[tone],
         className,
       )}

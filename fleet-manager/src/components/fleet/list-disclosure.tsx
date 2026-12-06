@@ -49,12 +49,12 @@ export function ListDisclosure({
           onKeyDown={() => {
             byKeyboard.current = true;
           }}
-          className="group relative inline-flex max-w-full items-center gap-1 rounded-full outline-none hit-area focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="group relative inline-flex max-w-full items-start gap-1 rounded-full outline-none hit-area focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {children}
           <span
             aria-hidden
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-panel-2 px-1 py-px text-xs font-medium text-text-2 tabular-nums"
+            className="inline-flex min-h-5 shrink-0 items-center gap-0.5 rounded-full border border-border bg-panel-2 px-1 text-xs font-medium text-text-2 tabular-nums"
           >
             {more > 0 && <span className="pl-0.5">{`+${more}`}</span>}
             <ChevronDown className="size-3 transition-transform group-aria-expanded:rotate-180" />
