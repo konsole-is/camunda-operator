@@ -31,14 +31,16 @@ Move the management plane first, then the clusters, then the Optimize of each cl
 
 On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub needs a database. If the plane ran Web Modeler, give Hub the database of Web Modeler. Hub then takes over its projects as workspaces. Otherwise, give Hub a new database. `status.hub.ranWebModeler` reads `true` on a plane that ran Web Modeler. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
 
-1. Back up the database of Management Identity with the tools of your database server.
+1. Back up the database of Management Identity. For a database that a `DatabaseConfig` names, use a [DatabaseBackup](../crds/databasebackup.md), as in [Back up and restore the plane databases](management-plane.md#back-up-and-restore-the-plane-databases). Otherwise, use the tools of your database server.
 2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with its database.
 3. If the plane ran Web Modeler, confirm a backup of its database before Hub migrates it:
-    1. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, with the same tools.
+    1. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, in the same way.
     2. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
 4. Wait until `HubReady` reads `Healthy`. Before that, Hub runs one pod that migrates the database, and `HubReady` reads `Migrating`.
 
 The plane of a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) moves the same way. In the claim, set `versions.identity` to 8.10, set `management.hub` and `versions.hub`, and remove `console` and `webModeler`. Hub gets the management database of the claim, so you add no database. If the plane ran Web Modeler, set the annotation on the plane, not on the claim.
+
+In the two Keycloak modes, the realm keeps the `console` client of Management Identity 8.9. Hub does not use it. Remove it in Keycloak when you no longer need it. The first administrator keeps the roles `Console`, `Web Modeler`, and `Web Modeler Admin`. In Hub, these roles give the same access as `DevOps`, `Hub`, and `Hub Admin`. See [Manage roles](https://docs.camunda.io/docs/self-managed/components/management-identity/application-user-group-role-management/manage-roles/).
 
 ## Upgrade a cluster
 

@@ -465,7 +465,7 @@ To back up the databases:
       serviceAccountName: my-backup-sa
     ```
 
-    Repeat it for `my-identity-db` and `my-web-modeler-db`. A plane that a `CamundaManagementClusterClaim` created names its databases `<plane>-keycloak`, `<plane>-identity`, and `<plane>-web-modeler`.
+    Repeat it for `my-identity-db` and `my-web-modeler-db`. Hub uses the database of Web Modeler. A plane that a `CamundaManagementClusterClaim` created names its databases `<plane>-keycloak`, `<plane>-identity`, and `<plane>-web-modeler`.
 
 2. Wait until each backup shows `Completed`:
 
@@ -482,11 +482,11 @@ To back up the databases:
 
     A backup in `Failed` names the cause in `status.failureMessage`. Create a new backup after you correct it.
 
-Camunda tells you to back up Management Identity and Web Modeler each on its own schedule. It does not ask that the databases come from backups of the same time. It asks that the user IDs of Keycloak stay the same. So restore Keycloak from a backup of its database, and do not create its users again. See [Protect the management platform with backup and restore](https://docs.camunda.io/docs/self-managed/concepts/multi-region/dual-region/#protect-the-management-platform-with-backup-and-restore).
+Camunda tells you to back up Management Identity and Web Modeler, or Hub on 8.10, each on its own schedule. It does not ask that the databases come from backups of the same time. It asks that the user IDs of Keycloak stay the same. So restore Keycloak from a backup of its database, and do not create its users again. See [Protect the management platform with backup and restore](https://docs.camunda.io/docs/self-managed/concepts/multi-region/dual-region/#protect-the-management-platform-with-backup-and-restore).
 
 To restore one database:
 
-1. Stop every program that uses the database, because the restore does not stop them. Set `spec.suspend: true` on the `CamundaManagementCluster`, or on its `CamundaManagementClusterClaim` when a claim created it. This scales Management Identity, Console, Web Modeler, and the Keycloak that the operator runs to zero. Wait until the `CamundaManagementCluster` reads `Ready` with reason `Suspended`. If you run Keycloak yourself and restore its database, stop your Keycloak too.
+1. Stop every program that uses the database, because the restore does not stop them. Set `spec.suspend: true` on the `CamundaManagementCluster`, or on its `CamundaManagementClusterClaim` when a claim created it. This scales Management Identity, Console, Web Modeler, Hub, and the Keycloak that the operator runs to zero. Wait until the `CamundaManagementCluster` reads `Ready` with reason `Suspended`. If you run Keycloak yourself and restore its database, stop your Keycloak too.
 2. Create a [DatabaseRestore](../crds/databaserestore.md) of the backup:
 
     ```yaml
