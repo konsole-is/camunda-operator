@@ -141,6 +141,18 @@ const (
 	// of Keycloak. Put the certificate authority of Keycloak in that key, in
 	// PEM form.
 	ReasonInvalidCABundle = "InvalidCABundle"
+
+	// ReasonAwaitingBackup means that the plane ran Web Modeler, and that Hub
+	// waits for a backup of a database with no completed migration. Back up
+	// the database, then set the annotation
+	// camunda.io/hub-migration-backup-taken: "true" on the
+	// CamundaManagementCluster. HubReady and Ready carry this reason.
+	ReasonAwaitingBackup = "AwaitingBackup"
+	// ReasonMigrating means that one Hub pod migrates the database of Hub, or
+	// starts to. No Service sends traffic to it, and Hub serves when it is
+	// ready. When the pod fails, the message says why, and the operator does
+	// not roll back. HubReady and Ready carry this reason.
+	ReasonMigrating = "Migrating"
 )
 
 // The names of the entries of status.endpoints of a
@@ -663,6 +675,10 @@ type CamundaManagementClusterStatus struct {
 	// OptimizeCallbacksReady message names.
 	// +optional
 	CallbackRealm *KeycloakRealmTarget `json:"callbackRealm,omitempty"`
+	// Hub records the move of this management plane from Web Modeler to Hub.
+	// It is absent while the plane ran neither of them.
+	// +optional
+	Hub *HubStatus `json:"hub,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or StepFailed for a failed step. When the write of
 	// the ManagementAuthConfig is the first failed step, Ready holds
@@ -679,6 +695,57 @@ type CamundaManagementClusterStatus struct {
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+}
+
+// HubMigrationPhase is the step that the move of a management plane from Web
+// Modeler to Hub has reached.
+// +kubebuilder:validation:Enum=Quiesced;Migrating;Completed
+type HubMigrationPhase string
+
+// The steps of the move from Web Modeler to Hub.
+const (
+	// HubMigrationQuiesced means that no Hub pod runs, and that Hub waits for
+	// a backup of the database, or for its first migration pod.
+	HubMigrationQuiesced HubMigrationPhase = "Quiesced"
+	// HubMigrationMigrating means that one Hub pod migrates the database. The
+	// operator does not roll the migration back.
+	HubMigrationMigrating HubMigrationPhase = "Migrating"
+	// HubMigrationCompleted means that Hub serves from its database. The
+	// migration does not run again while migratedDatabases lists it.
+	HubMigrationCompleted HubMigrationPhase = "Completed"
+)
+
+// HubStatus records the move of a management plane from Web Modeler to Hub.
+type HubStatus struct {
+	// RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+	// a database with no completed migration only after a confirmed backup.
+	// +optional
+	RanWebModeler bool `json:"ranWebModeler,omitempty"`
+	// Migration is the step that the move to migrationDatabaseAddress has
+	// reached.
+	// +optional
+	Migration HubMigrationPhase `json:"migration,omitempty"`
+	// MigrationDatabaseAddress is the database that migration and the backup
+	// annotation belong to, as <host>:<port>/<database>, or as the reference
+	// that Hub reads its datasource URL from.
+	// +optional
+	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
+	// InterruptedDatabases are the databases whose migration stopped before it
+	// completed, because Hub moved to another database or left the plane,
+	// oldest first. Keep their backups from before the migration. Running Web
+	// Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
+	// +optional
+	InterruptedDatabases []string `json:"interruptedDatabases,omitempty"`
+	// MigratedDatabases are the databases that a migration completed on since
+	// Web Modeler last ran, oldest first. Hub starts on one of them without a
+	// migration. Beyond 16 databases, the oldest one is dropped, and Hub
+	// migrates it again when it returns to it.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
+	// +optional
+	MigratedDatabases []string `json:"migratedDatabases,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.

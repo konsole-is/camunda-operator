@@ -52,6 +52,11 @@ const (
 	interval = envtest.Interval
 )
 
+// deletionTimeout bounds the wait for a deleted management cluster to go. The
+// controller runs one reconcile at a time, so a deletion can wait behind the
+// passes of other planes on a loaded machine.
+const deletionTimeout = 3 * timeout
+
 var (
 	env       *envtest.Env
 	ctx       context.Context

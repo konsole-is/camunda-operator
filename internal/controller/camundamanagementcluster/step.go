@@ -48,6 +48,7 @@ const (
 	// converging pass that the deferred flush does not make, because the
 	// record has to be durable before Identity can register the callbacks.
 	stepRecordCallbackRealm = step("record the realm of the login callbacks")
+	stepHubMigration        = step("follow the move from Web Modeler to Hub")
 	stepBuildComponents     = step("build the components")
 	stepRecordClaim         = step("record the initial administrator claim")
 	stepWebModelerUsers     = step("sync the users that Web Modeler and Hub deploy with")

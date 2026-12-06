@@ -5908,6 +5908,46 @@ export interface CamundaManagementClusterStatus {
     service: string;
   }[];
   /**
+   * Hub records the move of this management plane from Web Modeler to Hub.
+   * It is absent while the plane ran neither of them.
+   */
+  hub?: {
+    /**
+     * InterruptedDatabases are the databases whose migration stopped before it
+     * completed, because Hub moved to another database or left the plane,
+     * oldest first. Keep their backups from before the migration. Running Web
+     * Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
+     *
+     * @maxItems 16
+     */
+    interruptedDatabases?: string[];
+    /**
+     * MigratedDatabases are the databases that a migration completed on since
+     * Web Modeler last ran, oldest first. Hub starts on one of them without a
+     * migration. Beyond 16 databases, the oldest one is dropped, and Hub
+     * migrates it again when it returns to it.
+     *
+     * @maxItems 16
+     */
+    migratedDatabases?: string[];
+    /**
+     * Migration is the step that the move to migrationDatabaseAddress has
+     * reached.
+     */
+    migration?: "Quiesced" | "Migrating" | "Completed";
+    /**
+     * MigrationDatabaseAddress is the database that migration and the backup
+     * annotation belong to, as <host>:<port>/<database>, or as the reference
+     * that Hub reads its datasource URL from.
+     */
+    migrationDatabaseAddress?: string;
+    /**
+     * RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+     * a database with no completed migration only after a confirmed backup.
+     */
+    ranWebModeler?: boolean;
+  };
+  /**
    * ManagementAuthConfig is the name of the ManagementAuthConfig that this
    * management cluster writes. A CamundaOptimize reads it through its
    * managementAuthRef.

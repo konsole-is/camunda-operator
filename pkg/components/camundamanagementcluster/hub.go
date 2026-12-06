@@ -19,13 +19,23 @@ package camundamanagementcluster
 import (
 	"strconv"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/feature"
+	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
+	"github.com/sourcehawk/operator-component-framework/pkg/mutation/selectors"
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/images"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
+
+// MutationHubMigration is the mutation of both Hub Deployments that renders
+// the migration of the database of Hub. It is active only while
+// Input.HubPhase is HubPhaseMigrate.
+const MutationHubMigration = "HubMigration"
 
 // The environment variables of the Hub restapi container. Each one is on the
 // property reference of Hub, in the section its comment names. Hub also reads
@@ -96,35 +106,96 @@ func hubComponents(in Input) (Built, error) {
 		return Built{}, err
 	}
 
-	restapi, err := processDeployment(
-		in, ComponentHubRestapi, HubRestapiName(in.Cluster), hubRestapiContainerSpec(in), hubRestapiStrategy(),
-	)
+	restapi, err := processDeployment(in, process{
+		comp:      ComponentHubRestapi,
+		name:      HubRestapiName(in.Cluster),
+		container: hubRestapiContainerSpec(in),
+		strategy:  hubRestapiStrategy(),
+		podLabels: map[string]string{HubServingLabel: "true"},
+		// The migration needs one pod that no Service selects, whatever the
+		// workload block asks for, so it goes after the overrides.
+		mutations: []deployment.Mutation{hubMigrationRestapi(in)},
+	})
 	if err != nil {
 		return Built{}, err
 	}
 
-	websockets, err := processDeployment(
-		in, ComponentHubWebsockets, HubWebsocketsName(in.Cluster), hubWebsocketsContainerSpec(in), nil,
-	)
+	websockets, err := processDeployment(in, process{
+		comp:      ComponentHubWebsockets,
+		name:      HubWebsocketsName(in.Cluster),
+		container: hubWebsocketsContainerSpec(in),
+		mutations: []deployment.Mutation{hubMigrationWebsockets(in)},
+	})
 	if err != nil {
 		return Built{}, err
 	}
+
+	restapiSvc := restapiService(
+		in, HubRestapiName(in.Cluster), ComponentHubRestapi,
+		HubRestapiServicePortHTTP, HubRestapiServicePortManagement,
+	)
+	restapiSvc.Spec.Selector[HubServingLabel] = "true"
 
 	return modelingComponents(in, modelingApp{
-		component:  ComponentHub,
-		condition:  v1.ConditionHubReady,
-		deployed:   in.Cluster.Spec.Hub != nil,
-		pusher:     pusher,
-		restapi:    restapi,
-		websockets: websockets,
-		restapiService: restapiService(
-			in, HubRestapiName(in.Cluster), ComponentHubRestapi,
-			HubRestapiServicePortHTTP, HubRestapiServicePortManagement,
-		),
+		component:      ComponentHub,
+		condition:      v1.ConditionHubReady,
+		deployed:       in.Cluster.Spec.Hub != nil,
+		held:           in.HubPhase == HubPhaseQuiesce,
+		pusher:         pusher,
+		restapi:        restapi,
+		websockets:     websockets,
+		restapiService: restapiSvc,
 		websocketsService: websocketsService(
 			in, HubWebsocketsName(in.Cluster), ComponentHubWebsockets, HubWebsocketsServicePortHTTP,
 		),
 	})
+}
+
+// hubMigrationRestapi runs the restapi process as the one pod that migrates
+// the database of Hub, while in.HubPhase is HubPhaseMigrate. Hub runs
+// the migration before its health endpoints answer, so a liveness or a
+// startup probe would restart a migration that takes longer than the probe
+// allows. The Recreate strategy stops the pod before a changed template
+// starts another one.
+func hubMigrationRestapi(in Input) deployment.Mutation {
+	return deployment.Mutation{
+		Name:    MutationHubMigration,
+		Feature: feature.NewBooleanGate(in.HubPhase == HubPhaseMigrate),
+		Mutate: func(m *deployment.Mutator) error {
+			m.EnsureReplicas(1)
+			m.EditDeploymentSpec(func(spec *editors.DeploymentSpecEditor) error {
+				spec.Raw().Strategy = appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}
+				return nil
+			})
+			m.EditPodTemplateMetadata(func(meta *editors.ObjectMetaEditor) error {
+				meta.Raw().Labels = labels.Merge(meta.Raw().Labels, map[string]string{
+					HubServingLabel:   "false",
+					HubMigrationLabel: "true",
+				})
+				return nil
+			})
+			m.EditContainers(selectors.ContainerNamed(restapiContainer), func(c *editors.ContainerEditor) error {
+				c.Raw().LivenessProbe = nil
+				c.Raw().StartupProbe = nil
+				return nil
+			})
+
+			return nil
+		},
+	}
+}
+
+// hubMigrationWebsockets stops the websockets process while in.HubPhase is
+// HubPhaseMigrate. No restapi pod serves a browser then.
+func hubMigrationWebsockets(in Input) deployment.Mutation {
+	return deployment.Mutation{
+		Name:    MutationHubMigration,
+		Feature: feature.NewBooleanGate(in.HubPhase == HubPhaseMigrate),
+		Mutate: func(m *deployment.Mutator) error {
+			m.EnsureReplicas(0)
+			return nil
+		},
+	}
 }
 
 // hubRestapiStrategy starts a new restapi pod before it stops an old one. Hub
@@ -195,8 +266,21 @@ func hubRestapiEnv(in Input) []corev1.EnvVar {
 			hubEnvClientPusherHost, hubEnvClientPusherPort, hubEnvClientPusherPath, hubEnvClientPusherForceTLS,
 		},
 		target:   hubPusherTarget(in),
-		clusters: hubClustersEnv(in.Clusters),
+		clusters: hubRestapiClustersEnv(in),
 	})
+}
+
+// hubRestapiClustersEnv renders the cluster list of the restapi process, and
+// none for the migration pod. A change of the
+// list rolls the pod, and a roll during the migration starts it over. Hub
+// builds its environments from the clusters that the stored projects name,
+// not from this list.
+func hubRestapiClustersEnv(in Input) []corev1.EnvVar {
+	if in.HubPhase == HubPhaseMigrate {
+		return nil
+	}
+
+	return hubClustersEnv(in.Clusters)
 }
 
 // hubMailEnv renders the SMTP server. The user and the password are left out

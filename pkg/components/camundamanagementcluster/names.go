@@ -103,6 +103,18 @@ const (
 	// and removes it once it has let go of the realm. Set it when the
 	// Keycloak of that realm is gone for good.
 	ForgetCallbackRealmAnnotation = "camunda.io/forget-callback-realm"
+	// HubMigrationBackupAnnotation is the annotation of a
+	// CamundaManagementCluster that confirms a backup of the database of Hub.
+	// On a plane that ran Web Modeler, Hub starts to migrate that database
+	// only when the value is "true". A started migration continues without
+	// the annotation.
+	HubMigrationBackupAnnotation = "camunda.io/hub-migration-backup-taken"
+	// HubServingLabel is the pod label that the Hub restapi Service selects
+	// on. The migration pod carries "false", so no traffic reaches it.
+	HubServingLabel = "camunda.io/hub-serving"
+	// HubMigrationLabel marks the Hub restapi pod that migrates the database
+	// of Hub, with the value "true".
+	HubMigrationLabel = "camunda.io/hub-migration"
 	// FieldManager owns every resource of the management cluster itself, the
 	// ManagementAuthConfig included.
 	FieldManager = "camunda-operator/camundamanagementcluster"
@@ -314,6 +326,19 @@ func AttachmentFieldManager(mc *v1.CamundaManagementCluster) string {
 // exactly those pods.
 func IdentityPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
 	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentIdentity)
+}
+
+// WebModelerRestapiPodLabels returns the labels that select the pods of the
+// Web Modeler restapi Deployment, in the namespace of the management cluster.
+func WebModelerRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentWebModelerRestapi)
+}
+
+// HubRestapiPodLabels returns the labels that select the pods of the Hub
+// restapi Deployment, in the namespace of the management cluster. The
+// migration pod carries HubMigrationLabel too.
+func HubRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentHubRestapi)
 }
 
 // IdentityServiceURL returns the root URL of the Management Identity Service

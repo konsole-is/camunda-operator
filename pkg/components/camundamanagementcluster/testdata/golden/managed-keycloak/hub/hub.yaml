@@ -12,6 +12,113 @@ metadata:
   namespace: camunda
 type: Opaque
 ---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-restapi
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-restapi
+  namespace: camunda
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: http
+  - name: management
+    port: 8091
+    protocol: TCP
+    targetPort: management
+  selector:
+    camunda.io/component: hub-restapi
+    camunda.io/hub-serving: "true"
+    camunda.io/management-cluster: my-management
+status:
+  loadBalancer: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-websockets
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-websockets
+  namespace: camunda
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: http
+  selector:
+    camunda.io/component: hub-websockets
+    camunda.io/management-cluster: my-management
+status:
+  loadBalancer: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-websockets
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-websockets
+  namespace: camunda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      camunda.io/component: hub-websockets
+      camunda.io/management-cluster: my-management
+  strategy: {}
+  template:
+    metadata:
+      annotations:
+        camunda.io/config-hash: 39f9fd455dc272e7
+      labels:
+        camunda.io/component: hub-websockets
+        camunda.io/management-cluster: my-management
+    spec:
+      containers:
+      - env:
+        - name: PUSHER_APP_ID
+          value: hub
+        - name: PUSHER_APP_KEY
+          valueFrom:
+            secretKeyRef:
+              key: app-key
+              name: my-management-hub-pusher
+        - name: PUSHER_APP_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: app-secret
+              name: my-management-hub-pusher
+        - name: PUSHER_APP_PATH
+          value: /
+        image: camunda/hub-websockets:8.10.9
+        name: websockets
+        ports:
+        - containerPort: 8060
+          name: http
+          protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /up
+            port: http
+          periodSeconds: 10
+        resources: {}
+        startupProbe:
+          failureThreshold: 60
+          httpGet:
+            path: /up
+            port: http
+          periodSeconds: 5
+      serviceAccountName: my-management-management
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,6 +145,7 @@ spec:
         camunda.io/config-hash: 5758df4f933377bb
       labels:
         camunda.io/component: hub-restapi
+        camunda.io/hub-serving: "true"
         camunda.io/management-cluster: my-management
     spec:
       containers:
@@ -251,109 +359,3 @@ spec:
             port: management
           periodSeconds: 5
       serviceAccountName: my-management-management
----
-apiVersion: v1
-kind: Service
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: hub-restapi
-    camunda.io/management-cluster: my-management
-  name: my-management-hub-restapi
-  namespace: camunda
-spec:
-  ports:
-  - name: http
-    port: 80
-    protocol: TCP
-    targetPort: http
-  - name: management
-    port: 8091
-    protocol: TCP
-    targetPort: management
-  selector:
-    camunda.io/component: hub-restapi
-    camunda.io/management-cluster: my-management
-status:
-  loadBalancer: {}
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: hub-websockets
-    camunda.io/management-cluster: my-management
-  name: my-management-hub-websockets
-  namespace: camunda
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      camunda.io/component: hub-websockets
-      camunda.io/management-cluster: my-management
-  strategy: {}
-  template:
-    metadata:
-      annotations:
-        camunda.io/config-hash: 39f9fd455dc272e7
-      labels:
-        camunda.io/component: hub-websockets
-        camunda.io/management-cluster: my-management
-    spec:
-      containers:
-      - env:
-        - name: PUSHER_APP_ID
-          value: hub
-        - name: PUSHER_APP_KEY
-          valueFrom:
-            secretKeyRef:
-              key: app-key
-              name: my-management-hub-pusher
-        - name: PUSHER_APP_SECRET
-          valueFrom:
-            secretKeyRef:
-              key: app-secret
-              name: my-management-hub-pusher
-        - name: PUSHER_APP_PATH
-          value: /
-        image: camunda/hub-websockets:8.10.9
-        name: websockets
-        ports:
-        - containerPort: 8060
-          name: http
-          protocol: TCP
-        readinessProbe:
-          httpGet:
-            path: /up
-            port: http
-          periodSeconds: 10
-        resources: {}
-        startupProbe:
-          failureThreshold: 60
-          httpGet:
-            path: /up
-            port: http
-          periodSeconds: 5
-      serviceAccountName: my-management-management
----
-apiVersion: v1
-kind: Service
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: hub-websockets
-    camunda.io/management-cluster: my-management
-  name: my-management-hub-websockets
-  namespace: camunda
-spec:
-  ports:
-  - name: http
-    port: 80
-    protocol: TCP
-    targetPort: http
-  selector:
-    camunda.io/component: hub-websockets
-    camunda.io/management-cluster: my-management
-status:
-  loadBalancer: {}

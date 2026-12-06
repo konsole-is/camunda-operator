@@ -740,7 +740,7 @@ var _ = Describe("CamundaManagementCluster controller and the Optimize instances
 
 		// The pod is created from the template that still names the first
 		// Keycloak, and it is running and not ready: a start in flight.
-		pod := startIdentityPod(identity)
+		pod := startDeploymentPod(identity)
 
 		retargetKeycloak(s.mc, second.url)
 

@@ -459,6 +459,7 @@ func goldenFixtures(t *testing.T) map[string]Input {
 		"one-host/oidc":                  fixtureOneHost(t),
 		"hub/minimal":                    fixtureHubMinimal(t),
 		"hub/realistic":                  fixtureHubRealistic(t),
+		"hub/migrating":                  fixtureHubMigrating(t),
 		"managed-keycloak/hub":           fixtureHubKeycloak(t),
 	}
 }

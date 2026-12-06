@@ -7529,6 +7529,54 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              hub:
+                description: |-
+                  Hub records the move of this management plane from Web Modeler to Hub.
+                  It is absent while the plane ran neither of them.
+                properties:
+                  interruptedDatabases:
+                    description: |-
+                      InterruptedDatabases are the databases whose migration stopped before it
+                      completed, because Hub moved to another database or left the plane,
+                      oldest first. Keep their backups from before the migration. Running Web
+                      Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
+                    items:
+                      type: string
+                    maxItems: 16
+                    type: array
+                    x-kubernetes-list-type: set
+                  migratedDatabases:
+                    description: |-
+                      MigratedDatabases are the databases that a migration completed on since
+                      Web Modeler last ran, oldest first. Hub starts on one of them without a
+                      migration. Beyond 16 databases, the oldest one is dropped, and Hub
+                      migrates it again when it returns to it.
+                    items:
+                      type: string
+                    maxItems: 16
+                    type: array
+                    x-kubernetes-list-type: set
+                  migration:
+                    description: |-
+                      Migration is the step that the move to migrationDatabaseAddress has
+                      reached.
+                    enum:
+                    - Quiesced
+                    - Migrating
+                    - Completed
+                    type: string
+                  migrationDatabaseAddress:
+                    description: |-
+                      MigrationDatabaseAddress is the database that migration and the backup
+                      annotation belong to, as <host>:<port>/<database>, or as the reference
+                      that Hub reads its datasource URL from.
+                    type: string
+                  ranWebModeler:
+                    description: |-
+                      RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+                      a database with no completed migration only after a confirmed backup.
+                    type: boolean
+                type: object
               managementAuthConfig:
                 description: |-
                   ManagementAuthConfig is the name of the ManagementAuthConfig that this

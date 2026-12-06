@@ -2316,6 +2316,30 @@ export const fieldDocs: FieldDocs = {
         "description": "Service is the name of a Service in the namespace of the resource.",
         "anchor": "#endpoint"
       },
+      "status.hub": {
+        "description": "Hub records the move of this management plane from Web Modeler to Hub.\nIt is absent while the plane ran neither of them.",
+        "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.hub.interruptedDatabases": {
+        "description": "InterruptedDatabases are the databases whose migration stopped before it\ncompleted, because Hub moved to another database or left the plane,\noldest first. Keep their backups from before the migration. Running Web\nModeler clears the list. Beyond 16 databases, the oldest one is dropped.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.migratedDatabases": {
+        "description": "MigratedDatabases are the databases that a migration completed on since\nWeb Modeler last ran, oldest first. Hub starts on one of them without a\nmigration. Beyond 16 databases, the oldest one is dropped, and Hub\nmigrates it again when it returns to it.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.migration": {
+        "description": "Migration is the step that the move to migrationDatabaseAddress has\nreached.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.migrationDatabaseAddress": {
+        "description": "MigrationDatabaseAddress is the database that migration and the backup\nannotation belong to, as <host>:<port>/<database>, or as the reference\nthat Hub reads its datasource URL from.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.ranWebModeler": {
+        "description": "RanWebModeler reports that the plane ran Web Modeler. Hub then starts on\na database with no completed migration only after a confirmed backup.",
+        "anchor": "#hubstatus"
+      },
       "status.managementAuthConfig": {
         "description": "ManagementAuthConfig is the name of the ManagementAuthConfig that this\nmanagement cluster writes. A CamundaOptimize reads it through its\nmanagementAuthRef.",
         "anchor": "#camundamanagementclusterstatus"
