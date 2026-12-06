@@ -34,7 +34,6 @@ import (
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
-	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
@@ -78,7 +77,7 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		)
 		Expect(err).NotTo(HaveOccurred())
 
-		if planeClaimRunsHub() {
+		if runsHub() {
 			By("deploying the SMTP sink of Hub")
 			_, err = utils.Kubectl("apply", "-n", planeClaimNamespace, "-f", "test/e2e/testdata/smtp.yaml")
 			Expect(err).NotTo(HaveOccurred())
@@ -162,7 +161,7 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		Expect(plane.Spec.Identity.DatabaseConfigRef).To(Equal(database))
 		Expect(plane.Spec.IdentityProvider.OIDC).NotTo(BeNil())
 
-		if !planeClaimRunsHub() {
+		if !runsHub() {
 			return
 		}
 
@@ -246,19 +245,12 @@ func planeClaimObject() *fleetv1alpha1.CamundaManagementClusterClaim {
 			}},
 		},
 	}
-	if planeClaimRunsHub() {
+	if runsHub() {
 		claim.Spec.Management.Hub = planeClaimHub(plane)
 		claim.Spec.Versions.Hub = os.Getenv(envHubVersion)
 	}
 
 	return claim
-}
-
-// planeClaimRunsHub reports whether the minor of the run puts Hub on its
-// management plane.
-func planeClaimRunsHub() bool {
-	facts, ok := camundaversion.FactsFor(camundaversion.Minor(os.Getenv(envCamundaMinor)))
-	return ok && facts.Management == camundaversion.Hub
 }
 
 // planeClaimHub returns the Hub of the claimed plane, on the SMTP sink of the
