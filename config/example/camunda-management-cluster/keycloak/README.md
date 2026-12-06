@@ -16,10 +16,10 @@ every value on them is their own.
 
 The versions live in [`config/example/releases`](../../releases). The
 `CamundaCluster`, the `ElasticsearchCluster`, and the `DatabaseServer` all name
-the release `camunda-8-9` and set no `version` of their own. Raise a version in
+the release `camunda-8-10` and set no `version` of their own. Raise a version in
 that one file, and every resource that names the release follows. The
-management plane keeps its versions on itself, because Management Identity,
-Console, and Web Modeler each carry a patch line of their own.
+management plane keeps its versions on itself, because Management Identity
+and Hub each carry a patch line of their own.
 
 ## Before you start
 
@@ -62,7 +62,7 @@ files in their number order:
 3. `02-secrets.yaml` creates the license Secret and the SMTP Secret.
 4. `03-database-server.yaml` creates the `DatabaseServer` `my-db` of the
    class `cloudnative-pg`, which takes its version from the release
-   `camunda-8-9`. Wait for it:
+   `camunda-8-10`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-management-ns \
@@ -82,9 +82,9 @@ files in their number order:
 
 8. `07-elasticsearch-cluster.yaml` creates the `ElasticsearchCluster`
    `my-cluster-es`, which inherits the preset `standard` and the release
-   `camunda-8-9`.
+   `camunda-8-10`.
 9. `08-camunda-cluster.yaml` creates the `CamundaCluster` `my-cluster`, which
-   inherits the preset `small` and the release `camunda-8-9`. Wait for it:
+   inherits the preset `small` and the release `camunda-8-10`. Wait for it:
 
     ```sh
     kubectl wait camundacluster/my-cluster -n my-cluster-ns \
@@ -99,8 +99,8 @@ files in their number order:
   `my-management`. The inventory holds no such file, because the operator
   writes it. A file of that name would make the plane report `Conflict`.
 - `my-management-keycloak-service` serves Keycloak under the path `/auth`.
-  `my-management-identity`, `my-management-console`, and the Web Modeler
-  Services serve the other components.
+  `my-management-identity`, `my-management-hub-restapi`, and
+  `my-management-hub-websockets` serve the other components.
 - `my-management-identity-admin` is the Secret with the password of the first
   administrator, under the key `password`.
 - `my-cluster` carries the annotation `camunda.io/management-cluster` once the
@@ -112,7 +112,7 @@ files in their number order:
 
 `clusterSelector` matches on labels, so a second cluster joins this plane by
 carrying `environment: production`. With the preset `small` and the release
-`camunda-8-9` in place, that cluster is `08-camunda-cluster.yaml` again with
+`camunda-8-10` in place, that cluster is `08-camunda-cluster.yaml` again with
 another name and its own storage. Nothing on `my-management` changes.
 
 ## Why the cluster runs on Elasticsearch

@@ -14,9 +14,13 @@ spec:
       admin:
         username: admin
         email: admin@example.com
-    console:
-      externalUrl: https://camunda.example.com/console
+    hub:
+      externalUrl: https://camunda.example.com/hub
+      websocketsExternalUrl: https://camunda.example.com/hub-ws
+      mail:
+        smtpHost: smtp.example.com
+        fromAddress: camunda@example.com
   versions:
-    identity: "8.9.10"
+    identity: "8.10.7"
     keycloak: "26.6.4"
-    console: "8.9.122"
+    hub: "8.10.9"

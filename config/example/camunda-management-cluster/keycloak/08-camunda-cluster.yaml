@@ -3,7 +3,7 @@
 # matches. Without it the management plane leaves this cluster alone.
 #
 # presetRef names the shared CamundaClusterPreset small, and releaseRef names
-# the shared CamundaRelease camunda-8-9. One preset serves every cluster of
+# the shared CamundaRelease camunda-8-10. One preset serves every cluster of
 # this shape, and one release serves every cluster on this version. A second
 # cluster is this manifest again with another name.
 #
@@ -17,7 +17,7 @@ metadata:
     environment: production
 spec:
   presetRef: small
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   platformConfigRef: my-platform-config
   storage:
     search: my-storage-config

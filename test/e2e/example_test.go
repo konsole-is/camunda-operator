@@ -21,13 +21,16 @@ package e2e
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"sigs.k8s.io/yaml"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -55,6 +58,10 @@ const (
 	exRDBMSInventory         = "config/example/camunda-cluster/rdbms"
 	exKeycloakInventory      = "config/example/camunda-management-cluster/keycloak"
 	exOIDCInventory          = "config/example/camunda-management-cluster/oidc"
+
+	// exRelease is the shared release of the inventories. Its spec.version
+	// sets the one Camunda minor that the inventories are written for.
+	exRelease = "config/example/releases/camunda-release.yaml"
 
 	// exBrokenInventory holds the elasticsearch inventory with one reference
 	// broken.
@@ -114,6 +121,15 @@ var _ = Describe("Example inventories", Ordered, Label(utils.LabelExample), func
 		var err error
 		root, err = utils.ModuleRoot()
 		Expect(err).NotTo(HaveOccurred())
+
+		written, err := exampleMinor(root)
+		Expect(err).NotTo(HaveOccurred())
+
+		// The workflow gives this label one job on each minor, and the
+		// inventories pin the versions of one minor.
+		if run := os.Getenv(envCamundaMinor); run != string(written) {
+			Skip(fmt.Sprintf("the inventories run Camunda %s, and this run is on %s", written, run))
+		}
 	})
 
 	AfterEach(func() {
@@ -186,16 +202,32 @@ var _ = Describe("Example inventories", Ordered, Label(utils.LabelExample), func
 		applied = []string{exManagementNamespace, exNamespace}
 
 		applyInventoryStorage(root, exKeycloakInventory, exKeycloakStorageFiles)
-		expectManagementStorage("my-keycloak-db", "my-identity-db", "my-web-modeler-db")
+		expectManagementStorage("my-keycloak-db", "my-identity-db", "my-hub-db")
 	})
 
 	It("stands the storage of the camunda-management-cluster/oidc inventory up", func() {
 		applied = []string{exManagementNamespace}
 
 		applyInventoryStorage(root, exOIDCInventory, exOIDCStorageFiles)
-		expectManagementStorage("my-identity-db", "my-web-modeler-db")
+		expectManagementStorage("my-identity-db", "my-hub-db")
 	})
 })
+
+// exampleMinor returns the Camunda minor that the shared release of the
+// inventories runs.
+func exampleMinor(root string) (camundaversion.Minor, error) {
+	data, err := os.ReadFile(filepath.Join(root, exRelease))
+	if err != nil {
+		return "", fmt.Errorf("reading the release of the inventories: %w", err)
+	}
+
+	var release v1.CamundaRelease
+	if err := yaml.Unmarshal(data, &release); err != nil {
+		return "", fmt.Errorf("parsing %s: %w", exRelease, err)
+	}
+
+	return camundaversion.MinorOf(release.Spec.Version)
+}
 
 // removeInventory deletes the namespaces of an inventory and the
 // CamundaPlatformConfig that every inventory writes under one name, then waits

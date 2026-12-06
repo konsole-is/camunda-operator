@@ -14,7 +14,7 @@ it. The `DatabaseServer` sets its own size and names the class
 `cloudnative-pg`, which the operator creates when it starts.
 
 The versions live in [`config/example/releases`](../../releases). The
-`CamundaCluster` and the `DatabaseServer` both name the release `camunda-8-9`
+`CamundaCluster` and the `DatabaseServer` both name the release `camunda-8-10`
 and set no `version` of their own. Raise a version in that one file, and every
 resource that names the release follows.
 
@@ -51,7 +51,7 @@ files in their number order:
 3. `02-database-server.yaml` creates the `DatabaseServer` `my-db` of the
    class `cloudnative-pg`. It sets the resources, the instance count, and the
    volume size, and takes its PostgreSQL version from the release
-   `camunda-8-9`. Wait for it:
+   `camunda-8-10`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-cluster-ns \
@@ -69,7 +69,7 @@ files in their number order:
    `CamundaPlatformConfig` `my-platform-config`.
 6. `05-camunda-cluster.yaml` creates the `CamundaCluster` `my-cluster`. It
    inherits the broker count, the partitions, the volumes, and the resources
-   from the preset `small`, and its version from the release `camunda-8-9`.
+   from the preset `small`, and its version from the release `camunda-8-10`.
    Wait for it:
 
     ```sh
@@ -94,7 +94,7 @@ files in their number order:
 The preset and the release are the point. A second cluster of the same shape
 is `05-camunda-cluster.yaml` again with another name, another `storage`,
 and its own `Database`. The sizing stays in `small`, and the versions stay in
-`camunda-8-9`.
+`camunda-8-10`.
 
 ## Remove
 

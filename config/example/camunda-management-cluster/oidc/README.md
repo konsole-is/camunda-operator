@@ -10,7 +10,7 @@ The manifests use the names of
 
 The `DatabaseServer` names the class `cloudnative-pg`, which the operator
 creates when it starts, and sets its own size. It takes its PostgreSQL version
-from the release `camunda-8-9` in [`config/example/releases`](../../releases).
+from the release `camunda-8-10` in [`config/example/releases`](../../releases).
 `CamundaManagementCluster` has no preset kind, so every value on it is its
 own.
 
@@ -19,19 +19,18 @@ own.
 - Install the CloudNativePG operator and the Camunda operator. See
   [Installation](https://konsole-is.github.io/camunda-operator/dev/installation/).
   This mode needs no Keycloak Operator.
-- Register six clients in your identity provider:
+- Register five clients in your identity provider:
 
     | Client | Kind | Used by |
     | --- | --- | --- |
     | `camunda-orchestration` | confidential | Every orchestration cluster |
     | `camunda-identity` | confidential | Management Identity |
     | `camunda-optimize` | confidential | Optimize |
-    | `camunda-console` | public | Console |
-    | `camunda-web-modeler` | public | Web Modeler |
-    | `camunda-web-modeler-api` | confidential | The Web Modeler API |
+    | `camunda-web-modeler` | public | Hub |
+    | `camunda-web-modeler-api` | confidential | The Hub API |
 
 - Replace the placeholder values in `02-secrets.yaml`: the secrets of the four
-  confidential clients, the SMTP credentials of Web Modeler, and your Camunda
+  confidential clients, the SMTP credentials of Hub, and your Camunda
   license key.
 - Replace `claimValue` in `06-management-cluster.yaml` with the value that
   identifies your first administrator. The claim `oid` is an example. Use a
@@ -63,7 +62,7 @@ in their number order:
    license Secret.
 4. `03-database-server.yaml` creates the `DatabaseServer` `my-db` of the
    class `cloudnative-pg`, which takes its version from the release
-   `camunda-8-9`. Wait for it:
+   `camunda-8-10`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-management-ns \
@@ -85,8 +84,8 @@ in their number order:
 
 - `my-management` publishes the cluster-scoped `ManagementAuthConfig`
   `my-management`. A `CamundaOptimize` names it in `spec.managementAuthRef`.
-- `my-management-identity`, `my-management-console`, and the Web Modeler
-  Services serve the three components.
+- `my-management-identity`, `my-management-hub-restapi`, and
+  `my-management-hub-websockets` serve Management Identity and Hub.
 - The condition `SecretsReady` reports the reason `Disabled`. The operator
   issues no credentials in this mode, so there is nothing for it to write.
 
