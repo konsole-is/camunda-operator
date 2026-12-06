@@ -121,8 +121,8 @@ func expectHubFirstStart(mc *v1.CamundaManagementCluster, address string) {
 // first start that they break: a migration pod has no liveness or startup
 // probe, no cluster list, and no place in the Service or its endpoints, and
 // while a migration pod is not ready, no other restapi pod and no websockets
-// pod runs. It reports true when it found such a pod. ready collects the
-// migration pods found ready, which no longer count as not ready.
+// pod runs, of the pods that can run and do not stop. It reports true when it
+// found such a migration pod, and ready collects the ones found ready.
 //
 // The plane starts the other pods only after it read the migration pod as
 // ready, so the websockets pods are read first and the restapi pods in one
@@ -161,18 +161,18 @@ func hubMigrationProblems(
 		if podIsReady(pod) {
 			ready[pod.Name] = true
 		}
-		waiting = waiting || (pod.DeletionTimestamp == nil && !ready[pod.Name])
+		waiting = waiting || (podCanRun(pod) && pod.DeletionTimestamp == nil && !ready[pod.Name])
 	}
 	if !waiting {
 		return problems, false
 	}
 
-	if running := runningPods(restapi); running > 1 {
+	if running := countPods(restapi, false); running > 1 {
 		problems = append(problems, fmt.Sprintf(
 			"%d restapi pods run beside a migration pod that is not ready", running,
 		))
 	}
-	if running := runningPods(websockets); running > 0 {
+	if running := countPods(websockets, false); running > 0 {
 		problems = append(problems, fmt.Sprintf(
 			"%d websockets pods run while the migration pod is not ready", running,
 		))
@@ -240,16 +240,23 @@ func listPods(g Gomega, namespace string, labels map[string]string) []corev1.Pod
 	return pods.Items
 }
 
-// runningPods counts the pods that do not stop.
-func runningPods(pods []corev1.Pod) int {
-	var running int
+// podCanRun reports whether a process of pod can still run. The plane counts
+// a pod as a writer by the same rule: a pod that Succeeded or Failed, such as
+// an evicted one, runs nothing, and a pod that stops runs until it is gone.
+func podCanRun(pod corev1.Pod) bool {
+	return pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed
+}
+
+// countPods counts the pods that can run, stopping ones only withStopping.
+func countPods(pods []corev1.Pod, withStopping bool) int {
+	var count int
 	for _, pod := range pods {
-		if pod.DeletionTimestamp == nil {
-			running++
+		if podCanRun(pod) && (withStopping || pod.DeletionTimestamp == nil) {
+			count++
 		}
 	}
 
-	return running
+	return count
 }
 
 // podIsReady reports the Ready condition of pod.
@@ -321,7 +328,7 @@ func expectHubServesClusterList(mc *v1.CamundaManagementCluster, cluster *v1.Cam
 
 		var listed int
 		for _, pod := range listPods(g, mc.Namespace, components.HubRestapiPodLabels(mc)) {
-			if pod.DeletionTimestamp != nil {
+			if pod.DeletionTimestamp != nil || !podCanRun(pod) {
 				continue
 			}
 			g.Expect(pod.Spec.Containers).To(HaveLen(1))

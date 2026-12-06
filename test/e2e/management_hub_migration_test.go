@@ -299,8 +299,8 @@ func movePlane(keycloak *v1.CamundaManagementCluster, start map[string]string) *
 }
 
 // moveSample is what one read of the plane of the move finds: the HubReady
-// condition, and the Web Modeler and Hub restapi pods, stopping ones
-// included.
+// condition, and the Web Modeler and Hub restapi pods that can run. A pod that
+// stops counts, because it can still write to the database until it is gone.
 type moveSample struct {
 	reason, message         string
 	webModelerPods, hubPods int
@@ -323,7 +323,7 @@ func readMoveSample(g Gomega, mc *v1.CamundaManagementCluster) moveSample {
 	g.Expect(utils.List(
 		"pods", mc.Namespace, podSelector(components.HubRestapiPodLabels(mc)), &hub,
 	)).To(Succeed())
-	sample.webModelerPods, sample.hubPods = len(webModeler.Items), len(hub.Items)
+	sample.webModelerPods, sample.hubPods = countPods(webModeler.Items, true), countPods(hub.Items, true)
 
 	return sample
 }
