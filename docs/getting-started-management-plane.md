@@ -136,7 +136,7 @@ helm install camunda-operator \
   --create-namespace
 ```
 
-Replace `<version>` with a released version without the `v`, for example `0.1.0` for the release `v0.1.0`. Make sure that the manager is running:
+Replace `<version>` with a released version, without the `v`. Make sure that the manager is running:
 
 ```bash
 kubectl get pods -n camunda-operator-system

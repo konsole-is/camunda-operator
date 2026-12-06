@@ -1,8 +1,8 @@
 # Upgrade Camunda 8.9 to 8.10
 
-This guide moves the resources of the operator from Camunda 8.9 to 8.10: the orchestration clusters, Optimize, and the management plane. Camunda describes the upgrade itself in [Prepare for upgrade](https://docs.camunda.io/docs/self-managed/upgrade/prepare-for-upgrade/). This page says what to do with the operator, and which Camunda defaults change under you.
+This guide moves the resources of the operator from Camunda 8.9 to 8.10: the orchestration clusters, Optimize, and the management plane. Camunda describes the upgrade itself in [Prepare for upgrade](https://docs.camunda.io/docs/self-managed/upgrade/prepare-for-upgrade/). This page says what to do with the operator, and which Camunda defaults change.
 
-Upgrade the clusters first, then the Optimize of each cluster. The management plane can move before or after the clusters, because Hub lists clusters on 8.9 and on 8.10.
+Move the management plane first, then the clusters, then the Optimize of each cluster. Hub on 8.10 serves clusters on 8.9 and on 8.10, as the [component version matrix](https://docs.camunda.io/docs/reference/supported-environments/#component-version-matrix) of Camunda allows. A plane on 8.9 stops serving a cluster that moves to 8.10.
 
 ## Before you start
 
@@ -22,10 +22,22 @@ Upgrade the clusters first, then the Optimize of each cluster. The management pl
 
     A cluster on 8.10 refuses a server below the floor. Upgrade the storage first. See [Secondary storage](../crds/camundacluster.md#secondary-storage).
 
-2. Make sure that the PostgreSQL server of the management plane runs PostgreSQL 14 to 17. Management Identity 8.10 supports these versions only. The operator does not check this version, so read it in the `DatabaseServerConfig` of the plane, as above.
+2. Make sure that the PostgreSQL server of the management plane runs PostgreSQL 14 to 17. Management Identity 8.10 supports these versions only. The operator does not check this version, so read it in the `DatabaseServerConfig` in the namespace of the plane. A server that a cluster on 8.10 also uses needs PostgreSQL 15 to 17.
 3. Move each cluster to the latest patch of 8.9. Camunda recommends the latest patch before a move to the next minor. See [Upgrade](../crds/camundacluster.md#upgrade).
-4. Back up each cluster. Camunda does not support a move back from 8.10 to 8.9, so a backup is the only way back. See [Backup](backup.md).
+4. Back up each cluster. Camunda does not support a move back from 8.10 to 8.9, so a backup is the only way back. See [Backup](backup.md). These backups do not hold the data of Optimize.
 5. Read [Changed defaults](#changed-defaults), and decide which behavior of 8.9 you keep.
+
+## Move the management plane to Hub
+
+On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub can take over the projects of Web Modeler 8.9. The plane migrates the database of Web Modeler for Hub, and it waits for your backup of that database first. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
+
+1. Back up the database of Management Identity with the tools of your database server.
+2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler.
+3. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, with the same tools.
+4. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
+5. Wait until `HubReady` reads `Healthy`.
+
+The plane of a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) moves the same way. Change the claim, and set the annotation on the plane.
 
 ## Upgrade a cluster
 
@@ -139,25 +151,28 @@ spec:
 
 Set a variable of Optimize in `extraEnv` of the webapp and the importer, as in [Upgrade Optimize](#upgrade-optimize).
 
-## Move the management plane to Hub
-
-On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub can take over the projects of Web Modeler 8.9. The plane migrates the database of Web Modeler for Hub, and it waits for your backup of that database first. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives each step and each status. In short:
-
-1. Back up the database of Management Identity with the tools of your database server.
-2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler.
-3. Wait until `HubReady` reads `AwaitingBackup`. Then back up the database that the message names, with the same tools.
-4. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
-5. Wait until `HubReady` reads `Healthy`.
-
-A plane that a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) makes moves the same way. Change the claim, and set the annotation on the plane.
-
 ## Go back to 8.9
 
-Camunda does not support a downgrade of a running cluster, see [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/). To go back, restore the backups that you took on 8.9:
+Camunda does not support a downgrade of a running cluster. See [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/). To go back, restore the backups that you took on 8.9. Each cluster then holds the data of its backup, and the data that it wrote on 8.10 is gone:
 
-1. Restore each cluster from its backup with a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md). The restore sets the version of the backup on the cluster. To give the version back to the release, see [The version after a logical restore](operations.md#the-version-after-a-logical-restore).
-2. Set `spec.version` of each `CamundaOptimize` to the version of its cluster.
-3. Move the management plane back to Web Modeler, with the restore of its databases. [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps.
+1. On each cluster, remove `spec.secrets`, because the operator refuses it below Camunda 8.10.
+2. Restore each cluster from its backup with a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md). The restore sets `spec.version` to the version of the backup, and it changes no other field. To give the versions back to a release of 8.9, see [The version after a logical restore](operations.md#the-version-after-a-logical-restore).
+3. If the cluster runs connectors, set `spec.connectors.version` to the connectors version that the cluster ran on 8.9:
+
+    ```yaml
+    apiVersion: core.camunda.io/v1
+    kind: CamundaCluster
+    metadata:
+      name: my-cluster
+      namespace: my-cluster-ns
+    spec:
+      connectors:
+        version: "8.9.22"
+      # ... the rest of your cluster
+    ```
+
+4. Set `spec.version` of each `CamundaOptimize` to the version of its cluster. The backups of the operator do not hold the data of Optimize. So Optimize keeps the data that it has on 8.10.
+5. Move the management plane back to Web Modeler, with the restore of its databases. The last part of [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps.
 
 ## Related
 
