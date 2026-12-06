@@ -134,6 +134,7 @@ func webModelerComponents(in Input) (Built, error) {
 		component:  ComponentWebModeler,
 		condition:  v1.ConditionWebModelerReady,
 		deployed:   in.Cluster.Spec.WebModeler != nil,
+		held:       in.HubPhase == HubPhaseQuiesce,
 		pusher:     pusher,
 		restapi:    restapi,
 		websockets: websockets,

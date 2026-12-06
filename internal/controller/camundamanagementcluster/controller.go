@@ -310,13 +310,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	clearHubMigration(&mc, migration)
 	// Read before the components stage their own conditions: a step of the
-	// move keeps the transition time of the HubReady that the server holds.
-	priorHub := meta.FindStatusCondition(mc.Status.Conditions, v1.ConditionHubReady).DeepCopy()
+	// move keeps the transition time of the condition that the server holds.
+	stepConditionType, stepComponent := stepCondition(&mc)
+	priorStep := meta.FindStatusCondition(mc.Status.Conditions, stepConditionType).DeepCopy()
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
-	hubApplied := !failed[components.ComponentHub]
-	components.SetHubStatus(&mc, migration, hubApplied)
-	if hubApplied {
-		stageHubMigration(&mc, migration, priorHub)
+	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
+	if !failed[stepComponent] {
+		stageHubMigration(&mc, migration, priorStep)
 	}
 	claimRefusal, claimErr := r.recordInitialClaim(ctx, &mc, res.Input.Provider.Mode)
 	claimErr = stepRecordClaim.wrap(claimErr)

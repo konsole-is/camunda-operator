@@ -34,6 +34,7 @@ const identity810 = "8.10.7"
 var _ = Describe("Hub", func() {
 	It("deploys both processes with the pusher credentials paired, and routes them", func() {
 		s := newScenario(withHub)
+		serveHub(s)
 
 		Eventually(func(g Gomega) {
 			pusher := readSecret(g, s.namespace, components.HubPusherSecretName(s.mc))
@@ -77,6 +78,7 @@ var _ = Describe("Hub", func() {
 	// Hub 8.10 lists clusters of 8.9 too, so an 8.10 plane serves them.
 	It("lists an attached cluster of 8.9", func() {
 		s := newScenario(withHub, withSelector(map[string]string{}))
+		serveHub(s)
 		cluster := createOrchestrationCluster(s, nil, true)
 
 		expectAttached(s.mc, cluster)
@@ -108,6 +110,7 @@ var _ = Describe("Hub", func() {
 	It("gives Hub the user of Web Modeler on an attached basic-auth cluster", func() {
 		api := newClusterUserAPI()
 		s := newScenario(withHub, withSelector(map[string]string{}))
+		serveHub(s)
 		cluster := createBasicCluster(s, api.URL())
 
 		expectAttached(s.mc, cluster)
@@ -141,11 +144,8 @@ var _ = Describe("Hub", func() {
 		}, timeout, interval).Should(Succeed())
 
 		moveToHub(s.mc)
-
-		Eventually(func(g Gomega) {
-			expectDeploymentGone(g, s.namespace, components.WebModelerRestapiName(s.mc))
-			readDeployment(g, s.namespace, components.HubRestapiName(s.mc))
-		}, timeout, interval).Should(Succeed())
+		confirmBackup(s.mc, true)
+		serveHub(s)
 		Consistently(func(g Gomega) {
 			g.Expect(api.Exists(components.WebModelerClusterUsername)).To(BeTrue())
 			g.Expect(api.Password(components.WebModelerClusterUsername)).To(Equal(password))
@@ -228,6 +228,7 @@ var _ = Describe("Hub", func() {
 	It("keeps the clusters of a Hub plane whose Identity version fails the checks", func() {
 		api := newClusterUserAPI()
 		s := newScenario(withHub, withSelector(map[string]string{}))
+		serveHub(s)
 		cluster := createBasicCluster(s, api.URL())
 		publishVersion(cluster, "8.10.13")
 		expectAttached(s.mc, cluster)

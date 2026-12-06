@@ -18,7 +18,6 @@ package camundamanagementcluster
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,8 +38,8 @@ type HubPhase int
 const (
 	// HubPhaseNormal renders Hub as the spec asks.
 	HubPhaseNormal HubPhase = iota
-	// HubPhaseQuiesce renders no Hub workload. The pairing Secret and the
-	// Services stay.
+	// HubPhaseQuiesce renders no Hub and no Web Modeler workload. The pairing
+	// Secrets and the Services stay.
 	HubPhaseQuiesce
 	// HubPhaseMigrate renders one Hub restapi pod without a liveness or a
 	// startup probe, which no Service selects, and no websockets pod.
@@ -51,8 +50,8 @@ const (
 // confirms the backup.
 const hubBackupConfirmed = "true"
 
-// maxWebModelerDatabases is the MaxItems of status.hub.webModelerDatabases.
-const maxWebModelerDatabases = 16
+// maxMigratedDatabases is the MaxItems of status.hub.migratedDatabases.
+const maxMigratedDatabases = 16
 
 // datasourceScheme starts the JDBC URL that Web Modeler and Hub read their
 // database from, and postgresPort is the port of a URL that names none.
@@ -61,17 +60,16 @@ const (
 	postgresPort     = 5432
 )
 
-// HubObservation is what the controller read of the workloads that the move
-// from Web Modeler to Hub waits on.
+// HubObservation is what one reconcile read of the restapi workloads of Web
+// Modeler and Hub. A reconcile reads them only while HubMoveObserved reports
+// true.
 type HubObservation struct {
-	// WebModeler names what can still run Web Modeler, as RestapiWriters
-	// returns it.
+	// WebModeler names what can still run Web Modeler on a plane with
+	// spec.hub, as RestapiWriters returns it.
 	WebModeler []string
-	// Hub names what can still run Hub, as RestapiWriters returns it. It is
-	// read only while HubMigrationPending reports true.
+	// Hub names what can still run Hub, as RestapiWriters returns it.
 	Hub []string
-	// HubPods are the pods of the Hub restapi process. They are read only
-	// while HubMigrationPending reports true.
+	// HubPods are the pods of the Hub restapi process.
 	HubPods []corev1.Pod
 	// HubSecretsUnread reports that a Secret whose UID enters the config hash
 	// of the Hub restapi template did not exist when this pass read it, as
@@ -89,193 +87,165 @@ func HubSecretsUnread(in Input) bool {
 // HubMigration is the step of the move from Web Modeler to Hub that one
 // reconcile takes.
 type HubMigration struct {
-	// Phase is the step that Hub renders.
+	// Phase is what the Hub component renders. On a plane without spec.hub,
+	// HubPhaseQuiesce holds Web Modeler.
 	Phase HubPhase
-	// Reason and Message report the step on HubReady, with the status False.
-	// Both are empty when the Hub component reports its own condition.
+	// Reason and Message describe the step for the condition of the
+	// application that waits. An empty Reason leaves that condition to its
+	// component.
 	Reason, Message string
-	// Record is the value of status.hub.migration for a plane with spec.hub,
-	// once the Hub component reconciled without an error. A step to
-	// HubPhaseMigrate needs the record Migrating before Hub applies.
+	// Record and Target are status.hub.migration and the database it belongs
+	// to after this step.
 	Record v1.HubMigrationPhase
-	// Polls reports that the step waits on a workload. No watch reports a
-	// change of it, so the caller comes back on its own.
+	Target string
+	// Polls reports that the step waits on a workload or on the read-back of
+	// the Secret.
 	Polls bool
 }
 
-// DecideHubMigration returns the step of the move from Web Modeler to Hub for
-// mc, with the resolved databases of mc and what the controller read.
-//
-// Hub runs no workload while anything of Web Modeler can still run, whatever
-// status.hub says. A Hub on the database of Web Modeler then waits for
-// HubMigrationBackupAnnotation, migrates until a Hub restapi pod is ready,
-// and stays at Migrate when a pod fails: the operator never rolls back. A move
-// that reached Migrate does not go back when the annotation goes. A suspended
-// plane does not start a migration, and the step reports nothing on it.
+// HubMoveObserved reports whether a reconcile of mc reads the restapi
+// workloads: while Hub runs on a database with no completed migration, with
+// hub the resolved database of spec.hub, and while the spec runs Web Modeler.
+func HubMoveObserved(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	return mc.Spec.WebModeler != nil || (mc.Spec.Hub != nil && !HubTargetMigrated(mc, hub))
+}
+
+// HubTargetMigrated reports whether a migration completed on the database
+// that spec.hub of mc reads, with hub its resolved database.
+func HubTargetMigrated(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	return mc.Spec.Hub != nil && mc.Status.Hub != nil &&
+		slices.Contains(mc.Status.Hub.MigratedDatabases, hubTargetAddress(mc, hub))
+}
+
+// DecideHubMigration returns the step of the move that this reconcile of mc
+// takes, with databases the resolved databases and seen what the reconcile
+// read. A suspended plane reports no Reason.
 func DecideHubMigration(mc *v1.CamundaManagementCluster, databases Databases, seen HubObservation) HubMigration {
+	var status v1.HubStatus
+	if mc.Status.Hub != nil {
+		status = *mc.Status.Hub
+	}
+	kept := HubMigration{Phase: HubPhaseQuiesce, Record: status.Migration, Target: status.MigrationDatabaseAddress}
+
 	if mc.Spec.Hub == nil {
-		return HubMigration{}
-	}
-
-	recorded := recordedMigration(mc)
-	suspended := mc.Spec.Suspend
-	if len(seen.WebModeler) > 0 {
-		// Quiesced means that Web Modeler is gone, so the record waits too.
-		step := HubMigration{Phase: HubPhaseQuiesce}
-		if suspended || recorded == v1.HubMigrationMigrating || recorded == v1.HubMigrationCompleted {
-			step.Record = recorded
-		}
-		if !suspended {
-			step.Reason = string(component.PrerequisiteNotMet)
-			step.Message = fmt.Sprintf(
-				"Hub waits until Web Modeler is gone, and asks for a backup of its database only then. Left: %s",
-				strings.Join(seen.WebModeler, ", "),
-			)
-			step.Polls = true
+		if mc.Spec.WebModeler == nil || len(seen.Hub) == 0 {
+			return HubMigration{}
 		}
 
-		return step
-	}
-
-	if !HubMigrationPending(mc, databases.Hub) {
-		return HubMigration{Phase: HubPhaseNormal, Record: settledHubRecord(mc)}
+		return waitFor(kept, mc.Spec.Suspend, "Web Modeler waits until Hub is gone", seen.Hub)
 	}
 
 	target := hubTargetAddress(mc, databases.Hub)
 	database := hubDatabaseName(target)
-	if recorded != v1.HubMigrationMigrating {
-		if len(seen.Hub) > 0 {
-			// A Hub of an earlier start can still write the database that the
-			// backup covers.
-			step := HubMigration{Phase: HubPhaseQuiesce}
-			if suspended {
-				step.Record = recorded
-			} else {
-				step.Reason = string(component.PrerequisiteNotMet)
-				step.Message = fmt.Sprintf(
-					"Hub waits until its earlier processes are gone, and asks for a backup of %s only then. Left: %s",
-					database, strings.Join(seen.Hub, ", "),
-				)
-				step.Polls = true
-			}
+	if HubTargetMigrated(mc, databases.Hub) {
+		return HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted, Target: target}
+	}
+	if len(seen.WebModeler) > 0 {
+		return waitFor(kept, mc.Spec.Suspend, "Hub waits until Web Modeler is gone", seen.WebModeler)
+	}
+	if status.Migration == v1.HubMigrationMigrating && status.MigrationDatabaseAddress == target {
+		return migrating(mc, target, seen.HubPods)
+	}
 
-			return step
+	switch {
+	case len(seen.Hub) > 0:
+		return waitFor(kept, mc.Spec.Suspend, "Hub waits until its earlier pods are gone", seen.Hub)
+	case mc.Spec.Suspend:
+		return kept
+	case status.RanWebModeler && mc.Annotations[HubMigrationBackupAnnotation] != hubBackupConfirmed:
+		return HubMigration{
+			Phase:   HubPhaseQuiesce,
+			Reason:  v1.ReasonAwaitingBackup,
+			Message: backupRequest(status.InterruptedDatabaseAddress, target),
+			Record:  v1.HubMigrationQuiesced,
+			Target:  target,
 		}
-		if suspended {
-			return HubMigration{Phase: HubPhaseQuiesce, Record: recorded}
-		}
-		if mc.Annotations[HubMigrationBackupAnnotation] != hubBackupConfirmed {
-			return HubMigration{
-				Phase:  HubPhaseQuiesce,
-				Reason: v1.ReasonAwaitingBackup,
-				Message: fmt.Sprintf(
-					"Web Modeler is gone. Back up %s, then set the "+
-						"annotation %s: %q on this CamundaManagementCluster. Hub then migrates the Web "+
-						"Modeler data in that database, and the migration cannot be undone",
-					database, HubMigrationBackupAnnotation, hubBackupConfirmed,
-				),
-				Record: v1.HubMigrationQuiesced,
-			}
-		}
-		if seen.HubSecretsUnread {
-			// The read-back of the Secret would change the template of the
-			// migration pod, and restart the pod.
-			return HubMigration{
-				Phase:   HubPhaseQuiesce,
-				Reason:  v1.ReasonMigrating,
-				Message: fmt.Sprintf("Hub starts to migrate %s", database),
-				Record:  v1.HubMigrationQuiesced,
-				Polls:   true,
-			}
+	case seen.HubSecretsUnread:
+		// The read-back of the Secret would change the template of the
+		// migration pod, and restart the pod.
+		return HubMigration{
+			Phase:   HubPhaseQuiesce,
+			Reason:  v1.ReasonMigrating,
+			Message: fmt.Sprintf("Hub starts to migrate %s", database),
+			Record:  v1.HubMigrationQuiesced,
+			Target:  target,
+			Polls:   true,
 		}
 	}
 
-	// A record of Migrating can outlive the render of the migration when the
-	// write of Completed was lost, so a ready serving pod counts as well as the
-	// migration pod.
-	pods := podsOn(seen.HubPods, target)
-	if anyReady(pods) {
-		return HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted}
-	}
+	return migrating(mc, target, seen.HubPods)
+}
+
+// waitFor returns step with a report that the move waits for the processes
+// left, or step alone on a suspended plane.
+func waitFor(step HubMigration, suspended bool, wait string, left []string) HubMigration {
 	if suspended {
-		return HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating}
+		return step
 	}
+	step.Reason = string(component.PrerequisiteNotMet)
+	step.Message = wait + ". Left: " + strings.Join(left, ", ")
+	step.Polls = true
 
-	message := fmt.Sprintf(
-		"One Hub pod migrates the Web Modeler data in %s. Hub serves "+
-			"when that pod is ready",
-		database,
+	return step
+}
+
+// backupRequest returns the message that waits for the backup confirmation
+// of the database at target. It names the database at interrupted, when set,
+// whose migration stopped.
+func backupRequest(interrupted, target string) string {
+	confirm := fmt.Sprintf(
+		"set the annotation %s: %q on this CamundaManagementCluster",
+		HubMigrationBackupAnnotation, hubBackupConfirmed,
 	)
-	if failure := migrationFailure(pods); failure != "" {
-		message = fmt.Sprintf(
-			"The Hub pod that migrates %s failed: %s. The operator does "+
-				"not roll back. Read the log of the pod, and correct the cause or restore the database "+
-				"from your backup",
-			database, failure,
+	switch interrupted {
+	case "":
+	case target:
+		return fmt.Sprintf(
+			"The migration of %s stopped before it completed. Keep the backup from before it, and %s to "+
+				"continue the migration",
+			hubDatabaseName(target), confirm,
+		)
+	default:
+		confirm += fmt.Sprintf(
+			". The migration of %s stopped before it completed, so keep its backup",
+			hubDatabaseName(interrupted),
 		)
 	}
 
-	return HubMigration{
-		Phase:   HubPhaseMigrate,
-		Reason:  v1.ReasonMigrating,
-		Message: message,
-		Record:  v1.HubMigrationMigrating,
-		Polls:   true,
-	}
+	return fmt.Sprintf(
+		"Back up %s, then %s. Hub then migrates that database, and the migration cannot be undone",
+		hubDatabaseName(target), confirm,
+	)
 }
 
-// HubMigrationPending reports whether spec.hub of mc names the database that
-// Web Modeler ran on last, by the name of its DatabaseConfig or by the
-// RestapiDatabaseAddress of Hub, and the migration of that database has not
-// completed. hub is the resolved database of spec.hub, nil while it is not
-// resolved.
-func HubMigrationPending(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	status := mc.Status.Hub
-	if mc.Spec.Hub == nil || status == nil {
-		return false
+// migrating returns Completed when a pod on target is ready, and the step of
+// the migration pod otherwise.
+func migrating(mc *v1.CamundaManagementCluster, target string, pods []corev1.Pod) HubMigration {
+	on := podsOn(pods, target)
+	// A record of Migrating can outlive the render of the migration when the
+	// write of Completed was lost, so a ready serving pod counts as well as the
+	// migration pod.
+	if anyReady(on) {
+		return HubMigration{Phase: HubPhaseNormal, Record: v1.HubMigrationCompleted, Target: target}
+	}
+	step := HubMigration{Phase: HubPhaseMigrate, Record: v1.HubMigrationMigrating, Target: target}
+	if mc.Spec.Suspend {
+		return step
 	}
 
-	target := hubTargetAddress(mc, hub)
-	if status.Migration == v1.HubMigrationCompleted && status.MigrationDatabaseAddress == target {
-		return false
+	database := hubDatabaseName(target)
+	step.Reason = v1.ReasonMigrating
+	step.Message = fmt.Sprintf("One Hub pod migrates %s. Hub serves when that pod is ready", database)
+	if failure := migrationFailure(on); failure != "" {
+		step.Message = fmt.Sprintf(
+			"The Hub pod that migrates %s failed: %s. The operator does not roll back. Read the log of the "+
+				"pod, and correct the cause or restore the database from your backup",
+			database, failure,
+		)
 	}
+	step.Polls = true
 
-	return slices.ContainsFunc(status.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
-		return (db.Name != "" && db.Name == mc.Spec.Hub.DatabaseConfigRef) || (db.Address != "" && db.Address == target)
-	})
-}
-
-// recordedMigration returns status.hub.migration of mc.
-func recordedMigration(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
-	if mc.Status.Hub == nil {
-		return ""
-	}
-
-	return mc.Status.Hub.Migration
-}
-
-// moveRetargeted reports whether a pending move now reads another database
-// than the one that it recorded, with hub the resolved database of spec.hub.
-func moveRetargeted(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	status := mc.Status.Hub
-	recorded := status != nil && (status.Migration != "" || status.MigrationDatabaseAddress != "")
-
-	return recorded && HubMigrationPending(mc, hub) && status.MigrationDatabaseAddress != hubTargetAddress(mc, hub)
-}
-
-// RetargetHubMove points a pending move at the database that spec.hub reads
-// now, with hub its resolved database, and reports whether it
-// did. The move then starts again at the backup of that database. A
-// confirmation of the old database does not count, so the caller removes the
-// annotation first, as SpentHubBackup reports.
-func RetargetHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	if !HubMigrationPending(mc, hub) || mc.Status.Hub.MigrationDatabaseAddress == hubTargetAddress(mc, hub) {
-		return false
-	}
-	mc.Status.Hub.MigrationDatabaseAddress = hubTargetAddress(mc, hub)
-	mc.Status.Hub.Migration = ""
-
-	return true
+	return step
 }
 
 // hubDatabaseName names the database that Hub reads at address, for a message
@@ -302,20 +272,6 @@ func podsOn(pods []corev1.Pod, address string) []corev1.Pod {
 	return on
 }
 
-// settledHubRecord returns status.hub.migration for a plane that does not wait
-// on the move. A plane that never ran Web Modeler has nothing to migrate. A
-// Hub on another database than the one that Web Modeler ran on keeps the
-// record empty, so that a later move to the Web Modeler database waits for a
-// backup too.
-func settledHubRecord(mc *v1.CamundaManagementCluster) v1.HubMigrationPhase {
-	status := mc.Status.Hub
-	if status == nil || status.Migration == v1.HubMigrationCompleted || len(status.WebModelerDatabases) == 0 {
-		return v1.HubMigrationCompleted
-	}
-
-	return ""
-}
-
 // anyReady reports whether one of pods is ready and not terminating.
 func anyReady(pods []corev1.Pod) bool {
 	for i := range pods {
@@ -328,11 +284,13 @@ func anyReady(pods []corev1.Pod) bool {
 }
 
 // migrationFailure describes the restapi container of the first pod of pods
-// that failed, or returns empty while none did. A container failed when it
-// restarted after a run that ended, when its run ended with an exit code
-// other than 0, or when it waits for a reason other than its first start.
+// that failed, or returns empty while none did. A pod that finished or that
+// terminates does not count.
 func migrationFailure(pods []corev1.Pod) string {
 	for i := range pods {
+		if pods[i].DeletionTimestamp != nil || podDone(&pods[i]) {
+			continue
+		}
 		for _, status := range pods[i].Status.ContainerStatuses {
 			if status.Name != restapiContainer {
 				continue
@@ -368,34 +326,24 @@ var startingReasons = map[string]bool{
 	"PodInitializing":   true,
 }
 
-// RestapiWriters names what can still run a restapi process, and returns
-// the pod spec that each of them runs: the restapi Deployment when it exists,
-// each of its ReplicaSets, and each pod that has not finished for good,
-// terminating pods included. A ReplicaSet can start a pod after the pods were
-// read, so the move waits for it too.
-func RestapiWriters(
-	restapi *appsv1.Deployment,
-	sets []appsv1.ReplicaSet,
-	pods []corev1.Pod,
-) ([]string, []corev1.PodSpec) {
+// RestapiWriters names what can still run a restapi process: the restapi
+// Deployment when it exists, each of its ReplicaSets, and each pod that has
+// not finished for good, terminating pods included.
+func RestapiWriters(restapi *appsv1.Deployment, sets []appsv1.ReplicaSet, pods []corev1.Pod) []string {
 	var names []string
-	var specs []corev1.PodSpec
 	if restapi != nil {
 		names = append(names, "Deployment "+restapi.Name)
-		specs = append(specs, restapi.Spec.Template.Spec)
 	}
 	for i := range sets {
 		names = append(names, "ReplicaSet "+sets[i].Name)
-		specs = append(specs, sets[i].Spec.Template.Spec)
 	}
 	for i := range pods {
 		if !podDone(&pods[i]) {
 			names = append(names, "Pod "+pods[i].Name)
-			specs = append(specs, pods[i].Spec)
 		}
 	}
 
-	return names, specs
+	return names
 }
 
 // DatabaseAddress returns "<host>:<port>/<database>" of db, with the host in
@@ -481,101 +429,72 @@ func datasourceURLAddress(url string) string {
 	if !ok || server == "" || name == "" {
 		return ""
 	}
-	if !strings.Contains(server, ":") {
+	// A bracketed IPv6 host holds colons of its own.
+	if afterHost := server[strings.LastIndex(server, "]")+1:]; !strings.Contains(afterHost, ":") {
 		server += ":" + strconv.Itoa(postgresPort)
 	}
 
 	return strings.ToLower(server) + "/" + name
 }
 
-// SetWebModelerDatabase adds to status.hub of mc the databases that Web
-// Modeler runs on, before Web Modeler applies, and reports whether the record
-// changed. The caller writes a changed record at once: Hub must find it even
-// when Web Modeler never applies without an error.
-//
-// While spec.webModeler is set, the record adds its database and holds no
-// move. On a plane with spec.hub, writers are the pod specs of the Web Modeler
-// restapi Deployment, its ReplicaSets, and its pods, as RestapiWriters
-// returns them. The record adds each database that one of them reads, except
-// one that a migration completed on, and the database of Hub for a writer
-// without the datasource variable, so that Hub waits for a backup rather
-// than migrating a database that nobody backed up.
-func SetWebModelerDatabase(
-	mc *v1.CamundaManagementCluster,
-	databases Databases,
-	writers []corev1.PodSpec,
-) bool {
-	var record v1.HubStatus
-	if mc.Status.Hub != nil {
-		record = *mc.Status.Hub.DeepCopy()
-	}
-	before := *record.DeepCopy()
-
-	switch {
-	case mc.Spec.WebModeler != nil && databases.WebModeler != nil:
-		record = v1.HubStatus{
-			WebModelerDatabases: addWebModelerDatabase(record.WebModelerDatabases, v1.WebModelerDatabase{
-				Name:    mc.Spec.WebModeler.DatabaseConfigRef,
-				Address: RestapiDatabaseAddress(databases.WebModeler, mc.Spec.WebModeler.Restapi),
-			}),
-		}
-	case mc.Spec.Hub != nil:
-		for _, address := range slices.Sorted(maps.Keys(writtenAddresses(writers))) {
-			if address == "" {
-				address = hubTargetAddress(mc, databases.Hub)
-			}
-			// SetHubStatus takes a migrated database off the list again.
-			migrated := record.Migration == v1.HubMigrationCompleted && address == record.MigrationDatabaseAddress
-			if !migrated && !slices.ContainsFunc(record.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
-				return db.Address == address
-			}) {
-				record.WebModelerDatabases = addWebModelerDatabase(
-					record.WebModelerDatabases, v1.WebModelerDatabase{Address: address},
-				)
-			}
-		}
-	}
-
-	if equality.Semantic.DeepEqual(record, before) {
+// RecordWebModeler marks in status.hub of mc that the plane ran Web Modeler,
+// while spec.webModeler is set or webModeler, the Web Modeler processes that
+// a plane with spec.hub found, is not empty. It reports whether the record
+// changed. The caller writes a changed record at once.
+func RecordWebModeler(mc *v1.CamundaManagementCluster, webModeler []string) bool {
+	ran := mc.Spec.WebModeler != nil || len(webModeler) > 0
+	if !ran || (mc.Status.Hub != nil && mc.Status.Hub.RanWebModeler) {
 		return false
 	}
-	mc.Status.Hub = &record
+	if mc.Status.Hub == nil {
+		mc.Status.Hub = &v1.HubStatus{}
+	}
+	mc.Status.Hub.RanWebModeler = true
 
 	return true
 }
 
-// addWebModelerDatabase returns dbs with db appended when dbs does not hold
-// it yet. A full list drops its oldest entry.
-func addWebModelerDatabase(dbs []v1.WebModelerDatabase, db v1.WebModelerDatabase) []v1.WebModelerDatabase {
-	if slices.Contains(dbs, db) {
-		return dbs
+// SpentHubBackup reports whether mc carries HubMigrationBackupAnnotation and
+// no move waits for it: the plane runs no Hub, a migration completed on the
+// database of Hub, or the record of the move belongs to another database.
+// hub is the resolved database of spec.hub. The caller removes the
+// annotation, so that a later move asks for a fresh backup.
+func SpentHubBackup(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	if _, ok := mc.Annotations[HubMigrationBackupAnnotation]; !ok {
+		return false
 	}
-	dbs = append(dbs, db)
-	if len(dbs) > maxWebModelerDatabases {
-		dbs = dbs[len(dbs)-maxWebModelerDatabases:]
+	if mc.Spec.Hub == nil || HubTargetMigrated(mc, hub) {
+		return true
 	}
 
-	return dbs
+	status := mc.Status.Hub
+
+	return status != nil && status.Migration != "" && status.MigrationDatabaseAddress != hubTargetAddress(mc, hub)
 }
 
-// writtenAddresses returns the set of datasourceAddress of writers. A writer
-// without the datasource variable adds the empty address.
-func writtenAddresses(writers []corev1.PodSpec) map[string]bool {
-	read := map[string]bool{}
-	for _, spec := range writers {
-		read[datasourceAddress(spec)] = true
+// RetargetHubMove records in status.hub of mc that a migration stopped
+// before it completed, because spec.hub now reads another database, with hub
+// its resolved database. It reports whether it did. The move then starts
+// again for the new database. Call SpentHubBackup first: the
+// annotation belongs to the stopped migration.
+func RetargetHubMove(mc *v1.CamundaManagementCluster, hub *Database) bool {
+	status := mc.Status.Hub
+	if mc.Spec.Hub == nil || status == nil || status.Migration != v1.HubMigrationMigrating ||
+		status.MigrationDatabaseAddress == hubTargetAddress(mc, hub) {
+		return false
 	}
+	status.InterruptedDatabaseAddress = status.MigrationDatabaseAddress
+	status.Migration, status.MigrationDatabaseAddress = "", ""
 
-	return read
+	return true
 }
 
 // SetHubStatus records in status.hub of mc the step that this reconcile took,
 // once the Hub component reconciled without an error, which hubApplied
-// reports. A plane without spec.hub and spec.webModeler drops a move that had
-// not completed, so that a later move waits for a backup again. A completed
-// migration takes its database off the Web Modeler databases.
+// reports. A plane without spec.hub drops the move. A completed migration
+// adds its database to the migrated databases.
 func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied bool) {
-	if !hubApplied || mc.Spec.WebModeler != nil {
+	if !hubApplied {
 		return
 	}
 
@@ -583,19 +502,18 @@ func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied
 	if mc.Status.Hub != nil {
 		record = *mc.Status.Hub.DeepCopy()
 	}
-	switch {
-	case mc.Spec.Hub != nil:
-		record.Migration = step.Record
-	case record.Migration != v1.HubMigrationCompleted:
-		record.Migration = ""
+	record.Migration, record.MigrationDatabaseAddress = step.Record, step.Target
+	if mc.Spec.Hub == nil {
+		record.Migration, record.MigrationDatabaseAddress = "", ""
 	}
-	if record.Migration == v1.HubMigrationCompleted {
-		record.WebModelerDatabases = slices.DeleteFunc(record.WebModelerDatabases, func(db v1.WebModelerDatabase) bool {
-			return db.Address == record.MigrationDatabaseAddress
-		})
-		if len(record.WebModelerDatabases) == 0 {
-			record.WebModelerDatabases = nil
+	if record.Migration == v1.HubMigrationCompleted && !slices.Contains(record.MigratedDatabases, step.Target) {
+		record.MigratedDatabases = append(record.MigratedDatabases, step.Target)
+		if len(record.MigratedDatabases) > maxMigratedDatabases {
+			record.MigratedDatabases = record.MigratedDatabases[len(record.MigratedDatabases)-maxMigratedDatabases:]
 		}
+	}
+	if slices.Contains(record.MigratedDatabases, record.InterruptedDatabaseAddress) {
+		record.InterruptedDatabaseAddress = ""
 	}
 
 	if equality.Semantic.DeepEqual(record, v1.HubStatus{}) {
@@ -603,16 +521,4 @@ func SetHubStatus(mc *v1.CamundaManagementCluster, step HubMigration, hubApplied
 		return
 	}
 	mc.Status.Hub = &record
-}
-
-// SpentHubBackup reports whether mc carries HubMigrationBackupAnnotation and
-// no move waits for it: the move completed, the spec runs Web Modeler again,
-// Hub left the database of Web Modeler, or the move now reads another
-// database. hub is the resolved database of
-// spec.hub. The caller removes the annotation, so that a later move asks for
-// a fresh backup.
-func SpentHubBackup(mc *v1.CamundaManagementCluster, hub *Database) bool {
-	_, ok := mc.Annotations[HubMigrationBackupAnnotation]
-
-	return ok && (!HubMigrationPending(mc, hub) || moveRetargeted(mc, hub))
 }

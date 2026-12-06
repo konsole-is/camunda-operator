@@ -707,51 +707,45 @@ type HubMigrationPhase string
 
 // The steps of the move from Web Modeler to Hub.
 const (
-	// HubMigrationQuiesced means that Web Modeler is stopped, and that Hub
-	// waits for a backup of the Web Modeler database.
+	// HubMigrationQuiesced means that no Hub pod runs, and that Hub waits for
+	// a backup of the database, or for its first migration pod.
 	HubMigrationQuiesced HubMigrationPhase = "Quiesced"
-	// HubMigrationMigrating means that one Hub pod migrates the Web Modeler
-	// data in the database. The move does not go back from here.
+	// HubMigrationMigrating means that one Hub pod migrates the database. The
+	// operator does not roll the migration back.
 	HubMigrationMigrating HubMigrationPhase = "Migrating"
 	// HubMigrationCompleted means that Hub serves from its database. The
-	// migration does not run again.
+	// migration does not run again while migratedDatabases lists it.
 	HubMigrationCompleted HubMigrationPhase = "Completed"
 )
 
 // HubStatus records the move of a management plane from Web Modeler to Hub.
 type HubStatus struct {
-	// WebModelerDatabases are the databases that hold Web Modeler data that
-	// no migration has completed on, oldest first. Hub on one of them, by the
-	// DatabaseConfig or by the address, migrates it after a confirmed backup.
-	// A Hub on another database starts without a backup once nothing of Web
-	// Modeler runs. Beyond 16 databases, the oldest one is dropped.
-	// +listType=atomic
-	// +kubebuilder:validation:MaxItems=16
+	// RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+	// a database with no completed migration only after a confirmed backup.
 	// +optional
-	WebModelerDatabases []WebModelerDatabase `json:"webModelerDatabases,omitempty"`
-	// Migration is the step that the move has reached. It is empty while
-	// Web Modeler runs, and while no move started. The Hub of a plane that
-	// never ran Web Modeler reads Completed at once. It stays empty for a Hub
-	// on another database than the one of Web Modeler. A later move to the
-	// Web Modeler database then waits for a backup too.
+	RanWebModeler bool `json:"ranWebModeler,omitempty"`
+	// Migration is the step that the move to migrationDatabaseAddress has
+	// reached.
 	// +optional
 	Migration HubMigrationPhase `json:"migration,omitempty"`
-	// MigrationDatabaseAddress is the database, as <host>:<port>/<database>,
-	// that migration and the backup annotation belong to.
+	// MigrationDatabaseAddress is the database that migration and the backup
+	// annotation belong to, as <host>:<port>/<database>, or as the reference
+	// that Hub reads its datasource URL from.
 	// +optional
 	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
-}
-
-// WebModelerDatabase is a database that Web Modeler ran on, or that a Web
-// Modeler process still read when Hub started.
-type WebModelerDatabase struct {
-	// Name is the DatabaseConfig that Web Modeler ran on. It is empty for a
-	// database that only a Web Modeler process named.
+	// InterruptedDatabaseAddress is a database whose migration stopped before
+	// it completed, because Hub moved to another database. Keep its backup
+	// from before the migration.
 	// +optional
-	Name string `json:"name,omitempty"`
-	// Address is the database, as <host>:<port>/<database>.
+	InterruptedDatabaseAddress string `json:"interruptedDatabaseAddress,omitempty"`
+	// MigratedDatabases are the databases that a migration completed on,
+	// oldest first. Hub starts on one of them without a migration. Beyond 16
+	// databases, the oldest one is dropped, and Hub migrates it again when it
+	// returns to it.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
 	// +optional
-	Address string `json:"address,omitempty"`
+	MigratedDatabases []string `json:"migratedDatabases,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.

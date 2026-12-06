@@ -64,8 +64,8 @@ type Input struct {
 	// HubMail names the SMTP credentials of Hub, in the management namespace.
 	// It is nil for an SMTP server that needs none.
 	HubMail *v1.LocalCredentialsSecretRef
-	// HubPhase is the step of the move from Web Modeler to Hub that Hub
-	// renders. The zero value renders Hub as the spec asks.
+	// HubPhase is the step of the move from Web Modeler to Hub that Hub and
+	// Web Modeler render. The zero value renders both as the spec asks.
 	HubPhase HubPhase
 	// Mirrors are the copies of the referenced Secrets that live outside the
 	// management namespace, by purpose. A pod mounts a Secret only from its
