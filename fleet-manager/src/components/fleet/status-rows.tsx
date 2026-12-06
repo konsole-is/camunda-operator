@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** StatusRow is one row of StatusRows. detail shows under the name. */
+/** StatusRow is one row of StatusRows. */
 export type StatusRow = {
   key: string;
   name: ReactNode;
@@ -10,11 +10,9 @@ export type StatusRow = {
 
 /**
  * StatusRows lists rows of a name and a status label, in the order given.
- * The labels are one column, as wide as the widest label but at most half
- * the list, so that each label starts at the same x position. A label that
- * does not fit is cut, never wrapped. The top of a label is level with the top of its name, so a status
- * that is as high as one line of the name lines up with the first line.
- * detail takes the full width of the row. label names the list.
+ * The labels form one column, at most half the list wide, so each label
+ * starts at the same x position. The top of a label is level with the top
+ * of its name. detail spans the row under both. label names the list.
  */
 export function StatusRows({
   rows,

@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   CHIP_TONE,
@@ -44,29 +44,41 @@ export function StatusChip({
 }
 
 /**
- * ToneChip is the pill of a state: a dot and a text in the colors of tone,
- * one line high. A text that does not fit is cut, never wrapped.
+ * ToneChip is the pill of a state, a dot and a text in the colors of the
+ * tone. An icon takes the place of the dot. A long text wraps.
  */
 export function ToneChip({
   tone,
+  dot = true,
+  icon,
   className,
   children,
   ...props
-}: ComponentProps<"span"> & { tone: StatusTone }) {
+}: ComponentProps<"span"> & {
+  tone: StatusTone;
+  dot?: boolean;
+  icon?: ReactNode;
+}) {
   return (
     <span
       {...props}
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex max-w-full items-start gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
         CHIP_TONE[tone],
         className,
       )}
     >
-      <span
-        aria-hidden
-        className={cn("size-1.5 shrink-0 rounded-full", DOT_TONE[tone])}
-      />
-      <span className="truncate">{children}</span>
+      {(icon || dot) && (
+        <span
+          aria-hidden
+          className="flex h-[1lh] shrink-0 items-center [&_svg]:size-3"
+        >
+          {icon ?? (
+            <span className={cn("size-1.5 rounded-full", DOT_TONE[tone])} />
+          )}
+        </span>
+      )}
+      <span className="min-w-0 whitespace-normal break-words">{children}</span>
     </span>
   );
 }

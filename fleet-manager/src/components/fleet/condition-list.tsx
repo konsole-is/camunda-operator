@@ -1,6 +1,7 @@
 import { age } from "./age";
 import type { ConditionRow } from "./conditions-table";
 import { StatusDot } from "./status-dot";
+import { StatusLabel } from "./status-label";
 import { StatusRows } from "./status-rows";
 
 /**
@@ -30,13 +31,12 @@ export function ConditionList({
           <span className="block font-mono text-xs text-text">{c.type}</span>
         ),
         status: (
-          <span
-            title={c.reason}
-            className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-text-2"
+          <StatusLabel
+            dot={<StatusDot label={c.type} condition={c} />}
+            className="text-xs text-text-2"
           >
-            <StatusDot label={c.type} condition={c} />
-            <span className="truncate">{c.reason}</span>
-          </span>
+            {c.reason}
+          </StatusLabel>
         ),
         detail: (c.message || c.lastTransitionTime) && (
           <>

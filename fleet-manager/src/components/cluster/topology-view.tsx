@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
-import {
-  type ConditionLike,
-  DOT_TONE,
-  TEXT_TONE,
-} from "@/components/fleet/status";
+import { type ConditionLike } from "@/components/fleet/status";
 import { StatusDot } from "@/components/fleet/status-dot";
+import { StatusLabel } from "@/components/fleet/status-label";
 import { Badge } from "@/components/ui/badge";
 import type { PodDot, Process, TopologyBox } from "./topology";
 
@@ -101,7 +98,7 @@ export function TopologyBoxes({
               (box.pods.length > 0 ? (
                 <ul
                   aria-label={`Pods of ${box.label}`}
-                  className="grid grid-cols-[max-content_minmax(0,max-content)_max-content] gap-x-2 gap-y-1"
+                  className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-2 gap-y-1"
                 >
                   {box.pods.map((pod) => (
                     <PodState key={pod.name} pod={pod} />
@@ -119,13 +116,11 @@ export function TopologyBoxes({
 
 function PodState({ pod }: { pod: PodDot }) {
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center text-xs">
-      <span
-        aria-hidden
-        className={`inline-block size-2 shrink-0 rounded-full ${DOT_TONE[pod.tone]}`}
-      />
+    <li className="col-span-full grid grid-cols-subgrid items-start text-xs">
       <span className="truncate text-text-2">{pod.name}</span>{" "}
-      <span className={`shrink-0 ${TEXT_TONE[pod.tone]}`}>{pod.state}</span>
+      <StatusLabel tone={pod.tone} colored>
+        {pod.state}
+      </StatusLabel>
     </li>
   );
 }

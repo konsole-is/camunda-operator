@@ -85,33 +85,36 @@ export const ReasonsOfDifferentLength: Story = {
       },
     ],
   },
-  // The dots and the reasons are one column, and each dot is level with the
-  // first line of its type. A long reason is cut inside its row.
+  // The dots and the reasons are one column, each dot is level with the
+  // first line of its type, and a long reason wraps inside its row.
   play: async ({ canvasElement }) => {
     const boxes = within(canvasElement)
       .getAllByRole("listitem")
       .map((item) => {
         const dot = within(item).getByRole("img");
-        const label = dot.parentElement!;
-        const reason = document.createRange();
-        reason.selectNode(label.lastChild!);
+        const label = dot.parentElement!.parentElement!;
+        const reason = label.lastElementChild as HTMLElement;
         return {
           type: within(item)
             .getByText(/Ready$/)
             .getBoundingClientRect(),
           dot: dot.getBoundingClientRect(),
-          reason: reason.getBoundingClientRect(),
+          reason,
           label: label.getBoundingClientRect(),
           row: item.getBoundingClientRect(),
         };
       });
     for (const box of boxes) {
       await expect(box.dot.left).toBe(boxes[0].dot.left);
-      await expect(box.reason.left).toBe(boxes[0].reason.left);
+      await expect(box.reason.getBoundingClientRect().left).toBe(
+        boxes[0].reason.getBoundingClientRect().left,
+      );
     }
     for (const box of boxes) {
       await expect(box.dot.top + box.dot.height / 2).toBe(box.type.top + 8);
-      await expect(box.label.height).toBe(16);
+      await expect(box.reason.scrollWidth).toBeLessThanOrEqual(
+        box.reason.clientWidth,
+      );
       await expect(box.label.right).toBeLessThanOrEqual(box.row.right);
     }
   },

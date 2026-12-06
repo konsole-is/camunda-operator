@@ -7,7 +7,7 @@ export type ConditionLike = {
   message?: string;
 };
 
-export type StatusTone = "ok" | "warn" | "bad" | "off" | "muted";
+export type StatusTone = "ok" | "warn" | "bad" | "info" | "off" | "muted";
 
 export const CONDITION_TONE: Record<ConditionStatus, StatusTone> = {
   True: "ok",
@@ -65,6 +65,7 @@ export const CHIP_TONE: Record<StatusTone, string> = {
   ok: "bg-ok/15 text-ok",
   warn: "bg-warn/15 text-warn",
   bad: "bg-bad/15 text-bad",
+  info: "bg-info/15 text-info",
   off: "bg-panel-2 text-muted",
   muted: "bg-panel-2 text-muted",
 };
@@ -74,6 +75,7 @@ export const TEXT_TONE: Record<StatusTone, string> = {
   ok: "text-ok",
   warn: "text-warn",
   bad: "text-bad",
+  info: "text-info",
   off: "text-muted",
   muted: "text-muted",
 };
@@ -82,6 +84,7 @@ export const DOT_TONE: Record<StatusTone, string> = {
   ok: "bg-ok shadow-[0_0_6px_var(--ok)]",
   warn: "bg-warn shadow-[0_0_6px_var(--warn)]",
   bad: "bg-bad shadow-[0_0_6px_var(--bad)]",
+  info: "bg-info shadow-[0_0_6px_var(--info)]",
   off: "bg-off ring-1 ring-faint",
   muted: "bg-faint",
 };
