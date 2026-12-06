@@ -26,9 +26,9 @@ jobs:
       # The split keeps one storage operator off each of the first three jobs.
       # One kind node carries a whole job. eckInstallSkip and cnpgInstallSkip
       # say which operator a job installs. The management plane job fills its
-      # node with Keycloak, Management Identity, Console, and two Web Modeler
-      # processes, so it installs neither CloudNativePG nor the Barman Cloud
-      # plugin.
+      # node with Keycloak, Management Identity, and Console and Web Modeler
+      # on 8.9 or Hub on 8.10, so it installs neither CloudNativePG nor the
+      # Barman Cloud plugin.
       #
       # The postgres job also runs the class checks against the class
       # cloudnative-pg, because it installs CloudNativePG and the Barman
@@ -100,7 +100,7 @@ jobs:
             cnpgInstallSkip: "true"
           - minor: "8.10"
             suffix: " postgres"
-            labels: "camundacluster-rdbms || database || databaseserver"
+            labels: "camundacluster-rdbms || database || databaseserver || class-conformance"
             eckInstallSkip: "true"
             cnpgInstallSkip: "false"
           - minor: "8.10"
