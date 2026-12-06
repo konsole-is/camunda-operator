@@ -39,6 +39,27 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// LONG has no place where a line can break, like a long pod name, URL, or
+// condition reason.
+const LONG =
+  "ordersprocessingproductioneuwestonebluegreencanaryzeebegateway7d9f8c6b5x2q4z";
+
+// expectInside fails when the container scrolls sideways, or when one of
+// boxes leaves the box of the container.
+async function expectInside(container: Element, boxes: Iterable<Element>) {
+  await expect(container.scrollWidth).toBeLessThanOrEqual(
+    container.clientWidth,
+  );
+  const outer = container.getBoundingClientRect();
+  for (const box of boxes) {
+    // A text for a screen reader sits 1 px outside its parent on purpose.
+    if (box.closest(".sr-only")) continue;
+    const { left, right } = box.getBoundingClientRect();
+    await expect(left).toBeGreaterThanOrEqual(outer.left - 0.5);
+    await expect(right).toBeLessThanOrEqual(outer.right + 0.5);
+  }
+}
+
 // Each status in a list starts at one x position, and its top is level with
 // the top of its name, also when the name wraps. A long status wraps inside
 // its row and is not cut. tall asks for at least one name that is higher
@@ -90,4 +111,29 @@ export const NarrowColumn: Story = {
     ),
   ],
   play: ({ canvasElement }) => expectOneColumn(canvasElement, true),
+};
+
+export const LongUnbrokenValues: Story = {
+  name: "Long unbroken values",
+  decorators: [
+    (Story) => (
+      <div data-box className="w-60">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    rows: [
+      {
+        key: "long",
+        name: <span className="text-sm font-medium">{LONG}</span>,
+        status: <ToneChip tone="bad">{LONG}</ToneChip>,
+        detail: <p className="text-xs text-muted">{LONG}</p>,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector("[data-box]")!;
+    await expectInside(box, box.querySelectorAll("*"));
+  },
 };
