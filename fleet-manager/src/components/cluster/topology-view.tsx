@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { type ConditionLike } from "@/components/fleet/status";
 import { StatusDot } from "@/components/fleet/status-dot";
 import { StatusLabel } from "@/components/fleet/status-label";
+import { StatusRows } from "@/components/fleet/status-rows";
 import { Badge } from "@/components/ui/badge";
-import type { PodDot, Process, TopologyBox } from "./topology";
+import type { Process, TopologyBox } from "./topology";
 
 /**
  * TopologyView draws the boxes of a cluster with their embedded processes
@@ -96,14 +97,25 @@ export function TopologyBoxes({
             )}
             {pods &&
               (box.pods.length > 0 ? (
-                <ul
-                  aria-label={`Pods of ${box.label}`}
-                  className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-2 gap-y-1"
-                >
-                  {box.pods.map((pod) => (
-                    <PodState key={pod.name} pod={pod} />
-                  ))}
-                </ul>
+                <StatusRows
+                  dense
+                  label={`Pods of ${box.label}`}
+                  rows={box.pods.map((pod) => ({
+                    key: pod.name,
+                    name: (
+                      // The space keeps the name and the state apart in the
+                      // text of the row.
+                      <span className="block text-xs text-text-2">
+                        {pod.name}{" "}
+                      </span>
+                    ),
+                    status: (
+                      <StatusLabel tone={pod.tone} colored className="text-xs">
+                        {pod.state}
+                      </StatusLabel>
+                    ),
+                  }))}
+                />
               ) : (
                 <p className="text-xs text-muted">No pods</p>
               ))}
@@ -111,16 +123,5 @@ export function TopologyBoxes({
         );
       })}
     </ul>
-  );
-}
-
-function PodState({ pod }: { pod: PodDot }) {
-  return (
-    <li className="col-span-full grid grid-cols-subgrid items-start text-xs">
-      <span className="truncate text-text-2">{pod.name}</span>{" "}
-      <StatusLabel tone={pod.tone} colored>
-        {pod.state}
-      </StatusLabel>
-    </li>
   );
 }
