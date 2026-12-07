@@ -1687,6 +1687,13 @@ export interface CamundaOptimizeStatus {
    */
   externalUrl?: string;
   /**
+   * ManagementAuthRef is the spec.managementAuthRef that the operator
+   * deployed last, under the same rules as version. Hub links this
+   * Optimize only while both this field and spec.managementAuthRef name
+   * the ManagementAuthConfig of its management plane.
+   */
+  managementAuthRef?: string;
+  /**
    * ObservedGeneration is the last generation that the operator processed.
    */
   observedGeneration?: number;

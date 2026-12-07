@@ -326,12 +326,13 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 
 `status.suspendedBy` is described under [Suspension](#suspension).
 
-`status.version` and `status.externalUrl` are the version and the external URL that run. A failed check or a refused change keeps the values of the last deployment. A [CamundaManagementCluster](camundamanagementcluster.md#hub) that runs Hub then links what runs. Both are empty while another `CamundaOptimize` holds the cluster, and while the cluster is gone.
+`status.version`, `status.externalUrl`, and `status.managementAuthRef` are the version, the external URL, and the `ManagementAuthConfig` that run. A failed check or a refused change keeps the values of the last deployment. A [CamundaManagementCluster](camundamanagementcluster.md#hub) that runs Hub then links what runs. It links this Optimize only while `spec.managementAuthRef` and `status.managementAuthRef` both name its `ManagementAuthConfig`. All three are empty while another `CamundaOptimize` holds the cluster, and while the cluster is gone.
 
 ```yaml
 status:
   version: 8.9.30
   externalUrl: https://optimize.camunda.example.com
+  managementAuthRef: management-auth
 ```
 
 `status.observedGeneration` is the last generation the operator reconciled.

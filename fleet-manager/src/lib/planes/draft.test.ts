@@ -354,6 +354,45 @@ describe("servedErrors", () => {
       servedErrors(ready(), ctx, [{ path: "0.key", message: "Enter a key" }]),
     ).toEqual(["Fix the cluster labels."]);
   });
+
+  it("refuses an environment whose default release is on a minor without Console", () => {
+    const hub: PlaneContext = {
+      ...ctx,
+      environments: [
+        ...ctx.environments,
+        environment("next", "default-platform", {
+          spec: {
+            platformConfigRef: "default-platform",
+            releases: { default: "camunda-8-10-13" },
+          },
+        }),
+      ],
+      releases: [
+        ...ctx.releases,
+        {
+          metadata: { name: "camunda-8-10-13" },
+          spec: { version: "8.10.13" },
+        } as CamundaRelease,
+      ],
+      images: parseImagesTable({
+        schemaVersion: 1,
+        minors: {
+          ...images.minors,
+          "8.10": { identity: { version: "8.10.7" } },
+        },
+      }),
+    };
+    const refused =
+      "Environment next defaults to Camunda 8.10, and the app cannot create a management plane for 8.10 yet. Pick environments on an earlier minor, or create the plane with Hub outside the app.";
+
+    expect(servedErrors({ ...ready(), served: ["next"] }, hub, [])).toEqual([
+      refused,
+    ]);
+    expect(
+      servedErrors({ ...ready(), served: ["production", "next"] }, hub, []),
+    ).toEqual([refused]);
+    expect(servedErrors(ready(), hub, [])).toEqual([]);
+  });
 });
 
 describe("planeClaimOf", () => {

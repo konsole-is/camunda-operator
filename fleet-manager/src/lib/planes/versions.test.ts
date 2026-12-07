@@ -7,6 +7,7 @@ import {
   KEYCLOAK_RESTART_WARNING,
   type Running,
   defaultRelease,
+  hubOnlyMinor,
   prefillNote,
   versionChangeWarnings,
   versionError,
@@ -126,6 +127,28 @@ describe("versionPrefill", () => {
     });
 
     expect(versionPrefill(hubOnly, release("r", "8.10.13"))).toBeUndefined();
+  });
+});
+
+describe("hubOnlyMinor", () => {
+  const hub = parseImagesTable({
+    schemaVersion: 1,
+    minors: {
+      ...table.minors,
+      "8.10": {
+        identity: { repository: "camunda/identity", version: "8.10.7" },
+      },
+    },
+  });
+
+  it("gives a minor that the table holds without Console", () => {
+    expect(hubOnlyMinor(hub, release("r", "8.10.13"))).toBe("8.10");
+  });
+
+  it("is undefined for a minor with Console, a minor the table lacks, and no release", () => {
+    expect(hubOnlyMinor(hub, release("r", "8.9.23"))).toBeUndefined();
+    expect(hubOnlyMinor(hub, release("r", "8.11.0"))).toBeUndefined();
+    expect(hubOnlyMinor(hub, undefined)).toBeUndefined();
   });
 });
 

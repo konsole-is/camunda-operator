@@ -185,6 +185,7 @@ func TestLinkOptimizes(t *testing.T) {
 		o.CreationTimestamp = metav1.Unix(created, 0)
 		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
 		o.Spec.ManagementAuthRef = contract
+		o.Status.ManagementAuthRef = contract
 		o.Status.ExternalURL = url
 		o.Status.Version = "8.9.30"
 
@@ -223,6 +224,7 @@ func TestLinkOptimizesLinksEachClusterOfANamespaceToItsOwnOptimize(t *testing.T)
 		o.CreationTimestamp = metav1.Unix(created, 0)
 		o.Spec.ClusterRef = v1.ClusterRef{Name: cluster}
 		o.Spec.ManagementAuthRef = "plane"
+		o.Status.ManagementAuthRef = "plane"
 		o.Status.ExternalURL = url
 		o.Status.Version = "8.9.30"
 
@@ -266,6 +268,7 @@ func TestLinkOptimizesTakesWhatTheOptimizePublishes(t *testing.T) {
 	deployed := optimize("blue")
 	deployed.Status.ExternalURL = "https://blue.example.com"
 	deployed.Status.Version = "8.9.30"
+	deployed.Status.ManagementAuthRef = "plane"
 	clusters := []AttachedCluster{
 		{Name: "blue", Namespace: "shared-ns"},
 		{Name: "green", Namespace: "shared-ns"},
@@ -277,4 +280,32 @@ func TestLinkOptimizesTakesWhatTheOptimizePublishes(t *testing.T) {
 	assert.Equal(t, "8.9.30", linked[0].OptimizeVersion)
 	assert.Empty(t, linked[1].OptimizeURL, "an Optimize that deployed nothing yet links nothing")
 	assert.Empty(t, linked[1].OptimizeVersion)
+}
+
+// An Optimize that moves to another plane runs with the settings of the first
+// plane until its webapp deploys again, so neither plane links it in between.
+func TestLinkOptimizesFollowsAMoveToAnotherPlaneOnlyOnceItDeployed(t *testing.T) {
+	t.Parallel()
+
+	optimize := v1.CamundaOptimize{}
+	optimize.Namespace, optimize.Name = "shared-ns", "blue-optimize"
+	optimize.Spec.ClusterRef = v1.ClusterRef{Name: "blue"}
+	optimize.Spec.ManagementAuthRef = "plane-b"
+	optimize.Status.ManagementAuthRef = "plane-a"
+	optimize.Status.ExternalURL = "https://blue.example.com"
+	optimize.Status.Version = "8.9.30"
+	clusters := []AttachedCluster{{Name: "blue", Namespace: "shared-ns"}}
+
+	for _, contract := range []string{"plane-a", "plane-b"} {
+		linked := LinkOptimizes(clusters, []v1.CamundaOptimize{optimize}, contract)
+		assert.Empty(t, linked[0].OptimizeURL, "%s links an Optimize that moves between planes", contract)
+		assert.Empty(t, linked[0].OptimizeVersion)
+	}
+
+	optimize.Status.ManagementAuthRef = "plane-b"
+
+	linked := LinkOptimizes(clusters, []v1.CamundaOptimize{optimize}, "plane-b")
+	assert.Equal(t, "https://blue.example.com", linked[0].OptimizeURL)
+	assert.Equal(t, "8.9.30", linked[0].OptimizeVersion)
+	assert.Empty(t, LinkOptimizes(clusters, []v1.CamundaOptimize{optimize}, "plane-a")[0].OptimizeURL)
 }

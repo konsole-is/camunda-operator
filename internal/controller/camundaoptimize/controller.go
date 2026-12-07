@@ -216,6 +216,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 			optimize.Status.Endpoints = nil
 			optimize.Status.Version = ""
 			optimize.Status.ExternalURL = ""
+			optimize.Status.ManagementAuthRef = ""
 
 			return ctrl.Result{}, r.releaseWorkloads(ctx, &optimize)
 		}
@@ -277,10 +278,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	conditions.Stage(&optimize, conditions.Aggregate(&optimize, built.ready...))
 	optimize.Status.Endpoints = components.Endpoints(&optimize)
 	// A rejected apply leaves the webapp, which a management plane links, on
-	// the version and the URL it runs.
+	// the version, the URL, and the contract it runs with.
 	if !failed[built.webapp] {
 		optimize.Status.Version = optimize.Spec.Version
 		optimize.Status.ExternalURL = optimize.Spec.ExternalURL
+		optimize.Status.ManagementAuthRef = optimize.Spec.ManagementAuthRef
 	}
 	announce = r.stageSuspensionChange(&optimize, prior, suspendedBy(res))
 
