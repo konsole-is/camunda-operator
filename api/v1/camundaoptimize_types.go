@@ -194,6 +194,12 @@ type CamundaOptimizeStatus struct {
 	// under the same rules as version.
 	// +optional
 	ExternalURL string `json:"externalUrl,omitempty"`
+	// ManagementAuthRef is the spec.managementAuthRef that the operator
+	// deployed last, under the same rules as version. Hub links this
+	// Optimize only while both this field and spec.managementAuthRef name
+	// the ManagementAuthConfig of its management plane.
+	// +optional
+	ManagementAuthRef string `json:"managementAuthRef,omitempty"`
 }
 
 // OptimizeSuspension names why the Optimize workloads are at zero with the

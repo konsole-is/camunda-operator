@@ -104,15 +104,16 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 		})
 	})
 
-	// A management plane shows the version and the URL of the Optimize, so
-	// the status names what runs, not a spec that a failed check never
-	// deployed.
-	It("keeps the version and the URL of the last deployment while a check fails", func() {
+	// A management plane shows the version and the URL of the Optimize, and
+	// links it only while it runs with the contract of the plane, so the
+	// status names what runs, not a spec that a failed check never deployed.
+	It("keeps the version, the URL, and the contract of the last deployment while a check fails", func() {
 		s := newScenario("8.9.4")
 		var deployed v1.CamundaOptimize
 		expectOptimize(s.optimize, func(g Gomega, latest *v1.CamundaOptimize) {
 			g.Expect(latest.Status.Version).To(Equal("8.9.4"))
 			g.Expect(latest.Status.ExternalURL).To(Equal(latest.Spec.ExternalURL))
+			g.Expect(latest.Status.ManagementAuthRef).To(Equal(s.auth.Name))
 			deployed = *latest
 		})
 
@@ -123,6 +124,7 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 			}
 			latest.Spec.Version = "8.10.13"
 			latest.Spec.ExternalURL = "https://next.example.com"
+			latest.Spec.ManagementAuthRef = "next-plane"
 			return k8sClient.Update(ctx, &latest)
 		})).To(Succeed())
 
@@ -131,6 +133,7 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation), "the check read the new spec")
 			g.Expect(latest.Status.Version).To(Equal("8.9.4"))
 			g.Expect(latest.Status.ExternalURL).To(Equal(deployed.Status.ExternalURL))
+			g.Expect(latest.Status.ManagementAuthRef).To(Equal(s.auth.Name))
 		})
 	})
 
@@ -160,6 +163,7 @@ var _ = Describe("CamundaOptimize endpoints", func() {
 			g.Expect(latest.Status.Endpoints).To(BeEmpty())
 			g.Expect(latest.Status.Version).To(BeEmpty(), "nothing runs the version any more")
 			g.Expect(latest.Status.ExternalURL).To(BeEmpty())
+			g.Expect(latest.Status.ManagementAuthRef).To(BeEmpty())
 		})
 	})
 
