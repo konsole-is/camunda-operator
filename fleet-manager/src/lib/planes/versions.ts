@@ -87,6 +87,23 @@ export function defaultRelease(
 }
 
 /**
+ * hubOnlyMinor returns the minor of release when the images table holds
+ * that minor without a Console image. A plane of that minor runs Hub,
+ * which the create flow cannot set up. It is undefined otherwise.
+ */
+export function hubOnlyMinor(
+  table: ImagesTable,
+  release: CamundaRelease | undefined,
+): string | undefined {
+  const minor = wellFormedMinor(release?.spec.version);
+  return minor !== undefined &&
+    Object.hasOwn(table.minors, minor) &&
+    !Object.hasOwn(table.minors[minor], PLANE_IMAGES.console)
+    ? minor
+    : undefined;
+}
+
+/**
  * versionPrefill returns the version of each plane image in the row of the
  * images table for the minor of release. For a minor whose row has no
  * Console image, it takes the row of newestConsoleMinor, and the minor of

@@ -48,6 +48,7 @@ import {
   type PlaneVersions,
   type VersionPrefill,
   defaultRelease,
+  hubOnlyMinor,
   versionErrors,
   versionPrefill,
   versionsOf,
@@ -215,8 +216,9 @@ export function basicsErrors(
 
 /**
  * servedErrors returns the errors of step 2: no environment, an
- * environment that does not exist, and the errors of the cluster labels
- * as one message.
+ * environment that does not exist, an environment whose default release
+ * is on a hubOnlyMinor, and the errors of the cluster labels as one
+ * message.
  */
 export function servedErrors(
   draft: PlaneDraft,
@@ -229,6 +231,16 @@ export function servedErrors(
   for (const name of served) {
     if (!ctx.environments.some((e) => e.metadata.name === name)) {
       errors.push(`Environment ${name} does not exist.`);
+    }
+    // TODO(#830): create a plane that runs Hub, and drop this error.
+    const hub = hubOnlyMinor(
+      ctx.images,
+      defaultRelease([name], ctx.environments, ctx.releases),
+    );
+    if (hub !== undefined) {
+      errors.push(
+        `Environment ${name} defaults to Camunda ${hub}, and the app cannot create a management plane for ${hub} yet. Pick environments on an earlier minor, or create the plane with Hub outside the app.`,
+      );
     }
   }
   if (selectorErrors.length > 0) errors.push("Fix the cluster labels.");

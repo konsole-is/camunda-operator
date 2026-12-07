@@ -23,6 +23,8 @@ Pick the environment, the name, and the namespace of the plane. The **Platform c
 
 The plane serves the clusters of the environments that you select. **Cluster labels** narrow the clusters. Leave them empty to serve every cluster in these environments. **Expected clusters** shows what each cluster can expect.
 
+The plane form cannot create a plane for Camunda 8.10 yet. A plane of 8.10 runs Hub. If the default release of an environment is on 8.10, the step shows an error. To serve that environment, create a `CamundaManagementCluster` with Hub. See [Hub](../crds/camundamanagementcluster.md#hub).
+
 ### Components and versions
 
 Management Identity always runs. Enter its first administrator:
