@@ -1,0 +1,10 @@
+import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{t}from"./jsx-runtime-CndCZlyt.js";import{a as n,o as r}from"./iframe-CzHrupqk.js";function i({rows:e,label:t,dense:r=!1}){return(0,a.jsx)(`ul`,{"aria-label":t,className:n(`grid grid-cols-[minmax(6rem,1fr)_fit-content(50%)] gap-x-3`,r?`gap-y-1`:`divide-y divide-border`),children:e.map(e=>(0,a.jsxs)(`li`,{className:n(`col-span-full grid grid-cols-subgrid items-start gap-y-0.5`,!r&&`py-2.5 first:pt-0 last:pb-0`),children:[(0,a.jsx)(`div`,{className:`min-w-0 break-words`,children:e.name}),(0,a.jsx)(`div`,{className:`flex min-w-0`,children:e.status}),e.detail&&(0,a.jsx)(`div`,{className:`col-span-full flex min-w-0 flex-col gap-0.5 break-words`,children:e.detail})]},e.key))})}var a;function o(){return(o=e((()=>{a=t(),r(),i.__docgenInfo={description:`StatusRows lists rows of a name and a status label, in the order given.
+The labels form one column, at most half the list wide, so each label
+starts at the same x position. The top of a label is level with the top
+of its name. detail spans the row under both. label names the list.
+With the option dense set, the rows have no lines between them.`,methods:[],displayName:`StatusRows`,props:{rows:{required:!0,tsType:{name:`Array`,elements:[{name:`signature`,type:`object`,raw:`{
+  key: string;
+  name: ReactNode;
+  status: ReactNode;
+  detail?: ReactNode;
+}`,signature:{properties:[{key:`key`,value:{name:`string`,required:!0}},{key:`name`,value:{name:`ReactNode`,required:!0}},{key:`status`,value:{name:`ReactNode`,required:!0}},{key:`detail`,value:{name:`ReactNode`,required:!1}}]}}],raw:`StatusRow[]`},description:``},label:{required:!0,tsType:{name:`string`},description:``},dense:{required:!1,tsType:{name:`boolean`},description:``,defaultValue:{value:`false`,computed:!1}}}}})))()}export{o as n,i as t};
