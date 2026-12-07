@@ -1,0 +1,8 @@
+import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{t}from"./jsx-runtime-CndCZlyt.js";import{n,t as r}from"./triangle-exclamation-point-Ds-wrQRI.js";import{n as i,r as a}from"./status-chip-C6r47Fbf.js";import{n as o,t as s}from"./list-disclosure-BVnAXRQR.js";function c({clusters:e,defaultOpen:t=!1}){return e.length===0?null:(0,u.jsx)(s,{label:`Clusters not attached`,defaultOpen:t,list:(0,u.jsx)(`ul`,{className:`flex flex-col gap-2 break-words`,children:e.map(e=>(0,u.jsxs)(`li`,{className:`flex flex-col`,children:[(0,u.jsx)(`span`,{className:`font-medium text-text`,children:`${e.namespace}/${e.name}`}),l(e)&&(0,u.jsx)(`span`,{children:l(e)})]},`${e.namespace}/${e.name}`))}),children:(0,u.jsx)(i,{tone:`warn`,icon:(0,u.jsx)(r,{}),children:`${e.length} not attached`})})}function l({reason:e,message:t}){return e&&t?`${e}: ${t}`:e||t||void 0}var u;function d(){return(d=e((()=>{u=t(),n(),o(),a(),c.__docgenInfo={description:`NotAttachedChip is the warning "<n> not attached" of a plane, as the button
+of a ListDisclosure whose list shows each cluster with its reason and
+message. Without clusters it renders nothing.`,methods:[],displayName:`NotAttachedChip`,props:{clusters:{required:!0,tsType:{name:`Array`,elements:[{name:`signature`,type:`object`,raw:`{
+  namespace: string;
+  name: string;
+  reason?: string;
+  message?: string;
+}`,signature:{properties:[{key:`namespace`,value:{name:`string`,required:!0}},{key:`name`,value:{name:`string`,required:!0}},{key:`reason`,value:{name:`string`,required:!1}},{key:`message`,value:{name:`string`,required:!1}}]}}],raw:`NotAttached[]`},description:``},defaultOpen:{required:!1,tsType:{name:`boolean`},description:``,defaultValue:{value:`false`,computed:!1}}}}})))()}export{d as n,c as t};
