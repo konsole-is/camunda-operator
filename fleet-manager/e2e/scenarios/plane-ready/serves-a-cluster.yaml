@@ -5045,6 +5045,7 @@ metadata:
             f:protocol: {}
             f:service: {}
         f:externalUrl: {}
+        f:managementAuthRef: {}
         f:observedGeneration: {}
         f:version: {}
     manager: manager
@@ -5093,6 +5094,7 @@ status:
     protocol: HTTP
     service: orders-webapp
   externalUrl: https://orders.example.com/optimize
+  managementAuthRef: plane-a
   observedGeneration: 1
   version: 8.9.23
 ---

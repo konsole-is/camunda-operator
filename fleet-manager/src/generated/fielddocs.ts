@@ -2542,6 +2542,10 @@ export const fieldDocs: FieldDocs = {
         "description": "ExternalURL is the spec.externalUrl that the operator deployed last,\nunder the same rules as version.",
         "anchor": "#camundaoptimizestatus"
       },
+      "status.managementAuthRef": {
+        "description": "ManagementAuthRef is the spec.managementAuthRef that the operator\ndeployed last, under the same rules as version. Hub links this\nOptimize only while both this field and spec.managementAuthRef name\nthe ManagementAuthConfig of its management plane.",
+        "anchor": "#camundaoptimizestatus"
+      },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
         "anchor": "#camundaoptimizestatus"

@@ -2152,6 +2152,13 @@ spec:
                   ExternalURL is the spec.externalUrl that the operator deployed last,
                   under the same rules as version.
                 type: string
+              managementAuthRef:
+                description: |-
+                  ManagementAuthRef is the spec.managementAuthRef that the operator
+                  deployed last, under the same rules as version. Hub links this
+                  Optimize only while both this field and spec.managementAuthRef name
+                  the ManagementAuthConfig of its management plane.
+                type: string
               observedGeneration:
                 description: ObservedGeneration is the last generation that the operator
                   processed.
