@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { ComponentDots } from "./component-dots";
 import type { ComponentDot } from "./model";
 
 afterEach(cleanup);
+
+// jsdom has no ResizeObserver, and the Radix popover measures its trigger.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 const dots: ComponentDot[] = [
   {
@@ -24,145 +31,146 @@ const dots: ComponentDot[] = [
     used: true,
     condition: { status: "True", reason: "Healthy" },
   },
+  {
+    id: "operate",
+    label: "Operate",
+    used: true,
+    condition: { status: "True", reason: "Healthy" },
+  },
+  {
+    id: "optimize",
+    label: "Optimize",
+    used: true,
+    condition: { status: "Unknown", reason: "Starting" },
+  },
   { id: "connectors", label: "Connectors", used: false },
 ];
 
-const trigger = () => screen.getByRole("button", { name: /Components/ });
+const trigger = () => screen.getByRole("button", { name: /components:/ });
 
 describe("ComponentDots", () => {
-  it("shows a dot for each component and a grey dot for a component that is not used", () => {
-    render(<ComponentDots dots={dots} />);
+  it("is one button for all its dots, named by the count of each state", () => {
+    render(<ComponentDots dots={dots} name="orders" />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(
-      screen.getByRole("img", { name: "Brokers: Not ready (PodsNotReady)" }),
+      screen.getByRole("button", {
+        name: "5 components: 2 ready, 1 not ready, 1 unknown, 1 not used",
+      }),
     ).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Gateway: Ready" })).toBeTruthy();
-    expect(
-      screen.getByRole("img", { name: "Connectors: Not used" }),
-    ).toBeTruthy();
-  });
-
-  it("is one stop of the keyboard for all its dots", async () => {
-    render(
-      <>
-        <ComponentDots dots={dots} />
-        <ComponentDots dots={dots.slice(0, 1)} />
-      </>,
-    );
-    const [first, second] = screen.getAllByRole("button", {
-      name: /Components/,
-    });
-    await userEvent.tab();
-    expect(document.activeElement).toBe(first);
-    await userEvent.tab();
-    expect(document.activeElement).toBe(second);
-  });
-
-  it("lists each component with its state and message on keyboard focus", async () => {
-    render(<ComponentDots dots={dots} />);
-    expect(screen.queryByRole("note")).toBeNull();
-    await userEvent.tab();
-    const note = screen.getByRole("note");
-    expect(note.id).toBe(trigger().getAttribute("aria-controls"));
-    expect(note.textContent).toContain(
-      "Brokers: Not ready (PodsNotReady). 2 of 3 brokers are ready",
-    );
-    expect(note.textContent).toContain("Gateway: Ready");
-    expect(note.textContent).toContain("Connectors: Not used");
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("note")).toBeNull();
-    expect(document.activeElement).toBe(trigger());
-  });
-
-  it("does not announce a dialog for its list", () => {
-    render(<ComponentDots dots={dots} />);
-    expect(trigger().getAttribute("aria-haspopup")).toBeNull();
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("lists the components on hover and closes when the pointer leaves", async () => {
-    render(<ComponentDots dots={dots} />);
-    await userEvent.hover(trigger());
-    expect(screen.getByRole("note")).toBeTruthy();
-    await userEvent.unhover(trigger());
-    expect(screen.queryByRole("note")).toBeNull();
+  it("names one component in the singular", () => {
+    render(<ComponentDots dots={dots.slice(1, 2)} name="orders" />);
+    expect(
+      screen.getByRole("button", { name: "1 component: 1 ready" }),
+    ).toBeTruthy();
   });
 
-  it("keeps the list open while the pointer moves from the dots into the list", async () => {
-    render(<ComponentDots dots={dots} />);
-    await userEvent.hover(trigger());
-    await userEvent.hover(screen.getByRole("note"));
-    expect(screen.getByRole("note")).toBeTruthy();
-  });
-
-  it("keeps the focus where it is when Escape closes a list that hover opened", async () => {
+  it("counts a component without a condition as no status", () => {
     render(
-      <>
-        <input aria-label="Search clusters" />
-        <ComponentDots dots={dots} />
-      </>,
+      <ComponentDots
+        dots={[{ id: "zeebe", label: "Brokers", used: true }]}
+        name="orders"
+      />,
     );
-    const search = screen.getByRole("textbox", { name: "Search clusters" });
-    search.focus();
-    await userEvent.hover(trigger());
-    expect(screen.getByRole("note")).toBeTruthy();
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("note")).toBeNull();
-    expect(document.activeElement).toBe(search);
+    expect(
+      screen.getByRole("button", { name: "1 component: 1 no status" }),
+    ).toBeTruthy();
   });
 
-  it("moves the focus into the list on Arrow Down, and back to the dots on Escape", async () => {
-    render(<ComponentDots dots={dots} />);
-    await userEvent.tab();
-    const note = screen.getByRole("note");
-    await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(note);
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("note")).toBeNull();
+  it("opens a list of each component with its state, reason, and message on a click", async () => {
+    render(<ComponentDots dots={dots} name="orders" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(trigger());
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    const list = screen.getByRole("dialog", { name: "Components of orders" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "BrokersNot readyPodsNotReady: 2 of 3 brokers are ready",
+      "GatewayReady",
+      "OperateReady",
+      "OptimizeUnknownStarting",
+      "ConnectorsNot used",
+    ]);
+  });
+
+  it("keeps the focus on the button when a click opens the list", async () => {
+    render(<ComponentDots dots={dots} name="orders" />);
+    await userEvent.click(trigger());
     expect(document.activeElement).toBe(trigger());
   });
 
-  it("moves the focus on from the dots when Tab leaves the list", async () => {
+  it("closes the list on a second click and on a click outside", async () => {
     render(
       <>
-        <ComponentDots dots={dots} />
-        <ComponentDots dots={dots.slice(0, 1)} />
+        <p>Outside</p>
+        <ComponentDots dots={dots} name="orders" />
       </>,
     );
-    const [first, second] = screen.getAllByRole("button", {
-      name: /Components/,
-    });
-    await userEvent.tab();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(screen.getByRole("note"));
-    await userEvent.tab();
-    expect(document.activeElement).toBe(second);
-    expect(first).toBeTruthy();
+    await userEvent.click(trigger());
+    await userEvent.click(trigger());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(trigger());
+    await userEvent.click(screen.getByText("Outside"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("moves the focus back before the dots when Shift+Tab leaves the list", async () => {
+  it("opens with Enter or Space into the list, and Escape gives the focus back", async () => {
+    render(<ComponentDots dots={dots} name="orders" />);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    const list = screen.getByRole("dialog");
+    expect(list.contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    await userEvent.keyboard(" ");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("does not open on hover or on focus", async () => {
+    render(<ComponentDots dots={dots} name="orders" />);
+    await userEvent.hover(trigger());
+    await userEvent.tab();
+    expect(document.activeElement).toBe(trigger());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("moves the focus on from the button when Tab leaves the list", async () => {
     render(
       <>
-        <input aria-label="Before" />
-        <ComponentDots dots={dots} />
+        <ComponentDots dots={dots} name="orders" />
+        <button type="button">After</button>
       </>,
     );
     await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
     await userEvent.tab();
-    expect(document.activeElement).toBe(trigger());
-    await userEvent.keyboard("{ArrowDown}");
-    await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(
-      screen.getByRole("textbox", { name: "Before" }),
+      screen.getByRole("button", { name: "After" }),
     );
   });
 
   it("starts open with defaultOpen", () => {
-    render(<ComponentDots dots={dots} defaultOpen />);
-    expect(screen.getByRole("note")).toBeTruthy();
+    render(<ComponentDots dots={dots} name="orders" defaultOpen />);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("comes back closed after its dots cleared while the list was open", async () => {
+    const { rerender } = render(<ComponentDots dots={dots} name="orders" />);
+    await userEvent.click(trigger());
+    rerender(<ComponentDots dots={[]} name="orders" />);
+    rerender(<ComponentDots dots={dots} name="orders" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("shows a dash without components", () => {
-    render(<ComponentDots dots={[]} />);
+    render(<ComponentDots dots={[]} name="orders" />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("-")).toBeTruthy();
   });

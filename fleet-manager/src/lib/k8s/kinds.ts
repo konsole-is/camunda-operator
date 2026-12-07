@@ -17,7 +17,9 @@ import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconf
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import type { Database } from "@/generated/crds/database";
+import type { DatabaseBackup } from "@/generated/crds/databasebackup";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
+import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
@@ -62,7 +64,9 @@ export interface KindTypes {
   CamundaPlatformConfig: CamundaPlatformConfig;
   CamundaRelease: CamundaRelease;
   Database: Database;
+  DatabaseBackup: DatabaseBackup;
   DatabaseConfig: DatabaseConfig;
+  DatabaseRestore: DatabaseRestore;
   DatabaseServer: DatabaseServer;
   DatabaseServerConfig: DatabaseServerConfig;
   DatabaseServerClass: DatabaseServerClass;
@@ -173,10 +177,22 @@ export const KindMap = {
     plural: "databases",
     scope: "Namespaced",
   },
+  DatabaseBackup: {
+    group: core,
+    version: "v1",
+    plural: "databasebackups",
+    scope: "Namespaced",
+  },
   DatabaseConfig: {
     group: core,
     version: "v1",
     plural: "databaseconfigs",
+    scope: "Namespaced",
+  },
+  DatabaseRestore: {
+    group: core,
+    version: "v1",
+    plural: "databaserestores",
     scope: "Namespaced",
   },
   DatabaseServer: {

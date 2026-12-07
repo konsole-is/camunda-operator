@@ -99,17 +99,16 @@ const INHERITING_KIND: Record<PresetKind, InheritingRow["kind"]> = {
 
 /**
  * inheritingUnread returns the kind of the resources that inherit a preset
- * of kind when it is in errors (not read) or pending (not current), else
+ * of kind when it is in errors (not read) or stale (not current), else
  * an empty list. inheritingRows does not know the users then.
  */
 export function inheritingUnread(
   kind: PresetKind,
   errors: readonly ReadError[],
-  pending: readonly KindName[],
+  stale: readonly KindName[],
 ): KindName[] {
   const inheriting = INHERITING_KIND[kind];
-  return pending.includes(inheriting) ||
-    errors.some((e) => e.kind === inheriting)
+  return stale.includes(inheriting) || errors.some((e) => e.kind === inheriting)
     ? [inheriting]
     : [];
 }

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import type { KindName } from "@/lib/k8s/kinds";
-import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
+import { type ReadError, staleKinds, unreadKinds } from "@/lib/k8s/unread";
 import { PlaneClusters, PlaneName, PlaneServes } from "./cells";
 import { NotAttachedChip } from "./not-attached-chip";
 import { optimizeLabel, type Plane, type PlaneSources } from "./plane";
@@ -140,9 +140,6 @@ export function PlaneListLive({ initial }: { initial: PlaneSources }) {
   const answered = useAnswered(FOLLOWED);
   const fresh = useWatchesFresh(lists);
   const overdue = useWatchesOverdue(lists);
-  // Before its first answer, a list can be the cache of an earlier visit.
-  const stale = FOLLOWED.filter((kind, i) =>
-    answered.has(kind) ? !fresh[i] : overdue[i],
-  );
+  const stale = staleKinds(FOLLOWED, answered, fresh, overdue);
   return <PlaneList planes={planes} errors={errors} stale={stale} />;
 }

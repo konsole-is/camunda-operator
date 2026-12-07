@@ -30,17 +30,27 @@ import (
 	"github.com/konsole-is/camunda-operator/conformance"
 )
 
-// fakeRun is an executeFunc that records its call and returns fixed results.
+// fakeRun is a pair of executors that records the call and returns fixed
+// results.
 type fakeRun struct {
-	called  bool
-	cfg     conformance.Config
-	results []conformance.Result
-	err     error
+	called   bool
+	cfg      conformance.Config
+	classCfg *conformance.ClassConfig
+	results  []conformance.Result
+	err      error
 }
 
-func (f *fakeRun) execute(_ context.Context, cfg conformance.Config) ([]conformance.Result, error) {
-	f.called, f.cfg = true, cfg
-	return f.results, f.err
+func (f *fakeRun) executors() executors {
+	return executors{
+		registration: func(_ context.Context, cfg conformance.Config) ([]conformance.Result, error) {
+			f.called, f.cfg = true, cfg
+			return f.results, f.err
+		},
+		class: func(_ context.Context, cfg conformance.ClassConfig) ([]conformance.Result, error) {
+			f.called, f.classCfg = true, &cfg
+			return f.results, f.err
+		},
+	}
 }
 
 type invocation struct {
@@ -53,7 +63,7 @@ func invoke(t *testing.T, fake *fakeRun, args ...string) invocation {
 	t.Helper()
 
 	var stdout, stderr bytes.Buffer
-	code := run(t.Context(), args, &stdout, &stderr, fake.execute)
+	code := run(t.Context(), args, &stdout, &stderr, fake.executors())
 
 	return invocation{code: code, stdout: stdout.String(), stderr: stderr.String()}
 }
@@ -67,7 +77,39 @@ func TestRunPassesTheParsedConfigToTheRun(t *testing.T) {
 
 	assert.Equal(t, 0, got.code, got.stderr)
 	require.True(t, fake.called)
+	assert.Nil(t, fake.classCfg)
 	assertSampleConfig(t, fake.cfg)
+}
+
+func TestRunRunsTheClassChecksOfAClassFileAndNamesTheReportAfterTheClass(t *testing.T) {
+	report := filepath.Join(t.TempDir(), "report.xml")
+	fake := &fakeRun{results: []conformance.Result{
+		{ID: conformance.ClassAccepted, Outcome: conformance.OutcomePassed},
+		{ID: conformance.ClassContractReachable, Outcome: conformance.OutcomeSkipped, Message: "no network"},
+	}}
+
+	got := invoke(t, fake, "--config", filepath.Join("testdata", "class.yaml"), "--report", report)
+
+	assert.Equal(t, 0, got.code, got.stderr)
+	require.NotNil(t, fake.classCfg)
+	assert.Equal(t, "managed-postgres", fake.classCfg.Class)
+	assert.Contains(t, got.stdout, "PASS CLASS-ACCEPTED")
+	assert.Contains(t, got.stdout, "SKIP CLASS-CONTRACT-REACHABLE: no network")
+	written, err := os.ReadFile(report)
+	require.NoError(t, err)
+	assert.Contains(t, string(written), `<testsuite name="managed-postgres"`)
+}
+
+func TestRunRefusesAFileWithBothRegistrationAndClass(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(config, []byte("registration: echo\nclass: managed-postgres\n"), 0o600))
+	fake := &fakeRun{}
+
+	got := invoke(t, fake, "--config", config, "--report", filepath.Join(t.TempDir(), "report.xml"))
+
+	assert.Equal(t, 2, got.code)
+	assert.Contains(t, got.stderr, "set exactly one of registration and class")
+	assert.False(t, fake.called)
 }
 
 func TestRunWritesTheReportAndExitsOneWhenACheckFails(t *testing.T) {

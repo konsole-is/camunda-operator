@@ -60,6 +60,19 @@ type CloudNativePGSettingsSpec struct {
 	// +kubebuilder:default={}
 	// +optional
 	Archive *CloudNativePGArchive `json:"archive,omitempty"`
+	// Parameters are the default PostgreSQL parameters of each server, by
+	// name. A server that sets a parameter of the same name in spec.parameters
+	// uses its own value. The API server refuses the same names as on a
+	// DatabaseServer.
+	//
+	// Each server also refuses the names and values that a DatabaseServer
+	// describes, and CloudNativePG refuses some more. ParametersReady on each
+	// server reports them, and the other parameters still apply. A change of
+	// some parameters restarts the instances of each server.
+	// +kubebuilder:validation:MaxProperties=64
+	// +kubebuilder:validation:XValidation:rule="!self.exists(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'] || k.startsWith('cnpg.'))",messageExpression="'parameter ' + self.filter(k, k in ['archive_command', 'archive_library', 'archive_mode', 'hot_standby', 'listen_addresses', 'port', 'primary_conninfo', 'primary_slot_name', 'recovery_target', 'recovery_target_action', 'recovery_target_inclusive', 'recovery_target_lsn', 'recovery_target_name', 'recovery_target_time', 'recovery_target_timeline', 'recovery_target_xid', 'restore_command', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'synchronous_standby_names', 'wal_level'] || k.startsWith('cnpg.'))[0] + ' belongs to the operator or the provider and cannot be set'"
+	// +optional
+	Parameters map[string]string `json:"parameters,omitempty"`
 }
 
 // CloudNativePGMonitoring groups the Prometheus scraping integration of the

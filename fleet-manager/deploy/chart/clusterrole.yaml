@@ -30,6 +30,11 @@ rules:
   - apiGroups: [providers.camunda.io]
     resources: [elasticsearchclusterpresets]
     verbs: [get, list, watch, create, update, patch, delete]
+  # The operator creates the settings default, and the app edits settings
+  # that exist.
+  - apiGroups: [providers.camunda.io]
+    resources: [cloudnativepgsettings]
+    verbs: [get, list, watch, update, patch]
   - apiGroups: [""]
     resources: [namespaces]
     verbs: [get, list, watch, create, patch]
@@ -47,9 +52,11 @@ rules:
       - databaseservers
       - databaseserverclasses
       - databases
+      - databasebackups
+      - databaserestores
     verbs: [get, list, watch]
   - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusters, cloudnativepgsettings]
+    resources: [elasticsearchclusters]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]

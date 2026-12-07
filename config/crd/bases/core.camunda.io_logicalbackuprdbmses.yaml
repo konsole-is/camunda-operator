@@ -91,8 +91,8 @@ spec:
                   name. libpq prefers PGHOSTADDR over the PGHOST of the Job. Without the
                   limit, a source can send the dump, with the credentials of the Job, to
                   another host. The API server accepts a source without a safe prefix.
-                  The backup then stays Pending with reason InvalidReference, and its Job
-                  never starts.
+                  The backup then stays Pending with reason InvalidReference, and its
+                  dump never starts.
 
                   The environment of this block reaches only the dump container, never
                   the upload container. Cloud SDKs read endpoint, proxy, and
@@ -107,7 +107,9 @@ spec:
                       applies does not set it, the Job gets 86400 (24 hours). In the block of
                       the cluster, an unset value takes the value of the preset. The
                       spec.dump of a LogicalBackupRDBMS replaces the block of the cluster, so
-                      an unset value there gives 86400, not the value of the cluster.
+                      an unset value there gives 86400, not the value of the cluster. An unset
+                      value in the spec.pod of a DatabaseBackup or a DatabaseRestore also
+                      gives 86400.
 
                       The default is large, so that a very large dump can complete. The Job
                       always has a deadline. A pod that cannot start uses no retry, so
@@ -132,7 +134,8 @@ spec:
 
                       In the spec.backup.dump of the cluster, no name is reserved, and the
                       variables reach every container. The cluster owner sets the connection
-                      policy, PGSSLMODE included.
+                      policy, PGSSLMODE included. The same holds for the spec.pod of a
+                      DatabaseBackup and of a DatabaseRestore.
 
                       Unlike the extraEnv of a workload, this list is atomic. One field
                       manager owns the whole list, because no extension adds entries to a
@@ -301,8 +304,9 @@ spec:
                       spec.dump of a LogicalBackupRDBMS, every source needs a prefix that
                       cannot make a PG* or UPLOAD_* name. The writer of the referenced object
                       chooses its keys. As with ExtraEnv, the sources of a
-                      backup reach only the dump container. The block of the cluster needs no
-                      prefix, and its sources reach every container.
+                      backup reach only the dump container. The block of the cluster and the
+                      spec.pod of a DatabaseBackup or a DatabaseRestore need no prefix, and
+                      their sources reach every container.
                     items:
                       description: EnvFromSource represents the source of a set of
                         ConfigMaps or Secrets
@@ -1077,21 +1081,17 @@ spec:
                 type: integer
               bucketLocation:
                 description: |-
-                  BucketLocation records where the Job wrote the object: the storage
-                  type, the bucket, the base path, and the endpoint of the
-                  ObjectStorageConfig at the start. On deletion, the operator removes the
-                  object only while the contract still points there. If the contract
-                  points somewhere else, the object stays. Thus the operator never
-                  deletes an unrelated object with the same key.
+                  BucketLocation records the storage type, the bucket, the base path,
+                  and the endpoint of the ObjectStorageConfig at the start. The backup
+                  fails when the DatabaseBackup wrote the dump to another location, or
+                  when the contract points somewhere else before the Zeebe backup.
                 type: string
               bucketRef:
                 description: |-
-                  BucketRef records the ObjectStorageConfig through which the Job wrote
-                  the dump. On deletion, the operator uses this contract, not the
-                  current backupStorageRef of the cluster. It removes the object only
-                  while the cluster and this contract exist, and the contract points to
-                  the same place. For a bucket with static credentials, the credentials
-                  Secret must also exist.
+                  BucketRef records the ObjectStorageConfig that the backup writes
+                  through, the backupStorageRef of the cluster at the start. The
+                  DatabaseBackup writes the dump through this contract, and the Zeebe
+                  backup must go to the same bucket.
                 type: string
               clusterUID:
                 description: |-
@@ -1110,7 +1110,10 @@ spec:
                   Conditions represent the current state. The Ready condition has the
                   phase as its reason, and its message names a failed step. For a
                   Pending backup, Ready has the reason of the check that holds it, and
-                  the message explains that check.
+                  the message explains that check. While the DatabaseBackup waits,
+                  Ready has its reason, for example MissingSecret, MissingCredentials,
+                  or DatabaseBusy, and a message that starts with
+                  "DatabaseBackup <name>:".
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -1169,6 +1172,12 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              databaseBackup:
+                description: |-
+                  DatabaseBackup names the DatabaseBackup that holds the dump of this
+                  backup. It has the name of this backup, and this backup controls it.
+                  Deleting this backup deletes the DatabaseBackup and its dump.
+                type: string
               failureMessage:
                 description: |-
                   FailureMessage tells why the backup failed. It is set with the Failed
@@ -1181,19 +1190,12 @@ spec:
                   period starts at this time. It clears when the backup recovers.
                 format: date-time
                 type: string
-              jobName:
-                description: |-
-                  JobName is the Job that dumps and uploads the database, while the Job
-                  exists. It clears when the operator recorded the dump and removed the
-                  Job. A failed Job stays until the backup is deleted, and its name stays
-                  too.
-                type: string
               objectKey:
                 description: |-
                   ObjectKey is the full key of the dump in the backup bucket:
-                  <basePath>/<namespace>/<cluster>/<backupId>/<uid>/camunda.dump. The
-                  uid is the UID of this resource. Thus a backup id that is used again
-                  never names the dump of another backup.
+                  <basePath>/<namespace>/_databases/<databaseConfig>/<uid>/database.dump.
+                  It is the key that the DatabaseBackup recorded, and the uid is the
+                  UID of that DatabaseBackup. It is set when the dump completed.
                 type: string
               observedGeneration:
                 description: ObservedGeneration is the last generation that the operator
@@ -1258,8 +1260,8 @@ spec:
                   started. It is the config hash of the Zeebe pod template. The backup
                   starts only after every Zeebe pod runs this template, and the template
                   uses the bucket of the backup storage contract. The operator compares
-                  it with the current hash before it renders the dump Job and before it
-                  requests the Zeebe backup. It compares again until the Zeebe
+                  it with the current hash before it creates the DatabaseBackup and
+                  before it requests the Zeebe backup. It compares again until the Zeebe
                   backup is final. Before the request, a different hash fails the backup
                   after the grace period. After the request, a different hash fails the
                   backup at once, also when the Zeebe backup completed. The generation

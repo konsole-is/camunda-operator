@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
+	testenvtest "github.com/konsole-is/camunda-operator/test/envtest"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -177,7 +178,7 @@ func startControlPlane(t *testing.T) client.Client {
 		CRDInstallOptions:        envtest.CRDInstallOptions{MaxTime: time.Minute},
 	}
 
-	cfg, err := control.Start()
+	cfg, err := testenvtest.StartControlPlane(control)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, control.Stop())

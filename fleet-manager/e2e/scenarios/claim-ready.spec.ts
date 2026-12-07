@@ -16,9 +16,15 @@ test("the fleet page shows the cluster of a claim in its environment tab as read
   );
   await expect(row.getByText("Ready", { exact: true })).toBeVisible();
   await expect(row.getByText("Not managed")).toHaveCount(0);
+  await row.getByRole("button", { name: /components:/ }).click();
   await expect(
-    row.getByRole("img", { name: /^Secondary storage/ }),
+    page
+      .getByRole("dialog", { name: "Components of orders" })
+      .getByText("Secondary storage", { exact: false }),
   ).toBeVisible();
+  // A click outside closes the list and leaves no focus ring in the shot.
+  await page.getByRole("heading", { level: 1, name: "Fleet" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await checkPage(page, "fleet-claim-ready");
   await docShot(page, "fleet-view-environment-tab", { ready: row });
 });

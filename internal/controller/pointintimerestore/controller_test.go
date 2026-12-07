@@ -526,7 +526,7 @@ func deleteAtSpecEnd(pitr *v1.PointInTimeRestore) {
 			ctx,
 			&coordinationv1.Lease{},
 			client.InNamespace(testClaimNamespace),
-			client.MatchingLabels{labels.WriterUIDKey: string(uid)},
+			client.MatchingLabels{labels.StorageHolderUIDKey: string(uid)},
 		)).To(Succeed())
 	})
 }

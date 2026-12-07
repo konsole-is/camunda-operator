@@ -69,6 +69,9 @@ func fullProviderStatus() ProviderStatus {
 			},
 			ClosedSegment: "000000010000000000000003",
 		},
+		RejectedParameters: map[string]RejectedParameter{
+			"work_mem": {Value: "lots", Major: "17", Cause: "setting could not be applied"},
+		},
 	}
 }
 
@@ -87,7 +90,14 @@ func TestProviderStatusRoundTrips(t *testing.T) {
 	// loses the state of each running server.
 	var keys map[string]any
 	require.NoError(t, json.Unmarshal(server.Status.Provider.Raw, &keys))
-	assert.ElementsMatch(t, []string{"cluster", "systemIdentifier", "archive", "volumes", "recovery"}, mapKeys(keys))
+	assert.ElementsMatch(
+		t, []string{"cluster", "systemIdentifier", "archive", "volumes", "recovery", "rejectedParameters"},
+		mapKeys(keys),
+	)
+	assert.ElementsMatch(
+		t, []string{"value", "major", "cause"},
+		mapKeys(keys["rejectedParameters"].(map[string]any)["work_mem"].(map[string]any)),
+	)
 	assert.ElementsMatch(
 		t, []string{"history", "boundary", "reachableFrom"}, mapKeys(keys["archive"].(map[string]any)),
 	)
@@ -136,11 +146,12 @@ func TestServerRoundTripsThroughTheStatus(t *testing.T) {
 
 	state := fullProviderStatus()
 	server := &Server{
-		DatabaseServer:   resolveServer(),
-		Cluster:          state.Cluster,
-		SystemIdentifier: state.SystemIdentifier,
-		Archive:          state.Archive,
-		Volumes:          state.Volumes,
+		DatabaseServer:     resolveServer(),
+		Cluster:            state.Cluster,
+		SystemIdentifier:   state.SystemIdentifier,
+		Archive:            state.Archive,
+		Volumes:            state.Volumes,
+		RejectedParameters: state.RejectedParameters,
 		Recovery: &Recovery{
 			RequestID:       "request-1",
 			Contract:        "orders-db",
@@ -206,12 +217,15 @@ func TestServerDeepCopySharesNoMemory(t *testing.T) {
 
 	state := fullProviderStatus()
 	server := &Server{
-		DatabaseServer: resolveServer(),
-		Archive:        state.Archive,
-		Recovery:       &Recovery{RequestID: "request-1", Archive: state.Recovery.Archive},
+		DatabaseServer:     resolveServer(),
+		Archive:            state.Archive,
+		Recovery:           &Recovery{RequestID: "request-1", Archive: state.Recovery.Archive},
+		RejectedParameters: state.RejectedParameters,
 	}
 
 	copied := server.DeepCopy()
+	copied.RejectedParameters["max_connections"] = RejectedParameter{Value: "x"}
+	assert.NotContains(t, server.RejectedParameters, "max_connections")
 	copied.Name = "changed"
 	copied.Archive.History[0].To.Time = copied.Archive.History[0].To.AddDate(1, 0, 0)
 	copied.Archive.Boundary.Location = "changed"

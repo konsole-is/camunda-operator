@@ -46,6 +46,22 @@ type ProviderStatus struct {
 	Volumes []v1.VolumeStatus `json:"volumes,omitempty"`
 	// Recovery is the progress of the recovery that status.recovery names.
 	Recovery *RecoveryProgress `json:"recovery,omitempty"`
+	// RejectedParameters holds, by name, each PostgreSQL parameter whose
+	// value PostgreSQL did not apply. The cluster leaves it out while the
+	// resolved value stays the same.
+	RejectedParameters map[string]RejectedParameter `json:"rejectedParameters,omitempty"`
+}
+
+// RejectedParameter is a value of a PostgreSQL parameter that PostgreSQL did
+// not apply.
+type RejectedParameter struct {
+	// Value is the value that PostgreSQL did not apply.
+	Value string `json:"value"`
+	// Major is the PostgreSQL major version that did not apply it. Another
+	// major can take the same value.
+	Major string `json:"major,omitempty"`
+	// Cause is what PostgreSQL reported, for ParametersReady.
+	Cause string `json:"cause"`
 }
 
 // ArchiveState is the state of the continuous archive of a server.
@@ -190,6 +206,8 @@ type Server struct {
 	// Recovery is the recovery of status.recovery with its progress, or nil
 	// when the server has none.
 	Recovery *Recovery
+	// RejectedParameters is the field of ProviderStatus.
+	RejectedParameters map[string]RejectedParameter
 }
 
 // ReadServer decodes the state of server. The result shares the
@@ -202,12 +220,13 @@ func ReadServer(server *v1.DatabaseServer) (*Server, error) {
 	}
 
 	return &Server{
-		DatabaseServer:   server,
-		Cluster:          state.Cluster,
-		SystemIdentifier: state.SystemIdentifier,
-		Archive:          state.Archive,
-		Volumes:          state.Volumes,
-		Recovery:         joinRecovery(server.Status.Recovery, state.Recovery),
+		DatabaseServer:     server,
+		Cluster:            state.Cluster,
+		SystemIdentifier:   state.SystemIdentifier,
+		Archive:            state.Archive,
+		Volumes:            state.Volumes,
+		Recovery:           joinRecovery(server.Status.Recovery, state.Recovery),
+		RejectedParameters: state.RejectedParameters,
 	}, nil
 }
 
@@ -243,10 +262,11 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 // status.reachableUntil, status.objectStorageRefs, and status.ignoredFields.
 func (s *Server) WriteStatus() error {
 	state := ProviderStatus{
-		Cluster:          s.Cluster,
-		SystemIdentifier: s.SystemIdentifier,
-		Archive:          s.Archive,
-		Volumes:          s.Volumes,
+		Cluster:            s.Cluster,
+		SystemIdentifier:   s.SystemIdentifier,
+		Archive:            s.Archive,
+		Volumes:            s.Volumes,
+		RejectedParameters: s.RejectedParameters,
 	}
 
 	s.Status.Recovery = nil
@@ -282,11 +302,12 @@ func (s *Server) WriteStatus() error {
 // with s.
 func (s *Server) DeepCopy() *Server {
 	out := &Server{
-		DatabaseServer:   s.DatabaseServer.DeepCopy(),
-		Cluster:          s.Cluster,
-		SystemIdentifier: s.SystemIdentifier,
-		Archive:          s.Archive.DeepCopy(),
-		Volumes:          slices.Clone(s.Volumes),
+		DatabaseServer:     s.DatabaseServer.DeepCopy(),
+		Cluster:            s.Cluster,
+		SystemIdentifier:   s.SystemIdentifier,
+		Archive:            s.Archive.DeepCopy(),
+		Volumes:            slices.Clone(s.Volumes),
+		RejectedParameters: maps.Clone(s.RejectedParameters),
 	}
 	if s.Recovery != nil {
 		recovery := *s.Recovery

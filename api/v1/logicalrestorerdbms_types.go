@@ -25,7 +25,9 @@ import (
 // again, create a new resource.
 type LogicalRestoreRDBMSSpec struct {
 	// BackupRef references the completed LogicalBackupRDBMS to restore from,
-	// in the namespace of this restore.
+	// in the namespace of this restore. The DatabaseBackup that the backup
+	// names in status.databaseBackup holds the dump, and it must exist and be
+	// Completed.
 	// +required
 	BackupRef LogicalBackupRef `json:"backupRef"`
 	// TargetClusterRef references the CamundaCluster to restore into. It
@@ -60,14 +62,17 @@ type LogicalRestoreRDBMSStatus struct {
 	// another address, the restore still holds this contract.
 	// +optional
 	Contract string `json:"contract,omitempty"`
-	// SecondaryJobName is the Job that runs pg_restore, while the Job exists.
+	// DatabaseRestore names the DatabaseRestore that writes the dump of the
+	// backup into the logical database of the target. It has the name of this
+	// restore, and this restore controls it.
 	// +optional
-	SecondaryJobName string `json:"secondaryJobName,omitempty"`
+	DatabaseRestore string `json:"databaseRestore,omitempty"`
 	// RestoreProgress is the part of the status that every restore kind has.
 	// Its Ready condition has the reasons Progressing, Completed, Failed,
 	// ClusterNotSuspended, ClusterClaimed, IncompatibleTarget,
 	// StorageAlreadyAttached, WaitingForHandover, InvalidReference,
-	// MissingSecret, and MissingCredentials.
+	// MissingSecret, MissingCredentials, and DatabaseBusy. A message that
+	// starts with "DatabaseRestore <name>:" comes from the DatabaseRestore.
 	RestoreProgress `json:",inline"`
 }
 

@@ -5,7 +5,9 @@ import type { CamundaManagementCluster } from "@/generated/crds/camundamanagemen
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaOptimize } from "@/generated/crds/camundaoptimize";
 import type { Database } from "@/generated/crds/database";
+import type { DatabaseBackup } from "@/generated/crds/databasebackup";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
+import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
@@ -204,6 +206,8 @@ export type ContractUserSources = {
   planes: readonly CamundaManagementCluster[];
   elasticsearchBackups: readonly LogicalBackupElasticsearch[];
   rdbmsBackups: readonly LogicalBackupRDBMS[];
+  databaseBackups: readonly DatabaseBackup[];
+  databaseRestores: readonly DatabaseRestore[];
   pointInTimeRestores: readonly PointInTimeRestore[];
   planeClaims: readonly CamundaManagementClusterClaim[];
   registrations: readonly PluginRegistration[];
@@ -432,6 +436,43 @@ export function contractUsage(
       {
         kind: "ObjectStorageConfig",
         name: backup.status?.bucketRef,
+        field: "status.bucketRef",
+      },
+    ]);
+  }
+  // A DatabaseBackup keeps its dump in its bucket until it is deleted, so
+  // a finished one still uses the bucket.
+  for (const backup of sources.databaseBackups) {
+    add("DatabaseBackup", backup, [
+      {
+        kind: "ObjectStorageConfig",
+        name: backup.spec.storageRef,
+        field: "spec.storageRef",
+      },
+      {
+        kind: "DatabaseConfig",
+        name: backup.spec.databaseConfigRef,
+        field: "spec.databaseConfigRef",
+      },
+    ]);
+  }
+  for (const restore of sources.databaseRestores) {
+    const phase = restore.status?.phase;
+    if (phase === "Completed" || phase === "Failed") continue;
+    add("DatabaseRestore", restore, [
+      {
+        kind: "DatabaseConfig",
+        name: restore.spec.databaseConfigRef,
+        field: "spec.databaseConfigRef",
+      },
+      {
+        kind: "ObjectStorageConfig",
+        name: restore.spec.source.object?.storageRef,
+        field: "spec.source.object.storageRef",
+      },
+      {
+        kind: "ObjectStorageConfig",
+        name: restore.status?.bucketRef,
         field: "status.bucketRef",
       },
     ]);
@@ -779,6 +820,8 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
   ObjectStorageConfig: [
     "CamundaCluster",
     "CamundaClusterClaim",
+    "DatabaseBackup",
+    "DatabaseRestore",
     "DatabaseServer",
     "ElasticsearchCluster",
     "ElasticsearchClusterPreset",
@@ -803,6 +846,8 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "CamundaClusterClaim",
     "CamundaManagementCluster",
     "CamundaManagementClusterClaim",
+    "DatabaseBackup",
+    "DatabaseRestore",
     ...SELECTION_KINDS,
   ],
   ManagementAuthConfig: ["CamundaClusterClaim", "CamundaOptimize"],

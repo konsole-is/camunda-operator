@@ -87,6 +87,8 @@ func (r *Reconciler) hubMigration(
 			return components.HubMigration{}, err
 		}
 	}
+	// A lost write at the end of the pass would make a later pass remove the
+	// annotation that confirms a backup of the new database.
 	if components.AimHubMove(mc, hub) {
 		if err := component.FlushStatus(ctx, rec); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the database of the move: %w", err)

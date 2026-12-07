@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { REVISION_ANNOTATION } from "@/lib/labels";
+import { equalJSON } from "@/lib/policy";
 import { refKey } from "@/lib/write/refs";
 import type { Change, WriteResult } from "@/lib/write/types";
 
@@ -24,7 +25,12 @@ export type SetupReview = { change: Change; kind: "save" | "delete" };
  * useSetupEditor holds the form state of the editor of one object of a
  * Setup page, cluster-scoped or namespaced. live is the object of the live list, undefined
  * for a new object and until the list shows it. base is the copy that the
- * draft started from, so a save of a stale draft fails with Stale. The form
+ * draft started from, so a save of a stale draft fails with Stale. Until
+ * setDraft runs or a control in the element that spreads trackInput
+ * changes, after the last reset of the draft, and while the form is not
+ * locked, base follows a live copy that has another resourceVersion.
+ * Spread trackInput on the element that holds the controls. Such a follow resets the draft only when draftOf(live)
+ * differs from the draft. The form
  * is locked while a change is under review and after an ok write: after a
  * save until the list shows the saved copy, in Git mode the pushed revision
  * or another one that replaced it;
@@ -55,6 +61,7 @@ export function useSetupEditor<T extends SetupObject, D>({
   base: T | undefined;
   draft: D;
   setDraft: (update: (draft: D) => D) => void;
+  trackInput: { onChangeCapture: () => void };
   generation: number;
   reviewing: SetupReview | undefined;
   locked: boolean;
@@ -77,16 +84,47 @@ export function useSetupEditor<T extends SetupObject, D>({
   }>();
   const [deleted, setDeleted] = useState(false);
 
+  // touched is true after any change of the draft or input in the form since
+  // the last reset, also one that left the draft as it was.
+  const [touched, setTouched] = useState(false);
+  // onChange of React, which fires on each edit of a text field, and in one
+  // batch with the handler of the control. A render on the input event of
+  // a select, before its change event, sets the select back to its old
+  // value.
+  const trackInput = useMemo(
+    () => ({ onChangeCapture: () => setTouched(true) }),
+    [],
+  );
+
   const reset = (to: T | undefined) => {
     setBase(to);
     setDraftState(draftOf(to));
     setGeneration((g) => g + 1);
     setReviewing(undefined);
     setWaiting(undefined);
+    setTouched(false);
     onReset?.();
   };
   // The first list can miss the object that the page found by name.
   if (!isNew && live && !base) reset(live);
+  const locked =
+    reviewing !== undefined ||
+    waiting !== undefined ||
+    created !== undefined ||
+    deleted;
+  // The first list can also be an old copy that the cache kept from an
+  // earlier page.
+  if (
+    !isNew &&
+    live &&
+    base &&
+    !locked &&
+    !touched &&
+    live.metadata.resourceVersion !== base.metadata.resourceVersion
+  ) {
+    if (equalJSON(draftOf(live), draft)) setBase(live);
+    else reset(live);
+  }
   const liveRevision = live?.metadata.annotations?.[REVISION_ANNOTATION];
   if (
     typeof waiting === "object" &&
@@ -111,14 +149,14 @@ export function useSetupEditor<T extends SetupObject, D>({
   return {
     base,
     draft,
-    setDraft: (update) => setDraftState(update),
+    setDraft: (update) => {
+      setTouched(true);
+      setDraftState(update);
+    },
+    trackInput,
     generation,
     reviewing,
-    locked:
-      reviewing !== undefined ||
-      waiting !== undefined ||
-      created !== undefined ||
-      deleted,
+    locked,
     review: setReviewing,
     cancel: () => setReviewing(undefined),
     discard: () => reset(live),

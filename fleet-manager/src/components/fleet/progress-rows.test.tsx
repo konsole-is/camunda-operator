@@ -46,4 +46,37 @@ describe("ProgressRows", () => {
       screen.getByRole("img", { name: "ClusterReady: No status" }),
     ).toBeTruthy();
   });
+
+  it("puts each check in the column of its label, whatever the checks before it", () => {
+    render(
+      <ProgressRows
+        rows={[
+          {
+            id: "backup",
+            label: "Backup storage",
+            checks: [{ label: "Outputs" }, { label: "Ready" }],
+          },
+          {
+            id: "request",
+            label: "Cloud identity",
+            checks: [{ label: "Ready" }],
+          },
+          {
+            id: "plane",
+            label: "Management identity",
+            checks: [{ label: "Policy" }, { label: "Ready" }],
+          },
+        ]}
+      />,
+    );
+    const columns = (name: string) =>
+      screen
+        .getAllByRole("img", { name })
+        .map(
+          (dot) => dot.closest<HTMLElement>("[style]")!.style.gridColumnStart,
+        );
+    expect(columns("Outputs: No status")).toEqual(["2"]);
+    expect(columns("Ready: No status")).toEqual(["3", "3", "3"]);
+    expect(columns("Policy: No status")).toEqual(["4"]);
+  });
 });

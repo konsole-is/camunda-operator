@@ -227,7 +227,7 @@ export interface LogicalBackupElasticsearchStatus {
    * this field. It happens after a lost response, or a partial take that
    * the cluster answered 503 or 409, or when another client used the ID
    * first. After a partial take, the backup sends the request again, as
-   * runtimeUnavailableTime describes. In each other case the step fails,
+   * runtimeUnavailableSince describes. In each other case the step fails,
    * and the operator does not delete that runtime backup. A crash between
    * the request and the write of this field fails the backup. The cluster
    * can then keep such a runtime backup, which you remove manually.
@@ -246,13 +246,14 @@ export interface LogicalBackupElasticsearchStatus {
    */
   runtimeRequestedTime?: string;
   /**
-   * RuntimeUnavailableTime is when the cluster first answered the runtime
+   * RuntimeUnavailableSince is when the cluster first answered the runtime
    * backup request of this backup with 503, or with 409 while it scales.
-   * Some partitions can take the backup before such an answer. While this field is set, the operator sends the request
-   * again for a runtime backup with this ID that it never saw accepted. The
-   * cluster accepts the request when no partition holds a higher ID.
+   * Some partitions can take the backup before such an answer. While this
+   * field is set, the operator sends the request again for a runtime backup
+   * with this ID that it never saw accepted. The cluster accepts the request
+   * when no partition holds a higher ID.
    */
-  runtimeUnavailableTime?: string;
+  runtimeUnavailableSince?: string;
   /**
    * Step is the current step of the backup. After an interruption, the
    * backup continues at this step.

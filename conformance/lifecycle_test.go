@@ -301,7 +301,7 @@ func TestEnsureNamespaceWaitsForATerminatingNamespace(t *testing.T) {
 	ns.DeletionTimestamp = &now
 	s := newTestSuite(t, cfg, interceptor.Funcs{}, ns)
 
-	err := s.ensureNamespace(t.Context())
+	err := ensureNamespace(t.Context(), s.client, cfg.Namespace, s.cfg.Timeouts.Deletion, &s.closer)
 
 	assert.ErrorContains(t, err, "is still terminating")
 }

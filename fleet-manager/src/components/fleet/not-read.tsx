@@ -12,6 +12,19 @@ export function notReadText(kinds: readonly string[], tab = false): string {
     : `Not known: the fleet manager has no current list of ${names}.`;
 }
 
+/**
+ * oldCopyText says that the page shows its object as it last read it. noun
+ * names the kind of the object in words, such as "class".
+ */
+export function oldCopyText(noun: string): string {
+  return `This is the ${noun} as the page last read it. It can be old.`;
+}
+
+/** OldCopy shows oldCopyText of noun. */
+export function OldCopy({ noun }: { noun: string }) {
+  return <p className="text-sm text-muted">{oldCopyText(noun)}</p>;
+}
+
 /** NotRead shows notReadText of kinds and tab. Without kinds it renders nothing. */
 export function NotRead({
   kinds,

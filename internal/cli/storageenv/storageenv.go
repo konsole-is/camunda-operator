@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 // Package storageenv reads the bucket half of the environment contract that
-// pkg/components/logicalbackuprdbms renders into the backup Jobs. That half
+// pkg/components/databasebackup renders into the backup Jobs. That half
 // is the ObjectStorageConfig spec as JSON and the projected static
 // credentials. The upload and delete subcommands of camunda-operator-cli both
 // read it here, so the two can never disagree with the Job or with each
@@ -29,7 +29,7 @@ import (
 	"strings"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 

@@ -228,10 +228,10 @@ status:
     - type: Ready
       status: "False"
       reason: UnsupportedVersion
-      message: 'Camunda 8.10 needs PostgreSQL 15 or later: the server runs 14'
+      message: 'Camunda 8.10 needs PostgreSQL 15 or later: the server version is 14'
 ```
 
-To clear the refusal, upgrade the server to the floor of the minor. The operator reads the version of the server again within 10 minutes, and the cluster then continues. On Elasticsearch, the message names both majors, for example `Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server runs 9.2.8`.
+To clear the refusal, upgrade the server to the floor of the minor. The operator reads the version of the server again within 10 minutes, and the cluster then continues. On Elasticsearch, the message names both majors, for example `Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server version is 9.2.8`.
 
 One `CamundaCluster` writes one backend. Camunda fixes the index names and the tables, so two clusters on one backend write each other's data. A restore of one of them deletes the data of the other.
 
@@ -312,7 +312,7 @@ The hold lasts until the restore reaches `Completed` or `Failed`, even when the 
 
 This happens only when somebody removed the finalizers of a restore by hand. The restore is gone, but its hold stays, and nothing removes the hold for you. The hold is a Lease in the namespace of the operator, `camunda-operator-system` in the commands below.
 
-Before you remove it, make sure that the work of the restore has stopped. For a `LogicalRestoreRDBMS`, no pod with its storage claim label runs. For a `LogicalRestoreElasticsearch`, no index recovery is active. For a `PointInTimeRestore`, `spec.pitr.lastRecovery` on the `DatabaseServerConfig` answers its request.
+A [DatabaseRestore](databaserestore.md) that no `core.camunda.io` resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a `LogicalRestoreRDBMS` or a `DatabaseRestore`, no pod with its storage claim label runs. For a `LogicalRestoreElasticsearch`, no index recovery is active. For a `PointInTimeRestore`, `spec.pitr.lastRecovery` on the `DatabaseServerConfig` answers its request.
 
 1. List the Leases. The `WRITER` column shows the restore that the `WaitingForHandover` message names:
 

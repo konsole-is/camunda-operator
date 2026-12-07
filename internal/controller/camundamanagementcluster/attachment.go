@@ -47,8 +47,8 @@ import (
 // refused because the cluster changed, is reported NotReady. A cluster whose
 // platform config cannot be read is reported InvalidReference, and so is an
 // oidc cluster that trusts another issuer. A cluster of a newer minor than the
-// plane is reported UnsupportedVersion and gets no claim. A cluster that the
-// plane no longer keeps keeps its claim until releaseClaims runs, after the
+// plane is reported UnsupportedVersion and gets no claim. A cluster that
+// leaves the plane keeps its claim until releaseClaims runs, after the
 // deploy user and the Console ping are withdrawn: a claim that went first
 // would let another management plane adopt the web-modeler user that this one
 // is about to remove.

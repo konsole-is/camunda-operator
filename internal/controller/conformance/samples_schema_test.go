@@ -50,6 +50,8 @@ var implementedKindSamples = []string{
 	"core_v1_pointintimerestore.yaml",
 	"core_v1_logicalrestoreelasticsearch.yaml",
 	"core_v1_logicalrestorerdbms.yaml",
+	"core_v1_databasebackup.yaml",
+	"core_v1_databaserestore.yaml",
 	"plugins_v1alpha1_pluginsection.yaml",
 	"plugins_v1alpha1_pluginregistration.yaml",
 	"plugins_v1alpha1_pluginrequest.yaml",

@@ -83,6 +83,30 @@ export interface DatabaseServerSpec {
    */
   instances?: number;
   /**
+   * Parameters are PostgreSQL parameters, by name, such as max_connections
+   * or work_mem. The settings of the class can give defaults. A value here
+   * wins over the class default of the same name, one parameter at a time.
+   *
+   * The API server refuses a name that the operator or the provider sets
+   * itself, such as port, wal_level, archive_mode, or the recovery_target
+   * names. It also refuses each name that starts with cnpg. The limit of 64
+   * is for this field, and the class defaults have a limit of their own.
+   *
+   * A name holds only lower-case letters, digits, and _, with at most one
+   * dot, and starts with a letter or _, also after the dot. A value must not
+   * hold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks
+   * these rules, and without one that the provider or PostgreSQL refuses.
+   * ParametersReady reports each of these parameters, and the other
+   * parameters still apply.
+   *
+   * A change of some parameters restarts the instances. A server with one
+   * instance is down during the restart. A class that cannot set parameters
+   * lists this field in status.ignoredFields.
+   */
+  parameters?: {
+    [k: string]: string;
+  };
+  /**
    * PITR asks for point-in-time recovery. Without it, no point-in-time
    * restore can reach the server, and its contract publishes
    * pitr.enabled false.
@@ -215,8 +239,8 @@ export interface DatabaseServerStatus {
    * failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,
    * BackupStorageMissing, InvalidReference, and more), or the state of the
    * server. A class controller can report more condition types. The class
-   * cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady, and
-   * MonitoringReady.
+   * cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,
+   * MonitoringReady, and ParametersReady.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
@@ -272,6 +296,15 @@ export interface DatabaseServerStatus {
    * class processed.
    */
   observedGeneration?: number;
+  /**
+   * Parameters are the PostgreSQL parameters that the controller of the
+   * class gives to its provider. They are the class defaults with
+   * spec.parameters over them, without the names that ParametersReady reports
+   * as refused or not applied. It can hold more names than spec.parameters.
+   */
+  parameters?: {
+    [k: string]: string;
+  };
   /**
    * Provider is the state that the controller of the class keeps for the
    * server. Only that controller writes and reads it. Its keys are not part

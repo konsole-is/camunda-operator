@@ -85,7 +85,7 @@ func TestReleaseWritersEndsTheRegistrationsOfTheOwnerOnEveryBackend(t *testing.T
 
 	leases := writerLeases(t, c)
 	require.Len(t, leases, 1)
-	assert.Equal(t, "LogicalRestoreRDBMS apps/other", leases[0].Annotations[storagewriter.WriterAnnotation])
+	assert.Equal(t, "LogicalRestoreRDBMS apps/other", leases[0].Annotations[storagewriter.HolderAnnotation])
 }
 
 func TestADatabaseWriterHoldsItsContractAtAMovedAddress(t *testing.T) {

@@ -67,6 +67,6 @@ func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreChe
 
 	return &conditions.PreCheckFailure{
 		Reason:  v1.ReasonUnsupportedVersion,
-		Message: fmt.Sprintf("Camunda %s needs %s: the server runs %s", minor, floor, serverVersion),
+		Message: fmt.Sprintf("Camunda %s needs %s: the server version is %s", minor, floor, serverVersion),
 	}
 }

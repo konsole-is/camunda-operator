@@ -1,6 +1,8 @@
 import { age } from "./age";
 import type { ConditionRow } from "./conditions-table";
 import { StatusDot } from "./status-dot";
+import { StatusLabel } from "./status-label";
+import { StatusRows } from "./status-rows";
 
 /**
  * ConditionList lists conditions in the order given, for a narrow column:
@@ -21,29 +23,34 @@ export function ConditionList({
     return <p className="text-sm text-muted">No conditions</p>;
   }
   return (
-    <ul aria-label={label} className="flex flex-col divide-y divide-border">
-      {conditions.map((c) => (
-        <li
-          key={c.type}
-          className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-            <span className="font-mono text-xs text-text">{c.type}</span>
-            <span className="flex items-center gap-1.5 text-xs text-text-2">
-              <StatusDot label={c.type} condition={c} />
-              {c.reason}
-            </span>
-          </div>
-          {c.message && (
-            <p className="text-xs break-words text-muted">{c.message}</p>
-          )}
-          {c.lastTransitionTime && (
-            <p className="text-xs text-muted">
-              Changed {age(c.lastTransitionTime, now)} ago
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
+    <StatusRows
+      label={label}
+      rows={conditions.map((c) => ({
+        key: c.type,
+        name: (
+          <span className="block font-mono text-xs text-text">{c.type}</span>
+        ),
+        status: (
+          <StatusLabel
+            dot={<StatusDot label={c.type} condition={c} />}
+            className="text-xs text-text-2"
+          >
+            {c.reason}
+          </StatusLabel>
+        ),
+        detail: (c.message || c.lastTransitionTime) && (
+          <>
+            {c.message && (
+              <p className="text-xs break-words text-muted">{c.message}</p>
+            )}
+            {c.lastTransitionTime && (
+              <p className="text-xs text-muted">
+                Changed {age(c.lastTransitionTime, now)} ago
+              </p>
+            )}
+          </>
+        ),
+      }))}
+    />
   );
 }

@@ -1,0 +1,17 @@
+{{- if .Values.fleetManager.enabled }}
+# The settings object of a database class can be of a kind that a plugin
+# serves. The chart of the plugin gives the fleet manager a read of that kind
+# with a ClusterRole that has the label below. The control plane fills in the
+# rules of this ClusterRole from those roles.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "fleet-manager.name" . }}-class-settings
+  labels:
+    {{- include "fleet-manager.labels" . | nindent 4 }}
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        fleet.camunda.io/read-class-settings: "true"
+rules: []
+{{- end }}

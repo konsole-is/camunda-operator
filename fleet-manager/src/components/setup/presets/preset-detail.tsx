@@ -4,13 +4,14 @@ import { type ReactNode, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
+import { NotRead, OldCopy } from "@/components/fleet/not-read";
 import type { SecretRefs } from "@/components/fleet/secret-ref-picker";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
 import { EditorSection } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
-import type { ReadError } from "@/lib/k8s/unread";
+import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import type { PresetKind } from "@/lib/usage";
 import type { Change, Preview, WriteMode } from "@/lib/write/types";
 import { CannotSetSection } from "./cannot-set-section";
@@ -44,10 +45,14 @@ import {
 /**
  * PresetDetail shows the preset name of kind, an editor of its fields and
  * description, and the resources that inherit it. A save and a delete each
- * open a review before they write. secrets are the Secret refs of each
- * namespace whose Secrets the body can name, and secretsUnread names the
- * lists that they need and that were not read. Without mode nothing can
- * change.
+ * open a review before they write. The delete waits while a list of users
+ * is in sources.unfresh, else in sources.stale. secrets are the Secret
+ * refs of each namespace whose Secrets the body can name, and secretsUnread
+ * names the lists that they need and that were not read. Without mode
+ * nothing can change. While the presets of kind are not read, the page says
+ * that the preset can be old when the list has it, and shows no editor and
+ * says that it has no current list of those presets when the page has no
+ * copy of it.
  */
 export function PresetDetail({
   sources,
@@ -58,7 +63,11 @@ export function PresetDetail({
   mode,
   actions,
 }: {
-  sources: PresetSources & { errors: ReadError[]; pending: KindName[] };
+  sources: PresetSources & {
+    errors: ReadError[];
+    stale: KindName[];
+    unfresh?: KindName[];
+  };
   kind: PresetKind;
   name: string;
   secrets: Readonly<Record<string, SecretRefs>>;
@@ -80,24 +89,48 @@ export function PresetDetail({
     hrefOf: (n) => presetHref(kind, n),
     onReset: () => setEditorErrors([]),
   });
-  const { base, draft, reviewing, locked } = editor;
+  const { base, draft, reviewing, locked, trackInput } = editor;
   const { toast, show, dismiss } = useWriteToast();
-  const row = presetRows(sources, sources.errors, sources.pending).find(
-    (r) => r.kind === kind && r.name === name,
-  );
+  const row = presetRows(
+    sources,
+    sources.errors,
+    sources.unfresh ?? sources.stale,
+  ).find((r) => r.kind === kind && r.name === name);
   const shown = live ?? base;
   const count = presetChangeCount(base, draft);
   const deleting = reviewing?.kind === "delete";
-  const unread = impactUnread(kind, sources.errors, sources.pending);
+  const unread = impactUnread(kind, sources.errors, sources.stale);
   // A preset can get a user, or an environment can allow it, after the
   // delete review opened. A write that already runs cannot stop.
   if (deleting && !writing && !row?.deletable) editor.cancel();
+  const kindUnread = unreadKinds({
+    errors: sources.errors,
+    stale: sources.stale,
+  }).includes(kind);
 
   if (!shown) {
+    if (!kindUnread) {
+      return (
+        <p role="alert" className="text-sm text-bad">
+          The preset {name} does not exist.
+        </p>
+      );
+    }
     return (
-      <p role="alert" className="text-sm text-bad">
-        The preset {name} does not exist.
-      </p>
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <p className="text-sm text-muted">{presetLabel(kind)} preset</p>
+          <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
+            {name}
+          </h1>
+        </header>
+        {sources.errors.map((e) => (
+          <p key={e.kind} role="alert" className="text-sm text-bad">
+            Could not read {e.kind}: {e.message}
+          </p>
+        ))}
+        <NotRead kinds={[kind]} />
+      </div>
     );
   }
 
@@ -174,7 +207,9 @@ export function PresetDetail({
           The preset {name} was deleted.
         </p>
       )}
+      {live && kindUnread && <OldCopy noun="preset" />}
       <fieldset
+        {...trackInput}
         disabled={locked || rotating || !live || !mode}
         className="flex min-w-0 flex-col gap-4"
       >
@@ -193,7 +228,7 @@ export function PresetDetail({
       <EditorSection title="Inheriting resources">
         <InheritingTable
           rows={inheritingRows(shown, sources)}
-          unread={inheritingUnread(kind, sources.errors, sources.pending)}
+          unread={inheritingUnread(kind, sources.errors, sources.stale)}
         />
       </EditorSection>
       {live?.kind === "CamundaClusterPreset" && (
@@ -201,7 +236,7 @@ export function PresetDetail({
           <RotateAction
             preset={live as Resource<"CamundaClusterPreset">}
             sources={sources}
-            unread={rotationUnread(sources.errors, sources.pending)}
+            unread={rotationUnread(sources.errors, sources.stale)}
             mode={mode}
             disabled={
               count > 0 ||

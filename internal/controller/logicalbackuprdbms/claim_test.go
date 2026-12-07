@@ -24,7 +24,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -42,7 +44,7 @@ import (
 func TestClaimGateBreaksTheTieBreakDeadlock(t *testing.T) {
 	t.Parallel()
 
-	scheme := dumpScheme(t)
+	scheme := testScheme(t)
 	now := metav1.Now()
 	older := metav1.NewTime(now.Add(-time.Minute))
 	newBackup := func(name, uid string, created metav1.Time) *v1.LogicalBackupRDBMS {
@@ -126,7 +128,7 @@ func TestClaimClusterNamesTheHolderByItsKind(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Namespace: "camunda", Name: "nightly", UID: "uid-nightly"},
 				Spec:       v1.LogicalBackupRDBMSSpec{ClusterRef: v1.ClusterRef{Name: "my-cluster"}},
 			}
-			c := fake.NewClientBuilder().WithScheme(dumpScheme(t)).WithObjects(backup, tt.holder).Build()
+			c := fake.NewClientBuilder().WithScheme(testScheme(t)).WithObjects(backup, tt.holder).Build()
 			r := &LogicalBackupRDBMSReconciler{Client: c, APIReader: c}
 
 			holder := clusterclaim.Claimant{Kind: tt.kind, Name: tt.holder.GetName(), UID: tt.holder.GetUID()}
@@ -143,4 +145,13 @@ func TestClaimClusterNamesTheHolderByItsKind(t *testing.T) {
 			assert.Contains(t, message, "so this backup starts when that operation no longer holds the cluster")
 		})
 	}
+}
+
+func testScheme(t *testing.T) *runtime.Scheme {
+	t.Helper()
+	scheme := runtime.NewScheme()
+	require.NoError(t, clientgoscheme.AddToScheme(scheme))
+	require.NoError(t, v1.AddToScheme(scheme))
+
+	return scheme
 }

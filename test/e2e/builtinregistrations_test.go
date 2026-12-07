@@ -187,7 +187,7 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 			results, err := conformance.Execute(ctx, cfg)
 			reportResults(cfg.Registration, results)
 			Expect(err).NotTo(HaveOccurred())
-			expectConformant(results, slices.Concat(skipIDs(builtinSkips), builtinSelfSkips)...)
+			expectConformant(results, conformance.Checks(), slices.Concat(skipIDs(builtinSkips), builtinSelfSkips)...)
 		},
 	)
 
@@ -208,7 +208,7 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 			results, err := conformance.Execute(ctx, cfg)
 			reportResults(cfg.Registration, results)
 			Expect(err).NotTo(HaveOccurred())
-			expectConformant(results, slices.Concat(skipIDs(builtinSkips), builtinSelfSkips)...)
+			expectConformant(results, conformance.Checks(), slices.Concat(skipIDs(builtinSkips), builtinSelfSkips)...)
 		},
 	)
 
@@ -232,7 +232,7 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 			reportResults(cfg.Registration, results)
 			Expect(err).NotTo(HaveOccurred())
 			// The echo template has no required input, and echo serves no access.
-			expectConformant(results, conformance.GrantRequires, conformance.DeleteRoutes)
+			expectConformant(results, conformance.Checks(), conformance.GrantRequires, conformance.DeleteRoutes)
 			Expect(outcomeOf(results, conformance.GrantAdmission)).To(
 				Equal(conformance.OutcomePassed),
 				"GRANT-ADMISSION must run against the installed policy and see the refusal",
@@ -262,7 +262,7 @@ var _ = Describe("Built-in registration order", Ordered, Label(utils.LabelBuilti
 			results, err := conformance.Execute(ctx, cfg)
 			reportResults(cfg.Registration, results)
 			Expect(err).NotTo(HaveOccurred())
-			expectConformant(results, builtinSelfSkips...)
+			expectConformant(results, conformance.Checks(), builtinSelfSkips...)
 			Expect(outcomeOf(results, conformance.OrderRegistrationFirst)).To(Equal(conformance.OutcomePassed))
 
 			// The check scales the manager back. A broken scale back fails here,
@@ -301,14 +301,15 @@ func existingObjectStorageCase() conformance.Case {
 	}
 }
 
-// reportResults writes one line for each result of the run of registration,
-// so the CI log holds the message of every check.
-func reportResults(registration string, results []conformance.Result) {
+// reportResults writes one line for each result of the run against the
+// registration or the class called subject, so the CI log holds the message
+// of every check.
+func reportResults(subject string, results []conformance.Result) {
 	for _, r := range results {
 		_, _ = fmt.Fprintf(
 			GinkgoWriter,
 			"conformance %s %s: %s (%s) %s\n",
-			registration,
+			subject,
 			r.ID,
 			r.Outcome,
 			r.Duration.Round(time.Second),
@@ -317,16 +318,19 @@ func reportResults(registration string, results []conformance.Result) {
 	}
 }
 
-// expectConformant asserts that results holds one result for each registered
-// check, skipped when its ID is in skipped and passed otherwise. It fails once
-// with every mismatch.
-func expectConformant(results []conformance.Result, skipped ...conformance.CheckID) {
+// expectConformant asserts that results holds one result for each check of
+// checks, in the same order, skipped when its ID is in skipped and passed
+// otherwise. It fails once with every mismatch.
+func expectConformant(results []conformance.Result, checks []conformance.Check, skipped ...conformance.CheckID) {
 	GinkgoHelper()
 
-	Expect(results).To(HaveLen(len(conformance.Checks())), "one result for each registered check")
+	Expect(results).To(HaveLen(len(checks)), "one result for each check of the registry")
 
 	var mismatches []string
-	for _, r := range results {
+	for i, r := range results {
+		if r.ID != checks[i].ID {
+			mismatches = append(mismatches, fmt.Sprintf("result %d is %s, want %s", i, r.ID, checks[i].ID))
+		}
 		want := conformance.OutcomePassed
 		if slices.Contains(skipped, r.ID) {
 			want = conformance.OutcomeSkipped

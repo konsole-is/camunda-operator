@@ -46,11 +46,17 @@ const (
 	// dbTable is the table that the application user creates and the backup
 	// user reads.
 	dbTable = "documents"
+	// dbBackupName and dbRestoreName back up and restore the database with
+	// no cluster.
+	dbBackupName  = "camunda-db-backup"
+	dbRestoreName = "camunda-db-restore"
 
-	dbResource       = "databases.core.camunda.io"
-	dbServerResource = "databaseserverconfigs.core.camunda.io"
-	dbConfigResource = "databaseconfigs.core.camunda.io"
-	searchResource   = "searchconfigs.core.camunda.io"
+	dbResource        = "databases.core.camunda.io"
+	dbBackupResource  = "databasebackups.core.camunda.io"
+	dbRestoreResource = "databaserestores.core.camunda.io"
+	dbServerResource  = "databaseserverconfigs.core.camunda.io"
+	dbConfigResource  = "databaseconfigs.core.camunda.io"
+	searchResource    = "searchconfigs.core.camunda.io"
 )
 
 var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
@@ -162,6 +168,74 @@ var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 		)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(strings.TrimSpace(out)).To(Equal("1"))
+	})
+
+	It("backs up and restores the database without a cluster", func() {
+		createBackupStorage(dbNamespace)
+
+		By("backing up the database with one row")
+		backup := &v1.DatabaseBackup{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseBackup"},
+			ObjectMeta: metav1.ObjectMeta{Name: dbBackupName, Namespace: dbNamespace},
+			Spec:       v1.DatabaseBackupSpec{DatabaseConfigRef: dbName, StorageRef: backupStorage},
+		}
+		Expect(apply(backup)).To(Succeed())
+		Eventually(func(g Gomega) {
+			expectReady(g, dbBackupResource, dbBackupName, dbNamespace, v1.ReasonCompleted)
+		}, backupTimeout).Should(Succeed())
+		Expect(utils.Get(dbBackupResource, dbBackupName, dbNamespace, backup)).To(Succeed())
+		Expect(backup.Status.ObjectKey).To(HavePrefix(
+			backupBasePath + "/" + dbNamespace + "/_databases/" + dbName + "/" + string(backup.UID) + "/",
+		))
+
+		By("finding the dump in the bucket")
+		objects, err := utils.RustFSObjectsWithPrefix(rustfsNamespace, backup.Status.ObjectKey, storeTimeout)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(objects).To(HaveLen(1))
+		Expect(objects[0].Size).To(BeNumerically(">", 0))
+
+		By("adding a row after the backup as the application user")
+		_, err = psql(dbNamespace, "app", config.Spec.CredentialsSecretRef, "INSERT INTO "+dbTable+" VALUES (2);")
+		Expect(err).NotTo(HaveOccurred())
+
+		By("restoring the backup")
+		restore := &v1.DatabaseRestore{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseRestore"},
+			ObjectMeta: metav1.ObjectMeta{Name: dbRestoreName, Namespace: dbNamespace},
+			Spec: v1.DatabaseRestoreSpec{
+				DatabaseConfigRef: dbName,
+				Source: v1.DatabaseRestoreSource{
+					BackupRef: &v1.LogicalBackupRef{Name: dbBackupName},
+				},
+			},
+		}
+		Expect(apply(restore)).To(Succeed())
+		Eventually(func(g Gomega) {
+			expectReady(g, dbRestoreResource, dbRestoreName, dbNamespace, v1.ReasonCompleted)
+		}, backupTimeout).Should(Succeed())
+
+		By("reading the one row of the backup as the backup user")
+		out, err := psql(
+			dbNamespace, "backup", *config.Spec.BackupCredentialsSecretRef,
+			"SELECT count(*) FROM "+dbTable,
+		)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(strings.TrimSpace(out)).To(Equal("1"))
+
+		By("deleting the restore and the backup")
+		_, err = utils.Kubectl("delete", dbRestoreResource, dbRestoreName, "-n", dbNamespace, "--wait=false")
+		Expect(err).NotTo(HaveOccurred())
+		_, err = utils.Kubectl("delete", dbBackupResource, dbBackupName, "-n", dbNamespace, "--wait=false")
+		Expect(err).NotTo(HaveOccurred())
+		Eventually(func(g Gomega) {
+			expectGone(g, dbRestoreResource, dbRestoreName, dbNamespace)
+			expectGone(g, dbBackupResource, dbBackupName, dbNamespace)
+		}, 3*time.Minute).Should(Succeed())
+
+		By("finding no dump in the bucket")
+		objects, err = utils.RustFSObjectsWithPrefix(rustfsNamespace, backup.Status.ObjectKey, storeTimeout)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(objects).To(BeEmpty())
 	})
 
 	It("garbage-collects the bindings on deletion and keeps the logical database", func() {

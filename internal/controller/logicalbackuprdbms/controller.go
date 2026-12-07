@@ -14,10 +14,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package logicalbackuprdbms reconciles a LogicalBackupRDBMS. It runs the Job
-// that dumps the logical database of a relational cluster to the backup
-// bucket. Then it requests one Zeebe backup, which is Camunda's own backup of
-// its primary storage, so that the pair is a complete restore point.
+// Package logicalbackuprdbms reconciles a LogicalBackupRDBMS. It creates the
+// DatabaseBackup that dumps the logical database of a relational cluster to
+// the backup bucket. Then it requests one Zeebe backup, which is Camunda's
+// own backup of its primary storage, so that the pair is a complete restore
+// point.
 //
 // Admission and runtime are split. The full pre-checks run only until the
 // backup starts: the references, the storage type, and the serialization
@@ -26,21 +27,19 @@ limitations under the License.
 // either finishes on what it already holds, or terminalizes after a bounded
 // grace.
 //
-// The files follow the steps. admit.go admits and starts a backup. dump.go
-// runs the dump Job. zeebebackup.go requests and polls the Zeebe backup.
-// serialization.go gates the backups of one cluster. finalizer.go cleans up.
-// This file holds what every step shares: Reconcile, the terminal phases,
-// and the wiring.
+// The files follow the steps. admit.go admits and starts a backup. child.go
+// creates the DatabaseBackup and mirrors it. zeebebackup.go requests and
+// polls the Zeebe backup. serialization.go gates the backups of one cluster.
+// finalizer.go cleans up. This file holds what every step shares: Reconcile,
+// the terminal phases, and the wiring.
 package logicalbackuprdbms
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
-	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -57,10 +56,11 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
+	"github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
-	"github.com/konsole-is/camunda-operator/pkg/objectstore"
-	"github.com/konsole-is/camunda-operator/pkg/podstate"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
 
@@ -92,16 +92,11 @@ const (
 	eventReasonStarted   = "BackupStarted"
 	eventReasonCompleted = "BackupCompleted"
 	eventReasonFailed    = "BackupFailed"
-	eventReasonCleanup   = "ArtifactCleanupFailed"
 	eventActionBackup    = "Backup"
-	eventActionFinalize  = "Finalize"
-)
 
-// ArtifactBucket is the slice of the backup bucket that the finalizer needs.
-type ArtifactBucket interface {
-	Delete(ctx context.Context, key string) error
-	Close()
-}
+	eventReasonWaitingForChild = "WaitingForChild"
+	eventActionFinalize        = "Finalize"
+)
 
 // hold is the domain result of one reconcile step. It says how long to wait
 // before the next look, or nothing when watches carry the wake-up. Only
@@ -117,18 +112,9 @@ var (
 	shortly = hold{after: time.Second}
 )
 
-// Options configures the reconciler at construction. Only CLIImage is
-// required. Every other field has a default that fits production, and the
-// tests set what they need to observe.
+// Options configures the reconciler at construction. Every field has a
+// default that fits production, and the tests set what they need to observe.
 type Options struct {
-	// CLIImage is the camunda-operator-cli image that the upload container
-	// of the dump Job runs. The manager passes --camunda-operator-cli-image.
-	CLIImage string
-	// OpenBucket opens the backup bucket for the finalizer. Nil means
-	// pkg/objectstore. Tests point it at a local fake.
-	OpenBucket func(
-		ctx context.Context, cfg *v1.ObjectStorageConfig, creds *objectstore.Credentials,
-	) (ArtifactBucket, error)
 	// RetryInterval overrides defaultRetryInterval. Zero means the default.
 	RetryInterval time.Duration
 	// MidRunGrace overrides defaultMidRunGrace. Zero means the default.
@@ -138,19 +124,8 @@ type Options struct {
 	RegistrationGrace time.Duration
 }
 
-// withDefaults fills the zero fields of o with the production defaults. It
-// rejects an empty CLIImage because the Job builder cannot guess an image.
-func (o Options) withDefaults() (Options, error) {
-	if o.CLIImage == "" {
-		return o, errors.New("the camunda-operator-cli image is required")
-	}
-	if o.OpenBucket == nil {
-		o.OpenBucket = func(
-			ctx context.Context, cfg *v1.ObjectStorageConfig, creds *objectstore.Credentials,
-		) (ArtifactBucket, error) {
-			return objectstore.Open(ctx, cfg, creds)
-		}
-	}
+// withDefaults fills the zero fields of o with the production defaults.
+func (o Options) withDefaults() Options {
 	if o.RetryInterval <= 0 {
 		o.RetryInterval = defaultRetryInterval
 	}
@@ -161,7 +136,7 @@ func (o Options) withDefaults() (Options, error) {
 		o.RegistrationGrace = defaultRegistrationGrace
 	}
 
-	return o, nil
+	return o
 }
 
 // LogicalBackupRDBMSReconciler reconciles a LogicalBackupRDBMS.
@@ -186,25 +161,26 @@ type LogicalBackupRDBMSReconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackuprdbmses/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackuprdbmses/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;searchconfigs;databaseconfigs;databaseserverconfigs;objectstorageconfigs;camundaclusterpresets,verbs=get;list;watch
-// +kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databasebackups,verbs=get;list;watch;create;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=pods,verbs=list;watch
+// +kubebuilder:rbac:groups=batch,resources=jobs,verbs=list
+// +kubebuilder:rbac:groups="",resources=pods,verbs=list
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 // The cluster claim reads the resource of whichever kind holds the Lease,
 // to decide whether that holder still needs the cluster.
 // +kubebuilder:rbac:groups=core.camunda.io,resources=logicalrestoreelasticsearches;logicalrestorerdbmses;pointintimerestores,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
-// Reconcile drives one backup to a terminal phase: admission, the dump Job,
-// then the Zeebe backup of the cluster. It is the only function that builds
-// a ctrl.Result.
+// Reconcile drives one backup to a terminal phase: admission, the
+// DatabaseBackup, then the Zeebe backup of the cluster. It is the only
+// function that builds a ctrl.Result.
 //
 // Reconcile reads the backup live, not from the cache. The step switch below
 // is the authority of the state machine. A requeue that arrives before the
 // informer caught up with the last flush must not re-enter a step that
 // already ran. Each branch is also re-entrant on its own: the identity is
-// persisted before the Job exists, and the Zeebe backup id before it is
-// polled. The live read is the second layer, not the only one.
+// persisted before the DatabaseBackup exists, and the Zeebe backup id before
+// it is polled. The live read is the second layer, not the only one.
 func (r *LogicalBackupRDBMSReconciler) Reconcile(
 	ctx context.Context,
 	req ctrl.Request,
@@ -248,9 +224,27 @@ func (r *LogicalBackupRDBMSReconciler) Reconcile(
 		// A backup that an earlier operator release wrote can carry the
 		// terminal phase beside a stale Ready. stageTerminal is idempotent
 		// and heals it on the next look. The claim on the cluster goes back
-		// here, after the terminal status was flushed and never before it.
+		// here, after the terminal status was flushed and never before it,
+		// and after the DatabaseBackup stopped reading the database.
 		// Release is a no-op when nothing is held.
 		r.stageTerminal(&backup)
+		settled, err := ownedchild.Settled[v1.DatabaseBackup](
+			ctx, r.Client, r.APIReader, &backup, databasebackup.BackupUIDLabel,
+		)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if !settled {
+			conditions.AppendNote(&backup, fmt.Sprintf(
+				"The backup keeps the cluster until DatabaseBackup %s has stopped", backup.Name,
+			))
+
+			// A child that stops is polled at the pace of a running step.
+			return ctrl.Result{RequeueAfter: r.opts.RetryInterval}, nil
+		}
+		if err := clusterclaim.KeepClaim(ctx, r.Client, &backup, false); err != nil {
+			return ctrl.Result{}, err
+		}
 		if err := r.releaseClaim(ctx, &backup); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -294,7 +288,7 @@ func (r *LogicalBackupRDBMSReconciler) complete(backup *v1.LogicalBackupRDBMS) {
 
 // fail terminalizes the backup with message. The message often carries an
 // external error whose size the controller cannot know, for example a
-// management API body, the waiting message of a pod, or a Job reason. So
+// management API body or the failure message of the DatabaseBackup. So
 // fail bounds the message before it reaches the free-form status field. The
 // conditions package itself bounds the Ready condition that the message
 // also feeds.
@@ -341,14 +335,10 @@ func progressing(backup *v1.LogicalBackupRDBMS, message string) metav1.Condition
 }
 
 // SetupWithManager applies opts, registers the controller, the cluster-key
-// index, and the watches: the backups, the Jobs they own, the pods of those
-// Jobs, and the referenced clusters.
+// index, and the watches: the backups, the DatabaseBackups they own, and the
+// referenced clusters.
 func (r *LogicalBackupRDBMSReconciler) SetupWithManager(mgr ctrl.Manager, opts Options) error {
-	resolved, err := opts.withDefaults()
-	if err != nil {
-		return err
-	}
-	r.opts = resolved
+	r.opts = opts.withDefaults()
 	if r.EventRecorder == nil {
 		r.EventRecorder = mgr.GetEventRecorder(controllerName)
 	}
@@ -369,15 +359,7 @@ func (r *LogicalBackupRDBMSReconciler) SetupWithManager(mgr ctrl.Manager, opts O
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1.LogicalBackupRDBMS{}).
-		Owns(&batchv1.Job{}).
-		// A Job reports nothing about a pod of its own that cannot start,
-		// so the pods are watched next to the Jobs.
-		Watches(
-			&corev1.Pod{},
-			podstate.EnqueueJobOwner(
-				mgr.GetClient(), v1.GroupVersion.WithKind("LogicalBackupRDBMS").GroupKind(),
-			),
-		).
+		Owns(&v1.DatabaseBackup{}).
 		Watches(
 			&v1.CamundaCluster{},
 			r.enqueueForCluster(),

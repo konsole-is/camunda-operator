@@ -15,17 +15,20 @@ import type { PresetObject } from "./kinds";
 import type { PresetSources } from "./sources";
 
 /**
- * secretsUnread returns each list in errors that secretNamespaces reads for
- * a preset of kind.
+ * secretsUnread returns each list in errors that the Secret refs of a
+ * preset of kind need: the presets of kind, and each list that
+ * secretNamespaces reads.
  */
 export function secretsUnread(
   kind: PresetKind,
   errors: readonly ReadError[],
 ): KindName[] {
   const guard = PRESET_DELETE_KINDS[kind];
-  const kinds: readonly KindName[] = guard.includes("Namespace")
-    ? guard
-    : [...guard, "Namespace"];
+  const kinds: readonly KindName[] = [
+    kind,
+    ...guard,
+    ...(guard.includes("Namespace") ? [] : ["Namespace" as const]),
+  ];
   return kinds.filter((k) => errors.some((e) => e.kind === k));
 }
 

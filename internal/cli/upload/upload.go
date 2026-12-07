@@ -17,7 +17,7 @@ limitations under the License.
 // Package upload is the upload subcommand of camunda-operator-cli, which the
 // dump Job runs as its main container. It streams one file to the backup
 // bucket and exits. The environment is its whole interface. It is rendered by
-// pkg/components/logicalbackuprdbms and read here. The Job succeeds only when
+// pkg/components/databasebackup and read here. The Job succeeds only when
 // the upload succeeded.
 package upload
 
@@ -29,7 +29,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/cli/storageenv"
-	components "github.com/konsole-is/camunda-operator/pkg/components/logicalbackuprdbms"
+	components "github.com/konsole-is/camunda-operator/pkg/components/databasebackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 

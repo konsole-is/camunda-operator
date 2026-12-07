@@ -92,6 +92,7 @@ const (
 
 // Facts are the facts of one Camunda minor.
 type Facts struct {
+	// Minor is the minor that these facts describe.
 	Minor Minor
 	// Elasticsearch is the lowest Elasticsearch version of the minor.
 	Elasticsearch ESFloor
@@ -104,7 +105,9 @@ type Facts struct {
 	// KeycloakCeil is the first Keycloak version that the management plane
 	// does not support.
 	KeycloakCeil string
-	Management   ManagementComponents
+	// Management names the components that a management plane of the minor
+	// runs.
+	Management ManagementComponents
 }
 
 // table holds one row per supported minor, in ascending order. Camunda 8.9

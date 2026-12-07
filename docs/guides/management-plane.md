@@ -423,11 +423,105 @@ kubectl get camundamanagementcluster my-management -n my-management-ns \
 - **Upgrade a component.** Increase `identity.version`, `hub.version`, or `identityProvider.keycloak.version`. Each component rolls on its own. The realm, its clients, and its users stay.
 - **Move to another identity provider.** Change `spec.identityProvider`. The first administrator does not move with it. If the old mode is `externalKeycloak`, keep the old Keycloak and its Secrets until `status.callbackRealm` stops naming the old realm. See [Change the identity provider](../crds/camundamanagementcluster.md#change-the-identity-provider).
 
+## Back up and restore the plane databases
+
+The databases of the management plane belong to no orchestration cluster, so a cluster backup does not hold them. Back up each one with a [DatabaseBackup](../crds/databasebackup.md). It needs the `DatabaseConfig` of the database, with `backupCredentialsSecretRef`, as in [PostgreSQL: backup credentials](backup.md#postgresql-backup-credentials).
+
+The backup also needs an [ObjectStorageConfig](../crds/objectstorageconfig.md) in the management namespace. A contract in the namespace of a cluster does not serve the plane:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: ObjectStorageConfig
+metadata:
+  name: my-backup-bucket
+  namespace: my-management-ns
+spec:
+  type: S3
+  s3:
+    bucketName: my-backup-bucket
+    basePath: backups
+    region: eu-west-1
+    auth:
+      type: workloadIdentity
+      workloadIdentity:
+        roleArn: "arn:aws:iam::123456789012:role/my-management-backup-role"
+```
+
+With workload identity, the backup and the restore run under a ServiceAccount that the role trusts, `my-backup-sa` in the examples below. See [DatabaseBackup: Pod and permissions](../crds/databasebackup.md#pod-and-permissions).
+
+To back up the databases:
+
+1. Create one `DatabaseBackup` for each database:
+
+    ```yaml
+    apiVersion: core.camunda.io/v1
+    kind: DatabaseBackup
+    metadata:
+      name: my-keycloak-db-20261203
+      namespace: my-management-ns
+    spec:
+      databaseConfigRef: my-keycloak-db
+      storageRef: my-backup-bucket
+      serviceAccountName: my-backup-sa
+    ```
+
+    Repeat it for `my-identity-db` and `my-web-modeler-db`. Hub uses the database of Web Modeler. A plane that a `CamundaManagementClusterClaim` created names its databases `<plane>-keycloak`, `<plane>-identity`, and `<plane>-web-modeler`.
+
+2. Wait until each backup shows `Completed`:
+
+    ```bash
+    kubectl get dbbackup -n my-management-ns
+    ```
+
+    ```text
+    NAME                          PHASE       DATABASE            STORAGE            AGE
+    my-identity-db-20261203       Completed   my-identity-db      my-backup-bucket   4m
+    my-keycloak-db-20261203       Completed   my-keycloak-db      my-backup-bucket   4m
+    my-web-modeler-db-20261203    Completed   my-web-modeler-db   my-backup-bucket   4m
+    ```
+
+    A backup in `Failed` names the cause in `status.failureMessage`. Create a new backup after you correct it.
+
+Camunda tells you to back up Management Identity and Web Modeler, or Hub on 8.10, each on its own schedule. It does not ask that the databases come from backups of the same time. It asks that the user IDs of Keycloak stay the same. So restore Keycloak from a backup of its database, and do not create its users again. See [Protect the management platform with backup and restore](https://docs.camunda.io/docs/self-managed/concepts/multi-region/dual-region/#protect-the-management-platform-with-backup-and-restore).
+
+To restore one database:
+
+1. Stop every program that uses the database, because the restore does not stop them. Set `spec.suspend: true` on the `CamundaManagementCluster`, or on its `CamundaManagementClusterClaim` when a claim created it. This scales Management Identity, Console, Web Modeler, Hub, and the Keycloak that the operator runs to zero. Wait until the `CamundaManagementCluster` reads `Ready` with reason `Suspended`. If you run Keycloak yourself and restore its database, stop your Keycloak too.
+2. Create a [DatabaseRestore](../crds/databaserestore.md) of the backup:
+
+    ```yaml
+    apiVersion: core.camunda.io/v1
+    kind: DatabaseRestore
+    metadata:
+      name: my-keycloak-db-restore
+      namespace: my-management-ns
+    spec:
+      databaseConfigRef: my-keycloak-db
+      serviceAccountName: my-backup-sa
+      source:
+        backupRef:
+          name: my-keycloak-db-20261203
+    ```
+
+3. Wait until the restore shows `Completed`:
+
+    ```bash
+    kubectl get dbrestore -n my-management-ns
+    ```
+
+    ```text
+    NAME                     PHASE       BACKUP                    DATABASE         AGE
+    my-keycloak-db-restore   Completed   my-keycloak-db-20261203   my-keycloak-db   2m
+    ```
+
+4. Set `spec.suspend` back to `false`, and start your own Keycloak again if you stopped it.
+
 ## Related
 
 - [CamundaManagementCluster](../crds/camundamanagementcluster.md): every condition and generated Secret, with a link to every field.
 - [CamundaPlatformConfig](../crds/camundaplatformconfig.md): the clients of the management plane and the image settings.
 - [ManagementAuthConfig](../crds/managementauthconfig.md): the contract that Optimize reads.
 - [CamundaOptimize](../crds/camundaoptimize.md): Optimize for one orchestration cluster.
+- [DatabaseBackup](../crds/databasebackup.md) and [DatabaseRestore](../crds/databaserestore.md): the backup and the restore of one plane database.
 - [Authentication guide](authentication.md): how an orchestration cluster authenticates, which is a separate choice.
 - [Getting started](../getting-started.md): the first orchestration cluster.

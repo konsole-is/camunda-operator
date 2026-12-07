@@ -258,10 +258,12 @@ function edit(
     sources?: ConnectionSources;
     errors?: ReadError[];
     stale?: string[];
+    unfresh?: string[];
     mode?: WriteMode;
   } = {},
 ) {
   const sources = opts.sources ?? connectionFixtures();
+  const unfresh = opts.unfresh ?? opts.stale ?? [];
   const mode = "mode" in opts ? opts.mode : "direct";
   const live = [
     ...sources.objectStorageConfigs,
@@ -284,7 +286,7 @@ function edit(
       <SecretRefsReaderContext.Provider value={SECRETS}>
         <ConnectionDetail
           target={target}
-          sources={{ ...s, errors: e, stale: st }}
+          sources={{ ...s, errors: e, stale: st, unfresh }}
           mode={mode}
           actions={actions}
         />
@@ -601,6 +603,22 @@ describe("ConnectionDetail with changes", () => {
     ).toBeTruthy();
   });
 
+  it("refuses Delete while the first watch of a user kind has not answered", () => {
+    const sources = connectionFixtures();
+    sources.databaseConfigs = [];
+    edit(inTeamA("DatabaseServerConfig", "postgres"), {
+      sources,
+      unfresh: ["PointInTimeRestore"],
+    });
+    expect(
+      screen.getByText(
+        "Delete is possible when the fleet manager has the current lists.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Type postgres to confirm")).toBeNull();
+    expect(screen.queryByText(/users are not known/)).toBeNull();
+  });
+
   it("refuses Delete while the watch of a user kind has not answered", () => {
     edit(inTeamA("DatabaseConfig", "orders-db"), {
       stale: ["CamundaManagementCluster"],
@@ -789,6 +807,41 @@ describe("ConnectionDetail with changes", () => {
     expect(deleteChange(live).uids).toEqual({
       "DatabaseConfig/team-a/orders-db": "u-9",
     });
+  });
+
+  it("says that the contract can be old while its list is not current", () => {
+    edit(inTeamA("DatabaseConfig", "orders-db"), {
+      stale: ["DatabaseConfig"],
+    });
+    expect(
+      screen.getByText(
+        "This is the contract as the page last read it. It can be old.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("does not say that the contract can be old while its list is current", () => {
+    edit(inTeamA("DatabaseConfig", "orders-db"), {
+      stale: ["CamundaManagementCluster"],
+    });
+    expect(screen.queryByText(/It can be old\./)).toBeNull();
+  });
+
+  it("closes the delete review when another actor deletes the contract", async () => {
+    const sources = connectionFixtures();
+    const { rerender } = edit(inTeamA("DatabaseConfig", "orders-db"), {
+      sources,
+    });
+    await openDelete("orders-db");
+    rerender({
+      ...sources,
+      databaseConfigs: sources.databaseConfigs.filter(
+        (c) => c.metadata.name !== "orders-db",
+      ),
+    });
+    expect(
+      screen.queryByRole("region", { name: "Review the delete" }),
+    ).toBeNull();
   });
 
   it("closes the delete review when a user appears", async () => {

@@ -126,3 +126,56 @@ func allowedFile(file string) bool {
 		return strings.HasPrefix(file, pkg+"/")
 	})
 }
+
+// databaseLayerPackages back up and restore a database with no cluster.
+var databaseLayerPackages = []string{
+	"internal/controller/databasebackup",
+	"internal/controller/databaserestore",
+	"pkg/components/databasebackup",
+	"pkg/components/databaserestore",
+}
+
+// clusterImports are the import paths, or their prefixes, of the code of a
+// cluster and of the logical backup and restore kinds of a cluster.
+var clusterImports = []string{
+	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster",
+	"github.com/konsole-is/camunda-operator/pkg/restore",
+	"github.com/konsole-is/camunda-operator/pkg/clusterclaim",
+	"github.com/konsole-is/camunda-operator/pkg/mirror",
+	"github.com/konsole-is/camunda-operator/pkg/management",
+	"github.com/konsole-is/camunda-operator/pkg/camundaadmin",
+	"github.com/konsole-is/camunda-operator/internal/controller/logical",
+}
+
+// A DatabaseBackup and a DatabaseRestore read contracts only, and the
+// logical backup and restore kinds build on them. Code of a cluster in the
+// database layer makes the layers depend on each other both ways. The test
+// reads the direct imports only, not the imports of the imported packages.
+func TestTheDatabaseLayerImportsNoClusterCode(t *testing.T) {
+	t.Parallel()
+
+	root := filepath.Join("..", "..", "..")
+	var offenders []string
+	for _, pkg := range databaseLayerPackages {
+		files, err := filepath.Glob(filepath.Join(root, pkg, "*.go"))
+		require.NoError(t, err)
+		require.NotEmpty(t, files, pkg)
+
+		for _, path := range files {
+			if strings.HasSuffix(path, "_test.go") {
+				continue
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+			require.NoError(t, err)
+			for _, spec := range file.Imports {
+				imported, err := strconv.Unquote(spec.Path.Value)
+				require.NoError(t, err)
+				if slices.ContainsFunc(clusterImports, func(p string) bool { return strings.HasPrefix(imported, p) }) {
+					offenders = append(offenders, pkg+"/"+filepath.Base(path)+" imports "+imported)
+				}
+			}
+		}
+	}
+
+	assert.Empty(t, offenders)
+}

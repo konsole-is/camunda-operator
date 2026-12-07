@@ -189,12 +189,11 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 //
 // Status is written once per reconcile: the components and conditions.Stage
 // stage conditions on the in-memory CR, and the deferred FlushStatus persists
-// them together. The pass that first records the realm of the login callbacks
-// writes it once more, before the components apply, because Management
-// Identity registers those callbacks as it starts. The move from Web Modeler
-// to Hub writes its record the same way, before the components apply. A pass that deletes the
-// resource writes the status once, to clear that record before it gives the
-// realm back.
+// them together. Two records are written before the components apply: the
+// realm of the login callbacks, which Management Identity registers as it
+// starts, and the record of the move to Hub. A pass that deletes the resource
+// writes the status once, to clear the realm record before it gives the realm
+// back.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	var mc v1.CamundaManagementCluster
 	if err := r.APIReader.Get(ctx, req.NamespacedName, &mc); err != nil {

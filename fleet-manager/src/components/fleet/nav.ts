@@ -1,3 +1,8 @@
+import {
+  CLASS_SETTINGS_SLUG,
+  CLASSES_SLUG,
+} from "@/lib/databaseservers/classes";
+
 /** The two parts of the app in the top navigation. */
 export type Section = "fleet" | "setup";
 
@@ -5,16 +10,24 @@ export type Section = "fleet" | "setup";
  * SetupItem is one Setup page. href is its list. create is the create page
  * of a page that creates objects: /setup/new-<kind>, beside the lists, so
  * the name of an object never takes its path. Its label is New and the
- * kind, with a space for each hyphen.
+ * kind, with a space for each hyphen. related is the first segment of the
+ * pages of other objects that belong to the page, beside its list, so that
+ * no object name of the list takes their paths.
  */
 export type SetupItem = {
   slug: string;
   label: string;
   href: string;
   create?: { href: string; label: string };
+  related?: string;
 };
 
-const item = (slug: string, label: string, kind?: string): SetupItem => ({
+const item = (
+  slug: string,
+  label: string,
+  kind?: string,
+  related?: string,
+): SetupItem => ({
   slug,
   label,
   href: `/setup/${slug}`,
@@ -24,12 +37,14 @@ const item = (slug: string, label: string, kind?: string): SetupItem => ({
       label: `New ${kind.replaceAll("-", " ")}`,
     },
   }),
+  ...(related && { related }),
 });
 
 /** The Setup pages, in the order of the Setup side navigation. */
 export const SETUP_ITEMS: readonly SetupItem[] = [
   item("environments", "Environments", "environment"),
   item("presets", "Presets", "preset"),
+  item(CLASSES_SLUG, "Database classes", undefined, CLASS_SETTINGS_SLUG),
   item("releases", "Releases", "release"),
   item("platform", "Platform", "platform-config"),
   item("connections", "Connections", "connection-contract"),
@@ -43,13 +58,15 @@ export function sectionOf(pathname: string): Section | undefined {
   return first === "fleet" || first === "setup" ? first : undefined;
 }
 
-/** setupItemOf returns the Setup page of a list, detail, or create path under /setup. */
+/** setupItemOf returns the Setup page of a list, detail, create, or related path under /setup. */
 export function setupItemOf(pathname: string): SetupItem | undefined {
   const [, section, slug] = pathname.split("/");
   if (section !== "setup") return undefined;
   return SETUP_ITEMS.find(
     (candidate) =>
-      candidate.slug === slug || candidate.create?.href === `/setup/${slug}`,
+      candidate.slug === slug ||
+      candidate.create?.href === `/setup/${slug}` ||
+      (candidate.related !== undefined && candidate.related === slug),
   );
 }
 
@@ -57,7 +74,8 @@ export function setupItemOf(pathname: string): SetupItem | undefined {
  * setupBreadcrumb returns the list and the object name of a Setup detail
  * path, and the list and the label of a create page. The name is the last
  * segment of /setup/<list>/<name> and /setup/<list>/<kind>/<name>, and
- * <namespace>/<name> of /setup/<list>/<kind>/<namespace>/<name>. Each
+ * <namespace>/<name> of /setup/<list>/<kind>/<namespace>/<name>. On a
+ * related path /setup/<related>/<kind>/<name>, it is "<kind> <name>". Each
  * segment is decoded on its own, and a segment with bad percent-encoding
  * stays as it is in the path.
  */
@@ -70,6 +88,10 @@ export function setupBreadcrumb(
   const rest = pathname.split("/").slice(3);
   if (!found || rest.length === 0 || rest.length > 3 || rest.includes(""))
     return undefined;
+  if (found.related !== undefined && found.related === pathname.split("/")[2])
+    return rest.length === 2
+      ? { item: found, name: rest.map(decoded).join(" ") }
+      : undefined;
   const named = rest.length === 3 ? rest.slice(1) : rest.slice(-1);
   return { item: found, name: named.map(decoded).join("/") };
 }

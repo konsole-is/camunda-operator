@@ -9,7 +9,7 @@ A consumer resolves `serverRef` in its own namespace. The admin credentials Secr
 | Role | Who |
 | --- | --- |
 | Producers | [DatabaseServer](databaseserver.md), or you by hand, or another tool that provisions the server |
-| Consumers | [Database](database.md) (through `serverRef`, to create logical databases and users), [DatabaseConfig](databaseconfig.md) (through `serverRef`, to name the server of a logical database), [LogicalBackupRDBMS](logicalbackuprdbms.md) (reads `status.serverVersion` to pick the dump tools), [CamundaCluster](camundacluster.md) (reads `status.serverVersion` to check the PostgreSQL version of its minor), [PointInTimeRestore](pointintimerestore.md) (reads `spec.pitr`) |
+| Consumers | [Database](database.md) (through `serverRef`, to create logical databases and users), [DatabaseConfig](databaseconfig.md) (through `serverRef`, to name the server of a logical database), [LogicalBackupRDBMS](logicalbackuprdbms.md), [DatabaseBackup](databasebackup.md), and [DatabaseRestore](databaserestore.md) (read `status.serverVersion` to pick the dump and restore tools), [CamundaCluster](camundacluster.md) (reads `status.serverVersion` to check the PostgreSQL version of its minor), [PointInTimeRestore](pointintimerestore.md) (reads `spec.pitr`) |
 
 The smallest contract names the engine, the host, the port, and the admin credentials:
 
@@ -220,6 +220,7 @@ spec:
 - [DatabaseConfig](databaseconfig.md): names this server through `serverRef` for one logical database.
 - [Database](database.md): creates logical databases and users on this server with the admin credentials.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): reads `status.serverVersion` to run dump tools of the same major version.
+- [DatabaseBackup](databasebackup.md) and [DatabaseRestore](databaserestore.md): read `status.serverVersion` to run `pg_dump` and `pg_restore` of the same major version.
 - [CamundaCluster](camundacluster.md): reads `status.serverVersion` to check the PostgreSQL version of its minor.
 - [PointInTimeRestore](pointintimerestore.md): reads `spec.pitr` and `status.systemIdentifier` before it rolls a server back.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up a relational database for a cluster.

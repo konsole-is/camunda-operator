@@ -74,7 +74,30 @@ type Resolved struct {
 	Archive *Archive
 	// Suspend stops the instances and keeps their volumes.
 	Suspend bool
+	// Parameters are the PostgreSQL parameters that the cluster carries: the
+	// ones of the settings with the ones of the server over them, without the
+	// names of RefusedParameters and NotAppliedParameters.
+	Parameters map[string]string
+	// RefusedParameters holds each parameter name that the cluster does not
+	// carry, with the cause, for ParametersReady.
+	RefusedParameters map[string]string
+	// NotAppliedParameters holds each parameter name that the cluster does not
+	// carry because PostgreSQL did not apply its value, with the cause, for
+	// ParametersReady. Resolve leaves it empty.
+	NotAppliedParameters map[string]string
+	// RestartParameters holds each parameter of Parameters whose value
+	// PostgreSQL takes only at its next start, with that value, for
+	// ParametersReady. Resolve leaves it empty.
+	RestartParameters map[string]string
 }
+
+// The causes of RefusedParameters for a parameter that the server never gives
+// to its provider.
+const (
+	invalidParameterNameCause  = "the name is not a PostgreSQL parameter name: " + v1.PostgresParameterNameMessage
+	deniedParameterCause       = "the operator or the provider sets this parameter itself"
+	invalidParameterValueCause = "the value holds a control character, such as a line break, or a backslash"
+)
 
 // Archive is the continuous archive a server asks for.
 type Archive struct {
@@ -154,6 +177,7 @@ func Resolve(
 		PodAnnotations:       settings.PodAnnotations,
 		Suspend:              spec.Suspend,
 	}
+	resolved.Parameters, resolved.RefusedParameters = mergeParameters(settings.Parameters, spec.Parameters)
 	if resolved.ImageRepository == "" {
 		resolved.ImageRepository = DefaultImageRepository
 	}
@@ -181,6 +205,55 @@ func Resolve(
 	}
 
 	return resolved, nil
+}
+
+// mergeParameters returns the parameters of server over the defaults of the
+// class, key by key, and the names that it leaves out with their causes. It
+// checks the value that wins for each name, so a valid value of the server
+// replaces a refused default of the same name.
+//
+// The CRDs cannot check names and values, so this is where a name like
+// "wal_level " or a value with a line break stops. CloudNativePG writes both
+// into the configuration file of PostgreSQL, where they can write a line of
+// their own, and PostgreSQL reads "PORT" as port.
+func mergeParameters(defaults, server map[string]string) (map[string]string, map[string]string) {
+	merged := maps.Clone(defaults)
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	maps.Copy(merged, server)
+
+	refused := map[string]string{}
+	for name, value := range merged {
+		if cause := parameterCause(name, value); cause != "" {
+			refused[name] = cause
+			delete(merged, name)
+		}
+	}
+
+	if len(merged) == 0 {
+		merged = nil
+	}
+	if len(refused) == 0 {
+		refused = nil
+	}
+
+	return merged, refused
+}
+
+// parameterCause returns why a parameter cannot reach the provider, or the
+// empty string when it can.
+func parameterCause(name, value string) string {
+	switch {
+	case !v1.ValidPostgresParameterName(name):
+		return invalidParameterNameCause
+	case v1.DeniedPostgresParameter(name):
+		return deniedParameterCause
+	case !v1.ValidPostgresParameterValue(value):
+		return invalidParameterValueCause
+	}
+
+	return ""
 }
 
 // resourceRequirements maps size.resources to the resources of a container.

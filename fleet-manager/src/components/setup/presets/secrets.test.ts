@@ -61,6 +61,14 @@ describe("secretsUnread", () => {
     ]);
   });
 
+  it("names the kind of the preset when the presets of the kind cannot be read", () => {
+    expect(
+      secretsUnread("ElasticsearchClusterPreset", [
+        { kind: "ElasticsearchClusterPreset", message: "forbidden" },
+      ]),
+    ).toEqual(["ElasticsearchClusterPreset"]);
+  });
+
   it("names nothing when every list that it needs is read", () => {
     expect(
       secretsUnread("ElasticsearchClusterPreset", [
