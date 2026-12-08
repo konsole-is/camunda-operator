@@ -1,0 +1,137 @@
+{
+  "components": {
+    "setup-releases-imagespanel": {
+      "id": "setup-releases-imagespanel",
+      "name": "ImagesPanel",
+      "path": "./src/components/setup/releases/images-panel.stories.tsx",
+      "import": "import { ImagesPanel } from './images-panel';\nimport { releaseImages } from './images';\nimport { imagesFixture } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-releases-imagespanel--defaults-for-89": {
+          "id": "setup-releases-imagespanel--defaults-for-89",
+          "name": "Defaults for 8.9",
+          "snippet": "const DefaultsFor89 = () => (\n  <ImagesPanel\n    rows={releaseImages(\n      { version: \"8.9.0\", connectors: { version: \"8.9.7\" } },\n      imagesFixture,\n    )}\n    minor=\"8.9\"\n    onPin={fn()}\n  />\n);",
+          "template": [
+            "const DefaultsFor89 = () => (\n  <ImagesPanel",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={releaseImages(\n      { version: \"8.9.0\", connectors: { version: \"8.9.7\" } },\n      imagesFixture,\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "minor",
+              "text": "\n    minor=\"8.9\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPin",
+              "text": "\n    onPin={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "minor",
+                "onPin"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-releases-imagespanel--pinned-images": {
+          "id": "setup-releases-imagespanel--pinned-images",
+          "name": "Pinned images",
+          "snippet": "const PinnedImages = () => (\n  <ImagesPanel\n    rows={releaseImages(\n      { version: \"8.9.0\", connectors: { version: \"8.9.7\" } },\n      imagesFixture,\n    )}\n    minor=\"8.9\"\n    onPin={fn()}\n    pinned={{\n      camunda: \"registry.example.com/camunda/camunda:8.9.0-patched\",\n      connectors: \"registry.example.com/camunda/connectors-bundle:8.9.7\",\n    }}\n  />\n);",
+          "template": [
+            "const PinnedImages = () => (\n  <ImagesPanel",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={releaseImages(\n      { version: \"8.9.0\", connectors: { version: \"8.9.7\" } },\n      imagesFixture,\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "minor",
+              "text": "\n    minor=\"8.9\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPin",
+              "text": "\n    onPin={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "pinned",
+              "text": "\n    pinned={{\n      camunda: \"registry.example.com/camunda/camunda:8.9.0-patched\",\n      connectors: \"registry.example.com/camunda/connectors-bundle:8.9.7\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "minor",
+                "onPin",
+                "pinned"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-releases-imagespanel--minor-not-in-the-table": {
+          "id": "setup-releases-imagespanel--minor-not-in-the-table",
+          "name": "Minor not in the table",
+          "snippet": "const MinorNotInTheTable = () => (\n  <ImagesPanel rows={undefined} minor=\"8.10\" onPin={fn()} />\n);",
+          "template": [
+            "const MinorNotInTheTable = () => (\n  <ImagesPanel",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "minor",
+              "text": " minor=\"8.10\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPin",
+              "text": " onPin={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "minor",
+                "onPin"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

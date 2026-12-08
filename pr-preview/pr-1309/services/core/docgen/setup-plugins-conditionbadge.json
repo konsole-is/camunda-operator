@@ -1,0 +1,110 @@
+{
+  "components": {
+    "setup-plugins-conditionbadge": {
+      "id": "setup-plugins-conditionbadge",
+      "path": "./src/components/setup/plugins/condition-badge.stories.tsx",
+      "name": "ConditionBadge",
+      "description": "ConditionBadge shows one condition of a row by its type: \"<type>: <status>\",\nwith the reason after a dot when the status is not True or the reason is\nnot Healthy. Without a condition it shows \"<type>: No status\", and with\nunknown \"<type>: Not known\". The message is the hover text.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ConditionBadge",
+        "exportName": "ConditionBadge",
+        "filePath": "src/components/setup/plugins/condition-badge.tsx",
+        "props": {
+          "type": {
+            "name": "type",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/condition-badge.tsx"
+              }
+            ]
+          },
+          "condition": {
+            "name": "condition",
+            "required": false,
+            "type": {
+              "name": "ConditionRow"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/condition-badge.tsx"
+              }
+            ]
+          },
+          "unknown": {
+            "name": "unknown",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/condition-badge.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "type": {
+          "name": "type",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "condition": {
+          "name": "condition",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ConditionRow"
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionRow"
+            }
+          }
+        },
+        "unknown": {
+          "name": "unknown",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "components": {
+    "setup-presets-cannotsetsection": {
+      "id": "setup-presets-cannotsetsection",
+      "path": "./src/components/setup/presets/cannot-set-section.stories.tsx",
+      "name": "CannotSetSection",
+      "description": "CannotSetSection lists the fields that a preset of kind cannot set.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "CannotSetSection",
+        "exportName": "CannotSetSection",
+        "filePath": "src/components/setup/presets/cannot-set-section.tsx",
+        "props": {
+          "kind": {
+            "name": "kind",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\"",
+              "value": [
+                {
+                  "value": "\"CamundaClusterPreset\""
+                },
+                {
+                  "value": "\"ElasticsearchClusterPreset\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/cannot-set-section.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "kind": {
+          "name": "kind",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\"",
+            "name": "enum",
+            "value": [
+              "CamundaClusterPreset",
+              "ElasticsearchClusterPreset"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\""
+            }
+          }
+        }
+      }
+    }
+  }
+}

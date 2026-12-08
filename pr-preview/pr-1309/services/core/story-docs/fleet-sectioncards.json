@@ -1,0 +1,381 @@
+{
+  "components": {
+    "fleet-sectioncards": {
+      "id": "fleet-sectioncards",
+      "name": "SectionCards",
+      "path": "./src/components/fleet/section-cards.stories.tsx",
+      "import": "import { SectionCards } from './section-cards';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-sectioncards--default-and-empty-option": {
+          "id": "fleet-sectioncards--default-and-empty-option",
+          "name": "Default and empty option",
+          "snippet": "const DefaultAndEmptyOption = () => (\n  <SectionCards\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: false,\n          parameters: [\n            {\n              name: \"bucketName\",\n              label: \"Bucket name\",\n              claimEditable: false,\n              summary: \"team-orders-orders-backups\",\n              note: \"Named <namespace>-<claim>-backups\",\n            },\n            {\n              name: \"retentionDays\",\n              label: \"Retention in days\",\n              schema: { type: \"integer\", minimum: 1, maximum: 365 },\n              claimEditable: true,\n              value: 30,\n            },\n          ],\n        },\n        {\n          registration: \"existing-object-storage\",\n          label: \"Existing bucket\",\n          description: \"An ObjectStorageConfig of the namespace.\",\n          isDefault: true,\n          parameters: [],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const DefaultAndEmptyOption = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: false,\n          parameters: [\n            {\n              name: \"bucketName\",\n              label: \"Bucket name\",\n              claimEditable: false,\n              summary: \"team-orders-orders-backups\",\n              note: \"Named <namespace>-<claim>-backups\",\n            },\n            {\n              name: \"retentionDays\",\n              label: \"Retention in days\",\n              schema: { type: \"integer\", minimum: 1, maximum: 365 },\n              claimEditable: true,\n              value: 30,\n            },\n          ],\n        },\n        {\n          registration: \"existing-object-storage\",\n          label: \"Existing bucket\",\n          description: \"An ObjectStorageConfig of the namespace.\",\n          isDefault: true,\n          parameters: [],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--required-section": {
+          "id": "fleet-sectioncards--required-section",
+          "name": "Required section",
+          "snippet": "const RequiredSection = () => (\n  <SectionCards\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: true,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: false,\n          parameters: [\n            {\n              name: \"bucketName\",\n              label: \"Bucket name\",\n              claimEditable: false,\n              summary: \"team-orders-orders-backups\",\n              note: \"Named <namespace>-<claim>-backups\",\n            },\n            {\n              name: \"retentionDays\",\n              label: \"Retention in days\",\n              schema: { type: \"integer\", minimum: 1, maximum: 365 },\n              claimEditable: true,\n              value: 30,\n            },\n          ],\n        },\n        {\n          registration: \"existing-object-storage\",\n          label: \"Existing bucket\",\n          description: \"An ObjectStorageConfig of the namespace.\",\n          isDefault: true,\n          parameters: [],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const RequiredSection = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: true,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: false,\n          parameters: [\n            {\n              name: \"bucketName\",\n              label: \"Bucket name\",\n              claimEditable: false,\n              summary: \"team-orders-orders-backups\",\n              note: \"Named <namespace>-<claim>-backups\",\n            },\n            {\n              name: \"retentionDays\",\n              label: \"Retention in days\",\n              schema: { type: \"integer\", minimum: 1, maximum: 365 },\n              claimEditable: true,\n              value: 30,\n            },\n          ],\n        },\n        {\n          registration: \"existing-object-storage\",\n          label: \"Existing bucket\",\n          description: \"An ObjectStorageConfig of the namespace.\",\n          isDefault: true,\n          parameters: [],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--allowed-checkboxes": {
+          "id": "fleet-sectioncards--allowed-checkboxes",
+          "name": "Allowed checkboxes",
+          "snippet": "const AllowedCheckboxes = () => (\n  <SectionCards\n    section={{\n      name: \"connectors-permissions\",\n      label: \"Connectors permissions\",\n      selection: \"One\",\n      emptyOptionLabel: \"No cloud permissions\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-connectors-role\",\n          label: \"Role for each cluster\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"policies\",\n              label: \"Policies\",\n              schema: { type: \"array\", items: { type: \"string\" } },\n              claimEditable: true,\n              allowed: [\n                { name: \"sqs\", label: \"SQS access\" },\n                { name: \"s3\", label: \"S3 read\" },\n                { name: \"sns\", label: \"SNS publish\" },\n              ],\n              value: [\"s3\"],\n            },\n            {\n              name: \"boundaryPolicies\",\n              label: \"Admin policies\",\n              claimEditable: false,\n              summary: \"3 policies\",\n            },\n          ],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const AllowedCheckboxes = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"connectors-permissions\",\n      label: \"Connectors permissions\",\n      selection: \"One\",\n      emptyOptionLabel: \"No cloud permissions\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-connectors-role\",\n          label: \"Role for each cluster\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"policies\",\n              label: \"Policies\",\n              schema: { type: \"array\", items: { type: \"string\" } },\n              claimEditable: true,\n              allowed: [\n                { name: \"sqs\", label: \"SQS access\" },\n                { name: \"s3\", label: \"S3 read\" },\n                { name: \"sns\", label: \"SNS publish\" },\n              ],\n              value: [\"s3\"],\n            },\n            {\n              name: \"boundaryPolicies\",\n              label: \"Admin policies\",\n              claimEditable: false,\n              summary: \"3 policies\",\n            },\n          ],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--allowed-select": {
+          "id": "fleet-sectioncards--allowed-select",
+          "name": "Allowed select",
+          "snippet": "const AllowedSelect = () => (\n  <SectionCards\n    section={{\n      name: \"connectors-permissions\",\n      label: \"Connectors permissions\",\n      selection: \"One\",\n      emptyOptionLabel: \"No cloud permissions\",\n      required: false,\n      options: [\n        {\n          registration: \"gcp-pubsub\",\n          label: \"Pub/Sub topics\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"access\",\n              label: \"Topic access\",\n              schema: { type: \"string\" },\n              claimEditable: true,\n              allowed: [\n                { name: \"publish\", label: \"Publish to the team topics\" },\n                { name: \"subscribe\", label: \"Subscribe to the team topics\" },\n              ],\n            },\n          ],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const AllowedSelect = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"connectors-permissions\",\n      label: \"Connectors permissions\",\n      selection: \"One\",\n      emptyOptionLabel: \"No cloud permissions\",\n      required: false,\n      options: [\n        {\n          registration: \"gcp-pubsub\",\n          label: \"Pub/Sub topics\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"access\",\n              label: \"Topic access\",\n              schema: { type: \"string\" },\n              claimEditable: true,\n              allowed: [\n                { name: \"publish\", label: \"Publish to the team topics\" },\n                { name: \"subscribe\", label: \"Subscribe to the team topics\" },\n              ],\n            },\n          ],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--map-parameter": {
+          "id": "fleet-sectioncards--map-parameter",
+          "name": "Map parameter",
+          "snippet": "const MapParameter = () => (\n  <SectionCards\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"tags\",\n              label: \"Bucket tags\",\n              schema: {\n                type: \"object\",\n                additionalProperties: { type: \"string\" },\n              },\n              claimEditable: true,\n              value: { team: \"orders\", \"cost-center\": \"4711\" },\n            },\n          ],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const MapParameter = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"tags\",\n              label: \"Bucket tags\",\n              schema: {\n                type: \"object\",\n                additionalProperties: { type: \"string\" },\n              },\n              claimEditable: true,\n              value: { team: \"orders\", \"cost-center\": \"4711\" },\n            },\n          ],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--option-that-needs-an-input": {
+          "id": "fleet-sectioncards--option-that-needs-an-input",
+          "name": "Option that needs an input",
+          "snippet": "const OptionThatNeedsAnInput = () => (\n  <SectionCards\n    section={{\n      name: \"volume-encryption\",\n      label: \"Volume encryption\",\n      selection: \"One\",\n      emptyOptionLabel: \"Unencrypted volumes\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-ebs\",\n          label: \"Encrypted volumes\",\n          isDefault: false,\n          disabledReason: \"Needs an encryption key\",\n          parameters: [],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const OptionThatNeedsAnInput = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"volume-encryption\",\n      label: \"Volume encryption\",\n      selection: \"One\",\n      emptyOptionLabel: \"Unencrypted volumes\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-ebs\",\n          label: \"Encrypted volumes\",\n          isDefault: false,\n          disabledReason: \"Needs an encryption key\",\n          parameters: [],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--preset-cards": {
+          "id": "fleet-sectioncards--preset-cards",
+          "name": "Preset cards",
+          "snippet": "const PresetCards = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"elasticsearch\",\n          label: \"New Elasticsearch\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"preset\",\n              label: \"Preset\",\n              claimEditable: true,\n              value: \"small\",\n            },\n          ],\n          choices: {\n            parameter: \"preset\",\n            items: [\n              {\n                name: \"small\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"1\" },\n                  { label: \"Memory\", value: \"2 GiB\" },\n                ],\n              },\n              {\n                name: \"large\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"3\" },\n                  { label: \"Memory\", value: \"8 GiB\" },\n                ],\n              },\n            ],\n          },\n        },\n        {\n          registration: \"existing-search\",\n          label: \"Existing storage\",\n          isDefault: false,\n          parameters: [],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const PresetCards = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"elasticsearch\",\n          label: \"New Elasticsearch\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"preset\",\n              label: \"Preset\",\n              claimEditable: true,\n              value: \"small\",\n            },\n          ],\n          choices: {\n            parameter: \"preset\",\n            items: [\n              {\n                name: \"small\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"1\" },\n                  { label: \"Memory\", value: \"2 GiB\" },\n                ],\n              },\n              {\n                name: \"large\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"3\" },\n                  { label: \"Memory\", value: \"8 GiB\" },\n                ],\n              },\n            ],\n          },\n        },\n        {\n          registration: \"existing-search\",\n          label: \"Existing storage\",\n          isDefault: false,\n          parameters: [],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--parameter-rules": {
+          "id": "fleet-sectioncards--parameter-rules",
+          "name": "Parameter rules",
+          "snippet": "const ParameterRules = () => (\n  <SectionCards\n    section={{\n      name: \"team-storage\",\n      label: \"Team storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"team-bucket\",\n          label: \"Team bucket\",\n          description: \"A bucket that the team shares.\",\n          isDefault: true,\n          schema: {\n            type: \"object\",\n            \"x-kubernetes-validations\": [\n              {\n                rule: \"self.minSizeGi <= self.maxSizeGi\",\n                message: \"The minimum size must not be above the maximum size\",\n              },\n            ],\n          },\n          parameters: [\n            {\n              name: \"name\",\n              label: \"Bucket name\",\n              schema: {\n                type: \"string\",\n                \"x-kubernetes-validations\": [\n                  {\n                    rule: \"self.startsWith('team-')\",\n                    message: \"The name must start with team-\",\n                  },\n                ],\n              },\n              claimEditable: true,\n              value: \"team-orders\",\n            },\n            {\n              name: \"maxSizeGi\",\n              label: \"Maximum size in GiB\",\n              schema: {\n                type: \"integer\",\n                \"x-kubernetes-validations\": [{ rule: \"self % 10 == 0\" }],\n              },\n              claimEditable: true,\n              value: 50,\n            },\n            {\n              name: \"minSizeGi\",\n              label: \"Minimum size in GiB\",\n              schema: { type: \"integer\" },\n              claimEditable: true,\n              value: 10,\n            },\n          ],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const ParameterRules = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"team-storage\",\n      label: \"Team storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"team-bucket\",\n          label: \"Team bucket\",\n          description: \"A bucket that the team shares.\",\n          isDefault: true,\n          schema: {\n            type: \"object\",\n            \"x-kubernetes-validations\": [\n              {\n                rule: \"self.minSizeGi <= self.maxSizeGi\",\n                message: \"The minimum size must not be above the maximum size\",\n              },\n            ],\n          },\n          parameters: [\n            {\n              name: \"name\",\n              label: \"Bucket name\",\n              schema: {\n                type: \"string\",\n                \"x-kubernetes-validations\": [\n                  {\n                    rule: \"self.startsWith('team-')\",\n                    message: \"The name must start with team-\",\n                  },\n                ],\n              },\n              claimEditable: true,\n              value: \"team-orders\",\n            },\n            {\n              name: \"maxSizeGi\",\n              label: \"Maximum size in GiB\",\n              schema: {\n                type: \"integer\",\n                \"x-kubernetes-validations\": [{ rule: \"self % 10 == 0\" }],\n              },\n              claimEditable: true,\n              value: 50,\n            },\n            {\n              name: \"minSizeGi\",\n              label: \"Minimum size in GiB\",\n              schema: { type: \"integer\" },\n              claimEditable: true,\n              value: 10,\n            },\n          ],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--required-parameter-over-inherited": {
+          "id": "fleet-sectioncards--required-parameter-over-inherited",
+          "name": "Required parameter over an inherited value",
+          "snippet": "const RequiredParameterOverInherited = () => (\n  <SectionCards\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"owner\",\n              label: \"Owner\",\n              schema: { type: \"string\" },\n              required: true,\n              claimEditable: true,\n              value: \"platform-team\",\n            },\n          ],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const RequiredParameterOverInherited = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"backup-storage\",\n      label: \"Backup storage\",\n      description: \"Where the backups of the cluster go.\",\n      selection: \"One\",\n      emptyOptionLabel: \"No backups\",\n      required: false,\n      options: [\n        {\n          registration: \"aws-s3\",\n          label: \"New S3 bucket\",\n          description: \"A bucket for this cluster, deleted with the claim.\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"owner\",\n              label: \"Owner\",\n              schema: { type: \"string\" },\n              required: true,\n              claimEditable: true,\n              value: \"platform-team\",\n            },\n          ],\n        },\n      ],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-sectioncards--database-server-class-and-size": {
+          "id": "fleet-sectioncards--database-server-class-and-size",
+          "name": "Database server class and size",
+          "snippet": "const DatabaseServerClassAndSize = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [databaseServer],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"cloudnative-pg\" },\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const DatabaseServerClassAndSize = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [databaseServer],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"cloudnative-pg\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `databaseServer` could not be resolved statically."
+        },
+        "fleet-sectioncards--database-server-class-without-size-offers": {
+          "id": "fleet-sectioncards--database-server-class-without-size-offers",
+          "name": "Database server class without size offers",
+          "snippet": "const DatabaseServerClassWithoutSizeOffers = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [databaseServer],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"managed\" },\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const DatabaseServerClassWithoutSizeOffers = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [databaseServer],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"managed\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `databaseServer` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

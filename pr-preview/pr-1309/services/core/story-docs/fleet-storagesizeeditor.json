@@ -1,0 +1,91 @@
+{
+  "components": {
+    "fleet-storagesizeeditor": {
+      "id": "fleet-storagesizeeditor",
+      "name": "StorageSizeEditor",
+      "path": "./src/components/fleet/storage-size-editor.stories.tsx",
+      "import": "import { StorageSizeEditor } from './storage-size-editor';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-storagesizeeditor--below-the-current-size": {
+          "id": "fleet-storagesizeeditor--below-the-current-size",
+          "name": "Below the current size",
+          "snippet": "const BelowTheCurrentSize = () => (\n  <StorageSizeEditor\n    label=\"storageSize\"\n    onChange={fn()}\n    defaultValue=\"16Gi\"\n    current=\"32Gi\"\n  />\n);",
+          "template": [
+            "const BelowTheCurrentSize = () => (\n  <StorageSizeEditor",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n    label=\"storageSize\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"16Gi\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current=\"32Gi\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "onChange",
+                "defaultValue",
+                "current"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-storagesizeeditor--not-set": {
+          "id": "fleet-storagesizeeditor--not-set",
+          "name": "Not set",
+          "snippet": "const NotSet = () => <StorageSizeEditor label=\"storageSize\" onChange={fn()} />;",
+          "template": [
+            "const NotSet = () => <StorageSizeEditor",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"storageSize\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "onChange"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,174 @@
+{
+  "components": {
+    "setup-plugins-registrationdetail": {
+      "id": "setup-plugins-registrationdetail",
+      "name": "RegistrationDetail",
+      "path": "./src/components/setup/plugins/registration-detail.stories.tsx",
+      "import": "import { RegistrationDetail } from './registration-detail';\nimport { detailData } from './fixtures';",
+      "stories": {
+        "setup-plugins-registrationdetail--about-built-in": {
+          "id": "setup-plugins-registrationdetail--about-built-in",
+          "name": "About tab of a built-in registration",
+          "snippet": "const AboutBuiltIn = () => (\n  <RegistrationDetail\n    data={detailData(\"elasticsearch\")}\n    errors={[]}\n    stale={[]}\n    tab=\"about\"\n    now=\"2026-11-13T09:00:00Z\"\n  />\n);",
+          "template": [
+            "const AboutBuiltIn = () => (\n  <RegistrationDetail",
+            {
+              "kind": "attr",
+              "arg": "data",
+              "text": "\n    data={detailData(\"elasticsearch\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "stale",
+              "text": "\n    stale={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"about\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-13T09:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "data",
+                "errors",
+                "stale",
+                "tab",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-plugins-registrationdetail--gone": {
+          "id": "setup-plugins-registrationdetail--gone",
+          "name": "Registration that no longer exists",
+          "snippet": "const Gone = () => (\n  <RegistrationDetail\n    data={{ ...data, sources: { ...data.sources, registrations: [] } }}\n    errors={[]}\n    stale={[]}\n    tab=\"about\"\n    now=\"2026-11-13T09:00:00Z\"\n  />\n);",
+          "template": [
+            "const Gone = () => (\n  <RegistrationDetail",
+            {
+              "kind": "attr",
+              "arg": "data",
+              "text": "\n    data={{ ...data, sources: { ...data.sources, registrations: [] } }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "stale",
+              "text": "\n    stale={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"about\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-13T09:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "data",
+                "errors",
+                "stale",
+                "tab",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...data`, `data` could not be resolved statically."
+        },
+        "setup-plugins-registrationdetail--not-read": {
+          "id": "setup-plugins-registrationdetail--not-read",
+          "name": "Registrations that could not be read",
+          "snippet": "const NotRead = () => (\n  <RegistrationDetail\n    data={{\n      ...data,\n      registration: undefined,\n      sources: { ...data.sources, registrations: [] },\n    }}\n    errors={[{ kind: \"PluginRegistration\", message: \"forbidden\" }]}\n    stale={[\"PluginRegistration\"]}\n    tab=\"about\"\n    now=\"2026-11-13T09:00:00Z\"\n  />\n);",
+          "template": [
+            "const NotRead = () => (\n  <RegistrationDetail",
+            {
+              "kind": "attr",
+              "arg": "data",
+              "text": "\n    data={{\n      ...data,\n      registration: undefined,\n      sources: { ...data.sources, registrations: [] },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[{ kind: \"PluginRegistration\", message: \"forbidden\" }]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "stale",
+              "text": "\n    stale={[\"PluginRegistration\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"about\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-13T09:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "data",
+                "errors",
+                "stale",
+                "tab",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...data`, `data` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

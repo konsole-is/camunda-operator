@@ -1,0 +1,89 @@
+{
+  "components": {
+    "fleet-view-attentionpanel": {
+      "id": "fleet-view-attentionpanel",
+      "path": "./src/components/fleet-view/attention-panel.stories.tsx",
+      "name": "AttentionPanel",
+      "description": "AttentionPanel lists each item with its reason and message, and links an\nitem with href to its page. Without items it says that nothing needs\nattention, unless incomplete says that a list it reads could not be read.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "AttentionPanel",
+        "exportName": "AttentionPanel",
+        "filePath": "src/components/fleet-view/attention-panel.tsx",
+        "props": {
+          "items": {
+            "name": "items",
+            "required": true,
+            "type": {
+              "name": "AttentionItem[]",
+              "element": {
+                "name": "AttentionItem"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/attention-panel.tsx"
+              }
+            ]
+          },
+          "incomplete": {
+            "name": "incomplete",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/attention-panel.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "items": {
+          "name": "items",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "AttentionItem[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "AttentionItem"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "AttentionItem[]"
+            }
+          }
+        },
+        "incomplete": {
+          "name": "incomplete",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "components": {
+    "cluster-requestoverview": {
+      "id": "cluster-requestoverview",
+      "path": "./src/components/cluster/request-detail.stories.tsx",
+      "name": "RequestOverview",
+      "description": "RequestOverview shows detail below the conditions of a request: one box\nfor each block that has something to show. unread holds the kinds that\nthe page could not read or that are out of date. A box that depends on\none of them names the kind, and shows no fate, no condition, and no\nempty list from it: CamundaClusterClaim for the fates, Grant and\nPluginSection for the grants, PluginRegistration for the inputs and the\nusers, and the kind of each connected contract for its Ready. While\nCamundaClusterClaim or PluginSection is in unread, the fields that\noutputs fill show as Not known. now is the time that the ages\ncount to.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "RequestOverview",
+        "exportName": "RequestOverview",
+        "filePath": "src/components/cluster/request-detail.tsx",
+        "props": {
+          "detail": {
+            "name": "detail",
+            "required": true,
+            "type": {
+              "name": "RequestDetail"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/request-detail.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/request-detail.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/request-detail.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "detail": {
+          "name": "detail",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "RequestDetail"
+          },
+          "table": {
+            "type": {
+              "summary": "RequestDetail"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

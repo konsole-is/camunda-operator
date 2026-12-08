@@ -1,0 +1,113 @@
+{
+  "components": {
+    "fleet-toast": {
+      "id": "fleet-toast",
+      "name": "Toast",
+      "path": "./src/components/fleet/toast.stories.tsx",
+      "import": "import { Toast } from './toast';",
+      "stories": {
+        "fleet-toast--saved": {
+          "id": "fleet-toast--saved",
+          "name": "Saved",
+          "snippet": "const Saved = () => (\n  <Toast result={{ kind: \"saved\", message: \"Saved the claim orders\" }} />\n);",
+          "template": [
+            "const Saved = () => (\n  <Toast",
+            {
+              "kind": "attr",
+              "arg": "result",
+              "text": " result={{ kind: \"saved\", message: \"Saved the claim orders\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "result"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "fleet-toast--waiting-for-git-ops": {
+          "id": "fleet-toast--waiting-for-git-ops",
+          "name": "Waiting for GitOps",
+          "snippet": "const WaitingForGitOps = () => (\n  <Toast result={{ kind: \"waiting\", commit: \"4f1c3a7e9b2d8c6f0a5e1b3d\" }} />\n);",
+          "template": [
+            "const WaitingForGitOps = () => (\n  <Toast",
+            {
+              "kind": "attr",
+              "arg": "result",
+              "text": " result={{ kind: \"waiting\", commit: \"4f1c3a7e9b2d8c6f0a5e1b3d\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "result"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "fleet-toast--applied": {
+          "id": "fleet-toast--applied",
+          "name": "Applied",
+          "snippet": "const Applied = () => (\n  <Toast\n    result={{\n      kind: \"applied\",\n      message: \"GitOps applied the claim orders\",\n      commit: \"4f1c3a7e\",\n    }}\n  />\n);",
+          "template": [
+            "const Applied = () => (\n  <Toast",
+            {
+              "kind": "attr",
+              "arg": "result",
+              "text": "\n    result={{\n      kind: \"applied\",\n      message: \"GitOps applied the claim orders\",\n      commit: \"4f1c3a7e\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "result"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-toast--error": {
+          "id": "fleet-toast--error",
+          "name": "Error",
+          "snippet": "const Error = () => (\n  <Toast\n    result={{\n      kind: \"error\",\n      message:\n        \"The claim changed since you opened it. Reload it to see the change.\",\n    }}\n  />\n);",
+          "template": [
+            "const Error = () => (\n  <Toast",
+            {
+              "kind": "attr",
+              "arg": "result",
+              "text": "\n    result={{\n      kind: \"error\",\n      message:\n        \"The claim changed since you opened it. Reload it to see the change.\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "result"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

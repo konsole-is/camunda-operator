@@ -1,0 +1,153 @@
+{
+  "components": {
+    "planes-optimizetab": {
+      "id": "planes-optimizetab",
+      "path": "./src/components/planes/optimize-tab.stories.tsx",
+      "name": "OptimizeTab",
+      "description": "OptimizeTab is the Optimize tab of a plane: the state of callbacks once,\nthen one row for each Optimize whose login callback the plane needs. In\nthe oidc mode it tells the reader to add the callbacks to the identity\nprovider. unread names the kinds that the page could not read. While\nunread is not empty, the tab never says that there is no Optimize.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "OptimizeTab",
+        "exportName": "OptimizeTab",
+        "filePath": "src/components/planes/optimize-tab.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "OptimizeRow[]",
+              "element": {
+                "name": "OptimizeRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/optimize-tab.tsx"
+              }
+            ]
+          },
+          "callbacks": {
+            "name": "callbacks",
+            "required": true,
+            "type": {
+              "name": "ConditionLike | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/optimize-tab.tsx"
+              }
+            ]
+          },
+          "oidc": {
+            "name": "oidc",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/optimize-tab.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/optimize-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "OptimizeRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "OptimizeRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "OptimizeRow[]"
+            }
+          }
+        },
+        "callbacks": {
+          "name": "callbacks",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ConditionLike | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionLike | undefined"
+            }
+          }
+        },
+        "oidc": {
+          "name": "oidc",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,373 @@
+{
+  "components": {
+    "cluster-requestoverview": {
+      "id": "cluster-requestoverview",
+      "name": "RequestOverview",
+      "path": "./src/components/cluster/request-detail.stories.tsx",
+      "import": "import { RequestOverview } from './request-detail';\nimport { requestNow, fixtureGrant, fixtureRequest, fixtureCondition } from './request-fixtures';",
+      "stories": {
+        "cluster-requestoverview--cloud-identity-with-grants": {
+          "id": "cluster-requestoverview--cloud-identity-with-grants",
+          "name": "Cloud identity with the grants of the cluster",
+          "snippet": "const CloudIdentityWithGrants = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"cloud-identity\", {\n      grants: [\n        fixtureGrant(\"orders-read\", \"backup-storage\", ready),\n        fixtureGrant(\"orders-key\", \"encryption-key\"),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const CloudIdentityWithGrants = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"cloud-identity\", {\n      grants: [\n        fixtureGrant(\"orders-read\", \"backup-storage\", ready),\n        fixtureGrant(\"orders-key\", \"encryption-key\"),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf`, `ready` could not be resolved statically."
+        },
+        "cluster-requestoverview--backup-storage-with-a-rejected-grant": {
+          "id": "cluster-requestoverview--backup-storage-with-a-rejected-grant",
+          "name": "Backup storage with a rejected grant",
+          "snippet": "const BackupStorageWithARejectedGrant = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"backup-storage\", {\n      request: fixtureRequest(\"backup-storage\", {\n        summary: [{ label: \"Bucket\", value: \"orders-backups\" }],\n        conditions: [\n          fixtureCondition(\"OutputsReady\", \"True\", \"Healthy\"),\n          fixtureCondition(\n            \"Ready\",\n            \"False\",\n            \"GrantRejected\",\n            \"Grant orders-read has Ready=False\",\n          ),\n        ],\n      }),\n      grants: [\n        fixtureGrant(\"orders-read\", \"backup-storage\", [\n          fixtureCondition(\n            \"Applied\",\n            \"False\",\n            \"OverCeiling\",\n            \"s3:DeleteObject is not in the ceiling of the identity\",\n          ),\n          fixtureCondition(\"MatchesTemplate\", \"True\", \"Healthy\"),\n          fixtureCondition(\n            \"Ready\",\n            \"False\",\n            \"OverCeiling\",\n            \"s3:DeleteObject is not in the ceiling of the identity\",\n          ),\n        ]),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const BackupStorageWithARejectedGrant = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"backup-storage\", {\n      request: fixtureRequest(\"backup-storage\", {\n        summary: [{ label: \"Bucket\", value: \"orders-backups\" }],\n        conditions: [\n          fixtureCondition(\"OutputsReady\", \"True\", \"Healthy\"),\n          fixtureCondition(\n            \"Ready\",\n            \"False\",\n            \"GrantRejected\",\n            \"Grant orders-read has Ready=False\",\n          ),\n        ],\n      }),\n      grants: [\n        fixtureGrant(\"orders-read\", \"backup-storage\", [\n          fixtureCondition(\n            \"Applied\",\n            \"False\",\n            \"OverCeiling\",\n            \"s3:DeleteObject is not in the ceiling of the identity\",\n          ),\n          fixtureCondition(\"MatchesTemplate\", \"True\", \"Healthy\"),\n          fixtureCondition(\n            \"Ready\",\n            \"False\",\n            \"OverCeiling\",\n            \"s3:DeleteObject is not in the ceiling of the identity\",\n          ),\n        ]),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--grant-with-an-old-template": {
+          "id": "cluster-requestoverview--grant-with-an-old-template",
+          "name": "A grant applied with the old template",
+          "snippet": "const GrantWithAnOldTemplate = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"backup-storage\", {\n      grants: [\n        fixtureGrant(\"orders-read\", \"backup-storage\", [\n          fixtureCondition(\"Applied\", \"True\", \"Healthy\"),\n          fixtureCondition(\n            \"MatchesTemplate\",\n            \"False\",\n            \"TemplateChanged\",\n            \"The fragment no longer matches its template\",\n          ),\n          fixtureCondition(\n            \"Ready\",\n            \"False\",\n            \"TemplateChanged\",\n            \"The fragment no longer matches its template\",\n          ),\n        ]),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const GrantWithAnOldTemplate = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"backup-storage\", {\n      grants: [\n        fixtureGrant(\"orders-read\", \"backup-storage\", [\n          fixtureCondition(\"Applied\", \"True\", \"Healthy\"),\n          fixtureCondition(\n            \"MatchesTemplate\",\n            \"False\",\n            \"TemplateChanged\",\n            \"The fragment no longer matches its template\",\n          ),\n          fixtureCondition(\n            \"Ready\",\n            \"False\",\n            \"TemplateChanged\",\n            \"The fragment no longer matches its template\",\n          ),\n        ]),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--encryption-key-used-by-two-sections": {
+          "id": "cluster-requestoverview--encryption-key-used-by-two-sections",
+          "name": "Encryption key used by two sections",
+          "snippet": "const EncryptionKeyUsedByTwoSections = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"encryption-key\")}\n  />\n);",
+          "template": [
+            "const EncryptionKeyUsedByTwoSections = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"encryption-key\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--connectors-permissions": {
+          "id": "cluster-requestoverview--connectors-permissions",
+          "name": "Connectors permissions",
+          "snippet": "const ConnectorsPermissions = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"connectors-permissions\")}\n  />\n);",
+          "template": [
+            "const ConnectorsPermissions = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"connectors-permissions\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--access-waiting-for-endpoints": {
+          "id": "cluster-requestoverview--access-waiting-for-endpoints",
+          "name": "Access waiting for endpoints",
+          "snippet": "const AccessWaitingForEndpoints = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"access\", {\n      request: fixtureRequest(\"access\", {\n        summary: [\n          {\n            label: \"Host\",\n            value: \"Waiting for the Gateway\",\n            severity: \"Warning\",\n          },\n        ],\n        conditions: [\n          fixtureCondition(\"OutputsReady\", \"False\", \"WaitingForEndpoints\"),\n          fixtureCondition(\"Ready\", \"False\", \"WaitingForEndpoints\"),\n        ],\n      }),\n    })}\n  />\n);",
+          "template": [
+            "const AccessWaitingForEndpoints = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"access\", {\n      request: fixtureRequest(\"access\", {\n        summary: [\n          {\n            label: \"Host\",\n            value: \"Waiting for the Gateway\",\n            severity: \"Warning\",\n          },\n        ],\n        conditions: [\n          fixtureCondition(\"OutputsReady\", \"False\", \"WaitingForEndpoints\"),\n          fixtureCondition(\"Ready\", \"False\", \"WaitingForEndpoints\"),\n        ],\n      }),\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--existing-secondary-storage-connected": {
+          "id": "cluster-requestoverview--existing-secondary-storage-connected",
+          "name": "Existing search engine, connected",
+          "snippet": "const ExistingSecondaryStorageConnected = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"secondary-storage\")}\n  />\n);",
+          "template": [
+            "const ExistingSecondaryStorageConnected = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"secondary-storage\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--resources-kept-and-deleted": {
+          "id": "cluster-requestoverview--resources-kept-and-deleted",
+          "name": "Resources kept and deleted",
+          "snippet": "const ResourcesKeptAndDeleted = () => (\n  <RequestOverview\n    unread={[]}\n    now={requestNow}\n    detail={detailOf(\"backup-storage\", { deletionPolicy: \"Orphan\" })}\n  />\n);",
+          "template": [
+            "const ResourcesKeptAndDeleted = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"backup-storage\", { deletionPolicy: \"Orphan\" })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf` could not be resolved statically."
+        },
+        "cluster-requestoverview--not-read": {
+          "id": "cluster-requestoverview--not-read",
+          "name": "Grants and the claim not read",
+          "snippet": "const NotRead = () => (\n  <RequestOverview\n    unread={[\"Grant\", \"CamundaClusterClaim\"]}\n    now={requestNow}\n    detail={detailOf(\"backup-storage\", {\n      grants: [fixtureGrant(\"orders-read\", \"backup-storage\", ready)],\n    })}\n  />\n);",
+          "template": [
+            "const NotRead = () => (\n  <RequestOverview",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[\"Grant\", \"CamundaClusterClaim\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "detail",
+              "text": "\n    detail={detailOf(\"backup-storage\", {\n      grants: [fixtureGrant(\"orders-read\", \"backup-storage\", ready)],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "detail"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `detailOf`, `ready` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

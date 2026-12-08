@@ -1,0 +1,369 @@
+{
+  "components": {
+    "fleet-changereview": {
+      "id": "fleet-changereview",
+      "name": "ChangeReview",
+      "path": "./src/components/fleet/change-review.stories.tsx",
+      "import": "import { ChangeReview } from './change-review';\nimport { Toast } from './toast';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-changereview--kept-field": {
+          "id": "fleet-changereview--kept-field",
+          "name": "Kept field",
+          "snippet": "const KeptField = (args) => <ChangeReviewHarness\n  key={JSON.stringify([args.change, args.mode])}\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [after],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }} mode=\"direct\" diffLabel=\"Changes to the environment\" effects={[\"Changes apply to new claims only.\"]} confirm={{ label: \"Save\" }} savedMessage=\"The environment staging is saved.\" preview={fn(async (): Promise<Preview> => ({\n    ...keptPreview,\n    ownership: [\n      {\n        ref,\n        changed: [],\n        cleared: [\n          {\n            path: \"spec.sections\",\n            steps: [{ field: \"spec\" }, { field: \"sections\" }],\n            managers: [\n              {\n                name: \"kubectl-client-side-apply\",\n                operation: \"Update\",\n                kind: \"other\",\n                known: true,\n              },\n            ],\n          },\n        ],\n      },\n    ],\n  }))} apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))} show={fn()}\n/>;",
+          "template": [
+            "const KeptField = (args) => <ChangeReviewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.change, args.mode])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [after],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "diffLabel",
+              "text": " diffLabel=\"Changes to the environment\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": " effects={[\"Changes apply to new claims only.\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "confirm",
+              "text": " confirm={{ label: \"Save\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "savedMessage",
+              "text": " savedMessage=\"The environment staging is saved.\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": " preview={fn(async (): Promise<Preview> => ({\n    ...keptPreview,\n    ownership: [\n      {\n        ref,\n        changed: [],\n        cleared: [\n          {\n            path: \"spec.sections\",\n            steps: [{ field: \"spec\" }, { field: \"sections\" }],\n            managers: [\n              {\n                name: \"kubectl-client-side-apply\",\n                operation: \"Update\",\n                kind: \"other\",\n                known: true,\n              },\n            ],\n          },\n        ],\n      },\n    ],\n  }))}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": " apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": " show={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "change",
+                "mode",
+                "diffLabel",
+                "effects",
+                "confirm",
+                "savedMessage",
+                "preview",
+                "apply",
+                "show"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `after`, `keptPreview`, `ref` could not be resolved statically."
+        },
+        "fleet-changereview--git": {
+          "id": "fleet-changereview--git",
+          "name": "Git",
+          "snippet": "const Git = (args) => <ChangeReviewHarness\n  key={JSON.stringify([args.change, args.mode])}\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [after],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }} mode=\"git\" diffLabel=\"Changes to the environment\" effects={[\"Changes apply to new claims only.\"]} confirm={{ label: \"Save\" }} savedMessage=\"The environment staging is saved.\" preview={fn(async () => keptPreview)} apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))} show={fn()}\n/>;",
+          "template": [
+            "const Git = (args) => <ChangeReviewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.change, args.mode])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [after],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"git\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "diffLabel",
+              "text": " diffLabel=\"Changes to the environment\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": " effects={[\"Changes apply to new claims only.\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "confirm",
+              "text": " confirm={{ label: \"Save\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "savedMessage",
+              "text": " savedMessage=\"The environment staging is saved.\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": " preview={fn(async () => keptPreview)}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": " apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": " show={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "change",
+                "mode",
+                "diffLabel",
+                "effects",
+                "confirm",
+                "savedMessage",
+                "preview",
+                "apply",
+                "show"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `after`, `keptPreview` could not be resolved statically."
+        },
+        "fleet-changereview--kubectl-field": {
+          "id": "fleet-changereview--kubectl-field",
+          "name": "A field that kubectl set",
+          "snippet": "const KubectlField = (args) => <ChangeReviewHarness\n  key={JSON.stringify([args.change, args.mode])}\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [takenOver],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }} mode=\"direct\" diffLabel=\"Changes to the environment\" effects={[\"Changes apply to new claims only.\"]} confirm={{ label: \"Save\" }} savedMessage=\"The environment staging is saved.\" preview={fn(async (change: Change): Promise<Preview> =>\n    change.takeOver\n      ? { objects: [takenOverObject], errors: [], ownership }\n      : {\n          objects: [],\n          errors: [\n            {\n              code: \"Conflict\" as const,\n              message: 'conflict with \"kubectl-client-side-apply\"',\n              path: \"spec.displayName\",\n              manager: \"kubectl-client-side-apply\",\n              ref,\n            },\n          ],\n          ownership,\n          blocked: [takenOverObject],\n        },\n  )} apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))} show={fn()}\n/>;",
+          "template": [
+            "const KubectlField = (args) => <ChangeReviewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.change, args.mode])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [takenOver],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "diffLabel",
+              "text": " diffLabel=\"Changes to the environment\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": " effects={[\"Changes apply to new claims only.\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "confirm",
+              "text": " confirm={{ label: \"Save\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "savedMessage",
+              "text": " savedMessage=\"The environment staging is saved.\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": " preview={fn(async (change: Change): Promise<Preview> =>\n    change.takeOver\n      ? { objects: [takenOverObject], errors: [], ownership }\n      : {\n          objects: [],\n          errors: [\n            {\n              code: \"Conflict\" as const,\n              message: 'conflict with \"kubectl-client-side-apply\"',\n              path: \"spec.displayName\",\n              manager: \"kubectl-client-side-apply\",\n              ref,\n            },\n          ],\n          ownership,\n          blocked: [takenOverObject],\n        },\n  )}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": " apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": " show={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "change",
+                "mode",
+                "diffLabel",
+                "effects",
+                "confirm",
+                "savedMessage",
+                "preview",
+                "apply",
+                "show"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `takenOver`, `takenOverObject`, `ownership`, `ref` could not be resolved statically."
+        },
+        "fleet-changereview--kubectl-field-git": {
+          "id": "fleet-changereview--kubectl-field-git",
+          "name": "A field that kubectl set, in Git mode",
+          "snippet": "const KubectlFieldGit = (args) => <ChangeReviewHarness\n  key={JSON.stringify([args.change, args.mode])}\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [after],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }} mode=\"git\" diffLabel=\"Changes to the environment\" effects={[\"Changes apply to new claims only.\"]} confirm={{ label: \"Save\" }} savedMessage=\"The environment staging is saved.\" preview={fn(async () => keptPreview)} apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))} show={fn()}\n/>;",
+          "template": [
+            "const KubectlFieldGit = (args) => <ChangeReviewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.change, args.mode])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n  change={{\n    intent: \"Change the environment staging\",\n    apply: [after],\n    preconditions: { \"Environment//staging\": \"12\" },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"git\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "diffLabel",
+              "text": " diffLabel=\"Changes to the environment\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": " effects={[\"Changes apply to new claims only.\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "confirm",
+              "text": " confirm={{ label: \"Save\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "savedMessage",
+              "text": " savedMessage=\"The environment staging is saved.\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": " preview={fn(async () => keptPreview)}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": " apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": " show={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "change",
+                "mode",
+                "diffLabel",
+                "effects",
+                "confirm",
+                "savedMessage",
+                "preview",
+                "apply",
+                "show"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `after`, `keptPreview` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

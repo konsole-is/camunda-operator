@@ -1,0 +1,84 @@
+{
+  "components": {
+    "setup-plugins-parameterstab": {
+      "id": "setup-plugins-parameterstab",
+      "path": "./src/components/setup/plugins/parameters-tab.stories.tsx",
+      "name": "ParametersTab",
+      "description": "ParametersTab shows each parameter of rows in its own panel: its type,\nits range or values, its default, whether a claim can change it, and its\nvalue in each Environment. While Environment is in unread, it says that\nthe values of the environments are not known.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ParametersTab",
+        "exportName": "ParametersTab",
+        "filePath": "src/components/setup/plugins/parameters-tab.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "PolicyResult<ParameterRow[]>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/parameters-tab.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/parameters-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PolicyResult<ParameterRow[]>"
+          },
+          "table": {
+            "type": {
+              "summary": "PolicyResult<ParameterRow[]>"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

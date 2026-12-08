@@ -1,0 +1,77 @@
+{
+  "components": {
+    "fleet-gitbannerview": {
+      "id": "fleet-gitbannerview",
+      "path": "./src/components/fleet/git-banner-view.stories.tsx",
+      "name": "GitBannerView",
+      "description": "GitBannerView says that pushed changes wait for GitOps, with children\nbelow. It renders nothing when count is 0. It brings its own page\ngutter, so the slot banner of AppShell adds no space when it is empty.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "GitBannerView",
+        "exportName": "GitBannerView",
+        "filePath": "src/components/fleet/git-banner.tsx",
+        "props": {
+          "children": {
+            "name": "children",
+            "required": true,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/git-banner.tsx"
+              }
+            ]
+          },
+          "count": {
+            "name": "count",
+            "required": true,
+            "type": {
+              "name": "number"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/git-banner.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "children": {
+          "name": "children",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "count": {
+          "name": "count",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            }
+          }
+        }
+      }
+    }
+  }
+}

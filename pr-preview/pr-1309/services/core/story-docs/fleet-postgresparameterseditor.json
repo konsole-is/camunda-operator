@@ -1,0 +1,73 @@
+{
+  "components": {
+    "fleet-postgresparameterseditor": {
+      "id": "fleet-postgresparameterseditor",
+      "name": "PostgresParametersEditor",
+      "path": "./src/components/fleet/postgres-parameters-editor.stories.tsx",
+      "import": "import { PostgresParametersEditor } from './postgres-parameters-editor';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-postgresparameterseditor--empty": {
+          "id": "fleet-postgresparameterseditor--empty",
+          "name": "No parameters",
+          "snippet": "const Empty = (args) => {\n  const [rows, setRows] = useState<ParameterRow[]>([...args.rows]);\n  return (\n    <PostgresParametersEditor\n      rows={rows}\n      onChange={(next) => {\n        setRows(next);\n        args.onChange(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const Empty = (args) => {\n  const [rows, setRows] = useState<ParameterRow[]>([...args.rows]);\n  return (\n    <PostgresParametersEditor",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "onChange"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      rows={rows}\n      onChange={(next) => {\n        setRows(next);\n        args.onChange(next);\n      }}\n    />\n  );\n};"
+          ]
+        },
+        "fleet-postgresparameterseditor--set": {
+          "id": "fleet-postgresparameterseditor--set",
+          "name": "Parameters",
+          "snippet": "const Set = (args) => {\n  const [rows, setRows] = useState<ParameterRow[]>([...args.rows]);\n  return (\n    <PostgresParametersEditor\n      rows={rows}\n      onChange={(next) => {\n        setRows(next);\n        args.onChange(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const Set = (args) => {\n  const [rows, setRows] = useState<ParameterRow[]>([...args.rows]);\n  return (\n    <PostgresParametersEditor",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "onChange"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      rows={rows}\n      onChange={(next) => {\n        setRows(next);\n        args.onChange(next);\n      }}\n    />\n  );\n};"
+          ]
+        },
+        "fleet-postgresparameterseditor--refused": {
+          "id": "fleet-postgresparameterseditor--refused",
+          "name": "Refused rows",
+          "snippet": "const Refused = (args) => {\n  const [rows, setRows] = useState<ParameterRow[]>([...args.rows]);\n  return (\n    <PostgresParametersEditor\n      rows={rows}\n      onChange={(next) => {\n        setRows(next);\n        args.onChange(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const Refused = (args) => {\n  const [rows, setRows] = useState<ParameterRow[]>([...args.rows]);\n  return (\n    <PostgresParametersEditor",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "onChange"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      rows={rows}\n      onChange={(next) => {\n        setRows(next);\n        args.onChange(next);\n      }}\n    />\n  );\n};"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
