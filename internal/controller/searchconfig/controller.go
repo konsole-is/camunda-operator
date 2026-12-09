@@ -173,7 +173,7 @@ func (r *SearchConfigReconciler) validate(
 	return conditions.Ready(
 		metav1.ConditionTrue,
 		v1.ReasonHealthy,
-		"Reached the server. It runs Elasticsearch "+version,
+		"Reached the server. It runs "+storage.Engine.DisplayName+" "+version,
 		cfg.Generation,
 	), probeInterval, nil
 }

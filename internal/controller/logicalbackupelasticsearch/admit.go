@@ -32,7 +32,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -234,13 +233,14 @@ func (r *Reconciler) zeebeRunsDestination(
 
 	declared := strings.TrimRight(storage.Search.Endpoint, "/")
 	running, ok := camundacluster.TemplateEnvValue(
-		&workload.Spec.Template, camundaconfig.KeyElasticsearchURL.Env(),
+		&workload.Spec.Template, storage.Engine.Storage.URL.Env(),
 	)
 	if !ok {
 		return "", &conditions.PreCheckFailure{
 			Reason: v1.ReasonProgressing,
 			Message: fmt.Sprintf(
-				"the Zeebe workload %s/%s carries no Elasticsearch endpoint yet", workload.Namespace, workload.Name,
+				"the Zeebe workload %s/%s carries no %s endpoint yet",
+				workload.Namespace, workload.Name, storage.Engine.DisplayName,
 			),
 		}, nil
 	}
@@ -248,9 +248,10 @@ func (r *Reconciler) zeebeRunsDestination(
 		return "", &conditions.PreCheckFailure{
 			Reason: v1.ReasonProgressing,
 			Message: fmt.Sprintf(
-				"Zeebe of CamundaCluster %s/%s runs the Elasticsearch endpoint %q, but %s "+
+				"Zeebe of CamundaCluster %s/%s runs the %s endpoint %q, but %s "+
 					"%s declares %q; the backup waits until Zeebe runs the endpoint that it backs up",
-				res.Cluster.Namespace, res.Cluster.Name, running, storage.ObjectKind(), storage.Key.Name, declared,
+				res.Cluster.Namespace, res.Cluster.Name, storage.Engine.DisplayName, running,
+				storage.ObjectKind(), storage.Key.Name, declared,
 			),
 		}, nil
 	}
@@ -270,7 +271,7 @@ func runsSnapshotRepository(
 	declared := storage.Search.SnapshotRepository
 	published := cluster.Status.Management.BackupRepository
 	running, _ := camundacluster.TemplateEnvValue(
-		&workload.Spec.Template, camundaconfig.KeyBackupRepositoryName.Env(),
+		&workload.Spec.Template, storage.Engine.Storage.BackupRepositoryName.Env(),
 	)
 	if published == declared && running == declared {
 		return nil

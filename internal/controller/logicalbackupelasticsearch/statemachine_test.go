@@ -28,7 +28,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -575,13 +574,11 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 
 	backup := &v1.LogicalBackupElasticsearch{}
 	backup.Status.Storage = &v1.PinnedStorage{SearchConfig: "storage", Endpoint: "https://es:9200"}
-	storage := &clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  types.NamespacedName{Name: "storage"},
-		},
-		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: "https://es:9200/"},
-	}
+	storage, failure := clusterstorage.NewSearchStorage(&v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "storage"},
+		Spec:       v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: "https://es:9200/"},
+	})
+	require.Nil(t, failure)
 
 	assert.NoError(t, pinnedStorageMatches(backup, storage))
 

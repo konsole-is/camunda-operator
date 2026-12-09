@@ -682,8 +682,8 @@ func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *cluste
 	if es := storage.Search; es == nil ||
 		strings.TrimRight(es.Endpoint, "/") != strings.TrimRight(pinned.Endpoint, "/") {
 		return fmt.Errorf(
-			"the Elasticsearch endpoint of %q changed from %q mid-run; the set must stay on one cluster",
-			pinned.SearchConfig, pinned.Endpoint,
+			"the %s endpoint of %q changed from %q mid-run; the set must stay on one cluster",
+			storage.Engine.DisplayName, pinned.SearchConfig, pinned.Endpoint,
 		)
 	}
 	return nil

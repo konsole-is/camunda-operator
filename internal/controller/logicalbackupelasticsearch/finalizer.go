@@ -277,7 +277,7 @@ func (r *Reconciler) sweepPinnedSnapshots(ctx context.Context, backup *v1.Logica
 	}
 	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
-		return fmt.Errorf("building the Elasticsearch client: %w", err)
+		return fmt.Errorf("building the %s client: %w", storage.Engine.DisplayName, err)
 	}
 	if failure != nil {
 		return errors.New(failure.Message)
@@ -342,7 +342,7 @@ func (r *Reconciler) finalizerElasticsearch(
 
 	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
-		return nil, false, fmt.Errorf("building the Elasticsearch client: %w", err)
+		return nil, false, fmt.Errorf("building the %s client: %w", storage.Engine.DisplayName, err)
 	}
 	if failure != nil {
 		r.releaseWithoutCleanup(backup, failure.Message)
