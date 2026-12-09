@@ -1324,6 +1324,29 @@ var _ = Describe("CamundaOptimize controller", func() {
 			})
 		}
 
+		It("reports UnsupportedVersion when the cluster sets spec.secrets on Camunda 8.9", func() {
+			ns := newNamespace()
+			cluster := createCluster(ns, createSearchConfig(ns))
+			Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
+				var latest v1.CamundaCluster
+				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &latest); err != nil {
+					return err
+				}
+				latest.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{
+					AWS: &v1.AWSSecretStoreSpec{Region: "eu-west-1"},
+				}}
+				return k8sClient.Update(ctx, &latest)
+			})).To(Succeed())
+			optimize := createOptimize(ns, cluster, createAuth(ns, true), "8.9.4")
+
+			expectNotReady(optimize, v1.ReasonUnsupportedVersion)
+			expectOptimize(optimize, func(g Gomega, latest *v1.CamundaOptimize) {
+				ready := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)
+				g.Expect(ready).NotTo(BeNil())
+				g.Expect(ready.Message).To(ContainSubstring("spec.secrets needs Camunda 8.10 or later"))
+			})
+		})
+
 		It("reports UnsupportedVersion when spec.version is on a minor that the operator does not support", func() {
 			s := newScenario("8.11.0")
 

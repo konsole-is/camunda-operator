@@ -49,12 +49,12 @@ const (
 	secretsTestFileStoreFolder = "/etc/camunda/secrets/default"
 )
 
-// secretsInput is the minimal cluster at the given version with the given
-// secrets block.
-func secretsInput(t *testing.T, version string, secrets *v1.SecretsSpec) Input {
+// secretsInput is the minimal cluster on Camunda 8.10 with the given secrets
+// block.
+func secretsInput(t *testing.T, secrets *v1.SecretsSpec) Input {
 	t.Helper()
 	return newInput(t, func(in *Input) {
-		in.Cluster.Spec.Version = version
+		in.Cluster.Spec.Version = "8.10.13"
 		in.Cluster.Spec.Secrets = secrets
 		in.Effective = NewEffective(in.Cluster.Spec)
 	})
@@ -150,7 +150,7 @@ func TestSecretsAWSStore(t *testing.T) {
 func TestSecretsAWSStoreRendersOnlyWhatIsSet(t *testing.T) {
 	t.Parallel()
 
-	in := secretsInput(t, "8.10.13", &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+	in := secretsInput(t, &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
 		Region:            "eu-west-1",
 		ContainerSecretID: "app-config",
 		Batch:             &v1.SecretStoreBatchSpec{Enabled: new(false)},
@@ -170,12 +170,12 @@ func TestSecretsAWSStoreRendersOnlyWhatIsSet(t *testing.T) {
 func TestSecretsCloudStoresWithoutRegionOrProject(t *testing.T) {
 	t.Parallel()
 
-	aws := secretsInput(t, "8.10.13", &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{}}})
+	aws := secretsInput(t, &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{}}})
 	env := processTemplates(t, aws)[ComponentZeebe].Spec.Containers[0].Env
 	assertNoEnv(t, env, envSecretsAWSRegion)
 	assertEnv(t, env, envSecretsAWSPathPrefix, "")
 
-	gcp := secretsInput(t, "8.10.13", &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{}}})
+	gcp := secretsInput(t, &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{}}})
 	env = processTemplates(t, gcp)[ComponentZeebe].Spec.Containers[0].Env
 	assertNoEnv(t, env, envSecretsGCPProjectID)
 	assertEnv(t, env, envSecretsGCPPathPrefix, "")
@@ -184,7 +184,7 @@ func TestSecretsCloudStoresWithoutRegionOrProject(t *testing.T) {
 func TestSecretsGCPStore(t *testing.T) {
 	t.Parallel()
 
-	in := secretsInput(t, "8.10.13", &v1.SecretsSpec{
+	in := secretsInput(t, &v1.SecretsSpec{
 		Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
 			ProjectID:         "my-project",
 			PathPrefix:        "camunda-",
@@ -240,20 +240,6 @@ func TestSecretsMutationIsIdempotent(t *testing.T) {
 	}
 }
 
-// Camunda 8.9 has no secret store. The controller refuses the field there, and
-// the renderer adds nothing for it either.
-func TestSecretsRenderNothingBelowCamunda810(t *testing.T) {
-	t.Parallel()
-
-	in := secretsInput(t, "8.9.9", fixtureSecretsFile(t).Effective.Secrets)
-	for component, template := range processTemplates(t, in) {
-		_, ok := secretsVolumeOf(template.Spec)
-		assert.False(t, ok, component)
-		assertNoEnv(t, template.Spec.Containers[0].Env, envSecretsFilePath)
-		assertNoEnv(t, template.Spec.Containers[0].Env, envSecretsCacheTTL)
-	}
-}
-
 // An extraEnv entry wins over the value that spec.secrets renders, as it does
 // over every other value of the operator.
 func TestSecretsExtraEnvWins(t *testing.T) {
@@ -289,8 +275,8 @@ func TestSecretsExtraEnvWins(t *testing.T) {
 func TestSecretsLeaveTheConfigHashAlone(t *testing.T) {
 	t.Parallel()
 
-	one := secretsInput(t, "8.10.13", fixtureSecretsFile(t).Effective.Secrets)
-	other := secretsInput(t, "8.10.13", &v1.SecretsSpec{
+	one := secretsInput(t, fixtureSecretsFile(t).Effective.Secrets)
+	other := secretsInput(t, &v1.SecretsSpec{
 		Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{
 			SecretRefs: []v1.LocalSecretRef{{Name: "other-secrets"}},
 		}},
