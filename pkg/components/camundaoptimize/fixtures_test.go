@@ -171,17 +171,15 @@ func withHubAudience(in Input) Input {
 	return in
 }
 
-// goldenFixtures are the fixtures that the golden test renders, by directory
-// name.
-func goldenFixtures(t *testing.T) map[string]Input {
+// matrixFixtures are the fixtures that the version matrix renders at every
+// version of matrixVersions, by name.
+func matrixFixtures(t *testing.T) map[string]Input {
 	t.Helper()
 
 	return map[string]Input{
-		"minimal":        fixtureMinimal(t),
-		"realistic":      fixtureRealistic(t),
-		"under-path":     fixtureUnderPath(t),
-		"minimal-8.10":   on810(fixtureMinimal(t)),
-		"realistic-8.10": on810(fixtureRealistic(t)),
-		"hub-8.10":       withHubAudience(on810(fixtureMinimal(t))),
+		"minimal":    fixtureMinimal(t),
+		"realistic":  fixtureRealistic(t),
+		"under-path": fixtureUnderPath(t),
+		"hub":        withHubAudience(fixtureMinimal(t)),
 	}
 }
