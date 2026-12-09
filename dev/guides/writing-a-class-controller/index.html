@@ -926,6 +926,8 @@
       
         
       
+        
+      
     
     
     
@@ -1121,6 +1123,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3537,7 +3567,7 @@
 <li><code>status.ignoredFields</code>, each field that is set and that your class does not use, as a path from <code>spec</code>.</li>
 <li><code>status.parameters</code>, the PostgreSQL parameters that you give to your provider. See <a href="#postgresql-parameters">PostgreSQL parameters</a>.</li>
 </ul>
-<p>The PostgreSQL major comes from <code>spec.version</code>. Without it, read <code>spec.databaseServer.version</code> of the <a href="../../crds/camundarelease/">CamundaRelease</a> that <code>spec.releaseRef</code> names. A server of the built-in option <code>database-server</code> sets only <code>releaseRef</code>. The operator supports PostgreSQL 14 and later. When no version resolves, or it is below 14, the class <code>cloudnative-pg</code> reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>.</p>
+<p>The PostgreSQL major comes from <code>spec.version</code>. Without it, read <code>spec.databaseServer.version</code> of the <a href="../../crds/camundarelease/">CamundaRelease</a> that <code>spec.releaseRef</code> names. A server of the built-in option <code>database-server</code> sets only <code>releaseRef</code>. The operator supports PostgreSQL 14 and later. When no version resolves, the class <code>cloudnative-pg</code> reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>. When the version is below 14, the reason is <code>UnsupportedVersion</code>.</p>
 <p>When a check of the server fails, set <code>Ready</code> to <code>False</code> with a reason of the API. The message names the field:</p>
 <table>
 <thead>

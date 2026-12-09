@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -1875,6 +1905,17 @@
     <span class="md-ellipsis">
       
         Validation checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server version
       
     </span>
   </a>
@@ -3023,6 +3064,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#server-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#deletion" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3110,7 +3162,7 @@
 
 <h1 id="searchconfig">SearchConfig<a class="headerlink" href="#searchconfig" title="Permanent link">&para;</a></h1>
 <p><code>SearchConfig</code> is a namespaced <a href="../#contracts">contract</a> kind that tells an orchestration cluster where its search engine is and how to authenticate. An <code>ElasticsearchCluster</code> creates it, or you create it by hand. The only engine is <code>elasticsearch</code>.</p>
-<p>The orchestration cluster needs the connection details and the credentials of its search engine. This kind carries them, so the producer of the search engine and the cluster that uses it do not need to know each other. The operator provisions nothing from it. It checks the references and reports the result on <code>Ready</code>.</p>
+<p>The orchestration cluster needs the connection details and the credentials of its search engine. This kind carries them, so the producer of the search engine and the cluster that uses it do not need to know each other. The operator provisions nothing from it. It checks the references, reads the version of the server, and reports the result on <code>Ready</code>.</p>
 <p>The contract lives in the namespace of the consuming cluster. A <code>CamundaCluster</code> finds it by name in its own namespace.</p>
 <table>
 <thead>
@@ -3126,7 +3178,7 @@
 </tr>
 <tr>
 <td>Consumers</td>
-<td><a href="../camundacluster/">CamundaCluster</a> through <code>spec.storage.search</code>. <a href="../camundaoptimize/">CamundaOptimize</a>, and the backup and restore kinds, read the contract of their cluster.</td>
+<td><a href="../camundacluster/">CamundaCluster</a> through <code>spec.storage.search</code>. It reads <code>status.serverVersion</code> to check the Elasticsearch version of its minor. <a href="../camundaoptimize/">CamundaOptimize</a>, and the backup and restore kinds, read the contract of their cluster.</td>
 </tr>
 </tbody>
 </table>
@@ -3143,12 +3195,13 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nt">spec</span><span class="p">:</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es:9200"</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es-es-http.my-cluster-ns.svc:9200"</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es-credentials</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">username</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">password</span>
 </span></code></pre></div>
+<p>The operator connects to the endpoint from its own namespace. Use a name that resolves there, such as <code>&lt;service&gt;.&lt;namespace&gt;.svc</code>, and let network policies allow the connection. A short Service name resolves only in the namespace of the Service. If the operator cannot connect, the contract reports <code>ConnectionFailed</code> and the cluster waits with <code>ServerVersionUnknown</code>. See <a href="#server-version">Server version</a>.</p>
 <p>A cluster uses it through <code>spec.storage.search</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaCluster</span>
@@ -3180,6 +3233,7 @@
     <pre class="mermaid"><code>graph LR
     ESC[ElasticsearchCluster] --&gt;|searchConfig| SC[SearchConfig]
     SC -.-&gt;|credentialsSecretRef, caSecretRef| SEC[Secret]
+    SC -.-&gt;|reads the version| ES["Elasticsearch server"]
     CC[CamundaCluster] -.-&gt;|storage.search| SC
     LBE[LogicalBackupElasticsearch] -.-&gt;|through the storage of the cluster| SC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
@@ -3198,20 +3252,36 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nt">spec</span><span class="p">:</span>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es:9200"</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es-es-http.my-cluster-ns.svc:9200"</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es-credentials</span>
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="nt">nodeCount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 </span></code></pre></div>
 <p>Without <code>nodeCount</code>, each consumer keeps the default of its Camunda application. The consumers are <a href="../camundacluster/#index-replicas">CamundaCluster</a> and <a href="../camundaoptimize/#index-replicas">CamundaOptimize</a>, and each one can set its own count.</p>
 <h2 id="validation-checks">Validation checks<a class="headerlink" href="#validation-checks" title="Permanent link">&para;</a></h2>
-<p>The operator makes sure that the Secret in <code>credentialsSecretRef</code> exists and holds <code>usernameKey</code> and <code>passwordKey</code>. If <code>caSecretRef</code> is set, it makes sure that this Secret exists and holds <code>key</code>. Both Secrets must be in the namespace of the contract. The operator checks again when you edit the contract or a referenced Secret.</p>
-<p>The operator does not connect to the endpoint. A wrong or unreachable endpoint still gives <code>Ready</code> <code>True</code>. The Camunda pods then do not become ready, and the <a href="../camundacluster/#status">CamundaCluster</a> reports it on its own <code>Ready</code> condition.</p>
+<p>The operator makes sure that the Secret in <code>credentialsSecretRef</code> exists and holds <code>usernameKey</code> and <code>passwordKey</code>. If <code>caSecretRef</code> is set, it makes sure that this Secret exists and holds <code>key</code>, and that the value is a PEM certificate. Both Secrets must be in the namespace of the contract. The operator checks again when you edit the contract or a referenced Secret.</p>
 <p>A change of the spec, <code>nodeCount</code> included, restarts the pods of every <code>CamundaCluster</code> that uses the contract.</p>
+<h2 id="server-version">Server version<a class="headerlink" href="#server-version" title="Permanent link">&para;</a></h2>
+<p>The operator connects to the endpoint with the credentials and the CA of the contract. It reads the version of the Elasticsearch server and publishes it in <code>status</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">serverVersion</span><span class="p">:</span><span class="w"> </span><span class="s">"9.4.10"</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">probedAt</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-12-03T14:30:00Z"</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">probedEndpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es-es-http.my-cluster-ns.svc:9200"</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reached the server. It runs Elasticsearch 9.4.10</span>
+</span></code></pre></div>
+<p>The user needs the <code>monitor</code> cluster privilege to read the version. Without it, the contract reports <code>ConnectionFailed</code>. The user that an <code>ElasticsearchCluster</code> creates has it. Camunda documents a setup <a href="https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-without-cluster-privileges/">without cluster privileges</a>. The user of the contract still needs <code>monitor</code> there.</p>
+<p><code>Ready</code> is <code>True</code> only when the server answered. If the server does not answer, <code>Ready</code> is <code>False</code> with reason <code>ConnectionFailed</code>, and the message names the endpoint and the error.</p>
+<p>The operator reads the version again every 10 minutes, so an upgrade behind the same endpoint shows in <code>status</code> without a spec change. It tries an unreachable server again every 30 seconds. A new probe also starts at once when you edit the contract or a referenced Secret.</p>
+<p>A change to <code>spec.endpoint</code> names another server. It therefore clears <code>status.serverVersion</code>, <code>status.probedAt</code>, and <code>status.probedEndpoint</code>, until the server at the new endpoint answers. Other spec changes keep them. While the server is unreachable, <code>status.serverVersion</code> keeps its last value, so a cluster on the contract keeps running.</p>
+<p>A <code>CamundaCluster</code> on the contract compares <code>status.serverVersion</code> with the Elasticsearch floor of its Camunda minor, see <a href="../camundacluster/#secondary-storage">Secondary storage</a>. While the contract reports no version for its endpoint, the cluster waits with <code>Ready</code> <code>False</code> and reason <code>ServerVersionUnknown</code>.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
 <p>Deleting the contract removes nothing from the search engine. A <code>CamundaCluster</code> that names it reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>, and its running workloads stay.</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<p><code>kubectl get searchconfig</code> shows <code>Ready</code>, its reason, the engine, and the age.</p>
+<p><code>kubectl get searchconfig</code> shows <code>Ready</code>, its reason, the server version, and the age. <code>kubectl get searchconfig -o wide</code> also shows the engine.</p>
 <table>
 <thead>
 <tr>
@@ -3225,7 +3295,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>Healthy</code></td>
-<td>All referenced Secrets exist and hold the required keys.</td>
+<td>All referenced Secrets exist and hold the required keys, and the server answered with its version.</td>
 <td>Nothing.</td>
 </tr>
 <tr>
@@ -3234,17 +3304,51 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td>A Secret named by <code>credentialsSecretRef</code> or <code>caSecretRef</code> is missing, or it lacks a configured key.</td>
 <td>Create the Secret, or add the key. The message names the Secret and the key.</td>
 </tr>
+<tr>
+<td><code>Ready</code></td>
+<td><code>InvalidReference</code></td>
+<td>The key of <code>caSecretRef</code> holds no PEM certificate. The message names the Secret and the key.</td>
+<td>Put the PEM bundle of the CA in the key.</td>
+</tr>
+<tr>
+<td><code>Ready</code></td>
+<td><code>ConnectionFailed</code></td>
+<td>The server did not answer, or it refused the credentials. The message names the endpoint and the error.</td>
+<td>Make sure that the endpoint is correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. Make sure that the CA signed the certificate of the server.</td>
+</tr>
 </tbody>
 </table>
 <p>A missing Secret reads:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MissingSecret</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Secret my-cluster-ns/my-cluster-es-credentials not found</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MissingSecret</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Secret my-cluster-ns/my-cluster-es-credentials not found</span>
 </span></code></pre></div>
 <p><code>status.observedGeneration</code> is the last generation of the contract that the operator validated.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status.serverVersion</code></td>
+<td>The version that the server reported on the last successful probe, for example <code>"9.4.10"</code>.</td>
+</tr>
+<tr>
+<td><code>status.probedAt</code></td>
+<td>When the last successful probe ran.</td>
+</tr>
+<tr>
+<td><code>status.probedEndpoint</code></td>
+<td>The endpoint that the last successful probe reached.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h2>
 <p>The <a href="../api-reference/#searchconfig">API reference</a> lists every field of <code>SearchConfig</code>, with its type, whether it is required, its default, and its validation.</p>
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
@@ -3258,27 +3362,27 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </ul>
 <h2 id="an-eck-cluster-with-a-self-signed-certificate">An ECK cluster with a self-signed certificate<a class="headerlink" href="#an-eck-cluster-with-a-self-signed-certificate" title="Permanent link">&para;</a></h2>
 <p>A manifest for an ECK cluster with a self-signed certificate and a registered snapshot repository. The names are the ones that an <code>ElasticsearchCluster</code> named <code>my-cluster-es</code> publishes:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchConfig</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-storage-config</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es-es-http.my-cluster-ns.svc:9200"</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es-es-user</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">username</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">password</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">  </span><span class="nt">caSecretRef</span><span class="p">:</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es-es-http-certs-public</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ca.crt</span>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span><span class="nt">snapshotRepository</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns.my-cluster-es</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchConfig</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-storage-config</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="s">"https://my-cluster-es-es-http.my-cluster-ns.svc:9200"</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es-es-user</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">username</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">password</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">  </span><span class="nt">caSecretRef</span><span class="p">:</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es-es-http-certs-public</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ca.crt</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span><span class="nt">snapshotRepository</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns.my-cluster-es</span>
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../elasticsearchcluster/">ElasticsearchCluster</a>: creates and refreshes this contract, named by its <code>searchConfig</code> field.</li>
-<li><a href="../camundacluster/">CamundaCluster</a>: uses this contract through <code>spec.storage.search</code>.</li>
+<li><a href="../camundacluster/">CamundaCluster</a>: uses this contract through <code>spec.storage.search</code>, and reads <code>status.serverVersion</code> to check the Elasticsearch version of its minor.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: the contract that a cluster on a relational database names in <code>spec.storage.database</code>.</li>
 <li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: finds this contract through the storage of the cluster that it backs up.</li>
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to set up Elasticsearch or a relational database for a cluster.</li>

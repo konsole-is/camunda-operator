@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -2214,6 +2244,34 @@
     <span class="md-ellipsis">
       
         Deploy to a cluster
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hub
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hub">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#move-from-web-modeler-to-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move from Web Modeler to Hub
       
     </span>
   </a>
@@ -3452,6 +3510,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hub
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hub">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#move-from-web-modeler-to-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move from Web Modeler to Hub
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#clusters" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3677,7 +3763,7 @@
 
 
 <h1 id="camundamanagementcluster">CamundaManagementCluster<a class="headerlink" href="#camundamanagementcluster" title="Permanent link">&para;</a></h1>
-<p>A <code>CamundaManagementCluster</code> is one Camunda management plane: Management Identity, the identity provider behind it, and optionally Console and Web Modeler. Management Identity controls who signs in to Console, Web Modeler, and Optimize. It is a separate identity system from the one inside an orchestration cluster, which Camunda describes in <a href="https://docs.camunda.io/docs/self-managed/components/management-identity/overview/">Management Identity</a>.</p>
+<p>A <code>CamundaManagementCluster</code> is one Camunda management plane: Management Identity, the identity provider behind it, and optionally the web applications of the plane. On Camunda 8.9 these are Console and Web Modeler. On Camunda 8.10 Hub replaces both. Management Identity controls who signs in to Console, Web Modeler, Hub, and Optimize. It is a separate identity system from the one inside an orchestration cluster, which Camunda describes in <a href="https://docs.camunda.io/docs/self-managed/components/management-identity/overview/">Management Identity</a>.</p>
 <p>You create one management plane per platform. It serves the orchestration clusters that <code>spec.clusterSelector</code> matches, in every namespace that <code>spec.namespaceSelector</code> admits. Creating this resource is a platform-administrator action, because the selector reaches <a href="../camundacluster/">CamundaClusters</a> in other namespaces and the operator annotates the ones it matches.</p>
 <p>The smallest management plane names a platform configuration, an identity provider, and Management Identity:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3744,7 +3830,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>my-management-identity</code></td>
 <td>80</td>
-<td>Management Identity. Console, Web Modeler, and Optimize authenticate through it.</td>
+<td>Management Identity. Console, Web Modeler, Hub, and Optimize authenticate through it.</td>
 <td>Always.</td>
 </tr>
 <tr>
@@ -3765,10 +3851,42 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td>The Web Modeler process that pushes live updates to a browser.</td>
 <td><code>spec.webModeler</code> is set.</td>
 </tr>
+<tr>
+<td><code>my-management-hub-restapi</code></td>
+<td>80</td>
+<td>The Hub application and its API.</td>
+<td><code>spec.hub</code> is set.</td>
+</tr>
+<tr>
+<td><code>my-management-hub-websockets</code></td>
+<td>80</td>
+<td>The Hub process that pushes live updates to a browser.</td>
+<td><code>spec.hub</code> is set.</td>
+</tr>
 </tbody>
 </table>
 <p>In the <code>keycloak</code> mode the operator also creates a <code>Keycloak</code> resource named <code>my-management-keycloak</code>. The Keycloak Operator runs it behind the Service <code>my-management-keycloak-service</code>, on port 8080.</p>
-<p>A component runs while its block is set. Remove <code>spec.console</code> or <code>spec.webModeler</code> to remove its workloads.</p>
+<p>A component runs while its block is set. Remove <code>spec.console</code>, <code>spec.webModeler</code>, or <code>spec.hub</code> to remove its workloads.</p>
+<p>The minor of <code>spec.identity.version</code> decides which web applications the plane can run:</p>
+<table>
+<thead>
+<tr>
+<th>Management Identity</th>
+<th>Web applications</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8.9</td>
+<td><code>spec.console</code> and <code>spec.webModeler</code>, each on 8.9.</td>
+</tr>
+<tr>
+<td>8.10</td>
+<td><code>spec.hub</code>, on 8.10.</td>
+</tr>
+</tbody>
+</table>
+<p>The API server refuses <code>spec.hub</code> next to <code>spec.console</code> or <code>spec.webModeler</code>. Every other mix reports <code>UnsupportedVersion</code> on <code>Ready</code>.</p>
 <p>The operator creates no Ingress. Route traffic to each Service yourself. The <code>externalUrl</code> fields tell each component the address that a browser uses. <code>status.endpoints</code> lists the Service, the port, and the path of each route. See <a href="#routes">Routes</a>.</p>
 <p>A long resource name is shortened in the derived names. Read the names back:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,svc<span class="w"> </span>-n<span class="w"> </span>my-management-ns<span class="w"> </span>-l<span class="w"> </span>camunda.io/management-cluster<span class="o">=</span>my-management
@@ -3794,7 +3912,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p><code>externalUrl</code> is the address that a browser reaches Keycloak at. Its path must be exactly <code>/auth</code>, because the Camunda build of Keycloak serves under that path. Every token of the realm names this URL as its issuer, so the Identity pods must reach it too.</p>
 <p><code>version</code> is the Keycloak version. The operator accepts <code>26.0.0</code> and later, below <code>27.0.0</code>. Camunda 8.9 supports Keycloak 26 only, as its <a href="https://docs.camunda.io/docs/reference/supported-environments/">supported environments</a> page states.</p>
 <blockquote>
-<p><strong>Caution:</strong> With Management Identity 8.9, use a Keycloak version below <code>26.7.0</code>. From 26.7.0, Keycloak refuses every change to its <code>realm-management</code> client (the fix of <a href="https://github.com/keycloak/keycloak/pull/49624">CVE-2026-9796</a>). Management Identity 8.9 changes that client when it creates the realm. It then stops with <code>HTTP 403 Forbidden</code>, and <code>IdentityReady</code> stays at <code>Creating</code>.</p>
+<p><strong>Caution:</strong> With Management Identity 8.9 or 8.10, use a Keycloak version below <code>26.7.0</code>. From 26.7.0, Keycloak refuses every change to its <code>realm-management</code> client (the fix of <a href="https://github.com/keycloak/keycloak/pull/49624">CVE-2026-9796</a>). Management Identity 8.9 changes that client when it creates the realm. It then stops with <code>HTTP 403 Forbidden</code>, and <code>IdentityReady</code> stays at <code>Creating</code>. No test shows that Management Identity 8.10 starts against Keycloak 26.7.0 or later.</p>
 </blockquote>
 <p>Install the Keycloak Operator of the same release as <code>version</code>. The <a href="https://www.keycloak.org/operator/customizing-keycloak">Keycloak Operator</a> supports the Keycloak that it was released with.</p>
 <p>Keycloak needs a PostgreSQL database of its own. <code>databaseConfigRef</code> names a <a href="../databaseconfig/">DatabaseConfig</a> in the namespace of this resource.</p>
@@ -3925,7 +4043,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="w">  </span><span class="c1"># ... the rest of your management cluster</span>
 </span></code></pre></div>
 <p>The operator supports <code>version</code> <code>8.9.0</code> and later.</p>
-<p>Management Identity needs a PostgreSQL database of its own. Management Identity, Keycloak, and Web Modeler must each name a different <a href="../databaseconfig/">DatabaseConfig</a>. Two components that name one report <code>InvalidReference</code>.</p>
+<p>Management Identity needs a PostgreSQL database of its own. Management Identity, Keycloak, Web Modeler, and Hub must each name a different <a href="../databaseconfig/">DatabaseConfig</a>. Two components that name one report <code>InvalidReference</code>.</p>
 <h3 id="one-host-for-the-management-plane">One host for the management plane<a class="headerlink" href="#one-host-for-the-management-plane" title="Permanent link">&para;</a></h3>
 <p>Management Identity serves under the path of <code>externalUrl</code>. Console and Web Modeler also serve under the paths of their URLs. As a result, the whole management plane can share one host:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -4012,7 +4130,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>A cluster reports once a minute. After Console restarts, a cluster is missing from its list of clusters for up to one minute.</p>
 <p>The endpoint is the Console Service inside the Kubernetes cluster, so a cluster reports to Console without an Ingress. Camunda documents the entries in <a href="https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/configuration/broker-config/#console-ping-configuration">Console ping configuration</a>.</p>
 <p>The operator owns these four names and replaces what you set under them. If an entry sets <code>valueFrom</code> under one of the names, the operator removes it and records the Warning event <code>ConsolePingEntryRemoved</code>. The event names the field manager that set the entry. The operator removes the four entries when the cluster leaves the selectors, when you remove <code>spec.console</code>, and when you delete this resource. The cluster then rolls its pods once. See <a href="../camundacluster/#management-plane">Management plane</a> on the cluster page.</p>
-<p>A cluster of version 8.10 or later gets the four <code>CAMUNDA_HUB_PING_*</code> names instead, because Camunda 8.10 renamed Console to Hub. Camunda 8.10 also expects machine-to-machine credentials for the ping, which the management plane does not issue. Such a cluster logs a validation error and reports to no Console.</p>
+<p>Console runs on 8.9 planes only, and such a plane serves no cluster of 8.10. A plane that runs Hub writes no ping entries. Hub lists the attached clusters by itself. See <a href="#hub">Hub</a>.</p>
 <p>Camunda marks cluster discovery in Console as experimental in 8.9, under <a href="https://docs.camunda.io/docs/self-managed/components/console/configuration/#experimental-features">experimental features</a>.</p>
 <h2 id="web-modeler">Web Modeler<a class="headerlink" href="#web-modeler" title="Permanent link">&para;</a></h2>
 <p>Web Modeler runs as two processes: the application with its API, and a process that pushes live updates to a browser. Set <code>spec.webModeler</code> to deploy both.</p>
@@ -4042,7 +4160,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>Web Modeler needs an SMTP server, as Camunda states in <a href="https://docs.camunda.io/docs/self-managed/components/modeler/web-modeler/configuration/">Web Modeler configuration</a>. Leave <code>credentialsSecretRef</code> unset for a server that needs no credentials. Web Modeler also needs a PostgreSQL database of its own, named by <code>databaseConfigRef</code>.</p>
 <p>The two processes authenticate to each other with credentials in the generated Secret <code>my-management-web-modeler-pusher</code>. Delete that Secret to rotate them. Both processes then roll together.</p>
 <h3 id="deploy-to-a-cluster">Deploy to a cluster<a class="headerlink" href="#deploy-to-a-cluster" title="Permanent link">&para;</a></h3>
-<p>The deploy dialog of Web Modeler lists every attached orchestration cluster. You name no cluster on this resource. Web Modeler authenticates against a cluster by the method of that cluster:</p>
+<p>The deploy dialog of Web Modeler, and of Hub, lists every attached orchestration cluster. You name no cluster on this resource. Web Modeler and Hub authenticate against a cluster by the method of that cluster:</p>
 <ul>
 <li>An OIDC cluster takes the token of the person who is signed in.</li>
 <li>A basic-auth cluster asks the person for a user name and a password in the deploy dialog.</li>
@@ -4054,47 +4172,149 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'SECRET:.metadata.name,PASSWORD:.data.password'</span>
 </span></code></pre></div>
 <p>Remove the two cluster labels from the selector to list the Secrets of all clusters. The values are base64 encoded. The key <code>applied</code> means that the cluster holds the user under that password. A Secret without <code>applied</code> holds a password that never reached the cluster.</p>
-<p>If the cluster refuses the user, its row in <code>status.clusters</code> reads <code>BasicAuthUserFailed</code>. The management plane still serves the cluster, and Web Modeler still lists it.</p>
+<p>If the cluster refuses the user, its row in <code>status.clusters</code> reads <code>BasicAuthUserFailed</code>. The management plane still serves the cluster, and Web Modeler or Hub still lists it.</p>
 <p>The operator reads every cluster again at most every 10 minutes. It creates the user again if somebody removed it, and it grants a permission again if somebody revoked it. It does not repair these:</p>
 <ul>
 <li>A password that somebody changed on the cluster. Delete the Secret to publish a new password and set it on the cluster.</li>
 <li>The name and the email address of the user.</li>
 </ul>
-<p>A cluster that leaves the management plane loses the user, and the Secret goes too. The cluster leaves when it leaves the selectors, when you remove <code>spec.webModeler</code>, or when you delete the cluster. Some clusters keep the user: a cluster that stopped using basic authentication, and a cluster whose <code>spec.platformConfigRef</code> names no <code>CamundaPlatformConfig</code>. The operator then deletes the Secret and records the event <code>WebModelerUserLeftBehind</code> on this resource. Remove that user yourself if you do not want it.</p>
+<p>A cluster that leaves the management plane loses the user, and the Secret goes too. The cluster leaves when it leaves the selectors, when the plane runs neither <code>spec.webModeler</code> nor <code>spec.hub</code>, or when you delete the cluster. A plane that replaces <code>spec.webModeler</code> with <code>spec.hub</code> keeps the user and its password. Some clusters keep the user: a cluster that stopped using basic authentication, and a cluster whose <code>spec.platformConfigRef</code> names no <code>CamundaPlatformConfig</code>. The operator then deletes the Secret and records the event <code>WebModelerUserLeftBehind</code> on this resource. Remove that user yourself if you do not want it.</p>
 <p>A cluster that refuses the removal keeps the user, and the Secret keeps its password. This management plane keeps its claim on that cluster until the removal succeeds, and tries again. The operator records the Warning event <code>WebModelerUserRemovalFailed</code> on this resource, with the answer of the cluster. Correct what the event names, for example a missing administrator Secret or a cluster that does not answer.</p>
-<h2 id="clusters">Clusters<a class="headerlink" href="#clusters" title="Permanent link">&para;</a></h2>
-<p><code>spec.clusterSelector</code> selects the orchestration clusters that Console lists and Web Modeler deploys to. It follows the Kubernetes label selector convention:</p>
-<ul>
-<li>Unset selects no cluster.</li>
-<li><code>{}</code> selects every <code>CamundaCluster</code> of the Kubernetes cluster, in every namespace.</li>
-<li>A selector with terms selects the clusters whose labels match.</li>
-</ul>
-<p><code>spec.namespaceSelector</code> selects on the labels of the <code>Namespace</code> objects, so label the namespaces, not the clusters. Unset or <code>{}</code> puts no limit on the namespace.</p>
+<h2 id="hub">Hub<a class="headerlink" href="#hub" title="Permanent link">&para;</a></h2>
+<p>Hub replaces Console and Web Modeler in Camunda 8.10, as Camunda describes in the <a href="https://docs.camunda.io/docs/self-managed/components/hub/configuration/properties/">Hub property reference</a>. Hub runs as two processes: the application with its API, and a process that pushes live updates to a browser. Set <code>spec.hub</code> to deploy both. Hub needs Management Identity 8.10:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="nt">metadata</span><span class="p">:</span>
 </span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
 </span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
 </span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span><span class="nt">clusterSelector</span><span class="p">:</span>
-</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
-</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">      </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">production</span>
-</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">  </span><span class="nt">namespaceSelector</span><span class="p">:</span>
-</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
-</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">      </span><span class="nt">team</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">payments</span>
-</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="w">  </span><span class="c1"># ... the rest of your management cluster</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.10.7"</span>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">    </span><span class="c1"># ... the rest of your Identity block</span>
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">  </span><span class="nt">hub</span><span class="p">:</span>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.10.9"</span>
+</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://hub.camunda.example.com"</span>
+</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="w">    </span><span class="nt">websocketsExternalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://hub.camunda.example.com/ws"</span>
+</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="w">    </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-hub-db"</span>
+</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="w">    </span><span class="nt">mail</span><span class="p">:</span>
+</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="w">      </span><span class="nt">smtpHost</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
+</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">      </span><span class="nt">smtpPort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">587</span>
+</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="w">      </span><span class="nt">fromAddress</span><span class="p">:</span><span class="w"> </span><span class="s">"noreply@example.com"</span>
+</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="w">      </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
+</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-smtp-credentials"</span>
+</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="w">        </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="s">"username"</span>
+</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="w">        </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="s">"password"</span>
+</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="w">  </span><span class="c1"># ... the rest of your management cluster</span>
+</span></code></pre></div>
+<p>On Management Identity 8.9, or with a Hub version of 8.9, <code>Ready</code> is <code>False</code> with reason <code>UnsupportedVersion</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">UnsupportedVersion</span>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">spec.identity.version is 8.9.16; Hub needs Management Identity 8.10 or later</span>
+</span></code></pre></div>
+<p>Route <code>externalUrl</code> to <code>my-management-hub-restapi</code> and <code>websocketsExternalUrl</code> to <code>my-management-hub-websockets</code>. The images are <code>camunda/hub</code> and <code>camunda/hub-websockets</code>, which <code>hubRestapi</code> and <code>hubWebsockets</code> in <code>spec.images</code> of the <a href="../camundaplatformconfig/#images">CamundaPlatformConfig</a> rename. A browser opens both. The <code>hub</code> and <code>hub-websockets</code> entries of <code>status.endpoints</code> name the two routes. See <a href="#routes">Routes</a>.</p>
+<p>Hub needs a PostgreSQL database of its own, named by <code>databaseConfigRef</code>, and an SMTP server. Hub does not start without <code>mail.fromAddress</code>. <code>mail</code> takes the same fields as for Web Modeler, <code>fromName</code> included. Leave <code>credentialsSecretRef</code> unset for a server that needs no credentials. In the two Keycloak modes, <code>spec.identity.admin.email</code> is required.</p>
+<p>Hub signs people in with the clients of Web Modeler. In the two Keycloak modes, Management Identity creates the <code>web-modeler</code> client with the root URL of Hub. There the first administrator gets the roles <code>Hub</code> and <code>Hub Admin</code> when Management Identity first starts. In the <code>oidc</code> mode, the platform config names the <code>webModeler</code> and <code>webModelerApi</code> clients, as for Web Modeler. Hub needs no Console client.</p>
+<p>The two processes authenticate to each other with credentials in the generated Secret <code>my-management-hub-pusher</code>. Delete that Secret to rotate them. Both processes then roll together.</p>
+<p>Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets <code>spec.externalUrl</code>. Hub also links the <a href="../camundaoptimize/">CamundaOptimize</a> that runs for a cluster, when both its <code>spec.managementAuthRef</code> and its <code>status.managementAuthRef</code> name this plane. For the connectors version and for Optimize, Hub shows what runs, not what a spec asks for. The connectors version comes from <code>status.connectorsVersion</code> of the cluster. The Optimize link and version come from <code>status.externalUrl</code> and <code>status.version</code> of the <code>CamundaOptimize</code>. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.</p>
+<p>Hub deploys to a cluster as Web Modeler does, with the same <code>web-modeler</code> user on a basic-auth cluster. See <a href="#deploy-to-a-cluster">Deploy to a cluster</a>.</p>
+<p><code>HubReady</code> reports the two Hub workloads. See <a href="#status">Status</a>.</p>
+<h3 id="move-from-web-modeler-to-hub">Move from Web Modeler to Hub<a class="headerlink" href="#move-from-web-modeler-to-hub" title="Permanent link">&para;</a></h3>
+<p>Hub can take over the projects of Web Modeler 8.9. Each project becomes a workspace in Hub, with the same key. Point <code>hub.databaseConfigRef</code> at the <code>DatabaseConfig</code> of Web Modeler. A Hub on another database starts without these projects.</p>
+<p>Hub migrates each database before it serves on it. One Hub pod runs the migration, and nobody can sign in to Hub until it is complete. The migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See <a href="https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub">Rolling upgrades</a>. On a plane that ran Web Modeler, the plane stops Web Modeler. Then it waits until you confirm a backup of each database that Hub did not migrate yet. A plane that never ran Web Modeler migrates without a confirmation. <code>status.hub.migratedDatabases</code> lists each migrated database.</p>
+<ol>
+<li>Back up the database of Management Identity. Camunda does not support a move from 8.10 back to 8.9, so you need this backup to go back. See <a href="https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#prerequisites">Upgrade Camunda 8.9 to 8.10 using Helm</a>. For a database that a <code>DatabaseConfig</code> names, use a <a href="../databasebackup/">DatabaseBackup</a>, as in <a href="../../guides/management-plane/#back-up-and-restore-the-plane-databases">Back up and restore the plane databases</a>. Otherwise, use the tools of your database server.</li>
+<li>
+<p>In one change, set <code>identity.version</code> to 8.10, remove <code>console</code> and <code>webModeler</code>, and add <code>hub</code> with the database of Web Modeler:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.10.7"</span>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="w">    </span><span class="c1"># ... the rest of your Identity block</span>
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="w">  </span><span class="nt">hub</span><span class="p">:</span>
+</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.10.9"</span>
+</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://hub.camunda.example.com"</span>
+</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="w">    </span><span class="nt">websocketsExternalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://hub.camunda.example.com/ws"</span>
+</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="w">    </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-web-modeler-db"</span>
+</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="w">    </span><span class="nt">mail</span><span class="p">:</span>
+</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="w">      </span><span class="nt">smtpHost</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
+</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="w">      </span><span class="nt">fromAddress</span><span class="p">:</span><span class="w"> </span><span class="s">"noreply@example.com"</span>
+</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="w">  </span><span class="c1"># ... the rest of your management cluster</span>
+</span></code></pre></div>
+</li>
+<li>
+<p>Wait until <code>HubReady</code> reads <code>AwaitingBackup</code> and <code>status.hub.migration</code> reads <code>Quiesced</code>. Web Modeler is then gone, and no Hub pod runs. While Web Modeler stops, <code>HubReady</code> reads <code>PrerequisiteNotMet</code>, and the message names what is left. Do not back up the database before <code>AwaitingBackup</code>, because Web Modeler can still write to it.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span><span class="nt">hub</span><span class="p">:</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">    </span><span class="nt">ranWebModeler</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">    </span><span class="nt">migration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Quiesced</span>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">    </span><span class="nt">migrationDatabaseAddress</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgres.my-management-ns.svc:5432/web-modeler</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HubReady</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">AwaitingBackup</span>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">'Back</span><span class="nv"> </span><span class="s">up</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">database</span><span class="nv"> </span><span class="s">at</span><span class="nv"> </span><span class="s">postgres.my-management-ns.svc:5432/web-modeler,</span><span class="nv"> </span><span class="s">then</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">annotation</span><span class="nv"> </span><span class="s">camunda.io/hub-migration-backup-taken:</span><span class="nv"> </span><span class="s">"true"</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">CamundaManagementCluster.</span><span class="nv"> </span><span class="s">Hub</span><span class="nv"> </span><span class="s">then</span><span class="nv"> </span><span class="s">migrates</span><span class="nv"> </span><span class="s">that</span><span class="nv"> </span><span class="s">database,</span><span class="nv"> </span><span class="s">and</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">migration</span><span class="nv"> </span><span class="s">cannot</span><span class="nv"> </span><span class="s">be</span><span class="nv"> </span><span class="s">undone'</span>
+</span></code></pre></div>
+</li>
+<li>
+<p>Back up the database that the message names, in the same way as in step 1. Camunda describes the backup in <a href="https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore">Backup and restore Hub data</a>.</p>
+</li>
+<li>
+<p>Confirm the backup with the annotation below. <code>HubReady</code> then moves to <code>Migrating</code>. Set the annotation only after the backup of step 4. An annotation that you set earlier also counts, and the migration then starts as soon as Web Modeler is gone.</p>
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>kubectl<span class="w"> </span>annotate<span class="w"> </span>camundamanagementcluster<span class="w"> </span>my-management<span class="w"> </span>-n<span class="w"> </span>my-management-ns<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span>camunda.io/hub-migration-backup-taken<span class="o">=</span><span class="nb">true</span>
+</span></code></pre></div>
+</li>
+<li>
+<p>Wait until <code>HubReady</code> reads <code>Healthy</code>. While the migration runs, <code>HubReady</code> and <code>status.hub.migration</code> read <code>Migrating</code>. To follow the migration, read the log of the migration pod:</p>
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>my-management-ns<span class="w"> </span>deployment/my-management-hub-restapi
+</span></code></pre></div>
+</li>
+</ol>
+<p>When the migration is complete, <code>status.hub.migration</code> reads <code>Completed</code>, and the operator removes the annotation.</p>
+<p>If you point Hub at another database during the migration, the migration stops, and the plane asks for a backup of the new database. To change the database, use a new reference. The operator does not see a changed value behind the same reference. Keep the backup of the first database, because it is now partly migrated. If you point Hub back at it, the plane asks for the annotation again and continues that migration.</p>
+<p>If you suspend the plane during the move, the migration stops, and <code>HubReady</code> reads <code>Suspended</code>. The move continues when you resume the plane.</p>
+<p>When the migration fails, <code>HubReady</code> keeps the reason <code>Migrating</code>, and its message carries the error. The operator does not roll back. If a field of <code>spec.hub</code> caused the error, correct it. The migration then starts again on the database as it is. To start again from your backup, remove <code>spec.hub</code>, and wait until no Hub pod is left. Then restore the database, and add <code>spec.hub</code> again. <code>HubReady</code> then reads <code>AwaitingBackup</code> again, as in step 3.</p>
+<p>To go back to Web Modeler, set <code>spec.suspend: true</code>, and wait until no pod of the plane is left. Restore the database of Management Identity from your backup. Camunda does not support a move from 8.10 back to 8.9. See <a href="https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#run-the-database-migration">Run the database migration</a>. Restore the database of Web Modeler too, because Web Modeler 8.9 does not work on a database that Hub migrated. If you never set the annotation <code>camunda.io/hub-migration-backup-taken</code>, no migration started, and this restore is not necessary. Then, in one change, remove <code>hub</code>, put back <code>console</code>, <code>webModeler</code>, and the 8.9 version of <code>identity</code>, and set <code>spec.suspend</code> to <code>false</code>.</p>
+<h2 id="clusters">Clusters<a class="headerlink" href="#clusters" title="Permanent link">&para;</a></h2>
+<p><code>spec.clusterSelector</code> selects the orchestration clusters that Console and Hub list and that Web Modeler and Hub deploy to. It follows the Kubernetes label selector convention:</p>
+<ul>
+<li>Unset selects no cluster.</li>
+<li><code>{}</code> selects every <code>CamundaCluster</code> of the Kubernetes cluster, in every namespace.</li>
+<li>A selector with terms selects the clusters whose labels match.</li>
+</ul>
+<p><code>spec.namespaceSelector</code> selects on the labels of the <code>Namespace</code> objects, so label the namespaces, not the clusters. Unset or <code>{}</code> puts no limit on the namespace.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">  </span><span class="nt">clusterSelector</span><span class="p">:</span>
+</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
+</span><span id="__span-22-9"><a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="w">      </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">production</span>
+</span><span id="__span-22-10"><a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a><span class="w">  </span><span class="nt">namespaceSelector</span><span class="p">:</span>
+</span><span id="__span-22-11"><a id="__codelineno-22-11" name="__codelineno-22-11" href="#__codelineno-22-11"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
+</span><span id="__span-22-12"><a id="__codelineno-22-12" name="__codelineno-22-12" href="#__codelineno-22-12"></a><span class="w">      </span><span class="nt">team</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">payments</span>
+</span><span id="__span-22-13"><a id="__codelineno-22-13" name="__codelineno-22-13" href="#__codelineno-22-13"></a><span class="w">  </span><span class="c1"># ... the rest of your management cluster</span>
 </span></code></pre></div>
 <p><code>status.clusters</code> lists one row per selected cluster and says whether the management plane serves it:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">clusters</span><span class="p">:</span>
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
-</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
-</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">      </span><span class="nt">attached</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-other-cluster</span>
-</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-other-ns</span>
-</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">      </span><span class="nt">attached</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NotReady</span>
-</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The cluster publishes no gateway endpoints yet</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span><span class="nt">clusters</span><span class="p">:</span>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
+</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="w">      </span><span class="nt">attached</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-other-cluster</span>
+</span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-other-ns</span>
+</span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="w">      </span><span class="nt">attached</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NotReady</span>
+</span><span id="__span-23-10"><a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The cluster publishes no gateway endpoints yet</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -4107,7 +4327,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tbody>
 <tr>
 <td>(empty, <code>attached: true</code>)</td>
-<td>Console lists the cluster and Web Modeler deploys to it.</td>
+<td>Console or Hub lists the cluster, and Web Modeler or Hub deploys to it.</td>
 <td>Nothing.</td>
 </tr>
 <tr>
@@ -4131,14 +4351,19 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td>Read the message. The operator tries again.</td>
 </tr>
 <tr>
+<td><code>UnsupportedVersion</code></td>
+<td>The cluster runs a newer Camunda minor than the Management Identity of this plane. The message names both versions. The plane does not claim the cluster, so a plane of that minor can serve it.</td>
+<td>Select the cluster with a plane of its minor. A plane of 8.10 runs Hub. See <a href="#hub">Hub</a>.</td>
+</tr>
+<tr>
 <td><code>BasicAuthUserFailed</code></td>
-<td>The operator failed to create the Web Modeler user on this basic-auth cluster. <code>attached</code> stays true.</td>
+<td>The operator failed to create the <code>web-modeler</code> user on this basic-auth cluster. <code>attached</code> stays true.</td>
 <td>Read the message. It usually names a missing administrator Secret or a cluster that does not answer.</td>
 </tr>
 </tbody>
 </table>
 <p>A problem of one cluster shows only in its row. It never holds <code>Ready</code> back.</p>
-<p>A selected cluster carries the annotation <code>camunda.io/management-cluster: my-management-ns/my-management</code>. The operator removes it when the cluster leaves the selectors, and when you delete this resource.</p>
+<p>A selected cluster carries the annotation <code>camunda.io/management-cluster: my-management-ns/my-management</code>. The operator removes it when the cluster leaves the selectors and when you delete this resource. It also removes it when the cluster moves to a newer minor than the plane.</p>
 <h3 id="an-oidc-cluster-must-name-the-same-issuer">An OIDC cluster must name the same issuer<a class="headerlink" href="#an-oidc-cluster-must-name-the-same-issuer" title="Permanent link">&para;</a></h3>
 <p>Console and Web Modeler call an OIDC cluster with the token of the person who is signed in. The identity provider of the management plane issues that token. So a selected OIDC cluster is attached only while its platform config names the issuer of this management plane in <code>spec.auth.oidc.issuerUrl</code>:</p>
 <table>
@@ -4168,28 +4393,28 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="optimize">Optimize<a class="headerlink" href="#optimize" title="Permanent link">&para;</a></h2>
 <p>This resource deploys no Optimize. <a href="../camundaoptimize/">CamundaOptimize</a> is a separate resource, and one management plane serves as many of them as you run.</p>
 <p>In the two Keycloak modes, give each <code>CamundaOptimize</code> the address that a browser reaches it at. The management plane registers <code>&lt;externalUrl&gt;/api/authentication/callback</code> on the <code>optimize</code> client of the realm, so a person who signs in there comes back there:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaOptimize</span>
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-optimize</span>
-</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="nt">managementAuthRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-management"</span>
-</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">  </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://optimize.camunda.example.com"</span>
-</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="w">  </span><span class="c1"># ... the rest of your Optimize</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaOptimize</span>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-optimize</span>
+</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
+</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="w">  </span><span class="nt">managementAuthRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-management"</span>
+</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="w">  </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://optimize.camunda.example.com"</span>
+</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="w">  </span><span class="c1"># ... the rest of your Optimize</span>
 </span></code></pre></div>
 <p>An Optimize without <code>spec.externalUrl</code> gets no callback, and Keycloak refuses the return of a sign-in.</p>
 <p><code>status.optimize</code> lists the Optimize instances that the management plane found and will register. <code>OptimizeCallbacksReady</code> reports whether the realm carries them:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span><span class="nt">optimize</span><span class="p">:</span>
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-optimize</span>
-</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">      </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://optimize.camunda.example.com"</span>
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">OptimizeCallbacksReady</span>
-</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
-</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
-</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Client "optimize" of realm "camunda-platform" carries every login callback of this management plane (1)</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="w">  </span><span class="nt">optimize</span><span class="p">:</span>
+</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
+</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-optimize</span>
+</span><span id="__span-25-5"><a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="w">      </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://optimize.camunda.example.com"</span>
+</span><span id="__span-25-6"><a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-25-7"><a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">OptimizeCallbacksReady</span>
+</span><span id="__span-25-8"><a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
+</span><span id="__span-25-9"><a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
+</span><span id="__span-25-10"><a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Client "optimize" of realm "camunda-platform" carries every login callback of this management plane (1)</span>
 </span></code></pre></div>
 <p>The management plane owns every redirect URI of the <code>optimize</code> client that ends in <code>/api/authentication/callback</code>. It removes such a URI when no Optimize names it, also one that you add by hand. Other redirect URIs stay. So an Optimize that this operator does not run cannot sign in through this management plane. Give that Optimize a realm of its own, or run it as a <code>CamundaOptimize</code>.</p>
 <p>Management Identity restarts when the first Optimize with an address arrives and when the last one goes. Other additions and removals do not restart it.</p>
@@ -4198,37 +4423,39 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="change-the-identity-provider">Change the identity provider<a class="headerlink" href="#change-the-identity-provider" title="Permanent link">&para;</a></h2>
 <p>You can change <code>spec.identityProvider</code> on a running management plane. The first administrator does not move: Management Identity keeps the one in its database. The login callbacks of Optimize move from the old realm to the new one. This section applies when the old mode is <code>externalKeycloak</code>.</p>
 <p><code>status.callbackRealm</code> names the realm of a Keycloak that you run, where the callbacks are registered:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">callbackRealm</span><span class="p">:</span>
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="s">"https://keycloak.example.com/auth"</span>
-</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">    </span><span class="nt">realm</span><span class="p">:</span><span class="w"> </span><span class="s">"camunda-platform"</span>
-</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">    </span><span class="nt">adminCredentialsSecretRef</span><span class="p">:</span>
-</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-keycloak-admin"</span>
-</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">      </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="s">"username"</span>
-</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="s">"password"</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w">  </span><span class="nt">callbackRealm</span><span class="p">:</span>
+</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="s">"https://keycloak.example.com/auth"</span>
+</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="w">    </span><span class="nt">realm</span><span class="p">:</span><span class="w"> </span><span class="s">"camunda-platform"</span>
+</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="w">    </span><span class="nt">adminCredentialsSecretRef</span><span class="p">:</span>
+</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-keycloak-admin"</span>
+</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="w">      </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="s">"username"</span>
+</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="w">      </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="s">"password"</span>
 </span></code></pre></div>
 <p>After a change, the field keeps naming the old realm until the operator removed the callbacks from it and no Management Identity points at it. The move is complete when the field names the new realm or disappears. Keep the old administrator Secret, and the old <code>caBundleSecretRef</code> Secret if there is one, until then.</p>
 <p>A move to another Keycloak waits while the plane serves an Optimize. The workloads stay on the old Keycloak until the old realm is empty, and everybody keeps signing in there. A move to the <code>oidc</code> mode, and a plane that serves no Optimize, move at once.</p>
 <p>A move away from the <code>keycloak</code> mode deletes the Keycloak that the operator runs. Its database keeps the realm.</p>
 <p>If the old Keycloak does not answer, <code>OptimizeCallbacksReady</code> names the old realm and the reason (<code>ConnectionFailed</code>, <code>WriteFailed</code>, <code>MissingSecret</code>, or <code>InvalidCABundle</code>). On a move to another Keycloak, <code>Ready</code> reads the same reason. The operator keeps trying:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">OptimizeCallbacksReady</span>
-</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
-</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConnectionFailed</span>
-</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">'Realm</span><span class="nv"> </span><span class="s">"camunda-platform"</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">Keycloak</span><span class="nv"> </span><span class="s">"https://old-keycloak.example.com/auth"</span><span class="nv"> </span><span class="s">still</span><span class="nv"> </span><span class="s">carries</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">login</span><span class="nv"> </span><span class="s">callbacks</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">management</span><span class="nv"> </span><span class="s">plane,</span><span class="nv"> </span><span class="s">and</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">operator</span><span class="nv"> </span><span class="s">could</span><span class="nv"> </span><span class="s">not</span><span class="nv"> </span><span class="s">remove</span><span class="nv"> </span><span class="s">them:</span><span class="nv"> </span><span class="s">signing</span><span class="nv"> </span><span class="s">in</span><span class="nv"> </span><span class="s">at</span><span class="nv"> </span><span class="s">Keycloak:</span><span class="nv"> </span><span class="s">Post</span><span class="nv"> </span><span class="s">"https://old-keycloak.example.com/auth/realms/master/protocol/openid-connect/token":</span><span class="nv"> </span><span class="s">dial</span><span class="nv"> </span><span class="s">tcp:</span><span class="nv"> </span><span class="s">connection</span><span class="nv"> </span><span class="s">refused.</span><span class="nv"> </span><span class="s">If</span><span class="nv"> </span><span class="s">that</span><span class="nv"> </span><span class="s">Keycloak</span><span class="nv"> </span><span class="s">is</span><span class="nv"> </span><span class="s">gone</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">good,</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">annotation</span><span class="nv"> </span><span class="s">camunda.io/forget-callback-realm="https://old-keycloak.example.com/auth/realms/camunda-platform"</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">resource</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">leave</span><span class="nv"> </span><span class="s">them</span><span class="nv"> </span><span class="s">there'</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">OptimizeCallbacksReady</span>
+</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConnectionFailed</span>
+</span><span id="__span-27-6"><a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">'Realm</span><span class="nv"> </span><span class="s">"camunda-platform"</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">Keycloak</span><span class="nv"> </span><span class="s">"https://old-keycloak.example.com/auth"</span><span class="nv"> </span><span class="s">still</span><span class="nv"> </span><span class="s">carries</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">login</span><span class="nv"> </span><span class="s">callbacks</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">management</span><span class="nv"> </span><span class="s">plane,</span><span class="nv"> </span><span class="s">and</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">operator</span><span class="nv"> </span><span class="s">could</span><span class="nv"> </span><span class="s">not</span><span class="nv"> </span><span class="s">remove</span><span class="nv"> </span><span class="s">them:</span><span class="nv"> </span><span class="s">signing</span><span class="nv"> </span><span class="s">in</span><span class="nv"> </span><span class="s">at</span><span class="nv"> </span><span class="s">Keycloak:</span><span class="nv"> </span><span class="s">Post</span><span class="nv"> </span><span class="s">"https://old-keycloak.example.com/auth/realms/master/protocol/openid-connect/token":</span><span class="nv"> </span><span class="s">dial</span><span class="nv"> </span><span class="s">tcp:</span><span class="nv"> </span><span class="s">connection</span><span class="nv"> </span><span class="s">refused.</span><span class="nv"> </span><span class="s">If</span><span class="nv"> </span><span class="s">that</span><span class="nv"> </span><span class="s">Keycloak</span><span class="nv"> </span><span class="s">is</span><span class="nv"> </span><span class="s">gone</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">good,</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">annotation</span><span class="nv"> </span><span class="s">camunda.io/forget-callback-realm="https://old-keycloak.example.com/auth/realms/camunda-platform"</span><span class="nv"> </span><span class="s">on</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">resource</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">leave</span><span class="nv"> </span><span class="s">them</span><span class="nv"> </span><span class="s">there'</span>
 </span></code></pre></div>
 <p>If the old Keycloak is gone for good, set the annotation that the message names. Use the exact value that the message prints. This also applies to a <code>url</code> with a typo that never answered.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>kubectl<span class="w"> </span>annotate<span class="w"> </span>camundamanagementcluster<span class="w"> </span>my-management<span class="w"> </span>-n<span class="w"> </span>my-management-ns<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span>camunda.io/forget-callback-realm<span class="o">=</span><span class="s2">"https://old-keycloak.example.com/auth/realms/camunda-platform"</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>kubectl<span class="w"> </span>annotate<span class="w"> </span>camundamanagementcluster<span class="w"> </span>my-management<span class="w"> </span>-n<span class="w"> </span>my-management-ns<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">  </span>camunda.io/forget-callback-realm<span class="o">=</span><span class="s2">"https://old-keycloak.example.com/auth/realms/camunda-platform"</span>
 </span></code></pre></div>
 <p>The management plane then lets go of the old realm, records the Warning event <code>OptimizeCallbacksLeftBehind</code>, and removes the annotation. The move continues. The callbacks stay in the old realm, so remove them from its <code>optimize</code> client yourself if that Keycloak comes back. An annotation that names another realm than <code>status.callbackRealm</code> has no effect. The operator removes it and records the Warning event <code>ForgetCallbackRealmIgnored</code>.</p>
 <p>A suspended management plane leaves every realm as it is. The move continues when the plane resumes.</p>
 <h2 id="the-contract-that-optimize-reads">The contract that Optimize reads<a class="headerlink" href="#the-contract-that-optimize-reads" title="Permanent link">&para;</a></h2>
-<p>The operator writes one cluster-scoped <a href="../managementauthconfig/">ManagementAuthConfig</a> with the endpoints of the identity provider, the address of Management Identity, and the Optimize client. A <code>CamundaOptimize</code> reads it through <code>managementAuthRef</code>.</p>
+<p>The operator writes one cluster-scoped <a href="../managementauthconfig/">ManagementAuthConfig</a> for Optimize. It holds the endpoints and the token claims of the identity provider, the address of Management Identity, and the Optimize client. A <code>CamundaOptimize</code> reads it through <code>managementAuthRef</code>.</p>
+<p>In the two Keycloak modes, the contract names <code>client_id</code> as the client ID claim and no username claim. Optimize then identifies a person by the <code>sub</code> claim, as on 8.9. In the <code>oidc</code> mode, the claims are <code>usernameClaim</code> and <code>clientIdClaim</code> of the <a href="../camundaplatformconfig/#claims">CamundaPlatformConfig</a>.</p>
+<p>A plane that runs Hub also names the audience of the Hub API in <code>additionalAudiences</code> of the contract. Hub calls Optimize with the token of the person who is signed in to Hub, and Optimize 8.10 then accepts that token. In the two Keycloak modes, the audience is <code>web-modeler-api</code>. In the <code>oidc</code> mode, it is the audience of the <code>webModelerApi</code> client of the <a href="../camundaplatformconfig/#the-clients-of-the-management-plane">CamundaPlatformConfig</a>.</p>
 <p>The contract has the name of this resource, unless <code>spec.managementAuthConfigName</code> names another. <code>status.managementAuthConfig</code> reports the name in use:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span><span class="nt">managementAuthConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">  </span><span class="nt">managementAuthConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
 </span></code></pre></div>
 <p>The contract is cluster-scoped, so two management planes in two namespaces can ask for the same name. The first one keeps it, and the second reports <code>Ready=False</code> with reason <code>Conflict</code>.</p>
 <p>If you change <code>spec.managementAuthConfigName</code>, the operator writes the contract under the new name and removes the old one. Change the <code>managementAuthRef</code> of every <code>CamundaOptimize</code> at the same time.</p>
@@ -4236,48 +4463,48 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>Every image of the management plane comes from the default Camunda repository, unless <code>spec.images</code> of the referenced <a href="../camundaplatformconfig/#images">CamundaPlatformConfig</a> renames it. The tag is the <code>version</code> of the component. The Keycloak tag is <code>quay-optimized-&lt;version&gt;</code>, which is the tag of the Camunda build of Keycloak.</p>
 <h2 id="serviceaccounts">ServiceAccounts<a class="headerlink" href="#serviceaccounts" title="Permanent link">&para;</a></h2>
 <p>Every workload of the management plane runs under the ServiceAccount <code>my-management-management</code>, or under <code>spec.serviceAccount.name</code>. The operator creates and owns this account. To give the pods access to cloud resources, put the workload-identity annotations on it:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
-</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
-</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="w">  </span><span class="nt">serviceAccount</span><span class="p">:</span>
-</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="w">    </span><span class="nt">annotations</span><span class="p">:</span>
-</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="w">      </span><span class="nt">eks.amazonaws.com/role-arn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::111122223333:role/my-management"</span>
-</span><span id="__span-24-10"><a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="w">  </span><span class="c1"># ... the rest of your management plane</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-30-7"><a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a><span class="w">  </span><span class="nt">serviceAccount</span><span class="p">:</span>
+</span><span id="__span-30-8"><a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a><span class="w">    </span><span class="nt">annotations</span><span class="p">:</span>
+</span><span id="__span-30-9"><a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a><span class="w">      </span><span class="nt">eks.amazonaws.com/role-arn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::111122223333:role/my-management"</span>
+</span><span id="__span-30-10"><a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a><span class="w">  </span><span class="c1"># ... the rest of your management plane</span>
 </span></code></pre></div>
 <p><code>status.serviceAccountName</code> shows the account. Every <a href="../pluginrequest/#target">PluginRequest</a> of the plane targets it, so the access that a plugin grants goes to these pods. For an identity without an annotation, bind the principal <code>system:serviceaccount:my-management-ns:my-management-management</code> on the cloud side.</p>
 <p>The cloud reads the annotations of the account when a pod starts. So when <code>spec.serviceAccount.annotations</code> change, every pod that runs under the account restarts. On Azure, a pod needs the label <code>azure.workload.identity/use: "true"</code> as well as the annotation <code>azure.workload.identity/client-id</code> on its account. When the annotations carry the client ID, the operator adds the label to the pods that run under the account.</p>
 <h3 id="an-account-for-one-component">An account for one component<a class="headerlink" href="#an-account-for-one-component" title="Permanent link">&para;</a></h3>
-<p>The blocks <code>spec.identityProvider.keycloak</code>, <code>spec.identity</code>, <code>spec.console</code>, and <code>spec.webModeler</code> each take a <code>serviceAccount</code> block. A component with this block runs under an account of its own, for example to reach a database of its own with IAM authentication:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
-</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
-</span><span id="__span-25-5"><a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
-</span><span id="__span-25-6"><a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-25-7"><a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="w">  </span><span class="nt">webModeler</span><span class="p">:</span>
-</span><span id="__span-25-8"><a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="w">    </span><span class="nt">serviceAccount</span><span class="p">:</span>
-</span><span id="__span-25-9"><a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a><span class="w">      </span><span class="nt">annotations</span><span class="p">:</span>
-</span><span id="__span-25-10"><a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a><span class="w">        </span><span class="nt">eks.amazonaws.com/role-arn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::111122223333:role/my-web-modeler"</span>
-</span><span id="__span-25-11"><a id="__codelineno-25-11" name="__codelineno-25-11" href="#__codelineno-25-11"></a><span class="w">    </span><span class="c1"># ... the rest of your Web Modeler block</span>
-</span><span id="__span-25-12"><a id="__codelineno-25-12" name="__codelineno-25-12" href="#__codelineno-25-12"></a><span class="w">  </span><span class="c1"># ... the rest of your management plane</span>
+<p>The blocks <code>spec.identityProvider.keycloak</code>, <code>spec.identity</code>, <code>spec.console</code>, <code>spec.webModeler</code>, and <code>spec.hub</code> each take a <code>serviceAccount</code> block. A component with this block runs under an account of its own, for example to reach a database of its own with IAM authentication:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
+</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-31-7"><a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="w">  </span><span class="nt">webModeler</span><span class="p">:</span>
+</span><span id="__span-31-8"><a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a><span class="w">    </span><span class="nt">serviceAccount</span><span class="p">:</span>
+</span><span id="__span-31-9"><a id="__codelineno-31-9" name="__codelineno-31-9" href="#__codelineno-31-9"></a><span class="w">      </span><span class="nt">annotations</span><span class="p">:</span>
+</span><span id="__span-31-10"><a id="__codelineno-31-10" name="__codelineno-31-10" href="#__codelineno-31-10"></a><span class="w">        </span><span class="nt">eks.amazonaws.com/role-arn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::111122223333:role/my-web-modeler"</span>
+</span><span id="__span-31-11"><a id="__codelineno-31-11" name="__codelineno-31-11" href="#__codelineno-31-11"></a><span class="w">    </span><span class="c1"># ... the rest of your Web Modeler block</span>
+</span><span id="__span-31-12"><a id="__codelineno-31-12" name="__codelineno-31-12" href="#__codelineno-31-12"></a><span class="w">  </span><span class="c1"># ... the rest of your management plane</span>
 </span></code></pre></div>
-<p>Both Web Modeler processes then run under <code>my-management-web-modeler</code>, or under <code>spec.webModeler.serviceAccount.name</code>. The other derived names are <code>my-management-keycloak</code>, <code>my-management-identity</code>, and <code>my-management-console</code>. A component with an account of its own does not get the access that a plugin grants to the account of the plane. A change of the annotations of the block restarts the pods of that component only.</p>
+<p>Both Web Modeler processes then run under <code>my-management-web-modeler</code>, or under <code>spec.webModeler.serviceAccount.name</code>. The other derived names are <code>my-management-keycloak</code>, <code>my-management-identity</code>, <code>my-management-console</code>, and <code>my-management-hub</code>. A component with an account of its own does not get the access that a plugin grants to the account of the plane. A change of the annotations of the block restarts the pods of that component only.</p>
 <p>When you remove the block, or the component itself, the pods of the component go back to the account of the plane. The operator then deletes the account with the derived name, for example <code>my-management-web-modeler</code>, when it created that account. An account that the operator created under a name of your own stays. The operator deletes it with the management plane.</p>
 <h3 id="an-account-that-you-manage">An account that you manage<a class="headerlink" href="#an-account-that-you-manage" title="Permanent link">&para;</a></h3>
 <p>Set <code>create: false</code> to name a ServiceAccount that already exists, in <code>spec.serviceAccount</code> or in the block of a component:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
-</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="w">  </span><span class="nt">serviceAccount</span><span class="p">:</span>
-</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-platform-account"</span>
-</span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="w">    </span><span class="nt">create</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-26-10"><a id="__codelineno-26-10" name="__codelineno-26-10" href="#__codelineno-26-10"></a><span class="w">  </span><span class="c1"># ... the rest of your management plane</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
+</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="w">  </span><span class="nt">serviceAccount</span><span class="p">:</span>
+</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-platform-account"</span>
+</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="w">    </span><span class="nt">create</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="w">  </span><span class="c1"># ... the rest of your management plane</span>
 </span></code></pre></div>
 <p>The operator then does not create, change, or own the account. <code>Ready</code> is <code>False</code> with reason <code>InvalidReference</code> while the account does not exist. When you create the account, the operator finds it by itself, without an edit to the management plane. A change to the annotations of that account restarts no pod, so restart the pods yourself. When you switch <code>create</code> to <code>false</code>, the operator removes its owner reference from the account that it created. The account then stays when you delete the management plane.</p>
 <p>The name <code>default</code> requires <code>create: false</code>. No two accounts of one management plane can have the same name, given or derived. Two components cannot share one account, and a component cannot name the account of the plane. Such a spec reports <code>InvalidReference</code>.</p>
@@ -4285,7 +4512,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p><code>spec.suspend: true</code> scales every workload of the management plane to zero, Keycloak included. The databases keep everything, so a resume brings back the same realm, users, and projects.</p>
 <p>The <code>ManagementAuthConfig</code>, the annotations on the orchestration clusters, the claim on the Keycloak realm, and the Console settings stay. <code>Ready</code> reads <code>True</code> with reason <code>Suspended</code>.</p>
 <p><code>status.endpoints</code> stays, and so do the Services and the ServiceAccounts. A route answers again when the management plane resumes. See <a href="#routes">Routes</a>.</p>
-<p>Nobody can sign in to Console, Web Modeler, or Optimize while the management plane is suspended, because all three authenticate through Management Identity. The orchestration clusters continue to run.</p>
+<p>Nobody can sign in to Console, Web Modeler, Hub, or Optimize while the management plane is suspended, because they authenticate through Management Identity. The orchestration clusters continue to run.</p>
 <p>In the <code>keycloak</code> mode, an orchestration cluster that uses OIDC signs in at the Keycloak of the management plane. See <a href="#an-oidc-cluster-must-name-the-same-issuer">An OIDC cluster must name the same issuer</a>. Its users and API clients cannot sign in or get tokens until the management plane resumes.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
 <p>Deleting the <code>CamundaManagementCluster</code> removes:</p>
@@ -4301,7 +4528,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </ul>
 <p>Deletion keeps:</p>
 <ul>
-<li>The PostgreSQL databases of Management Identity, Keycloak, and Web Modeler, and all their data. They belong to the <a href="../databaseconfig/">DatabaseConfig</a> resources.</li>
+<li>The PostgreSQL databases of Management Identity, Keycloak, Web Modeler, and Hub, and all their data. They belong to the <a href="../databaseconfig/">DatabaseConfig</a> resources.</li>
 <li>Every user, group, and client in Keycloak.</li>
 <li>The Secrets that you referenced.</li>
 <li>The orchestration clusters.</li>
@@ -4313,12 +4540,12 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>A condition reads <code>True</code> under the reasons <code>Healthy</code>, <code>Disabled</code>, <code>Suspended</code>, and <code>NoCallbacks</code>, and <code>False</code> under every other reason in the table. A condition that reads <code>Disabled</code> does not hold <code>Ready</code> back.</p>
 <p>A failed check of the spec reports on <code>Ready</code>, and the other conditions keep the value they last had. Read <code>Ready</code> first.</p>
 <p><code>Ready</code> reads <code>StepFailed</code> when the operator failed to do work outside the workloads, almost always because the Kubernetes API refused a call. The message names the action:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
-</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
-</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">StepFailed</span>
-</span><span id="__span-27-6"><a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">'Could</span><span class="nv"> </span><span class="s">not</span><span class="nv"> </span><span class="s">find</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">orchestration</span><span class="nv"> </span><span class="s">clusters:</span><span class="nv"> </span><span class="s">listing</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">CamundaClusters:</span><span class="nv"> </span><span class="s">etcdserver:</span><span class="nv"> </span><span class="s">request</span><span class="nv"> </span><span class="s">timed</span><span class="nv"> </span><span class="s">out'</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-33-5"><a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">StepFailed</span>
+</span><span id="__span-33-6"><a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">'Could</span><span class="nv"> </span><span class="s">not</span><span class="nv"> </span><span class="s">find</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">orchestration</span><span class="nv"> </span><span class="s">clusters:</span><span class="nv"> </span><span class="s">listing</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">CamundaClusters:</span><span class="nv"> </span><span class="s">etcdserver:</span><span class="nv"> </span><span class="s">request</span><span class="nv"> </span><span class="s">timed</span><span class="nv"> </span><span class="s">out'</span>
 </span></code></pre></div>
 <p><code>OptimizeCallbacksReady</code> holds <code>Ready</code> back only while <code>status.optimize</code> has a row.</p>
 <table>
@@ -4410,25 +4637,49 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td>Read the <code>IdentityReady</code> rows.</td>
 </tr>
 <tr>
-<td><code>ConsoleReady</code>, <code>WebModelerReady</code></td>
+<td><code>ConsoleReady</code>, <code>WebModelerReady</code>, <code>HubReady</code></td>
 <td><code>Healthy</code> / <code>Disabled</code></td>
 <td>Every replica is ready, or the block is unset.</td>
 <td>Nothing.</td>
 </tr>
 <tr>
-<td><code>IdentityReady</code>, <code>ConsoleReady</code>, <code>WebModelerReady</code></td>
+<td><code>IdentityReady</code>, <code>ConsoleReady</code>, <code>WebModelerReady</code>, <code>HubReady</code></td>
 <td><code>Creating</code> / <code>Updating</code> / <code>Scaling</code></td>
 <td>The workload rolls out or scales.</td>
 <td>Wait. If the reason does not change, read the pods of the Deployment.</td>
 </tr>
 <tr>
-<td><code>IdentityReady</code>, <code>ConsoleReady</code>, <code>WebModelerReady</code></td>
+<td><code>IdentityReady</code>, <code>ConsoleReady</code>, <code>WebModelerReady</code>, <code>HubReady</code></td>
 <td><code>Degraded</code> / <code>Down</code></td>
 <td>The workload is still not ready at the end of the <a href="../../architecture/#status-conventions">grace period</a>, 30 minutes by default. <code>Degraded</code> means that every Deployment of the condition has a ready replica, but not all replicas are ready or a rollout is not finished. <code>Down</code> means that a Deployment of the condition has no ready replica.</td>
 <td>Read the pods and events of the Deployment that the message names.</td>
 </tr>
 <tr>
-<td><code>KeycloakReady</code>, <code>IdentityReady</code>, <code>ConsoleReady</code>, <code>WebModelerReady</code></td>
+<td><code>HubReady</code></td>
+<td><code>AwaitingBackup</code></td>
+<td>The plane ran Web Modeler, and the database of Hub has no completed migration. Hub waits for a backup of it, and no Hub pod runs.</td>
+<td>Back up the database, then set the annotation that the message names. See <a href="#move-from-web-modeler-to-hub">Move from Web Modeler to Hub</a>.</td>
+</tr>
+<tr>
+<td><code>HubReady</code></td>
+<td><code>Migrating</code></td>
+<td>One Hub pod migrates the database of Hub, or starts to. The message carries the error of a failed pod.</td>
+<td>Wait. If the message carries an error, see <a href="#move-from-web-modeler-to-hub">Move from Web Modeler to Hub</a>.</td>
+</tr>
+<tr>
+<td><code>HubReady</code></td>
+<td><code>PrerequisiteNotMet</code></td>
+<td>Hub waits until Web Modeler, a Hub pod of an earlier start, or a stopping migration pod is gone. The message names what is left.</td>
+<td>Wait. Do not back up the database yet. If a pod stays on a lost node, first stop the node or cut it off from the database. Then force-delete the pod. A force-delete does not stop the processes of the pod.</td>
+</tr>
+<tr>
+<td><code>WebModelerReady</code></td>
+<td><code>PrerequisiteNotMet</code></td>
+<td>Web Modeler waits until Hub is gone. The message names what is left of Hub.</td>
+<td>Wait.</td>
+</tr>
+<tr>
+<td><code>KeycloakReady</code>, <code>IdentityReady</code>, <code>ConsoleReady</code>, <code>WebModelerReady</code>, <code>HubReady</code></td>
 <td><code>Suspending</code> / <code>Suspended</code></td>
 <td><code>spec.suspend</code> is <code>true</code>. The workload goes to zero, or is at zero.</td>
 <td>Nothing.</td>
@@ -4537,7 +4788,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>Ready</code></td>
-<td><code>Creating</code> / <code>Updating</code> / <code>Scaling</code> / <code>Failing</code> / <code>Degraded</code> / <code>Down</code> / <code>Suspending</code> / <code>PendingSuspension</code> / <code>PrerequisiteNotMet</code></td>
+<td><code>Creating</code> / <code>Updating</code> / <code>Scaling</code> / <code>Failing</code> / <code>Degraded</code> / <code>Down</code> / <code>Suspending</code> / <code>PendingSuspension</code> / <code>PrerequisiteNotMet</code> / <code>AwaitingBackup</code> / <code>Migrating</code></td>
 <td>The reason of the condition that holds <code>Ready</code> back. The message names it.</td>
 <td>Read the row of that condition.</td>
 </tr>
@@ -4562,8 +4813,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>UnsupportedVersion</code></td>
-<td>A version field is outside the supported range. The message names the field and the limit.</td>
-<td>Set a supported version.</td>
+<td>A version field is outside the supported range, or the web applications do not match the minor of Management Identity. The message names the field and the limit.</td>
+<td>Set a supported version. On 8.10, replace <code>console</code> and <code>webModeler</code> with <code>hub</code>.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
@@ -4605,60 +4856,60 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </table>
 <p><code>status.observedGeneration</code> is the generation of the spec that the status describes.</p>
 <p><code>status.serviceAccountName</code> is the ServiceAccount that the workloads run under, except a component with an account of its own. See <a href="#serviceaccounts">ServiceAccounts</a>.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">  </span><span class="nt">serviceAccountName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-management</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="w">  </span><span class="nt">serviceAccountName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-management</span>
 </span></code></pre></div>
 <p>A missing account of your own reports:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
-</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">InvalidReference</span>
-</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ServiceAccount my-management-ns/my-platform-account not found, and spec.serviceAccount.create is false</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">InvalidReference</span>
+</span><span id="__span-35-6"><a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ServiceAccount my-management-ns/my-platform-account not found, and spec.serviceAccount.create is false</span>
 </span></code></pre></div>
 <p>A message of the <code>oidc</code> mode names the field to correct:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
-</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
-</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">InvalidReference</span>
-</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaPlatformConfig "my-platform-config" declares no spec.auth.oidc.management.clients.console; register an application for that component at your identity provider and name it there</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
+</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
+</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"False"</span>
+</span><span id="__span-36-5"><a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">InvalidReference</span>
+</span><span id="__span-36-6"><a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaPlatformConfig "my-platform-config" declares no spec.auth.oidc.management.clients.console; register an application for that component at your identity provider and name it there</span>
 </span></code></pre></div>
 <h3 id="routes">Routes<a class="headerlink" href="#routes" title="Permanent link">&para;</a></h3>
 <p><code>status.endpoints</code> lists the routes of the management plane, sorted by name. Each entry is a path on an external URL, with the Service and the port that serve it. Read this list to route traffic to the management plane. The example below is a plane in the <code>keycloak</code> mode that runs every app on the host <code>camunda.example.com</code>. Keycloak is at <code>https://camunda.example.com/auth</code>. Identity is at <code>/identity</code>, Console at <code>/console</code>, and Web Modeler at <code>/modeler</code> and <code>/modeler-ws</code>. This plane publishes:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w">  </span><span class="nt">endpoints</span><span class="p">:</span>
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">console</span>
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">    </span><span class="c1"># Only while spec.console is set.</span>
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/console</span>
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
-</span><span id="__span-31-7"><a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
-</span><span id="__span-31-8"><a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-console</span>
-</span><span id="__span-31-9"><a id="__codelineno-31-9" name="__codelineno-31-9" href="#__codelineno-31-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">identity</span>
-</span><span id="__span-31-10"><a id="__codelineno-31-10" name="__codelineno-31-10" href="#__codelineno-31-10"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/identity</span>
-</span><span id="__span-31-11"><a id="__codelineno-31-11" name="__codelineno-31-11" href="#__codelineno-31-11"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
-</span><span id="__span-31-12"><a id="__codelineno-31-12" name="__codelineno-31-12" href="#__codelineno-31-12"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
-</span><span id="__span-31-13"><a id="__codelineno-31-13" name="__codelineno-31-13" href="#__codelineno-31-13"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-identity</span>
-</span><span id="__span-31-14"><a id="__codelineno-31-14" name="__codelineno-31-14" href="#__codelineno-31-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">keycloak</span>
-</span><span id="__span-31-15"><a id="__codelineno-31-15" name="__codelineno-31-15" href="#__codelineno-31-15"></a><span class="w">    </span><span class="c1"># Only in the keycloak mode. Keycloak always serves under /auth.</span>
-</span><span id="__span-31-16"><a id="__codelineno-31-16" name="__codelineno-31-16" href="#__codelineno-31-16"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/auth</span>
-</span><span id="__span-31-17"><a id="__codelineno-31-17" name="__codelineno-31-17" href="#__codelineno-31-17"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span>
-</span><span id="__span-31-18"><a id="__codelineno-31-18" name="__codelineno-31-18" href="#__codelineno-31-18"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
-</span><span id="__span-31-19"><a id="__codelineno-31-19" name="__codelineno-31-19" href="#__codelineno-31-19"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-keycloak-service</span>
-</span><span id="__span-31-20"><a id="__codelineno-31-20" name="__codelineno-31-20" href="#__codelineno-31-20"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">web-modeler</span>
-</span><span id="__span-31-21"><a id="__codelineno-31-21" name="__codelineno-31-21" href="#__codelineno-31-21"></a><span class="w">    </span><span class="c1"># Only while spec.webModeler is set, like web-modeler-websockets.</span>
-</span><span id="__span-31-22"><a id="__codelineno-31-22" name="__codelineno-31-22" href="#__codelineno-31-22"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/modeler</span>
-</span><span id="__span-31-23"><a id="__codelineno-31-23" name="__codelineno-31-23" href="#__codelineno-31-23"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
-</span><span id="__span-31-24"><a id="__codelineno-31-24" name="__codelineno-31-24" href="#__codelineno-31-24"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
-</span><span id="__span-31-25"><a id="__codelineno-31-25" name="__codelineno-31-25" href="#__codelineno-31-25"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-web-modeler-restapi</span>
-</span><span id="__span-31-26"><a id="__codelineno-31-26" name="__codelineno-31-26" href="#__codelineno-31-26"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">web-modeler-websockets</span>
-</span><span id="__span-31-27"><a id="__codelineno-31-27" name="__codelineno-31-27" href="#__codelineno-31-27"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/modeler-ws</span>
-</span><span id="__span-31-28"><a id="__codelineno-31-28" name="__codelineno-31-28" href="#__codelineno-31-28"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
-</span><span id="__span-31-29"><a id="__codelineno-31-29" name="__codelineno-31-29" href="#__codelineno-31-29"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
-</span><span id="__span-31-30"><a id="__codelineno-31-30" name="__codelineno-31-30" href="#__codelineno-31-30"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-web-modeler-websockets</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="nt">status</span><span class="p">:</span>
+</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">  </span><span class="nt">endpoints</span><span class="p">:</span>
+</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">console</span>
+</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="w">    </span><span class="c1"># Only while spec.console is set.</span>
+</span><span id="__span-37-5"><a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/console</span>
+</span><span id="__span-37-6"><a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+</span><span id="__span-37-7"><a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
+</span><span id="__span-37-8"><a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-console</span>
+</span><span id="__span-37-9"><a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">identity</span>
+</span><span id="__span-37-10"><a id="__codelineno-37-10" name="__codelineno-37-10" href="#__codelineno-37-10"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/identity</span>
+</span><span id="__span-37-11"><a id="__codelineno-37-11" name="__codelineno-37-11" href="#__codelineno-37-11"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+</span><span id="__span-37-12"><a id="__codelineno-37-12" name="__codelineno-37-12" href="#__codelineno-37-12"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
+</span><span id="__span-37-13"><a id="__codelineno-37-13" name="__codelineno-37-13" href="#__codelineno-37-13"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-identity</span>
+</span><span id="__span-37-14"><a id="__codelineno-37-14" name="__codelineno-37-14" href="#__codelineno-37-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">keycloak</span>
+</span><span id="__span-37-15"><a id="__codelineno-37-15" name="__codelineno-37-15" href="#__codelineno-37-15"></a><span class="w">    </span><span class="c1"># Only in the keycloak mode. Keycloak always serves under /auth.</span>
+</span><span id="__span-37-16"><a id="__codelineno-37-16" name="__codelineno-37-16" href="#__codelineno-37-16"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/auth</span>
+</span><span id="__span-37-17"><a id="__codelineno-37-17" name="__codelineno-37-17" href="#__codelineno-37-17"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span>
+</span><span id="__span-37-18"><a id="__codelineno-37-18" name="__codelineno-37-18" href="#__codelineno-37-18"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
+</span><span id="__span-37-19"><a id="__codelineno-37-19" name="__codelineno-37-19" href="#__codelineno-37-19"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-keycloak-service</span>
+</span><span id="__span-37-20"><a id="__codelineno-37-20" name="__codelineno-37-20" href="#__codelineno-37-20"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">web-modeler</span>
+</span><span id="__span-37-21"><a id="__codelineno-37-21" name="__codelineno-37-21" href="#__codelineno-37-21"></a><span class="w">    </span><span class="c1"># Only while spec.webModeler is set, like web-modeler-websockets.</span>
+</span><span id="__span-37-22"><a id="__codelineno-37-22" name="__codelineno-37-22" href="#__codelineno-37-22"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/modeler</span>
+</span><span id="__span-37-23"><a id="__codelineno-37-23" name="__codelineno-37-23" href="#__codelineno-37-23"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+</span><span id="__span-37-24"><a id="__codelineno-37-24" name="__codelineno-37-24" href="#__codelineno-37-24"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
+</span><span id="__span-37-25"><a id="__codelineno-37-25" name="__codelineno-37-25" href="#__codelineno-37-25"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-web-modeler-restapi</span>
+</span><span id="__span-37-26"><a id="__codelineno-37-26" name="__codelineno-37-26" href="#__codelineno-37-26"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">web-modeler-websockets</span>
+</span><span id="__span-37-27"><a id="__codelineno-37-27" name="__codelineno-37-27" href="#__codelineno-37-27"></a><span class="w">    </span><span class="nt">pathPrefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/modeler-ws</span>
+</span><span id="__span-37-28"><a id="__codelineno-37-28" name="__codelineno-37-28" href="#__codelineno-37-28"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+</span><span id="__span-37-29"><a id="__codelineno-37-29" name="__codelineno-37-29" href="#__codelineno-37-29"></a><span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HTTP</span>
+</span><span id="__span-37-30"><a id="__codelineno-37-30" name="__codelineno-37-30" href="#__codelineno-37-30"></a><span class="w">    </span><span class="nt">service</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-web-modeler-websockets</span>
 </span></code></pre></div>
-<p><code>identity</code> is always present. <code>keycloak</code> is present only in the <code>keycloak</code> mode. The <code>externalKeycloak</code> and <code>oidc</code> modes run no Keycloak, so they have no <code>keycloak</code> entry. <code>console</code> is present while <code>spec.console</code> is set, and the two Web Modeler entries while <code>spec.webModeler</code> is set.</p>
-<p>The <code>pathPrefix</code> of an entry is the path of the URL of its app: <code>spec.identity.externalUrl</code>, <code>spec.console.externalUrl</code>, <code>spec.webModeler.externalUrl</code>, or <code>spec.webModeler.websocketsExternalUrl</code>. A trailing slash is dropped, so <code>https://camunda.example.com/console/</code> gives <code>/console</code>. The <code>pathPrefix</code> is <code>/</code> for a URL without a path. Each app serves under that path, so keep the path in each request.</p>
+<p><code>identity</code> is always present. <code>keycloak</code> is present only in the <code>keycloak</code> mode. The <code>externalKeycloak</code> and <code>oidc</code> modes run no Keycloak, so they have no <code>keycloak</code> entry. <code>console</code> is present while <code>spec.console</code> is set, and the two Web Modeler entries while <code>spec.webModeler</code> is set. A plane that runs Hub has the entries <code>hub</code> and <code>hub-websockets</code> in place of <code>console</code> and the two Web Modeler entries. They name <code>my-management-hub-restapi</code> and <code>my-management-hub-websockets</code> on port 80.</p>
+<p>The <code>pathPrefix</code> of an entry is the path of the URL of its app: <code>spec.identity.externalUrl</code>, <code>spec.console.externalUrl</code>, <code>spec.webModeler.externalUrl</code>, <code>spec.webModeler.websocketsExternalUrl</code>, <code>spec.hub.externalUrl</code>, or <code>spec.hub.websocketsExternalUrl</code>. A trailing slash is dropped, so <code>https://camunda.example.com/console/</code> gives <code>/console</code>. The <code>pathPrefix</code> is <code>/</code> for a URL without a path. Each app serves under that path, so keep the path in each request.</p>
 <p>An entry has no host. It belongs to the host of the URL of its app, and the <code>keycloak</code> entry belongs to the host of <code>spec.identityProvider.keycloak.externalUrl</code>. When the apps have hosts of their own, route each host to its entry. When they share a host, match the longest <code>pathPrefix</code> first. <code>protocol</code> is the protocol between the router and the Service. The Services serve plain HTTP, also for an <code>https</code> URL.</p>
 <p>The entries stay while the management plane is suspended, and while a check of the spec fails. The Services stay too, so a route answers again when the plane resumes.</p>
 <h2 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h2>
@@ -4670,12 +4921,14 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><code>spec.identity.admin</code> sets <code>claimName</code> and <code>claimValue</code> together, or <code>username</code>, never both.</li>
 <li><code>spec.identity.admin.claimName</code> is required in the <code>oidc</code> mode. <code>spec.identity.admin.username</code> is required in the two Keycloak modes.</li>
 <li><code>spec.identity.admin.passwordSecretRef</code> is forbidden in the <code>oidc</code> mode.</li>
-<li><code>spec.identity.admin.email</code> is required when <code>spec.webModeler</code> is set in one of the two Keycloak modes.</li>
+<li><code>spec.identity.admin.email</code> is required when <code>spec.webModeler</code> or <code>spec.hub</code> is set in one of the two Keycloak modes.</li>
+<li><code>spec.hub</code> is forbidden next to <code>spec.console</code> and <code>spec.webModeler</code>.</li>
+<li><code>spec.hub.mail.fromAddress</code> is required.</li>
 <li><code>spec.identity.admin.claimName</code> holds no equals sign.</li>
 <li>Every <code>externalUrl</code>, <code>websocketsExternalUrl</code>, and <code>url</code> is an <code>http</code> or <code>https</code> URL with a host.</li>
 <li>The path of <code>spec.identityProvider.keycloak.externalUrl</code> is exactly <code>/auth</code>.</li>
 <li><code>spec.identity.externalUrl</code> uses <code>https</code> when it has a path other than <code>/</code>.</li>
-<li>The <code>externalUrl</code> of Identity, Console, and Web Modeler, and <code>spec.webModeler.websocketsExternalUrl</code>, carry no percent-encoded character and no backslash. Their paths have no <code>.</code> or <code>..</code> segment.</li>
+<li>The <code>externalUrl</code> of Identity, Console, Web Modeler, and Hub, and the two <code>websocketsExternalUrl</code> fields, carry no percent-encoded character and no backslash. Their paths have no <code>.</code> or <code>..</code> segment.</li>
 <li><code>spec.identityProvider.keycloak.externalUrl</code> and <code>spec.identityProvider.externalKeycloak.url</code> carry no query and no fragment.</li>
 <li><code>spec.identityProvider.externalKeycloak.url</code> carries no user and no password.</li>
 <li><code>spec.identityProvider.externalKeycloak.caBundleSecretRef</code> requires an <code>https</code> url.</li>
@@ -4687,63 +4940,61 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </ul>
 <p>The operator checks these after you apply the resource and reports them on <code>Ready</code>:</p>
 <ul>
-<li><code>spec.identity.version</code>, <code>spec.console.version</code>, and <code>spec.webModeler.version</code> are <code>8.9.0</code> or later. <code>spec.identityProvider.keycloak.version</code> is <code>26.0.0</code> or later and below <code>27.0.0</code>. A version outside its range reports <code>UnsupportedVersion</code>.</li>
-<li>Management Identity, Keycloak, and Web Modeler name three different <code>DatabaseConfig</code> resources. Otherwise the resource reports <code>InvalidReference</code>.</li>
+<li><code>spec.identity.version</code>, <code>spec.console.version</code>, <code>spec.webModeler.version</code>, and <code>spec.hub.version</code> are on a minor that the operator supports: 8.9 or 8.10. <code>spec.identityProvider.keycloak.version</code> is <code>26.0.0</code> or later and below <code>27.0.0</code>. A version outside its range reports <code>UnsupportedVersion</code>.</li>
+<li>Console and Web Modeler run on 8.9, next to Management Identity 8.9. Hub runs on 8.10, next to Management Identity 8.10. Any other mix reports <code>UnsupportedVersion</code>.</li>
+<li>Management Identity, Keycloak, Web Modeler, and Hub each name a different <code>DatabaseConfig</code> resource. Otherwise the resource reports <code>InvalidReference</code>.</li>
 <li>No two ServiceAccounts of the management plane have the same name. Otherwise the resource reports <code>InvalidReference</code>.</li>
 <li>Every referenced resource and Secret exists, and every ServiceAccount with <code>create: false</code>. A missing one reports <code>InvalidReference</code> or <code>MissingSecret</code>.</li>
 </ul>
 <p>No field is immutable. A change to <code>spec.identity.admin</code> has no effect after the first start of Management Identity. See <a href="#the-first-administrator">The first administrator</a>.</p>
 <h2 id="a-production-shaped-example">A production-shaped example<a class="headerlink" href="#a-production-shaped-example" title="Permanent link">&para;</a></h2>
 <p>A management plane on a Keycloak that the operator runs, which serves every cluster labeled <code>environment: production</code>:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
-</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
-</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="w">  </span><span class="nt">platformConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-platform-config"</span>
-</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="w">  </span><span class="nt">managementAuthConfigName</span><span class="p">:</span><span class="w"> </span><span class="s">"my-management"</span>
-</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="w">  </span><span class="nt">clusterSelector</span><span class="p">:</span>
-</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
-</span><span id="__span-32-11"><a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a><span class="w">      </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="s">"production"</span>
-</span><span id="__span-32-12"><a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a><span class="w">  </span><span class="nt">identityProvider</span><span class="p">:</span>
-</span><span id="__span-32-13"><a id="__codelineno-32-13" name="__codelineno-32-13" href="#__codelineno-32-13"></a><span class="w">    </span><span class="nt">keycloak</span><span class="p">:</span>
-</span><span id="__span-32-14"><a id="__codelineno-32-14" name="__codelineno-32-14" href="#__codelineno-32-14"></a><span class="w">      </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"26.6.4"</span>
-</span><span id="__span-32-15"><a id="__codelineno-32-15" name="__codelineno-32-15" href="#__codelineno-32-15"></a><span class="w">      </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://camunda.example.com/auth"</span>
-</span><span id="__span-32-16"><a id="__codelineno-32-16" name="__codelineno-32-16" href="#__codelineno-32-16"></a><span class="w">      </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-keycloak-db"</span>
-</span><span id="__span-32-17"><a id="__codelineno-32-17" name="__codelineno-32-17" href="#__codelineno-32-17"></a><span class="w">      </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-32-18"><a id="__codelineno-32-18" name="__codelineno-32-18" href="#__codelineno-32-18"></a><span class="w">      </span><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-32-19"><a id="__codelineno-32-19" name="__codelineno-32-19" href="#__codelineno-32-19"></a><span class="w">        </span><span class="nt">requests</span><span class="p">:</span>
-</span><span id="__span-32-20"><a id="__codelineno-32-20" name="__codelineno-32-20" href="#__codelineno-32-20"></a><span class="w">          </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"500m"</span>
-</span><span id="__span-32-21"><a id="__codelineno-32-21" name="__codelineno-32-21" href="#__codelineno-32-21"></a><span class="w">          </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
-</span><span id="__span-32-22"><a id="__codelineno-32-22" name="__codelineno-32-22" href="#__codelineno-32-22"></a><span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
-</span><span id="__span-32-23"><a id="__codelineno-32-23" name="__codelineno-32-23" href="#__codelineno-32-23"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.0"</span>
-</span><span id="__span-32-24"><a id="__codelineno-32-24" name="__codelineno-32-24" href="#__codelineno-32-24"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://identity.camunda.example.com"</span>
-</span><span id="__span-32-25"><a id="__codelineno-32-25" name="__codelineno-32-25" href="#__codelineno-32-25"></a><span class="w">    </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-identity-db"</span>
-</span><span id="__span-32-26"><a id="__codelineno-32-26" name="__codelineno-32-26" href="#__codelineno-32-26"></a><span class="w">    </span><span class="nt">admin</span><span class="p">:</span>
-</span><span id="__span-32-27"><a id="__codelineno-32-27" name="__codelineno-32-27" href="#__codelineno-32-27"></a><span class="w">      </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="s">"admin"</span>
-</span><span id="__span-32-28"><a id="__codelineno-32-28" name="__codelineno-32-28" href="#__codelineno-32-28"></a><span class="w">      </span><span class="nt">email</span><span class="p">:</span><span class="w"> </span><span class="s">"admin@example.com"</span>
-</span><span id="__span-32-29"><a id="__codelineno-32-29" name="__codelineno-32-29" href="#__codelineno-32-29"></a><span class="w">    </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-32-30"><a id="__codelineno-32-30" name="__codelineno-32-30" href="#__codelineno-32-30"></a><span class="w">    </span><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-32-31"><a id="__codelineno-32-31" name="__codelineno-32-31" href="#__codelineno-32-31"></a><span class="w">      </span><span class="nt">requests</span><span class="p">:</span>
-</span><span id="__span-32-32"><a id="__codelineno-32-32" name="__codelineno-32-32" href="#__codelineno-32-32"></a><span class="w">        </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"250m"</span>
-</span><span id="__span-32-33"><a id="__codelineno-32-33" name="__codelineno-32-33" href="#__codelineno-32-33"></a><span class="w">        </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">512Mi</span>
-</span><span id="__span-32-34"><a id="__codelineno-32-34" name="__codelineno-32-34" href="#__codelineno-32-34"></a><span class="w">  </span><span class="nt">console</span><span class="p">:</span>
-</span><span id="__span-32-35"><a id="__codelineno-32-35" name="__codelineno-32-35" href="#__codelineno-32-35"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.0"</span>
-</span><span id="__span-32-36"><a id="__codelineno-32-36" name="__codelineno-32-36" href="#__codelineno-32-36"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://console.camunda.example.com"</span>
-</span><span id="__span-32-37"><a id="__codelineno-32-37" name="__codelineno-32-37" href="#__codelineno-32-37"></a><span class="w">  </span><span class="nt">webModeler</span><span class="p">:</span>
-</span><span id="__span-32-38"><a id="__codelineno-32-38" name="__codelineno-32-38" href="#__codelineno-32-38"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.0"</span>
-</span><span id="__span-32-39"><a id="__codelineno-32-39" name="__codelineno-32-39" href="#__codelineno-32-39"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://modeler.camunda.example.com"</span>
-</span><span id="__span-32-40"><a id="__codelineno-32-40" name="__codelineno-32-40" href="#__codelineno-32-40"></a><span class="w">    </span><span class="nt">websocketsExternalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://modeler.camunda.example.com/ws"</span>
-</span><span id="__span-32-41"><a id="__codelineno-32-41" name="__codelineno-32-41" href="#__codelineno-32-41"></a><span class="w">    </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-web-modeler-db"</span>
-</span><span id="__span-32-42"><a id="__codelineno-32-42" name="__codelineno-32-42" href="#__codelineno-32-42"></a><span class="w">    </span><span class="nt">mail</span><span class="p">:</span>
-</span><span id="__span-32-43"><a id="__codelineno-32-43" name="__codelineno-32-43" href="#__codelineno-32-43"></a><span class="w">      </span><span class="nt">smtpHost</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
-</span><span id="__span-32-44"><a id="__codelineno-32-44" name="__codelineno-32-44" href="#__codelineno-32-44"></a><span class="w">      </span><span class="nt">fromAddress</span><span class="p">:</span><span class="w"> </span><span class="s">"noreply@example.com"</span>
-</span><span id="__span-32-45"><a id="__codelineno-32-45" name="__codelineno-32-45" href="#__codelineno-32-45"></a><span class="w">      </span><span class="nt">fromName</span><span class="p">:</span><span class="w"> </span><span class="s">"Camunda"</span>
-</span><span id="__span-32-46"><a id="__codelineno-32-46" name="__codelineno-32-46" href="#__codelineno-32-46"></a><span class="w">      </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
-</span><span id="__span-32-47"><a id="__codelineno-32-47" name="__codelineno-32-47" href="#__codelineno-32-47"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-smtp-credentials"</span>
-</span><span id="__span-32-48"><a id="__codelineno-32-48" name="__codelineno-32-48" href="#__codelineno-32-48"></a><span class="w">        </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="s">"username"</span>
-</span><span id="__span-32-49"><a id="__codelineno-32-49" name="__codelineno-32-49" href="#__codelineno-32-49"></a><span class="w">        </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="s">"password"</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
+</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management</span>
+</span><span id="__span-38-5"><a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-management-ns</span>
+</span><span id="__span-38-6"><a id="__codelineno-38-6" name="__codelineno-38-6" href="#__codelineno-38-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-38-7"><a id="__codelineno-38-7" name="__codelineno-38-7" href="#__codelineno-38-7"></a><span class="w">  </span><span class="nt">platformConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-platform-config"</span>
+</span><span id="__span-38-8"><a id="__codelineno-38-8" name="__codelineno-38-8" href="#__codelineno-38-8"></a><span class="w">  </span><span class="nt">managementAuthConfigName</span><span class="p">:</span><span class="w"> </span><span class="s">"my-management"</span>
+</span><span id="__span-38-9"><a id="__codelineno-38-9" name="__codelineno-38-9" href="#__codelineno-38-9"></a><span class="w">  </span><span class="nt">clusterSelector</span><span class="p">:</span>
+</span><span id="__span-38-10"><a id="__codelineno-38-10" name="__codelineno-38-10" href="#__codelineno-38-10"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
+</span><span id="__span-38-11"><a id="__codelineno-38-11" name="__codelineno-38-11" href="#__codelineno-38-11"></a><span class="w">      </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="s">"production"</span>
+</span><span id="__span-38-12"><a id="__codelineno-38-12" name="__codelineno-38-12" href="#__codelineno-38-12"></a><span class="w">  </span><span class="nt">identityProvider</span><span class="p">:</span>
+</span><span id="__span-38-13"><a id="__codelineno-38-13" name="__codelineno-38-13" href="#__codelineno-38-13"></a><span class="w">    </span><span class="nt">keycloak</span><span class="p">:</span>
+</span><span id="__span-38-14"><a id="__codelineno-38-14" name="__codelineno-38-14" href="#__codelineno-38-14"></a><span class="w">      </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"26.6.4"</span>
+</span><span id="__span-38-15"><a id="__codelineno-38-15" name="__codelineno-38-15" href="#__codelineno-38-15"></a><span class="w">      </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://camunda.example.com/auth"</span>
+</span><span id="__span-38-16"><a id="__codelineno-38-16" name="__codelineno-38-16" href="#__codelineno-38-16"></a><span class="w">      </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-keycloak-db"</span>
+</span><span id="__span-38-17"><a id="__codelineno-38-17" name="__codelineno-38-17" href="#__codelineno-38-17"></a><span class="w">      </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-38-18"><a id="__codelineno-38-18" name="__codelineno-38-18" href="#__codelineno-38-18"></a><span class="w">      </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-38-19"><a id="__codelineno-38-19" name="__codelineno-38-19" href="#__codelineno-38-19"></a><span class="w">        </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-38-20"><a id="__codelineno-38-20" name="__codelineno-38-20" href="#__codelineno-38-20"></a><span class="w">          </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"500m"</span>
+</span><span id="__span-38-21"><a id="__codelineno-38-21" name="__codelineno-38-21" href="#__codelineno-38-21"></a><span class="w">          </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-38-22"><a id="__codelineno-38-22" name="__codelineno-38-22" href="#__codelineno-38-22"></a><span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
+</span><span id="__span-38-23"><a id="__codelineno-38-23" name="__codelineno-38-23" href="#__codelineno-38-23"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.10.7"</span>
+</span><span id="__span-38-24"><a id="__codelineno-38-24" name="__codelineno-38-24" href="#__codelineno-38-24"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://identity.camunda.example.com"</span>
+</span><span id="__span-38-25"><a id="__codelineno-38-25" name="__codelineno-38-25" href="#__codelineno-38-25"></a><span class="w">    </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-identity-db"</span>
+</span><span id="__span-38-26"><a id="__codelineno-38-26" name="__codelineno-38-26" href="#__codelineno-38-26"></a><span class="w">    </span><span class="nt">admin</span><span class="p">:</span>
+</span><span id="__span-38-27"><a id="__codelineno-38-27" name="__codelineno-38-27" href="#__codelineno-38-27"></a><span class="w">      </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="s">"admin"</span>
+</span><span id="__span-38-28"><a id="__codelineno-38-28" name="__codelineno-38-28" href="#__codelineno-38-28"></a><span class="w">      </span><span class="nt">email</span><span class="p">:</span><span class="w"> </span><span class="s">"admin@example.com"</span>
+</span><span id="__span-38-29"><a id="__codelineno-38-29" name="__codelineno-38-29" href="#__codelineno-38-29"></a><span class="w">    </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-38-30"><a id="__codelineno-38-30" name="__codelineno-38-30" href="#__codelineno-38-30"></a><span class="w">    </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-38-31"><a id="__codelineno-38-31" name="__codelineno-38-31" href="#__codelineno-38-31"></a><span class="w">      </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-38-32"><a id="__codelineno-38-32" name="__codelineno-38-32" href="#__codelineno-38-32"></a><span class="w">        </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"250m"</span>
+</span><span id="__span-38-33"><a id="__codelineno-38-33" name="__codelineno-38-33" href="#__codelineno-38-33"></a><span class="w">        </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">512Mi</span>
+</span><span id="__span-38-34"><a id="__codelineno-38-34" name="__codelineno-38-34" href="#__codelineno-38-34"></a><span class="w">  </span><span class="nt">hub</span><span class="p">:</span>
+</span><span id="__span-38-35"><a id="__codelineno-38-35" name="__codelineno-38-35" href="#__codelineno-38-35"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.10.9"</span>
+</span><span id="__span-38-36"><a id="__codelineno-38-36" name="__codelineno-38-36" href="#__codelineno-38-36"></a><span class="w">    </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://hub.camunda.example.com"</span>
+</span><span id="__span-38-37"><a id="__codelineno-38-37" name="__codelineno-38-37" href="#__codelineno-38-37"></a><span class="w">    </span><span class="nt">websocketsExternalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://hub.camunda.example.com/ws"</span>
+</span><span id="__span-38-38"><a id="__codelineno-38-38" name="__codelineno-38-38" href="#__codelineno-38-38"></a><span class="w">    </span><span class="nt">databaseConfigRef</span><span class="p">:</span><span class="w"> </span><span class="s">"my-hub-db"</span>
+</span><span id="__span-38-39"><a id="__codelineno-38-39" name="__codelineno-38-39" href="#__codelineno-38-39"></a><span class="w">    </span><span class="nt">mail</span><span class="p">:</span>
+</span><span id="__span-38-40"><a id="__codelineno-38-40" name="__codelineno-38-40" href="#__codelineno-38-40"></a><span class="w">      </span><span class="nt">smtpHost</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
+</span><span id="__span-38-41"><a id="__codelineno-38-41" name="__codelineno-38-41" href="#__codelineno-38-41"></a><span class="w">      </span><span class="nt">fromAddress</span><span class="p">:</span><span class="w"> </span><span class="s">"noreply@example.com"</span>
+</span><span id="__span-38-42"><a id="__codelineno-38-42" name="__codelineno-38-42" href="#__codelineno-38-42"></a><span class="w">      </span><span class="nt">fromName</span><span class="p">:</span><span class="w"> </span><span class="s">"Camunda"</span>
+</span><span id="__span-38-43"><a id="__codelineno-38-43" name="__codelineno-38-43" href="#__codelineno-38-43"></a><span class="w">      </span><span class="nt">credentialsSecretRef</span><span class="p">:</span>
+</span><span id="__span-38-44"><a id="__codelineno-38-44" name="__codelineno-38-44" href="#__codelineno-38-44"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"my-smtp-credentials"</span>
+</span><span id="__span-38-45"><a id="__codelineno-38-45" name="__codelineno-38-45" href="#__codelineno-38-45"></a><span class="w">        </span><span class="nt">usernameKey</span><span class="p">:</span><span class="w"> </span><span class="s">"username"</span>
+</span><span id="__span-38-46"><a id="__codelineno-38-46" name="__codelineno-38-46" href="#__codelineno-38-46"></a><span class="w">        </span><span class="nt">passwordKey</span><span class="p">:</span><span class="w"> </span><span class="s">"password"</span>
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>

@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3219,6 +3249,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The OIDC client credentials here are the defaults of the environment. A <a href="../camundaclusterpreset/">CamundaClusterPreset</a> <code>auth</code> block overrides them for its clusters, and the <code>auth</code> block of a <code>CamundaCluster</code> overrides both. When a preset or a cluster sets its own <code>clientId</code>, the audience and the client secret of this resource no longer apply to it. <a href="../../guides/authentication/#per-cluster-client">Per-cluster client</a> explains the rule. The authentication method and the identity provider connection always come from this resource.</p>
 <h2 id="claims">Claims<a class="headerlink" href="#claims" title="Permanent link">&para;</a></h2>
 <p><code>usernameClaim</code> and <code>clientIdClaim</code> name the claims that identify a caller. A token that holds the client id claim is a machine client. A token without it is a person, identified by the username claim. The claim identifies a caller and grants nothing: the <code>spec.auth.admin</code> block of a <code>CamundaCluster</code> makes a caller an administrator.</p>
+<p>A <a href="../camundamanagementcluster/">CamundaManagementCluster</a> in the <code>oidc</code> mode writes both claims into its <code>ManagementAuthConfig</code>. Optimize 8.10 and later uses them to tell a person from a machine client.</p>
 <blockquote>
 <p><strong>Caution:</strong> The claim that you name in <code>clientIdClaim</code> must be present in the tokens of machine clients only. If the tokens of persons also carry that claim, every person becomes a machine client, even after a browser login. Some providers put a client identifier in every token, for example <code>azp</code> in Keycloak. Pick a claim that the provider adds to machine tokens only.</p>
 </blockquote>
@@ -3255,15 +3286,16 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>webModeler</code></td>
 <td>public</td>
-<td><code>spec.webModeler</code> is set. It is the client of the user interface.</td>
+<td><code>spec.webModeler</code> or <code>spec.hub</code> is set. It is the client of the user interface.</td>
 </tr>
 <tr>
 <td><code>webModelerApi</code></td>
 <td>confidential</td>
-<td><code>spec.webModeler</code> is set. It is the client of the API behind that interface.</td>
+<td><code>spec.webModeler</code> or <code>spec.hub</code> is set. It is the client of the API behind that interface.</td>
 </tr>
 </tbody>
 </table>
+<p>Hub uses the two clients of Web Modeler, because Management Identity 8.10 keeps the client <code>web-modeler</code> for Hub. Hub needs no <code>console</code> client.</p>
 <p>A confidential client names a <code>clientSecretRef</code>. A public client runs in a browser and holds no secret. Camunda lists the same split in <a href="https://docs.camunda.io/docs/self-managed/components/management-identity/configuration/connect-to-an-oidc-provider/">Connect Management Identity to an identity provider</a>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaPlatformConfig</span>
@@ -3323,7 +3355,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>Two images need care in a mirror:</p>
 <ul>
 <li>Keycloak pulls the tag <code>quay-optimized-&lt;version&gt;</code>, not the bare version. Copy that tag into your mirror. Camunda publishes its Keycloak build under it, see <a href="https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment">Keycloak deployment</a>.</li>
-<li>From Camunda 8.10, Web Modeler runs from <code>camunda/hub</code> and <code>camunda/hub-websockets</code>, as the <a href="https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md">8.10 chart README</a> names. Your rename still applies at 8.10. So before you move to 8.10, copy these two images into the repositories that <code>webModelerRestapi</code> and <code>webModelerWebsockets</code> name.</li>
+<li>Hub, which replaces Console and Web Modeler from Camunda 8.10, pulls <code>camunda/hub</code> and <code>camunda/hub-websockets</code>, as the <a href="https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md">8.10 chart README</a> names. <code>hubRestapi</code> and <code>hubWebsockets</code> rename them. A rename of <code>webModelerRestapi</code> or <code>webModelerWebsockets</code> does not apply to Hub.</li>
 </ul>
 <h2 id="changes-and-referenced-secrets">Changes and referenced Secrets<a class="headerlink" href="#changes-and-referenced-secrets" title="Permanent link">&para;</a></h2>
 <p>When you change this resource, every referencing cluster rolls its pods with the new values. So does a change to a key that the clusters read from one of its Secrets. A change to the labels or annotations of a Secret rolls nothing. The Secrets live in the namespace that each reference names. The operator copies them into the namespace of each cluster that uses them, unless they already live there.</p>

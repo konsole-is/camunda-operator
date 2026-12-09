@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3221,7 +3251,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td>Follows the component rules above. <code>scratchVolume</code> replaces as a whole block. <code>postgresImage</code> and <code>activeDeadlineSeconds</code> are replaced when the cluster sets them.</td>
 </tr>
 <tr>
-<td><code>platformConfigRef</code>, <code>presetRef</code>, <code>releaseRef</code>, <code>externalUrl</code>, <code>serviceAccount</code> (the top-level block), <code>connectors.serviceAccount.name</code>, <code>storage</code>, <code>backupStorageRef</code>, <code>documentStorageRef</code>, <code>monitoring</code>, <code>suspend</code>, <code>pause</code></td>
+<td><code>platformConfigRef</code>, <code>presetRef</code>, <code>releaseRef</code>, <code>externalUrl</code>, <code>serviceAccount</code> (the top-level block), <code>secrets</code>, <code>connectors.serviceAccount.name</code>, <code>storage</code>, <code>backupStorageRef</code>, <code>documentStorageRef</code>, <code>monitoring</code>, <code>suspend</code>, <code>pause</code></td>
 <td>Instance-bound. They always come from the cluster and are rejected in a preset.</td>
 </tr>
 <tr>
@@ -3275,7 +3305,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>spec.cluster</code> is required.</li>
-<li>The instance-bound fields are rejected in <code>spec.cluster</code>: <code>platformConfigRef</code>, <code>presetRef</code>, <code>releaseRef</code>, <code>externalUrl</code>, <code>serviceAccount</code>, <code>connectors.serviceAccount.name</code>, <code>storage</code>, <code>backupStorageRef</code>, <code>documentStorageRef</code>, <code>monitoring</code>, <code>suspend</code>, and <code>pause</code>. An explicit zero value, for example <code>suspend: false</code> or an empty <code>presetRef</code>, counts as unset.</li>
+<li>The instance-bound fields are rejected in <code>spec.cluster</code>: <code>platformConfigRef</code>, <code>presetRef</code>, <code>releaseRef</code>, <code>externalUrl</code>, <code>serviceAccount</code>, <code>secrets</code>, <code>connectors.serviceAccount.name</code>, <code>storage</code>, <code>backupStorageRef</code>, <code>documentStorageRef</code>, <code>monitoring</code>, <code>suspend</code>, and <code>pause</code>. An explicit zero value, for example <code>suspend: false</code> or an empty <code>presetRef</code>, counts as unset.</li>
 <li><code>version</code> and <code>connectors.version</code> are rejected in <code>spec.cluster</code>. They belong to a <a href="../camundarelease/">CamundaRelease</a> or to the cluster.</li>
 <li>The fields of <code>spec.cluster</code> obey the same schema rules as on a <code>CamundaCluster</code>. <code>whenDeleted</code> is <code>Delete</code> or <code>Retain</code>, and the backup durations are ISO 8601 days and time. <code>auth.clientId</code> requires <code>auth.clientSecretRef</code>.</li>
 <li>The transition rules of a <code>CamundaCluster</code> do not bind a preset: a preset can lower <code>zeebe.storageSize</code>. A referencing cluster keeps its applied volumes.</li>

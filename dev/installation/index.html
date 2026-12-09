@@ -1154,6 +1154,8 @@
       
         
       
+        
+      
     
     
     
@@ -1349,6 +1351,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3283,7 +3313,7 @@
 <li>The <a href="https://cloudnative-pg.io/documentation/current/installation_upgrade/">CloudNativePG operator</a>, version 1.29 or later, if you use a <code>DatabaseServer</code> of the class <code>cloudnative-pg</code>. With an earlier version, the API server rejects the CloudNativePG cluster of a <code>DatabaseServer</code>, and <code>ClusterReady</code> reports <code>False</code>. The manager looks for the CloudNativePG CRDs when it starts. If it does not find them, every <code>DatabaseServer</code> of that class reports <code>Ready=False</code> with reason <code>CNPGNotInstalled</code>. If you install CloudNativePG after the manager, restart the manager.</li>
 <li>The <a href="https://cloudnative-pg.io/plugin-barman-cloud/docs/installation/">Barman Cloud plugin</a>, version 0.16 or later, and <a href="https://cert-manager.io/docs/installation/">cert-manager</a>, if you use a <code>DatabaseServer</code> of the class <code>cloudnative-pg</code> with <code>spec.pitr</code>. Both install into the namespace of the CloudNativePG operator. With an earlier version of the plugin, the instance pods cannot read the archive settings, and the uploads of the write-ahead log fail. Without the plugin, a <code>DatabaseServer</code> with <code>spec.pitr</code> reports <code>Ready=False</code> with reason <code>BarmanPluginNotInstalled</code>. If you install the plugin after the manager, restart the manager.</li>
 <li>A PostgreSQL server that a <code>DatabaseServerConfig</code> describes, if you use <code>Database</code> without a <code>DatabaseServer</code>. The operator runs PostgreSQL only through <code>DatabaseServer</code>.</li>
-<li>The <a href="https://www.keycloak.org/operator/installation">Keycloak Operator</a>, if you use <code>CamundaManagementCluster</code> with <code>spec.identityProvider.keycloak</code>. The other two identity provider modes do not need it. The manager looks for the Keycloak CRDs when it starts. If it does not find them, every <code>CamundaManagementCluster</code> in that mode reports <code>Ready=False</code> with reason <code>KeycloakOperatorNotInstalled</code>. If you install the Keycloak Operator after the manager, restart the manager. Install the Keycloak Operator release that matches <code>spec.identityProvider.keycloak.version</code>. With Camunda 8.9, keep that version below 26.7.0. <a href="../crds/camundamanagementcluster/#the-operator-runs-keycloak">The operator runs Keycloak</a> gives the reason. Camunda documents the same prerequisite in <a href="https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment">Keycloak deployment</a>.</li>
+<li>The <a href="https://www.keycloak.org/operator/installation">Keycloak Operator</a>, if you use <code>CamundaManagementCluster</code> with <code>spec.identityProvider.keycloak</code>. The other two identity provider modes do not need it. The manager looks for the Keycloak CRDs when it starts. If it does not find them, every <code>CamundaManagementCluster</code> in that mode reports <code>Ready=False</code> with reason <code>KeycloakOperatorNotInstalled</code>. If you install the Keycloak Operator after the manager, restart the manager. Install the Keycloak Operator release that matches <code>spec.identityProvider.keycloak.version</code>. With Camunda 8.9 or 8.10, keep that version below 26.7.0. <a href="../crds/camundamanagementcluster/#the-operator-runs-keycloak">The operator runs Keycloak</a> gives the reason. Camunda documents the same prerequisite in <a href="https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment">Keycloak deployment</a>.</li>
 </ul>
 <p>The end-to-end suite of each release runs against ECK 3.5.0, CloudNativePG 1.30.1, the Barman Cloud plugin 0.16.0, and the Keycloak Operator 26.6.4.</p>
 <h3 id="install-cloudnativepg-and-the-barman-cloud-plugin">Install CloudNativePG and the Barman Cloud plugin<a class="headerlink" href="#install-cloudnativepg-and-the-barman-cloud-plugin" title="Permanent link">&para;</a></h3>

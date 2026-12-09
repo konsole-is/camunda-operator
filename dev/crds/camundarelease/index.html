@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3225,7 +3255,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li>A cluster whose brokers run a higher version refuses the move and reports <code>Ready: False</code> with reason <code>VersionDowngradeRefused</code>. The <a href="../camundacluster/#version">CamundaCluster page</a> states the rule and the annotation that sanctions a downgrade.</li>
 <li>A cluster whose brokers run a version two or more minors below the release refuses the move and reports <code>Ready: False</code> with reason <code>VersionSkipRefused</code>. Move the release one minor at a time. The <a href="../camundacluster/#a-skipped-minor-is-refused">CamundaCluster page</a> states the rule.</li>
 <li>A server whose data directory runs another PostgreSQL major refuses the change and reports <code>Ready: False</code> with reason <code>VersionChangeRefused</code>. It keeps the major it has. The <a href="../databaseserver/#the-postgresql-version">DatabaseServer page</a> states the rule.</li>
-<li>Camunda 8.9 needs Elasticsearch 8.19 or later on major 8, or 9.2 or later on major 9. An <code>ElasticsearchCluster</code> on an earlier version reports <code>Ready: False</code> with reason <code>InvalidReference</code>.</li>
+<li>Camunda 8.9 needs Elasticsearch 8.19 or later on major 8, or 9.2 or later on major 9. An <code>ElasticsearchCluster</code> on an earlier version reports <code>Ready: False</code> with reason <code>UnsupportedVersion</code>.</li>
+<li>Camunda 8.10 needs Elasticsearch 9.4 or later on major 9. A cluster on 8.10 whose Elasticsearch runs 9.2 or 9.3 reports <code>Ready: False</code> with reason <code>UnsupportedVersion</code>. The <a href="../camundacluster/#secondary-storage">CamundaCluster page</a> lists the floor of each minor.</li>
 </ul>
 <h2 id="pinned-images">Pinned images<a class="headerlink" href="#pinned-images" title="Permanent link">&para;</a></h2>
 <p><code>spec.images</code> accepts two entries. <code>camunda</code> is the image of every orchestration cluster process, because they all run one image. <code>connectors</code> is the image of the connectors runtime. Each value is a complete reference, tag or digest included, and the operator pulls it as it is:</p>
@@ -3268,7 +3299,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The <a href="../api-reference/#camundarelease">API reference</a> lists every field of <code>CamundaRelease</code>, with its type, whether it is required, its default, and its validation.</p>
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>spec.version</code> is required and must be of the form <code>x.y.z</code>. The referencing cluster requires 8.9.0 or later on the merged spec.</li>
+<li><code>spec.version</code> is required and must be of the form <code>x.y.z</code>. A referencing cluster refuses a merged version whose minor the operator does not support, with reason <code>UnsupportedVersion</code>.</li>
 <li><code>spec.connectors.version</code> and <code>spec.elasticsearch.version</code> must be of the form <code>x.y.z</code>.</li>
 <li><code>spec.databaseServer.version</code> must be a bare number.</li>
 <li>An <code>extraEnv</code> entry sets <code>value</code> or <code>valueFrom</code>, never both.</li>

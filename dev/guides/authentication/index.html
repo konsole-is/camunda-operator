@@ -926,6 +926,8 @@
       
         
       
+        
+      
     
     
     
@@ -1345,6 +1347,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3265,7 +3295,7 @@
 <h1 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h1>
 <p>You choose the authentication method once per environment, on a <code>CamundaPlatformConfig</code>. Every <code>CamundaCluster</code> that references that platform config uses the same method. The OIDC client of one cluster and its administrators go on the <code>CamundaCluster</code>, or on a <code>CamundaClusterPreset</code> that many clusters share.</p>
 <p>The orchestration cluster supports two methods: <code>basic</code> and <code>oidc</code>. The operator uses <code>basic</code> when the platform config has no <code>auth</code> block.</p>
-<p>This guide covers the orchestration cluster. Management Identity, Console, Web Modeler, and Optimize sign in through the management plane. See <a href="../../crds/camundamanagementcluster/">CamundaManagementCluster</a> and <a href="../../crds/camundaoptimize/#authentication">CamundaOptimize</a>.</p>
+<p>This guide covers the orchestration cluster. Management Identity, Hub, and Optimize sign in through the management plane, and so do Console and Web Modeler on Camunda 8.9. See <a href="../../crds/camundamanagementcluster/">CamundaManagementCluster</a> and <a href="../../crds/camundaoptimize/#authentication">CamundaOptimize</a>.</p>
 <p>For the whole OIDC setup in one place, read <a href="#a-complete-oidc-example">A complete OIDC example</a>.</p>
 <h2 id="basic-authentication">Basic authentication<a class="headerlink" href="#basic-authentication" title="Permanent link">&para;</a></h2>
 <p>Under basic authentication the orchestration cluster stores its users itself, and every caller sends a username and a password. The operator creates the first administrator for you: the user <code>admin</code>, a member of the <code>admin</code> role. You manage every other user in the Admin web application.</p>
@@ -3730,7 +3760,7 @@
 <li><a href="../../crds/camundaplatformconfig/">CamundaPlatformConfig</a>: the authentication method and the identity provider connection.</li>
 <li><a href="../../crds/camundacluster/">CamundaCluster</a>: the per-cluster client, the administrators, and <code>externalUrl</code>.</li>
 <li><a href="../../crds/camundaclusterpreset/">CamundaClusterPreset</a>: the baseline between the platform config and the cluster, and the merge rules.</li>
-<li><a href="../../crds/camundamanagementcluster/">CamundaManagementCluster</a>: sign-in for Management Identity, Console, Web Modeler, and Optimize.</li>
+<li><a href="../../crds/camundamanagementcluster/">CamundaManagementCluster</a>: sign-in for Management Identity, Hub, Console, Web Modeler, and Optimize.</li>
 </ul>
 
 

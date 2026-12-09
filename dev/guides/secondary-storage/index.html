@@ -926,6 +926,8 @@
       
         
       
+        
+      
     
     
     
@@ -1284,6 +1286,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3165,7 +3195,7 @@
 </tr>
 <tr>
 <td>Versions</td>
-<td>Elasticsearch 8.19+ and 9.2+.</td>
+<td>Camunda 8.9: Elasticsearch 8.19 or later, or 9.2 or later. Camunda 8.10: Elasticsearch 8.19 or later, or 9.4 or later. See <a href="../../crds/camundacluster/#secondary-storage">Secondary storage</a>.</td>
 <td>See <a href="../../crds/databaseserver/#the-postgresql-version">The PostgreSQL version</a>.</td>
 </tr>
 <tr>
@@ -3223,11 +3253,11 @@
 <p>If <code>Ready</code> stays <code>False</code>, read the message of the <code>Ready</code> condition with <code>kubectl get elasticsearchcluster my-cluster-es -n my-cluster-ns -o yaml</code>.</p>
 </li>
 <li>
-<p>Make sure that the <code>SearchConfig</code> <code>my-storage-config</code> exists in the same namespace and is <code>Ready</code> with reason <code>Healthy</code>. The operator created it for you.</p>
+<p>Make sure that the <code>SearchConfig</code> <code>my-storage-config</code> exists in the same namespace and is <code>Ready</code> with reason <code>Healthy</code>. The operator created it for you. <code>VERSION</code> is the version that the Elasticsearch server reports.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>searchconfig<span class="w"> </span>my-storage-config<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>NAME                READY   REASON    ENGINE          AGE
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>my-storage-config   True    Healthy   elasticsearch   2m
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>NAME                READY   REASON    VERSION   AGE
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>my-storage-config   True    Healthy   9.2.4     2m
 </span></code></pre></div>
 </li>
 <li>
@@ -3402,7 +3432,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
 </span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
 </span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
-</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reached the server; it runs major version 17</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reached the server. It runs PostgreSQL 17</span>
 </span></code></pre></div>
 <p>If the operator cannot reach the server, or the server rejects the credentials, the reason is <code>ConnectionFailed</code>. The message names the endpoint and the error:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">status</span><span class="p">:</span>
@@ -3519,6 +3549,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-17-28"><a id="__codelineno-17-28" name="__codelineno-17-28" href="#__codelineno-17-28"></a><span class="w">  </span><span class="nt">nodeCount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 </span></code></pre></div>
 <p>Without <code>nodeCount</code>, Camunda keeps its own default replica count, see <a href="../../crds/searchconfig/#node-count">Node count</a>. The cluster names the contract in <code>spec.storage.search</code>, as in step 4 of <a href="#elasticsearch">Elasticsearch</a>.</p>
+<p>The operator connects to the endpoint with these credentials and reads the version of the server. It connects from its own namespace, so use a name that resolves there, such as <code>elasticsearch.my-es-ns.svc</code>, and let network policies allow the connection. The user needs the <code>monitor</code> cluster privilege. If the operator cannot connect, the <code>SearchConfig</code> reports <code>ConnectionFailed</code> and the cluster waits with <code>ServerVersionUnknown</code>. See <a href="../../crds/searchconfig/#server-version">Server version</a>.</p>
 <p>For PostgreSQL, write a <code>DatabaseServerConfig</code> for the server and a <code>DatabaseConfig</code> for the database. Both live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The <code>DatabaseServerConfig</code> still needs admin credentials, because the operator validates it by a connection to the server.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseConfig</span>

@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3126,7 +3156,7 @@
 </tr>
 <tr>
 <td>Consumers</td>
-<td><a href="../database/">Database</a> (through <code>serverRef</code>, to create logical databases and users), <a href="../databaseconfig/">DatabaseConfig</a> (through <code>serverRef</code>, to name the server of a logical database), <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>, <a href="../databasebackup/">DatabaseBackup</a>, and <a href="../databaserestore/">DatabaseRestore</a> (read <code>status.serverVersion</code> to pick the dump and restore tools), <a href="../pointintimerestore/">PointInTimeRestore</a> (reads <code>spec.pitr</code>)</td>
+<td><a href="../database/">Database</a> (through <code>serverRef</code>, to create logical databases and users), <a href="../databaseconfig/">DatabaseConfig</a> (through <code>serverRef</code>, to name the server of a logical database), <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>, <a href="../databasebackup/">DatabaseBackup</a>, and <a href="../databaserestore/">DatabaseRestore</a> (read <code>status.serverVersion</code> to pick the dump and restore tools), <a href="../camundacluster/">CamundaCluster</a> (reads <code>status.serverVersion</code> to check the PostgreSQL version of its minor), <a href="../pointintimerestore/">PointInTimeRestore</a> (reads <code>spec.pitr</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -3166,7 +3196,8 @@
     DBSC -.-&gt;|probes| PG["PostgreSQL server (external)"]
     DB[Database] -.-&gt;|serverRef| DBSC
     DBC[DatabaseConfig] -.-&gt;|serverRef| DBSC
-    LBR[LogicalBackupRDBMS] -.-&gt;|status.serverVersion| DBSC</code></pre> 
+    LBR[LogicalBackupRDBMS] -.-&gt;|status.serverVersion| DBSC
+    CC[CamundaCluster] -.-&gt;|status.serverVersion| DBSC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
@@ -3185,7 +3216,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ready</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"Reached</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">server;</span><span class="nv"> </span><span class="s">it</span><span class="nv"> </span><span class="s">runs</span><span class="nv"> </span><span class="s">major</span><span class="nv"> </span><span class="s">version</span><span class="nv"> </span><span class="s">17"</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"Reached</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">server.</span><span class="nv"> </span><span class="s">It</span><span class="nv"> </span><span class="s">runs</span><span class="nv"> </span><span class="s">PostgreSQL</span><span class="nv"> </span><span class="s">17"</span>
 </span></code></pre></div>
 <p><code>Ready</code> is <code>True</code> only when the server accepted the admin credentials. If the Secret or a key is missing, <code>Ready</code> is <code>False</code> with reason <code>MissingSecret</code>. If the server does not answer, <code>Ready</code> is <code>False</code> with reason <code>ConnectionFailed</code>, and the message names the host, the port, and the error.</p>
 <p>The operator probes a reachable server again every 10 minutes, so a major upgrade behind the same endpoint shows in <code>status</code> without a spec change. It probes an unreachable server again every 30 seconds. Each probe times out after 30 seconds.</p>
@@ -3196,7 +3227,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li>The content of the admin credentials Secret.</li>
 </ul>
 <p>A change to <code>spec.host</code>, <code>spec.port</code>, or the name or the keys of <code>spec.adminCredentialsSecretRef</code> names another server or another user. It therefore clears every <code>status</code> field of the last probe, until the next probe succeeds. Other spec changes, such as a <code>pitr</code> block or a recovery request, keep the record. While the server is unreachable, <code>status.serverVersion</code> and <code>status.systemIdentifier</code> keep their last values.</p>
-<p>A backup that needs <code>status.serverVersion</code> waits until the operator publishes it.</p>
+<p>A backup that needs <code>status.serverVersion</code> waits until the operator publishes it. A <code>CamundaCluster</code> on the server waits too, with <code>Ready</code> <code>False</code> and reason <code>ServerVersionUnknown</code>.</p>
 <h2 id="server-identity">Server identity<a class="headerlink" href="#server-identity" title="Permanent link">&para;</a></h2>
 <p><code>status.systemIdentifier</code> is the identity of the PostgreSQL instance behind <code>spec.host</code>. PostgreSQL generates it when it creates the data directory. It therefore names the instance, not the address. Two contracts that reach one instance under different hosts publish one value.</p>
 <p>Two rules of the operator use this value:</p>
@@ -3396,6 +3427,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../database/">Database</a>: creates logical databases and users on this server with the admin credentials.</li>
 <li><a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: reads <code>status.serverVersion</code> to run dump tools of the same major version.</li>
 <li><a href="../databasebackup/">DatabaseBackup</a> and <a href="../databaserestore/">DatabaseRestore</a>: read <code>status.serverVersion</code> to run <code>pg_dump</code> and <code>pg_restore</code> of the same major version.</li>
+<li><a href="../camundacluster/">CamundaCluster</a>: reads <code>status.serverVersion</code> to check the PostgreSQL version of its minor.</li>
 <li><a href="../pointintimerestore/">PointInTimeRestore</a>: reads <code>spec.pitr</code> and <code>status.systemIdentifier</code> before it rolls a server back.</li>
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to set up a relational database for a cluster.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how a database dump uses the server version.</li>

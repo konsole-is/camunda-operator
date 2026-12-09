@@ -1153,6 +1153,8 @@
       
         
       
+        
+      
     
     
     
@@ -1348,6 +1350,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3392,7 +3422,7 @@ To call the cluster, a feature reads the status of the <code>CamundaCluster</cod
 </tr>
 <tr>
 <td><code>camunda.io/cluster</code>, <code>camunda.io/cluster-namespace</code>, and <code>camunda.io/component: web-modeler-cluster-user</code></td>
-<td>The Web Modeler user Secrets</td>
+<td>The user Secrets of Web Modeler and Hub</td>
 <td><a href="../crds/camundamanagementcluster/#deploy-to-a-cluster">CamundaManagementCluster: Deploy to a cluster</a></td>
 </tr>
 <tr>
@@ -3447,7 +3477,7 @@ To call the cluster, a feature reads the status of the <code>CamundaCluster</cod
 An <code>ElasticsearchCluster</code> writes a <code>SearchConfig</code>. A <code>Database</code> writes a <code>DatabaseConfig</code>. A <code>CamundaManagementCluster</code> writes a <code>ManagementAuthConfig</code>. A <code>CamundaCluster</code> reads the <code>SearchConfig</code> or the <code>DatabaseConfig</code> that <code>spec.storage</code> names, and does not know who wrote it.</p>
 <p>You can also write a contract by hand, or let another tool write it. An Elasticsearch cluster that the operator does not manage, or a bucket that another tool provisions, looks the same to the consumer.</p>
 <p>The group <code>providers.camunda.io</code> holds the kinds of a backend that runs through an operator that this operator does not install. Today these are <code>ElasticsearchCluster</code>, which runs Elasticsearch through ECK, its preset, and <code>CloudNativePGSettings</code>, the settings of the servers that run on CloudNativePG. The backend publishes a contract of the core group <code>core.camunda.io</code>. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.</p>
-<p>The operator validates every contract and reports the result on <code>Ready</code>. It checks that the referenced Secrets and resources exist. For a <code>DatabaseServerConfig</code>, it also connects to the server. It provisions nothing from a contract.</p>
+<p>The operator validates every contract and reports the result on <code>Ready</code>. It checks that the referenced Secrets and resources exist. For a <code>DatabaseServerConfig</code> and a <code>SearchConfig</code>, it also connects to the server and reads its version. It provisions nothing from a contract.</p>
 <p><a href="../crds/#how-the-kinds-relate">How the kinds relate</a> shows which kind writes and reads each contract.</p>
 <h2 id="a-class-names-who-provides-a-database-server">A class names who provides a database server<a class="headerlink" href="#a-class-names-who-provides-a-database-server" title="Permanent link">&para;</a></h2>
 <p>A <code>DatabaseServer</code> does not say how it runs. It names a <a href="../crds/databaseserverclass/">DatabaseServerClass</a>, and the class names a controller in <code>spec.controller</code>. That controller provides the server. The operator brings the controller <code>camunda.io/cloudnative-pg</code> and creates its class <code>cloudnative-pg</code>. A plugin can bring a controller for another provider, for example a managed database of a cloud.</p>
@@ -3667,7 +3697,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>To use the custom resources from Go, see <a href="../go-api/">Use the API types from Go</a>.</p>
 <h2 id="support-policy">Support policy<a class="headerlink" href="#support-policy" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Camunda 8.9 and later.</strong> The operator runs the orchestration cluster of Camunda 8.9 and later. A <code>CamundaCluster</code> with a lower version reports <code>InvalidReference</code>, and the message contains <code>is below the supported floor 8.9.0</code>.</li>
+<li><strong>Camunda 8.9 and 8.10.</strong> The operator runs Camunda 8.9 and 8.10. A <code>CamundaCluster</code>, <code>CamundaOptimize</code>, or <code>CamundaManagementCluster</code> on another minor reports <code>UnsupportedVersion</code>. The message contains <code>is not supported: the operator supports 8.9 and 8.10</code>.</li>
 <li><strong>Minor releases are the test matrix.</strong> Each release of the operator is tested against the newest patch of each supported Camunda minor.</li>
 <li><strong>Elasticsearch through ECK, PostgreSQL through CloudNativePG.</strong> <code>ElasticsearchCluster</code> needs the ECK operator. A <code>DatabaseServer</code> of the class <code>cloudnative-pg</code> needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. <code>Database</code> creates a logical database on any PostgreSQL server, whether a <code>DatabaseServer</code> runs it or you do. See <a href="../installation/#requirements">Installation</a>.</li>
 </ul>

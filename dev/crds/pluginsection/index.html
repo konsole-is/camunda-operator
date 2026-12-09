@@ -924,6 +924,8 @@
       
         
       
+        
+      
     
     
     
@@ -1119,6 +1121,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3157,12 +3187,12 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>externalAccess</code></td>
 <td><code>externalUrl</code>, <code>grpcHost</code>, <code>optimizeUrl</code>, <code>managementHost</code></td>
-<td><code>externalUrl</code> fills the external URL of the <code>CamundaCluster</code>, and <code>optimizeUrl</code> the external URL of its <code>CamundaOptimize</code>. <code>managementHost</code> fills the five URLs of the <code>CamundaManagementCluster</code>: <code>https://&lt;host&gt;/auth</code>, <code>/identity</code>, <code>/console</code>, <code>/modeler</code>, and <code>/modeler-ws</code>. <code>grpcHost</code> fills no field.</td>
+<td><code>externalUrl</code> fills the external URL of the <code>CamundaCluster</code>, and <code>optimizeUrl</code> the external URL of its <code>CamundaOptimize</code>. <code>managementHost</code> fills the seven URLs of the <code>CamundaManagementCluster</code>: <code>https://&lt;host&gt;/auth</code>, <code>/identity</code>, <code>/console</code>, <code>/modeler</code>, <code>/modeler-ws</code>, <code>/hub</code>, and <code>/hub-ws</code>. <code>grpcHost</code> fills no field.</td>
 </tr>
 <tr>
 <td><code>managementDatabases</code></td>
 <td><code>keycloakDatabaseConfig</code>, <code>identityDatabaseConfig</code>, <code>webModelerDatabaseConfig</code></td>
-<td>The database references of Keycloak, Management Identity, and Web Modeler in the <code>CamundaManagementCluster</code>.</td>
+<td>The database references of Keycloak, Management Identity, and Web Modeler or Hub in the <code>CamundaManagementCluster</code>. Hub uses the management database of Web Modeler, so a plane that moves to Hub keeps its projects.</td>
 </tr>
 <tr>
 <td><code>connectorsIdentity</code></td>

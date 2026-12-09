@@ -1013,6 +1013,8 @@
       
         
       
+        
+      
     
     
     
@@ -1208,6 +1210,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -2994,10 +3024,10 @@
 
 <h1 id="camunda-operator">Camunda Operator<a class="headerlink" href="#camunda-operator" title="Permanent link">&para;</a></h1>
 <p><img alt="Camunda Operator: run Camunda 8 as a service on Kubernetes" src="assets/landing-hero.webp" /></p>
-<p>A Kubernetes operator that runs <a href="https://docs.camunda.io/">Camunda 8.9+</a> orchestration clusters.
+<p>A Kubernetes operator that runs <a href="https://docs.camunda.io/">Camunda 8.9 and 8.10</a> orchestration clusters.
 You describe a cluster in one resource. The operator creates the workloads, wires the storage, and keeps the cluster healthy.</p>
 <p>The operator also runs what a cluster needs around it: Elasticsearch through ECK, PostgreSQL through CloudNativePG, and backups to a bucket.
-It runs the management plane too: Management Identity, Console, and Web Modeler, over as many orchestration clusters as you give it. A <code>CamundaOptimize</code> runs Optimize for one cluster.</p>
+It runs the management plane too, over as many orchestration clusters as you give it. The plane is Management Identity with Hub, or with Console and Web Modeler on Camunda 8.9. A <code>CamundaOptimize</code> runs Optimize for one cluster.</p>
 <h2 id="start-here">Start here<a class="headerlink" href="#start-here" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="getting-started/">Getting started</a>: from an empty cluster to a running Camunda cluster you can log in to.</li>
@@ -3011,9 +3041,10 @@ It runs the management plane too: Management Identity, Console, and Web Modeler,
 <li><a href="guides/presets/">Presets</a>: write the sizing and the defaults once, then create a cluster in a few lines.</li>
 <li><a href="guides/secondary-storage/">Secondary storage</a>: Elasticsearch or PostgreSQL, and how each connects to a cluster.</li>
 <li><a href="guides/authentication/">Authentication</a>: basic authentication, OIDC, administrators.</li>
-<li><a href="guides/management-plane/">Management plane</a>: Management Identity, Console, and Web Modeler over your clusters.</li>
+<li><a href="guides/management-plane/">Management plane</a>: Management Identity and Hub, or Console and Web Modeler, over your clusters.</li>
 <li><a href="guides/backup/">Backup</a>: set up a bucket and take backups.</li>
 <li><a href="guides/operations/">Operations</a>: status, suspend, storage growth, password rotation, monitoring.</li>
+<li><a href="guides/upgrade-8-9-to-8-10/">Upgrade Camunda 8.9 to 8.10</a>: move the clusters, Optimize, and the management plane to 8.10.</li>
 </ul>
 <h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
 <ul>

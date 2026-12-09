@@ -926,6 +926,8 @@
       
         
       
+        
+      
     
     
     
@@ -1234,6 +1236,34 @@
     
   
     Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-8-9-to-8-10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Camunda 8.9 to 8.10
   
 
     
@@ -3157,7 +3187,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="nt">externalUrl</span><span class="p">:</span><span class="w"> </span><span class="s">"https://orders.camunda.example.com"</span>
 </span></code></pre></div>
 <p>The broker count, the partitions, the volumes, the connectors, the backup policy, and the administrators all come from the preset <code>medium</code>. The versions come from the release <code>camunda-8-9-4</code>. The authentication method and the identity provider come from the platform config <code>production</code>.</p>
-<p>A cluster sets the fields that belong to it alone: the references, the URL, the ServiceAccount, monitoring, <code>suspend</code>, and <code>pause</code>. The name of the connectors ServiceAccount also belongs to the cluster alone. The API server rejects a preset that sets one of them, or that sets <code>version</code> or <code>connectors.version</code>. The <a href="../../crds/camundaclusterpreset/#validation-rules">validation rules</a> list them. A preset can set the annotations of <code>connectors.serviceAccount</code>, so every cluster on it gives its connectors the same role settings.</p>
+<p>A cluster sets the fields that belong to it alone: the references, the URL, the ServiceAccount, <code>secrets</code>, monitoring, <code>suspend</code>, and <code>pause</code>. The name of the connectors ServiceAccount also belongs to the cluster alone. The API server rejects a preset that sets one of them, or that sets <code>version</code> or <code>connectors.version</code>. The <a href="../../crds/camundaclusterpreset/#validation-rules">validation rules</a> list them. A preset can set the annotations of <code>connectors.serviceAccount</code>, so every cluster on it gives its connectors the same role settings.</p>
 <p>An <code>ElasticsearchCluster</code> works the same way. The instance-bound fields are <code>presetRef</code>, <code>releaseRef</code>, <code>searchConfig</code>, and <code>suspend</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io/v1</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ElasticsearchCluster</span>
@@ -3237,7 +3267,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <p>The backup policy of the preset takes effect on a cluster that sets <code>spec.backupStorageRef</code>. A cluster without a bucket takes no backups and ignores the policy. See the <a href="../backup/">backup guide</a>.</p>
 <p>The <a href="../../crds/camundaclusterpreset/">CamundaClusterPreset</a> and <a href="../../crds/elasticsearchclusterpreset/">ElasticsearchClusterPreset</a> pages give the merge rules and the fields that a preset must not set.</p>
-<p>Two ready-to-apply presets are in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets"><code>config/example/presets</code></a>, and the release that the example clusters and their storage name is in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases"><code>config/example/releases</code></a>. The <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example">example inventories</a> next to them name both. A <code>CamundaCluster</code> there keeps its references and the fields that belong to that one cluster. The example release is <code>camunda-8-9</code>, a release that you edit in place, see <a href="#change-a-fleet">Change a fleet</a>.</p>
+<p>Two ready-to-apply presets are in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets"><code>config/example/presets</code></a>, and the release that the example clusters and their storage name is in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases"><code>config/example/releases</code></a>. The <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example">example inventories</a> next to them name both. A <code>CamundaCluster</code> there keeps its references and the fields that belong to that one cluster. The example release is <code>camunda-8-10</code>, a release that you edit in place, see <a href="#change-a-fleet">Change a fleet</a>.</p>
 <h2 id="override-one-field">Override one field<a class="headerlink" href="#override-one-field" title="Permanent link">&para;</a></h2>
 <p>A cluster overrides a field of the preset by setting it. The other fields of the preset stay, except where the <a href="../../crds/camundaclusterpreset/#merge-rules">merge rules</a> say otherwise, for example for <code>auth.clientId</code>. A cluster that needs more brokers than <code>medium</code> gives, and nothing else:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3260,7 +3290,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>When you edit a preset, every cluster that references it takes the new baseline and rolls its pods. A change of <code>auth.basic.adminEmail</code> rolls no pods. A new <code>auth.basic.passwordRotation</code> rotates the admin password of each cluster and rolls only the connectors pods. A larger <code>storageSize</code> grows the volumes of every cluster in place. A lower <code>storageSize</code> is ignored for a cluster that applied a larger size. That cluster keeps its volumes and records the event <code>StorageShrinkIgnored</code>. A new <code>storageClassName</code> reaches only the clusters that do not have a broker StatefulSet yet. A cluster that inherits the class and has a broker StatefulSet, also a suspended one, keeps its class and records the event <code>StorageClassChangeIgnored</code>. Volumes that <code>whenDeleted: Retain</code> kept from a deleted cluster of the same name keep their class.</p>
 <p>You can roll versions in two ways. Name the release for the way you pick:</p>
 <ul>
-<li>To move every resource at one time, edit the release in place. Name it for the minor line, for example <code>camunda-8-9</code>. Every resource that references it rolls its pods, whatever preset sizes it.</li>
+<li>To move every resource at one time, edit the release in place. Name it for the minor line, for example <code>camunda-8-10</code>. Every resource that references it rolls its pods, whatever preset sizes it.</li>
 <li>To move resources in steps, keep one release per version, for example <code>camunda-8-9-4</code>. Create the next one, for example <code>camunda-8-9-5</code>. Then move resources to it one at a time by changing <code>releaseRef</code>. When every resource is on the new release, delete the old one.</li>
 </ul>
 <p>The examples on this page use the second way.</p>
