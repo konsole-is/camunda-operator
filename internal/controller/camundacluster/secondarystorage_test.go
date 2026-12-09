@@ -344,7 +344,7 @@ func TestClaimStorageWaitsUnderThePodsOnAFreeBackend(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	storage := components.Storage{Storage: searchStorage("https://es.data.svc:9200")}
+	storage := components.Storage{Storage: searchStorage(t, "https://es.data.svc:9200")}
 	key, unaddressed := (storage).ClaimKey()
 	require.Nil(t, unaddressed)
 	claim := components.StorageClaimSchema().LeaseName(key)
@@ -430,7 +430,7 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	storage := components.Storage{Storage: searchStorage("https://es.data.svc:9200")}
+	storage := components.Storage{Storage: searchStorage(t, "https://es.data.svc:9200")}
 	key, unaddressed := (storage).ClaimKey()
 	require.Nil(t, unaddressed)
 	self := &v1.CamundaCluster{
@@ -611,7 +611,7 @@ func TestClaimStorageReportsAForeignLeaseAsUnwatched(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	in := &components.Input{Storage: components.Storage{Storage: searchStorage("https://es.data.svc:9200")}}
+	in := &components.Input{Storage: components.Storage{Storage: searchStorage(t, "https://es.data.svc:9200")}}
 	key, unaddressed := (in.Storage).ClaimKey()
 	require.Nil(t, unaddressed)
 	foreign := &coordinationv1.Lease{ObjectMeta: metav1.ObjectMeta{
@@ -733,19 +733,16 @@ func TestStorageHandover(t *testing.T) {
 
 // searchStorage is the resolved storage of the search contract apps/storage
 // at endpoint, with the contract as its read returned it.
-func searchStorage(endpoint string) clusterstorage.Storage {
-	key := types.NamespacedName{Namespace: "apps", Name: "storage"}
+func searchStorage(t *testing.T, endpoint string) clusterstorage.Storage {
+	t.Helper()
 
-	return clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  key,
-			Object: &v1.SearchConfig{
-				ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name},
-			},
-		},
-		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
-	}
+	storage, failure := clusterstorage.NewSearchStorage(&v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "storage"},
+		Spec:       v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+	})
+	require.Nil(t, failure)
+
+	return *storage
 }
 
 // storageClaimPodClient builds a fake client for the handover gate. The fake

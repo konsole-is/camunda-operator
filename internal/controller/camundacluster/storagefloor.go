@@ -24,49 +24,46 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
-// The kinds of storage server that storageFloor checks.
-const (
-	storageKindPostgres      = "PostgreSQL"
-	storageKindElasticsearch = "Elasticsearch"
-)
+// storageServer is a kind of storage server with a version floor for each
+// Camunda minor.
+type storageServer interface {
+	AllowsVersion(facts camundaversion.Facts, version string) bool
+	FloorText(facts camundaversion.Facts) string
+}
 
-// storageFloor refuses a storage server that the cluster's minor does not support.
-// kind is storageKindPostgres, with a major such as "14" as serverVersion, or
-// storageKindElasticsearch, with a version such as "9.2.8". A cluster version
-// whose minor the operator does not support passes, because no floor exists
-// for it. A server version that does not parse is refused.
-func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreCheckFailure {
+// postgresServer is the PostgreSQL server of a database contract. Its
+// version is a major, such as "14".
+type postgresServer struct{}
+
+func (postgresServer) AllowsVersion(facts camundaversion.Facts, version string) bool {
+	return facts.PostgresMajor.AllowsVersion(version)
+}
+
+func (postgresServer) FloorText(facts camundaversion.Facts) string {
+	return fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)
+}
+
+// storageFloor refuses a storage server that the cluster's minor does not
+// support. A cluster version whose minor the operator does not support
+// passes, because no floor exists for it. A server version that does not
+// parse is refused.
+func storageFloor(clusterVersion string, server storageServer, serverVersion string) *conditions.PreCheckFailure {
 	minor, err := camundaversion.MinorOf(clusterVersion)
 	if err != nil {
 		return nil
 	}
 	facts, ok := camundaversion.FactsFor(minor)
-	if !ok {
-		return nil
-	}
-
-	var floor string
-	switch kind {
-	case storageKindPostgres:
-		if facts.PostgresMajor.AllowsVersion(serverVersion) {
-			return nil
-		}
-		floor = fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)
-	case storageKindElasticsearch:
-		if facts.Elasticsearch.AllowsVersion(serverVersion) {
-			return nil
-		}
-		floor = fmt.Sprintf(
-			"Elasticsearch 8.%d or later, or 9.%d or later",
-			facts.Elasticsearch.Major8Minor,
-			facts.Elasticsearch.Major9Minor,
-		)
-	default:
+	if !ok || server.AllowsVersion(facts, serverVersion) {
 		return nil
 	}
 
 	return &conditions.PreCheckFailure{
-		Reason:  v1.ReasonUnsupportedVersion,
-		Message: fmt.Sprintf("Camunda %s needs %s: the server version is %s", minor, floor, serverVersion),
+		Reason: v1.ReasonUnsupportedVersion,
+		Message: fmt.Sprintf(
+			"Camunda %s needs %s: the server version is %s",
+			minor,
+			server.FloorText(facts),
+			serverVersion,
+		),
 	}
 }

@@ -30,7 +30,7 @@ import (
 )
 
 // The names and paths of the JVM trust store that the processes run with when
-// their Elasticsearch carries a private certificate authority.
+// their search engine carries a private certificate authority.
 const (
 	// InitContainerTrustStore is the init container that builds the trust
 	// store. It runs the image of the process, which already ships keytool.
@@ -153,7 +153,7 @@ func trustStoreMutation(in Input, p Process) workloadMutation {
 }
 
 // usesTrustStore reports whether a process runs with the JVM trust store: its
-// secondary storage is an Elasticsearch that names a certificate authority.
+// secondary storage is a search engine that names a certificate authority.
 //
 // The gate is the caSecretRef of the binding, not the kind of resource that
 // published it. An ElasticsearchCluster always names one, and a hand-written
@@ -209,7 +209,7 @@ func trustStoreMount(readOnly bool) corev1.VolumeMount {
 // JAVA_TOOL_OPTIONS entry of env, in place.
 //
 // A value that already names a trust store file is left alone. The user
-// then owns the trust of the JVM, and the Elasticsearch CA must be in that
+// then owns the trust of the JVM, and the search engine CA must be in that
 // store.
 //
 // An entry that reads its value from a reference is left alone too, because a

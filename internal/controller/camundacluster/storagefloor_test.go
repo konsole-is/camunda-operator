@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // The suite runs no DatabaseServerConfig controller, so a spec writes the
@@ -195,36 +196,41 @@ func recordProbe(server *v1.DatabaseServerConfig, major string) {
 func TestStorageFloor(t *testing.T) {
 	t.Parallel()
 
+	elasticsearch, err := searchengine.For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
+	postgres := postgresServer{}
+
 	tests := []struct {
-		name          string
-		cluster, kind string
-		server        string
-		wantMessage   string
+		name        string
+		cluster     string
+		storage     storageServer
+		server      string
+		wantMessage string
 	}{
 		{
-			name: "8.10 on PostgreSQL 14", cluster: "8.10.13", kind: storageKindPostgres, server: "14",
+			name: "8.10 on PostgreSQL 14", cluster: "8.10.13", storage: postgres, server: "14",
 			wantMessage: "Camunda 8.10 needs PostgreSQL 15 or later: the server version is 14",
 		},
-		{name: "8.10 on PostgreSQL 15", cluster: "8.10.13", kind: storageKindPostgres, server: "15"},
-		{name: "8.9 on PostgreSQL 14", cluster: "8.9.31", kind: storageKindPostgres, server: "14"},
+		{name: "8.10 on PostgreSQL 15", cluster: "8.10.13", storage: postgres, server: "15"},
+		{name: "8.9 on PostgreSQL 14", cluster: "8.9.31", storage: postgres, server: "14"},
 		{
-			name: "8.9 on PostgreSQL 13", cluster: "8.9.31", kind: storageKindPostgres, server: "13",
+			name: "8.9 on PostgreSQL 13", cluster: "8.9.31", storage: postgres, server: "13",
 			wantMessage: "Camunda 8.9 needs PostgreSQL 14 or later: the server version is 13",
 		},
 		{
-			name: "a PostgreSQL version that is not a number", cluster: "8.9.31", kind: storageKindPostgres,
+			name: "a PostgreSQL version that is not a number", cluster: "8.9.31", storage: postgres,
 			server:      "latest",
 			wantMessage: "Camunda 8.9 needs PostgreSQL 14 or later: the server version is latest",
 		},
 		{
-			name: "8.10 on Elasticsearch 9.2", cluster: "8.10.13", kind: storageKindElasticsearch, server: "9.2.8",
+			name: "8.10 on Elasticsearch 9.2", cluster: "8.10.13", storage: elasticsearch, server: "9.2.8",
 			wantMessage: "Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server version is 9.2.8",
 		},
-		{name: "8.10 on Elasticsearch 9.4", cluster: "8.10.13", kind: storageKindElasticsearch, server: "9.4.0"},
-		{name: "8.10 on Elasticsearch 8.19", cluster: "8.10.13", kind: storageKindElasticsearch, server: "8.19.26"},
-		{name: "8.9 on Elasticsearch 9.2", cluster: "8.9.31", kind: storageKindElasticsearch, server: "9.2.8"},
+		{name: "8.10 on Elasticsearch 9.4", cluster: "8.10.13", storage: elasticsearch, server: "9.4.0"},
+		{name: "8.10 on Elasticsearch 8.19", cluster: "8.10.13", storage: elasticsearch, server: "8.19.26"},
+		{name: "8.9 on Elasticsearch 9.2", cluster: "8.9.31", storage: elasticsearch, server: "9.2.8"},
 		{
-			name: "8.9 on Elasticsearch 8.18", cluster: "8.9.31", kind: storageKindElasticsearch, server: "8.18.3",
+			name: "8.9 on Elasticsearch 8.18", cluster: "8.9.31", storage: elasticsearch, server: "8.18.3",
 			wantMessage: "Camunda 8.9 needs Elasticsearch 8.19 or later, or 9.2 or later: the server version is 8.18.3",
 		},
 	}
@@ -233,7 +239,7 @@ func TestStorageFloor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			failure := storageFloor(tt.cluster, tt.kind, tt.server)
+			failure := storageFloor(tt.cluster, tt.storage, tt.server)
 			if tt.wantMessage == "" {
 				assert.Nil(t, failure)
 				return

@@ -270,7 +270,7 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 			return failure
 		}
 		if failure := storageFloor(
-			in.Effective.Version, storageKindElasticsearch, contract.Status.ServerVersion,
+			in.Effective.Version, storage.Engine, contract.Status.ServerVersion,
 		); failure != nil {
 			return failure
 		}
@@ -282,7 +282,7 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	if failure := serverVersionUnknown(server); failure != nil {
 		return failure
 	}
-	if failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion); failure != nil {
+	if failure := storageFloor(in.Effective.Version, postgresServer{}, server.Status.ServerVersion); failure != nil {
 		return failure
 	}
 
@@ -413,9 +413,10 @@ func (res *resolver) warnReferencedJavaToolOptions(_ context.Context, in *compon
 		"Processes %s read JAVA_TOOL_OPTIONS from a reference, "+
 			"so the operator cannot add the trust store options. "+
 			"The operator builds the trust store at %s. "+
-			"If the referenced value does not name it, the Elasticsearch export fails",
+			"If the referenced value does not name it, the %s export fails",
 		strings.Join(referenced, ", "),
 		components.TrustStorePath,
+		in.Storage.Engine.DisplayName,
 	)
 
 	return nil

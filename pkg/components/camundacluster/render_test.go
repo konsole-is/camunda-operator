@@ -271,6 +271,56 @@ func TestRenderElasticsearchWithCA(t *testing.T) {
 	assert.Equal(t, corev1.VolumeMount{Name: "es-ca", MountPath: "/etc/camunda/es-ca", ReadOnly: true}, r.mounts[0])
 }
 
+// The renderer names no storage key of its own: each one comes from the
+// engine of the storage.
+func TestRenderSearchStorageKeysComeFromTheEngine(t *testing.T) {
+	t.Parallel()
+
+	keys := searchengine.StorageKeys{
+		URL:                     "fake.url",
+		Username:                "fake.username",
+		Password:                "fake.password",
+		IndexReplicas:           "fake.index-replicas",
+		SecurityEnabled:         "fake.security.enabled",
+		SecurityCertificatePath: "fake.security.certificate-path",
+		SecurityVerifyHostname:  "fake.security.verify-hostname",
+		SecuritySelfSigned:      "fake.security.self-signed",
+		BackupRepositoryName:    "fake.backup.repository-name",
+	}
+	in := newInput(t, func(in *Input) {
+		in.Storage.Engine.Storage = keys
+		in.Storage.Search.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-http-certs-public", Key: "ca.crt"}
+		in.Storage.Search.SnapshotRepository = "camunda-snapshots"
+		in.Effective.IndexReplicas = new(int32(1))
+		in.Backup = s3Bucket()
+	})
+	r := render(in, process(t, in, ComponentZeebe))
+
+	assertEnv(t, r.env, keys.URL.Env(), "https://es-http.my-cluster-ns.svc:9200")
+	assertSecretEnv(t, r.env, keys.Username.Env(), "es-user", "username")
+	assertSecretEnv(t, r.env, keys.Password.Env(), "es-user", "password")
+	assertEnv(t, r.env, keys.IndexReplicas.Env(), "1")
+	assertEnv(t, r.env, keys.SecurityEnabled.Env(), "true")
+	assertEnv(t, r.env, keys.SecurityCertificatePath.Env(), "/etc/camunda/es-ca/ca.crt")
+	assertEnv(t, r.env, keys.SecurityVerifyHostname.Env(), "true")
+	assertEnv(t, r.env, keys.SecuritySelfSigned.Env(), "false")
+	assertEnv(t, r.env, keys.BackupRepositoryName.Env(), "camunda-snapshots")
+
+	for _, key := range []camundaconfig.Key{
+		camundaconfig.KeyElasticsearchURL,
+		camundaconfig.KeyElasticsearchUsername,
+		camundaconfig.KeyElasticsearchPassword,
+		camundaconfig.KeyElasticsearchIndexReplicas,
+		camundaconfig.KeyElasticsearchSecurityEnabled,
+		camundaconfig.KeyElasticsearchSecurityCertificatePath,
+		camundaconfig.KeyElasticsearchSecurityVerifyHostname,
+		camundaconfig.KeyElasticsearchSecuritySelfSigned,
+		camundaconfig.KeyBackupRepositoryName,
+	} {
+		assertNoEnv(t, r.env, key.Env())
+	}
+}
+
 func TestRenderElasticsearchIndexReplicas(t *testing.T) {
 	t.Parallel()
 
