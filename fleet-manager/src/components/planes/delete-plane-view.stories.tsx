@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ComponentProps } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { deleteProgress } from "@/components/cluster/delete-cluster-model";
 import { deleteClaimSteps } from "@/lib/claims/deletion";
@@ -132,6 +133,8 @@ const remove = deleteClaimSteps(
   "Delete the management plane plane-a",
 ).remove;
 
+type Props = ComponentProps<typeof DeletePlaneView>;
+
 const meta = {
   title: "planes/DeletePlaneView",
   component: DeletePlaneView,
@@ -143,8 +146,8 @@ const meta = {
     remove,
     policyStep: false,
     onPick: fn(),
-    preview: fn(async () => ({ objects: [], errors: [] })),
-    apply: fn(async () => ({ ok: true as const, mode: "direct" as const })),
+    preview: fn<Props["preview"]>(async () => ({ objects: [], errors: [] })),
+    apply: fn<Props["apply"]>(async () => ({ ok: true, mode: "direct" })),
     show: fn(),
     onWritten: fn(),
     onStopWaiting: fn(),

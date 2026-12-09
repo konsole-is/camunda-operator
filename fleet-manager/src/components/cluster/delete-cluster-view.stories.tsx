@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ComponentProps } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { deleteClaimSteps } from "@/lib/claims/deletion";
 import type { Resource } from "@/lib/k8s/kinds";
@@ -228,6 +229,8 @@ const remove = deleteClaimSteps(
   "Delete the cluster orders",
 );
 
+type Props = ComponentProps<typeof DeleteClusterView>;
+
 const meta = {
   title: "cluster/DeleteClusterView",
   component: DeleteClusterView,
@@ -239,8 +242,8 @@ const meta = {
     remove: remove.remove,
     policyStep: false,
     onPick: fn(),
-    preview: fn(async () => ({ objects: [], errors: [] })),
-    apply: fn(async () => ({ ok: true as const, mode: "direct" as const })),
+    preview: fn<Props["preview"]>(async () => ({ objects: [], errors: [] })),
+    apply: fn<Props["apply"]>(async () => ({ ok: true, mode: "direct" })),
     show: fn(),
     onWritten: fn(),
     onStopWaiting: fn(),
