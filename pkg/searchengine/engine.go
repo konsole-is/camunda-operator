@@ -106,8 +106,10 @@ func For(engine v1.SearchEngine) (Engine, error) {
 			},
 			Exporter: Exporter{
 				// ElasticsearchExporter.java of the camunda/camunda repository.
-				// It is packaged with the binary, so the config names no jar
-				// path.
+				// From 8.8 on, the Camunda Exporter writes the indices of the
+				// orchestration cluster, and this exporter writes the
+				// zeebe-record indices for Optimize only. It is packaged with
+				// the binary, so the config names no jar path.
 				ClassName:     "io.camunda.zeebe.exporter.ElasticsearchExporter",
 				ClassNameKey:  camundaconfig.KeyExporterElasticsearchClassName,
 				URL:           camundaconfig.KeyExporterElasticsearchURL,

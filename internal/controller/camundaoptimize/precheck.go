@@ -217,7 +217,7 @@ func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize)
 		return out, err
 	}
 
-	if err := res.resolveElasticsearch(ctx, storage, &out); err != nil {
+	if err := res.resolveSearch(ctx, storage, &out); err != nil {
 		return out, err
 	}
 
@@ -473,11 +473,12 @@ func (res *resolver) resolvePlatform(ctx context.Context, cluster *v1.CamundaClu
 	return nil
 }
 
-// resolveElasticsearch fills both storage views: the one the Optimize pods
-// read and the one the exporter patch carries. The contract lives in the
-// namespace of the Optimize instance and of its cluster, so both views name
-// the Secrets of that namespace and the two agree.
-func (res *resolver) resolveElasticsearch(
+// resolveSearch fills both storage views and the engine that names their
+// variables: the one the Optimize pods read and the one the exporter patch
+// carries. The contract lives in the namespace of the Optimize instance and of
+// its cluster, so both views name the Secrets of that namespace and the two
+// agree.
+func (res *resolver) resolveSearch(
 	ctx context.Context,
 	storage *clusterstorage.Storage,
 	out *resolved,
@@ -496,6 +497,7 @@ func (res *resolver) resolveElasticsearch(
 		}
 	}
 	out.Input.Storage = *search
+	out.Input.Engine = storage.Engine
 	out.ExporterStorage = *search
 
 	return nil

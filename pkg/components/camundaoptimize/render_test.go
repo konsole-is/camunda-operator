@@ -24,6 +24,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // envValueNamed returns the literal value of the named variable.
@@ -94,11 +95,47 @@ func TestBaseEnvSplitsTheElasticsearchEndpoint(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			env := baseEnv(newInput(t, func(in *Input) { in.Storage.Endpoint = tc.endpoint }), ComponentWebapp)
-			assert.Equal(t, tc.host, envValueNamed(t, env, envElasticsearchHost))
-			assert.Equal(t, tc.port, envValueNamed(t, env, envElasticsearchPort))
-			assert.Equal(t, tc.ssl, envValueNamed(t, env, envElasticsearchSSLEnabled))
+			in := newInput(t, func(in *Input) { in.Storage.Endpoint = tc.endpoint })
+			env := baseEnv(in, ComponentWebapp)
+			assert.Equal(t, tc.host, envValueNamed(t, env, in.Engine.Optimize.Host))
+			assert.Equal(t, tc.port, envValueNamed(t, env, in.Engine.Optimize.Port))
+			assert.Equal(t, tc.ssl, envValueNamed(t, env, in.Engine.Optimize.SSLEnabled))
 		})
+	}
+}
+
+// The renderer names no search variable of its own: the database value and
+// each name come from the engine of the input.
+func TestBaseEnvSearchNamesComeFromTheEngine(t *testing.T) {
+	t.Parallel()
+
+	names := searchengine.OptimizeEnv{
+		Database:               "fake",
+		Host:                   "FAKE_HOST",
+		Port:                   "FAKE_PORT",
+		Username:               "FAKE_USERNAME",
+		Password:               "FAKE_PASSWORD",
+		SSLEnabled:             "FAKE_SSL_ENABLED",
+		CertificateAuthorities: "FAKE_CERTIFICATE_AUTHORITIES",
+		SelfSigned:             "FAKE_SELF_SIGNED",
+		IndexReplicas:          "FAKE_INDEX_REPLICAS",
+	}
+	in := fixtureRealistic(t)
+	in.Engine.Optimize = names
+	env := baseEnv(in, ComponentWebapp)
+
+	assert.Equal(t, "fake", envValueNamed(t, env, envDatabase))
+	assert.Equal(t, "elasticsearch.camunda.svc", envValueNamed(t, env, names.Host))
+	assert.Equal(t, "9200", envValueNamed(t, env, names.Port))
+	assert.Equal(t, "true", envValueNamed(t, env, names.SSLEnabled))
+	assert.Equal(t, "/etc/camunda/es-ca/ca.crt", envValueNamed(t, env, names.CertificateAuthorities))
+	assert.Equal(t, "false", envValueNamed(t, env, names.SelfSigned))
+	assert.Equal(t, "1", envValueNamed(t, env, names.IndexReplicas))
+	assert.Contains(t, envNames(env), names.Username)
+	assert.Contains(t, envNames(env), names.Password)
+
+	for _, name := range envNames(env) {
+		assert.NotContains(t, name, "ELASTICSEARCH")
 	}
 }
 
@@ -109,15 +146,16 @@ func TestBaseEnvTrustsTheMountedCA(t *testing.T) {
 
 	in := fixtureRealistic(t)
 	env := baseEnv(in, ComponentWebapp)
-	assert.Equal(t, "/etc/camunda/es-ca/ca.crt", envValueNamed(t, env, envElasticsearchCAs))
-	assert.Equal(t, "false", envValueNamed(t, env, envElasticsearchSelfSigned))
+	names := in.Engine.Optimize
+	assert.Equal(t, "/etc/camunda/es-ca/ca.crt", envValueNamed(t, env, names.CertificateAuthorities))
+	assert.Equal(t, "false", envValueNamed(t, env, names.SelfSigned))
 	require.Len(t, caVolumes(in), 1)
 	assert.Equal(t, "es-ca", caVolumes(in)[0].Secret.SecretName)
 	require.Len(t, caMounts(in), 1)
 	assert.Equal(t, "/etc/camunda/es-ca", caMounts(in)[0].MountPath)
 
 	minimal := fixtureMinimal(t)
-	assert.NotContains(t, envNames(baseEnv(minimal, ComponentWebapp)), envElasticsearchCAs)
+	assert.NotContains(t, envNames(baseEnv(minimal, ComponentWebapp)), names.CertificateAuthorities)
 	assert.Empty(t, caVolumes(minimal))
 	assert.Empty(t, caMounts(minimal))
 }
@@ -139,16 +177,17 @@ func TestBaseEnvIndexReplicas(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			env := baseEnv(newInput(t, func(in *Input) {
+			in := newInput(t, func(in *Input) {
 				in.Storage.NodeCount = tc.nodeCount
 				in.Optimize.Spec.IndexReplicas = tc.requested
-			}), ComponentWebapp)
+			})
+			env := baseEnv(in, ComponentWebapp)
 
 			if tc.want == "" {
-				assert.NotContains(t, envNames(env), envElasticsearchReplicas)
+				assert.NotContains(t, envNames(env), in.Engine.Optimize.IndexReplicas)
 				return
 			}
-			assert.Equal(t, tc.want, envValueNamed(t, env, envElasticsearchReplicas))
+			assert.Equal(t, tc.want, envValueNamed(t, env, in.Engine.Optimize.IndexReplicas))
 		})
 	}
 }
@@ -173,7 +212,8 @@ func TestIssuerBackendURLDefaultsToIssuer(t *testing.T) {
 func TestBaseEnvReadsCredentialsFromSecrets(t *testing.T) {
 	t.Parallel()
 
-	env := baseEnv(fixtureRealistic(t), ComponentWebapp)
+	in := fixtureRealistic(t)
+	env := baseEnv(in, ComponentWebapp)
 	sources := map[string]*corev1.SecretKeySelector{}
 	for _, e := range env {
 		if e.ValueFrom != nil {
@@ -186,7 +226,7 @@ func TestBaseEnvReadsCredentialsFromSecrets(t *testing.T) {
 		&corev1.SecretKeySelector{
 			LocalObjectReference: corev1.LocalObjectReference{Name: "es-credentials"}, Key: "password",
 		},
-		sources[envElasticsearchPassword],
+		sources[in.Engine.Optimize.Password],
 	)
 	assert.Equal(
 		t,

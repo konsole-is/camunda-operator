@@ -21,14 +21,19 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/client-go/tools/events"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 func TestRecordUnplaceableReplicas(t *testing.T) {
 	t.Parallel()
+
+	engine, err := searchengine.For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
 
 	tests := []struct {
 		name      string
@@ -80,6 +85,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			res := resolved{
 				Input: components.Input{
 					Optimize: optimize,
+					Engine:   engine,
 					Storage:  v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, NodeCount: tt.nodeCount},
 				},
 			}

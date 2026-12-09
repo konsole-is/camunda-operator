@@ -27,6 +27,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // exporterStorage is the SearchConfig spec that the exporter patch is
@@ -48,7 +49,7 @@ func exporterStorage() v1.SearchConfigSpec {
 func TestExporterEnvUsesTheUnifiedKeys(t *testing.T) {
 	t.Parallel()
 
-	env := ExporterEnv(exporterStorage(), nil)
+	env := ExporterEnv(searchEngine(t), exporterStorage(), nil)
 
 	assert.Equal(
 		t,
@@ -87,15 +88,71 @@ func TestExporterEnvUsesTheUnifiedKeys(t *testing.T) {
 	}
 }
 
+// ExporterEnv names no key of its own: the class and each key come from the
+// engine.
+func TestExporterEnvKeysComeFromTheEngine(t *testing.T) {
+	t.Parallel()
+
+	keys := searchengine.Exporter{
+		ClassName:     "io.example.FakeExporter",
+		ClassNameKey:  "fake.exporter.class-name",
+		URL:           "fake.exporter.url",
+		IndexPrefix:   "fake.exporter.index-prefix",
+		Username:      "fake.exporter.username",
+		Password:      "fake.exporter.password",
+		IndexReplicas: "fake.exporter.index-replicas",
+	}
+	engine := searchEngine(t)
+	engine.Exporter = keys
+
+	env := ExporterEnv(engine, exporterStorage(), new(int32(1)))
+
+	assert.Equal(
+		t,
+		[]string{
+			keys.ClassNameKey.Env(),
+			keys.URL.Env(),
+			keys.IndexPrefix.Env(),
+			keys.Username.Env(),
+			keys.Password.Env(),
+			keys.IndexReplicas.Env(),
+		},
+		envNames(env),
+	)
+	assert.Equal(t, keys.ClassName, envValueNamed(t, env, keys.ClassNameKey.Env()))
+}
+
+// A cluster that moves to another contract of the same engine gets entries of
+// the same names, so the apply replaces each value and removes no entry.
+func TestExporterEnvKeepsTheNamesAcrossContractsOfOneEngine(t *testing.T) {
+	t.Parallel()
+
+	other := v1.SearchConfigSpec{
+		Engine:   v1.SearchEngineElasticsearch,
+		Endpoint: "https://search.other.svc:9243",
+		CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+			Name:        "other-credentials",
+			UsernameKey: "user",
+			PasswordKey: "pass",
+		},
+	}
+
+	assert.Equal(
+		t,
+		envNames(ExporterEnv(searchEngine(t), exporterStorage(), nil)),
+		envNames(ExporterEnv(searchEngine(t), other, nil)),
+	)
+}
+
 func TestExporterEnvIndexReplicas(t *testing.T) {
 	t.Parallel()
 
 	const key = "CAMUNDA_DATA_EXPORTERS_ELASTICSEARCH_ARGS_INDEX_NUMBEROFREPLICAS"
 
-	env := ExporterEnv(exporterStorage(), new(int32(0)))
+	env := ExporterEnv(searchEngine(t), exporterStorage(), new(int32(0)))
 	assert.Contains(t, env, corev1.EnvVar{Name: key, Value: "0"})
 
-	for _, e := range ExporterEnv(exporterStorage(), nil) {
+	for _, e := range ExporterEnv(searchEngine(t), exporterStorage(), nil) {
 		assert.NotEqual(t, key, e.Name)
 	}
 }
@@ -105,7 +162,7 @@ func TestExporterEnvIndexReplicas(t *testing.T) {
 func TestExporterEnvPrefixMatchesTheOptimizeImportPrefix(t *testing.T) {
 	t.Parallel()
 
-	env := ExporterEnv(exporterStorage(), nil)
+	env := ExporterEnv(searchEngine(t), exporterStorage(), nil)
 	prefix := ""
 	for _, e := range env {
 		if e.Name == "CAMUNDA_DATA_EXPORTERS_ELASTICSEARCH_ARGS_INDEX_PREFIX" {
@@ -129,7 +186,7 @@ func TestExporterPatchCarriesNothingElse(t *testing.T) {
 	patch := ExporterPatch(
 		types.NamespacedName{Namespace: "camunda", Name: "my-cluster"},
 		types.UID("9f1d6f4e-1c2b-4a7d-9d3e-0b5a6c7d8e9f"),
-		ExporterEnv(exporterStorage(), nil),
+		ExporterEnv(searchEngine(t), exporterStorage(), nil),
 	)
 
 	raw, err := json.Marshal(patch)
@@ -164,7 +221,7 @@ func TestExporterPatchCarriesNothingElse(t *testing.T) {
 func TestExporterConflictsFindsTheMergeHazard(t *testing.T) {
 	t.Parallel()
 
-	desired := ExporterEnv(exporterStorage(), nil)
+	desired := ExporterEnv(searchEngine(t), exporterStorage(), nil)
 
 	assert.Empty(t, ExporterConflicts(desired, nil))
 	assert.Empty(t, ExporterConflicts(desired, []corev1.EnvVar{{Name: "USER_MARKER", Value: "keep-me"}}))

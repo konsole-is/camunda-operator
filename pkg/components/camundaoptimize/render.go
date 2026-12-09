@@ -42,38 +42,9 @@ import (
 // named. render_source_test.go proves each one against a local clone.
 const (
 	// envDatabase selects the database that Optimize stores its own indices
-	// in (ConfigurationServiceConstants.CAMUNDA_OPTIMIZE_DATABASE). Optimize
-	// supports elasticsearch and opensearch; this operator attaches only to
-	// Elasticsearch secondary storage.
+	// in (ConfigurationServiceConstants.CAMUNDA_OPTIMIZE_DATABASE). The engine
+	// of the storage gives its value.
 	envDatabase = "CAMUNDA_OPTIMIZE_DATABASE"
-	// The Elasticsearch connection. Optimize reads a list of nodes under
-	// es.connection.nodes, and these two variables describe one node of that
-	// list. The operator gives it the host and the port of the storage
-	// endpoint.
-	//
-	// envElasticsearchHost is es.connection.nodes[*].host.
-	envElasticsearchHost = "OPTIMIZE_ELASTICSEARCH_HOST"
-	// envElasticsearchPort is es.connection.nodes[*].httpPort.
-	envElasticsearchPort = "OPTIMIZE_ELASTICSEARCH_HTTP_PORT"
-	// envElasticsearchUsername is es.security.username.
-	envElasticsearchUsername = "CAMUNDA_OPTIMIZE_ELASTICSEARCH_SECURITY_USERNAME"
-	// envElasticsearchPassword is es.security.password.
-	envElasticsearchPassword = "CAMUNDA_OPTIMIZE_ELASTICSEARCH_SECURITY_PASSWORD"
-	// envElasticsearchSSLEnabled is es.security.ssl.enabled. Optimize takes a
-	// host and a port rather than a URL, so this variable, and not the
-	// endpoint, decides whether the connection is TLS.
-	envElasticsearchSSLEnabled = "CAMUNDA_OPTIMIZE_ELASTICSEARCH_SSL_ENABLED"
-	// envElasticsearchCAs is es.security.ssl.certificate_authorities, a list
-	// of paths to PEM encoded CA certificates. A plain string is read as a
-	// one-element list (ConfigurationServiceTest
-	// .certificateAuthorizationStringIsConvertedToList), so the mount path
-	// goes in unquoted.
-	envElasticsearchCAs = "CAMUNDA_OPTIMIZE_ELASTICSEARCH_SECURITY_SSL_CERTIFICATE_AUTHORITIES"
-	// envElasticsearchSelfSigned is es.security.ssl.selfSigned. The CA is
-	// supplied, so the certificate is verified against it like any other.
-	envElasticsearchSelfSigned = "CAMUNDA_OPTIMIZE_ELASTICSEARCH_SECURITY_SSL_SELF_SIGNED"
-	// envElasticsearchReplicas is es.settings.index.number_of_replicas.
-	envElasticsearchReplicas = "CAMUNDA_OPTIMIZE_ELASTICSEARCH_SETTINGS_INDEX_NUMBER_OF_REPLICAS"
 	// envContextPath is container.contextPath: the path that the HTTP port
 	// serves under. It must start with a slash. The management port ignores
 	// it and keeps the root.
@@ -112,10 +83,6 @@ const (
 	// (ConfigurationServiceConstants.CCSM_PROFILE). It activates
 	// application-ccsm.yaml, which binds the Management Identity settings.
 	profileCCSM = "ccsm"
-	// databaseElasticsearch is the CAMUNDA_OPTIMIZE_DATABASE value of an
-	// Elasticsearch-backed Optimize (ConfigurationServiceConstants
-	// .ELASTICSEARCH_DATABASE_PROPERTY).
-	databaseElasticsearch = "elasticsearch"
 	// readinessPath is the readiness endpoint on the HTTP port, under the
 	// context path (HealthRestService.java: the REST API path plus /readyz).
 	// It answers 200 only while Optimize is connected to its database, so it
@@ -143,19 +110,19 @@ const (
 )
 
 // baseEnv renders the environment of the Optimize container of a component:
-// the profile and the database, the context path, the Elasticsearch
+// the profile and the database, the context path, the search engine
 // connection, the Zeebe import, the Management Identity connection, and the
 // license. Only the importer imports the exported cluster records, so only one
 // instance imports.
 func baseEnv(in Input, comp string) []corev1.EnvVar {
 	env := []corev1.EnvVar{
 		{Name: camundaconfig.EnvSpringProfilesActive, Value: profileCCSM},
-		{Name: envDatabase, Value: databaseElasticsearch},
+		{Name: envDatabase, Value: in.Engine.Optimize.Database},
 	}
 	if path := contextPath(in, comp); path != "" {
 		env = append(env, corev1.EnvVar{Name: envContextPath, Value: path})
 	}
-	env = append(env, elasticsearchEnv(in)...)
+	env = append(env, searchEnv(in)...)
 	env = append(env, zeebeEnv(in, comp == ComponentImporter)...)
 	env = append(env, identityEnv(in)...)
 
@@ -181,32 +148,36 @@ func contextPath(in Input, comp string) string {
 	return externalurl.ContextPath(externalurl.Parse(in.Optimize.Spec.ExternalURL))
 }
 
-// elasticsearchEnv renders the Elasticsearch connection: the host and the port
-// of the endpoint, the basic-auth credentials, the TLS settings, and the index
-// replica count. Optimize takes the host and the port apart, so the scheme of
-// the endpoint becomes the TLS switch.
-func elasticsearchEnv(in Input) []corev1.EnvVar {
+// searchEnv renders the search engine connection, under the variable names of
+// the engine: the host and the port of the endpoint, the basic-auth
+// credentials, the TLS settings, and the index replica count. Optimize takes
+// the host and the port apart, so the scheme of the endpoint becomes the TLS
+// switch.
+func searchEnv(in Input) []corev1.EnvVar {
+	names := in.Engine.Optimize
 	host, port, secure := endpointParts(in.Storage.Endpoint)
 	creds := in.Storage.CredentialsSecretRef
 
 	env := []corev1.EnvVar{
-		{Name: envElasticsearchHost, Value: host},
-		{Name: envElasticsearchPort, Value: port},
-		{Name: envElasticsearchUsername, ValueFrom: secretSource(creds.Name, creds.UsernameKey)},
-		{Name: envElasticsearchPassword, ValueFrom: secretSource(creds.Name, creds.PasswordKey)},
-		{Name: envElasticsearchSSLEnabled, Value: strconv.FormatBool(secure)},
+		{Name: names.Host, Value: host},
+		{Name: names.Port, Value: port},
+		{Name: names.Username, ValueFrom: secretSource(creds.Name, creds.UsernameKey)},
+		{Name: names.Password, ValueFrom: secretSource(creds.Name, creds.PasswordKey)},
+		{Name: names.SSLEnabled, Value: strconv.FormatBool(secure)},
 	}
 
 	if ca := in.Storage.CASecretRef; ca != nil {
 		env = append(
 			env,
-			corev1.EnvVar{Name: envElasticsearchCAs, Value: CAMountPath + "/" + ca.Key},
-			corev1.EnvVar{Name: envElasticsearchSelfSigned, Value: "false"},
+			corev1.EnvVar{Name: names.CertificateAuthorities, Value: CAMountPath + "/" + ca.Key},
+			// The CA is supplied, so the certificate is verified against it
+			// like any other.
+			corev1.EnvVar{Name: names.SelfSigned, Value: "false"},
 		)
 	}
 
 	if replicas := in.Storage.IndexReplicas(in.Optimize.Spec.IndexReplicas); replicas != nil {
-		env = append(env, corev1.EnvVar{Name: envElasticsearchReplicas, Value: strconv.Itoa(int(*replicas))})
+		env = append(env, corev1.EnvVar{Name: names.IndexReplicas, Value: strconv.Itoa(int(*replicas))})
 	}
 
 	return env

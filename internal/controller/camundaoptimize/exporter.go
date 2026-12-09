@@ -41,7 +41,9 @@ func (r *Reconciler) patchExporter(ctx context.Context, res resolved) error {
 
 func (res resolved) exporterEnv() []corev1.EnvVar {
 	storage := res.ExporterStorage
-	return components.ExporterEnv(storage, storage.IndexReplicas(res.Input.Optimize.Spec.IndexReplicas))
+	return components.ExporterEnv(
+		res.Input.Engine, storage, storage.IndexReplicas(res.Input.Optimize.Spec.IndexReplicas),
+	)
 }
 
 // withdrawExporter removes the exporter entries of this controller from the
