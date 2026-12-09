@@ -56,7 +56,7 @@ const (
 	// spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted is Retain.
 	MutationVolumeRetention = "VolumeRetention"
 	// MutationSecrets mounts the Secrets of the file secret store on the
-	// process, on Camunda 8.10 and later, see secretsMutation.
+	// process, see secretsMutation.
 	MutationSecrets = "Secrets"
 	// MutationTrustStore builds the JVM trust store of the process when the
 	// secondary storage names a certificate authority, see

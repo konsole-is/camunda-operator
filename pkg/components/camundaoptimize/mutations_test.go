@@ -35,6 +35,7 @@ import (
 var registeredMutations = []string{
 	mutationTokenClaims,
 	mutationAudiences,
+	mutationCompat89TokenSettings,
 	workloadmutations.MutationResources,
 	workloadmutations.MutationSchedulingConstraints,
 	workloadmutations.MutationPodMetadata,
@@ -42,7 +43,8 @@ var registeredMutations = []string{
 	workloadmutations.MutationExtraEnvFrom,
 }
 
-// A component without overrides registers every mutation and fires none: the
+// A component without overrides registers every mutation and fires no override
+// mutation. On 8.9 the compat mutation removes the token claims again, so the
 // preview is the base Deployment only.
 func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 	t.Parallel()
@@ -56,9 +58,10 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 
 		firing, err := comp.FiringSet()
 		require.NoError(t, err)
-		assert.Empty(t, firing, comp.GetName())
+		assert.Equal(t, []string{mutationTokenClaims, mutationCompat89TokenSettings}, firing, comp.GetName())
 
 		template := previewedPodTemplate(t, previewObjects(t, comp))
+		assert.Equal(t, baseEnv(in, comp.GetName()), template.Spec.Containers[0].Env, comp.GetName())
 		assert.Empty(t, template.Spec.Containers[0].Resources, comp.GetName())
 		assert.Nil(t, template.Spec.Affinity, comp.GetName())
 		assert.Empty(t, template.Spec.Tolerations, comp.GetName())
@@ -101,6 +104,8 @@ func TestMutationsFireOnTheirOwnComponent(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{
+			mutationTokenClaims,
+			mutationCompat89TokenSettings,
 			workloadmutations.MutationResources,
 			workloadmutations.MutationPodMetadata,
 			workloadmutations.MutationExtraEnv,
@@ -110,7 +115,12 @@ func TestMutationsFireOnTheirOwnComponent(t *testing.T) {
 	)
 	assert.Equal(
 		t,
-		[]string{workloadmutations.MutationResources, workloadmutations.MutationSchedulingConstraints},
+		[]string{
+			mutationTokenClaims,
+			mutationCompat89TokenSettings,
+			workloadmutations.MutationResources,
+			workloadmutations.MutationSchedulingConstraints,
+		},
 		firing[ComponentImporter],
 	)
 }
@@ -330,6 +340,32 @@ func TestExtraEnvOverridesATokenClaim(t *testing.T) {
 	env := previewedPodTemplate(t, previewObjects(t, comps[0])).Spec.Containers[0].Env
 	assert.Equal(t, "azp", envValueNamed(t, env, claim))
 	assert.Len(t, filterEnv(env, claim), 1)
+}
+
+// An 8.9 Optimize reads no token claim from the operator, but an extraEnv
+// entry with the name of a claim or of the audience list still reaches it.
+func TestExtraEnvKeepsATokenSettingOn89(t *testing.T) {
+	t.Parallel()
+
+	const (
+		claim     = "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM"
+		audiences = "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES"
+	)
+	in := withHubAudience(newInput(t, func(in *Input) {
+		in.Optimize.Spec.Webapp = &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{
+			{Name: claim, Value: "azp"},
+			{Name: audiences, Value: "optimize-api"},
+		}}
+	}))
+	comps, err := Build(in)
+	require.NoError(t, err)
+
+	env := previewedPodTemplate(t, previewObjects(t, comps[0])).Spec.Containers[0].Env
+	assert.Equal(t, "azp", envValueNamed(t, env, claim))
+	assert.Len(t, filterEnv(env, claim), 1)
+	assert.Equal(t, "optimize-api", envValueNamed(t, env, audiences))
+	assert.Len(t, filterEnv(env, audiences), 1)
+	assertNoEnv(t, env, "CAMUNDA_SECURITY_AUTHENTICATION_OIDC_USERNAMECLAIM")
 }
 
 // filterEnv returns every entry with the given name.

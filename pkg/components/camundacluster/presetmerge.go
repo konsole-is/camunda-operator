@@ -61,6 +61,10 @@ const (
 // that sets spec.secrets on a version below 8.10.
 const msgSecretsNeedCamunda810 = "spec.secrets needs Camunda 8.10 or later, but the version is %s"
 
+// secretsSince is the version constraint of spec.secrets that
+// CheckSupportedVersion checks, in the syntax of camundaversion.Gate.
+const secretsSince = ">= 8.10.0-0"
+
 // defaultRoleEnvPrefix starts the usual form of the environment variables
 // that bind to camunda.security.initialization.default-roles.
 const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"

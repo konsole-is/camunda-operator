@@ -51,24 +51,21 @@ const (
 // (optimize.Dockerfile, USER 1001:1001).
 const optimizeUID int64 = 1001
 
-// mutationTokenClaims is the name of the mutation of tokenClaimsMutation. It
-// comes before the override mutations of the workload, so an extraEnv entry
-// replaces a claim.
-const mutationTokenClaims = "TokenClaims"
+// The names of the mutations of the Optimize workload that run before its
+// override mutations, so an extraEnv entry wins over each of them.
+const (
+	// mutationTokenClaims is the name of tokenClaimsMutation.
+	mutationTokenClaims = "TokenClaims"
+	// mutationAudiences is the name of audiencesMutation.
+	mutationAudiences = "Audiences"
+	// mutationCompat89TokenSettings is the name of
+	// compat89TokenSettingsMutation.
+	mutationCompat89TokenSettings = "Compat89TokenSettings"
+)
 
-// tokenClaimsSince is the version constraint of tokenClaimsMutation, in the
-// syntax of camundaversion.Gate: Optimize 8.10 and later read the token claims
-// to tell the bearer token of a person from the token of a client.
-const tokenClaimsSince = ">= 8.10.0-0"
-
-// mutationAudiences is the name of the mutation of audiencesMutation. It comes
-// before the override mutations of the workload, so an extraEnv entry
-// replaces the list.
-const mutationAudiences = "Audiences"
-
-// audiencesSince is the version constraint of audiencesMutation, in the syntax
-// of camundaversion.Gate: Optimize 8.10 and later accept a list of audiences.
-const audiencesSince = ">= 8.10.0-0"
+// before810 is the version constraint of compat89TokenSettingsMutation, in
+// the syntax of camundaversion.Gate.
+const before810 = "< 8.10.0-0"
 
 // components are the components of one CamundaOptimize, in reconcile order.
 var components = []string{ComponentWebapp, ComponentImporter}
@@ -132,6 +129,7 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 	workload, err := deployment.NewBuilder(deploymentFor(in, name)).
 		WithMutation(tokenClaimsMutation(in)).
 		WithMutation(audiencesMutation(in)).
+		WithMutation(compat89TokenSettingsMutation(in)).
 		WithMutation(workloadmutations.Mutations(in.workload(name), optimizeContainer)...).
 		Build()
 	if err != nil {

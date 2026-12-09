@@ -28,7 +28,6 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
-	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
 // SecretsMountPath is the directory of the file secret store: every key of
@@ -37,16 +36,11 @@ import (
 // later Camunda release can get a directory of its own next to it.
 const SecretsMountPath = "/etc/camunda/secrets/default"
 
-const (
-	// secretsSince is the version constraint of spec.secrets, in the syntax
-	// of camundaversion.Gate: Camunda 8.10 and later have the secret store.
-	secretsSince = ">= 8.10.0-0"
-	// secretsVolumeName is the projected volume of the file secret store.
-	secretsVolumeName = "camunda-secrets"
-)
+// secretsVolumeName is the projected volume of the file secret store.
+const secretsVolumeName = "camunda-secrets"
 
 // secretsMutation mounts the Secrets of the file secret store read only on a
-// process of Camunda 8.10 or later. The environment of the store comes from
+// process that reads the store. The environment of the store comes from
 // render, see secretsLayer.
 func secretsMutation(in Input, p Process) workloadMutation {
 	secrets := in.Effective.Secrets
@@ -54,7 +48,7 @@ func secretsMutation(in Input, p Process) workloadMutation {
 
 	return workloadMutation{
 		Name:    MutationSecrets,
-		Feature: secretsGate(in, p).When(file),
+		Feature: feature.NewBooleanGate(usesSecretStore(in, p) && file),
 		Mutate: func(m primitives.WorkloadMutator) error {
 			m.EditPodSpec(func(spec *editors.PodSpecEditor) error {
 				spec.EnsureVolume(secretsVolume(secrets.Store.File))
@@ -75,17 +69,12 @@ func secretsMutation(in Input, p Process) workloadMutation {
 	}
 }
 
-// secretsGate is on for a process that reads the secret store of
-// spec.secrets on Camunda 8.10 or later.
-func secretsGate(in Input, p Process) *feature.VersionGate {
-	return camundaversion.Gate(in.Effective.Version, secretsSince).When(usesSecretStore(in, p))
-}
-
 // secretsLayer is the secret store layer of render: the environment of the
-// store when secretsGate is on, and nothing otherwise. A version that the
-// gate cannot read renders nothing, because the precheck refuses it.
+// store for a process that reads it, and nothing otherwise. It does not check
+// the version, because CheckSupportedVersion refuses spec.secrets below
+// Camunda 8.10 before anything renders.
 func secretsLayer(in Input, p Process) []corev1.EnvVar {
-	if on, err := secretsGate(in, p).Enabled(); err != nil || !on {
+	if !usesSecretStore(in, p) {
 		return nil
 	}
 

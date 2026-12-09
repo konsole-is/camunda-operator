@@ -1,0 +1,121 @@
+fixtures:
+- name: minimal/optimize-webapp
+  regimes:
+  - firing:
+    - Compat89TokenSettings
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: minimal/optimize-importer
+  regimes:
+  - firing:
+    - Compat89TokenSettings
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: realistic/optimize-webapp
+  regimes:
+  - firing:
+    - Compat89TokenSettings
+    - ExtraEnv
+    - ExtraEnvFrom
+    - PodMetadata
+    - Resources
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - ExtraEnv
+    - ExtraEnvFrom
+    - PodMetadata
+    - Resources
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: realistic/optimize-importer
+  regimes:
+  - firing:
+    - Compat89TokenSettings
+    - Resources
+    - SchedulingConstraints
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - Resources
+    - SchedulingConstraints
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: under-path/optimize-webapp
+  regimes:
+  - firing:
+    - Compat89TokenSettings
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: under-path/optimize-importer
+  regimes:
+  - firing:
+    - Compat89TokenSettings
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: hub/optimize-webapp
+  regimes:
+  - firing:
+    - Audiences
+    - Compat89TokenSettings
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - Audiences
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
+- name: hub/optimize-importer
+  regimes:
+  - firing:
+    - Audiences
+    - Compat89TokenSettings
+    - TokenClaims
+    representative: 8.9.4
+    versions:
+    - 8.9.4
+  - firing:
+    - Audiences
+    - TokenClaims
+    representative: 8.10.13
+    versions:
+    - 8.10.13
