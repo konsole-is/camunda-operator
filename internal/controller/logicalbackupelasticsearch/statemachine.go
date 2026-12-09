@@ -365,7 +365,7 @@ func (r *Reconciler) elasticsearch(
 	step string,
 	part *v1.BackupPart,
 ) (*esadmin.Client, ctrl.Result, error) {
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, ctrl.Result{}, err
 	}

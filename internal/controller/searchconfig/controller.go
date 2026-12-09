@@ -137,7 +137,7 @@ func (r *SearchConfigReconciler) validate(
 		cfg.Status.ProbedEndpoint = ""
 	}
 
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, &clusterstorage.Storage{
+	admin, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, &clusterstorage.Storage{
 		Ref: clusterstorage.Ref{
 			Kind:   clusterstorage.KindSearch,
 			Key:    client.ObjectKeyFromObject(cfg),

@@ -29,6 +29,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // newInput returns the doc's minimal cluster (my-cluster in my-cluster-ns,
@@ -36,6 +37,9 @@ import (
 // registry, then applies mutate.
 func newInput(t *testing.T, mutate func(*Input)) Input {
 	t.Helper()
+
+	engine, err := searchengine.For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
 
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{
@@ -64,6 +68,7 @@ func newInput(t *testing.T, mutate func(*Input)) Input {
 						PasswordKey: "password",
 					},
 				},
+				Engine: engine,
 			},
 		},
 	}

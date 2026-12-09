@@ -67,7 +67,7 @@ func (s Storage) claimKey() (string, error) {
 			return "", err
 		}
 
-		return camundaTypeElasticsearch + "|" + endpoint, nil
+		return searchClaimPrefix + "|" + endpoint, nil
 	case KindDatabase:
 		if s.Database == nil {
 			return "", errors.New("the database contract holds no resolved database")
@@ -162,7 +162,7 @@ func qualifyHost(host, namespace string) string {
 func (s Storage) Contract() string {
 	switch {
 	case s.Kind == KindSearch && s.Key.Name != "":
-		return camundaTypeElasticsearch + "|" + s.Key.Namespace + "/" + s.Key.Name
+		return searchClaimPrefix + "|" + s.Key.Namespace + "/" + s.Key.Name
 	case s.Kind == KindDatabase && s.Database != nil && s.Database.Server.Name != "":
 		return DatabaseContract(s.Database.Server, s.Database.DatabaseName)
 	default:

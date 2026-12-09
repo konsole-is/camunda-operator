@@ -275,7 +275,7 @@ func (r *Reconciler) sweepPinnedSnapshots(ctx context.Context, backup *v1.Logica
 	if err := r.pinnedBucketLocationCurrent(ctx, backup.Namespace, pinned); err != nil {
 		return err
 	}
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return fmt.Errorf("building the Elasticsearch client: %w", err)
 	}
@@ -340,7 +340,7 @@ func (r *Reconciler) finalizerElasticsearch(
 		return nil, false, fmt.Errorf("the pinned storage no longer matches: %w", err)
 	}
 
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, false, fmt.Errorf("building the Elasticsearch client: %w", err)
 	}

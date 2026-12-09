@@ -52,7 +52,7 @@ func (r *Reconciler) restoreSecondaryStorage(
 		return r.holdStarted(lres, failure), nil
 	}
 
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, resolved.storage)
+	admin, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, resolved.storage)
 	if err != nil {
 		return restore.Outcome{}, err
 	}

@@ -535,7 +535,7 @@ func (r *Reconciler) elasticsearchSize(
 	ctx context.Context,
 	storage *clusterstorage.Storage,
 ) (*resource.Quantity, error) {
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, err
 	}
