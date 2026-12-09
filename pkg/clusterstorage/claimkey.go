@@ -107,16 +107,16 @@ func DatabaseClaimKey(namespace, host string, port int32, databaseName string) s
 	return camundaTypeRDBMS + "|" + address + "/" + databaseName
 }
 
-// normalizeEndpoint returns the scheme, the host, and the port of an
-// Elasticsearch endpoint, without the path. Optimize connects to the host and
-// the port, so two endpoints that differ in the path reach one Elasticsearch.
+// normalizeEndpoint returns the scheme, the host, and the port of a search
+// endpoint, without the path. Optimize connects to the host and the port, so
+// two endpoints that differ in the path reach one server.
 func normalizeEndpoint(endpoint, namespace string) (string, error) {
 	parsed, err := url.Parse(endpoint)
 	if err != nil {
-		return "", fmt.Errorf("parsing the Elasticsearch endpoint %q: %w", endpoint, err)
+		return "", fmt.Errorf("parsing the search endpoint %q: %w", endpoint, err)
 	}
 	if parsed.Scheme == "" || parsed.Hostname() == "" {
-		return "", fmt.Errorf("the Elasticsearch endpoint %q names no scheme or no host", endpoint)
+		return "", fmt.Errorf("the search endpoint %q names no scheme or no host", endpoint)
 	}
 
 	scheme := strings.ToLower(parsed.Scheme)
@@ -129,7 +129,7 @@ func normalizeEndpoint(endpoint, namespace string) (string, error) {
 	if written := parsed.Port(); written != "" {
 		port, err = strconv.Atoi(written)
 		if err != nil {
-			return "", fmt.Errorf("the Elasticsearch endpoint %q has no numeric port: %w", endpoint, err)
+			return "", fmt.Errorf("the search endpoint %q has no numeric port: %w", endpoint, err)
 		}
 	}
 

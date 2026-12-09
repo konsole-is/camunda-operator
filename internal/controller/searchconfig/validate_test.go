@@ -87,6 +87,9 @@ func TestSearchConfigValidate(t *testing.T) {
 	}
 	withCA := *plain.DeepCopy()
 	withCA.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-ca", Key: "ca.crt"}
+	// The API server refuses this engine, and a fake client does not.
+	unknownEngine := *plain.DeepCopy()
+	unknownEngine.Engine = "other"
 
 	tests := []struct {
 		name        string
@@ -159,6 +162,14 @@ func TestSearchConfigValidate(t *testing.T) {
 			wantStatus:  metav1.ConditionFalse,
 			wantReason:  v1.ReasonMissingSecret,
 			wantMessage: `Secret camunda/es-ca is missing key "ca.crt"`,
+		},
+		{
+			name:        "an unknown engine reports InvalidReference",
+			spec:        unknownEngine,
+			objects:     []client.Object{credentialsSecret},
+			wantStatus:  metav1.ConditionFalse,
+			wantReason:  v1.ReasonInvalidReference,
+			wantMessage: `SearchConfig camunda/storage names the unknown search engine "other"`,
 		},
 		{
 			name:       "a CA Secret without a certificate reports InvalidReference",

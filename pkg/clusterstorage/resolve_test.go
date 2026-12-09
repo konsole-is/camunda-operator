@@ -484,6 +484,32 @@ func TestStorageReturnsTheBlockOfItsKindOnly(t *testing.T) {
 	assert.Nil(t, mixed.DatabaseChain(), "a kind with no block returns nil")
 }
 
+func TestNewSearchStorage(t *testing.T) {
+	contract := searchContract()
+
+	storage, failure := clusterstorage.NewSearchStorage(contract)
+
+	require.Nil(t, failure)
+	assert.Equal(t, clusterstorage.KindSearch, storage.Kind)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, storage.Key)
+	assert.Same(t, contract, storage.Object)
+	assert.Equal(t, &contract.Spec, storage.Search)
+	assert.NotSame(t, &contract.Spec, storage.Search, "the storage holds a copy of the spec")
+	assert.Equal(t, v1.SearchEngineElasticsearch, storage.Engine.Name)
+	assert.Equal(t, "elasticsearch", storage.CamundaType())
+}
+
+func TestNewSearchStorageRefusesAnUnknownEngine(t *testing.T) {
+	storage, failure := clusterstorage.NewSearchStorage(unknownEngineContract())
+
+	assert.Nil(t, storage)
+	require.NotNil(t, failure)
+	assert.Equal(t, clusterstorage.CauseUnknownEngine, failure.Cause)
+	assert.Equal(t, "SearchConfig", failure.Object)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, failure.Key)
+	assert.Equal(t, `SearchConfig apps/orders-search names the unknown search engine "other"`, failure.Message)
+}
+
 // countingReader counts the Gets that pass through it, by the Go type name of
 // the object, which is its kind.
 type countingReader struct {

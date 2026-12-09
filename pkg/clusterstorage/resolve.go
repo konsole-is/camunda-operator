@@ -25,7 +25,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // Resolve reads the contract that cluster names and the chain behind it,
@@ -127,29 +126,11 @@ func readContract(
 // for a SearchConfig. An error is a transient read, or a Ref that no read
 // returned.
 func (r Ref) Resolve(ctx context.Context, reader client.Reader) (*Storage, *Failure, error) {
-	storage := &Storage{Ref: r}
-
 	switch contract := r.Object.(type) {
 	case *v1.SearchConfig:
-		engine, err := searchengine.For(contract.Spec.Engine)
-		if err != nil {
-			return nil, &Failure{
-				Cause:  CauseUnknownEngine,
-				Object: kindOf(contract),
-				Key:    r.Key,
-				Message: fmt.Sprintf(
-					"%s %s names the unknown search engine %q",
-					kindOf(contract),
-					r.Key,
-					contract.Spec.Engine,
-				),
-			}, nil
-		}
+		storage, failure := NewSearchStorage(contract)
 
-		storage.Search = contract.Spec.DeepCopy()
-		storage.Engine = engine
-
-		return storage, nil, nil
+		return storage, failure, nil
 	case *v1.DatabaseConfig:
 		var server v1.DatabaseServerConfig
 		serverKey := types.NamespacedName{Namespace: r.Key.Namespace, Name: contract.Spec.ServerRef}
@@ -157,16 +138,17 @@ func (r Ref) Resolve(ctx context.Context, reader client.Reader) (*Storage, *Fail
 			return nil, failure, err
 		}
 
-		storage.Database = &Database{
-			Server:       serverKey,
-			Host:         server.Spec.Host,
-			Port:         server.Spec.Port,
-			DatabaseName: contract.Spec.DatabaseName,
-			Credentials:  contract.Spec.CredentialsSecretRef,
-		}
-		storage.Read = Objects{DatabaseConfig: contract, DatabaseServerConfig: &server}
-
-		return storage, nil, nil
+		return &Storage{
+			Ref: r,
+			Database: &Database{
+				Server:       serverKey,
+				Host:         server.Spec.Host,
+				Port:         server.Spec.Port,
+				DatabaseName: contract.Spec.DatabaseName,
+				Credentials:  contract.Spec.CredentialsSecretRef,
+			},
+			Read: Objects{DatabaseConfig: contract, DatabaseServerConfig: &server},
+		}, nil, nil
 	default:
 		return nil, nil, fmt.Errorf("the storage reference %s holds no contract that a read returned", r.Key)
 	}

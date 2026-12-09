@@ -92,6 +92,15 @@ func searchConfigAt(name, endpoint string) *v1.SearchConfig {
 	}
 }
 
+// unknownEngine is searchConfig with an engine that the API server refuses
+// and a fake client does not.
+func unknownEngine(name string) *v1.SearchConfig {
+	contract := searchConfig(name)
+	contract.Spec.Engine = "other"
+
+	return contract
+}
+
 // A running step fails on a destination that moved, and the failure says how
 // it moved: to another contract, or to another endpoint of the pinned one.
 func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
@@ -133,6 +142,20 @@ func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 			assert.Equal(t, tc.reads, reader.gets)
 		})
 	}
+}
+
+// A running step fails on a SearchConfig of an engine that the operator does
+// not support, and the failure names the engine.
+func TestDestinationNamesAnUnknownEngine(t *testing.T) {
+	r, _, cluster, backup := storageWorld(t, onSearch("orders-search"), unknownEngine("orders-search"))
+	part := &v1.BackupPart{}
+
+	storage, _, err := r.destination(context.Background(), backup, cluster, "SnapshotRecords", part)
+
+	require.NoError(t, err)
+	assert.Nil(t, storage)
+	assert.Equal(t, v1.BackupPartFailed, part.State)
+	assert.Contains(t, part.FailureReason, `SearchConfig apps/orders-search names the unknown search engine "other"`)
 }
 
 // The sweep of a deleted cluster does not delete through a pinned

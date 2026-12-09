@@ -162,6 +162,29 @@ type Storage struct {
 	Read Objects
 }
 
+// NewSearchStorage returns the storage of the SearchConfig cfg, with a copy of
+// its spec and its engine. An engine that the operator does not support
+// returns a CauseUnknownEngine failure.
+func NewSearchStorage(cfg *v1.SearchConfig) (*Storage, *Failure) {
+	key := client.ObjectKeyFromObject(cfg)
+
+	engine, err := searchengine.For(cfg.Spec.Engine)
+	if err != nil {
+		return nil, &Failure{
+			Cause:   CauseUnknownEngine,
+			Object:  kindOf(cfg),
+			Key:     key,
+			Message: fmt.Sprintf("%s %s names the unknown search engine %q", kindOf(cfg), key, cfg.Spec.Engine),
+		}
+	}
+
+	return &Storage{
+		Ref:    Ref{Kind: KindSearch, Key: key, Object: cfg},
+		Search: cfg.Spec.DeepCopy(),
+		Engine: engine,
+	}, nil
+}
+
 // CamundaType returns the value of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE: the
 // Camunda type of Engine for KindSearch, and "rdbms" for KindDatabase. Any
 // other kind returns the empty string.

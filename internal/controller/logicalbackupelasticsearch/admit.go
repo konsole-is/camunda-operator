@@ -40,7 +40,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/management"
 )
 
-// errNoStorage marks a cluster that names no storage contract.
+// errNoStorage marks a storage contract that the cluster does not name or
+// that does not resolve.
 var errNoStorage = errors.New("no storage contract")
 
 // errBucketMoved marks a cluster whose backup store is no longer the bucket
@@ -499,9 +500,9 @@ func (r *Reconciler) backfillStorageSizes(
 }
 
 // resolveStorage resolves the search contract that the cluster names. An
-// unset reference or a contract that is gone wraps errNoStorage. A cluster on
-// a database comes back with no Search, and nothing is read for it. Any other
-// error is a transient read.
+// unset reference, or a contract that is gone or does not resolve, wraps
+// errNoStorage. A cluster on a database comes back with no Search, and
+// nothing is read for it. Any other error is a transient read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
@@ -510,20 +511,12 @@ func (r *Reconciler) resolveStorage(
 		return &clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: wrong.Got, Key: wrong.Key}}, nil
 	}
 
-	ref, failure, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)
+	storage, failure, err := clusterstorage.Resolve(ctx, r.APIReader, cluster)
 	if err != nil {
 		return nil, err
 	}
 	if failure != nil {
 		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
-	}
-
-	storage, failure, err := ref.Resolve(ctx, r.APIReader)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return &clusterstorage.Storage{Ref: ref}, nil
 	}
 
 	return storage, nil
@@ -552,8 +545,9 @@ func (r *Reconciler) elasticsearchSize(
 }
 
 // storageMissing reports whether a resolveStorage error means that the
-// storage contract is gone: the cluster names none, or the named one does
-// not exist. Every other error is a transient read.
+// storage contract does not resolve: the cluster names none, or the named one
+// does not exist or names an unknown engine. Every other error is a transient
+// read.
 func storageMissing(err error) bool {
 	return errors.Is(err, errNoStorage) || apierrors.IsNotFound(err)
 }

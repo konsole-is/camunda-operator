@@ -200,7 +200,7 @@ func TestClaimKeyFailureNamesTheContract(t *testing.T) {
 	require.NotNil(t, failure)
 	assert.Equal(t, "SearchConfig", failure.Object)
 	assert.Equal(t, types.NamespacedName{Namespace: "apps", Name: "search"}, failure.Key)
-	assert.Contains(t, failure.Message, `SearchConfig "apps/search": `)
+	assert.Contains(t, failure.Message, `SearchConfig "apps/search": parsing the search endpoint "://bad"`)
 }
 
 func TestContractOfADatabase(t *testing.T) {
