@@ -35,7 +35,9 @@ const keptPreview = {
 };
 
 // A page shows the toast of the write under the review.
-function ChangeReviewHarness(props: ComponentProps<typeof ChangeReview>) {
+type Props = ComponentProps<typeof ChangeReview>;
+
+function ChangeReviewHarness(props: Props) {
   const { toast, show, dismiss } = useWriteToast();
   return (
     <div className="flex flex-col gap-4">
@@ -65,8 +67,8 @@ const meta = {
     effects: ["Changes apply to new claims only."],
     confirm: { label: "Save" },
     savedMessage: "The environment staging is saved.",
-    preview: fn(async () => keptPreview),
-    apply: fn(async () => ({ ok: true as const, mode: "direct" as const })),
+    preview: fn<Props["preview"]>(async () => keptPreview),
+    apply: fn<Props["apply"]>(async () => ({ ok: true, mode: "direct" })),
     show: fn(),
   },
   render: (args) => (

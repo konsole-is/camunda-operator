@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ComponentProps } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
@@ -12,14 +13,16 @@ const claim = (suspend?: boolean) =>
     spec: { environments: ["platform"], ...(suspend && { suspend }) },
   }) as unknown as Resource<"CamundaManagementClusterClaim">;
 
+type Props = ComponentProps<typeof PlaneActions>;
+
 const meta = {
   title: "planes/PlaneActions",
   component: PlaneActions,
   args: {
     claim: claim(),
     served: 3,
-    apply: fn(async (): Promise<WriteResult> => ({ ok: true, mode: "direct" })),
-    preview: fn(async (): Promise<Preview> => ({ objects: [], errors: [] })),
+    apply: fn<Props["apply"]>(async () => ({ ok: true, mode: "direct" })),
+    preview: fn<Props["preview"]>(async () => ({ objects: [], errors: [] })),
     deleteHref: "/fleet/planes/platform/plane-a/delete",
     writeMode: "direct",
     now: "2026-11-15T12:00:00Z",
