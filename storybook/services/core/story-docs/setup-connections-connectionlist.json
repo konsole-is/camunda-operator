@@ -1,0 +1,248 @@
+{
+  "components": {
+    "setup-connections-connectionlist": {
+      "id": "setup-connections-connectionlist",
+      "name": "ConnectionList",
+      "path": "./src/components/setup/connections/connection-list.stories.tsx",
+      "import": "import { ConnectionList } from './connection-list';\nimport { connectionFixtures } from './fixtures';",
+      "stories": {
+        "setup-connections-connectionlist--object-storage-with-every-writer": {
+          "id": "setup-connections-connectionlist--object-storage-with-every-writer",
+          "name": "Object storage with every writer",
+          "snippet": "const ObjectStorageWithEveryWriter = () => (\n  <ConnectionList\n    tab=\"object-storage\"\n    rows={rowsOf(connectionFixtures())}\n    errors={[]}\n    onTab={() => {}}\n  />\n);",
+          "template": [
+            "const ObjectStorageWithEveryWriter = () => (\n  <ConnectionList",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"object-storage\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={rowsOf(connectionFixtures())}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTab",
+              "text": "\n    onTab={() => {}}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "rows",
+                "errors",
+                "onTab"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `rowsOf` could not be resolved statically."
+        },
+        "setup-connections-connectionlist--search-engine-with-an-owner": {
+          "id": "setup-connections-connectionlist--search-engine-with-an-owner",
+          "name": "Search engine with an owner",
+          "snippet": "const SearchEngineWithAnOwner = () => (\n  <ConnectionList\n    tab=\"search\"\n    rows={rowsOf(connectionFixtures())}\n    errors={[]}\n    onTab={() => {}}\n  />\n);",
+          "template": [
+            "const SearchEngineWithAnOwner = () => (\n  <ConnectionList",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"search\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={rowsOf(connectionFixtures())}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTab",
+              "text": "\n    onTab={() => {}}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "rows",
+                "errors",
+                "onTab"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `rowsOf` could not be resolved statically."
+        },
+        "setup-connections-connectionlist--management-identity-written-by-a-plane": {
+          "id": "setup-connections-connectionlist--management-identity-written-by-a-plane",
+          "name": "Management Identity written by a plane",
+          "snippet": "const ManagementIdentityWrittenByAPlane = () => (\n  <ConnectionList\n    tab=\"management-identity\"\n    rows={rowsOf(connectionFixtures())}\n    errors={[]}\n    onTab={() => {}}\n  />\n);",
+          "template": [
+            "const ManagementIdentityWrittenByAPlane = () => (\n  <ConnectionList",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"management-identity\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={rowsOf(connectionFixtures())}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTab",
+              "text": "\n    onTab={() => {}}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "rows",
+                "errors",
+                "onTab"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `rowsOf` could not be resolved statically."
+        },
+        "setup-connections-connectionlist--an-empty-tab": {
+          "id": "setup-connections-connectionlist--an-empty-tab",
+          "name": "An empty tab",
+          "snippet": "const AnEmptyTab = () => (\n  <ConnectionList\n    tab=\"databases\"\n    rows={rowsOf({ ...connectionFixtures(), databaseConfigs: [] })}\n    errors={[]}\n    onTab={() => {}}\n  />\n);",
+          "template": [
+            "const AnEmptyTab = () => (\n  <ConnectionList",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"databases\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={rowsOf({ ...connectionFixtures(), databaseConfigs: [] })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTab",
+              "text": "\n    onTab={() => {}}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "rows",
+                "errors",
+                "onTab"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `rowsOf` could not be resolved statically."
+        },
+        "setup-connections-connectionlist--a-read-error": {
+          "id": "setup-connections-connectionlist--a-read-error",
+          "name": "A read error",
+          "snippet": "const AReadError = () => (\n  <ConnectionList\n    tab=\"object-storage\"\n    rows={rowsOf(connectionFixtures())}\n    errors={[\n      {\n        kind: \"PluginRequest\",\n        message:\n          'pluginrequests.plugins.camunda.io is forbidden: User \"system:serviceaccount:camunda-system:fleet-manager\" cannot list resource \"pluginrequests\"',\n      },\n    ]}\n    onTab={() => {}}\n  />\n);",
+          "template": [
+            "const AReadError = () => (\n  <ConnectionList",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"object-storage\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={rowsOf(connectionFixtures())}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[\n      {\n        kind: \"PluginRequest\",\n        message:\n          'pluginrequests.plugins.camunda.io is forbidden: User \"system:serviceaccount:camunda-system:fleet-manager\" cannot list resource \"pluginrequests\"',\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTab",
+              "text": "\n    onTab={() => {}}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "rows",
+                "errors",
+                "onTab"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `rowsOf` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

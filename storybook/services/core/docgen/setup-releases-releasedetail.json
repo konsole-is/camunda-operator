@@ -1,0 +1,277 @@
+{
+  "components": {
+    "setup-releases-releasedetail": {
+      "id": "setup-releases-releasedetail",
+      "path": "./src/components/setup/releases/release-detail.stories.tsx",
+      "name": "ReleaseDetail",
+      "description": "ReleaseDetail is the page of the release name, with a tab for each\nentry of RELEASE_TABS: the Settings tab, and the Rollout tab, which moves\nclusters to the release and is the only tab that reads rollout. A tab\nchange sets the tab query parameter without a navigation. While\nCamundaRelease is not read and the page has no copy of the release, it\nshows no tabs and says that the release is not known.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ReleaseDetail",
+        "exportName": "ReleaseDetail",
+        "filePath": "src/components/setup/releases/release-detail.tsx",
+        "props": {
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "ReleasesData & { errors: ReadError[]; } & SourceReads"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "rollout": {
+            "name": "rollout",
+            "required": true,
+            "type": {
+              "name": "RolloutLists & SourceReads"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "imagesTable": {
+            "name": "imagesTable",
+            "required": true,
+            "type": {
+              "name": "ImagesTable"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "secrets": {
+            "name": "secrets",
+            "required": true,
+            "type": {
+              "name": "Readonly<Record<string, SecretRefs>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "tab": {
+            "name": "tab",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"settings\" | \"rollout\"",
+              "value": [
+                {
+                  "value": "\"settings\""
+                },
+                {
+                  "value": "\"rollout\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "ReleaseActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-detail.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReleasesData & { errors: ReadError[]; } & SourceReads"
+          },
+          "table": {
+            "type": {
+              "summary": "ReleasesData & { errors: ReadError[]; } & SourceReads"
+            }
+          }
+        },
+        "rollout": {
+          "name": "rollout",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "RolloutLists & SourceReads"
+          },
+          "table": {
+            "type": {
+              "summary": "RolloutLists & SourceReads"
+            }
+          }
+        },
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "imagesTable": {
+          "name": "imagesTable",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ImagesTable"
+          },
+          "table": {
+            "type": {
+              "summary": "ImagesTable"
+            }
+          }
+        },
+        "secrets": {
+          "name": "secrets",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Readonly<Record<string, SecretRefs>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Readonly<Record<string, SecretRefs>>"
+            }
+          }
+        },
+        "tab": {
+          "name": "tab",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"settings\" | \"rollout\"",
+            "name": "enum",
+            "value": [
+              "settings",
+              "rollout"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"settings\" | \"rollout\""
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReleaseActions"
+          },
+          "table": {
+            "type": {
+              "summary": "ReleaseActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}

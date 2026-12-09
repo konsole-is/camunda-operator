@@ -1,0 +1,180 @@
+{
+  "components": {
+    "cluster-clusterwaiting": {
+      "id": "cluster-clusterwaiting",
+      "name": "ClusterWaiting",
+      "path": "./src/components/cluster/cluster-waiting.stories.tsx",
+      "import": "import { ClusterWaiting } from './cluster-waiting';",
+      "stories": {
+        "cluster-clusterwaiting--waiting-for-two-requests": {
+          "id": "cluster-clusterwaiting--waiting-for-two-requests",
+          "name": "Waiting for two requests",
+          "snippet": "const WaitingForTwoRequests = () => (\n  <ClusterWaiting\n    unread={[]}\n    waits={[\n      {\n        section: \"secondary-storage\",\n        label: \"Secondary storage\",\n        request: \"orders-secondary-storage\",\n      },\n      { section: \"access\", label: \"Access\" },\n    ]}\n  />\n);",
+          "template": [
+            "const WaitingForTwoRequests = () => (\n  <ClusterWaiting",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "waits",
+              "text": "\n    waits={[\n      {\n        section: \"secondary-storage\",\n        label: \"Secondary storage\",\n        request: \"orders-secondary-storage\",\n      },\n      { section: \"access\", label: \"Access\" },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "waits"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "cluster-clusterwaiting--waiting-for-nothing": {
+          "id": "cluster-clusterwaiting--waiting-for-nothing",
+          "name": "Waiting for nothing",
+          "snippet": "const WaitingForNothing = () => <ClusterWaiting unread={[]} waits={[]} />;",
+          "template": [
+            "const WaitingForNothing = () => <ClusterWaiting",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "waits",
+              "text": " waits={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "waits"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "cluster-clusterwaiting--requests-not-known": {
+          "id": "cluster-clusterwaiting--requests-not-known",
+          "name": "Requests not known",
+          "snippet": "const RequestsNotKnown = () => (\n  <ClusterWaiting unread={[\"PluginRequest\"]} waits={[]} />\n);",
+          "template": [
+            "const RequestsNotKnown = () => (\n  <ClusterWaiting",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[\"PluginRequest\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "waits",
+              "text": " waits={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "waits"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "cluster-clusterwaiting--claim-being-deleted": {
+          "id": "cluster-clusterwaiting--claim-being-deleted",
+          "name": "Claim being deleted",
+          "snippet": "const ClaimBeingDeleted = () => (\n  <ClusterWaiting unread={[]} waits={[]} deleting />\n);",
+          "template": [
+            "const ClaimBeingDeleted = () => (\n  <ClusterWaiting",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "waits",
+              "text": " waits={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "deleting",
+              "text": " deleting",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "waits",
+                "deleting"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "cluster-clusterwaiting--cluster-not-known": {
+          "id": "cluster-clusterwaiting--cluster-not-known",
+          "name": "Cluster not known",
+          "snippet": "const ClusterNotKnown = () => (\n  <ClusterWaiting unread={[\"CamundaCluster\"]} waits={[]} />\n);",
+          "template": [
+            "const ClusterNotKnown = () => (\n  <ClusterWaiting",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[\"CamundaCluster\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "waits",
+              "text": " waits={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "waits"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

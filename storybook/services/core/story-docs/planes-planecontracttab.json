@@ -1,0 +1,217 @@
+{
+  "components": {
+    "planes-planecontracttab": {
+      "id": "planes-planecontracttab",
+      "name": "PlaneContractTab",
+      "path": "./src/components/planes/contract-tab.stories.tsx",
+      "import": "import { PlaneContractTab } from './contract-tab';",
+      "stories": {
+        "planes-planecontracttab--with-issuer-inside-the-cluster": {
+          "id": "planes-planecontracttab--with-issuer-inside-the-cluster",
+          "name": "With issuer inside the cluster",
+          "snippet": "const WithIssuerInsideTheCluster = () => (\n  <PlaneContractTab\n    name=\"production\"\n    contract={contractOf(\"http://keycloak.platform:8080/auth/realms/camunda\")}\n    readers={[\n      reader(\"team-lab\", \"lab-optimize\", \"lab\"),\n      reader(\n        \"team-orders\",\n        \"orders-optimize\",\n        \"orders\",\n        \"https://orders.example.com/optimize\",\n      ),\n    ]}\n  />\n);",
+          "template": [
+            "const WithIssuerInsideTheCluster = () => (\n  <PlaneContractTab",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"production\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "contract",
+              "text": "\n    contract={contractOf(\"http://keycloak.platform:8080/auth/realms/camunda\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "readers",
+              "text": "\n    readers={[\n      reader(\"team-lab\", \"lab-optimize\", \"lab\"),\n      reader(\n        \"team-orders\",\n        \"orders-optimize\",\n        \"orders\",\n        \"https://orders.example.com/optimize\",\n      ),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "contract",
+                "readers"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `contractOf`, `reader` could not be resolved statically."
+        },
+        "planes-planecontracttab--without-issuer-inside-the-cluster": {
+          "id": "planes-planecontracttab--without-issuer-inside-the-cluster",
+          "name": "Without issuer inside the cluster",
+          "snippet": "const WithoutIssuerInsideTheCluster = () => (\n  <PlaneContractTab name=\"production\" contract={contractOf()} readers={[]} />\n);",
+          "template": [
+            "const WithoutIssuerInsideTheCluster = () => (\n  <PlaneContractTab",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"production\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "contract",
+              "text": " contract={contractOf()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "readers",
+              "text": " readers={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "contract",
+                "readers"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contractOf` could not be resolved statically."
+        },
+        "planes-planecontracttab--no-contract-yet": {
+          "id": "planes-planecontracttab--no-contract-yet",
+          "name": "No contract yet",
+          "snippet": "const NoContractYet = () => (\n  <PlaneContractTab name={undefined} contract={undefined} readers={[]} />\n);",
+          "template": [
+            "const NoContractYet = () => (\n  <PlaneContractTab",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name={undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "contract",
+              "text": " contract={undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "readers",
+              "text": " readers={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "contract",
+                "readers"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "planes-planecontracttab--contract-missing": {
+          "id": "planes-planecontracttab--contract-missing",
+          "name": "Contract missing",
+          "snippet": "const ContractMissing = () => (\n  <PlaneContractTab name=\"production\" contract={undefined} readers={[]} />\n);",
+          "template": [
+            "const ContractMissing = () => (\n  <PlaneContractTab",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"production\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "contract",
+              "text": " contract={undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "readers",
+              "text": " readers={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "contract",
+                "readers"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "planes-planecontracttab--contracts-not-read": {
+          "id": "planes-planecontracttab--contracts-not-read",
+          "name": "Contracts not read",
+          "snippet": "const ContractsNotRead = () => (\n  <PlaneContractTab\n    name=\"production\"\n    contract={undefined}\n    readers={[]}\n    unread={[\"ManagementAuthConfig\", \"CamundaOptimize\"]}\n  />\n);",
+          "template": [
+            "const ContractsNotRead = () => (\n  <PlaneContractTab",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"production\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "contract",
+              "text": "\n    contract={undefined}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "readers",
+              "text": "\n    readers={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[\"ManagementAuthConfig\", \"CamundaOptimize\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "contract",
+                "readers",
+                "unread"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

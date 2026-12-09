@@ -1,0 +1,49 @@
+{
+  "components": {
+    "setup-plugins-contracttab": {
+      "id": "setup-plugins-contracttab",
+      "path": "./src/components/setup/plugins/contract-tab.stories.tsx",
+      "name": "ContractTab",
+      "description": "ContractTab shows the sections, the inputs, the outputs, and the deletion policies of contract.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ContractTab",
+        "exportName": "ContractTab",
+        "filePath": "src/components/setup/plugins/contract-tab.tsx",
+        "props": {
+          "contract": {
+            "name": "contract",
+            "required": true,
+            "type": {
+              "name": "ContractView"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/contract-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "contract": {
+          "name": "contract",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ContractView"
+          },
+          "table": {
+            "type": {
+              "summary": "ContractView"
+            }
+          }
+        }
+      }
+    }
+  }
+}

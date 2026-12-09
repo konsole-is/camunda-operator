@@ -1,0 +1,166 @@
+{
+  "components": {
+    "fleet-statusdot": {
+      "id": "fleet-statusdot",
+      "name": "StatusDot",
+      "path": "./src/components/fleet/status-dot.stories.tsx",
+      "import": "import { StatusDot } from './status-dot';",
+      "stories": {
+        "fleet-statusdot--ready": {
+          "id": "fleet-statusdot--ready",
+          "name": "Ready",
+          "snippet": "const Ready = () => <StatusDot label=\"Zeebe\" condition={{ status: \"True\" }} />;",
+          "template": [
+            "const Ready = () => <StatusDot",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Zeebe\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "condition",
+              "text": " condition={{ status: \"True\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "condition"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-statusdot--not-ready": {
+          "id": "fleet-statusdot--not-ready",
+          "name": "Not ready",
+          "snippet": "const NotReady = () => (\n  <StatusDot\n    label=\"Zeebe\"\n    condition={{ status: \"False\", reason: \"PodsNotReady\" }}\n  />\n);",
+          "template": [
+            "const NotReady = () => (\n  <StatusDot",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n    label=\"Zeebe\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "condition",
+              "text": "\n    condition={{ status: \"False\", reason: \"PodsNotReady\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "condition"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-statusdot--unknown": {
+          "id": "fleet-statusdot--unknown",
+          "name": "Unknown",
+          "snippet": "const Unknown = () => (\n  <StatusDot label=\"Zeebe\" condition={{ status: \"Unknown\" }} />\n);",
+          "template": [
+            "const Unknown = () => (\n  <StatusDot",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Zeebe\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "condition",
+              "text": " condition={{ status: \"Unknown\" }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "condition"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "fleet-statusdot--no-status": {
+          "id": "fleet-statusdot--no-status",
+          "name": "No status",
+          "snippet": "const NoStatus = () => <StatusDot label=\"Zeebe\" />;",
+          "template": [
+            "const NoStatus = () => <StatusDot",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Zeebe\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-statusdot--not-used": {
+          "id": "fleet-statusdot--not-used",
+          "name": "Not used",
+          "snippet": "const NotUsed = () => <StatusDot label=\"Backups\" off />;",
+          "template": [
+            "const NotUsed = () => <StatusDot",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Backups\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "off",
+              "text": " off",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "off"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

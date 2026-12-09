@@ -1,0 +1,63 @@
+{
+  "components": {
+    "cluster-partitiontable": {
+      "id": "cluster-partitiontable",
+      "name": "PartitionTable",
+      "path": "./src/components/cluster/partition-table.stories.tsx",
+      "import": "import { PartitionTable } from './partition-table';\nimport { degraded } from './fixtures';",
+      "stories": {
+        "cluster-partitiontable--health-from-prometheus": {
+          "id": "cluster-partitiontable--health-from-prometheus",
+          "name": "Health from Prometheus",
+          "snippet": "const HealthFromPrometheus = () => <PartitionTable partitions={degraded} />;",
+          "template": [
+            "const HealthFromPrometheus = () => <PartitionTable",
+            {
+              "kind": "attr",
+              "arg": "partitions",
+              "text": " partitions={degraded}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "partitions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "cluster-partitiontable--no-prometheus": {
+          "id": "cluster-partitiontable--no-prometheus",
+          "name": "No Prometheus",
+          "snippet": "const NoPrometheus = () => (\n  <PartitionTable partitions={degraded.map((p) => ({ ...p, health: \"unknown\" }))} />\n);",
+          "template": [
+            "const NoPrometheus = () => (\n  <PartitionTable",
+            {
+              "kind": "attr",
+              "arg": "partitions",
+              "text": " partitions={degraded.map((p) => ({ ...p, health: \"unknown\" }))}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "partitions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

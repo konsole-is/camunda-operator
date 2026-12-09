@@ -1,0 +1,70 @@
+{
+  "components": {
+    "fleet-precheckline": {
+      "id": "fleet-precheckline",
+      "name": "PrecheckLine",
+      "path": "./src/components/fleet/precheck-line.stories.tsx",
+      "import": "import { PrecheckLine } from './precheck-line';",
+      "stories": {
+        "fleet-precheckline--slot-conflict": {
+          "id": "fleet-precheckline--slot-conflict",
+          "name": "SlotConflict",
+          "snippet": "const SlotConflict = () => (\n  <PrecheckLine\n    claim={{\n      status: {\n        conditions: [\n          {\n            type: \"Ready\",\n            status: \"False\",\n            reason: \"SlotConflict\",\n            message:\n              'spec.cluster.externalUrl is filled by section \"access\", so the claim cannot set it',\n          },\n        ],\n      },\n    }}\n  />\n);",
+          "template": [
+            "const SlotConflict = () => (\n  <PrecheckLine",
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={{\n      status: {\n        conditions: [\n          {\n            type: \"Ready\",\n            status: \"False\",\n            reason: \"SlotConflict\",\n            message:\n              'spec.cluster.externalUrl is filled by section \"access\", so the claim cannot set it',\n          },\n        ],\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "claim"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-precheckline--with-claim-tab-link": {
+          "id": "fleet-precheckline--with-claim-tab-link",
+          "name": "With the Claim tab link",
+          "snippet": "const WithClaimTabLink = () => (\n  <PrecheckLine\n    claim={{\n      status: {\n        conditions: [\n          {\n            type: \"Ready\",\n            status: \"False\",\n            reason: \"WiringCycle\",\n            message:\n              \"the inputs of the sections access and identity wait for each other\",\n          },\n        ],\n      },\n    }}\n    href=\"/fleet/clusters/team-a/orders?tab=claim\"\n  />\n);",
+          "template": [
+            "const WithClaimTabLink = () => (\n  <PrecheckLine",
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={{\n      status: {\n        conditions: [\n          {\n            type: \"Ready\",\n            status: \"False\",\n            reason: \"WiringCycle\",\n            message:\n              \"the inputs of the sections access and identity wait for each other\",\n          },\n        ],\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "href",
+              "text": "\n    href=\"/fleet/clusters/team-a/orders?tab=claim\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "claim",
+                "href"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

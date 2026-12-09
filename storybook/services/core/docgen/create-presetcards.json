@@ -1,0 +1,142 @@
+{
+  "components": {
+    "create-presetcards": {
+      "id": "create-presetcards",
+      "path": "./src/components/create/preset-cards.stories.tsx",
+      "name": "PresetCards",
+      "description": "PresetCards is the preset choice of the cluster create flow: one card for\neach preset in the given order, with its description, its facts, and the\nnumber of clusters that use it (usage, by preset name).",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PresetCards",
+        "exportName": "PresetCards",
+        "filePath": "src/components/create/preset-cards.tsx",
+        "props": {
+          "presets": {
+            "name": "presets",
+            "required": true,
+            "type": {
+              "name": "readonly CamundaClusterPreset[]",
+              "element": {
+                "name": "CamundaClusterPreset"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/preset-cards.tsx"
+              }
+            ]
+          },
+          "usage": {
+            "name": "usage",
+            "required": true,
+            "type": {
+              "name": "ReadonlyMap<string, string[]>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/preset-cards.tsx"
+              }
+            ]
+          },
+          "value": {
+            "name": "value",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/preset-cards.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": false,
+            "type": {
+              "name": "(name: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/preset-cards.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "presets": {
+          "name": "presets",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly CamundaClusterPreset[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "CamundaClusterPreset"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly CamundaClusterPreset[]"
+            }
+          }
+        },
+        "usage": {
+          "name": "usage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReadonlyMap<string, string[]>"
+          },
+          "table": {
+            "type": {
+              "summary": "ReadonlyMap<string, string[]>"
+            }
+          }
+        },
+        "value": {
+          "name": "value",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(name: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(name: string) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

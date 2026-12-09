@@ -1,0 +1,67 @@
+{
+  "components": {
+    "cluster-unmanagedbanner": {
+      "id": "cluster-unmanagedbanner",
+      "path": "./src/components/cluster/unmanaged-banner.stories.tsx",
+      "name": "UnmanagedBanner",
+      "description": "UnmanagedBanner says that the fleet manager does not change this subject.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "UnmanagedBanner",
+        "exportName": "UnmanagedBanner",
+        "filePath": "src/components/cluster/banners.tsx",
+        "props": {
+          "subject": {
+            "name": "subject",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"cluster\" | \"management plane\"",
+              "value": [
+                {
+                  "value": "\"cluster\""
+                },
+                {
+                  "value": "\"management plane\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"cluster\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/banners.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "subject": {
+          "name": "subject",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"cluster\" | \"management plane\"",
+            "name": "enum",
+            "value": [
+              "cluster",
+              "management plane"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"cluster\" | \"management plane\""
+            },
+            "defaultValue": {
+              "summary": "\"cluster\""
+            }
+          }
+        }
+      }
+    }
+  }
+}

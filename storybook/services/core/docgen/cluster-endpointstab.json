@@ -1,0 +1,89 @@
+{
+  "components": {
+    "cluster-endpointstab": {
+      "id": "cluster-endpointstab",
+      "path": "./src/components/cluster/endpoints-tab.stories.tsx",
+      "name": "EndpointsTab",
+      "description": "EndpointsTab is the content of the Endpoints tab: one row for each route.\nIt has a Path column when a row has a path. emptyText shows when there\nis no row.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "EndpointsTab",
+        "exportName": "EndpointsTab",
+        "filePath": "src/components/cluster/endpoints-tab.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "EndpointRow[]",
+              "element": {
+                "name": "EndpointRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/endpoints-tab.tsx"
+              }
+            ]
+          },
+          "emptyText": {
+            "name": "emptyText",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"This cluster reports no endpoints yet.\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/endpoints-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "EndpointRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "EndpointRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "EndpointRow[]"
+            }
+          }
+        },
+        "emptyText": {
+          "name": "emptyText",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            },
+            "defaultValue": {
+              "summary": "\"This cluster reports no endpoints yet.\""
+            }
+          }
+        }
+      }
+    }
+  }
+}
