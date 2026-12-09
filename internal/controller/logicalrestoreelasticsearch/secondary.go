@@ -25,11 +25,11 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
-	elasticsearch "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/restore"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // allIndicesOfSnapshot restores every index that a snapshot holds. Camunda
@@ -121,7 +121,7 @@ func (r *Reconciler) startRestore(
 	if err := ownerstatus.Record(ctx, r.Client, r.APIReader, before, lres); err != nil {
 		return restore.Outcome{}, err
 	}
-	r.progressing(lres, "Elasticsearch restores the snapshots of the backup")
+	r.progressing(lres, resolved.storage.Engine.DisplayName+" restores the snapshots of the backup")
 
 	return restore.Outcome{Wait: restore.Shortly}, nil
 }
@@ -169,26 +169,25 @@ func (r *Reconciler) ensureRepository(
 	if err != nil || failure != nil {
 		return "", failure, err
 	}
-	if err := elasticsearch.ValidateSnapshotStorage(bucket); err != nil {
+	if _, err := snapshotrepository.Resolve(bucket); err != nil {
 		return "", logicalbackup.InvalidReference("%s", err.Error()), nil
 	}
 
-	basePath, ok := elasticsearch.RepositoryBasePath(bucket.BasePath(), repository)
+	basePath, ok := snapshotrepository.RepositoryBasePath(bucket.BasePath(), repository)
 	if !ok {
 		return "", logicalbackup.InvalidReference(
-			"the Elasticsearch of the target holds no snapshot repository %q. The name is not one "+
+			"the %s of the target holds no snapshot repository %q. The name is not one "+
 				"that this operator registers. The restore therefore cannot tell which prefix of "+
 				"ObjectStorageConfig %q holds the snapshots. Register the repository on the "+
 				"target, over the prefix that holds the snapshots of the backup",
-			repository, bucket.Name,
+			resolved.storage.Engine.DisplayName, repository, bucket.Name,
 		), nil
 	}
 
-	// The credentials are left out on purpose. Elasticsearch reads them from
-	// the node keystore, which the ElasticsearchCluster controller of the
-	// target fills for the same bucket.
-	storage := &elasticsearch.SnapshotStorage{Config: bucket}
-	config := elasticsearch.RepositoryConfigAt(storage, basePath)
+	// The settings carry no credentials. Elasticsearch reads them from the
+	// node keystore, which the ElasticsearchCluster controller of the target
+	// fills for the same bucket.
+	config := snapshotrepository.RepositoryConfigAt(bucket, basePath)
 
 	if err := admin.EnsureSnapshotRepository(ctx, repository, config); err != nil {
 		return "", elasticsearchFailure(
@@ -230,7 +229,7 @@ func (r *Reconciler) trackRestore(
 		)), nil
 	}
 	if len(indices) == 0 {
-		r.progressing(lres, "Elasticsearch did not create the restored indices yet")
+		r.progressing(lres, resolved.storage.Engine.DisplayName+" did not create the restored indices yet")
 
 		return restore.Outcome{Wait: r.opts.PollInterval}, nil
 	}
@@ -244,7 +243,7 @@ func (r *Reconciler) trackRestore(
 
 	switch progress.State {
 	case esadmin.RestoreInProgress:
-		r.progressing(lres, "Elasticsearch is still recovering the restored indices")
+		r.progressing(lres, resolved.storage.Engine.DisplayName+" is still recovering the restored indices")
 
 		return restore.Outcome{Wait: r.opts.PollInterval}, nil
 	case esadmin.RestoreStranded:

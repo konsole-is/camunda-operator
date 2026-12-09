@@ -41,6 +41,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // newElasticsearchClusterNamespace creates a uniquely named Namespace for one
@@ -745,14 +746,14 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
-			g.Expect(contract.Spec.SnapshotRepository).To(Equal(components.RepositoryName(cluster)))
+			g.Expect(contract.Spec.SnapshotRepository).To(Equal(snapshotrepository.RepositoryName(cluster)))
 		}, timeout, interval).Should(Succeed())
 
 		// The published name comes from the record of what converged, so the
 		// cluster reports the same repository the contract carries.
 		var fetched providersv1.ElasticsearchCluster
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), &fetched)).To(Succeed())
-		Expect(fetched.Status.SnapshotRepository).To(Equal(components.RepositoryName(cluster)))
+		Expect(fetched.Status.SnapshotRepository).To(Equal(snapshotrepository.RepositoryName(cluster)))
 	})
 
 	// Nothing reports that Elasticsearch started answering: it is not an
@@ -782,7 +783,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
 		}, timeout, interval).Should(Succeed())
 
-		name := components.RepositoryName(cluster)
+		name := snapshotrepository.RepositoryName(cluster)
 		elasticsearch.DropNext("repository", math.MaxInt)
 		DeferCleanup(func() { elasticsearch.DropNext("repository", 0) })
 
@@ -855,7 +856,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 			g.Expect(condition.Reason).To(Equal(v1.ReasonHealthy))
 		}, timeout, interval).Should(Succeed())
 
-		repo := elasticsearch.Repository(components.RepositoryName(cluster))
+		repo := elasticsearch.Repository(snapshotrepository.RepositoryName(cluster))
 		Expect(repo).NotTo(BeNil())
 		Expect(repo.Type).To(Equal("s3"))
 		Expect(repo.Settings).To(HaveKeyWithValue("bucket", "camunda-backups"))
@@ -871,7 +872,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		// makes every data node write a test blob per registration. The look
 		// after the registration can read the cluster from before its status
 		// write, and it must not register again either.
-		Expect(elasticsearch.RepositoryPuts(components.RepositoryName(cluster))).To(Equal(1))
+		Expect(elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(cluster))).To(Equal(1))
 
 		By("keeping the repository through a change that does not touch it")
 		var generation int64
@@ -894,7 +895,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 			g.Expect(condition.ObservedGeneration).To(Equal(generation))
 			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
 		}, timeout, interval).Should(Succeed())
-		Expect(elasticsearch.RepositoryPuts(components.RepositoryName(cluster))).To(Equal(1))
+		Expect(elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(cluster))).To(Equal(1))
 
 		// A changed bucket re-registers: the fingerprint no longer matches.
 		Eventually(func(g Gomega) {
@@ -906,8 +907,8 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		Eventually(func(g Gomega) {
-			g.Expect(elasticsearch.RepositoryPuts(components.RepositoryName(cluster))).To(BeNumerically(">", 1))
-			refreshed := elasticsearch.Repository(components.RepositoryName(cluster))
+			g.Expect(elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(cluster))).To(BeNumerically(">", 1))
+			refreshed := elasticsearch.Repository(snapshotrepository.RepositoryName(cluster))
 			g.Expect(refreshed).NotTo(BeNil())
 			g.Expect(refreshed.Settings).To(HaveKeyWithValue("endpoint", "http://minio.minio.svc:9000"))
 		}, timeout, interval).Should(Succeed())
@@ -925,7 +926,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		cluster.Namespace = namespace
 		createECKSecrets(cluster)
 		createElasticsearchCluster(cluster)
-		name := components.RepositoryName(cluster)
+		name := snapshotrepository.RepositoryName(cluster)
 
 		Eventually(func() int { return elasticsearch.RepositoryPuts(name) }, timeout, interval).Should(Equal(1))
 
@@ -978,13 +979,15 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 		}
 
 		clusters := []*providersv1.ElasticsearchCluster{serving(), serving()}
-		Expect(components.RepositoryName(clusters[0])).NotTo(Equal(components.RepositoryName(clusters[1])))
+		Expect(snapshotrepository.RepositoryName(clusters[0])).NotTo(
+			Equal(snapshotrepository.RepositoryName(clusters[1])),
+		)
 
 		// Both clusters keep reconciling. Neither registration moves to the
 		// prefix of the other cluster, which is what a shared name produced.
 		Consistently(func(g Gomega) {
 			for _, cluster := range clusters {
-				repo := elasticsearch.Repository(components.RepositoryName(cluster))
+				repo := elasticsearch.Repository(snapshotrepository.RepositoryName(cluster))
 				g.Expect(repo).NotTo(BeNil(), cluster.Namespace)
 				g.Expect(repo.Settings).To(HaveKeyWithValue(
 					"base_path", "clusters/"+cluster.Namespace+"/"+cluster.Name,
@@ -1003,7 +1006,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		expectRepositoryRegistered(cluster)
 
-		repo := elasticsearch.Repository(components.RepositoryName(cluster))
+		repo := elasticsearch.Repository(snapshotrepository.RepositoryName(cluster))
 		Expect(repo).NotTo(BeNil())
 		Expect(repo.Type).To(Equal("gcs"))
 		Expect(repo.Settings).To(HaveKeyWithValue("bucket", "camunda-backups"))
@@ -1021,7 +1024,7 @@ var _ = Describe("ElasticsearchCluster controller", func() {
 
 		expectRepositoryRegistered(cluster)
 
-		repo := elasticsearch.Repository(components.RepositoryName(cluster))
+		repo := elasticsearch.Repository(snapshotrepository.RepositoryName(cluster))
 		Expect(repo).NotTo(BeNil())
 		Expect(repo.Type).To(Equal("azure"))
 		Expect(repo.Settings).To(HaveKeyWithValue("container", "camunda-backups"))
