@@ -1,4 +1,0 @@
-import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{n as t,t as n}from"./runtime-CEZ7jkpA.js";import{n as r,t as i}from"./storage-size-editor-CVQbveQd.js";var a,o,s,c,l;function u(){return(u=e((()=>{n(),r(),t(),{fn:a}=__STORYBOOK_MODULE_TEST__,o={title:`fleet/StorageSizeEditor`,component:i,args:{label:`storageSize`,onChange:a()}},s={name:`Below the current size`,args:{defaultValue:`16Gi`,current:`32Gi`}},c={name:`Not set`},l=[`BelowTheCurrentSize`,`NotSet`],s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`{
-  name: "Below the current size",
-  args: { defaultValue: "16Gi", current: "32Gi" },
-}`,...s.parameters?.docs?.source}}},c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`{ name: "Not set" }`,...c.parameters?.docs?.source}}}})))()}u();export{s as BelowTheCurrentSize,c as NotSet,l as __namedExportsOrder,o as default};

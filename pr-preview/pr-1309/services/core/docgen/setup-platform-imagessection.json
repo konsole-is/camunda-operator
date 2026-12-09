@@ -15,7 +15,7 @@
             "name": "images",
             "required": true,
             "type": {
-              "name": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets?: string | undefined; } | undefined"
+              "name": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets..."
             },
             "description": "",
             "defaultValue": null,
@@ -117,7 +117,7 @@
             "name": "onChange",
             "required": true,
             "type": {
-              "name": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets?: string | undefined; } | undefined) => void"
+              "name": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerW..."
             },
             "description": "",
             "defaultValue": null,
@@ -137,11 +137,11 @@
           "type": {
             "required": true,
             "name": "other",
-            "value": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets?: string | undefined; } | undefined"
+            "value": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets..."
           },
           "table": {
             "type": {
-              "summary": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets?: string | undefined; } | undefined"
+              "summary": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets..."
             }
           }
         },
@@ -234,12 +234,12 @@
           "description": "",
           "type": {
             "required": true,
-            "name": "function",
-            "value": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets?: string | undefined; } | undefined) => void"
+            "name": "other",
+            "value": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerW..."
           },
           "table": {
             "type": {
-              "summary": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets?: string | undefined; } | undefined) => void"
+              "summary": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerW..."
             }
           }
         }
