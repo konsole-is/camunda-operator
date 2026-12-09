@@ -51,8 +51,8 @@ const (
 // (optimize.Dockerfile, USER 1001:1001).
 const optimizeUID int64 = 1001
 
-// The names of the mutations of the Optimize workload that come before its
-// override mutations, so an extraEnv entry replaces what they render.
+// The names of the mutations of the Optimize workload that run before its
+// override mutations, so an extraEnv entry wins over each of them.
 const (
 	// mutationTokenClaims is the name of tokenClaimsMutation.
 	mutationTokenClaims = "TokenClaims"
