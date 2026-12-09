@@ -9,7 +9,7 @@
         "planes-planeactions--running": {
           "id": "planes-planeactions--running",
           "name": "Running plane",
-          "snippet": "const Running = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
+          "snippet": "const Running = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
           "template": [
             "const Running = () => (\n  <PlaneActions",
             {
@@ -27,13 +27,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
@@ -77,7 +77,7 @@
         "planes-planeactions--suspend-open": {
           "id": "planes-planeactions--suspend-open",
           "name": "Suspend open",
-          "snippet": "const SuspendOpen = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
+          "snippet": "const SuspendOpen = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
           "template": [
             "const SuspendOpen = () => (\n  <PlaneActions",
             {
@@ -95,13 +95,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
@@ -145,7 +145,7 @@
         "planes-planeactions--suspended": {
           "id": "planes-planeactions--suspended",
           "name": "Suspended, with Resume",
-          "snippet": "const Suspended = () => (\n  <PlaneActions\n    claim={claim(true)}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
+          "snippet": "const Suspended = () => (\n  <PlaneActions\n    claim={claim(true)}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
           "template": [
             "const Suspended = () => (\n  <PlaneActions",
             {
@@ -163,13 +163,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
@@ -213,7 +213,7 @@
         "planes-planeactions--not-read": {
           "id": "planes-planeactions--not-read",
           "name": "Plane not read",
-          "snippet": "const NotRead = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n    unread={[\"CamundaManagementCluster\"]}\n  />\n);",
+          "snippet": "const NotRead = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n    unread={[\"CamundaManagementCluster\"]}\n  />\n);",
           "template": [
             "const NotRead = () => (\n  <PlaneActions",
             {
@@ -231,13 +231,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
@@ -288,7 +288,7 @@
         "planes-planeactions--keycloak-suspend-open": {
           "id": "planes-planeactions--keycloak-suspend-open",
           "name": "Suspend open, own Keycloak",
-          "snippet": "const KeycloakSuspendOpen = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n    ownKeycloak\n  />\n);",
+          "snippet": "const KeycloakSuspendOpen = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n    ownKeycloak\n  />\n);",
           "template": [
             "const KeycloakSuspendOpen = () => (\n  <PlaneActions",
             {
@@ -306,13 +306,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
@@ -363,7 +363,7 @@
         "planes-planeactions--claim-deleting": {
           "id": "planes-planeactions--claim-deleting",
           "name": "Claim being deleted",
-          "snippet": "const ClaimDeleting = () => (\n  <PlaneActions\n    claim={{\n      ...claim(),\n      metadata: {\n        ...claim().metadata,\n        deletionTimestamp: \"2026-11-15T11:00:00Z\",\n      },\n    }}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
+          "snippet": "const ClaimDeleting = () => (\n  <PlaneActions\n    claim={{\n      ...claim(),\n      metadata: {\n        ...claim().metadata,\n        deletionTimestamp: \"2026-11-15T11:00:00Z\",\n      },\n    }}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode=\"direct\"\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
           "template": [
             "const ClaimDeleting = () => (\n  <PlaneActions",
             {
@@ -381,13 +381,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
@@ -431,7 +431,7 @@
         "planes-planeactions--changes-off": {
           "id": "planes-planeactions--changes-off",
           "name": "Write mode not known",
-          "snippet": "const ChangesOff = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode={undefined}\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
+          "snippet": "const ChangesOff = () => (\n  <PlaneActions\n    claim={claim()}\n    served={3}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    deleteHref=\"/fleet/planes/platform/plane-a/delete\"\n    writeMode={undefined}\n    now=\"2026-11-15T12:00:00Z\"\n  />\n);",
           "template": [
             "const ChangesOff = () => (\n  <PlaneActions",
             {
@@ -449,13 +449,13 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async (): Promise<Preview> => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {

@@ -9,7 +9,7 @@
         "cluster-deleteclusterview--keep-the-resources": {
           "id": "cluster-deleteclusterview--keep-the-resources",
           "name": "Keep the resources",
-          "snippet": "const KeepTheResources = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const KeepTheResources = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const KeepTheResources = () => (\n  <DeleteClusterView",
             {
@@ -57,13 +57,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -112,7 +112,7 @@
         "cluster-deleteclusterview--delete-the-resources": {
           "id": "cluster-deleteclusterview--delete-the-resources",
           "name": "Delete the resources, with the bucket warning",
-          "snippet": "const DeleteTheResources = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Delete\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const DeleteTheResources = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Delete\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const DeleteTheResources = () => (\n  <DeleteClusterView",
             {
@@ -160,13 +160,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -215,7 +215,7 @@
         "cluster-deleteclusterview--keep-refused": {
           "id": "cluster-deleteclusterview--keep-refused",
           "name": "A claim on Keep with an option that cannot keep",
-          "snippet": "const KeepRefused = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(refused, \"Delete\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const KeepRefused = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(refused, \"Delete\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const KeepRefused = () => (\n  <DeleteClusterView",
             {
@@ -263,13 +263,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -318,7 +318,7 @@
         "cluster-deleteclusterview--requests-not-read": {
           "id": "cluster-deleteclusterview--requests-not-read",
           "name": "The requests could not be read",
-          "snippet": "const RequestsNotRead = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\", [\"PluginRequest\"])}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[\n      {\n        kind: \"PluginRequest\",\n        message: \"pluginrequests.plugins.camunda.io is forbidden\",\n      },\n    ]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const RequestsNotRead = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\", [\"PluginRequest\"])}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[\n      {\n        kind: \"PluginRequest\",\n        message: \"pluginrequests.plugins.camunda.io is forbidden\",\n      },\n    ]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const RequestsNotRead = () => (\n  <DeleteClusterView",
             {
@@ -366,13 +366,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -421,7 +421,7 @@
         "cluster-deleteclusterview--policy-written": {
           "id": "cluster-deleteclusterview--policy-written",
           "name": "Git: the delete was refused after the policy commit",
-          "snippet": "const PolicyWritten = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"git\"\n    stage={{\n      kind: \"choose\",\n      errors: [\n        {\n          code: \"Stale\",\n          message: \"The claim orders changed since you opened it.\",\n        },\n      ],\n      afterPolicyWrite: { held: \"Delete\", unapplied: \"Orphan\" },\n    }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const PolicyWritten = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"git\"\n    stage={{\n      kind: \"choose\",\n      errors: [\n        {\n          code: \"Stale\",\n          message: \"The claim orders changed since you opened it.\",\n        },\n      ],\n      afterPolicyWrite: { held: \"Delete\", unapplied: \"Orphan\" },\n    }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const PolicyWritten = () => (\n  <DeleteClusterView",
             {
@@ -469,13 +469,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -524,7 +524,7 @@
         "cluster-deleteclusterview--keep-pick-refused": {
           "id": "cluster-deleteclusterview--keep-pick-refused",
           "name": "Keep picked, and an option cannot keep",
-          "snippet": "const KeepPickRefused = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(refused, \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    keepRefused={'PluginRegistration \"gateway\" of section \"access\" cannot keep the resources. Choose Delete the resources.'}\n  />\n);",
+          "snippet": "const KeepPickRefused = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(refused, \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    keepRefused={'PluginRegistration \"gateway\" of section \"access\" cannot keep the resources. Choose Delete the resources.'}\n  />\n);",
           "template": [
             "const KeepPickRefused = () => (\n  <DeleteClusterView",
             {
@@ -572,13 +572,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -634,7 +634,7 @@
         "cluster-deleteclusterview--volumes-not-applied": {
           "id": "cluster-deleteclusterview--volumes-not-applied",
           "name": "The Ready condition of the cluster reports a problem",
-          "snippet": "const VolumesNotApplied = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(\n      data({\n        cluster: retaining(reconciled(\"False\", \"InvalidReference\")),\n      }),\n      \"Orphan\",\n    )}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const VolumesNotApplied = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(\n      data({\n        cluster: retaining(reconciled(\"False\", \"InvalidReference\")),\n      }),\n      \"Orphan\",\n    )}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const VolumesNotApplied = () => (\n  <DeleteClusterView",
             {
@@ -682,13 +682,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -737,7 +737,7 @@
         "cluster-deleteclusterview--attachments-not-read": {
           "id": "cluster-deleteclusterview--attachments-not-read",
           "name": "The Optimize objects could not be read",
-          "snippet": "const AttachmentsNotRead = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\", [\"CamundaOptimize\"])}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[\n      {\n        kind: \"CamundaOptimize\",\n        message: \"camundaoptimizes.core.camunda.io is forbidden\",\n      },\n    ]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const AttachmentsNotRead = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\", [\"CamundaOptimize\"])}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[\n      {\n        kind: \"CamundaOptimize\",\n        message: \"camundaoptimizes.core.camunda.io is forbidden\",\n      },\n    ]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const AttachmentsNotRead = () => (\n  <DeleteClusterView",
             {
@@ -785,13 +785,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -840,7 +840,7 @@
         "cluster-deleteclusterview--cluster-not-made": {
           "id": "cluster-deleteclusterview--cluster-not-made",
           "name": "A cluster that the claim did not make",
-          "snippet": "const ClusterNotMade = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(notMade, \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const ClusterNotMade = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(notMade, \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const ClusterNotMade = () => (\n  <DeleteClusterView",
             {
@@ -888,13 +888,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -943,7 +943,7 @@
         "cluster-deleteclusterview--cluster-not-made-deleted": {
           "id": "cluster-deleteclusterview--cluster-not-made-deleted",
           "name": "The claim is deleted, and its cluster stays",
-          "snippet": "const ClusterNotMadeDeleted = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(notMade, \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"deleted\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const ClusterNotMadeDeleted = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(notMade, \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"deleted\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const ClusterNotMadeDeleted = () => (\n  <DeleteClusterView",
             {
@@ -991,13 +991,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1046,7 +1046,7 @@
         "cluster-deleteclusterview--direct-policy-wait": {
           "id": "cluster-deleteclusterview--direct-policy-wait",
           "name": "Waiting for the operator to read the deletion policy",
-          "snippet": "const DirectPolicyWait = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"waiting\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const DirectPolicyWait = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"waiting\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const DirectPolicyWait = () => (\n  <DeleteClusterView",
             {
@@ -1094,13 +1094,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1149,7 +1149,7 @@
         "cluster-deleteclusterview--direct-progress": {
           "id": "cluster-deleteclusterview--direct-progress",
           "name": "The cluster and its requests going",
-          "snippet": "const DirectProgress = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"deleting\", progress, gitWaiting: false }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const DirectProgress = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"deleting\", progress, gitWaiting: false }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const DirectProgress = () => (\n  <DeleteClusterView",
             {
@@ -1197,13 +1197,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1252,7 +1252,7 @@
         "cluster-deleteclusterview--delete-keep-refused": {
           "id": "cluster-deleteclusterview--delete-keep-refused",
           "name": "The operator refuses the delete, because an option cannot keep",
-          "snippet": "const DeleteKeepRefused = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{\n      kind: \"deleting\",\n      progress,\n      gitWaiting: false,\n      keepRefused:\n        'The delete waits, because PluginRegistration \"gateway\" of section \"access\" cannot keep the resources. Set the deletion policy of the claim to Delete, or add Orphan back to the deletion policies of the registration.',\n    }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const DeleteKeepRefused = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{\n      kind: \"deleting\",\n      progress,\n      gitWaiting: false,\n      keepRefused:\n        'The delete waits, because PluginRegistration \"gateway\" of section \"access\" cannot keep the resources. Set the deletion policy of the claim to Delete, or add Orphan back to the deletion policies of the registration.',\n    }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const DeleteKeepRefused = () => (\n  <DeleteClusterView",
             {
@@ -1300,13 +1300,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1355,7 +1355,7 @@
         "cluster-deleteclusterview--git-policy-wait": {
           "id": "cluster-deleteclusterview--git-policy-wait",
           "name": "Git: waiting for the deletion policy",
-          "snippet": "const GitPolicyWait = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"git\"\n    stage={{ kind: \"waiting\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const GitPolicyWait = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"git\"\n    stage={{ kind: \"waiting\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const GitPolicyWait = () => (\n  <DeleteClusterView",
             {
@@ -1403,13 +1403,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1458,7 +1458,7 @@
         "cluster-deleteclusterview--git-delete-wait": {
           "id": "cluster-deleteclusterview--git-delete-wait",
           "name": "Git: waiting for GitOps to delete the claim",
-          "snippet": "const GitDeleteWait = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"git\"\n    stage={{\n      kind: \"deleting\",\n      progress: deleteProgress(keep.targets, {\n        CamundaOptimize: [{ metadata: { name: \"orders-optimize\" } }],\n        BackupSchedule: [{ metadata: { name: \"orders-backups\" } }],\n        CamundaCluster: [{ metadata: { name: \"orders\" } }],\n        PluginRequest: [\n          { metadata: { name: \"orders-access\" } },\n          { metadata: { name: \"orders-backup-storage\" } },\n          { metadata: { name: \"orders-secondary-storage\" } },\n        ],\n        CamundaClusterClaim: [{ metadata: { name: \"orders\" } }],\n      }),\n      gitWaiting: true,\n    }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const GitDeleteWait = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"git\"\n    stage={{\n      kind: \"deleting\",\n      progress: deleteProgress(keep.targets, {\n        CamundaOptimize: [{ metadata: { name: \"orders-optimize\" } }],\n        BackupSchedule: [{ metadata: { name: \"orders-backups\" } }],\n        CamundaCluster: [{ metadata: { name: \"orders\" } }],\n        PluginRequest: [\n          { metadata: { name: \"orders-access\" } },\n          { metadata: { name: \"orders-backup-storage\" } },\n          { metadata: { name: \"orders-secondary-storage\" } },\n        ],\n        CamundaClusterClaim: [{ metadata: { name: \"orders\" } }],\n      }),\n      gitWaiting: true,\n    }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const GitDeleteWait = () => (\n  <DeleteClusterView",
             {
@@ -1506,13 +1506,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1561,7 +1561,7 @@
         "cluster-deleteclusterview--deleted": {
           "id": "cluster-deleteclusterview--deleted",
           "name": "The cluster is deleted",
-          "snippet": "const Deleted = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"deleted\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const Deleted = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"deleted\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const Deleted = () => (\n  <DeleteClusterView",
             {
@@ -1609,13 +1609,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1664,7 +1664,7 @@
         "cluster-deleteclusterview--replaced": {
           "id": "cluster-deleteclusterview--replaced",
           "name": "The claim was made again",
-          "snippet": "const Replaced = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"replaced\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const Replaced = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"replaced\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const Replaced = () => (\n  <DeleteClusterView",
             {
@@ -1712,13 +1712,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1767,7 +1767,7 @@
         "cluster-deleteclusterview--changes-off": {
           "id": "cluster-deleteclusterview--changes-off",
           "name": "Changes are off",
-          "snippet": "const ChangesOff = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode={undefined}\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const ChangesOff = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data(), \"Orphan\")}\n    mode={undefined}\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const ChangesOff = () => (\n  <DeleteClusterView",
             {
@@ -1815,13 +1815,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1870,7 +1870,7 @@
         "cluster-deleteclusterview--policy-of-another-tool": {
           "id": "cluster-deleteclusterview--policy-of-another-tool",
           "name": "Keep picked, and kubectl set the deletion policy",
-          "snippet": "const PolicyOfAnotherTool = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data({ claim: claim(\"Delete\") }), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async (_change: Change, taken?: readonly ObjectOwnership[]) =>\n      taken?.length\n        ? { objects: [], errors: [] }\n        : ownedPreview({\n            name: \"kubectl-client-side-apply\",\n            operation: \"Update\",\n            kind: \"other\",\n            known: true,\n          }),\n    )}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    policyOwned=\"Another tool set the deletion policy of the claim, so the delete cannot change it without the take-over. Take over the field below, or choose Delete the resources to delete with the policy that the claim has.\"\n  />\n);",
+          "snippet": "const PolicyOfAnotherTool = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data({ claim: claim(\"Delete\") }), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async (_change: Change, taken?: readonly ObjectOwnership[]) =>\n      taken?.length\n        ? { objects: [], errors: [] }\n        : ownedPreview({\n            name: \"kubectl-client-side-apply\",\n            operation: \"Update\",\n            kind: \"other\",\n            known: true,\n          }),\n    )}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    policyOwned=\"Another tool set the deletion policy of the claim, so the delete cannot change it without the take-over. Take over the field below, or choose Delete the resources to delete with the policy that the claim has.\"\n  />\n);",
           "template": [
             "const PolicyOfAnotherTool = () => (\n  <DeleteClusterView",
             {
@@ -1924,7 +1924,7 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -1980,7 +1980,7 @@
         "cluster-deleteclusterview--policy-of-the-operator": {
           "id": "cluster-deleteclusterview--policy-of-the-operator",
           "name": "Keep picked, and the operator sets the deletion policy",
-          "snippet": "const PolicyOfTheOperator = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data({ claim: claim(\"Delete\") }), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async () =>\n      ownedPreview({\n        name: \"camunda-operator/CamundaClusterClaim/8c1f6c1e\",\n        operation: \"Apply\",\n        kind: \"operator\",\n        known: true,\n      }),\n    )}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    policyOwned=\"The operator sets the deletion policy of the claim, so the delete cannot change it. Choose Delete the resources to delete with the policy that the claim has.\"\n  />\n);",
+          "snippet": "const PolicyOfTheOperator = () => (\n  <DeleteClusterView\n    model={deleteClusterModel(data({ claim: claim(\"Delete\") }), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={remove.remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async () =>\n      ownedPreview({\n        name: \"camunda-operator/CamundaClusterClaim/8c1f6c1e\",\n        operation: \"Apply\",\n        kind: \"operator\",\n        known: true,\n      }),\n    )}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    policyOwned=\"The operator sets the deletion policy of the claim, so the delete cannot change it. Choose Delete the resources to delete with the policy that the claim has.\"\n  />\n);",
           "template": [
             "const PolicyOfTheOperator = () => (\n  <DeleteClusterView",
             {
@@ -2034,7 +2034,7 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {

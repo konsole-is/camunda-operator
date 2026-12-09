@@ -9,7 +9,7 @@
         "planes-deleteplaneview--delete-preselected": {
           "id": "planes-deleteplaneview--delete-preselected",
           "name": "Delete preselected, name typed",
-          "snippet": "const DeletePreselected = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data(), \"Delete\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const DeletePreselected = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data(), \"Delete\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const DeletePreselected = () => (\n  <DeletePlaneView",
             {
@@ -57,13 +57,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -112,7 +112,7 @@
         "planes-deleteplaneview--keep-off": {
           "id": "planes-deleteplaneview--keep-off",
           "name": "Keep off for an option that always deletes",
-          "snippet": "const KeepOff = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(\n      data({\n        registrations: [\n          registration(\n            \"cloudnative-pg\",\n            \"CloudNativePG\",\n            [\"management-database\"],\n            [\"Delete\"],\n          ),\n          registration(\"gateway\", \"Gateway\", [\"access\"], [\"Delete\", \"Orphan\"]),\n        ],\n      }),\n      \"Delete\",\n    )}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const KeepOff = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(\n      data({\n        registrations: [\n          registration(\n            \"cloudnative-pg\",\n            \"CloudNativePG\",\n            [\"management-database\"],\n            [\"Delete\"],\n          ),\n          registration(\"gateway\", \"Gateway\", [\"access\"], [\"Delete\", \"Orphan\"]),\n        ],\n      }),\n      \"Delete\",\n    )}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const KeepOff = () => (\n  <DeletePlaneView",
             {
@@ -160,13 +160,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -215,7 +215,7 @@
         "planes-deleteplaneview--orphan-chosen": {
           "id": "planes-deleteplaneview--orphan-chosen",
           "name": "Keep chosen, two commits in Git mode",
-          "snippet": "const OrphanChosen = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data({ claim: claim(\"Orphan\") }), \"Orphan\")}\n    mode=\"git\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const OrphanChosen = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data({ claim: claim(\"Orphan\") }), \"Orphan\")}\n    mode=\"git\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const OrphanChosen = () => (\n  <DeletePlaneView",
             {
@@ -263,13 +263,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -318,7 +318,7 @@
         "planes-deleteplaneview--plane-not-read": {
           "id": "planes-deleteplaneview--plane-not-read",
           "name": "Plane not read",
-          "snippet": "const PlaneNotRead = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data(), \"Delete\", [\"CamundaManagementCluster\"])}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[{ kind: \"CamundaManagementCluster\", message: \"connection lost\" }]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const PlaneNotRead = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data(), \"Delete\", [\"CamundaManagementCluster\"])}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[{ kind: \"CamundaManagementCluster\", message: \"connection lost\" }]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const PlaneNotRead = () => (\n  <DeletePlaneView",
             {
@@ -366,13 +366,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -421,7 +421,7 @@
         "planes-deleteplaneview--deleting": {
           "id": "planes-deleteplaneview--deleting",
           "name": "Deleting",
-          "snippet": "const Deleting = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data(), \"Delete\")}\n    mode=\"direct\"\n    stage={{\n      kind: \"deleting\",\n      gitWaiting: false,\n      progress: deleteProgress(deletePlaneModel(data(), \"Delete\").targets, {\n        CamundaManagementCluster: [\n          {\n            metadata: {\n              name: \"plane-a\",\n              deletionTimestamp: \"2026-11-16T10:00:00Z\",\n            },\n          },\n        ],\n        PluginRequest: [],\n        CamundaManagementClusterClaim: [{ metadata: { name: \"plane-a\" } }],\n      }),\n    }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const Deleting = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data(), \"Delete\")}\n    mode=\"direct\"\n    stage={{\n      kind: \"deleting\",\n      gitWaiting: false,\n      progress: deleteProgress(deletePlaneModel(data(), \"Delete\").targets, {\n        CamundaManagementCluster: [\n          {\n            metadata: {\n              name: \"plane-a\",\n              deletionTimestamp: \"2026-11-16T10:00:00Z\",\n            },\n          },\n        ],\n        PluginRequest: [],\n        CamundaManagementClusterClaim: [{ metadata: { name: \"plane-a\" } }],\n      }),\n    }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const Deleting = () => (\n  <DeletePlaneView",
             {
@@ -469,13 +469,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -524,7 +524,7 @@
         "planes-deleteplaneview--own-keycloak": {
           "id": "planes-deleteplaneview--own-keycloak",
           "name": "Plane with its own Keycloak",
-          "snippet": "const OwnKeycloak = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(\n      data({\n        plane: object({\n          metadata: { namespace: \"platform\", name: \"plane-a\", ...controlled },\n          spec: { identityProvider: { keycloak: {} } },\n          status: {\n            managementAuthConfig: \"plane-a\",\n            clusters: [\n              { namespace: \"team-orders\", name: \"orders\", attached: true },\n            ],\n          },\n        }),\n      }),\n      \"Delete\",\n    )}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn(async () => ({ objects: [], errors: [] }))}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
+          "snippet": "const OwnKeycloak = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(\n      data({\n        plane: object({\n          metadata: { namespace: \"platform\", name: \"plane-a\", ...controlled },\n          spec: { identityProvider: { keycloak: {} } },\n          status: {\n            managementAuthConfig: \"plane-a\",\n            clusters: [\n              { namespace: \"team-orders\", name: \"orders\", attached: true },\n            ],\n          },\n        }),\n      }),\n      \"Delete\",\n    )}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep={false}\n    onPick={fn()}\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n  />\n);",
           "template": [
             "const OwnKeycloak = () => (\n  <DeletePlaneView",
             {
@@ -572,13 +572,13 @@
             {
               "kind": "attr",
               "arg": "preview",
-              "text": "\n    preview={fn(async () => ({ objects: [], errors: [] }))}",
+              "text": "\n    preview={fn<Props[\"preview\"]>(async () => ({ objects: [], errors: [] }))}",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {
@@ -627,7 +627,7 @@
         "planes-deleteplaneview--policy-of-another-tool": {
           "id": "planes-deleteplaneview--policy-of-another-tool",
           "name": "Keep picked, and kubectl set the deletion policy",
-          "snippet": "const PolicyOfAnotherTool = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data({ claim: claim(\"Delete\") }), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async (_change: Change, taken?: readonly ObjectOwnership[]) => {\n      if (taken?.length) return { objects: [], errors: [] };\n      const ref = {\n        apiVersion: \"fleet.camunda.io/v1alpha1\",\n        kind: \"CamundaManagementClusterClaim\",\n        namespace: \"platform\",\n        name: \"plane-a\",\n      };\n      return {\n        objects: [],\n        errors: [],\n        ownership: [\n          {\n            ref,\n            changed: [\n              {\n                path: \"spec.deletionPolicy\",\n                steps: [{ field: \"spec\" }, { field: \"deletionPolicy\" }],\n                managers: [\n                  {\n                    name: \"kubectl-client-side-apply\",\n                    operation: \"Update\",\n                    kind: \"other\" as const,\n                    known: true,\n                  },\n                ],\n              },\n            ],\n            cleared: [],\n          },\n        ],\n      };\n    })}\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    policyOwned=\"Another tool set the deletion policy of the claim, so the delete cannot change it without the take-over. Take over the field below, or choose Delete the resources to delete with the policy that the claim has.\"\n  />\n);",
+          "snippet": "const PolicyOfAnotherTool = () => (\n  <DeletePlaneView\n    model={deletePlaneModel(data({ claim: claim(\"Delete\") }), \"Orphan\")}\n    mode=\"direct\"\n    stage={{ kind: \"choose\" }}\n    errors={[]}\n    remove={deleteClaimSteps(\n      data().claim,\n      \"Delete\",\n      \"Delete the management plane plane-a\",\n    ).remove}\n    policyStep\n    onPick={fn()}\n    preview={fn(async (_change: Change, taken?: readonly ObjectOwnership[]) => {\n      if (taken?.length) return { objects: [], errors: [] };\n      const ref = {\n        apiVersion: \"fleet.camunda.io/v1alpha1\",\n        kind: \"CamundaManagementClusterClaim\",\n        namespace: \"platform\",\n        name: \"plane-a\",\n      };\n      return {\n        objects: [],\n        errors: [],\n        ownership: [\n          {\n            ref,\n            changed: [\n              {\n                path: \"spec.deletionPolicy\",\n                steps: [{ field: \"spec\" }, { field: \"deletionPolicy\" }],\n                managers: [\n                  {\n                    name: \"kubectl-client-side-apply\",\n                    operation: \"Update\",\n                    kind: \"other\" as const,\n                    known: true,\n                  },\n                ],\n              },\n            ],\n            cleared: [],\n          },\n        ],\n      };\n    })}\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n    onWritten={fn()}\n    onStopWaiting={fn()}\n    policyOwned=\"Another tool set the deletion policy of the claim, so the delete cannot change it without the take-over. Take over the field below, or choose Delete the resources to delete with the policy that the claim has.\"\n  />\n);",
           "template": [
             "const PolicyOfAnotherTool = () => (\n  <DeletePlaneView",
             {
@@ -681,7 +681,7 @@
             {
               "kind": "attr",
               "arg": "apply",
-              "text": "\n    apply={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "text": "\n    apply={fn<Props[\"apply\"]>(async () => ({ ok: true, mode: \"direct\" }))}",
               "space": "\n    "
             },
             {

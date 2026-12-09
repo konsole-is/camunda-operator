@@ -2901,7 +2901,7 @@ import { fn } from 'storybook/test';</code></pre>
         ],
       },
     ],
-  }))} apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))} show={fn()}
+  }))} apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))} show={fn()}
 /&gt;;</code></pre>
               <div class="snippet-warning">Incomplete snippet: `after`, `keptPreview`, `ref` could not be resolved statically.</div>
             </div>
@@ -2918,7 +2918,7 @@ import { fn } from 'storybook/test';</code></pre>
     intent: &quot;Change the environment staging&quot;,
     apply: [after],
     preconditions: { &quot;Environment//staging&quot;: &quot;12&quot; },
-  }} mode=&quot;git&quot; diffLabel=&quot;Changes to the environment&quot; effects={[&quot;Changes apply to new claims only.&quot;]} confirm={{ label: &quot;Save&quot; }} savedMessage=&quot;The environment staging is saved.&quot; preview={fn(async () =&gt; keptPreview)} apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))} show={fn()}
+  }} mode=&quot;git&quot; diffLabel=&quot;Changes to the environment&quot; effects={[&quot;Changes apply to new claims only.&quot;]} confirm={{ label: &quot;Save&quot; }} savedMessage=&quot;The environment staging is saved.&quot; preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; keptPreview)} apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))} show={fn()}
 /&gt;;</code></pre>
               <div class="snippet-warning">Incomplete snippet: `after`, `keptPreview` could not be resolved statically.</div>
             </div>
@@ -2952,7 +2952,7 @@ import { fn } from 'storybook/test';</code></pre>
           ownership,
           blocked: [takenOverObject],
         },
-  )} apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))} show={fn()}
+  )} apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))} show={fn()}
 /&gt;;</code></pre>
               <div class="snippet-warning">Incomplete snippet: `takenOver`, `takenOverObject`, `ownership`, `ref` could not be resolved statically.</div>
             </div>
@@ -2969,7 +2969,7 @@ import { fn } from 'storybook/test';</code></pre>
     intent: &quot;Change the environment staging&quot;,
     apply: [after],
     preconditions: { &quot;Environment//staging&quot;: &quot;12&quot; },
-  }} mode=&quot;git&quot; diffLabel=&quot;Changes to the environment&quot; effects={[&quot;Changes apply to new claims only.&quot;]} confirm={{ label: &quot;Save&quot; }} savedMessage=&quot;The environment staging is saved.&quot; preview={fn(async () =&gt; keptPreview)} apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))} show={fn()}
+  }} mode=&quot;git&quot; diffLabel=&quot;Changes to the environment&quot; effects={[&quot;Changes apply to new claims only.&quot;]} confirm={{ label: &quot;Save&quot; }} savedMessage=&quot;The environment staging is saved.&quot; preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; keptPreview)} apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))} show={fn()}
 /&gt;;</code></pre>
               <div class="snippet-warning">Incomplete snippet: `after`, `keptPreview` could not be resolved statically.</div>
             </div>
@@ -9679,8 +9679,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9704,8 +9704,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9729,8 +9729,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9759,8 +9759,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9793,8 +9793,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9818,8 +9818,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9849,8 +9849,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9879,8 +9879,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9904,8 +9904,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9929,8 +9929,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9954,8 +9954,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -9979,8 +9979,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10010,8 +10010,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10035,8 +10035,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10074,8 +10074,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10099,8 +10099,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10124,8 +10124,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10149,8 +10149,8 @@ import { fn } from 'storybook/test';</code></pre>
     remove={remove.remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10184,7 +10184,7 @@ import { fn } from 'storybook/test';</code></pre>
             known: true,
           }),
     )}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10217,7 +10217,7 @@ import { fn } from 'storybook/test';</code></pre>
         known: true,
       }),
     )}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10347,8 +10347,8 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
     ).remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10389,8 +10389,8 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
     ).remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10418,8 +10418,8 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
     ).remove}
     policyStep
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10447,8 +10447,8 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
     ).remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10491,8 +10491,8 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
     ).remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10534,8 +10534,8 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
     ).remove}
     policyStep={false}
     onPick={fn()}
-    preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -10596,7 +10596,7 @@ import { deleteProgress } from '@/components/cluster/delete-cluster-model';</cod
         ],
       };
     })}
-    apply={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
     onWritten={fn()}
     onStopWaiting={fn()}
@@ -18531,8 +18531,8 @@ import { fn } from 'storybook/test';</code></pre>
   &lt;PlaneActions
     claim={claim()}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode=&quot;direct&quot;
     now=&quot;2026-11-15T12:00:00Z&quot;
@@ -18551,8 +18551,8 @@ import { fn } from 'storybook/test';</code></pre>
   &lt;PlaneActions
     claim={claim()}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode=&quot;direct&quot;
     now=&quot;2026-11-15T12:00:00Z&quot;
@@ -18571,8 +18571,8 @@ import { fn } from 'storybook/test';</code></pre>
   &lt;PlaneActions
     claim={claim(true)}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode=&quot;direct&quot;
     now=&quot;2026-11-15T12:00:00Z&quot;
@@ -18591,8 +18591,8 @@ import { fn } from 'storybook/test';</code></pre>
   &lt;PlaneActions
     claim={claim()}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode=&quot;direct&quot;
     now=&quot;2026-11-15T12:00:00Z&quot;
@@ -18612,8 +18612,8 @@ import { fn } from 'storybook/test';</code></pre>
   &lt;PlaneActions
     claim={claim()}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode=&quot;direct&quot;
     now=&quot;2026-11-15T12:00:00Z&quot;
@@ -18639,8 +18639,8 @@ import { fn } from 'storybook/test';</code></pre>
       },
     }}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode=&quot;direct&quot;
     now=&quot;2026-11-15T12:00:00Z&quot;
@@ -18659,8 +18659,8 @@ import { fn } from 'storybook/test';</code></pre>
   &lt;PlaneActions
     claim={claim()}
     served={3}
-    apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
-    preview={fn(async (): Promise&lt;Preview&gt; =&gt; ({ objects: [], errors: [] }))}
+    apply={fn&lt;Props[&quot;apply&quot;]&gt;(async () =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
+    preview={fn&lt;Props[&quot;preview&quot;]&gt;(async () =&gt; ({ objects: [], errors: [] }))}
     deleteHref=&quot;/fleet/planes/platform/plane-a/delete&quot;
     writeMode={undefined}
     now=&quot;2026-11-15T12:00:00Z&quot;
