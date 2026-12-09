@@ -1,0 +1,72 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package camundacluster
+
+import (
+	"fmt"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
+)
+
+// The kinds of storage server that storageFloor checks.
+const (
+	storageKindPostgres      = "PostgreSQL"
+	storageKindElasticsearch = "Elasticsearch"
+)
+
+// storageFloor refuses a storage server that the cluster's minor does not support.
+// kind is storageKindPostgres, with a major such as "14" as serverVersion, or
+// storageKindElasticsearch, with a version such as "9.2.8". A cluster version
+// whose minor the operator does not support passes, because no floor exists
+// for it. A server version that does not parse is refused.
+func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreCheckFailure {
+	minor, err := camundaversion.MinorOf(clusterVersion)
+	if err != nil {
+		return nil
+	}
+	facts, ok := camundaversion.FactsFor(minor)
+	if !ok {
+		return nil
+	}
+
+	var floor string
+	switch kind {
+	case storageKindPostgres:
+		if facts.PostgresMajor.AllowsVersion(serverVersion) {
+			return nil
+		}
+		floor = fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)
+	case storageKindElasticsearch:
+		if facts.Elasticsearch.AllowsVersion(serverVersion) {
+			return nil
+		}
+		floor = fmt.Sprintf(
+			"Elasticsearch 8.%d or later, or 9.%d or later",
+			facts.Elasticsearch.Major8Minor,
+			facts.Elasticsearch.Major9Minor,
+		)
+	default:
+		return nil
+	}
+
+	return &conditions.PreCheckFailure{
+		Reason:  v1.ReasonUnsupportedVersion,
+		Message: fmt.Sprintf("Camunda %s needs %s: the server version is %s", minor, floor, serverVersion),
+	}
+}

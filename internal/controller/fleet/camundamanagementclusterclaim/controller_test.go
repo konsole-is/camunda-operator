@@ -30,6 +30,8 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
+	planecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
+	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 )
 
 var _ = Describe("CamundaManagementClusterClaim controller", func() {
@@ -111,6 +113,53 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		})
 
 		expectDatabases(claim, "keycloak", "identity")
+	})
+
+	It("runs Hub on the plane, with its URLs and the database of Web Modeler", func() {
+		claim := newPlaneClaim()
+		useHub(claim)
+		create(claim)
+
+		expectDatabases(claim, "keycloak", "identity", "webModeler")
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.Console).To(BeNil())
+			g.Expect(plane.Spec.WebModeler).To(BeNil())
+			g.Expect(plane.Spec.Hub).NotTo(BeNil())
+			g.Expect(plane.Spec.Hub.Version).To(Equal("8.10.9"))
+			g.Expect(plane.Spec.Hub.Mail.FromAddress).To(Equal("hub@example.com"))
+			g.Expect(plane.Spec.Hub.ExternalURL).To(Equal("https://" + managementHost + "/hub"))
+			g.Expect(plane.Spec.Hub.WebsocketsExternalURL).To(Equal("https://" + managementHost + "/hub-ws"))
+			g.Expect(plane.Spec.Hub.DatabaseConfigRef).
+				To(Equal(databaseOutputs[planedatabases.Of(planedatabases.WebModeler).Output]))
+		})
+	})
+
+	// The move keeps the request and its databases parameter, and gives Hub
+	// the webModelerDatabaseConfig output that Web Modeler had. So the plugin
+	// keeps the Database, and no plugin can give Hub a new one.
+	It("moves the plane from Web Modeler to Hub on the same request and DatabaseConfig", func() {
+		claim := newPlaneClaim()
+		create(claim)
+		expectDatabases(claim, "keycloak", "identity", "webModeler")
+		before := eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.WebModeler).NotTo(BeNil())
+		}).Spec.WebModeler.DatabaseConfigRef
+		Expect(before).To(Equal(databaseOutputs[planedatabases.Of(planedatabases.WebModeler).Output]))
+		request, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
+		Expect(err).NotTo(HaveOccurred())
+
+		update(claim, useHub)
+
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.WebModeler).To(BeNil())
+			g.Expect(plane.Spec.Console).To(BeNil())
+			g.Expect(plane.Spec.Hub).NotTo(BeNil())
+			g.Expect(plane.Spec.Hub.DatabaseConfigRef).To(Equal(before))
+		})
+		after, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after.UID).To(Equal(request.UID))
+		Expect(after.Spec.Parameters).To(Equal(request.Spec.Parameters))
 	})
 
 	It("moves the plane to a new identity mode", func() {
@@ -262,6 +311,33 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 			plane, err := planeOf(claim)
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(plane.Spec.Identity.ExternalURL).To(Equal("https://" + managementHost + "/identity"))
+		}, consistently, interval).Should(Succeed())
+	})
+
+	// The user confirms the backup of the move to Hub on the plane, and the
+	// claim must not take that annotation away on its next apply.
+	It("keeps an annotation that the user set on the plane", func() {
+		claim := newPlaneClaim()
+		create(claim)
+		eventuallyPlane(claim, nil)
+
+		Eventually(func() error {
+			plane, err := planeOf(claim)
+			if err != nil {
+				return err
+			}
+			plane.Annotations = map[string]string{planecomponents.HubMigrationBackupAnnotation: "true"}
+			return k8sClient.Update(ctx, plane)
+		}, timeout, interval).Should(Succeed())
+		update(claim, useHub)
+
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.Hub).NotTo(BeNil())
+		})
+		Consistently(func(g Gomega) {
+			plane, err := planeOf(claim)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(plane.Annotations).To(HaveKeyWithValue(planecomponents.HubMigrationBackupAnnotation, "true"))
 		}, consistently, interval).Should(Succeed())
 	})
 

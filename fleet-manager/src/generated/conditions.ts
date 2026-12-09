@@ -37,6 +37,7 @@ export type CoreCamundaClusterPresetConditionType = (typeof coreCamundaClusterPr
 
 export const coreCamundaManagementClusterConditionTypes = [
   "ConsoleReady",
+  "HubReady",
   "IdentityReady",
   "KeycloakReady",
   "ManagementAuthReady",

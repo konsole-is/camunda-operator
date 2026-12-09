@@ -67,7 +67,9 @@ A preset rejects `version`. A cluster that follows a fleet version leaves `spec.
 
 ## Version
 
-`spec.version` is the Elasticsearch version, as three segments. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from 9.2. A merged version below 8.19, or 9.0 or 9.1, gives `Ready: False` with reason `InvalidReference`.
+`spec.version` is the Elasticsearch version, as three segments. Each Camunda minor has its own floor. Camunda 8.9 needs 8.19 or later, or 9.2 or later. Camunda 8.10 needs 8.19 or later, or 9.4 or later. An `ElasticsearchCluster` accepts every version that one of these minors supports. A merged version below 8.19, or 9.0 or 9.1, gives `Ready: False` with reason `UnsupportedVersion`.
+
+A `CamundaCluster` checks the floor of its own minor against the version that the [SearchConfig](searchconfig.md#server-version) reports. A cluster on Camunda 8.10 refuses Elasticsearch 9.2 or 9.3 with reason `UnsupportedVersion`, see [Secondary storage](camundacluster.md#secondary-storage).
 
 ```yaml
 apiVersion: providers.camunda.io/v1
@@ -78,6 +80,17 @@ metadata:
 spec:
   version: "9.2.8"
   # ... the rest of your cluster
+```
+
+With `version: "9.1.4"`, the cluster reports:
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: "Camunda needs Elasticsearch 8.19 or later, or 9.2 or later: the server version is 9.1.4"
 ```
 
 ## Storage
@@ -189,7 +202,8 @@ Deletion removes everything the operator created: the ECK resource, the Secrets,
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
 | `Ready` | `ECKNotInstalled` | The ECK CRDs were not installed when the operator started. The operator does not create the ECK resource, the Secrets, or the `SearchConfig`. | Install ECK, then restart the operator. |
-| `Ready` | `InvalidReference` | `spec.presetRef`, `spec.releaseRef`, or `spec.snapshotStorageRef` names a resource that does not exist, or the merged spec lacks `version`, `replicas`, or `storageSize`. Or the version is below the floor, the bucket has settings that Elasticsearch cannot use, or a ServiceAccount with `create: false` does not exist. | Read the message. Create the missing resource, or fix the field it names. |
+| `Ready` | `InvalidReference` | `spec.presetRef`, `spec.releaseRef`, or `spec.snapshotStorageRef` names a resource that does not exist, or the merged spec lacks `version`, `replicas`, or `storageSize`. Or the bucket has settings that Elasticsearch cannot use, or a ServiceAccount with `create: false` does not exist. | Read the message. Create the missing resource, or fix the field it names. |
+| `Ready` | `UnsupportedVersion` | The merged version is below 8.19, or it is 9.0 or 9.1. The message names the floor and the version. | Set a version that Camunda supports. See [Version](#version). |
 | `Ready` | `MissingSecret` | A Secret or a key does not exist. The message names it. It is a Secret that the bucket of `spec.snapshotStorageRef` names, or a Secret that ECK creates with the cluster: `<name>-es-elastic-user` or `<name>-es-http-certs-public`. | For a Secret of the bucket, create it with the keys that the `ObjectStorageConfig` names. For a Secret of ECK, wait. ECK creates it when the cluster starts. |
 | `Ready` | `Suspended` | `Ready` is `True`. The cluster is suspended by `spec.suspend: true`. The data volumes stay. | Nothing. To serve again, set `spec.suspend: false`. To wait for a serving cluster, require `Ready=True` and a reason other than `Suspended`. |
 | `Ready` | `ConnectionFailed` | The components are healthy, but the snapshot repository is not registered. See `SnapshotRepositoryReady`. | Read the message of `SnapshotRepositoryReady`. Make sure that the bucket and its credentials are correct. The operator retries on its own. |
@@ -233,7 +247,7 @@ The [API reference](api-reference.md#elasticsearchcluster) lists every field of 
 
 - `spec.searchConfig` is required.
 - `spec.storageSize` cannot shrink. The API server rejects a value that is lower than the previous inline value.
-- `spec.version` must have three segments (`9.2.4`, not `9.2`). The operator then requires Elasticsearch 8.19+ or 9.2+ on the merged spec.
+- `spec.version` must have three segments (`9.2.4`, not `9.2`). The operator then requires Elasticsearch 8.19 or later, or 9.2 or later, on the merged spec. A `CamundaCluster` on Camunda 8.10 needs 9.4 or later on major 9, see [Version](#version).
 - `spec.replicas` must be at least 1.
 - `version`, `replicas`, and `storageSize` must be present after the merge. Set them inline, or take `replicas` and `storageSize` from a preset and `version` from a release. The operator enforces this rule, not the API server.
 - `spec.searchConfig`, `spec.snapshotStorageRef`, and `spec.serviceAccount.name` must be valid resource names.

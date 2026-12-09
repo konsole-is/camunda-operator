@@ -357,7 +357,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterspec"
       },
       "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that serves this cluster owns the four\nCAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and\nlater). It replaces what you set under these names. If your entry under\none of these names has valueFrom, the management cluster removes it. One\nentry cannot hold a value and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that runs Console and serves this cluster\nowns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set\nunder these names. If your entry under one of these names has\nvalueFrom, the management cluster removes it. One entry cannot hold a\nvalue and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
         "anchor": "#camundaclusterspec"
       },
       "spec.extraEnvFrom": {
@@ -524,6 +524,86 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.secrets": {
+        "description": "Secrets configures the store that the cluster resolves process secrets\nfrom: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.\nEvery workload except the connectors reads the store. The AWS and GCP\nstores authenticate through the workload identity of serviceAccount.\nNeeds Camunda 8.10 or later: on an older version, Ready is False with\nreason UnsupportedVersion. Forbidden in a preset.",
+        "anchor": "#camundaclusterspec"
+      },
+      "spec.secrets.cache": {
+        "description": "Cache configures the cache of resolved secrets. When it is not set,\nCamunda keeps its defaults: a ttl of 20m and a maxSize of 1000.",
+        "anchor": "#secretsspec"
+      },
+      "spec.secrets.cache.maxSize": {
+        "description": "MaxSize is the largest number of secrets in the cache. Camunda\ndefaults to 1000.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.secrets.cache.ttl": {
+        "description": "TTL is how long the cluster serves a resolved secret from the cache\nbefore it reads the store again. It is a whole number of minutes, at\nleast 1m. Camunda defaults to 20m.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.secrets.store": {
+        "description": "Store is the one store that the cluster reads secrets from.",
+        "anchor": "#secretsspec"
+      },
+      "spec.secrets.store.aws": {
+        "description": "AWS reads secrets from AWS Secrets Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.secrets.store.aws.batch": {
+        "description": "Batch reads several secrets in one call to AWS. The IAM role then\nalso needs the action secretsmanager:BatchGetSecretValue.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.aws.batch.enabled": {
+        "description": "Enabled turns the batch reads on. Camunda defaults to false.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.secrets.store.aws.batch.size": {
+        "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.secrets.store.aws.containerSecretId": {
+        "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.aws.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the AWS secret\nID, with no separator added. For example, the prefix camunda/ and the\nsecret db-password read the AWS secret camunda/db-password.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.aws.region": {
+        "description": "Region is the AWS region of the secrets. When it is not set, Camunda\ntakes the region from the AWS_REGION variable of the pod or from the\ninstance metadata of the node.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.secrets.store.file": {
+        "description": "File reads secrets from Kubernetes Secrets in the namespace of the\ncluster.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.secrets.store.file.secretRefs": {
+        "description": "SecretRefs names the Secrets, in the namespace of the cluster, that\nhold the secrets. Each key of a Secret is one secret: the key is the\nname of the secret, and the value is its value. Camunda resolves only\na name of letters, digits, _ and -, so a key such as api.key does not\nresolve. A missing Secret sets Ready to False with reason\nMissingSecret. A key that two listed Secrets hold sets Ready to False\nwith reason InvalidReference. A changed value takes effect without a\nrestart of the pods. It arrives after the kubelet updates the files of\nthe pod and after the cache ttl.",
+        "anchor": "#filesecretstorespec"
+      },
+      "spec.secrets.store.file.secretRefs.name": {
+        "description": "Name is the name of the Secret.",
+        "anchor": "#localsecretref"
+      },
+      "spec.secrets.store.gcp": {
+        "description": "GCP reads secrets from GCP Secret Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.secrets.store.gcp.containerSecretId": {
+        "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.secrets.store.gcp.endpoint": {
+        "description": "Endpoint replaces the global Secret Manager endpoint, for example\nwith a regional endpoint such as\nsecretmanager.europe-west1.rep.googleapis.com:443.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.secrets.store.gcp.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.secrets.store.gcp.projectId": {
+        "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
+        "anchor": "#gcpsecretstorespec"
+      },
       "spec.serviceAccount": {
         "description": "ServiceAccount configures the ServiceAccount of every workload except\nthe connectors, which connectors.serviceAccount configures. The\nworkloads get access to the buckets of backupStorageRef and\ndocumentStorageRef through this identity. When the operator creates\nthe account, it adds the identity annotation of each bucket that names\none. When the annotations carry azure.workload.identity/client-id, the\npods of these workloads, the backup Jobs included, get the label\nazure.workload.identity/use: \"true\". When name is unset, the account\nis <name>-camunda. The pods need no account while neither the cluster\nnor its preset sets this block and no referenced bucket uses workload\nidentity. The operator then deletes the account only when the cluster\nowns it, because the operator created it or took it over. An account\nof that name that you created stays.",
         "anchor": "#camundaclusterspec"
@@ -605,7 +685,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.version": {
-        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version below 8.9.0, also when it comes\nfrom the release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
+        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version whose minor it does not support,\nwith Ready reason UnsupportedVersion, also when the version comes from\nthe release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
         "anchor": "#camundaclusterspec"
       },
       "spec.zeebe": {
@@ -694,6 +774,10 @@ export const fieldDocs: FieldDocs = {
       },
       "status.connectorsServiceAccountName": {
         "description": "ConnectorsServiceAccountName is the ServiceAccount that the connectors\npods run under. It is empty when neither the cluster nor its preset\nsets connectors.serviceAccount, and when connectors are not enabled.",
+        "anchor": "#camundaclusterstatus"
+      },
+      "status.connectorsVersion": {
+        "description": "ConnectorsVersion is the version of the connectors that the operator\ndeployed last, for example 8.9.7. It is empty when connectors are not\nenabled, and before the first deployment. A failed check or a refused\nchange keeps the value, so it tells the version that runs and not the\none that spec.connectors.version asks for.",
         "anchor": "#camundaclusterstatus"
       },
       "status.endpoints": {
@@ -803,7 +887,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterpreset"
       },
       "spec.cluster": {
-        "description": "Cluster is the configuration baseline that the clusters that reference\nthe preset get. It uses the CamundaCluster spec type. A preset must not\nset the references of one cluster: platformConfigRef, presetRef,\nreleaseRef, storage, backupStorageRef, and documentStorageRef. It\nmust also not set externalUrl, serviceAccount,\nconnectors.serviceAccount.name, monitoring, suspend, or pause.\nIt must also not set the fields that belong to a CamundaRelease:\nversion and connectors.version. An explicit zero value, such as an\nempty presetRef or suspend: false, counts as unset. Templated YAML\noften renders unset fields in this way. The CamundaCluster doc gives\nthe details of each field. The CamundaClusterPreset doc gives the merge\nrules.",
+        "description": "Cluster is the configuration baseline that the clusters that reference\nthe preset get. It uses the CamundaCluster spec type. A preset must not\nset the references of one cluster: platformConfigRef, presetRef,\nreleaseRef, storage, backupStorageRef, and documentStorageRef. It\nmust also not set externalUrl, serviceAccount, secrets,\nconnectors.serviceAccount.name, monitoring, suspend, or pause.\nIt must also not set the fields that belong to a CamundaRelease:\nversion and connectors.version. An explicit zero value, such as an\nempty presetRef or suspend: false, counts as unset. Templated YAML\noften renders unset fields in this way. The CamundaCluster doc gives\nthe details of each field. The CamundaClusterPreset doc gives the merge\nrules.",
         "anchor": "#camundaclusterpresetspec"
       },
       "spec.cluster.admin": {
@@ -1091,7 +1175,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that serves this cluster owns the four\nCAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and\nlater). It replaces what you set under these names. If your entry under\none of these names has valueFrom, the management cluster removes it. One\nentry cannot hold a value and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that runs Console and serves this cluster\nowns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set\nunder these names. If your entry under one of these names has\nvalueFrom, the management cluster removes it. One entry cannot hold a\nvalue and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnvFrom": {
@@ -1258,6 +1342,86 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.secrets": {
+        "description": "Secrets configures the store that the cluster resolves process secrets\nfrom: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.\nEvery workload except the connectors reads the store. The AWS and GCP\nstores authenticate through the workload identity of serviceAccount.\nNeeds Camunda 8.10 or later: on an older version, Ready is False with\nreason UnsupportedVersion. Forbidden in a preset.",
+        "anchor": "#camundaclusterspec"
+      },
+      "spec.cluster.secrets.cache": {
+        "description": "Cache configures the cache of resolved secrets. When it is not set,\nCamunda keeps its defaults: a ttl of 20m and a maxSize of 1000.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.cache.maxSize": {
+        "description": "MaxSize is the largest number of secrets in the cache. Camunda\ndefaults to 1000.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.cache.ttl": {
+        "description": "TTL is how long the cluster serves a resolved secret from the cache\nbefore it reads the store again. It is a whole number of minutes, at\nleast 1m. Camunda defaults to 20m.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.store": {
+        "description": "Store is the one store that the cluster reads secrets from.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.store.aws": {
+        "description": "AWS reads secrets from AWS Secrets Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch": {
+        "description": "Batch reads several secrets in one call to AWS. The IAM role then\nalso needs the action secretsmanager:BatchGetSecretValue.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch.enabled": {
+        "description": "Enabled turns the batch reads on. Camunda defaults to false.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.batch.size": {
+        "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.containerSecretId": {
+        "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the AWS secret\nID, with no separator added. For example, the prefix camunda/ and the\nsecret db-password read the AWS secret camunda/db-password.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.region": {
+        "description": "Region is the AWS region of the secrets. When it is not set, Camunda\ntakes the region from the AWS_REGION variable of the pod or from the\ninstance metadata of the node.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.file": {
+        "description": "File reads secrets from Kubernetes Secrets in the namespace of the\ncluster.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs": {
+        "description": "SecretRefs names the Secrets, in the namespace of the cluster, that\nhold the secrets. Each key of a Secret is one secret: the key is the\nname of the secret, and the value is its value. Camunda resolves only\na name of letters, digits, _ and -, so a key such as api.key does not\nresolve. A missing Secret sets Ready to False with reason\nMissingSecret. A key that two listed Secrets hold sets Ready to False\nwith reason InvalidReference. A changed value takes effect without a\nrestart of the pods. It arrives after the kubelet updates the files of\nthe pod and after the cache ttl.",
+        "anchor": "#filesecretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs.name": {
+        "description": "Name is the name of the Secret.",
+        "anchor": "#localsecretref"
+      },
+      "spec.cluster.secrets.store.gcp": {
+        "description": "GCP reads secrets from GCP Secret Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.containerSecretId": {
+        "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.endpoint": {
+        "description": "Endpoint replaces the global Secret Manager endpoint, for example\nwith a regional endpoint such as\nsecretmanager.europe-west1.rep.googleapis.com:443.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.projectId": {
+        "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
+        "anchor": "#gcpsecretstorespec"
+      },
       "spec.cluster.serviceAccount": {
         "description": "ServiceAccount configures the ServiceAccount of every workload except\nthe connectors, which connectors.serviceAccount configures. The\nworkloads get access to the buckets of backupStorageRef and\ndocumentStorageRef through this identity. When the operator creates\nthe account, it adds the identity annotation of each bucket that names\none. When the annotations carry azure.workload.identity/client-id, the\npods of these workloads, the backup Jobs included, get the label\nazure.workload.identity/use: \"true\". When name is unset, the account\nis <name>-camunda. The pods need no account while neither the cluster\nnor its preset sets this block and no referenced bucket uses workload\nidentity. The operator then deletes the account only when the cluster\nowns it, because the operator created it or took it over. An account\nof that name that you created stays.",
         "anchor": "#camundaclusterspec"
@@ -1339,7 +1503,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version below 8.9.0, also when it comes\nfrom the release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
+        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version whose minor it does not support,\nwith Ready reason UnsupportedVersion, also when the version comes from\nthe release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.zeebe": {
@@ -1417,7 +1581,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementcluster"
       },
       "spec.clusterSelector": {
-        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler serve, in every namespace that namespaceSelector permits. An\nunset selector selects no cluster. An empty selector ({}) selects every\ncluster.",
+        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler, or Hub, serve, in every namespace that namespaceSelector\npermits. An unset selector selects no cluster. An empty selector ({})\nselects every cluster.",
         "anchor": "#camundamanagementclusterspec"
       },
       "spec.console": {
@@ -1485,11 +1649,175 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.console.version": {
-        "description": "Version is the Console version, as a full semantic version. The\noperator supports 8.9.0 and later.",
+        "description": "Version is the Console version, as a full semantic version. The\noperator refuses a version whose minor it does not support.",
         "anchor": "#consolespec"
       },
+      "spec.hub": {
+        "description": "Hub configures Camunda Hub, which replaces Console and Web Modeler in\nCamunda 8.10. While it is unset, the operator does not deploy Hub. It\nexcludes console and webModeler, and it needs an identity version of\n8.10 or later.",
+        "anchor": "#camundamanagementclusterspec"
+      },
+      "spec.hub.databaseConfigRef": {
+        "description": "DatabaseConfigRef names the DatabaseConfig of the Hub database, in the\nnamespace of this resource. Hub needs its own PostgreSQL database.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.externalUrl": {
+        "description": "ExternalURL is the URL where browsers reach Hub. Hub builds its login\nredirects and the links in its notification emails from it.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.mail": {
+        "description": "Mail configures the SMTP server that Hub sends notifications through.\nHub does not start without mail.fromAddress.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.mail.credentialsSecretRef": {
+        "description": "CredentialsSecretRef names the Secret with the user and the password of\nthe SMTP server. Leave it unset for a server that needs no credentials.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.credentialsSecretRef.name": {
+        "description": "Name is the name of the Secret that holds the credentials.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.hub.mail.credentialsSecretRef.passwordKey": {
+        "description": "PasswordKey is the key in the Secret that holds the plaintext password.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.hub.mail.credentialsSecretRef.usernameKey": {
+        "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.hub.mail.fromAddress": {
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.fromName": {
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.smtpHost": {
+        "description": "SMTPHost is the host name of the SMTP server.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.smtpPort": {
+        "description": "SMTPPort is the port of the SMTP server. Defaults to 587.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.mail.tls": {
+        "description": "TLS turns STARTTLS on. Defaults to true.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.hub.restapi": {
+        "description": "Restapi configures the workload of the restapi process.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.restapi.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.restapi.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.restapi.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.serviceAccount": {
+        "description": "ServiceAccount gives the Hub pods a ServiceAccount of their own. When\nunset, they run under spec.serviceAccount. When set, they run under\n<name>-hub, or under name, and they do not get the access that a plugin\ngrants to the account of spec.serviceAccount. The name default needs\ncreate false.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.serviceAccount.annotations": {
+        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.hub.serviceAccount.create": {
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.hub.serviceAccount.name": {
+        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
+        "anchor": "#serviceaccountspec"
+      },
+      "spec.hub.version": {
+        "description": "Version is the Hub version, as a full semantic version. The operator\nrefuses a version below 8.10.0 and a version whose minor it does not\nsupport.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.websockets": {
+        "description": "Websockets configures the workload of the websockets process.",
+        "anchor": "#hubspec"
+      },
+      "spec.hub.websockets.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websockets.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websockets.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websocketsExternalUrl": {
+        "description": "WebsocketsExternalURL is the URL where browsers reach the websockets\nprocess. Hub sends live updates through it.",
+        "anchor": "#hubspec"
+      },
       "spec.identity": {
-        "description": "Identity configures Management Identity. Console, Web Modeler, and\nOptimize authenticate through it, so the operator always deploys it.",
+        "description": "Identity configures Management Identity. Console, Web Modeler, Hub, and\nOptimize authenticate through it, so the operator always deploys it.\nIdentity 8.10 serves Hub and refuses Console and Web Modeler. Identity\n8.9 serves Console and Web Modeler and refuses Hub.",
         "anchor": "#camundamanagementclusterspec"
       },
       "spec.identity.admin": {
@@ -1589,7 +1917,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.identity.version": {
-        "description": "Version is the Management Identity version, as a full semantic version.\nThe operator supports 8.9.0 and later.",
+        "description": "Version is the Management Identity version, as a full semantic version.\nThe operator refuses a version whose minor it does not support.",
         "anchor": "#identityspec"
       },
       "spec.identityProvider": {
@@ -1761,11 +2089,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#localcredentialssecretref"
       },
       "spec.webModeler.mail.fromAddress": {
-        "description": "FromAddress is the address that Web Modeler sends from.",
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
         "anchor": "#webmodelermailspec"
       },
       "spec.webModeler.mail.fromName": {
-        "description": "FromName is the display name of the sender of Web Modeler mail.",
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
         "anchor": "#webmodelermailspec"
       },
       "spec.webModeler.mail.smtpHost": {
@@ -1841,7 +2169,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.webModeler.version": {
-        "description": "Version is the Web Modeler version, as a full semantic version. The\noperator supports 8.9.0 and later.",
+        "description": "Version is the Web Modeler version, as a full semantic version. The\noperator refuses a version whose minor it does not support.",
         "anchor": "#webmodelerspec"
       },
       "spec.webModeler.websockets": {
@@ -1941,7 +2269,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.clusters.attached": {
-        "description": "Attached shows whether the management plane serves this cluster.\nConsole lists the cluster, and Web Modeler deploys to it, only while\nthis is true.",
+        "description": "Attached shows whether the management plane serves this cluster.\nConsole and Hub list the cluster, and Web Modeler and Hub deploy to it,\nonly while this is true.",
         "anchor": "#attachedclusterstatus"
       },
       "status.clusters.message": {
@@ -1957,15 +2285,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#attachedclusterstatus"
       },
       "status.clusters.reason": {
-        "description": "Reason names what the management plane found on this cluster. It has\none of five values. Four values tell why the cluster is not attached.\nClaimedElsewhere means that another management plane holds the\ncluster. NotReady means that the cluster publishes no gateway endpoints,\nor that it changed while the operator claimed it. InvalidReference\nmeans that the operator cannot read the platform config of the cluster.\nIt also means that the OIDC issuer of the cluster differs from the\nissuer of the management plane. WriteFailed means that the API server refused the\nwrite of the Console ping settings. The fifth value,\nBasicAuthUserFailed, is on an attached row.\nThe management plane serves the cluster, but the Web Modeler user on\nit is missing.",
+        "description": "Reason names what the management plane found on this cluster. It has\none of six values. Five values tell why the cluster is not attached.\nClaimedElsewhere means that another management plane holds the\ncluster. NotReady means that the cluster publishes no gateway endpoints,\nor that it changed while the operator claimed it. InvalidReference\nmeans that the operator cannot read the platform config of the cluster.\nIt also means that the OIDC issuer of the cluster differs from the\nissuer of the management plane. WriteFailed means that the API server refused the\nwrite of the Console ping settings. UnsupportedVersion means that the\ncluster runs a newer Camunda minor than the Management Identity of the\nmanagement plane. The sixth value, BasicAuthUserFailed, is on an\nattached row. The management plane serves the cluster, but the user\nthat Web Modeler or Hub deploys with is missing on it.",
         "anchor": "#attachedclusterstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows the conditions of the deployed components. When\nall of them are True, a failed OptimizeCallbacksReady makes Ready False\nwith its reason. The per-component conditions (KeycloakReady,\nIdentityReady, ConsoleReady, WebModelerReady, ManagementAuthReady,\nSecretsReady, MirroredSecretsReady, ServiceAccountsReady) and\nOptimizeCallbacksReady also appear here.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows the conditions of the deployed components. When\nall of them are True, a failed OptimizeCallbacksReady makes Ready False\nwith its reason. The per-component conditions (KeycloakReady,\nIdentityReady, ConsoleReady, WebModelerReady, HubReady,\nManagementAuthReady, SecretsReady, MirroredSecretsReady,\nServiceAccountsReady) and\nOptimizeCallbacksReady also appear here.",
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.endpoints": {
-        "description": "Endpoints lists the routes of this management plane, sorted by name.\nEach entry is a path on an external URL, with the Service and the port\nthat serve it. An access extension reads it and does not derive a\nService from the mode fields. The path of an entry is the path of the\nexternal URL of its app, or / for a URL without a path. The entry\nbelongs to the host of that URL. keycloak is present in the keycloak\nmode, console while spec.console is set, and web-modeler and\nweb-modeler-websockets while spec.webModeler is set. The longest\nmatching path prefix wins. The entries stay while the management plane\nis suspended, because the Services stay.",
+        "description": "Endpoints lists the routes of this management plane, sorted by name.\nEach entry is a path on an external URL, with the Service and the port\nthat serve it. An access extension reads it and does not derive a\nService from the mode fields. The path of an entry is the path of the\nexternal URL of its app, or / for a URL without a path. The entry\nbelongs to the host of that URL. keycloak is present in the keycloak\nmode, and console while spec.console is set. web-modeler and\nweb-modeler-websockets are present while spec.webModeler is set, and\nhub and hub-websockets while spec.hub is set. The longest matching path\nprefix wins. The entries stay while the management plane\nis suspended, because the Services stay.",
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.endpoints.name": {
@@ -1987,6 +2315,30 @@ export const fieldDocs: FieldDocs = {
       "status.endpoints.service": {
         "description": "Service is the name of a Service in the namespace of the resource.",
         "anchor": "#endpoint"
+      },
+      "status.hub": {
+        "description": "Hub records the move of this management plane from Web Modeler to Hub.\nIt is absent while the plane ran neither of them.",
+        "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.hub.interruptedDatabases": {
+        "description": "InterruptedDatabases are the databases whose migration stopped before it\ncompleted, because Hub moved to another database or left the plane,\noldest first. Keep their backups from before the migration. Running Web\nModeler clears the list. Beyond 16 databases, the oldest one is dropped.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.migratedDatabases": {
+        "description": "MigratedDatabases are the databases that a migration completed on since\nWeb Modeler last ran, oldest first. Hub starts on one of them without a\nmigration. Beyond 16 databases, the oldest one is dropped, and Hub\nmigrates it again when it returns to it.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.migration": {
+        "description": "Migration is the step that the move to migrationDatabaseAddress has\nreached.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.migrationDatabaseAddress": {
+        "description": "MigrationDatabaseAddress is the database that migration and the backup\nannotation belong to, as <host>:<port>/<database>, or as the reference\nthat Hub reads its datasource URL from.",
+        "anchor": "#hubstatus"
+      },
+      "status.hub.ranWebModeler": {
+        "description": "RanWebModeler reports that the plane ran Web Modeler. Hub then starts on\na database with no completed migration only after a confirmed backup.",
+        "anchor": "#hubstatus"
       },
       "status.managementAuthConfig": {
         "description": "ManagementAuthConfig is the name of the ManagementAuthConfig that this\nmanagement cluster writes. A CamundaOptimize reads it through its\nmanagementAuthRef.",
@@ -2186,12 +2538,24 @@ export const fieldDocs: FieldDocs = {
         "description": "Service is the name of a Service in the namespace of the resource.",
         "anchor": "#endpoint"
       },
+      "status.externalUrl": {
+        "description": "ExternalURL is the spec.externalUrl that the operator deployed last,\nunder the same rules as version.",
+        "anchor": "#camundaoptimizestatus"
+      },
+      "status.managementAuthRef": {
+        "description": "ManagementAuthRef is the spec.managementAuthRef that the operator\ndeployed last, under the same rules as version. Hub links this\nOptimize only while both this field and spec.managementAuthRef name\nthe ManagementAuthConfig of its management plane.",
+        "anchor": "#camundaoptimizestatus"
+      },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
         "anchor": "#camundaoptimizestatus"
       },
       "status.suspendedBy": {
         "description": "SuspendedBy tells why the Optimize workloads are at zero with the\nreferenced cluster. It is empty while they follow their spec. It stays\nset while a failed check keeps them at zero after the cluster resumed.",
+        "anchor": "#camundaoptimizestatus"
+      },
+      "status.version": {
+        "description": "Version is the Optimize version that the operator deployed last, for\nexample 8.9.30. A failed check or a refused change keeps the value, so\nit tells the version that runs and not the one that spec.version asks\nfor. It is empty before the first deployment, while another\nCamundaOptimize holds the cluster, and while the cluster is gone.",
         "anchor": "#camundaoptimizestatus"
       }
     },
@@ -2329,7 +2693,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#secretkeyref"
       },
       "spec.auth.oidc.management.clients.webModeler": {
-        "description": "WebModeler is the client of the Web Modeler user interface. The browser\nholds no secret, so it is a public client.",
+        "description": "WebModeler is the client of the user interface of Web Modeler, and of\nHub, which uses the same client. The browser holds no secret, so it is\na public client.",
         "anchor": "#managementclients"
       },
       "spec.auth.oidc.management.clients.webModeler.audience": {
@@ -2341,7 +2705,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#publicclientspec"
       },
       "spec.auth.oidc.management.clients.webModelerApi": {
-        "description": "WebModelerAPI is the client of the Web Modeler API.",
+        "description": "WebModelerAPI is the client of the API of Web Modeler, and of Hub,\nwhich uses the same client.",
         "anchor": "#managementclients"
       },
       "spec.auth.oidc.management.clients.webModelerApi.audience": {
@@ -2400,6 +2764,14 @@ export const fieldDocs: FieldDocs = {
         "description": "Console is the image of Console. Defaults to camunda/console.",
         "anchor": "#imagesspec"
       },
+      "spec.images.hubRestapi": {
+        "description": "HubRestapi is the image of the Hub restapi process. Defaults to\ncamunda/hub.",
+        "anchor": "#imagesspec"
+      },
+      "spec.images.hubWebsockets": {
+        "description": "HubWebsockets is the image of the Hub websockets process. Defaults to\ncamunda/hub-websockets.",
+        "anchor": "#imagesspec"
+      },
       "spec.images.identity": {
         "description": "Identity is the image of Management Identity. Defaults to\ncamunda/identity.",
         "anchor": "#imagesspec"
@@ -2413,11 +2785,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#imagesspec"
       },
       "spec.images.webModelerRestapi": {
-        "description": "WebModelerRestapi is the image of the Web Modeler restapi process.\nDefaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub\nfrom 8.10 on.",
+        "description": "WebModelerRestapi is the image of the Web Modeler restapi process.\nDefaults to camunda/web-modeler-restapi.",
         "anchor": "#imagesspec"
       },
       "spec.images.webModelerWebsockets": {
-        "description": "WebModelerWebsockets is the image of the Web Modeler websockets\nprocess. Defaults to camunda/web-modeler-websockets below 8.10, and to\ncamunda/hub-websockets from 8.10 on.",
+        "description": "WebModelerWebsockets is the image of the Web Modeler websockets\nprocess. Defaults to camunda/web-modeler-websockets.",
         "anchor": "#imagesspec"
       },
       "spec.licenseSecretRef": {
@@ -2555,7 +2927,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#releaseenvspec"
       },
       "spec.version": {
-        "description": "Version is the Camunda version of the orchestration cluster processes,\nas a full semantic version. A cluster that references the release\nrefuses an effective version below 8.9.0. Its own spec.version wins over\nthis value.",
+        "description": "Version is the Camunda version of the orchestration cluster processes,\nas a full semantic version. A cluster that references the release\nrefuses an effective version whose minor the operator does not support.\nIts own spec.version wins over this value.",
         "anchor": "#camundareleasespec"
       },
       "spec.zeebe": {
@@ -3125,7 +3497,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.version": {
-        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses\na version below 14, also when it comes from the release. Required\nunless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
+        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". The server refuses a version below 14, also when it comes from\nthe release. 14 is the lowest PostgreSQL major of the Camunda minors\nthat the operator supports. A CamundaCluster on a minor with a higher\nfloor refuses a server below that floor: Camunda 8.10 needs PostgreSQL\n15 or later. Required unless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
         "anchor": "#databaseserverspec"
       },
       "status": {
@@ -3539,11 +3911,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#backuppart"
       },
       "status.runtimeAcceptedTime": {
-        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field, after a lost response or when another client used the ID\nfirst. Then the step fails, and the operator does not delete that\nruntime backup. A crash between the request and the write of this\nfield fails the backup. The cluster can then keep such a runtime\nbackup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
+        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field. It happens after a lost response, or a partial take that\nthe cluster answered 503 or 409, or when another client used the ID\nfirst. After a partial take, the backup sends the request again, as\nruntimeUnavailableSince describes. In each other case the step fails,\nand the operator does not delete that runtime backup. A crash between\nthe request and the write of this field fails the backup. The cluster\ncan then keep such a runtime backup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.runtimeRequestedTime": {
         "description": "RuntimeRequestedTime is when the operator decided to request the\nruntime backup. The operator writes it before it sends the request, so\nthe decision stays after a lost response or a restart. It shows that\nthis backup intended to send the request. It does not prove that a\nruntime backup with this ID belongs to this backup.",
+        "anchor": "#logicalbackupelasticsearchstatus"
+      },
+      "status.runtimeUnavailableSince": {
+        "description": "RuntimeUnavailableSince is when the cluster first answered the runtime\nbackup request of this backup with 503, or with 409 while it scales.\nSome partitions can take the backup before such an answer. While this\nfield is set, the operator sends the request again for a runtime backup\nwith this ID that it never saw accepted. The cluster accepts the request\nwhen no partition holds a higher ID.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.step": {
@@ -3587,7 +3963,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.unreachableSince": {
-        "description": "UnreachableSince is when a step first failed to reach its endpoint:\nthe management API or Elasticsearch. Exporting can be paused during\nevery step, so the retries have a time limit. After the limit, the step\nfails, and the backup resumes exporting. The field clears when all\ncalls succeed again.",
+        "description": "UnreachableSince is when a step first failed to reach its endpoint,\nthe management API or Elasticsearch. A first answer of the management\nAPI that it cannot take the call now also sets it. Exporting can be\npaused during every step, so the retries have a time limit. After the\nlimit, the step fails, and the backup resumes exporting. The field\nclears when all calls succeed again.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.version": {
@@ -3954,6 +4330,10 @@ export const fieldDocs: FieldDocs = {
         "description": "spec defines the desired state of ManagementAuthConfig",
         "anchor": "#managementauthconfig"
       },
+      "spec.additionalAudiences": {
+        "description": "AdditionalAudiences are the audiences of other applications that call\nOptimize with the token of a person, for example Camunda Hub. Optimize\n8.10 and later accepts a token with one of these audiences or with\nAudience. An older Optimize ignores them.",
+        "anchor": "#managementauthconfigspec"
+      },
       "spec.audience": {
         "description": "Audience is the audience that access tokens for this client must have.",
         "anchor": "#managementauthconfigspec"
@@ -3968,6 +4348,10 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.clientId": {
         "description": "ClientID is the ID of the client that Optimize signs in with.",
+        "anchor": "#managementauthconfigspec"
+      },
+      "spec.clientIdClaim": {
+        "description": "ClientIDClaim is the token claim that holds the ID of a machine client.\nOptimize 8.10 and later reads it. Empty means that Optimize treats each\ntoken as the token of a person, and the Optimize API answers 401 to\neach client.",
         "anchor": "#managementauthconfigspec"
       },
       "spec.clientSecretRef": {
@@ -4000,6 +4384,10 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.tokenUrl": {
         "description": "TokenURL is the OIDC token endpoint for machine-to-machine tokens.",
+        "anchor": "#managementauthconfigspec"
+      },
+      "spec.usernameClaim": {
+        "description": "UsernameClaim is the token claim that holds the username of a person.\nOptimize 8.10 and later reads it. Empty means the default of Optimize,\nwhich is \"sub\".",
         "anchor": "#managementauthconfigspec"
       },
       "status": {
@@ -4365,11 +4753,23 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfig"
       },
       "status.conditions": {
-        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy or MissingSecret.",
+        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, InvalidReference, or\nConnectionFailed.",
         "anchor": "#searchconfigstatus"
       },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
+        "anchor": "#searchconfigstatus"
+      },
+      "status.probedAt": {
+        "description": "ProbedAt is when the operator last reached the server and read\nServerVersion. The operator reaches the server again after a change to\nthe spec or to its Secrets, and at a regular interval. A failed attempt\ndoes not change this field.\n\nA change to the endpoint clears this field, ServerVersion, and\nProbedEndpoint, because they describe the server of the old endpoint. A\nchange to another field does not clear them.",
+        "anchor": "#searchconfigstatus"
+      },
+      "status.probedEndpoint": {
+        "description": "ProbedEndpoint is the endpoint that the last probe reached. With it,\nthe operator knows whether a spec change moves the server.",
+        "anchor": "#searchconfigstatus"
+      },
+      "status.serverVersion": {
+        "description": "ServerVersion is the version that the Elasticsearch server reported the\nlast time that the operator reached it, for example \"9.4.10\". A\nCamundaCluster on this contract compares it with the Elasticsearch\nfloor of its Camunda minor. The cluster waits until the version\ndescribes the server at the current endpoint.",
         "anchor": "#searchconfigstatus"
       }
     }
@@ -4821,7 +5221,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnv": {
-        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that serves this cluster owns the four\nCAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and\nlater). It replaces what you set under these names. If your entry under\none of these names has valueFrom, the management cluster removes it. One\nentry cannot hold a value and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "description": "ExtraEnv are extra environment variables of every workload. A\nper-component entry wins over an entry here with the same name.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nA CamundaManagementCluster that runs Console and serves this cluster\nowns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set\nunder these names. If your entry under one of these names has\nvalueFrom, the management cluster removes it. One entry cannot hold a\nvalue and a reference together.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.extraEnvFrom": {
@@ -4988,6 +5388,86 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.secrets": {
+        "description": "Secrets configures the store that the cluster resolves process secrets\nfrom: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.\nEvery workload except the connectors reads the store. The AWS and GCP\nstores authenticate through the workload identity of serviceAccount.\nNeeds Camunda 8.10 or later: on an older version, Ready is False with\nreason UnsupportedVersion. Forbidden in a preset.",
+        "anchor": "#camundaclusterspec"
+      },
+      "spec.cluster.secrets.cache": {
+        "description": "Cache configures the cache of resolved secrets. When it is not set,\nCamunda keeps its defaults: a ttl of 20m and a maxSize of 1000.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.cache.maxSize": {
+        "description": "MaxSize is the largest number of secrets in the cache. Camunda\ndefaults to 1000.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.cache.ttl": {
+        "description": "TTL is how long the cluster serves a resolved secret from the cache\nbefore it reads the store again. It is a whole number of minutes, at\nleast 1m. Camunda defaults to 20m.",
+        "anchor": "#secretcachespec"
+      },
+      "spec.cluster.secrets.store": {
+        "description": "Store is the one store that the cluster reads secrets from.",
+        "anchor": "#secretsspec"
+      },
+      "spec.cluster.secrets.store.aws": {
+        "description": "AWS reads secrets from AWS Secrets Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch": {
+        "description": "Batch reads several secrets in one call to AWS. The IAM role then\nalso needs the action secretsmanager:BatchGetSecretValue.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.batch.enabled": {
+        "description": "Enabled turns the batch reads on. Camunda defaults to false.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.batch.size": {
+        "description": "Size is the largest number of secrets in one batch read. Camunda\ndefaults to 20.",
+        "anchor": "#secretstorebatchspec"
+      },
+      "spec.cluster.secrets.store.aws.containerSecretId": {
+        "description": "ContainerSecretID names one AWS secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too. It cannot be set together with batch.enabled.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the AWS secret\nID, with no separator added. For example, the prefix camunda/ and the\nsecret db-password read the AWS secret camunda/db-password.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.aws.region": {
+        "description": "Region is the AWS region of the secrets. When it is not set, Camunda\ntakes the region from the AWS_REGION variable of the pod or from the\ninstance metadata of the node.",
+        "anchor": "#awssecretstorespec"
+      },
+      "spec.cluster.secrets.store.file": {
+        "description": "File reads secrets from Kubernetes Secrets in the namespace of the\ncluster.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs": {
+        "description": "SecretRefs names the Secrets, in the namespace of the cluster, that\nhold the secrets. Each key of a Secret is one secret: the key is the\nname of the secret, and the value is its value. Camunda resolves only\na name of letters, digits, _ and -, so a key such as api.key does not\nresolve. A missing Secret sets Ready to False with reason\nMissingSecret. A key that two listed Secrets hold sets Ready to False\nwith reason InvalidReference. A changed value takes effect without a\nrestart of the pods. It arrives after the kubelet updates the files of\nthe pod and after the cache ttl.",
+        "anchor": "#filesecretstorespec"
+      },
+      "spec.cluster.secrets.store.file.secretRefs.name": {
+        "description": "Name is the name of the Secret.",
+        "anchor": "#localsecretref"
+      },
+      "spec.cluster.secrets.store.gcp": {
+        "description": "GCP reads secrets from GCP Secret Manager.",
+        "anchor": "#secretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.containerSecretId": {
+        "description": "ContainerSecretID names one GCP secret whose value is a flat JSON\nobject. Each key of the object is one secret. PathPrefix applies to\nthis ID too, and the two together are at most 255 characters.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.endpoint": {
+        "description": "Endpoint replaces the global Secret Manager endpoint, for example\nwith a regional endpoint such as\nsecretmanager.europe-west1.rep.googleapis.com:443.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.pathPrefix": {
+        "description": "PathPrefix is put in front of each secret name to form the GCP secret\nID, with no separator added. GCP secret IDs allow letters, digits, _\nand - only, so use a prefix such as camunda-.",
+        "anchor": "#gcpsecretstorespec"
+      },
+      "spec.cluster.secrets.store.gcp.projectId": {
+        "description": "ProjectID is the GCP project that holds the secrets. When it is not\nset, Camunda takes the default project of the application default\ncredentials, for example from the GKE metadata server. Without one,\nthe pods fail to start.",
+        "anchor": "#gcpsecretstorespec"
+      },
       "spec.cluster.serviceAccount": {
         "description": "ServiceAccount configures the ServiceAccount of every workload except\nthe connectors, which connectors.serviceAccount configures. The\nworkloads get access to the buckets of backupStorageRef and\ndocumentStorageRef through this identity. When the operator creates\nthe account, it adds the identity annotation of each bucket that names\none. When the annotations carry azure.workload.identity/client-id, the\npods of these workloads, the backup Jobs included, get the label\nazure.workload.identity/use: \"true\". When name is unset, the account\nis <name>-camunda. The pods need no account while neither the cluster\nnor its preset sets this block and no referenced bucket uses workload\nidentity. The operator then deletes the account only when the cluster\nowns it, because the operator created it or took it over. An account\nof that name that you created stays.",
         "anchor": "#camundaclusterspec"
@@ -5069,7 +5549,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version below 8.9.0, also when it comes\nfrom the release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
+        "description": "Version is the Camunda version to deploy, as a full semantic version.\nRequired unless the resolved release provides it. Forbidden in a\npreset. The operator refuses a version whose minor it does not support,\nwith Ready reason UnsupportedVersion, also when the version comes from\nthe release. The operator also refuses a version below the\nversion that the brokers run, with Ready reason VersionDowngradeRefused.\nThe annotation camunda.io/allow-version-downgrade on the CamundaCluster,\nset to that version, permits it.\nThe operator also refuses a version more than one minor above the\nversion that the brokers run, in the same major, with Ready reason\nVersionSkipRefused. No annotation permits that move.",
         "anchor": "#camundaclusterspec"
       },
       "spec.cluster.zeebe": {
@@ -5247,7 +5727,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaim"
       },
       "spec.clusterSelector": {
-        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler serve, in the namespaces of the environments. An unset\nselector selects no cluster. An empty selector ({}) selects every\ncluster.",
+        "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler, or Hub, serve, in the namespaces of the environments. An\nunset selector selects no cluster. An empty selector ({}) selects\nevery cluster.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.deletionPolicy": {
@@ -5259,7 +5739,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.management": {
-        "description": "Management holds the settings of the plane that the claim can set: the\nidentity provider, Management Identity, Console, and Web Modeler. The\nversions are in versions. The database references come from the\nmanagement-database section.",
+        "description": "Management holds the settings of the plane that the claim can set: the\nidentity provider, Management Identity, Console, Web Modeler, and Hub.\nThe versions are in versions. The database references come from the\nmanagement-database section.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.management.console": {
@@ -5309,6 +5789,146 @@ export const fieldDocs: FieldDocs = {
       "spec.management.console.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
+      },
+      "spec.management.hub": {
+        "description": "Hub configures Camunda Hub, which replaces Console and Web Modeler in\nCamunda 8.10. While it is unset, the plane has no Hub. It excludes\nconsole and webModeler, and it needs versions.identity 8.10 or later.",
+        "anchor": "#managementoverrides"
+      },
+      "spec.management.hub.externalUrl": {
+        "description": "ExternalURL is the URL where browsers reach Hub. The claim controller\nrefuses this field with the reason SlotConflict when the access section\nhas a selection, because the access section then gives the URL.\nWithout a selection, set it here.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.mail": {
+        "description": "Mail configures the SMTP server that Hub sends notifications through.\nHub does not start without mail.fromAddress.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.mail.credentialsSecretRef": {
+        "description": "CredentialsSecretRef names the Secret with the user and the password of\nthe SMTP server. Leave it unset for a server that needs no credentials.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.credentialsSecretRef.name": {
+        "description": "Name is the name of the Secret that holds the credentials.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.management.hub.mail.credentialsSecretRef.passwordKey": {
+        "description": "PasswordKey is the key in the Secret that holds the plaintext password.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.management.hub.mail.credentialsSecretRef.usernameKey": {
+        "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
+        "anchor": "#localcredentialssecretref"
+      },
+      "spec.management.hub.mail.fromAddress": {
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.fromName": {
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.smtpHost": {
+        "description": "SMTPHost is the host name of the SMTP server.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.smtpPort": {
+        "description": "SMTPPort is the port of the SMTP server. Defaults to 587.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.mail.tls": {
+        "description": "TLS turns STARTTLS on. Defaults to true.",
+        "anchor": "#webmodelermailspec"
+      },
+      "spec.management.hub.restapi": {
+        "description": "Restapi configures the workload of the restapi process.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.restapi.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.restapi.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.restapi.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets": {
+        "description": "Websockets configures the workload of the websockets process.",
+        "anchor": "#huboverrides"
+      },
+      "spec.management.hub.websockets.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. On a CamundaCluster, an entry here wins over a top-level entry\nwith the same name. The entries of an embedded web application apply to\nits host process.\n\nThe list merges by name under server-side apply. Each field manager owns\nonly the entries that it applies, so an extension controller can add its\nown entry next to yours. One applied manifest cannot hold two entries\nwith the same name.\n\nTwo field managers that apply the same name do not conflict, because the\nmerge is per field inside the entry. One manager can own value and the\nother valueFrom. A container rejects an entry that has both, so the API\nserver refuses to store such an entry.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.podAnnotations": {
+        "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.podLabels": {
+        "description": "PodLabels are extra labels of the pods of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.replicas": {
+        "description": "Replicas is the number of pods of this process. Defaults to 1. On a\nCamundaCluster it has no effect on an embedded web application.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.resources": {
+        "description": "Resources are the CPU and memory of the container of this process.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.scheduling": {
+        "description": "Scheduling holds the scheduling constraints of the pods of this process.\nWhen set, it replaces all other scheduling blocks for this process, with\nno merge. On a CamundaCluster, these are the top-level block and the\nblock of a preset.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.scheduling.nodeAffinity": {
+        "description": "NodeAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets.scheduling.podAffinity": {
+        "description": "PodAffinity rules for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets.scheduling.tolerations": {
+        "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websocketsExternalUrl": {
+        "description": "WebsocketsExternalURL is the URL where browsers get the live updates\nof Hub. The claim controller refuses this field with the reason\nSlotConflict when the access section has a selection, because the\naccess section then gives the URL. Without a selection, set it here.",
+        "anchor": "#huboverrides"
       },
       "spec.management.identity": {
         "description": "Identity configures Management Identity. The plane always runs it.",
@@ -5499,11 +6119,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#localcredentialssecretref"
       },
       "spec.management.webModeler.mail.fromAddress": {
-        "description": "FromAddress is the address that Web Modeler sends from.",
+        "description": "FromAddress is the address that Web Modeler or Hub sends from.",
         "anchor": "#webmodelermailspec"
       },
       "spec.management.webModeler.mail.fromName": {
-        "description": "FromName is the display name of the sender of Web Modeler mail.",
+        "description": "FromName is the display name of the sender of Web Modeler or Hub mail.",
         "anchor": "#webmodelermailspec"
       },
       "spec.management.webModeler.mail.smtpHost": {
@@ -5639,11 +6259,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.versions": {
-        "description": "Versions holds the version of each component of the plane. The fleet\nmanager fills them from its images table, because Identity, Console,\nand Web Modeler have their own version lines. For example, with\nCamunda 8.9.23, Identity is 8.9.10.",
+        "description": "Versions holds the version of each component of the plane. The fleet\nmanager fills them from its images table, because Identity, Console,\nWeb Modeler, and Hub have their own version lines. For example, with\nCamunda 8.9.23, Identity is 8.9.10.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.versions.console": {
         "description": "Console is the Console version. It is required while\nmanagement.console is set.",
+        "anchor": "#managementversions"
+      },
+      "spec.versions.hub": {
+        "description": "Hub is the Hub version, for example 8.10.9. It is required while\nmanagement.hub is set.",
         "anchor": "#managementversions"
       },
       "spec.versions.identity": {
@@ -6461,7 +7085,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason UnsupportedVersion.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       },
       "status": {
@@ -6469,7 +7093,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchcluster"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, UnsupportedVersion, MissingSecret,\nECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
         "anchor": "#elasticsearchclusterstatus"
       },
       "status.observedGeneration": {
@@ -6651,7 +7275,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#elasticsearchclusterspec"
       },
       "spec.cluster.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from\n9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also\nwhen it comes from the release, with Ready reason InvalidReference. Required unless the\nresolved release provides it. Forbidden in a preset.",
+        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason UnsupportedVersion.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
         "anchor": "#elasticsearchclusterspec"
       }
     }

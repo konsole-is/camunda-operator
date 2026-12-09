@@ -20,15 +20,11 @@ limitations under the License.
 // exactly the surface that backups need. UserClient calls the /v2 user API
 // on the gateway HTTP port, which is what a password rotation needs.
 //
-// The Camunda version of the binding selects the endpoint set at
-// construction. One set exists today, 8.9: the unified management API
-// (/actuator/exporting/*, /actuator/backupHistory, /actuator/backupRuntime).
-// An unknown version is a constructor error, never a guess.
-//
-// UserClient is the exception. It calls the /v2 user API on the gateway HTTP
-// port, and those endpoints keep their shape across minors. It checks its
-// version against a floor only, so it calls every version that the operator
-// accepts.
+// Client calls the unified management API (/actuator/exporting/*,
+// /actuator/backupHistory, /actuator/backupRuntime). Each Camunda minor that
+// the operator supports serves the endpoints of both clients with the fields
+// that they read. A version of any other minor is a constructor error, never
+// a guess.
 //
 // The exporting calls and the deletes are idempotent from the caller's
 // view: the backup state machine re-enters after a crash, so "already done"
@@ -51,6 +47,7 @@ import (
 	"strings"
 
 	"github.com/konsole-is/camunda-operator/pkg/adminhttp"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 )
 
 // ErrUnreachable, ErrRejected, and ErrConflict classify every failure of the
@@ -84,13 +81,19 @@ var (
 	// separates a rejected call from an unreachable one is unaffected, and a
 	// caller that converges towards a state reads it as success.
 	ErrAlreadyExists = errors.New("the cluster already holds this object")
+	// ErrUnavailable marks a call of Client that the cluster refused for now:
+	// a 503, as on backpressure or while a partition is in recovery, or a 409
+	// of a runtime backup call while the cluster scales. A later call can
+	// succeed, so a caller waits it out like an unreachable cluster. It
+	// travels with ErrRejected.
+	ErrUnavailable = fmt.Errorf("%w: the cluster cannot take the call now", ErrRejected)
 )
 
 // State is the aggregated state of a backup as the management API reports
 // it.
 type State string
 
-// The states of the 8.9 backup endpoints. The history endpoint reports no
+// The states of the backup endpoints. The history endpoint reports no
 // DoesNotExist; a missing history backup is a 404, which the client maps to
 // StateDoesNotExist.
 const (
@@ -141,8 +144,8 @@ type Binding struct {
 	// http://my-cluster-zeebe.ns.svc:9600 (or the gateway Service when the
 	// topology runs one standalone).
 	Endpoint string
-	// Version is the Camunda version of the cluster, for example 8.9.9. Its
-	// minor selects the endpoint set.
+	// Version is the Camunda version of the cluster, for example 8.9.9. The
+	// operator must support its minor.
 	Version string
 	// Auth authenticates the calls.
 	Auth Auth
@@ -154,14 +157,14 @@ type Client struct {
 }
 
 // New builds a client for the cluster that binding describes. It returns an
-// error when the endpoint is empty or the Camunda version is not one the
-// client knows.
+// error when the endpoint is empty or the operator does not support the
+// Camunda version.
 func New(binding Binding) (*Client, error) {
 	if binding.Endpoint == "" {
 		return nil, errors.New("management binding has no endpoint")
 	}
 
-	if err := checkVersion(binding.Version); err != nil {
+	if err := camundaversion.Supported(binding.Version); err != nil {
 		return nil, err
 	}
 
@@ -170,22 +173,13 @@ func New(binding Binding) (*Client, error) {
 		Auth:        binding.Auth,
 		Unreachable: ErrUnreachable,
 		Rejected:    ErrRejected,
+		Unavailable: ErrUnavailable,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	return &Client{api: api}, nil
-}
-
-// checkVersion rejects a Camunda version that no endpoint set of this
-// package covers.
-func checkVersion(version string) error {
-	if !strings.HasPrefix(version, "8.9.") && version != "8.9" {
-		return fmt.Errorf("unsupported Camunda version %q: this client knows 8.9 only", version)
-	}
-
-	return nil
 }
 
 // PauseExporting pauses exporting on every partition. With soft, records
@@ -368,14 +362,14 @@ func (c *Client) StartRuntimeBackup(ctx context.Context, id *int64) (int64, erro
 		}
 	}
 
-	body, status, err := c.api.Do(ctx, adminhttp.Request{
+	body, status, err := c.doRuntime(ctx, adminhttp.Request{
 		Method: http.MethodPost,
 		Path:   "/actuator/backupRuntime",
 		Body:   request,
 		Accept: adminhttp.Status(http.StatusAccepted),
 	})
 	if err != nil {
-		if status == http.StatusConflict {
+		if status == http.StatusConflict && !errors.Is(err, ErrUnavailable) {
 			return 0, fmt.Errorf("%w: %v", ErrConflict, err)
 		}
 
@@ -396,10 +390,36 @@ func (c *Client) StartRuntimeBackup(ctx context.Context, id *int64) (int64, erro
 	return response.BackupID, nil
 }
 
+// scalingRejection starts the message of the 409 that the runtime backup
+// endpoints answer while the cluster scales (BackupEndpoint.mapErrorResponse
+// at 8.9 and 8.10). A real id conflict answers 409 with another message.
+const scalingRejection = "Cannot take backup while scaling is in progress"
+
+// doRuntime sends a call of the runtime backup endpoints. A 409 for a scaling
+// in progress is ErrUnavailable. Every other answer is the one of adminhttp.
+func (c *Client) doRuntime(ctx context.Context, req adminhttp.Request) ([]byte, int, error) {
+	payload, status, err := c.api.Do(ctx, req)
+	if err == nil || status != http.StatusConflict {
+		return payload, status, err
+	}
+
+	var answer struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(payload, &answer) != nil || !strings.HasPrefix(answer.Message, scalingRejection) {
+		return payload, status, err
+	}
+
+	return payload, status, fmt.Errorf(
+		"%w: %s %s returned 409: %s",
+		ErrUnavailable, req.Method, req.Path, answer.Message,
+	)
+}
+
 // RuntimeBackupStatus reports the status of the runtime backup id. A backup
 // that does not exist is StateDoesNotExist, not an error.
 func (c *Client) RuntimeBackupStatus(ctx context.Context, id int64) (BackupStatus, error) {
-	body, status, err := c.api.Do(ctx, adminhttp.Request{
+	body, status, err := c.doRuntime(ctx, adminhttp.Request{
 		Method: http.MethodGet,
 		Path:   "/actuator/backupRuntime/" + strconv.FormatInt(id, 10),
 		Accept: adminhttp.Status(http.StatusOK),
@@ -441,7 +461,7 @@ func (c *Client) RuntimeBackupStatus(ctx context.Context, id int64) (BackupStatu
 // backup that does not exist is success, so a re-entrant finalizer can call
 // it again.
 func (c *Client) DeleteRuntimeBackup(ctx context.Context, id int64) error {
-	_, status, err := c.api.Do(ctx, adminhttp.Request{
+	_, status, err := c.doRuntime(ctx, adminhttp.Request{
 		Method: http.MethodDelete,
 		Path:   "/actuator/backupRuntime/" + strconv.FormatInt(id, 10),
 		Accept: adminhttp.Status(http.StatusNoContent),

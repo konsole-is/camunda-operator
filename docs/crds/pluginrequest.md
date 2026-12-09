@@ -246,7 +246,7 @@ spec:
     name: orders
   parameters:
     preset: small
-    releaseRef: camunda-8-9
+    releaseRef: camunda-8-10
     overrides:
       replicas: 5
       storageSize: 80Gi
@@ -340,7 +340,7 @@ spec:
     name: orders
   parameters:
     class: cloudnative-pg
-    releaseRef: camunda-8-9
+    releaseRef: camunda-8-10
     size:
       resources:
         requests:
@@ -500,6 +500,8 @@ The operator applies a [`DatabaseServer`](databaseserver.md) and a [`Database`](
 | `Database` of `keycloak` | `<plane>-keycloak` | `keycloak` | `keycloakDatabaseConfig: <plane>-keycloak` |
 | `Database` of `identity` | `<plane>-identity` | `identity` | `identityDatabaseConfig: <plane>-identity` |
 | `Database` of `webModeler` | `<plane>-web-modeler` | `web_modeler` | `webModelerDatabaseConfig: <plane>-web-modeler` |
+
+Hub uses the management database of Web Modeler, so a plane that moves to Hub keeps its projects. A plane claim that runs Hub lists `webModeler`, and Hub runs on `<plane>-web-modeler`.
 
 Each `Database` publishes a `DatabaseConfig` of its own name. `OutputsReady` turns `True` when the `DatabaseConfig` of every listed component exists. Without listed components, the operator applies the `DatabaseServer` only. The request then has no outputs, and `OutputsReady` is `True`. `Ready` follows the `DatabaseServer` and the `Database` objects. The first item of `summary` names the server and its PostgreSQL version:
 

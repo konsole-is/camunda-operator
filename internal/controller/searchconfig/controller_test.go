@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/types"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -28,7 +29,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
 )
+
+// reachedDefault is the Ready message of a contract whose server runs 9.4.10,
+// the version of the fake that BeforeEach starts.
+const reachedDefault = "Reached the server. It runs Elasticsearch 9.4.10"
 
 // newSearchNamespace creates a uniquely named Namespace for one spec and
 // registers its deletion.
@@ -53,6 +59,18 @@ func createSearchConfig(search *v1.SearchConfig) {
 // given status, reason, and message.
 func expectSearchReady(search *v1.SearchConfig, status metav1.ConditionStatus, reason, message string) {
 	GinkgoHelper()
+	expectSearchReadyMatching(search, status, reason, Equal(message))
+}
+
+// expectSearchReadyMatching polls until the Ready condition of search has the
+// given status and reason and a message that message matches.
+func expectSearchReadyMatching(
+	search *v1.SearchConfig,
+	status metav1.ConditionStatus,
+	reason string,
+	message types.GomegaMatcher,
+) {
+	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		var latest v1.SearchConfig
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
@@ -60,8 +78,31 @@ func expectSearchReady(search *v1.SearchConfig, status metav1.ConditionStatus, r
 		g.Expect(ready).NotTo(BeNil())
 		g.Expect(ready.Status).To(Equal(status))
 		g.Expect(ready.Reason).To(Equal(reason))
-		g.Expect(ready.Message).To(Equal(message))
+		g.Expect(ready.Message).To(message)
 	}, timeout, interval).Should(Succeed())
+}
+
+// expectServerVersion polls until search records a probe of its current
+// endpoint that reported version.
+func expectServerVersion(search *v1.SearchConfig, version string) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		var latest v1.SearchConfig
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+		g.Expect(latest.Status.ServerVersion).To(Equal(version))
+		g.Expect(latest.Status.ProbedEndpoint).To(Equal(latest.Spec.Endpoint))
+		g.Expect(latest.ProbedForCurrentSpec()).To(BeTrue())
+	}, timeout, interval).Should(Succeed())
+}
+
+// newElasticsearch starts a fake Elasticsearch over plain HTTP that reports
+// version, and registers its shutdown.
+func newElasticsearch(version string) *esadmintest.Server {
+	GinkgoHelper()
+	server := esadmintest.New()
+	server.SetVersion(version)
+	DeferCleanup(server.Close)
+	return server
 }
 
 var _ = Describe("SearchConfig controller", func() {
@@ -74,22 +115,69 @@ var _ = Describe("SearchConfig controller", func() {
 		namespace := newSearchNamespace()
 		search = newSearchConfig()
 		search.Namespace = namespace
+		search.Spec.Endpoint = newElasticsearch("9.4.10").URL()
 		secret = &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: search.Spec.CredentialsSecretRef.Name, Namespace: namespace},
 			Data:       map[string][]byte{"username": []byte("u"), "password": []byte("p")},
 		}
 	})
 
-	It("reports Healthy with the credentials Secret and the CA Secret", func() {
+	It("reports the version of a server that it reaches", func() {
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		createSearchConfig(search)
+
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
+		expectServerVersion(search, "9.4.10")
+	})
+
+	It("reaches a TLS server through the CA Secret", func() {
+		server := esadmintest.NewTLS()
+		DeferCleanup(server.Close)
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		Expect(k8sClient.Create(ctx, &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: secret.Namespace},
-			Data:       map[string][]byte{"ca.crt": []byte("pem")},
+			Data:       map[string][]byte{"ca.crt": server.CertificatePEM()},
 		})).To(Succeed())
+		search.Spec.Endpoint = server.URL()
 		search.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-ca", Key: "ca.crt"}
 		createSearchConfig(search)
 
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "All checks passed")
+		expectSearchReady(
+			search, metav1.ConditionTrue, v1.ReasonHealthy,
+			"Reached the server. It runs Elasticsearch "+esadmintest.DefaultVersion,
+		)
+		expectServerVersion(search, esadmintest.DefaultVersion)
+	})
+
+	It("reports ConnectionFailed and no version for a server that does not answer", func() {
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		search.Spec.Endpoint = "http://127.0.0.1:1"
+		createSearchConfig(search)
+
+		expectSearchReadyMatching(
+			search, metav1.ConditionFalse, v1.ReasonConnectionFailed,
+			HavePrefix("Connecting to http://127.0.0.1:1: cannot reach Elasticsearch"),
+		)
+		var latest v1.SearchConfig
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+		Expect(latest.Status.ServerVersion).To(BeEmpty())
+		Expect(latest.ProbedForCurrentSpec()).To(BeFalse())
+	})
+
+	It("probes the new server when the endpoint changes", func() {
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		createSearchConfig(search)
+		expectServerVersion(search, "9.4.10")
+
+		moved := newElasticsearch("9.2.8")
+		Eventually(func(g Gomega) {
+			var latest v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+			latest.Spec.Endpoint = moved.URL()
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		expectServerVersion(search, "9.2.8")
 	})
 
 	It("reports MissingSecret while the credentials Secret does not exist", func() {
@@ -107,6 +195,7 @@ var _ = Describe("SearchConfig controller", func() {
 			ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: secret.Namespace},
 			Data:       map[string][]byte{"tls.crt": []byte("pem")},
 		})).To(Succeed())
+		search.Spec.Endpoint = "https://orders-es-http.orders.svc:9200"
 		search.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-ca", Key: "ca.crt"}
 		createSearchConfig(search)
 
@@ -125,13 +214,13 @@ var _ = Describe("SearchConfig controller", func() {
 
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "All checks passed")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 	})
 
 	It("flips back to MissingSecret when the credentials Secret is deleted", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		createSearchConfig(search)
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "All checks passed")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 
 		Expect(k8sClient.Delete(ctx, secret)).To(Succeed())
 
@@ -144,7 +233,7 @@ var _ = Describe("SearchConfig controller", func() {
 	It("re-stamps observedGeneration after a spec update", func() {
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		createSearchConfig(search)
-		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, "All checks passed")
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
 
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), search)).To(Succeed())
 		search.Spec.NodeCount = new(int32(3))

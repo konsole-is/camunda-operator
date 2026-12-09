@@ -29,6 +29,10 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/adminhttp/adminhttptest"
 )
 
+// defaultPhysicalTenant is the one physical tenant of a cluster that
+// configures none.
+const defaultPhysicalTenant = "default"
+
 // Backup is the fake's record of one backup on either endpoint.
 type Backup struct {
 	// ID of the backup.
@@ -83,6 +87,19 @@ type Server struct {
 	// answer to the next start that succeeds.
 	beforeHistoryAnswer func(id int64)
 	beforeRuntimeAnswer func(id int64)
+
+	// recovering counts, per runtime operation, the calls left that answer
+	// 503 for a partition in recovery.
+	recovering map[string]int
+	// scaling counts, per runtime operation, the calls left that answer 409
+	// for a scaling in progress.
+	scaling map[string]int
+	// partialTakes is how many more runtime starts with an explicit id take
+	// the backup on some partitions only and answer 503.
+	partialTakes int
+	// physicalTenants makes the runtime answers carry the physical tenant
+	// fields of Camunda 8.10.
+	physicalTenants bool
 }
 
 // New starts the fake. Close it with Close.
@@ -94,6 +111,8 @@ func New() *Server {
 		deletedRuntime:  map[int64]bool{},
 		historyStarts:   map[int64]int{},
 		runtimeStarts:   map[int64]int{},
+		recovering:      map[string]int{},
+		scaling:         map[string]int{},
 		nextGeneratedID: 1,
 	}
 	s.Start(s.handle)
@@ -166,6 +185,44 @@ func (s *Server) HideHistoryStatus(n int) {
 	s.Lock()
 	defer s.Unlock()
 	s.hiddenHistoryStatus = n
+}
+
+// RecoverNext makes the next n calls of the runtime operation op answer 503,
+// the way Camunda 8.10 answers while a partition is in recovery. op is
+// "runtimeStart", "runtimeStatus", or "runtimeDelete".
+func (s *Server) RecoverNext(op string, n int) {
+	s.Lock()
+	defer s.Unlock()
+	s.recovering[op] = n
+}
+
+// ScaleNext makes the next n calls of the runtime operation op answer 409
+// with the message that Camunda answers while the cluster scales. op takes
+// the values of RecoverNext.
+func (s *Server) ScaleNext(op string, n int) {
+	s.Lock()
+	defer s.Unlock()
+	s.scaling[op] = n
+}
+
+// TakePartiallyNext makes the next n runtime starts with an explicit id take
+// the backup on some partitions only: the status reports the backup as
+// INCOMPLETE, and the start answers 503 like a partition in recovery. A later
+// start with the same id completes the take and is accepted.
+func (s *Server) TakePartiallyNext(n int) {
+	s.Lock()
+	defer s.Unlock()
+	s.partialTakes = n
+}
+
+// ReportPhysicalTenants makes the runtime answers carry the fields that
+// Camunda 8.10 adds for physical tenants: backupIds on a start, and
+// physicalTenants and a physicalTenantId per partition on a status. The fake
+// has one physical tenant, default.
+func (s *Server) ReportPhysicalTenants() {
+	s.Lock()
+	defer s.Unlock()
+	s.physicalTenants = true
 }
 
 // HistorySnapshotName is the name of the one snapshot that the fake schedules
@@ -305,6 +362,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			errorBody(w, http.StatusInternalServerError, "injected runtime delete failure")
 			return
 		}
+		if s.inRecovery(w, "runtimeDelete") || s.whileScaling(w, "runtimeDelete") {
+			return
+		}
 		id, _ := strconv.ParseInt(strings.TrimPrefix(path, "/backupRuntime/"), 10, 64)
 		backup, ok := s.runtime[id]
 		if !ok {
@@ -386,10 +446,17 @@ func (s *Server) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 		errorBody(w, http.StatusInternalServerError, "injected runtime start failure")
 		return
 	}
+	if s.inRecovery(w, "runtimeStart") || s.whileScaling(w, "runtimeStart") {
+		return
+	}
 	var id int64
 	if r.ContentLength != 0 {
 		id = decodeBackupID(r)
-		conflicts := func(existing int64) bool { return existing >= id }
+		// A second start of a partial take with the same id completes it.
+		conflicts := func(existing int64) bool {
+			partial := existing == id && s.runtime[id] != nil && s.runtime[id].State == "INCOMPLETE"
+			return existing >= id && !partial
+		}
 		conflicted := false
 		for existing := range s.runtime {
 			conflicted = conflicted || conflicts(existing)
@@ -401,6 +468,12 @@ func (s *Server) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 		}
 		if conflicted {
 			conflictBody(w)
+			return
+		}
+		if s.partialTakes > 0 {
+			s.partialTakes--
+			s.runtime[id] = &Backup{ID: id, State: "INCOMPLETE"}
+			errorBody(w, http.StatusServiceUnavailable, "Partition 2 is currently in recovery mode.")
 			return
 		}
 	} else {
@@ -431,10 +504,14 @@ func (s *Server) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 		echoed = s.nextGeneratedID
 		s.nextGeneratedID++
 	}
-	adminhttptest.WriteJSON(w, http.StatusAccepted, map[string]any{
+	answer := map[string]any{
 		"backupId": echoed,
 		"message":  "A backup has been scheduled",
-	})
+	}
+	if s.physicalTenants {
+		answer["backupIds"] = map[string]int64{defaultPhysicalTenant: echoed}
+	}
+	adminhttptest.WriteJSON(w, http.StatusAccepted, answer)
 }
 
 // conflictBody answers the 409 a cluster answers when an id is not usable.
@@ -451,6 +528,9 @@ func (s *Server) handleRuntimeStatus(w http.ResponseWriter, path string) {
 		errorBody(w, http.StatusInternalServerError, "injected runtime status failure")
 		return
 	}
+	if s.inRecovery(w, "runtimeStatus") || s.whileScaling(w, "runtimeStatus") {
+		return
+	}
 	id, _ := strconv.ParseInt(strings.TrimPrefix(path, "/backupRuntime/"), 10, 64)
 	backup, ok := s.runtime[id]
 	if ok && s.hiddenRuntimeStatus > 0 {
@@ -461,16 +541,55 @@ func (s *Server) handleRuntimeStatus(w http.ResponseWriter, path string) {
 		errorBody(w, http.StatusNotFound, "backup does not exist")
 		return
 	}
-	adminhttptest.WriteJSON(w, http.StatusOK, map[string]any{
+	details := []map[string]any{{
+		"partitionId":   1,
+		"state":         backup.State,
+		"failureReason": backup.FailureReason,
+	}}
+	answer := map[string]any{
 		"backupId":      backup.ID,
 		"state":         backup.State,
 		"failureReason": backup.FailureReason,
-		"details": []map[string]any{{
-			"partitionId":   1,
-			"state":         backup.State,
-			"failureReason": backup.FailureReason,
-		}},
-	})
+		"details":       details,
+	}
+	if s.physicalTenants {
+		details[0]["physicalTenantId"] = defaultPhysicalTenant
+		answer["physicalTenants"] = []map[string]any{{
+			"physicalTenantId": defaultPhysicalTenant,
+			"state":            backup.State,
+			"failureReason":    backup.FailureReason,
+			"details":          details,
+		}}
+	}
+	adminhttptest.WriteJSON(w, http.StatusOK, answer)
+}
+
+// inRecovery consumes one injected recovery of op and, when there was one,
+// answers 503 with the message of Camunda 8.10.
+func (s *Server) inRecovery(w http.ResponseWriter, op string) bool {
+	if s.recovering[op] <= 0 {
+		return false
+	}
+	s.recovering[op]--
+	errorBody(w, http.StatusServiceUnavailable, "Partition 1 is currently in recovery mode.")
+
+	return true
+}
+
+// whileScaling consumes one injected scaling of op and, when there was one,
+// answers 409 with the message of Camunda.
+func (s *Server) whileScaling(w http.ResponseWriter, op string) bool {
+	if s.scaling[op] <= 0 {
+		return false
+	}
+	s.scaling[op]--
+	errorBody(
+		w,
+		http.StatusConflict,
+		"Cannot take backup while scaling is in progress. Please retry after scaling is completed.",
+	)
+
+	return true
 }
 
 // decodeBackupID reads {"backupId": N} from the request body.

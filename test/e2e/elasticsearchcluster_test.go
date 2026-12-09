@@ -168,21 +168,22 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 		Expect(contract.Spec.Endpoint).To(HavePrefix("https://"))
 		Expect(contract.Spec.CASecretRef).NotTo(BeNil())
 
-		By("waiting for the contract to validate its references")
+		// The operator reaches the server through the published endpoint, with
+		// the published credentials and CA. The -es-http Service publishes
+		// ready addresses only, so the contract reports ConnectionFailed until
+		// the readiness probe of a pod passes, and the operator tries again
+		// every 30 seconds.
+		By("waiting for the contract to report the version of the server")
 		Eventually(func(g Gomega) {
 			expectReady(
 				g, searchResource, esStorageConfig, esNamespace,
 				v1.ReasonHealthy,
 			)
-		}, 2*time.Minute).Should(Succeed())
+			var probed v1.SearchConfig
+			g.Expect(utils.Get(searchResource, esStorageConfig, esNamespace, &probed)).To(Succeed())
+			g.Expect(probed.Status.ServerVersion).To(Equal(os.Getenv(envElasticsearchVersion)))
+		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-		// Ready Healthy does not mean that the published endpoint answers.
-		// ECK reads the health from a pod that runs, through a headless
-		// Service that publishes the addresses of pods that are not ready.
-		// The published endpoint is the -es-http Service, and that one
-		// publishes ready addresses only. It holds no address until the
-		// readiness probe of the pod passes, so one call can find a closed
-		// port and curl gives up.
 		By("reading the cluster health with the published credentials and CA")
 		Eventually(func(g Gomega) {
 			out, err := curlElasticsearch(&contract, "health", "/_cluster/health")

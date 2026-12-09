@@ -45,7 +45,7 @@ A contract is a resource that carries connection details and credential referenc
 
 | Kind | Scope | What it is |
 | --- | --- | --- |
-| [CamundaManagementCluster](camundamanagementcluster.md) | Namespaced | The management plane: Management Identity, its identity provider, Console, and Web Modeler. |
+| [CamundaManagementCluster](camundamanagementcluster.md) | Namespaced | The management plane: Management Identity, its identity provider, and Hub, or Console and Web Modeler on Camunda 8.9. |
 
 ## Analytics
 
@@ -265,6 +265,7 @@ The management plane reads one `DatabaseConfig` for each database that it runs:
 | `spec.identity.databaseConfigRef` | Management Identity |
 | `spec.identityProvider.keycloak.databaseConfigRef` | Keycloak, when the operator runs it |
 | `spec.webModeler.databaseConfigRef` | Web Modeler, when `spec.webModeler` is set |
+| `spec.hub.databaseConfigRef` | Hub, when `spec.hub` is set |
 
 ### Optimize
 

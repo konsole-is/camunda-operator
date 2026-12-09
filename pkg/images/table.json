@@ -1,6 +1,43 @@
 {
   "schemaVersion": 1,
   "minors": {
+    "8.10": {
+      "camunda": {
+        "repository": "camunda/camunda",
+        "version": "8.10.13"
+      },
+      "connectors": {
+        "repository": "camunda/connectors-bundle",
+        "version": "8.10.11"
+      },
+      "elasticsearch": {
+        "version": "9.4.10"
+      },
+      "hub-restapi": {
+        "repository": "camunda/hub",
+        "version": "8.10.9"
+      },
+      "hub-websockets": {
+        "repository": "camunda/hub-websockets",
+        "version": "8.10.9"
+      },
+      "identity": {
+        "repository": "camunda/identity",
+        "version": "8.10.7"
+      },
+      "keycloak": {
+        "repository": "camunda/keycloak",
+        "tagPrefix": "quay-optimized-",
+        "version": "26.6.4"
+      },
+      "optimize": {
+        "repository": "camunda/optimize",
+        "version": "8.10.13"
+      },
+      "postgres": {
+        "version": "17"
+      }
+    },
     "8.9": {
       "camunda": {
         "repository": "camunda/camunda",

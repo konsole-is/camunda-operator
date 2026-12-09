@@ -1,9 +1,9 @@
 # The PostgreSQL server for the management plane. The operator publishes the
 # DatabaseServerConfig my-db-server from it. This mode runs no Keycloak, so
-# only Management Identity and Web Modeler need a database.
+# only Management Identity and Hub need a database.
 #
 # class names the DatabaseServerClass cloudnative-pg, which the operator
-# creates at its start, and releaseRef the shared CamundaRelease camunda-8-9,
+# creates at its start, and releaseRef the shared CamundaRelease camunda-8-10,
 # which carries the PostgreSQL version.
 apiVersion: core.camunda.io/v1
 kind: DatabaseServer
@@ -12,7 +12,7 @@ metadata:
   namespace: my-management-ns
 spec:
   class: cloudnative-pg
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   size:
     resources:
       requests:

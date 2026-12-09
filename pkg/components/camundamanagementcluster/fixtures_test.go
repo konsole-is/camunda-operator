@@ -47,6 +47,12 @@ const (
 	fixtureOptimizeBlue      = "https://optimize.blue.example.com"
 	fixtureOptimizeGreen     = "https://optimize.green.example.com"
 	fixtureAdmin             = "platform-admin"
+	fixtureIdentity810       = "8.10.7"
+	fixtureHubVersion        = "8.10.9"
+	fixtureHubURL            = "https://hub.example.com"
+	fixtureHubWebSocketsURL  = "https://hub-ws.example.com"
+	fixtureHubPathURL        = "https://camunda.example.com/hub"
+	fixtureHubWSPathURL      = "https://camunda.example.com/hub-ws"
 )
 
 // newCluster returns the minimal CamundaManagementCluster in the oidc mode,
@@ -451,6 +457,10 @@ func goldenFixtures(t *testing.T) map[string]Input {
 		"external-keycloak/minimal":      newKeycloakInput(t, false, nil),
 		"external-keycloak/realistic":    fixtureKeycloakRealistic(t, false),
 		"one-host/oidc":                  fixtureOneHost(t),
+		"hub/minimal":                    fixtureHubMinimal(t),
+		"hub/realistic":                  fixtureHubRealistic(t),
+		"hub/migrating":                  fixtureHubMigrating(t),
+		"managed-keycloak/hub":           fixtureHubKeycloak(t),
 	}
 }
 

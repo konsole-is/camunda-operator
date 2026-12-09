@@ -1,6 +1,6 @@
 # CamundaManagementCluster
 
-A `CamundaManagementCluster` is one Camunda management plane: Management Identity, the identity provider behind it, and optionally Console and Web Modeler. Management Identity controls who signs in to Console, Web Modeler, and Optimize. It is a separate identity system from the one inside an orchestration cluster, which Camunda describes in [Management Identity](https://docs.camunda.io/docs/self-managed/components/management-identity/overview/).
+A `CamundaManagementCluster` is one Camunda management plane: Management Identity, the identity provider behind it, and optionally the web applications of the plane. On Camunda 8.9 these are Console and Web Modeler. On Camunda 8.10 Hub replaces both. Management Identity controls who signs in to Console, Web Modeler, Hub, and Optimize. It is a separate identity system from the one inside an orchestration cluster, which Camunda describes in [Management Identity](https://docs.camunda.io/docs/self-managed/components/management-identity/overview/).
 
 You create one management plane per platform. It serves the orchestration clusters that `spec.clusterSelector` matches, in every namespace that `spec.namespaceSelector` admits. Creating this resource is a platform-administrator action, because the selector reaches [CamundaClusters](camundacluster.md) in other namespaces and the operator annotates the ones it matches.
 
@@ -45,14 +45,25 @@ The operator creates these Deployments in the namespace of the resource, and one
 
 | Deployment and Service | Service port | What it does | Deployed when |
 | --- | --- | --- | --- |
-| `my-management-identity` | 80 | Management Identity. Console, Web Modeler, and Optimize authenticate through it. | Always. |
+| `my-management-identity` | 80 | Management Identity. Console, Web Modeler, Hub, and Optimize authenticate through it. | Always. |
 | `my-management-console` | 80 | Console. | `spec.console` is set. |
 | `my-management-web-modeler-restapi` | 80 | The Web Modeler application and its API. | `spec.webModeler` is set. |
 | `my-management-web-modeler-websockets` | 80 | The Web Modeler process that pushes live updates to a browser. | `spec.webModeler` is set. |
+| `my-management-hub-restapi` | 80 | The Hub application and its API. | `spec.hub` is set. |
+| `my-management-hub-websockets` | 80 | The Hub process that pushes live updates to a browser. | `spec.hub` is set. |
 
 In the `keycloak` mode the operator also creates a `Keycloak` resource named `my-management-keycloak`. The Keycloak Operator runs it behind the Service `my-management-keycloak-service`, on port 8080.
 
-A component runs while its block is set. Remove `spec.console` or `spec.webModeler` to remove its workloads.
+A component runs while its block is set. Remove `spec.console`, `spec.webModeler`, or `spec.hub` to remove its workloads.
+
+The minor of `spec.identity.version` decides which web applications the plane can run:
+
+| Management Identity | Web applications |
+| --- | --- |
+| 8.9 | `spec.console` and `spec.webModeler`, each on 8.9. |
+| 8.10 | `spec.hub`, on 8.10. |
+
+The API server refuses `spec.hub` next to `spec.console` or `spec.webModeler`. Every other mix reports `UnsupportedVersion` on `Ready`.
 
 The operator creates no Ingress. Route traffic to each Service yourself. The `externalUrl` fields tell each component the address that a browser uses. `status.endpoints` lists the Service, the port, and the path of each route. See [Routes](#routes).
 
@@ -90,7 +101,7 @@ spec:
 
 `version` is the Keycloak version. The operator accepts `26.0.0` and later, below `27.0.0`. Camunda 8.9 supports Keycloak 26 only, as its [supported environments](https://docs.camunda.io/docs/reference/supported-environments/) page states.
 
-> **Caution:** With Management Identity 8.9, use a Keycloak version below `26.7.0`. From 26.7.0, Keycloak refuses every change to its `realm-management` client (the fix of [CVE-2026-9796](https://github.com/keycloak/keycloak/pull/49624)). Management Identity 8.9 changes that client when it creates the realm. It then stops with `HTTP 403 Forbidden`, and `IdentityReady` stays at `Creating`.
+> **Caution:** With Management Identity 8.9 or 8.10, use a Keycloak version below `26.7.0`. From 26.7.0, Keycloak refuses every change to its `realm-management` client (the fix of [CVE-2026-9796](https://github.com/keycloak/keycloak/pull/49624)). Management Identity 8.9 changes that client when it creates the realm. It then stops with `HTTP 403 Forbidden`, and `IdentityReady` stays at `Creating`. No test shows that Management Identity 8.10 starts against Keycloak 26.7.0 or later.
 
 Install the Keycloak Operator of the same release as `version`. The [Keycloak Operator](https://www.keycloak.org/operator/customizing-keycloak) supports the Keycloak that it was released with.
 
@@ -242,7 +253,7 @@ spec:
 
 The operator supports `version` `8.9.0` and later.
 
-Management Identity needs a PostgreSQL database of its own. Management Identity, Keycloak, and Web Modeler must each name a different [DatabaseConfig](databaseconfig.md). Two components that name one report `InvalidReference`.
+Management Identity needs a PostgreSQL database of its own. Management Identity, Keycloak, Web Modeler, and Hub must each name a different [DatabaseConfig](databaseconfig.md). Two components that name one report `InvalidReference`.
 
 ### One host for the management plane
 
@@ -356,7 +367,7 @@ The endpoint is the Console Service inside the Kubernetes cluster, so a cluster 
 
 The operator owns these four names and replaces what you set under them. If an entry sets `valueFrom` under one of the names, the operator removes it and records the Warning event `ConsolePingEntryRemoved`. The event names the field manager that set the entry. The operator removes the four entries when the cluster leaves the selectors, when you remove `spec.console`, and when you delete this resource. The cluster then rolls its pods once. See [Management plane](camundacluster.md#management-plane) on the cluster page.
 
-A cluster of version 8.10 or later gets the four `CAMUNDA_HUB_PING_*` names instead, because Camunda 8.10 renamed Console to Hub. Camunda 8.10 also expects machine-to-machine credentials for the ping, which the management plane does not issue. Such a cluster logs a validation error and reports to no Console.
+Console runs on 8.9 planes only, and such a plane serves no cluster of 8.10. A plane that runs Hub writes no ping entries. Hub lists the attached clusters by itself. See [Hub](#hub).
 
 Camunda marks cluster discovery in Console as experimental in 8.9, under [experimental features](https://docs.camunda.io/docs/self-managed/components/console/configuration/#experimental-features).
 
@@ -396,7 +407,7 @@ The two processes authenticate to each other with credentials in the generated S
 
 ### Deploy to a cluster
 
-The deploy dialog of Web Modeler lists every attached orchestration cluster. You name no cluster on this resource. Web Modeler authenticates against a cluster by the method of that cluster:
+The deploy dialog of Web Modeler, and of Hub, lists every attached orchestration cluster. You name no cluster on this resource. Web Modeler and Hub authenticate against a cluster by the method of that cluster:
 
 - An OIDC cluster takes the token of the person who is signed in.
 - A basic-auth cluster asks the person for a user name and a password in the deploy dialog.
@@ -413,20 +424,144 @@ kubectl get secret -n my-management-ns \
 
 Remove the two cluster labels from the selector to list the Secrets of all clusters. The values are base64 encoded. The key `applied` means that the cluster holds the user under that password. A Secret without `applied` holds a password that never reached the cluster.
 
-If the cluster refuses the user, its row in `status.clusters` reads `BasicAuthUserFailed`. The management plane still serves the cluster, and Web Modeler still lists it.
+If the cluster refuses the user, its row in `status.clusters` reads `BasicAuthUserFailed`. The management plane still serves the cluster, and Web Modeler or Hub still lists it.
 
 The operator reads every cluster again at most every 10 minutes. It creates the user again if somebody removed it, and it grants a permission again if somebody revoked it. It does not repair these:
 
 - A password that somebody changed on the cluster. Delete the Secret to publish a new password and set it on the cluster.
 - The name and the email address of the user.
 
-A cluster that leaves the management plane loses the user, and the Secret goes too. The cluster leaves when it leaves the selectors, when you remove `spec.webModeler`, or when you delete the cluster. Some clusters keep the user: a cluster that stopped using basic authentication, and a cluster whose `spec.platformConfigRef` names no `CamundaPlatformConfig`. The operator then deletes the Secret and records the event `WebModelerUserLeftBehind` on this resource. Remove that user yourself if you do not want it.
+A cluster that leaves the management plane loses the user, and the Secret goes too. The cluster leaves when it leaves the selectors, when the plane runs neither `spec.webModeler` nor `spec.hub`, or when you delete the cluster. A plane that replaces `spec.webModeler` with `spec.hub` keeps the user and its password. Some clusters keep the user: a cluster that stopped using basic authentication, and a cluster whose `spec.platformConfigRef` names no `CamundaPlatformConfig`. The operator then deletes the Secret and records the event `WebModelerUserLeftBehind` on this resource. Remove that user yourself if you do not want it.
 
 A cluster that refuses the removal keeps the user, and the Secret keeps its password. This management plane keeps its claim on that cluster until the removal succeeds, and tries again. The operator records the Warning event `WebModelerUserRemovalFailed` on this resource, with the answer of the cluster. Correct what the event names, for example a missing administrator Secret or a cluster that does not answer.
 
+## Hub
+
+Hub replaces Console and Web Modeler in Camunda 8.10, as Camunda describes in the [Hub property reference](https://docs.camunda.io/docs/self-managed/components/hub/configuration/properties/). Hub runs as two processes: the application with its API, and a process that pushes live updates to a browser. Set `spec.hub` to deploy both. Hub needs Management Identity 8.10:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementCluster
+metadata:
+  name: my-management
+  namespace: my-management-ns
+spec:
+  identity:
+    version: "8.10.7"
+    # ... the rest of your Identity block
+  hub:
+    version: "8.10.9"
+    externalUrl: "https://hub.camunda.example.com"
+    websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+    databaseConfigRef: "my-hub-db"
+    mail:
+      smtpHost: "smtp.example.com"
+      smtpPort: 587
+      fromAddress: "noreply@example.com"
+      credentialsSecretRef:
+        name: "my-smtp-credentials"
+        usernameKey: "username"
+        passwordKey: "password"
+  # ... the rest of your management cluster
+```
+
+On Management Identity 8.9, or with a Hub version of 8.9, `Ready` is `False` with reason `UnsupportedVersion`:
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: spec.identity.version is 8.9.16; Hub needs Management Identity 8.10 or later
+```
+
+Route `externalUrl` to `my-management-hub-restapi` and `websocketsExternalUrl` to `my-management-hub-websockets`. The images are `camunda/hub` and `camunda/hub-websockets`, which `hubRestapi` and `hubWebsockets` in `spec.images` of the [CamundaPlatformConfig](camundaplatformconfig.md#images) rename. A browser opens both. The `hub` and `hub-websockets` entries of `status.endpoints` name the two routes. See [Routes](#routes).
+
+Hub needs a PostgreSQL database of its own, named by `databaseConfigRef`, and an SMTP server. Hub does not start without `mail.fromAddress`. `mail` takes the same fields as for Web Modeler, `fromName` included. Leave `credentialsSecretRef` unset for a server that needs no credentials. In the two Keycloak modes, `spec.identity.admin.email` is required.
+
+Hub signs people in with the clients of Web Modeler. In the two Keycloak modes, Management Identity creates the `web-modeler` client with the root URL of Hub. There the first administrator gets the roles `Hub` and `Hub Admin` when Management Identity first starts. In the `oidc` mode, the platform config names the `webModeler` and `webModelerApi` clients, as for Web Modeler. Hub needs no Console client.
+
+The two processes authenticate to each other with credentials in the generated Secret `my-management-hub-pusher`. Delete that Secret to rotate them. Both processes then roll together.
+
+Hub lists every attached orchestration cluster, of 8.9 and of 8.10, with the links to its web applications. A web application gets a link only when the cluster sets `spec.externalUrl`. Hub also links the [CamundaOptimize](camundaoptimize.md) that runs for a cluster, when both its `spec.managementAuthRef` and its `status.managementAuthRef` name this plane. For the connectors version and for Optimize, Hub shows what runs, not what a spec asks for. The connectors version comes from `status.connectorsVersion` of the cluster. The Optimize link and version come from `status.externalUrl` and `status.version` of the `CamundaOptimize`. Hub reads this list when it starts, so its pods restart when a cluster joins or leaves. One Hub pod keeps serving during the restart.
+
+Hub deploys to a cluster as Web Modeler does, with the same `web-modeler` user on a basic-auth cluster. See [Deploy to a cluster](#deploy-to-a-cluster).
+
+`HubReady` reports the two Hub workloads. See [Status](#status).
+
+### Move from Web Modeler to Hub
+
+Hub can take over the projects of Web Modeler 8.9. Each project becomes a workspace in Hub, with the same key. Point `hub.databaseConfigRef` at the `DatabaseConfig` of Web Modeler. A Hub on another database starts without these projects.
+
+Hub migrates each database before it serves on it. One Hub pod runs the migration, and nobody can sign in to Hub until it is complete. The migration cannot be undone. Camunda requires that no Web Modeler runs during the migration, and recommends a backup first. See [Rolling upgrades](https://docs.camunda.io/docs/self-managed/upgrade/components/890-to-8100/#camunda-hub). On a plane that ran Web Modeler, the plane stops Web Modeler. Then it waits until you confirm a backup of each database that Hub did not migrate yet. A plane that never ran Web Modeler migrates without a confirmation. `status.hub.migratedDatabases` lists each migrated database.
+
+1. Back up the database of Management Identity. Camunda does not support a move from 8.10 back to 8.9, so you need this backup to go back. See [Upgrade Camunda 8.9 to 8.10 using Helm](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#prerequisites). For a database that a `DatabaseConfig` names, use a [DatabaseBackup](databasebackup.md), as in [Back up and restore the plane databases](../guides/management-plane.md#back-up-and-restore-the-plane-databases). Otherwise, use the tools of your database server.
+2. In one change, set `identity.version` to 8.10, remove `console` and `webModeler`, and add `hub` with the database of Web Modeler:
+
+    ```yaml
+    apiVersion: core.camunda.io/v1
+    kind: CamundaManagementCluster
+    metadata:
+      name: my-management
+      namespace: my-management-ns
+    spec:
+      identity:
+        version: "8.10.7"
+        # ... the rest of your Identity block
+      hub:
+        version: "8.10.9"
+        externalUrl: "https://hub.camunda.example.com"
+        websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+        databaseConfigRef: "my-web-modeler-db"
+        mail:
+          smtpHost: "smtp.example.com"
+          fromAddress: "noreply@example.com"
+      # ... the rest of your management cluster
+    ```
+
+3. Wait until `HubReady` reads `AwaitingBackup` and `status.hub.migration` reads `Quiesced`. Web Modeler is then gone, and no Hub pod runs. While Web Modeler stops, `HubReady` reads `PrerequisiteNotMet`, and the message names what is left. Do not back up the database before `AwaitingBackup`, because Web Modeler can still write to it.
+
+    ```yaml
+    status:
+      hub:
+        ranWebModeler: true
+        migration: Quiesced
+        migrationDatabaseAddress: postgres.my-management-ns.svc:5432/web-modeler
+      conditions:
+        - type: HubReady
+          status: "False"
+          reason: AwaitingBackup
+          message: 'Back up the database at postgres.my-management-ns.svc:5432/web-modeler, then set the annotation camunda.io/hub-migration-backup-taken: "true" on this CamundaManagementCluster. Hub then migrates that database, and the migration cannot be undone'
+    ```
+
+4. Back up the database that the message names, in the same way as in step 1. Camunda describes the backup in [Backup and restore Hub data](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/modeler-backup-and-restore/#restore).
+5. Confirm the backup with the annotation below. `HubReady` then moves to `Migrating`. Set the annotation only after the backup of step 4. An annotation that you set earlier also counts, and the migration then starts as soon as Web Modeler is gone.
+
+    ```shell
+    kubectl annotate camundamanagementcluster my-management -n my-management-ns \
+      camunda.io/hub-migration-backup-taken=true
+    ```
+
+6. Wait until `HubReady` reads `Healthy`. While the migration runs, `HubReady` and `status.hub.migration` read `Migrating`. To follow the migration, read the log of the migration pod:
+
+    ```shell
+    kubectl logs -n my-management-ns deployment/my-management-hub-restapi
+    ```
+
+When the migration is complete, `status.hub.migration` reads `Completed`, and the operator removes the annotation.
+
+If you point Hub at another database during the migration, the migration stops, and the plane asks for a backup of the new database. To change the database, use a new reference. The operator does not see a changed value behind the same reference. Keep the backup of the first database, because it is now partly migrated. If you point Hub back at it, the plane asks for the annotation again and continues that migration.
+
+If you suspend the plane during the move, the migration stops, and `HubReady` reads `Suspended`. The move continues when you resume the plane.
+
+When the migration fails, `HubReady` keeps the reason `Migrating`, and its message carries the error. The operator does not roll back. If a field of `spec.hub` caused the error, correct it. The migration then starts again on the database as it is. To start again from your backup, remove `spec.hub`, and wait until no Hub pod is left. Then restore the database, and add `spec.hub` again. `HubReady` then reads `AwaitingBackup` again, as in step 3.
+
+To go back to Web Modeler, set `spec.suspend: true`, and wait until no pod of the plane is left. Restore the database of Management Identity from your backup. Camunda does not support a move from 8.10 back to 8.9. See [Run the database migration](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#run-the-database-migration). Restore the database of Web Modeler too, because Web Modeler 8.9 does not work on a database that Hub migrated. If you never set the annotation `camunda.io/hub-migration-backup-taken`, no migration started, and this restore is not necessary. Then, in one change, remove `hub`, put back `console`, `webModeler`, and the 8.9 version of `identity`, and set `spec.suspend` to `false`.
+
 ## Clusters
 
-`spec.clusterSelector` selects the orchestration clusters that Console lists and Web Modeler deploys to. It follows the Kubernetes label selector convention:
+`spec.clusterSelector` selects the orchestration clusters that Console and Hub list and that Web Modeler and Hub deploy to. It follows the Kubernetes label selector convention:
 
 - Unset selects no cluster.
 - `{}` selects every `CamundaCluster` of the Kubernetes cluster, in every namespace.
@@ -467,16 +602,17 @@ status:
 
 | Reason | Meaning | What to do |
 | --- | --- | --- |
-| (empty, `attached: true`) | Console lists the cluster and Web Modeler deploys to it. | Nothing. |
+| (empty, `attached: true`) | Console or Hub lists the cluster, and Web Modeler or Hub deploys to it. | Nothing. |
 | `NotReady` | The cluster publishes no `status.gateway` yet, for example because it is suspended. Or the cluster changed while the operator claimed it. | Wait. The row clears when the cluster runs. |
 | `ClaimedElsewhere` | Another management plane already serves this cluster. The message names it. | One cluster answers to one management plane. Remove the cluster from one of the two selectors. |
 | `InvalidReference` | The `platformConfigRef` of the cluster does not resolve, or the cluster uses OIDC with another issuer than the management plane. The message says which. | Correct the reference on the cluster, or point the cluster at the issuer of the management plane. See [An OIDC cluster must name the same issuer](#an-oidc-cluster-must-name-the-same-issuer). |
 | `WriteFailed` | The operator failed to write the Console settings on the cluster. | Read the message. The operator tries again. |
-| `BasicAuthUserFailed` | The operator failed to create the Web Modeler user on this basic-auth cluster. `attached` stays true. | Read the message. It usually names a missing administrator Secret or a cluster that does not answer. |
+| `UnsupportedVersion` | The cluster runs a newer Camunda minor than the Management Identity of this plane. The message names both versions. The plane does not claim the cluster, so a plane of that minor can serve it. | Select the cluster with a plane of its minor. A plane of 8.10 runs Hub. See [Hub](#hub). |
+| `BasicAuthUserFailed` | The operator failed to create the `web-modeler` user on this basic-auth cluster. `attached` stays true. | Read the message. It usually names a missing administrator Secret or a cluster that does not answer. |
 
 A problem of one cluster shows only in its row. It never holds `Ready` back.
 
-A selected cluster carries the annotation `camunda.io/management-cluster: my-management-ns/my-management`. The operator removes it when the cluster leaves the selectors, and when you delete this resource.
+A selected cluster carries the annotation `camunda.io/management-cluster: my-management-ns/my-management`. The operator removes it when the cluster leaves the selectors and when you delete this resource. It also removes it when the cluster moves to a newer minor than the plane.
 
 ### An OIDC cluster must name the same issuer
 
@@ -582,7 +718,11 @@ A suspended management plane leaves every realm as it is. The move continues whe
 
 ## The contract that Optimize reads
 
-The operator writes one cluster-scoped [ManagementAuthConfig](managementauthconfig.md) with the endpoints of the identity provider, the address of Management Identity, and the Optimize client. A `CamundaOptimize` reads it through `managementAuthRef`.
+The operator writes one cluster-scoped [ManagementAuthConfig](managementauthconfig.md) for Optimize. It holds the endpoints and the token claims of the identity provider, the address of Management Identity, and the Optimize client. A `CamundaOptimize` reads it through `managementAuthRef`.
+
+In the two Keycloak modes, the contract names `client_id` as the client ID claim and no username claim. Optimize then identifies a person by the `sub` claim, as on 8.9. In the `oidc` mode, the claims are `usernameClaim` and `clientIdClaim` of the [CamundaPlatformConfig](camundaplatformconfig.md#claims).
+
+A plane that runs Hub also names the audience of the Hub API in `additionalAudiences` of the contract. Hub calls Optimize with the token of the person who is signed in to Hub, and Optimize 8.10 then accepts that token. In the two Keycloak modes, the audience is `web-modeler-api`. In the `oidc` mode, it is the audience of the `webModelerApi` client of the [CamundaPlatformConfig](camundaplatformconfig.md#the-clients-of-the-management-plane).
 
 The contract has the name of this resource, unless `spec.managementAuthConfigName` names another. `status.managementAuthConfig` reports the name in use:
 
@@ -622,7 +762,7 @@ The cloud reads the annotations of the account when a pod starts. So when `spec.
 
 ### An account for one component
 
-The blocks `spec.identityProvider.keycloak`, `spec.identity`, `spec.console`, and `spec.webModeler` each take a `serviceAccount` block. A component with this block runs under an account of its own, for example to reach a database of its own with IAM authentication:
+The blocks `spec.identityProvider.keycloak`, `spec.identity`, `spec.console`, `spec.webModeler`, and `spec.hub` each take a `serviceAccount` block. A component with this block runs under an account of its own, for example to reach a database of its own with IAM authentication:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -639,7 +779,7 @@ spec:
   # ... the rest of your management plane
 ```
 
-Both Web Modeler processes then run under `my-management-web-modeler`, or under `spec.webModeler.serviceAccount.name`. The other derived names are `my-management-keycloak`, `my-management-identity`, and `my-management-console`. A component with an account of its own does not get the access that a plugin grants to the account of the plane. A change of the annotations of the block restarts the pods of that component only.
+Both Web Modeler processes then run under `my-management-web-modeler`, or under `spec.webModeler.serviceAccount.name`. The other derived names are `my-management-keycloak`, `my-management-identity`, `my-management-console`, and `my-management-hub`. A component with an account of its own does not get the access that a plugin grants to the account of the plane. A change of the annotations of the block restarts the pods of that component only.
 
 When you remove the block, or the component itself, the pods of the component go back to the account of the plane. The operator then deletes the account with the derived name, for example `my-management-web-modeler`, when it created that account. An account that the operator created under a name of your own stays. The operator deletes it with the management plane.
 
@@ -672,7 +812,7 @@ The `ManagementAuthConfig`, the annotations on the orchestration clusters, the c
 
 `status.endpoints` stays, and so do the Services and the ServiceAccounts. A route answers again when the management plane resumes. See [Routes](#routes).
 
-Nobody can sign in to Console, Web Modeler, or Optimize while the management plane is suspended, because all three authenticate through Management Identity. The orchestration clusters continue to run.
+Nobody can sign in to Console, Web Modeler, Hub, or Optimize while the management plane is suspended, because they authenticate through Management Identity. The orchestration clusters continue to run.
 
 In the `keycloak` mode, an orchestration cluster that uses OIDC signs in at the Keycloak of the management plane. See [An OIDC cluster must name the same issuer](#an-oidc-cluster-must-name-the-same-issuer). Its users and API clients cannot sign in or get tokens until the management plane resumes.
 
@@ -691,7 +831,7 @@ Deleting the `CamundaManagementCluster` removes:
 
 Deletion keeps:
 
-- The PostgreSQL databases of Management Identity, Keycloak, and Web Modeler, and all their data. They belong to the [DatabaseConfig](databaseconfig.md) resources.
+- The PostgreSQL databases of Management Identity, Keycloak, Web Modeler, and Hub, and all their data. They belong to the [DatabaseConfig](databaseconfig.md) resources.
 - Every user, group, and client in Keycloak.
 - The Secrets that you referenced.
 - The orchestration clusters.
@@ -736,10 +876,14 @@ status:
 | `IdentityReady` | `Healthy` | Every Management Identity replica is ready. | Nothing. |
 | `IdentityReady` | `PrerequisiteNotMet` | In the `keycloak` mode, Management Identity waits for Keycloak. | Read the `KeycloakReady` row. |
 | `ConsoleReady` | `PrerequisiteNotMet` | Console waits for Management Identity. | Read the `IdentityReady` rows. |
-| `ConsoleReady`, `WebModelerReady` | `Healthy` / `Disabled` | Every replica is ready, or the block is unset. | Nothing. |
-| `IdentityReady`, `ConsoleReady`, `WebModelerReady` | `Creating` / `Updating` / `Scaling` | The workload rolls out or scales. | Wait. If the reason does not change, read the pods of the Deployment. |
-| `IdentityReady`, `ConsoleReady`, `WebModelerReady` | `Degraded` / `Down` | The workload is still not ready at the end of the [grace period](../architecture.md#status-conventions), 30 minutes by default. `Degraded` means that every Deployment of the condition has a ready replica, but not all replicas are ready or a rollout is not finished. `Down` means that a Deployment of the condition has no ready replica. | Read the pods and events of the Deployment that the message names. |
-| `KeycloakReady`, `IdentityReady`, `ConsoleReady`, `WebModelerReady` | `Suspending` / `Suspended` | `spec.suspend` is `true`. The workload goes to zero, or is at zero. | Nothing. |
+| `ConsoleReady`, `WebModelerReady`, `HubReady` | `Healthy` / `Disabled` | Every replica is ready, or the block is unset. | Nothing. |
+| `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Creating` / `Updating` / `Scaling` | The workload rolls out or scales. | Wait. If the reason does not change, read the pods of the Deployment. |
+| `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Degraded` / `Down` | The workload is still not ready at the end of the [grace period](../architecture.md#status-conventions), 30 minutes by default. `Degraded` means that every Deployment of the condition has a ready replica, but not all replicas are ready or a rollout is not finished. `Down` means that a Deployment of the condition has no ready replica. | Read the pods and events of the Deployment that the message names. |
+| `HubReady` | `AwaitingBackup` | The plane ran Web Modeler, and the database of Hub has no completed migration. Hub waits for a backup of it, and no Hub pod runs. | Back up the database, then set the annotation that the message names. See [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
+| `HubReady` | `Migrating` | One Hub pod migrates the database of Hub, or starts to. The message carries the error of a failed pod. | Wait. If the message carries an error, see [Move from Web Modeler to Hub](#move-from-web-modeler-to-hub). |
+| `HubReady` | `PrerequisiteNotMet` | Hub waits until Web Modeler, a Hub pod of an earlier start, or a stopping migration pod is gone. The message names what is left. | Wait. Do not back up the database yet. If a pod stays on a lost node, first stop the node or cut it off from the database. Then force-delete the pod. A force-delete does not stop the processes of the pod. |
+| `WebModelerReady` | `PrerequisiteNotMet` | Web Modeler waits until Hub is gone. The message names what is left of Hub. | Wait. |
+| `KeycloakReady`, `IdentityReady`, `ConsoleReady`, `WebModelerReady`, `HubReady` | `Suspending` / `Suspended` | `spec.suspend` is `true`. The workload goes to zero, or is at zero. | Nothing. |
 | `ManagementAuthReady` | `Healthy` | The `ManagementAuthConfig` is up to date. | Nothing. |
 | `ManagementAuthReady` | `WriteFailed` | The operator failed to write the `ManagementAuthConfig`. The message carries the answer of the API server. | Read the message. The operator tries again. |
 | `OptimizeCallbacksReady` | `Healthy` | The `optimize` client carries the callback of every row of `status.optimize`, and the first administrator holds the `Optimize` role. | Nothing. |
@@ -757,11 +901,11 @@ status:
 | `OptimizeCallbacksReady` | `RealmClaimedElsewhere` | Another management plane holds the realm. | Read the `Ready` row. |
 | `Ready` | `Healthy` | Every workload is ready, the contract is written, and the callbacks are registered. | Nothing. |
 | `Ready` | `Suspended` | `spec.suspend` is `true` and every workload is at zero. `Ready` is `True`. | Nothing. Set `suspend: false` to bring the management plane back. |
-| `Ready` | `Creating` / `Updating` / `Scaling` / `Failing` / `Degraded` / `Down` / `Suspending` / `PendingSuspension` / `PrerequisiteNotMet` | The reason of the condition that holds `Ready` back. The message names it. | Read the row of that condition. |
+| `Ready` | `Creating` / `Updating` / `Scaling` / `Failing` / `Degraded` / `Down` / `Suspending` / `PendingSuspension` / `PrerequisiteNotMet` / `AwaitingBackup` / `Migrating` | The reason of the condition that holds `Ready` back. The message names it. | Read the row of that condition. |
 | `Ready` | `ImmutableAfterStart` | `spec.identity.admin` asks for an administrator claim that Management Identity did not start with. The message names both claims. | See [The first administrator](#the-first-administrator). |
 | `Ready` | `OptimizeClientMissing` / `ConnectionFailed` / `AdminRoleGrantFailed` / `InvalidCABundle` | The realm is not in the state the management plane needs. | Read the `OptimizeCallbacksReady` row. |
 | `Ready` | `KeycloakOperatorNotInstalled` | `spec.identityProvider.keycloak` is set and the Kubernetes cluster does not serve the `Keycloak` kind. | Install the Keycloak Operator and restart the operator, or select another mode. See [Installation](../installation.md#requirements). |
-| `Ready` | `UnsupportedVersion` | A version field is outside the supported range. The message names the field and the limit. | Set a supported version. |
+| `Ready` | `UnsupportedVersion` | A version field is outside the supported range, or the web applications do not match the minor of Management Identity. The message names the field and the limit. | Set a supported version. On 8.10, replace `console` and `webModeler` with `hub`. |
 | `Ready` | `InvalidReference` | A referenced resource does not exist, two components name one `DatabaseConfig`, or the platform config cannot serve the `oidc` mode. Two ServiceAccounts have one name, or a ServiceAccount with `create: false` does not exist. The message names the field. | Create the missing resource, or correct the field. |
 | `Ready` | `MissingSecret` | A referenced Secret does not exist or lacks a key. The message names both. | Create the Secret with the named key. |
 | `Ready` | `Conflict` | A `ManagementAuthConfig` of that name belongs to another owner. The message names it. | Set `spec.managementAuthConfigName` to a free name, or remove the object. |
@@ -837,9 +981,9 @@ status:
     service: my-management-web-modeler-websockets
 ```
 
-`identity` is always present. `keycloak` is present only in the `keycloak` mode. The `externalKeycloak` and `oidc` modes run no Keycloak, so they have no `keycloak` entry. `console` is present while `spec.console` is set, and the two Web Modeler entries while `spec.webModeler` is set.
+`identity` is always present. `keycloak` is present only in the `keycloak` mode. The `externalKeycloak` and `oidc` modes run no Keycloak, so they have no `keycloak` entry. `console` is present while `spec.console` is set, and the two Web Modeler entries while `spec.webModeler` is set. A plane that runs Hub has the entries `hub` and `hub-websockets` in place of `console` and the two Web Modeler entries. They name `my-management-hub-restapi` and `my-management-hub-websockets` on port 80.
 
-The `pathPrefix` of an entry is the path of the URL of its app: `spec.identity.externalUrl`, `spec.console.externalUrl`, `spec.webModeler.externalUrl`, or `spec.webModeler.websocketsExternalUrl`. A trailing slash is dropped, so `https://camunda.example.com/console/` gives `/console`. The `pathPrefix` is `/` for a URL without a path. Each app serves under that path, so keep the path in each request.
+The `pathPrefix` of an entry is the path of the URL of its app: `spec.identity.externalUrl`, `spec.console.externalUrl`, `spec.webModeler.externalUrl`, `spec.webModeler.websocketsExternalUrl`, `spec.hub.externalUrl`, or `spec.hub.websocketsExternalUrl`. A trailing slash is dropped, so `https://camunda.example.com/console/` gives `/console`. The `pathPrefix` is `/` for a URL without a path. Each app serves under that path, so keep the path in each request.
 
 An entry has no host. It belongs to the host of the URL of its app, and the `keycloak` entry belongs to the host of `spec.identityProvider.keycloak.externalUrl`. When the apps have hosts of their own, route each host to its entry. When they share a host, match the longest `pathPrefix` first. `protocol` is the protocol between the router and the Service. The Services serve plain HTTP, also for an `https` URL.
 
@@ -857,12 +1001,14 @@ The API server refuses an apply that breaks one of these:
 - `spec.identity.admin` sets `claimName` and `claimValue` together, or `username`, never both.
 - `spec.identity.admin.claimName` is required in the `oidc` mode. `spec.identity.admin.username` is required in the two Keycloak modes.
 - `spec.identity.admin.passwordSecretRef` is forbidden in the `oidc` mode.
-- `spec.identity.admin.email` is required when `spec.webModeler` is set in one of the two Keycloak modes.
+- `spec.identity.admin.email` is required when `spec.webModeler` or `spec.hub` is set in one of the two Keycloak modes.
+- `spec.hub` is forbidden next to `spec.console` and `spec.webModeler`.
+- `spec.hub.mail.fromAddress` is required.
 - `spec.identity.admin.claimName` holds no equals sign.
 - Every `externalUrl`, `websocketsExternalUrl`, and `url` is an `http` or `https` URL with a host.
 - The path of `spec.identityProvider.keycloak.externalUrl` is exactly `/auth`.
 - `spec.identity.externalUrl` uses `https` when it has a path other than `/`.
-- The `externalUrl` of Identity, Console, and Web Modeler, and `spec.webModeler.websocketsExternalUrl`, carry no percent-encoded character and no backslash. Their paths have no `.` or `..` segment.
+- The `externalUrl` of Identity, Console, Web Modeler, and Hub, and the two `websocketsExternalUrl` fields, carry no percent-encoded character and no backslash. Their paths have no `.` or `..` segment.
 - `spec.identityProvider.keycloak.externalUrl` and `spec.identityProvider.externalKeycloak.url` carry no query and no fragment.
 - `spec.identityProvider.externalKeycloak.url` carries no user and no password.
 - `spec.identityProvider.externalKeycloak.caBundleSecretRef` requires an `https` url.
@@ -874,8 +1020,9 @@ The API server refuses an apply that breaks one of these:
 
 The operator checks these after you apply the resource and reports them on `Ready`:
 
-- `spec.identity.version`, `spec.console.version`, and `spec.webModeler.version` are `8.9.0` or later. `spec.identityProvider.keycloak.version` is `26.0.0` or later and below `27.0.0`. A version outside its range reports `UnsupportedVersion`.
-- Management Identity, Keycloak, and Web Modeler name three different `DatabaseConfig` resources. Otherwise the resource reports `InvalidReference`.
+- `spec.identity.version`, `spec.console.version`, `spec.webModeler.version`, and `spec.hub.version` are on a minor that the operator supports: 8.9 or 8.10. `spec.identityProvider.keycloak.version` is `26.0.0` or later and below `27.0.0`. A version outside its range reports `UnsupportedVersion`.
+- Console and Web Modeler run on 8.9, next to Management Identity 8.9. Hub runs on 8.10, next to Management Identity 8.10. Any other mix reports `UnsupportedVersion`.
+- Management Identity, Keycloak, Web Modeler, and Hub each name a different `DatabaseConfig` resource. Otherwise the resource reports `InvalidReference`.
 - No two ServiceAccounts of the management plane have the same name. Otherwise the resource reports `InvalidReference`.
 - Every referenced resource and Secret exists, and every ServiceAccount with `create: false`. A missing one reports `InvalidReference` or `MissingSecret`.
 
@@ -908,7 +1055,7 @@ spec:
           cpu: "500m"
           memory: 1Gi
   identity:
-    version: "8.9.0"
+    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: "my-identity-db"
     admin:
@@ -919,14 +1066,11 @@ spec:
       requests:
         cpu: "250m"
         memory: 512Mi
-  console:
-    version: "8.9.0"
-    externalUrl: "https://console.camunda.example.com"
-  webModeler:
-    version: "8.9.0"
-    externalUrl: "https://modeler.camunda.example.com"
-    websocketsExternalUrl: "https://modeler.camunda.example.com/ws"
-    databaseConfigRef: "my-web-modeler-db"
+  hub:
+    version: "8.10.9"
+    externalUrl: "https://hub.camunda.example.com"
+    websocketsExternalUrl: "https://hub.camunda.example.com/ws"
+    databaseConfigRef: "my-hub-db"
     mail:
       smtpHost: "smtp.example.com"
       fromAddress: "noreply@example.com"

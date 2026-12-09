@@ -37,6 +37,25 @@ Package v1 contains API Schema definitions for the core v1 API group.
 
 
 
+#### AWSSecretStoreSpec
+
+
+
+AWSSecretStoreSpec is a store in AWS Secrets Manager.
+
+
+
+_Appears in:_
+- [SecretStoreSpec](#secretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `region` _string_ | Region is the AWS region of the secrets. When it is not set, Camunda<br />takes the region from the AWS_REGION variable of the pod or from the<br />instance metadata of the node. |  | MinLength: 1 <br />Optional: \{\} <br /> |
+| `pathPrefix` _string_ | PathPrefix is put in front of each secret name to form the AWS secret<br />ID, with no separator added. For example, the prefix camunda/ and the<br />secret db-password read the AWS secret camunda/db-password. |  | Optional: \{\} <br /> |
+| `containerSecretId` _string_ | ContainerSecretID names one AWS secret whose value is a flat JSON<br />object. Each key of the object is one secret. PathPrefix applies to<br />this ID too. It cannot be set together with batch.enabled. |  | Pattern: `\S` <br />Optional: \{\} <br /> |
+| `batch` _[SecretStoreBatchSpec](#secretstorebatchspec)_ | Batch reads several secrets in one call to AWS. The IAM role then<br />also needs the action secretsmanager:BatchGetSecretValue. |  | Optional: \{\} <br /> |
+
+
 #### AdminMappingRule
 
 
@@ -88,8 +107,8 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the CamundaCluster. |  |  |
 | `namespace` _string_ | Namespace is the namespace of the CamundaCluster. |  |  |
-| `attached` _boolean_ | Attached shows whether the management plane serves this cluster.<br />Console lists the cluster, and Web Modeler deploys to it, only while<br />this is true. |  |  |
-| `reason` _string_ | Reason names what the management plane found on this cluster. It has<br />one of five values. Four values tell why the cluster is not attached.<br />ClaimedElsewhere means that another management plane holds the<br />cluster. NotReady means that the cluster publishes no gateway endpoints,<br />or that it changed while the operator claimed it. InvalidReference<br />means that the operator cannot read the platform config of the cluster.<br />It also means that the OIDC issuer of the cluster differs from the<br />issuer of the management plane. WriteFailed means that the API server refused the<br />write of the Console ping settings. The fifth value,<br />BasicAuthUserFailed, is on an attached row.<br />The management plane serves the cluster, but the Web Modeler user on<br />it is missing. |  | Optional: \{\} <br /> |
+| `attached` _boolean_ | Attached shows whether the management plane serves this cluster.<br />Console and Hub list the cluster, and Web Modeler and Hub deploy to it,<br />only while this is true. |  |  |
+| `reason` _string_ | Reason names what the management plane found on this cluster. It has<br />one of six values. Five values tell why the cluster is not attached.<br />ClaimedElsewhere means that another management plane holds the<br />cluster. NotReady means that the cluster publishes no gateway endpoints,<br />or that it changed while the operator claimed it. InvalidReference<br />means that the operator cannot read the platform config of the cluster.<br />It also means that the OIDC issuer of the cluster differs from the<br />issuer of the management plane. WriteFailed means that the API server refused the<br />write of the Console ping settings. UnsupportedVersion means that the<br />cluster runs a newer Camunda minor than the Management Identity of the<br />management plane. The sixth value, BasicAuthUserFailed, is on an<br />attached row. The management plane serves the cluster, but the user<br />that Web Modeler or Hub deploys with is missing on it. |  | Optional: \{\} <br /> |
 | `message` _string_ | Message explains the reason in one sentence. |  | Optional: \{\} <br /> |
 
 
@@ -456,7 +475,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster is the configuration baseline that the clusters that reference<br />the preset get. It uses the CamundaCluster spec type. A preset must not<br />set the references of one cluster: platformConfigRef, presetRef,<br />releaseRef, storage, backupStorageRef, and documentStorageRef. It<br />must also not set externalUrl, serviceAccount,<br />connectors.serviceAccount.name, monitoring, suspend, or pause.<br />It must also not set the fields that belong to a CamundaRelease:<br />version and connectors.version. An explicit zero value, such as an<br />empty presetRef or suspend: false, counts as unset. Templated YAML<br />often renders unset fields in this way. The CamundaCluster doc gives<br />the details of each field. The CamundaClusterPreset doc gives the merge<br />rules. |  | Required: \{\} <br /> |
+| `cluster` _[CamundaClusterSpec](#camundaclusterspec)_ | Cluster is the configuration baseline that the clusters that reference<br />the preset get. It uses the CamundaCluster spec type. A preset must not<br />set the references of one cluster: platformConfigRef, presetRef,<br />releaseRef, storage, backupStorageRef, and documentStorageRef. It<br />must also not set externalUrl, serviceAccount, secrets,<br />connectors.serviceAccount.name, monitoring, suspend, or pause.<br />It must also not set the fields that belong to a CamundaRelease:<br />version and connectors.version. An explicit zero value, such as an<br />empty presetRef or suspend: false, counts as unset. Templated YAML<br />often renders unset fields in this way. The CamundaCluster doc gives<br />the details of each field. The CamundaClusterPreset doc gives the merge<br />rules. |  | Required: \{\} <br /> |
 
 
 #### CamundaClusterSpec
@@ -482,9 +501,10 @@ _Appears in:_
 | `platformConfigRef` _string_ | PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that<br />provides auth, license, and image repositories. Required on a<br />CamundaCluster, forbidden in a preset. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `presetRef` _string_ | PresetRef names a cluster-scoped CamundaClusterPreset used as the<br />configuration baseline. The preset doc lists the merge rules. |  | Optional: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />versions, the pinned images, and the environment of a version. It<br />merges over the preset and under this spec. Forbidden in a preset. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the Camunda version to deploy, as a full semantic version.<br />Required unless the resolved release provides it. Forbidden in a<br />preset. The operator refuses a version below 8.9.0, also when it comes<br />from the release. The operator also refuses a version below the<br />version that the brokers run, with Ready reason VersionDowngradeRefused.<br />The annotation camunda.io/allow-version-downgrade on the CamundaCluster,<br />set to that version, permits it.<br />The operator also refuses a version more than one minor above the<br />version that the brokers run, in the same major, with Ready reason<br />VersionSkipRefused. No annotation permits that move. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `version` _string_ | Version is the Camunda version to deploy, as a full semantic version.<br />Required unless the resolved release provides it. Forbidden in a<br />preset. The operator refuses a version whose minor it does not support,<br />with Ready reason UnsupportedVersion, also when the version comes from<br />the release. The operator also refuses a version below the<br />version that the brokers run, with Ready reason VersionDowngradeRefused.<br />The annotation camunda.io/allow-version-downgrade on the CamundaCluster,<br />set to that version, permits it.<br />The operator also refuses a version more than one minor above the<br />version that the brokers run, in the same major, with Ready reason<br />VersionSkipRefused. No annotation permits that move. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the external base URL of the cluster. The operator uses<br />it for OIDC redirect URLs and web application links. It creates no<br />Ingress. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount of every workload except<br />the connectors, which connectors.serviceAccount configures. The<br />workloads get access to the buckets of backupStorageRef and<br />documentStorageRef through this identity. When the operator creates<br />the account, it adds the identity annotation of each bucket that names<br />one. When the annotations carry azure.workload.identity/client-id, the<br />pods of these workloads, the backup Jobs included, get the label<br />azure.workload.identity/use: "true". When name is unset, the account<br />is &lt;name&gt;-camunda. The pods need no account while neither the cluster<br />nor its preset sets this block and no referenced bucket uses workload<br />identity. The operator then deletes the account only when the cluster<br />owns it, because the operator created it or took it over. An account<br />of that name that you created stays. |  | Optional: \{\} <br /> |
+| `secrets` _[SecretsSpec](#secretsspec)_ | Secrets configures the store that the cluster resolves process secrets<br />from: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.<br />Every workload except the connectors reads the store. The AWS and GCP<br />stores authenticate through the workload identity of serviceAccount.<br />Needs Camunda 8.10 or later: on an older version, Ready is False with<br />reason UnsupportedVersion. Forbidden in a preset. |  | Optional: \{\} <br /> |
 | `auth` _[ClusterAuthSpec](#clusterauthspec)_ | Auth holds the credentials of this cluster and the identities that get<br />its admin role. Under OIDC, it holds the client credentials and the<br />administrators. Under basic authentication, it holds the admin<br />credential that the operator owns. |  | Optional: \{\} <br /> |
 | `zeebe` _[ZeebeSpec](#zeebespec)_ | Zeebe configures the brokers. |  | Optional: \{\} <br /> |
 | `gateway` _[GatewaySpec](#gatewayspec)_ | Gateway configures the gateway. |  | Optional: \{\} <br /> |
@@ -492,7 +512,7 @@ _Appears in:_
 | `tasklist` _[WebAppSpec](#webappspec)_ | Tasklist configures the Tasklist web application. |  | Optional: \{\} <br /> |
 | `admin` _[WebAppSpec](#webappspec)_ | Admin configures the Admin web application (Orchestration Cluster<br />Identity before Camunda 8.9). Its Spring profile is admin. |  | Optional: \{\} <br /> |
 | `connectors` _[ConnectorsSpec](#connectorsspec)_ | Connectors configures the connectors runtime. |  | Optional: \{\} <br /> |
-| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of every workload. A<br />per-component entry wins over an entry here with the same name.<br />The list merges by name under server-side apply. Each field manager owns<br />only the entries that it applies, so an extension controller can add its<br />own entry next to yours. One applied manifest cannot hold two entries<br />with the same name.<br />A CamundaManagementCluster that serves this cluster owns the four<br />CAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and<br />later). It replaces what you set under these names. If your entry under<br />one of these names has valueFrom, the management cluster removes it. One<br />entry cannot hold a value and a reference together.<br />Two field managers that apply the same name do not conflict, because the<br />merge is per field inside the entry. One manager can own value and the<br />other valueFrom. A container rejects an entry that has both, so the API<br />server refuses to store such an entry. |  | Optional: \{\} <br /> |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of every workload. A<br />per-component entry wins over an entry here with the same name.<br />The list merges by name under server-side apply. Each field manager owns<br />only the entries that it applies, so an extension controller can add its<br />own entry next to yours. One applied manifest cannot hold two entries<br />with the same name.<br />A CamundaManagementCluster that runs Console and serves this cluster<br />owns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set<br />under these names. If your entry under one of these names has<br />valueFrom, the management cluster removes it. One entry cannot hold a<br />value and a reference together.<br />Two field managers that apply the same name do not conflict, because the<br />merge is per field inside the entry. One manager can own value and the<br />other valueFrom. A container rejects an entry that has both, so the API<br />server refuses to store such an entry. |  | Optional: \{\} <br /> |
 | `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of<br />every workload. |  | Optional: \{\} <br /> |
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of every workload pod. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of every workload pod. The keys<br />camunda.io/config-hash and camunda.io/service-account-hash belong to the<br />operator. A value for them here, or in the podAnnotations of a process,<br />does not reach the pods. |  | Optional: \{\} <br /> |
@@ -528,6 +548,7 @@ _Appears in:_
 | `adminPassword` _[AdminPasswordStatus](#adminpasswordstatus)_ | AdminPassword is the state of the admin credential of a basic-auth<br />cluster. It is unset under OIDC. |  | Optional: \{\} <br /> |
 | `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount that the pods of this cluster<br />run under, except the connectors. It is empty when they run under the<br />default account of the namespace. An extension that runs a pod for<br />this cluster reads it and does not derive the name itself. |  | Optional: \{\} <br /> |
 | `connectorsServiceAccountName` _string_ | ConnectorsServiceAccountName is the ServiceAccount that the connectors<br />pods run under. It is empty when neither the cluster nor its preset<br />sets connectors.serviceAccount, and when connectors are not enabled. |  | Optional: \{\} <br /> |
+| `connectorsVersion` _string_ | ConnectorsVersion is the version of the connectors that the operator<br />deployed last, for example 8.9.7. It is empty when connectors are not<br />enabled, and before the first deployment. A failed check or a refused<br />change keeps the value, so it tells the version that runs and not the<br />one that spec.connectors.version asks for. |  | Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or it follows the conditions of the components that<br />the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,<br />OperateReady, TasklistReady, AdminReady, ConnectorsReady) also appear<br />here. |  | Optional: \{\} <br /> |
 
 
@@ -536,8 +557,8 @@ _Appears in:_
 
 
 CamundaManagementCluster describes one Camunda management plane: Management
-Identity, an identity provider, and, when set, Console and Web Modeler. The
-operator creates its Deployments and Services. It writes the
+Identity, an identity provider, and, when set, Console and Web Modeler or
+Hub. The operator creates its Deployments and Services. It writes the
 ManagementAuthConfig that Optimize reads. It attaches the management plane
 to the orchestration clusters that clusterSelector matches.
 
@@ -563,7 +584,8 @@ and the operator adds annotations to the clusters that it matches.
 
 
 CamundaManagementClusterSpec describes one management plane: Management
-Identity, its identity provider, and, when set, Console and Web Modeler.
+Identity, its identity provider, and, when set, Console and Web Modeler on
+Camunda 8.9 or Hub on Camunda 8.10.
 
 
 
@@ -574,14 +596,15 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `platformConfigRef` _string_ | PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that<br />holds the license and the image settings. In the oidc mode, it also<br />holds the identity provider and every client of the management plane. |  | MinLength: 1 <br /> |
 | `suspend` _boolean_ | Suspend scales every workload of this management cluster to zero. The<br />ManagementAuthConfig, the claims on the orchestration clusters, and the<br />Console ping settings stay. Thus nothing else must change while the<br />management plane is down. |  | Optional: \{\} <br /> |
-| `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler serve, in every namespace that namespaceSelector permits. An<br />unset selector selects no cluster. An empty selector (\{\}) selects every<br />cluster. |  | Optional: \{\} <br /> |
+| `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler, or Hub, serve, in every namespace that namespaceSelector<br />permits. An unset selector selects no cluster. An empty selector (\{\})<br />selects every cluster. |  | Optional: \{\} <br /> |
 | `namespaceSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | NamespaceSelector limits clusterSelector to the namespaces whose labels<br />match. It selects on the labels of the Namespace objects, as the<br />namespaceSelector of an admission webhook does. An unset or empty (\{\})<br />selector permits every namespace. |  | Optional: \{\} <br /> |
 | `managementAuthConfigName` _string_ | ManagementAuthConfigName is the name of the cluster-scoped<br />ManagementAuthConfig that this management cluster writes. A<br />CamundaOptimize reads it through its managementAuthRef. Empty means the<br />name of this resource. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount of every workload of this<br />management plane, except a component that sets a serviceAccount block of<br />its own. A PluginRequest of the plane targets this account, so the<br />access that a plugin grants goes to these workloads. When name is unset,<br />the account is &lt;name&gt;-management. No two accounts of one management<br />plane can have the same name, or Ready reports InvalidReference. The<br />name default needs create false. |  | Optional: \{\} <br /> |
 | `identityProvider` _[IdentityProviderSpec](#identityproviderspec)_ | IdentityProvider selects where users authenticate. Exactly one of<br />keycloak, externalKeycloak, or oidc is set. |  |  |
-| `identity` _[IdentitySpec](#identityspec)_ | Identity configures Management Identity. Console, Web Modeler, and<br />Optimize authenticate through it, so the operator always deploys it. |  |  |
+| `identity` _[IdentitySpec](#identityspec)_ | Identity configures Management Identity. Console, Web Modeler, Hub, and<br />Optimize authenticate through it, so the operator always deploys it.<br />Identity 8.10 serves Hub and refuses Console and Web Modeler. Identity<br />8.9 serves Console and Web Modeler and refuses Hub. |  |  |
 | `console` _[ConsoleSpec](#consolespec)_ | Console configures Console. While it is unset, the operator does not<br />deploy Console. |  | Optional: \{\} <br /> |
 | `webModeler` _[WebModelerSpec](#webmodelerspec)_ | WebModeler configures Web Modeler. While it is unset, the operator does<br />not deploy Web Modeler. |  | Optional: \{\} <br /> |
+| `hub` _[HubSpec](#hubspec)_ | Hub configures Camunda Hub, which replaces Console and Web Modeler in<br />Camunda 8.10. While it is unset, the operator does not deploy Hub. It<br />excludes console and webModeler, and it needs an identity version of<br />8.10 or later. |  | Optional: \{\} <br /> |
 
 
 #### CamundaManagementClusterStatus
@@ -601,11 +624,12 @@ _Appears in:_
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
 | `managementAuthConfig` _string_ | ManagementAuthConfig is the name of the ManagementAuthConfig that this<br />management cluster writes. A CamundaOptimize reads it through its<br />managementAuthRef. |  | Optional: \{\} <br /> |
 | `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount that the workloads of this<br />management plane run under, except a component that sets a<br />serviceAccount block of its own. A PluginRequest of the plane targets<br />it. An extension that runs a pod for this plane reads it and does not<br />derive the name itself. |  | Optional: \{\} <br /> |
-| `endpoints` _[Endpoint](#endpoint) array_ | Endpoints lists the routes of this management plane, sorted by name.<br />Each entry is a path on an external URL, with the Service and the port<br />that serve it. An access extension reads it and does not derive a<br />Service from the mode fields. The path of an entry is the path of the<br />external URL of its app, or / for a URL without a path. The entry<br />belongs to the host of that URL. keycloak is present in the keycloak<br />mode, console while spec.console is set, and web-modeler and<br />web-modeler-websockets while spec.webModeler is set. The longest<br />matching path prefix wins. The entries stay while the management plane<br />is suspended, because the Services stay. |  | Optional: \{\} <br /> |
+| `endpoints` _[Endpoint](#endpoint) array_ | Endpoints lists the routes of this management plane, sorted by name.<br />Each entry is a path on an external URL, with the Service and the port<br />that serve it. An access extension reads it and does not derive a<br />Service from the mode fields. The path of an entry is the path of the<br />external URL of its app, or / for a URL without a path. The entry<br />belongs to the host of that URL. keycloak is present in the keycloak<br />mode, and console while spec.console is set. web-modeler and<br />web-modeler-websockets are present while spec.webModeler is set, and<br />hub and hub-websockets while spec.hub is set. The longest matching path<br />prefix wins. The entries stay while the management plane<br />is suspended, because the Services stay. |  | Optional: \{\} <br /> |
 | `clusters` _[AttachedClusterStatus](#attachedclusterstatus) array_ | Clusters lists every CamundaCluster that clusterSelector matched, and<br />shows whether the management plane serves it. |  | Optional: \{\} <br /> |
 | `optimize` _[AttachedOptimizeStatus](#attachedoptimizestatus) array_ | Optimize lists every CamundaOptimize that names the ManagementAuthConfig<br />of this management cluster and sets spec.externalUrl, sorted by<br />namespace and name. The management plane registers the login callback<br />of each one on the Optimize client of the realm.<br />The list is empty in the oidc mode. In that mode, the identity provider<br />of the platform config holds the callback URLs. |  | Optional: \{\} <br /> |
 | `callbackRealm` _[KeycloakRealmTarget](#keycloakrealmtarget)_ | CallbackRealm is the Keycloak realm that this management plane last<br />gave to Management Identity, in the externalKeycloak mode. Identity<br />registers the login callbacks of Optimize in this realm when it starts.<br />Thus the field appears with the realm, not with the first registration.<br />A value does not mean that the callbacks are still in the realm. When<br />the spec names another realm or the oidc mode, the operator first<br />removes the callbacks from this realm. The field stays until no<br />configuration of the old realm can write them back. That is the case<br />when no Management Identity pod of the old realm can run, and no<br />Deployment or ReplicaSet of it can start one. The field then disappears<br />or moves to the new realm. This change shows that the move is complete.<br />The field is absent after a move into the keycloak or the oidc mode.<br />It is also absent while no login callback of this operator is<br />registered anywhere and nothing can write one back. The operator runs the<br />Keycloak of the keycloak mode, and deletes it with the management plane<br />or when the plane leaves that mode. Thus the field never names the<br />realm of that Keycloak. During a move into either mode, the field still<br />names the realm that the plane leaves.<br />A Keycloak that is permanently gone never answers. To release its realm<br />with the callbacks in it, set the annotation<br />camunda.io/forget-callback-realm. Use the value that the<br />OptimizeCallbacksReady message names. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or StepFailed for a failed step. When the write of<br />the ManagementAuthConfig is the first failed step, Ready holds<br />WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when<br />spec.identity.admin changed after Management Identity first started.<br />Otherwise it follows the conditions of the deployed components. When<br />all of them are True, a failed OptimizeCallbacksReady makes Ready False<br />with its reason. The per-component conditions (KeycloakReady,<br />IdentityReady, ConsoleReady, WebModelerReady, ManagementAuthReady,<br />SecretsReady, MirroredSecretsReady, ServiceAccountsReady) and<br />OptimizeCallbacksReady also appear here. |  | Optional: \{\} <br /> |
+| `hub` _[HubStatus](#hubstatus)_ | Hub records the move of this management plane from Web Modeler to Hub.<br />It is absent while the plane ran neither of them. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or StepFailed for a failed step. When the write of<br />the ManagementAuthConfig is the first failed step, Ready holds<br />WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when<br />spec.identity.admin changed after Management Identity first started.<br />Otherwise it follows the conditions of the deployed components. When<br />all of them are True, a failed OptimizeCallbacksReady makes Ready False<br />with its reason. The per-component conditions (KeycloakReady,<br />IdentityReady, ConsoleReady, WebModelerReady, HubReady,<br />ManagementAuthReady, SecretsReady, MirroredSecretsReady,<br />ServiceAccountsReady) and<br />OptimizeCallbacksReady also appear here. |  | Optional: \{\} <br /> |
 
 
 #### CamundaOptimize
@@ -676,6 +700,9 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check. Otherwise it follows the conditions of the two<br />workloads, and MirroredSecretsReady when the Optimize references a<br />Secret in another namespace. The per-workload conditions (WebappReady,<br />ImporterReady) and MirroredSecretsReady also appear here. |  | Optional: \{\} <br /> |
 | `suspendedBy` _[OptimizeSuspension](#optimizesuspension)_ | SuspendedBy tells why the Optimize workloads are at zero with the<br />referenced cluster. It is empty while they follow their spec. It stays<br />set while a failed check keeps them at zero after the cluster resumed. |  | Enum: [Cluster StorageClaim] <br />Optional: \{\} <br /> |
 | `endpoints` _[Endpoint](#endpoint) array_ | Endpoints lists the routes of this Optimize: one entry, optimize, with<br />the webapp Service and its HTTP port. Its path prefix is the path of<br />spec.externalUrl without a trailing slash, or / when that path is empty.<br />An access extension reads it and does not derive the Service name. The entry<br />stays while the workloads are at zero with the cluster, because the<br />Service stays. It is empty before the first render. It is also empty<br />while another CamundaOptimize holds the cluster or the cluster is gone,<br />because the operator then deletes the webapp Service. |  | Optional: \{\} <br /> |
+| `version` _string_ | Version is the Optimize version that the operator deployed last, for<br />example 8.9.30. A failed check or a refused change keeps the value, so<br />it tells the version that runs and not the one that spec.version asks<br />for. It is empty before the first deployment, while another<br />CamundaOptimize holds the cluster, and while the cluster is gone. |  | Optional: \{\} <br /> |
+| `externalUrl` _string_ | ExternalURL is the spec.externalUrl that the operator deployed last,<br />under the same rules as version. |  | Optional: \{\} <br /> |
+| `managementAuthRef` _string_ | ManagementAuthRef is the spec.managementAuthRef that the operator<br />deployed last, under the same rules as version. Hub links this<br />Optimize only while both this field and spec.managementAuthRef name<br />the ManagementAuthConfig of its management plane. |  | Optional: \{\} <br /> |
 
 
 #### CamundaPlatformConfig
@@ -776,7 +803,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Camunda version of the orchestration cluster processes,<br />as a full semantic version. A cluster that references the release<br />refuses an effective version below 8.9.0. Its own spec.version wins over<br />this value. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Required: \{\} <br /> |
+| `version` _string_ | Version is the Camunda version of the orchestration cluster processes,<br />as a full semantic version. A cluster that references the release<br />refuses an effective version whose minor the operator does not support.<br />Its own spec.version wins over this value. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Required: \{\} <br /> |
 | `connectors` _[ReleaseConnectorsSpec](#releaseconnectorsspec)_ | Connectors holds the version and the environment of the connectors<br />runtime. |  | Optional: \{\} <br /> |
 | `elasticsearch` _[ReleaseElasticsearchSpec](#releaseelasticsearchspec)_ | Elasticsearch holds the version of the Elasticsearch clusters of this<br />release. An ElasticsearchCluster takes it through its releaseRef. |  | Optional: \{\} <br /> |
 | `databaseServer` _[ReleaseDatabaseServerSpec](#releasedatabaseserverspec)_ | DatabaseServer holds the version of the PostgreSQL servers of this<br />release. A DatabaseServer takes it through its releaseRef. |  | Optional: \{\} <br /> |
@@ -1001,7 +1028,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Console version, as a full semantic version. The<br />operator supports 8.9.0 and later. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Console version, as a full semantic version. The<br />operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Console. Console serves<br />under the path of this URL. Every selected CamundaCluster reports to<br />Console through its Kubernetes Service. Thus the clusters do not need<br />an Ingress in front of Console. |  |  |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Console pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-console, or under name, and they do not get the access<br />that a plugin grants to the account of spec.serviceAccount. The name<br />default needs create false. |  | Optional: \{\} <br /> |
 | `replicas` _integer_ | Replicas is the number of pods of this process. Defaults to 1. On a<br />CamundaCluster it has no effect on an embedded web application. |  | Minimum: 0 <br />Optional: \{\} <br /> |
@@ -1701,7 +1728,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `class` _string_ | Class names the cluster-scoped DatabaseServerClass of the server. The<br />controller that the class names provides the server. Class cannot<br />change after the server is created. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />PostgreSQL major version. A version on the server wins over the<br />release. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses<br />a version below 14, also when it comes from the release. Required<br />unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
+| `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". The server refuses a version below 14, also when it comes from<br />the release. 14 is the lowest PostgreSQL major of the Camunda minors<br />that the operator supports. A CamundaCluster on a minor with a higher<br />floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL<br />15 or later. Required unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
 | `size` _[DatabaseServerSize](#databaseserversize)_ | Size is the size of each database instance. A class reads one form of<br />it. A class that runs the database in pods reads size.resources. A class<br />that orders a managed database reads size.instanceClass. A server that<br />lacks the form of its class is not Ready, with the reason<br />SizeFormMissing. An amount must not be negative, and a limit must not be<br />less than its request. |  | Optional: \{\} <br /> |
 | `instances` _integer_ | Instances is the number of database instances. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `storage` _[DatabaseServerStorage](#databaseserverstorage)_ | Storage is the storage of each database instance. A managed database<br />can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
@@ -1904,6 +1931,41 @@ _Appears in:_
 | `caBundleSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CABundleSecretRef names the Secret key that holds the certificate<br />authority of Keycloak, in PEM form. The operator signs in to Keycloak to<br />register the login callbacks of Optimize. It then trusts this authority<br />and the trust store of its own image. Set it when a public authority did<br />not sign the certificate of Keycloak. It is valid only with an https<br />url. |  | Optional: \{\} <br /> |
 
 
+#### FileSecretStoreSpec
+
+
+
+FileSecretStoreSpec is a store of secrets in Kubernetes Secrets.
+
+
+
+_Appears in:_
+- [SecretStoreSpec](#secretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `secretRefs` _[LocalSecretRef](#localsecretref) array_ | SecretRefs names the Secrets, in the namespace of the cluster, that<br />hold the secrets. Each key of a Secret is one secret: the key is the<br />name of the secret, and the value is its value. Camunda resolves only<br />a name of letters, digits, _ and -, so a key such as api.key does not<br />resolve. A missing Secret sets Ready to False with reason<br />MissingSecret. A key that two listed Secrets hold sets Ready to False<br />with reason InvalidReference. A changed value takes effect without a<br />restart of the pods. It arrives after the kubelet updates the files of<br />the pod and after the cache ttl. |  | MaxItems: 16 <br />MinItems: 1 <br /> |
+
+
+#### GCPSecretStoreSpec
+
+
+
+GCPSecretStoreSpec is a store in GCP Secret Manager.
+
+
+
+_Appears in:_
+- [SecretStoreSpec](#secretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `projectId` _string_ | ProjectID is the GCP project that holds the secrets. When it is not<br />set, Camunda takes the default project of the application default<br />credentials, for example from the GKE metadata server. Without one,<br />the pods fail to start. |  | Pattern: `\S` <br />Optional: \{\} <br /> |
+| `pathPrefix` _string_ | PathPrefix is put in front of each secret name to form the GCP secret<br />ID, with no separator added. GCP secret IDs allow letters, digits, _<br />and - only, so use a prefix such as camunda-. |  | MaxLength: 255 <br />Pattern: `^[a-zA-Z0-9_-]*$` <br />Optional: \{\} <br /> |
+| `endpoint` _string_ | Endpoint replaces the global Secret Manager endpoint, for example<br />with a regional endpoint such as<br />secretmanager.europe-west1.rep.googleapis.com:443. |  | Pattern: `\S` <br />Optional: \{\} <br /> |
+| `containerSecretId` _string_ | ContainerSecretID names one GCP secret whose value is a flat JSON<br />object. Each key of the object is one secret. PathPrefix applies to<br />this ID too, and the two together are at most 255 characters. |  | MaxLength: 255 <br />Pattern: `^[a-zA-Z0-9_-]*$` <br />Optional: \{\} <br /> |
+
+
 #### GCSCredentials
 
 
@@ -2018,6 +2080,70 @@ _Appears in:_
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
 
 
+#### HubMigrationPhase
+
+_Underlying type:_ _string_
+
+HubMigrationPhase is the step that the move of a management plane from Web
+Modeler to Hub has reached.
+
+_Validation:_
+- Enum: [Quiesced Migrating Completed]
+
+_Appears in:_
+- [HubStatus](#hubstatus)
+
+| Field | Description |
+| --- | --- |
+| `Quiesced` | HubMigrationQuiesced means that no Hub pod runs, and that Hub waits for<br />a backup of the database, or for its first migration pod.<br /> |
+| `Migrating` | HubMigrationMigrating means that one Hub pod migrates the database. The<br />operator does not roll the migration back.<br /> |
+| `Completed` | HubMigrationCompleted means that Hub serves from its database. The<br />migration does not run again while migratedDatabases lists it.<br /> |
+
+
+#### HubSpec
+
+
+
+HubSpec configures Camunda Hub. Hub runs as two workloads: the restapi
+process and the websockets process.
+
+
+
+_Appears in:_
+- [CamundaManagementClusterSpec](#camundamanagementclusterspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `version` _string_ | Version is the Hub version, as a full semantic version. The operator<br />refuses a version below 8.10.0 and a version whose minor it does not<br />support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `externalUrl` _string_ | ExternalURL is the URL where browsers reach Hub. Hub builds its login<br />redirects and the links in its notification emails from it. |  |  |
+| `websocketsExternalUrl` _string_ | WebsocketsExternalURL is the URL where browsers reach the websockets<br />process. Hub sends live updates through it. |  |  |
+| `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Hub database, in the<br />namespace of this resource. Hub needs its own PostgreSQL database. |  | MinLength: 1 <br /> |
+| `mail` _[WebModelerMailSpec](#webmodelermailspec)_ | Mail configures the SMTP server that Hub sends notifications through.<br />Hub does not start without mail.fromAddress. |  |  |
+| `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Hub pods a ServiceAccount of their own. When<br />unset, they run under spec.serviceAccount. When set, they run under<br />&lt;name&gt;-hub, or under name, and they do not get the access that a plugin<br />grants to the account of spec.serviceAccount. The name default needs<br />create false. |  | Optional: \{\} <br /> |
+| `restapi` _[WorkloadSpec](#workloadspec)_ | Restapi configures the workload of the restapi process. |  | Optional: \{\} <br /> |
+| `websockets` _[WorkloadSpec](#workloadspec)_ | Websockets configures the workload of the websockets process. |  | Optional: \{\} <br /> |
+
+
+#### HubStatus
+
+
+
+HubStatus records the move of a management plane from Web Modeler to Hub.
+
+
+
+_Appears in:_
+- [CamundaManagementClusterStatus](#camundamanagementclusterstatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `ranWebModeler` _boolean_ | RanWebModeler reports that the plane ran Web Modeler. Hub then starts on<br />a database with no completed migration only after a confirmed backup. |  | Optional: \{\} <br /> |
+| `migration` _[HubMigrationPhase](#hubmigrationphase)_ | Migration is the step that the move to migrationDatabaseAddress has<br />reached. |  | Enum: [Quiesced Migrating Completed] <br />Optional: \{\} <br /> |
+| `migrationDatabaseAddress` _string_ | MigrationDatabaseAddress is the database that migration and the backup<br />annotation belong to, as &lt;host&gt;:&lt;port&gt;/&lt;database&gt;, or as the reference<br />that Hub reads its datasource URL from. |  | Optional: \{\} <br /> |
+| `interruptedDatabases` _string array_ | InterruptedDatabases are the databases whose migration stopped before it<br />completed, because Hub moved to another database or left the plane,<br />oldest first. Keep their backups from before the migration. Running Web<br />Modeler clears the list. Beyond 16 databases, the oldest one is dropped. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
+| `migratedDatabases` _string array_ | MigratedDatabases are the databases that a migration completed on since<br />Web Modeler last ran, oldest first. Hub starts on one of them without a<br />migration. Beyond 16 databases, the oldest one is dropped, and Hub<br />migrates it again when it returns to it. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
+
+
 #### IdentityAdminSpec
 
 
@@ -2087,7 +2213,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Management Identity version, as a full semantic version.<br />The operator supports 8.9.0 and later. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Management Identity version, as a full semantic version.<br />The operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Management Identity.<br />Identity registers it as the redirect URI of its own client. Identity<br />serves under the path of this URL, so it can share one host with<br />Keycloak, Console, and Web Modeler. A URL with a path other than "/"<br />must use https, because Camunda requires https for Identity under a<br />path. |  |  |
 | `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Management Identity<br />database, in the namespace of this resource. Identity needs its own<br />PostgreSQL database. |  | MinLength: 1 <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Management Identity pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-identity, or under name, and they do not get the access that a<br />plugin grants to the account of spec.serviceAccount. The name default<br />needs create false. |  | Optional: \{\} <br /> |
@@ -2124,8 +2250,10 @@ _Appears in:_
 | `optimize` _string_ | Optimize is the image of Optimize. Defaults to camunda/optimize. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 | `identity` _string_ | Identity is the image of Management Identity. Defaults to<br />camunda/identity. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 | `console` _string_ | Console is the image of Console. Defaults to camunda/console. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
-| `webModelerRestapi` _string_ | WebModelerRestapi is the image of the Web Modeler restapi process.<br />Defaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub<br />from 8.10 on. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
-| `webModelerWebsockets` _string_ | WebModelerWebsockets is the image of the Web Modeler websockets<br />process. Defaults to camunda/web-modeler-websockets below 8.10, and to<br />camunda/hub-websockets from 8.10 on. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
+| `webModelerRestapi` _string_ | WebModelerRestapi is the image of the Web Modeler restapi process.<br />Defaults to camunda/web-modeler-restapi. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
+| `webModelerWebsockets` _string_ | WebModelerWebsockets is the image of the Web Modeler websockets<br />process. Defaults to camunda/web-modeler-websockets. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
+| `hubRestapi` _string_ | HubRestapi is the image of the Hub restapi process. Defaults to<br />camunda/hub. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
+| `hubWebsockets` _string_ | HubWebsockets is the image of the Hub websockets process. Defaults to<br />camunda/hub-websockets. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 | `keycloak` _string_ | Keycloak is the image of the Keycloak that the operator runs. Defaults<br />to camunda/keycloak. |  | Pattern: `^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+\|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$` <br />Optional: \{\} <br /> |
 
 
@@ -2200,6 +2328,23 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the Secret that holds the value. |  | MinLength: 1 <br /> |
 | `key` _string_ | Key is the key in the Secret that holds the value. |  | MinLength: 1 <br /> |
+
+
+#### LocalSecretRef
+
+
+
+LocalSecretRef references a whole Secret in the namespace of the object
+that holds the reference.
+
+
+
+_Appears in:_
+- [FileSecretStoreSpec](#filesecretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | Name is the name of the Secret. |  | MinLength: 1 <br /> |
 
 
 #### LogicalBackupElasticsearch
@@ -2283,8 +2428,9 @@ _Appears in:_
 | `historyRequestedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | HistoryRequestedTime is when the operator decided to request the<br />backup of the web-application indices. The operator writes it before<br />it sends the request, so the decision stays after a lost response or a<br />restart. It shows that this backup intended to send the request. It<br />does not prove that a history backup with this ID belongs to this<br />backup. |  | Optional: \{\} <br /> |
 | `historyAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | HistoryAcceptedTime is when the cluster accepted the history backup<br />request of this backup. Only this field shows that the history backup<br />with this ID belongs to this backup. If such a history backup exists<br />without this field, the step fails, and the operator does not delete<br />its snapshots. A crash between the request and the write of this field<br />fails the backup. The cluster can then keep a history backup with this<br />ID, which you remove manually. |  | Optional: \{\} <br /> |
 | `runtimeRequestedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeRequestedTime is when the operator decided to request the<br />runtime backup. The operator writes it before it sends the request, so<br />the decision stays after a lost response or a restart. It shows that<br />this backup intended to send the request. It does not prove that a<br />runtime backup with this ID belongs to this backup. |  | Optional: \{\} <br /> |
-| `runtimeAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeAcceptedTime is when the cluster accepted the runtime backup<br />request of this backup. Only this field shows that the runtime backup<br />with this ID belongs to this backup. A runtime backup can exist without<br />this field, after a lost response or when another client used the ID<br />first. Then the step fails, and the operator does not delete that<br />runtime backup. A crash between the request and the write of this<br />field fails the backup. The cluster can then keep such a runtime<br />backup, which you remove manually.<br />The cluster registers the backup some time after it accepts it. For a<br />short grace period after this time, the operator waits for an absent<br />backup. After the grace period, an absent backup fails the step. |  | Optional: \{\} <br /> |
-| `unreachableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | UnreachableSince is when a step first failed to reach its endpoint:<br />the management API or Elasticsearch. Exporting can be paused during<br />every step, so the retries have a time limit. After the limit, the step<br />fails, and the backup resumes exporting. The field clears when all<br />calls succeed again. |  | Optional: \{\} <br /> |
+| `runtimeAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeAcceptedTime is when the cluster accepted the runtime backup<br />request of this backup. Only this field shows that the runtime backup<br />with this ID belongs to this backup. A runtime backup can exist without<br />this field. It happens after a lost response, or a partial take that<br />the cluster answered 503 or 409, or when another client used the ID<br />first. After a partial take, the backup sends the request again, as<br />runtimeUnavailableSince describes. In each other case the step fails,<br />and the operator does not delete that runtime backup. A crash between<br />the request and the write of this field fails the backup. The cluster<br />can then keep such a runtime backup, which you remove manually.<br />The cluster registers the backup some time after it accepts it. For a<br />short grace period after this time, the operator waits for an absent<br />backup. After the grace period, an absent backup fails the step. |  | Optional: \{\} <br /> |
+| `runtimeUnavailableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeUnavailableSince is when the cluster first answered the runtime<br />backup request of this backup with 503, or with 409 while it scales.<br />Some partitions can take the backup before such an answer. While this<br />field is set, the operator sends the request again for a runtime backup<br />with this ID that it never saw accepted. The cluster accepts the request<br />when no partition holds a higher ID. |  | Optional: \{\} <br /> |
+| `unreachableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | UnreachableSince is when a step first failed to reach its endpoint,<br />the management API or Elasticsearch. A first answer of the management<br />API that it cannot take the call now also sets it. Exporting can be<br />paused during every step, so the retries have a time limit. After the<br />limit, the step fails, and the backup resumes exporting. The field<br />clears when all calls succeed again. |  | Optional: \{\} <br /> |
 | `failureMessage` _string_ | FailureMessage names the failed step and its error. The operator<br />records it when a step fails and exporting must still resume. Thus the<br />final condition shows the reason after the resume. |  | Optional: \{\} <br /> |
 | `resumeStartedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ResumeStartedTime is the start of the resume deadline. Only the time<br />of active resume attempts counts against the deadline. A time in which<br />the backup waits, for example for a suspended cluster or an<br />unpublished binding, moves the start forward and does not count. The<br />value stays after a restart of the operator. |  | Optional: \{\} <br /> |
 | `lastResumeAttemptTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | LastResumeAttemptTime is when the last resume attempt ended. The time<br />from it to the start of the next attempt decides whether the start of<br />the deadline moves. The time inside an attempt always counts. |  | Optional: \{\} <br /> |
@@ -2772,6 +2918,9 @@ _Appears in:_
 | `jwksUrl` _string_ | JwksURL is the JWKS endpoint that gives the token signing keys. |  |  |
 | `clientId` _string_ | ClientID is the ID of the client that Optimize signs in with. |  | MinLength: 1 <br /> |
 | `audience` _string_ | Audience is the audience that access tokens for this client must have. |  | MinLength: 1 <br /> |
+| `additionalAudiences` _string array_ | AdditionalAudiences are the audiences of other applications that call<br />Optimize with the token of a person, for example Camunda Hub. Optimize<br />8.10 and later accepts a token with one of these audiences or with<br />Audience. An older Optimize ignores them. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
+| `usernameClaim` _string_ | UsernameClaim is the token claim that holds the username of a person.<br />Optimize 8.10 and later reads it. Empty means the default of Optimize,<br />which is "sub". |  | Optional: \{\} <br /> |
+| `clientIdClaim` _string_ | ClientIDClaim is the token claim that holds the ID of a machine client.<br />Optimize 8.10 and later reads it. Empty means that Optimize treats each<br />token as the token of a person, and the Optimize API answers 401 to<br />each client. |  | Optional: \{\} <br /> |
 | `clientSecretRef` _[SecretKeyRef](#secretkeyref)_ | ClientSecretRef names the Secret key that holds the secret of that<br />client. |  |  |
 
 
@@ -2818,8 +2967,9 @@ _Appears in:_
 ManagementBinding is the published address of the management API of one
 cluster. Extensions that operate the cluster, such as the backup kinds,
 read it. They do not derive the Service name, the port, or the
-authentication themselves. It is empty while the cluster is suspended,
-because the management API is then not available.
+authentication themselves. It is empty once a suspension has stopped the
+brokers. When the operator fails to apply a change to the brokers, the
+binding keeps its earlier value.
 
 
 
@@ -2852,8 +3002,8 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `identity` _[ConfidentialClientSpec](#confidentialclientspec)_ | Identity is the client of Management Identity. |  | Optional: \{\} <br /> |
 | `optimize` _[ConfidentialClientSpec](#confidentialclientspec)_ | Optimize is the client of Optimize. The ManagementAuthConfig that the<br />management cluster writes holds it, and Optimize reads it from there. |  | Optional: \{\} <br /> |
-| `webModeler` _[PublicClientSpec](#publicclientspec)_ | WebModeler is the client of the Web Modeler user interface. The browser<br />holds no secret, so it is a public client. |  | Optional: \{\} <br /> |
-| `webModelerApi` _[WebModelerAPIClientSpec](#webmodelerapiclientspec)_ | WebModelerAPI is the client of the Web Modeler API. |  | Optional: \{\} <br /> |
+| `webModeler` _[PublicClientSpec](#publicclientspec)_ | WebModeler is the client of the user interface of Web Modeler, and of<br />Hub, which uses the same client. The browser holds no secret, so it is<br />a public client. |  | Optional: \{\} <br /> |
+| `webModelerApi` _[WebModelerAPIClientSpec](#webmodelerapiclientspec)_ | WebModelerAPI is the client of the API of Web Modeler, and of Hub,<br />which uses the same client. |  | Optional: \{\} <br /> |
 | `console` _[PublicClientSpec](#publicclientspec)_ | Console is the client of Console. The browser holds no secret, so it is<br />a public client. |  | Optional: \{\} <br /> |
 
 
@@ -3864,7 +4014,10 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy or MissingSecret. |  | Optional: \{\} <br /> |
+| `serverVersion` _string_ | ServerVersion is the version that the Elasticsearch server reported the<br />last time that the operator reached it, for example "9.4.10". A<br />CamundaCluster on this contract compares it with the Elasticsearch<br />floor of its Camunda minor. The cluster waits until the version<br />describes the server at the current endpoint. |  | Optional: \{\} <br /> |
+| `probedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ProbedAt is when the operator last reached the server and read<br />ServerVersion. The operator reaches the server again after a change to<br />the spec or to its Secrets, and at a regular interval. A failed attempt<br />does not change this field.<br />A change to the endpoint clears this field, ServerVersion, and<br />ProbedEndpoint, because they describe the server of the old endpoint. A<br />change to another field does not clear them. |  | Optional: \{\} <br /> |
+| `probedEndpoint` _string_ | ProbedEndpoint is the endpoint that the last probe reached. With it,<br />the operator knows whether a spec change moves the server. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, InvalidReference, or<br />ConnectionFailed. |  | Optional: \{\} <br /> |
 
 
 #### SearchEngine
@@ -3882,6 +4035,23 @@ _Appears in:_
 | Field | Description |
 | --- | --- |
 | `elasticsearch` |  |
+
+
+#### SecretCacheSpec
+
+
+
+SecretCacheSpec configures the cache of resolved secrets.
+
+
+
+_Appears in:_
+- [SecretsSpec](#secretsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `ttl` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta)_ | TTL is how long the cluster serves a resolved secret from the cache<br />before it reads the store again. It is a whole number of minutes, at<br />least 1m. Camunda defaults to 20m. |  | MaxLength: 32 <br />Type: string <br />Optional: \{\} <br /> |
+| `maxSize` _integer_ | MaxSize is the largest number of secrets in the cache. Camunda<br />defaults to 1000. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
 #### SecretKeyRef
@@ -3908,6 +4078,61 @@ _Appears in:_
 | `key` _string_ | Key is the key in the Secret that holds the value. |  | MinLength: 1 <br /> |
 
 
+#### SecretStoreBatchSpec
+
+
+
+SecretStoreBatchSpec configures the batch reads of an AWS store.
+
+
+
+_Appears in:_
+- [AWSSecretStoreSpec](#awssecretstorespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `enabled` _boolean_ | Enabled turns the batch reads on. Camunda defaults to false. |  | Optional: \{\} <br /> |
+| `size` _integer_ | Size is the largest number of secrets in one batch read. Camunda<br />defaults to 20. |  | Maximum: 20 <br />Minimum: 1 <br />Optional: \{\} <br /> |
+
+
+#### SecretStoreSpec
+
+
+
+SecretStoreSpec selects the store of a cluster. Exactly one of file, aws,
+and gcp is set.
+
+
+
+_Appears in:_
+- [SecretsSpec](#secretsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `file` _[FileSecretStoreSpec](#filesecretstorespec)_ | File reads secrets from Kubernetes Secrets in the namespace of the<br />cluster. |  | Optional: \{\} <br /> |
+| `aws` _[AWSSecretStoreSpec](#awssecretstorespec)_ | AWS reads secrets from AWS Secrets Manager. |  | Optional: \{\} <br /> |
+| `gcp` _[GCPSecretStoreSpec](#gcpsecretstorespec)_ | GCP reads secrets from GCP Secret Manager. |  | Optional: \{\} <br /> |
+
+
+#### SecretsSpec
+
+
+
+SecretsSpec configures the secret store that a cluster resolves process
+secrets from. It is the Camunda configuration camunda.secrets, with the
+store ID default. It needs Camunda 8.10 or later.
+
+
+
+_Appears in:_
+- [CamundaClusterSpec](#camundaclusterspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `store` _[SecretStoreSpec](#secretstorespec)_ | Store is the one store that the cluster reads secrets from. |  |  |
+| `cache` _[SecretCacheSpec](#secretcachespec)_ | Cache configures the cache of resolved secrets. When it is not set,<br />Camunda keeps its defaults: a ttl of 20m and a maxSize of 1000. |  | Optional: \{\} <br /> |
+
+
 #### ServiceAccountSpec
 
 
@@ -3922,6 +4147,7 @@ _Appears in:_
 - [ConnectorsSpec](#connectorsspec)
 - [ConsoleSpec](#consolespec)
 - [ElasticsearchClusterSpec](#elasticsearchclusterspec)
+- [HubSpec](#hubspec)
 - [IdentitySpec](#identityspec)
 - [ManagedKeycloakSpec](#managedkeycloakspec)
 - [WebModelerSpec](#webmodelerspec)
@@ -4030,11 +4256,13 @@ _Appears in:_
 
 
 
-WebModelerMailSpec configures the SMTP server of Web Modeler.
+WebModelerMailSpec configures the SMTP server of Web Modeler or of Hub.
 
 
 
 _Appears in:_
+- [HubOverrides](#huboverrides)
+- [HubSpec](#hubspec)
 - [WebModelerOverrides](#webmodeleroverrides)
 - [WebModelerSpec](#webmodelerspec)
 
@@ -4042,8 +4270,8 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `smtpHost` _string_ | SMTPHost is the host name of the SMTP server. |  | MinLength: 1 <br /> |
 | `smtpPort` _integer_ | SMTPPort is the port of the SMTP server. Defaults to 587. | 587 | Maximum: 65535 <br />Minimum: 1 <br />Optional: \{\} <br /> |
-| `fromAddress` _string_ | FromAddress is the address that Web Modeler sends from. |  | MinLength: 3 <br /> |
-| `fromName` _string_ | FromName is the display name of the sender of Web Modeler mail. |  | Optional: \{\} <br /> |
+| `fromAddress` _string_ | FromAddress is the address that Web Modeler or Hub sends from. |  | MinLength: 3 <br /> |
+| `fromName` _string_ | FromName is the display name of the sender of Web Modeler or Hub mail. |  | Optional: \{\} <br /> |
 | `tls` _boolean_ | TLS turns STARTTLS on. Defaults to true. |  | Optional: \{\} <br /> |
 | `credentialsSecretRef` _[LocalCredentialsSecretRef](#localcredentialssecretref)_ | CredentialsSecretRef names the Secret with the user and the password of<br />the SMTP server. Leave it unset for a server that needs no credentials. |  | Optional: \{\} <br /> |
 
@@ -4062,7 +4290,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Web Modeler version, as a full semantic version. The<br />operator supports 8.9.0 and later. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Web Modeler version, as a full semantic version. The<br />operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Web Modeler. |  |  |
 | `websocketsExternalUrl` _string_ | WebsocketsExternalURL is the URL where browsers reach the websockets<br />process. Web Modeler sends live updates through it. |  |  |
 | `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Web Modeler database,<br />in the namespace of this resource. Web Modeler needs its own PostgreSQL<br />database. |  | MinLength: 1 <br /> |
@@ -4088,6 +4316,8 @@ _Appears in:_
 - [ConsoleOverrides](#consoleoverrides)
 - [ConsoleSpec](#consolespec)
 - [GatewaySpec](#gatewayspec)
+- [HubOverrides](#huboverrides)
+- [HubSpec](#hubspec)
 - [IdentityOverrides](#identityoverrides)
 - [IdentitySpec](#identityspec)
 - [OptimizeAttachment](#optimizeattachment)
@@ -4285,10 +4515,10 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `environments` _string array_ | Environments are the names of the Environments that the plane serves.<br />The plane serves the CamundaClusters in the namespaces of these<br />environments. The claim controller refuses a name that no Environment<br />has, with the reason InvalidReference. |  | MaxItems: 64 <br />MinItems: 1 <br />items:MaxLength: 63 <br />items:MinLength: 1 <br /> |
-| `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler serve, in the namespaces of the environments. An unset<br />selector selects no cluster. An empty selector (\{\}) selects every<br />cluster. |  | Optional: \{\} <br /> |
+| `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler, or Hub, serve, in the namespaces of the environments. An<br />unset selector selects no cluster. An empty selector (\{\}) selects<br />every cluster. |  | Optional: \{\} <br /> |
 | `platformConfigRef` _string_ | PlatformConfigRef names the CamundaPlatformConfig of the plane. Empty<br />means the platformConfigRef of the Environment of the namespace of the<br />claim. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `management` _[ManagementOverrides](#managementoverrides)_ | Management holds the settings of the plane that the claim can set: the<br />identity provider, Management Identity, Console, and Web Modeler. The<br />versions are in versions. The database references come from the<br />management-database section. |  |  |
-| `versions` _[ManagementVersions](#managementversions)_ | Versions holds the version of each component of the plane. The fleet<br />manager fills them from its images table, because Identity, Console,<br />and Web Modeler have their own version lines. For example, with<br />Camunda 8.9.23, Identity is 8.9.10. |  |  |
+| `management` _[ManagementOverrides](#managementoverrides)_ | Management holds the settings of the plane that the claim can set: the<br />identity provider, Management Identity, Console, Web Modeler, and Hub.<br />The versions are in versions. The database references come from the<br />management-database section. |  |  |
+| `versions` _[ManagementVersions](#managementversions)_ | Versions holds the version of each component of the plane. The fleet<br />manager fills them from its images table, because Identity, Console,<br />Web Modeler, and Hub have their own version lines. For example, with<br />Camunda 8.9.23, Identity is 8.9.10. |  |  |
 | `plugins` _[PluginSelection](#pluginselection) array_ | Plugins holds the registration that the claim selects for each<br />section, for example access and management-database. The sections and<br />their registrations are fixed after creation. Only the parameters can<br />change. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 | `managementAuthConfigName` _string_ | ManagementAuthConfigName is the name of the cluster-scoped<br />ManagementAuthConfig that the plane writes. A CamundaOptimize reads it<br />through its managementAuthRef. Empty means the name of the claim. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy says what happens to the resources of the<br />PluginRequests of the claim when the claim is deleted. Delete deletes<br />them. Orphan keeps them. Empty means the deletion default that the<br />claim recorded from its Environment at creation, or Delete when it<br />recorded none. The claim controller refuses Orphan with the reason<br />NotAllowed when a selected registration does not support it. The<br />CamundaManagementCluster is always deleted with the claim. |  | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
@@ -4465,6 +4695,27 @@ _Appears in:_
 | `namespaces` _integer_ | Namespaces is the number of namespaces that carry the label of this<br />environment. It is unset until the environment controller counts the<br />namespaces. |  | Optional: \{\} <br /> |
 
 
+#### HubOverrides
+
+
+
+HubOverrides configures Hub for a plane claim. versions.hub is required
+while it is set.
+
+
+
+_Appears in:_
+- [ManagementOverrides](#managementoverrides)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `externalUrl` _string_ | ExternalURL is the URL where browsers reach Hub. The claim controller<br />refuses this field with the reason SlotConflict when the access section<br />has a selection, because the access section then gives the URL.<br />Without a selection, set it here. |  | Optional: \{\} <br /> |
+| `websocketsExternalUrl` _string_ | WebsocketsExternalURL is the URL where browsers get the live updates<br />of Hub. The claim controller refuses this field with the reason<br />SlotConflict when the access section has a selection, because the<br />access section then gives the URL. Without a selection, set it here. |  | Optional: \{\} <br /> |
+| `mail` _[WebModelerMailSpec](#webmodelermailspec)_ | Mail configures the SMTP server that Hub sends notifications through.<br />Hub does not start without mail.fromAddress. |  |  |
+| `restapi` _[WorkloadSpec](#workloadspec)_ | Restapi configures the workload of the restapi process. |  | Optional: \{\} <br /> |
+| `websockets` _[WorkloadSpec](#workloadspec)_ | Websockets configures the workload of the websockets process. |  | Optional: \{\} <br /> |
+
+
 #### IdentityOverrides
 
 
@@ -4579,6 +4830,7 @@ _Appears in:_
 | `identity` _[IdentityOverrides](#identityoverrides)_ | Identity configures Management Identity. The plane always runs it. |  |  |
 | `console` _[ConsoleOverrides](#consoleoverrides)_ | Console configures Console. While it is unset, the plane has no<br />Console. |  | Optional: \{\} <br /> |
 | `webModeler` _[WebModelerOverrides](#webmodeleroverrides)_ | WebModeler configures Web Modeler. While it is unset, the plane has no<br />Web Modeler. |  | Optional: \{\} <br /> |
+| `hub` _[HubOverrides](#huboverrides)_ | Hub configures Camunda Hub, which replaces Console and Web Modeler in<br />Camunda 8.10. While it is unset, the plane has no Hub. It excludes<br />console and webModeler, and it needs versions.identity 8.10 or later. |  | Optional: \{\} <br /> |
 
 
 #### ManagementVersions
@@ -4599,6 +4851,7 @@ _Appears in:_
 | `keycloak` _string_ | Keycloak is the Keycloak version. It is required in the keycloak mode.<br />Camunda 8.9 supports only Keycloak 26. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `console` _string_ | Console is the Console version. It is required while<br />management.console is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `webModeler` _string_ | WebModeler is the Web Modeler version. It is required while<br />management.webModeler is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `hub` _string_ | Hub is the Hub version, for example 8.10.9. It is required while<br />management.hub is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 
 
 #### NamedValue
@@ -5444,7 +5697,7 @@ _Appears in:_
 | `backupStorage` | SlotBackupStorage fills the backup storage reference of the cluster.<br /> |
 | `secondaryStorage` | SlotSecondaryStorage fills spec.storage of the cluster.<br /> |
 | `externalAccess` | SlotExternalAccess fills the external URLs of a cluster or a<br />management cluster.<br /> |
-| `managementDatabases` | SlotManagementDatabases fills the database references of Keycloak,<br />Identity, and Web Modeler in a management cluster.<br /> |
+| `managementDatabases` | SlotManagementDatabases fills the database references of Keycloak,<br />Identity, Web Modeler, and Hub in a management cluster.<br /> |
 | `connectorsIdentity` | SlotConnectorsIdentity fills the ServiceAccount annotations of the<br />Connectors.<br /> |
 
 
@@ -5663,7 +5916,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `presetRef` _string_ | PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as<br />the configuration baseline. A field set on the cluster replaces the<br />value of the preset for that field completely. |  | Optional: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />Elasticsearch version. It merges over the preset and under this spec.<br />Forbidden in a preset. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the Elasticsearch version to deploy, as a full semantic<br />version. Camunda 8.9 supports Elasticsearch 8.x from 8.19, and 9.x from<br />9.2. The operator refuses a version below 8.19, and 9.0 and 9.1, also<br />when it comes from the release, with Ready reason InvalidReference. Required unless the<br />resolved release provides it. Forbidden in a preset. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `version` _string_ | Version is the Elasticsearch version to deploy, as a full semantic<br />version. The operator refuses a version below 8.19, and 9.0 and 9.1,<br />also when it comes from the release, with Ready reason UnsupportedVersion.<br />These are the lowest floors of the Camunda minors that the operator<br />supports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the<br />resolved release provides it. Forbidden in a preset. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `replicas` _integer_ | Replicas is the number of Elasticsearch nodes. Required unless the<br />resolved preset provides it. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory for each Elasticsearch node. |  | Optional: \{\} <br /> |
 | `storageSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | StorageSize is the size of the data volume of each node. Required<br />unless the resolved preset provides it. It cannot shrink, because an<br />Elasticsearch data volume cannot become smaller in place. The API<br />server refuses a change of this field in an ElasticsearchCluster to a<br />smaller value. A smaller value is accepted when the field was not set<br />before, or when a preset lowers the size. A cluster whose volumes are<br />already larger then keeps that size and records a StorageShrinkIgnored<br />event. |  | Optional: \{\} <br /> |
@@ -5699,7 +5952,7 @@ _Appears in:_
 | `version` _string_ | Version is the effective Elasticsearch version of the cluster, as a<br />full semantic version. It comes from the merged spec, so it is correct<br />when the release or the cluster gives the version. During<br />an upgrade, or when the operator cannot apply the change, the old<br />version can still run. It is empty<br />until the operator resolves the references of the cluster for the first<br />time. |  | Optional: \{\} <br /> |
 | `volumes` _[VolumeStatus](#volumestatus) array_ | Volumes lists the bound data PersistentVolumeClaims of the cluster and<br />the capacity that each one reports, sorted by name. |  | Optional: \{\} <br /> |
 | `snapshotRepository` _string_ | SnapshotRepository is the snapshot repository that the operator<br />registered in Elasticsearch for this cluster. The published<br />SearchConfig holds the same name. It is empty until the first<br />registration succeeds. It shows the last registration that succeeded,<br />not a new check that the repository still exists. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check (InvalidReference, MissingSecret, ECKNotInstalled).<br />Otherwise it follows the component conditions and, when the cluster or<br />its preset sets snapshotStorageRef and the cluster is not suspended,<br />SnapshotRepositoryReady. The per-component conditions (CredentialsReady,<br />KeystoreReady, ElasticsearchReady, StorageContractReady) also appear<br />here.<br />MetricsReady reports the exporter and never affects Ready. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check (InvalidReference, UnsupportedVersion, MissingSecret,<br />ECKNotInstalled).<br />Otherwise it follows the component conditions and, when the cluster or<br />its preset sets snapshotStorageRef and the cluster is not suspended,<br />SnapshotRepositoryReady. The per-component conditions (CredentialsReady,<br />KeystoreReady, ElasticsearchReady, StorageContractReady) also appear<br />here.<br />MetricsReady reports the exporter and never affects Ready. |  | Optional: \{\} <br /> |
 
 
 #### ExporterSpec

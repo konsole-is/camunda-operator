@@ -96,6 +96,20 @@ var slotConflicts = []slotConflict{
 		},
 	},
 	{
+		slot: pluginsv1alpha1.SlotExternalAccess,
+		path: "spec.management.hub.externalUrl",
+		isSet: func(o Overrides) bool {
+			return o.Management != nil && o.Management.Hub != nil && o.Management.Hub.ExternalURL != ""
+		},
+	},
+	{
+		slot: pluginsv1alpha1.SlotExternalAccess,
+		path: "spec.management.hub.websocketsExternalUrl",
+		isSet: func(o Overrides) bool {
+			return o.Management != nil && o.Management.Hub != nil && o.Management.Hub.WebsocketsExternalURL != ""
+		},
+	},
+	{
 		slot: pluginsv1alpha1.SlotWorkloadIdentity,
 		path: "spec.cluster.serviceAccount.annotations",
 		isSet: func(o Overrides) bool {

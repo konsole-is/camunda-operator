@@ -26,9 +26,11 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
-// versionBelowFloor is an Elasticsearch version below the Camunda 8.9 floor.
+// versionBelowFloor is an Elasticsearch version below the lowest floor of the
+// supported Camunda minors.
 const versionBelowFloor = "8.18.0"
 
 // fullPresetSpec returns a preset baseline with every inheritable field set,
@@ -369,9 +371,10 @@ func TestValidateMerged(t *testing.T) {
 	}
 
 	tests := []struct {
-		name    string
-		mutate  func(*providersv1.ElasticsearchClusterSpec)
-		wantErr []string
+		name       string
+		mutate     func(*providersv1.ElasticsearchClusterSpec)
+		wantReason string
+		wantErr    []string
 	}{
 		{
 			name:   "complete spec at the 9.x floor passes",
@@ -396,32 +399,46 @@ func TestValidateMerged(t *testing.T) {
 				s.Replicas = nil
 				s.StorageSize = nil
 			},
-			wantErr: []string{"version", "replicas", "storageSize"},
+			wantReason: v1.ReasonInvalidReference,
+			wantErr:    []string{"version", "replicas", "storageSize"},
 		},
 		{
-			name:    "a single missing field is named",
-			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.StorageSize = nil },
-			wantErr: []string{"storageSize"},
+			name:       "a single missing field is named",
+			mutate:     func(s *providersv1.ElasticsearchClusterSpec) { s.StorageSize = nil },
+			wantReason: v1.ReasonInvalidReference,
+			wantErr:    []string{"storageSize"},
 		},
 		{
-			name:    "8.18.0 is below the 8.x floor",
-			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = versionBelowFloor },
-			wantErr: []string{versionBelowFloor, "8.19+ or 9.2+"},
+			name:       "8.18.0 is below the 8.x floor",
+			mutate:     func(s *providersv1.ElasticsearchClusterSpec) { s.Version = versionBelowFloor },
+			wantReason: v1.ReasonUnsupportedVersion,
+			wantErr: []string{
+				"Camunda needs Elasticsearch 8.19 or later, or 9.2 or later: the server version is 8.18.0",
+			},
 		},
 		{
-			name:    "9.1.9 is below the 9.x floor",
-			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.1.9" },
-			wantErr: []string{"9.1.9", "8.19+ or 9.2+"},
+			name:       "9.1.9 is below the 9.x floor",
+			mutate:     func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.1.9" },
+			wantReason: v1.ReasonUnsupportedVersion,
+			wantErr:    []string{"the server version is 9.1.9"},
 		},
 		{
-			name:    "7.17.0 is below both floors",
-			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "7.17.0" },
-			wantErr: []string{"7.17.0"},
+			// An 8.9 cluster runs on 9.2, so a server for clusters of every
+			// supported minor does too.
+			name:   "9.2.0 is the lowest 9.x floor",
+			mutate: func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "9.2.0" },
 		},
 		{
-			name:    "an unparsable version is rejected",
-			mutate:  func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "nine.two.four" },
-			wantErr: []string{"nine.two.four"},
+			name:       "7.17.0 is below both floors",
+			mutate:     func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "7.17.0" },
+			wantReason: v1.ReasonUnsupportedVersion,
+			wantErr:    []string{"7.17.0"},
+		},
+		{
+			name:       "an unparsable version is rejected",
+			mutate:     func(s *providersv1.ElasticsearchClusterSpec) { s.Version = "nine.two.four" },
+			wantReason: v1.ReasonUnsupportedVersion,
+			wantErr:    []string{"nine.two.four"},
 		},
 		{
 			name: "a missing field and a below-floor version are both reported",
@@ -429,7 +446,8 @@ func TestValidateMerged(t *testing.T) {
 				s.Version = versionBelowFloor
 				s.StorageSize = nil
 			},
-			wantErr: []string{"storageSize", versionBelowFloor},
+			wantReason: v1.ReasonInvalidReference,
+			wantErr:    []string{"storageSize", versionBelowFloor},
 		},
 	}
 	for _, tt := range tests {
@@ -444,9 +462,11 @@ func TestValidateMerged(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			require.Error(t, err)
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, tt.wantReason, failure.Reason)
 			for _, want := range tt.wantErr {
-				assert.ErrorContains(t, err, want)
+				assert.Contains(t, failure.Message, want)
 			}
 		})
 	}

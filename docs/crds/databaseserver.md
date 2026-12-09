@@ -417,11 +417,22 @@ metadata:
   name: my-db
   namespace: my-cluster-ns
 spec:
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   # ... the rest of your server
 ```
 
-Camunda 8.9 supports PostgreSQL 14 and later. See the [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/). A server without a version, or with a version below 14, reports `Ready` `False` with reason `InvalidReference`.
+Camunda 8.9 supports PostgreSQL 14 and later, and Camunda 8.10 supports PostgreSQL 15 and later. See the [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/). A server without a version reports `Ready` `False` with reason `InvalidReference`. A server with a version below 14 reports `Ready` `False` with reason `UnsupportedVersion`:
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: "Camunda needs PostgreSQL 14 or later: the server version is 13"
+```
+
+A `CamundaCluster` on 8.10 refuses a server below 15 with reason `UnsupportedVersion`. See [Secondary storage](camundacluster.md#secondary-storage).
 
 The major of a running server cannot change, up or down. A change on the server or on its release is refused with `Ready` `False`, reason `VersionChangeRefused`, and a Warning event of the same name. The server keeps running its major. Set the version back to clear the refusal.
 
@@ -514,7 +525,8 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `ClusterTaken`, `ContractTaken`, `ArchiveTaken` | Another owner holds a name that the server derives. | See [Name collisions](#name-collisions). |
 | `Ready` | `CNPGNotInstalled` | The Kubernetes cluster did not serve the CloudNativePG kinds when the operator started. | Install CloudNativePG, then restart the operator. |
 | `Ready` | `BarmanPluginNotInstalled` | The server sets `pitr`, and the Kubernetes cluster did not serve the Barman Cloud plugin when the operator started. | Install the plugin, then restart the operator. |
-| `Ready` | `InvalidReference` | A referenced resource does not exist, the version is missing or below 14, or an edit waits for a rollback. The message names it. | Create the resource, or fix the spec. |
+| `Ready` | `InvalidReference` | A referenced resource does not exist, the version is missing, or an edit waits for a rollback. The message names it. | Create the resource, or fix the spec. |
+| `Ready` | `UnsupportedVersion` | The version is below 14. The message names the floor and the version. | Set version 14 or later. See [The PostgreSQL version](#the-postgresql-version). |
 | `Ready` | `MissingSecret` | The credentials Secret of the bucket is missing or lacks a key. The message names it. | Create the Secret, or fix its keys. |
 | `Ready` | `VersionChangeRefused` | `version` names a major other than the one the server runs. The message names both. | Set the version back. See [The PostgreSQL version](#the-postgresql-version). |
 | `ClusterReady` | `Creating`, `Updating` | CloudNativePG is starting or changing the instances. | Wait. |
@@ -563,7 +575,7 @@ The [API reference](api-reference.md#databaseserver) lists every field of `Datab
 - `identity.serviceAccountName` cannot be added, changed, or removed after you create the server: `identity.serviceAccountName is immutable`.
 - `storage` cannot be removed once set. `storage.size` cannot decrease or be removed once set. `storage.className` and `storage.encryption` cannot change once set.
 - `size` needs `resources`, `instanceClass`, or both. An amount must not be negative, and a limit must not be less than its request.
-- `version` is a bare major, such as `17`. A major below 14 is reported on `Ready` with reason `InvalidReference`.
+- `version` is a bare major, such as `17`. A major below 14 is reported on `Ready` with reason `UnsupportedVersion`.
 - `version` cannot move to another major once the server runs. See [The PostgreSQL version](#the-postgresql-version).
 - `pitr.retentionDays` must be from 1 to 36500.
 - `instances` must be 1 or more.
@@ -586,7 +598,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   class: cloudnative-pg
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   size:
     resources:
       requests:

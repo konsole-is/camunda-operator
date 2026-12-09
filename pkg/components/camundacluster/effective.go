@@ -142,6 +142,16 @@ func (e Effective) ConnectorsEnabled() bool {
 	return e.Connectors != nil && e.Connectors.Enabled != nil && *e.Connectors.Enabled
 }
 
+// ConnectorsVersion returns connectors.version, or the empty string when the
+// connectors runtime does not run.
+func (e Effective) ConnectorsVersion() string {
+	if !e.ConnectorsEnabled() {
+		return ""
+	}
+
+	return e.Connectors.Version
+}
+
 // ConnectorsServiceAccount returns connectors.serviceAccount, or nil when
 // the connectors block or its serviceAccount is absent.
 func (e Effective) ConnectorsServiceAccount() *v1.ServiceAccountSpec {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "The five URLs of a plane come from one host, and the databases fill their references",
+  "name": "The seven URLs of a plane come from one host, and the databases fill their references",
   "input": {
     "kind": "CamundaManagementClusterClaim",
     "sections": [
@@ -168,7 +168,8 @@
           "outputs": {
             "keycloakDatabaseConfig": "plane-keycloak",
             "identityDatabaseConfig": "plane-identity",
-            "webModelerDatabaseConfig": "plane-web-modeler"
+            "webModelerDatabaseConfig": "plane-web-modeler",
+            "hubDatabaseConfig": "plane-web-modeler"
           }
         }
       }
@@ -181,6 +182,24 @@
         "path": "spec.console.externalUrl",
         "section": "access",
         "value": "https://plane.example.com/console"
+      },
+      {
+        "kind": "CamundaManagementCluster",
+        "path": "spec.hub.databaseConfigRef",
+        "section": "management-database",
+        "value": "plane-web-modeler"
+      },
+      {
+        "kind": "CamundaManagementCluster",
+        "path": "spec.hub.externalUrl",
+        "section": "access",
+        "value": "https://plane.example.com/hub"
+      },
+      {
+        "kind": "CamundaManagementCluster",
+        "path": "spec.hub.websocketsExternalUrl",
+        "section": "access",
+        "value": "https://plane.example.com/hub-ws"
       },
       {
         "kind": "CamundaManagementCluster",

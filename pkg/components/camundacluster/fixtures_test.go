@@ -18,9 +18,11 @@ package camundacluster
 
 import (
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
@@ -323,6 +325,45 @@ func fixtureBackupRDBMS(t *testing.T) Input {
 	})
 }
 
+// fixtureSecretsFile is a Camunda 8.10 cluster with every web application
+// standalone and connectors, and a file secret store of two Secrets with a
+// cache.
+func fixtureSecretsFile(t *testing.T) Input {
+	t.Helper()
+	return newInput(t, func(in *Input) {
+		in.Cluster.Spec.Version = "8.10.13"
+		in.Cluster.Spec.Operate = &v1.WebAppSpec{Mode: v1.ComponentModeStandalone}
+		in.Cluster.Spec.Tasklist = &v1.WebAppSpec{Mode: v1.ComponentModeStandalone}
+		in.Cluster.Spec.Admin = &v1.WebAppSpec{Mode: v1.ComponentModeStandalone}
+		in.Cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: new(true), Version: "8.10.11"}
+		in.Cluster.Spec.Secrets = &v1.SecretsSpec{
+			Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{
+				SecretRefs: []v1.LocalSecretRef{{Name: "process-secrets"}, {Name: "partner-api-keys"}},
+			}},
+			Cache: &v1.SecretCacheSpec{TTL: &metav1.Duration{Duration: 5 * time.Minute}, MaxSize: new(int32(500))},
+		}
+		in.Effective = NewEffective(in.Cluster.Spec)
+	})
+}
+
+// fixtureSecretsAWS is a Camunda 8.10 cluster with the default topology and an
+// AWS Secrets Manager store with batch reads, under a workload identity.
+func fixtureSecretsAWS(t *testing.T) Input {
+	t.Helper()
+	return newInput(t, func(in *Input) {
+		in.Cluster.Spec.Version = "8.10.13"
+		in.Cluster.Spec.ServiceAccount = &v1.ServiceAccountSpec{Annotations: map[string]string{
+			v1.IRSARoleARNAnnotation: "arn:aws:iam::123456789012:role/my-cluster-secrets",
+		}}
+		in.Cluster.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+			Region:     "eu-west-1",
+			PathPrefix: "camunda/my-cluster/",
+			Batch:      &v1.SecretStoreBatchSpec{Enabled: new(true), Size: new(int32(10))},
+		}}}
+		in.Effective = NewEffective(in.Cluster.Spec)
+	})
+}
+
 // goldenFixtures returns every fixture by name.
 func goldenFixtures(t *testing.T) map[string]Input {
 	t.Helper()
@@ -339,5 +380,8 @@ func goldenFixtures(t *testing.T) map[string]Input {
 
 		"backup-elasticsearch": fixtureBackupElasticsearch(t),
 		"backup-rdbms":         fixtureBackupRDBMS(t),
+
+		"secrets-file-8.10": fixtureSecretsFile(t),
+		"secrets-aws-8.10":  fixtureSecretsAWS(t),
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -31,7 +32,7 @@ import (
 // order; the brokers add VolumeRetention.
 var workloadMutationNames = []string{
 	MutationResources, MutationSchedulingConstraints, MutationPodMetadata, MutationServiceAccount,
-	MutationServiceAccountHash, MutationTrustStore,
+	MutationServiceAccountHash, MutationSecrets, MutationTrustStore,
 }
 
 // A process without overrides registers every mutation and fires none: the
@@ -76,6 +77,31 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 		)
 		assert.Equal(t, []string{ConfigHashAnnotation}, keysOf(template.Annotations), pc.Process.Component)
 	}
+}
+
+// The volume name is the identity of the mount, so a mount of the volume at
+// another path becomes the mount the operator owns. A container that carries
+// none gets one.
+func TestEnsureVolumeMountReplacesAStaleMount(t *testing.T) {
+	t.Parallel()
+
+	stale := corev1.Container{VolumeMounts: []corev1.VolumeMount{
+		{Name: caVolumeName, MountPath: CAMountPath, ReadOnly: true},
+		{Name: trustStoreVolumeName, MountPath: "/old/path"},
+	}}
+	ensureVolumeMount(&stale, trustStoreMount(true))
+	assert.Equal(
+		t,
+		[]corev1.VolumeMount{
+			{Name: caVolumeName, MountPath: CAMountPath, ReadOnly: true},
+			trustStoreMount(true),
+		},
+		stale.VolumeMounts,
+	)
+
+	var empty corev1.Container
+	ensureVolumeMount(&empty, trustStoreMount(true))
+	assert.Equal(t, []corev1.VolumeMount{trustStoreMount(true)}, empty.VolumeMounts)
 }
 
 func keysOf(m map[string]string) []string {

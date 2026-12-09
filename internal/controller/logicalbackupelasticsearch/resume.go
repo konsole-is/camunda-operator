@@ -26,7 +26,6 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaadmin"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/management"
 )
@@ -60,7 +59,7 @@ func (r *Reconciler) resumeExporting(
 		}
 
 		reason := v1.ReasonFailed
-		if errors.Is(err, camundaadmin.ErrUnreachable) {
+		if waitable(err) {
 			reason = v1.ReasonConnectionFailed
 		}
 		conditions.Stage(backup, conditions.Ready(

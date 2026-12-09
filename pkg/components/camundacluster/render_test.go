@@ -27,6 +27,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
@@ -889,21 +890,32 @@ func TestRenderConnectorsOIDCAndEmbeddedGateway(t *testing.T) {
 	assertNoEnv(t, r.env, "CAMUNDA_LICENSE_KEY")
 }
 
-// Every CAMUNDA_, ZEEBE_, and SPRING_ variable of every process of every
-// golden fixture is a declared key. This is the gate against configuration
-// drift: a key that 8.9 does not read cannot leave the renderer.
+// Every CAMUNDA_, ZEEBE_, and SPRING_ variable of every container of every
+// process of every golden fixture is a key that is declared for the minor of
+// the fixture. It reads the built pod template, so the variables of a
+// mutation count too. This is the gate against configuration drift.
 func TestRenderOnlyDeclaredKeys(t *testing.T) {
 	t.Parallel()
 
 	for name, in := range goldenFixtures(t) {
-		for _, p := range Resolve(in.Effective) {
-			for _, e := range render(in, p).env {
+		minor, err := camundaversion.MinorOf(in.Effective.Version)
+		require.NoError(t, err, name)
+
+		for component, template := range processTemplates(t, in) {
+			var env []corev1.EnvVar
+			for _, c := range append(template.Spec.InitContainers, template.Spec.Containers...) {
+				env = append(env, c.Env...)
+			}
+			for _, e := range env {
 				if !strings.HasPrefix(e.Name, "CAMUNDA_") &&
 					!strings.HasPrefix(e.Name, "ZEEBE_") &&
 					!strings.HasPrefix(e.Name, "SPRING_") {
 					continue
 				}
-				assert.True(t, camundaconfig.IsDeclared(e.Name), "%s/%s: %s is not declared", name, p.Component, e.Name)
+				assert.True(
+					t, camundaconfig.IsDeclaredFor(minor, e.Name),
+					"%s/%s: %s is not declared for %s", name, component, e.Name, minor,
+				)
 			}
 		}
 	}
@@ -1016,6 +1028,30 @@ func TestRenderConnectorsRoleGrant(t *testing.T) {
 	in = input("client_id", false)
 	r = render(in, process(t, in, ComponentGateway))
 	assertNoEnv(t, r.env, "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_CONNECTORS_CLIENTS_0")
+}
+
+// On Camunda 8.10 the connectors role holds SECRET:REVEAL, which the
+// connectors runtime needs to resolve the secrets of spec.secrets. Its OIDC
+// client keeps that role.
+func TestRenderConnectorsRoleGrantOnCamunda810(t *testing.T) {
+	t.Parallel()
+
+	in := newInput(t, func(in *Input) {
+		in.Platform = oidcPlatform()
+		in.Platform.Auth.OIDC.ClientIDClaim = "client_id"
+		in.Cluster.Spec.Version = "8.10.13"
+		in.Cluster.Spec.Connectors = &v1.ConnectorsSpec{Enabled: new(true), Version: "8.10.11"}
+		in.Effective = NewEffective(in.Cluster.Spec)
+	})
+
+	templates := processTemplates(t, in)
+	for _, component := range []string{ComponentZeebe, ComponentGateway} {
+		env := templates[component].Spec.Containers[0].Env
+		assertEnv(t, env, "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_CONNECTORS_CLIENTS_0", "platform-client")
+	}
+	assertEnv(
+		t, render(in, process(t, in, ComponentConnectors)).env, "CAMUNDA_CLIENT_AUTH_CLIENTID", "platform-client",
+	)
 }
 
 func TestResolveAuthBasic(t *testing.T) {

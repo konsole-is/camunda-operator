@@ -644,10 +644,12 @@ describe("PlatformDetail", () => {
       )
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "camunda/web-modeler-restapi for Camunda 8.9",
-      "camunda/hub for Camunda 8.10",
-    ]);
+    ).toEqual(["camunda/web-modeler-restapi for Camunda 8.9"]);
+    expect(
+      within(screen.getByRole("list", { name: "Defaults of Hub REST API" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["camunda/hub for Camunda 8.10"]);
   });
 
   it("does not call the config unused when its users have no known version", () => {
@@ -665,7 +667,7 @@ describe("PlatformDetail", () => {
     ).toBeNull();
     expect(
       screen.getByText(
-        "No Camunda version is known for the clusters and management planes that use this config. The defaults are those of Camunda 8.10, the newest in the images table.",
+        "No Camunda version is known for the clusters and management planes that use this config. The defaults are those of Camunda 8.9, the newest in the images table with Console.",
       ),
     ).toBeDefined();
   });
@@ -699,7 +701,7 @@ describe("PlatformDetail", () => {
 
     expect(
       screen.getByText(
-        "No cluster or management plane uses this config. The defaults are those of Camunda 8.10, the newest in the images table.",
+        "No cluster or management plane uses this config. The defaults are those of Camunda 8.9, the newest in the images table with Console.",
       ),
     ).toBeDefined();
     expect(screen.queryByText(/can be incomplete/)).toBeNull();

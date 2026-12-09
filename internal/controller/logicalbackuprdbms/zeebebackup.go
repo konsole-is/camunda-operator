@@ -291,13 +291,16 @@ func zeebeMoved(
 
 // managementFailure is the mid-run failure of a management API that does
 // not answer, or answers with an error. It names the endpoint so that the
-// terminal message points somewhere. Both cases share ConnectionFailed.
+// terminal message points somewhere. Every case shares ConnectionFailed.
 // From the side of the backup, the API is not usable, whichever way it
 // fails.
 func managementFailure(cluster *v1.CamundaCluster, err error) *conditions.PreCheckFailure {
 	verb := "rejected the call"
-	if errors.Is(err, camundaadmin.ErrUnreachable) {
+	switch {
+	case errors.Is(err, camundaadmin.ErrUnreachable):
 		verb = "is not reachable"
+	case errors.Is(err, camundaadmin.ErrUnavailable):
+		verb = "cannot take the call now"
 	}
 
 	return &conditions.PreCheckFailure{

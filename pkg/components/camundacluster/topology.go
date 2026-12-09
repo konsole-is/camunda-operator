@@ -225,6 +225,16 @@ func GatewayHost(cluster *v1.CamundaCluster, e Effective) string {
 	return WorkloadName(cluster, GatewayComponent(e))
 }
 
+// ManagementComponents returns the components that status.management
+// describes: the brokers, and the process that serves the management API.
+func ManagementComponents(e Effective) []string {
+	if gateway := GatewayComponent(e); gateway != ComponentZeebe {
+		return []string{ComponentZeebe, gateway}
+	}
+
+	return []string{ComponentZeebe}
+}
+
 // GatewayComponent returns the component of the process that runs the
 // gateway: the gateway itself, or the brokers when the gateway is embedded.
 // That process serves the client API and the management API, so a caller that

@@ -97,8 +97,8 @@ const (
 // The cluster-scoped resources of the keycloak flow: the platform config of
 // the management plane, the platform config of the orchestration cluster on
 // the realm, the PostgreSQL server, and the three databases. Management
-// Identity, Keycloak, and Web Modeler each own every table of their database,
-// so none of them can share one.
+// Identity, Keycloak, and Web Modeler or Hub each own every table of their
+// database, so none of them can share one.
 const (
 	mcKeycloakPlatform        = "camunda-management-e2e"
 	mcKeycloakClusterPlatform = "camunda-management-cluster-e2e"
@@ -106,6 +106,10 @@ const (
 	mcKeycloakDatabase        = "management-keycloak-db"
 	mcKeycloakIdentityDB      = "management-identity-db"
 	mcKeycloakWebModelerDB    = "management-web-modeler-db"
+	// mcKeycloakModelingDBName is the PostgreSQL database of
+	// mcKeycloakWebModelerDB. Web Modeler runs on it up to 8.9, and Hub
+	// from 8.10.
+	mcKeycloakModelingDBName = "web_modeler"
 	// mcKeycloakStorage is the SearchConfig that the ElasticsearchCluster of
 	// the flow publishes. Optimize reads the exported records from it.
 	mcKeycloakStorage = "camunda-management-storage"
@@ -254,7 +258,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		for _, database := range []*v1.Database{
 			managementDatabase(mcKeycloakDatabase, mcKeycloakServer, mcKeycloakNamespace, "keycloak"),
 			managementDatabase(mcKeycloakIdentityDB, mcKeycloakServer, mcKeycloakNamespace, "identity"),
-			managementDatabase(mcKeycloakWebModelerDB, mcKeycloakServer, mcKeycloakNamespace, "web_modeler"),
+			managementDatabase(mcKeycloakWebModelerDB, mcKeycloakServer, mcKeycloakNamespace, mcKeycloakModelingDBName),
 		} {
 			Expect(apply(database)).To(Succeed())
 		}
@@ -296,7 +300,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			"delete", ccResource, ccName, "-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
-			"delete", mcResource, mcKeycloakName, mcRetargetName, mcClaimantName,
+			"delete", mcResource, mcKeycloakName, mcRetargetName, mcClaimantName, mcMoveName,
 			"-n", mcKeycloakNamespace, "--ignore-not-found",
 		)
 		_, _ = utils.Kubectl(
@@ -304,7 +308,7 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		)
 		_, _ = utils.Kubectl(
 			"delete", dbResource, mcKeycloakDatabase, mcKeycloakIdentityDB, mcKeycloakWebModelerDB,
-			mcRetargetIdentityDB, mcClaimantIdentityDB,
+			mcRetargetIdentityDB, mcClaimantIdentityDB, mcMoveIdentityDB, mcMoveModelingDB,
 			"-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
@@ -324,7 +328,8 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			"delete", esResource, esName, "-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
-			"delete", "secret", mcClusterSecretName, "-n", mcKeycloakNamespace, "--ignore-not-found",
+			"delete", "secret", mcClusterSecretName, mcMoveAPISecretName,
+			"-n", mcKeycloakNamespace, "--ignore-not-found",
 		)
 		for _, manifest := range []string{"postgres.yaml", "smtp.yaml"} {
 			_, _ = utils.Kubectl(
@@ -338,20 +343,23 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		dumpDiagnostics(mcKeycloakNamespace)
 	})
 
-	It("runs Keycloak, Management Identity, Console, and Web Modeler and publishes the contract", func() {
+	It("runs Keycloak, Management Identity, and the web applications, and publishes the contract", func() {
 		By("creating the CamundaManagementCluster")
 		Expect(apply(mc)).To(Succeed())
 
+		if runsHub() {
+			By("starting Hub as one pod that migrates its empty database, then serving")
+			expectHubFirstStart(mc, managementDatabaseAddress(mcKeycloakNamespace, mcKeycloakModelingDBName))
+		}
+
 		By("waiting for every component to report Healthy")
 		Eventually(func(g Gomega) {
-			for _, condition := range []string{
+			for _, condition := range append([]string{
 				v1.ConditionSecretsReady,
 				v1.ConditionKeycloakReady,
 				v1.ConditionIdentityReady,
-				v1.ConditionConsoleReady,
-				v1.ConditionWebModelerReady,
 				v1.ConditionManagementAuthReady,
-			} {
+			}, webApplicationConditions(true)...) {
 				expectCondition(g, mcResource, mcKeycloakName, mcKeycloakNamespace, condition, v1.ReasonHealthy)
 			}
 			// No CamundaOptimize exists yet, so the realm holds no login
@@ -363,11 +371,17 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			expectReady(g, mcResource, mcKeycloakName, mcKeycloakNamespace, v1.ReasonHealthy)
 		}, mcReadyTimeout, 10*time.Second).Should(Succeed())
 
+		// Hub pairs its two processes with a pusher Secret of its own.
+		pusher := components.PusherSecretName(mc)
+		if runsHub() {
+			pusher = components.HubPusherSecretName(mc)
+		}
+
 		By("publishing the generated credentials")
 		for _, name := range []string{
 			components.OptimizeClientSecretName(mc),
 			components.IdentityAdminSecretName(mc),
-			components.PusherSecretName(mc),
+			pusher,
 		} {
 			exists, err := utils.Exists("secret", name, mcKeycloakNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -555,7 +569,11 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		Expect(err).NotTo(HaveOccurred())
 	})
 
-	It("attaches an orchestration cluster on the realm and points it at Console", func() {
+	// The move runs a plane of its own on the Keycloak of this flow, so it
+	// runs here too, and it takes that plane down when it is through.
+	itMovesAPlaneFromWebModelerToHub(mc)
+
+	It("attaches an orchestration cluster on the realm and hands it to the web applications", func() {
 		By("registering the client of the orchestration cluster in the realm")
 		Expect(registerRealmClient(mc, clusterClientRepresentation())).To(Succeed())
 
@@ -585,6 +603,12 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 				HaveField("Attached", true),
 			)))
 		}, 3*time.Minute, 5*time.Second).Should(Succeed())
+
+		if runsHub() {
+			expectClusterListedInHub(mc, cluster)
+
+			return
+		}
 
 		By("writing the Console ping into spec.extraEnv of the cluster")
 		Eventually(func(g Gomega) {
@@ -924,7 +948,7 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 		dumpDiagnostics(mcOIDCNamespace)
 	})
 
-	It("runs Management Identity and Web Modeler on the identity provider of the platform config", func() {
+	It("runs Management Identity and Web Modeler or Hub on the identity provider of the platform config", func() {
 		By("creating the CamundaManagementCluster")
 		Expect(apply(mc)).To(Succeed())
 
@@ -933,12 +957,11 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 			// SecretsReady is absent from this list on purpose: the oidc
 			// mode generates no credential of its own, so its component is
 			// gated off and reports Disabled.
-			for _, condition := range []string{
+			for _, condition := range append([]string{
 				v1.ConditionMirroredSecretsReady,
 				v1.ConditionIdentityReady,
-				v1.ConditionWebModelerReady,
 				v1.ConditionManagementAuthReady,
-			} {
+			}, webApplicationConditions(false)...) {
 				expectCondition(g, mcResource, mcOIDCName, mcOIDCNamespace, condition, v1.ReasonHealthy)
 			}
 			expectReady(g, mcResource, mcOIDCName, mcOIDCNamespace, v1.ReasonHealthy)
@@ -951,14 +974,21 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 		Expect(contract.Spec.IssuerURL).To(Equal(oidcIssuerURL(mcOIDCNamespace)))
 	})
 
-	It("gives Web Modeler a user of its own on the basic-auth cluster", func() {
+	It("gives Web Modeler or Hub a user of its own on the basic-auth cluster", func() {
 		By("creating the CamundaCluster and waiting for Ready Healthy")
 		Expect(apply(cluster)).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, ccResource, ccName, mcOIDCNamespace, v1.ReasonHealthy)
 		}, ccReadyTimeout, 10*time.Second).Should(Succeed())
 
-		By("listing the cluster for Web Modeler with basic authentication")
+		// Hub reads its cluster list from the same numbered entries as Web
+		// Modeler, under names of its own.
+		restapi, prefix := components.WebModelerRestapiName(mc), "CAMUNDA_MODELER_CLUSTERS_0_"
+		if runsHub() {
+			restapi, prefix = components.HubRestapiName(mc), "CAMUNDA_HUB_CLUSTERS_0_"
+		}
+
+		By("listing the cluster with basic authentication")
 		var attached v1.CamundaCluster
 		Eventually(func(g Gomega) {
 			g.Expect(utils.Get(ccResource, ccName, mcOIDCNamespace, &attached)).To(Succeed())
@@ -966,13 +996,17 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 				components.ClaimAnnotation, mcOIDCNamespace+"/"+mcOIDCName,
 			))
 
-			env, err := deploymentEnv(components.WebModelerRestapiName(mc), mcOIDCNamespace)
+			env, err := deploymentEnv(restapi, mcOIDCNamespace)
 			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(env).To(HaveKeyWithValue("CAMUNDA_MODELER_CLUSTERS_0_AUTHENTICATION", "BASIC"))
-			g.Expect(env).To(HaveKeyWithValue("CAMUNDA_MODELER_CLUSTERS_0_NAME", mcOIDCNamespace+"/"+ccName))
+			g.Expect(env).To(HaveKeyWithValue(prefix+"AUTHENTICATION", "BASIC"))
+			g.Expect(env).To(HaveKeyWithValue(prefix+"NAME", mcOIDCNamespace+"/"+ccName))
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-		By("publishing the password of the Web Modeler user")
+		if runsHub() {
+			expectHubServesClusterList(mc, cluster)
+		}
+
+		By("publishing the password of that user")
 		userSecret := components.WebModelerClusterUserSecretName(mc, attached.UID)
 		Eventually(func(g Gomega) {
 			applied, err := utils.SecretValue(
@@ -1003,8 +1037,8 @@ var _ = Describe("CamundaManagementCluster with OIDC", Ordered, Label(utils.Labe
 })
 
 // keycloakManagementCluster returns the management plane of the keycloak
-// flow: Keycloak through the Keycloak Operator, Management Identity, Console,
-// and Web Modeler, sized for a kind node.
+// flow: Keycloak through the Keycloak Operator, Management Identity, and the
+// web applications of the minor of the run, sized for a kind node.
 //
 // Every external URL is the in-cluster Service of the component it names. Only
 // the Keycloak one is dialed — Management Identity reads the front-channel
@@ -1035,19 +1069,14 @@ func keycloakManagementCluster() *v1.CamundaManagementCluster {
 			Admin:             v1.IdentityAdminSpec{Username: mcAdminUsername, Email: mcAdminEmail},
 			WorkloadSpec:      v1.WorkloadSpec{Resources: capped("150m", "512Mi", "1280Mi")},
 		},
-		Console: &v1.ConsoleSpec{
-			Version:      os.Getenv(envConsoleVersion),
-			ExternalURL:  components.ConsoleServiceURL(mc),
-			WorkloadSpec: v1.WorkloadSpec{Resources: capped("50m", "64Mi", "256Mi")},
-		},
-		WebModeler: webModelerSpec(mc, mcKeycloakWebModelerDB),
 	}
+	setWebApplications(mc, mcKeycloakWebModelerDB, true)
 
 	return mc
 }
 
 // oidcManagementCluster returns the management plane of the oidc flow:
-// Management Identity and Web Modeler on the identity provider of the
+// Management Identity and Web Modeler or Hub on the identity provider of the
 // platform config. It deploys no Console, so nothing pings and the flow costs
 // one workload less.
 func oidcManagementCluster() *v1.CamundaManagementCluster {
@@ -1071,30 +1100,87 @@ func oidcManagementCluster() *v1.CamundaManagementCluster {
 			},
 			WorkloadSpec: v1.WorkloadSpec{Resources: capped("150m", "512Mi", "1280Mi")},
 		},
-		WebModeler: webModelerSpec(mc, mcOIDCWebModelerDB),
 	}
+	setWebApplications(mc, mcOIDCWebModelerDB, false)
 
 	return mc
 }
 
-// webModelerSpec returns the Web Modeler of a flow: both processes on the
-// named database, sending their notifications through the SMTP sink of the
-// namespace.
-func webModelerSpec(mc *v1.CamundaManagementCluster, databaseRef string) *v1.WebModelerSpec {
+// setWebApplications sets the web applications of the minor of the run on mc,
+// on the database databaseRef: Hub from 8.10, and up to 8.9 Web Modeler, with
+// Console when withConsole is set.
+func setWebApplications(mc *v1.CamundaManagementCluster, databaseRef string, withConsole bool) {
+	if runsHub() {
+		mc.Spec.Hub = hubSpec(mc, databaseRef)
+
+		return
+	}
+
+	mc.Spec.WebModeler = webModelerSpec(mc, os.Getenv(envWebModelerVersion), databaseRef)
+	if withConsole {
+		mc.Spec.Console = consoleSpec(mc, os.Getenv(envConsoleVersion))
+	}
+}
+
+// webApplicationConditions returns the conditions of the web applications
+// that setWebApplications sets.
+func webApplicationConditions(withConsole bool) []string {
+	switch {
+	case runsHub():
+		return []string{v1.ConditionHubReady}
+	case withConsole:
+		return []string{v1.ConditionConsoleReady, v1.ConditionWebModelerReady}
+	default:
+		return []string{v1.ConditionWebModelerReady}
+	}
+}
+
+// consoleSpec returns the Console of a flow at version.
+func consoleSpec(mc *v1.CamundaManagementCluster, version string) *v1.ConsoleSpec {
+	return &v1.ConsoleSpec{
+		Version:      version,
+		ExternalURL:  components.ConsoleServiceURL(mc),
+		WorkloadSpec: v1.WorkloadSpec{Resources: capped("50m", "64Mi", "256Mi")},
+	}
+}
+
+// webModelerSpec returns the Web Modeler of a flow at version: both processes
+// on the named database, sending their notifications through the SMTP sink of
+// the namespace.
+func webModelerSpec(mc *v1.CamundaManagementCluster, version, databaseRef string) *v1.WebModelerSpec {
 	return &v1.WebModelerSpec{
-		Version:               os.Getenv(envWebModelerVersion),
+		Version:               version,
 		ExternalURL:           webModelerRestapiURL(mc),
 		WebsocketsExternalURL: webModelerWebsocketsURL(mc),
 		DatabaseConfigRef:     databaseRef,
-		Mail: v1.WebModelerMailSpec{
-			SMTPHost:    "smtp." + mc.Namespace + ".svc",
-			SMTPPort:    smtpPort,
-			FromAddress: mcMailFromAddress,
-			// The SMTP sink speaks no STARTTLS.
-			TLS: new(false),
-		},
-		Restapi:    &v1.WorkloadSpec{Resources: capped("150m", "512Mi", "1280Mi")},
-		Websockets: &v1.WorkloadSpec{Resources: capped("50m", "128Mi", "256Mi")},
+		Mail:                  managementMail(mc),
+		Restapi:               &v1.WorkloadSpec{Resources: capped("150m", "512Mi", "1280Mi")},
+		Websockets:            &v1.WorkloadSpec{Resources: capped("50m", "128Mi", "256Mi")},
+	}
+}
+
+// hubSpec returns the Hub of a flow, in the shape of webModelerSpec.
+func hubSpec(mc *v1.CamundaManagementCluster, databaseRef string) *v1.HubSpec {
+	return &v1.HubSpec{
+		Version:               os.Getenv(envHubVersion),
+		ExternalURL:           hubRestapiURL(mc),
+		WebsocketsExternalURL: hubWebsocketsURL(mc),
+		DatabaseConfigRef:     databaseRef,
+		Mail:                  managementMail(mc),
+		Restapi:               &v1.WorkloadSpec{Resources: capped("150m", "768Mi", "1536Mi")},
+		Websockets:            &v1.WorkloadSpec{Resources: capped("50m", "128Mi", "256Mi")},
+	}
+}
+
+// managementMail is the SMTP sink of the namespace of mc, which Web Modeler
+// and Hub send their notifications through.
+func managementMail(mc *v1.CamundaManagementCluster) v1.WebModelerMailSpec {
+	return v1.WebModelerMailSpec{
+		SMTPHost:    "smtp." + mc.Namespace + ".svc",
+		SMTPPort:    smtpPort,
+		FromAddress: mcMailFromAddress,
+		// The SMTP sink speaks no STARTTLS.
+		TLS: new(false),
 	}
 }
 
@@ -1132,6 +1218,23 @@ func webModelerWebsocketsURL(mc *v1.CamundaManagementCluster) string {
 	)
 }
 
+// hubRestapiURL and hubWebsocketsURL are the addresses that Hub publishes to a
+// browser, in the shape of webModelerRestapiURL. The flows call the API of
+// Hub at hubRestapiURL.
+func hubRestapiURL(mc *v1.CamundaManagementCluster) string {
+	return fmt.Sprintf(
+		"http://%s.%s.svc:%d",
+		components.HubRestapiName(mc), mc.Namespace, components.HubRestapiServicePortHTTP,
+	)
+}
+
+func hubWebsocketsURL(mc *v1.CamundaManagementCluster) string {
+	return fmt.Sprintf(
+		"http://%s.%s.svc:%d",
+		components.HubWebsocketsName(mc), mc.Namespace, components.HubWebsocketsServicePortHTTP,
+	)
+}
+
 // optimizeWebappURL is the address that a browser reaches the Optimize of
 // this flow at, and the one that spec.externalUrl of its CamundaOptimize
 // carries. The management plane finds it there and registers the login
@@ -1150,8 +1253,8 @@ func optimizeWebappURL() string {
 // the contract of the management plane, sized for a kind node.
 func managementOptimize() *v1.CamundaOptimize {
 	// Optimize starts last, when the node already carries Keycloak,
-	// Management Identity, Console, both Web Modeler processes, the
-	// orchestration cluster, and an Elasticsearch. optimize-startup.sh of
+	// Management Identity, the web applications, the orchestration cluster,
+	// and an Elasticsearch. optimize-startup.sh of
 	// camunda/camunda 8.9.9 starts each process with -Xms1024m -Xmx1024m
 	// -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=256m when
 	// OPTIMIZE_JAVA_OPTS is unset, and it reads no container limit, so this

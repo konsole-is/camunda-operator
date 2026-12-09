@@ -34,13 +34,14 @@ type Built struct {
 }
 
 // The probe timings of the management plane. The startup probe allows five
-// minutes, which covers the first start, where Management Identity and Web
-// Modeler migrate their database schema, and readiness polls only after it
-// passes.
+// minutes, which covers the first start, where Management Identity, Web
+// Modeler, and Hub migrate their database schema, and readiness and liveness
+// poll only after it passes.
 const (
 	startupFailureThreshold int32 = 60
 	startupPeriodSeconds    int32 = 5
 	readinessPeriodSeconds  int32 = 10
+	livenessPeriodSeconds   int32 = 10
 )
 
 // builders render the components of the management plane, in reconcile order:
@@ -60,6 +61,7 @@ var builders = []func(Input) (Built, error){
 	identityComponents,
 	consoleComponents,
 	webModelerComponents,
+	hubComponents,
 }
 
 // Build renders every component of one management plane, in the order the

@@ -9,7 +9,7 @@ A consumer resolves `serverRef` in its own namespace. The admin credentials Secr
 | Role | Who |
 | --- | --- |
 | Producers | [DatabaseServer](databaseserver.md), or you by hand, or another tool that provisions the server |
-| Consumers | [Database](database.md) (through `serverRef`, to create logical databases and users), [DatabaseConfig](databaseconfig.md) (through `serverRef`, to name the server of a logical database), [LogicalBackupRDBMS](logicalbackuprdbms.md), [DatabaseBackup](databasebackup.md), and [DatabaseRestore](databaserestore.md) (read `status.serverVersion` to pick the dump and restore tools), [PointInTimeRestore](pointintimerestore.md) (reads `spec.pitr`) |
+| Consumers | [Database](database.md) (through `serverRef`, to create logical databases and users), [DatabaseConfig](databaseconfig.md) (through `serverRef`, to name the server of a logical database), [LogicalBackupRDBMS](logicalbackuprdbms.md), [DatabaseBackup](databasebackup.md), and [DatabaseRestore](databaserestore.md) (read `status.serverVersion` to pick the dump and restore tools), [CamundaCluster](camundacluster.md) (reads `status.serverVersion` to check the PostgreSQL version of its minor), [PointInTimeRestore](pointintimerestore.md) (reads `spec.pitr`) |
 
 The smallest contract names the engine, the host, the port, and the admin credentials:
 
@@ -35,6 +35,7 @@ graph LR
     DB[Database] -.->|serverRef| DBSC
     DBC[DatabaseConfig] -.->|serverRef| DBSC
     LBR[LogicalBackupRDBMS] -.->|status.serverVersion| DBSC
+    CC[CamundaCluster] -.->|status.serverVersion| DBSC
 ```
 
 ## Server probe
@@ -54,7 +55,7 @@ status:
     - type: Ready
       status: "True"
       reason: Healthy
-      message: "Reached the server; it runs major version 17"
+      message: "Reached the server. It runs PostgreSQL 17"
 ```
 
 `Ready` is `True` only when the server accepted the admin credentials. If the Secret or a key is missing, `Ready` is `False` with reason `MissingSecret`. If the server does not answer, `Ready` is `False` with reason `ConnectionFailed`, and the message names the host, the port, and the error.
@@ -69,7 +70,7 @@ A new probe also starts at once when one of these changes:
 
 A change to `spec.host`, `spec.port`, or the name or the keys of `spec.adminCredentialsSecretRef` names another server or another user. It therefore clears every `status` field of the last probe, until the next probe succeeds. Other spec changes, such as a `pitr` block or a recovery request, keep the record. While the server is unreachable, `status.serverVersion` and `status.systemIdentifier` keep their last values.
 
-A backup that needs `status.serverVersion` waits until the operator publishes it.
+A backup that needs `status.serverVersion` waits until the operator publishes it. A `CamundaCluster` on the server waits too, with `Ready` `False` and reason `ServerVersionUnknown`.
 
 ## Server identity
 
@@ -220,6 +221,7 @@ spec:
 - [Database](database.md): creates logical databases and users on this server with the admin credentials.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): reads `status.serverVersion` to run dump tools of the same major version.
 - [DatabaseBackup](databasebackup.md) and [DatabaseRestore](databaserestore.md): read `status.serverVersion` to run `pg_dump` and `pg_restore` of the same major version.
+- [CamundaCluster](camundacluster.md): reads `status.serverVersion` to check the PostgreSQL version of its minor.
 - [PointInTimeRestore](pointintimerestore.md): reads `spec.pitr` and `status.systemIdentifier` before it rolls a server back.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up a relational database for a cluster.
 - [Backup guide](../guides/backup.md): how a database dump uses the server version.

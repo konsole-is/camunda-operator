@@ -75,7 +75,7 @@ Other pages of these docs tell you to select on more `camunda.io/` labels. These
 | --- | --- | --- |
 | `camunda.io/management-cluster` | The Deployments and Services of a `CamundaManagementCluster` | [CamundaManagementCluster: What you get](crds/camundamanagementcluster.md#what-you-get) |
 | `camunda.io/management-cluster`, `camunda.io/management-cluster-namespace` | A `ManagementAuthConfig` that a `CamundaManagementCluster` wrote | [ManagementAuthConfig](crds/managementauthconfig.md#who-wrote-this-contract) |
-| `camunda.io/cluster`, `camunda.io/cluster-namespace`, and `camunda.io/component: web-modeler-cluster-user` | The Web Modeler user Secrets | [CamundaManagementCluster: Deploy to a cluster](crds/camundamanagementcluster.md#deploy-to-a-cluster) |
+| `camunda.io/cluster`, `camunda.io/cluster-namespace`, and `camunda.io/component: web-modeler-cluster-user` | The user Secrets of Web Modeler and Hub | [CamundaManagementCluster: Deploy to a cluster](crds/camundamanagementcluster.md#deploy-to-a-cluster) |
 | `camunda.io/storage-claim` | The pods that write to a backend | [CamundaCluster: Waiting for a handover](crds/camundacluster.md#waiting-for-a-handover) |
 | `camunda.io/writer-uid`, `camunda.io/component: storage-writer`, and `app.kubernetes.io/managed-by` | The storage writer Leases | [CamundaCluster: A restore that is gone still holds the backend](crds/camundacluster.md#a-restore-that-is-gone-still-holds-the-backend) |
 | `camunda.io/writer-uid`, `camunda.io/component: storage-reader`, and `app.kubernetes.io/managed-by` | The storage reader Leases | [DatabaseRestore: A backup or restore that is gone still blocks the database](crds/databaserestore.md#a-backup-or-restore-that-is-gone-still-blocks-the-database) |
@@ -104,7 +104,7 @@ You can also write a contract by hand, or let another tool write it. An Elastics
 
 The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ElasticsearchCluster`, which runs Elasticsearch through ECK, its preset, and `CloudNativePGSettings`, the settings of the servers that run on CloudNativePG. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
 
-The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig`, it also connects to the server. It provisions nothing from a contract.
+The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig` and a `SearchConfig`, it also connects to the server and reads its version. It provisions nothing from a contract.
 
 [How the kinds relate](crds/index.md#how-the-kinds-relate) shows which kind writes and reads each contract.
 
@@ -230,6 +230,6 @@ To use the custom resources from Go, see [Use the API types from Go](go-api.md).
 
 ## Support policy
 
-- **Camunda 8.9 and later.** The operator runs the orchestration cluster of Camunda 8.9 and later. A `CamundaCluster` with a lower version reports `InvalidReference`, and the message contains `is below the supported floor 8.9.0`.
+- **Camunda 8.9 and 8.10.** The operator runs Camunda 8.9 and 8.10. A `CamundaCluster`, `CamundaOptimize`, or `CamundaManagementCluster` on another minor reports `UnsupportedVersion`. The message contains `is not supported: the operator supports 8.9 and 8.10`.
 - **Minor releases are the test matrix.** Each release of the operator is tested against the newest patch of each supported Camunda minor.
 - **Elasticsearch through ECK, PostgreSQL through CloudNativePG.** `ElasticsearchCluster` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. `Database` creates a logical database on any PostgreSQL server, whether a `DatabaseServer` runs it or you do. See [Installation](installation.md#requirements).

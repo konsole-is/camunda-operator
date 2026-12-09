@@ -37,6 +37,8 @@ The OIDC client credentials here are the defaults of the environment. A [Camunda
 
 `usernameClaim` and `clientIdClaim` name the claims that identify a caller. A token that holds the client id claim is a machine client. A token without it is a person, identified by the username claim. The claim identifies a caller and grants nothing: the `spec.auth.admin` block of a `CamundaCluster` makes a caller an administrator.
 
+A [CamundaManagementCluster](camundamanagementcluster.md) in the `oidc` mode writes both claims into its `ManagementAuthConfig`. Optimize 8.10 and later uses them to tell a person from a machine client.
+
 > **Caution:** The claim that you name in `clientIdClaim` must be present in the tokens of machine clients only. If the tokens of persons also carry that claim, every person becomes a machine client, even after a browser login. Some providers put a client identifier in every token, for example `azp` in Keycloak. Pick a claim that the provider adds to machine tokens only.
 
 ## Split horizon
@@ -56,8 +58,10 @@ Declare the client of each component you deploy:
 | `identity` | confidential | Always. Management Identity is always deployed. |
 | `optimize` | confidential | Always. The `ManagementAuthConfig` always carries it, and [CamundaOptimize](camundaoptimize.md) reads it from there. |
 | `console` | public | `spec.console` is set on the `CamundaManagementCluster`. |
-| `webModeler` | public | `spec.webModeler` is set. It is the client of the user interface. |
-| `webModelerApi` | confidential | `spec.webModeler` is set. It is the client of the API behind that interface. |
+| `webModeler` | public | `spec.webModeler` or `spec.hub` is set. It is the client of the user interface. |
+| `webModelerApi` | confidential | `spec.webModeler` or `spec.hub` is set. It is the client of the API behind that interface. |
+
+Hub uses the two clients of Web Modeler, because Management Identity 8.10 keeps the client `web-modeler` for Hub. Hub needs no `console` client.
 
 A confidential client names a `clientSecretRef`. A public client runs in a browser and holds no secret. Camunda lists the same split in [Connect Management Identity to an identity provider](https://docs.camunda.io/docs/self-managed/components/management-identity/configuration/connect-to-an-oidc-provider/).
 
@@ -131,7 +135,7 @@ To pin one exact reference, digest or patched tag included, for the clusters of 
 Two images need care in a mirror:
 
 - Keycloak pulls the tag `quay-optimized-<version>`, not the bare version. Copy that tag into your mirror. Camunda publishes its Keycloak build under it, see [Keycloak deployment](https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment).
-- From Camunda 8.10, Web Modeler runs from `camunda/hub` and `camunda/hub-websockets`, as the [8.10 chart README](https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md) names. Your rename still applies at 8.10. So before you move to 8.10, copy these two images into the repositories that `webModelerRestapi` and `webModelerWebsockets` name.
+- Hub, which replaces Console and Web Modeler from Camunda 8.10, pulls `camunda/hub` and `camunda/hub-websockets`, as the [8.10 chart README](https://github.com/camunda/camunda-platform-helm/blob/main/charts/camunda-platform-8.10/README.md) names. `hubRestapi` and `hubWebsockets` rename them. A rename of `webModelerRestapi` or `webModelerWebsockets` does not apply to Hub.
 
 ## Changes and referenced Secrets
 

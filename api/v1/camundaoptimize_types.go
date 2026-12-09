@@ -183,6 +183,23 @@ type CamundaOptimizeStatus struct {
 	// +listMapKey=name
 	// +optional
 	Endpoints []Endpoint `json:"endpoints,omitempty"`
+	// Version is the Optimize version that the operator deployed last, for
+	// example 8.9.30. A failed check or a refused change keeps the value, so
+	// it tells the version that runs and not the one that spec.version asks
+	// for. It is empty before the first deployment, while another
+	// CamundaOptimize holds the cluster, and while the cluster is gone.
+	// +optional
+	Version string `json:"version,omitempty"`
+	// ExternalURL is the spec.externalUrl that the operator deployed last,
+	// under the same rules as version.
+	// +optional
+	ExternalURL string `json:"externalUrl,omitempty"`
+	// ManagementAuthRef is the spec.managementAuthRef that the operator
+	// deployed last, under the same rules as version. Hub links this
+	// Optimize only while both this field and spec.managementAuthRef name
+	// the ManagementAuthConfig of its management plane.
+	// +optional
+	ManagementAuthRef string `json:"managementAuthRef,omitempty"`
 }
 
 // OptimizeSuspension names why the Optimize workloads are at zero with the

@@ -169,7 +169,7 @@ func TestNewClientRejectsAnUnsupportedVersion(t *testing.T) {
 		reader,
 		clusterWithBinding(&v1.ManagementBinding{
 			Endpoint: "http://my-cluster-zeebe.my-ns.svc:9600",
-			Version:  "8.10.0",
+			Version:  "8.11.0",
 			Auth:     v1.ManagementAuth{Method: v1.ManagementAuthMethodNone},
 		}),
 	)
@@ -178,7 +178,7 @@ func TestNewClientRejectsAnUnsupportedVersion(t *testing.T) {
 	assert.Nil(t, admin)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
-	assert.Contains(t, failure.Message, "8.10.0")
+	assert.Contains(t, failure.Message, "8.11.0")
 
 	_ = conditions.PreCheckFailure{}
 }

@@ -53,15 +53,17 @@ func newUserClient(t *testing.T) (*camundaadmin.UserClient, *camundaadmintest.Us
 	return client, server
 }
 
-func TestNewUserClientChecksTheVersionFloor(t *testing.T) {
+func TestNewUserClientAcceptsTheSupportedMinorsOnly(t *testing.T) {
 	tests := []struct {
 		version string
 		wantErr bool
 	}{
 		{"8.9.9", false},
-		{"8.9", false},
 		{"8.10.0", false},
-		{"9.0.0", false},
+		{"8.10.13", false},
+		{"8.9", true},
+		{"8.11.0", true},
+		{"9.0.0", true},
 		{"8.8.3", true},
 		{"7.23.0", true},
 		{"", true},

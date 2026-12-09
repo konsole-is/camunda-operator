@@ -100,3 +100,26 @@ func TestEffectiveUnknownComponentIsEmpty(t *testing.T) {
 	assert.Equal(t, v1.WorkloadSpec{}, e.Workload("optimize"))
 	assert.Equal(t, int32(0), e.Replicas("optimize"))
 }
+
+func TestEffectiveConnectorsVersionIsEmptyWhileConnectorsAreOff(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		connectors *v1.ConnectorsSpec
+		want       string
+	}{
+		"no connectors block": {nil, ""},
+		"not enabled":         {&v1.ConnectorsSpec{Version: "8.9.7"}, ""},
+		"disabled":            {&v1.ConnectorsSpec{Enabled: new(false), Version: "8.9.7"}, ""},
+		"enabled":             {&v1.ConnectorsSpec{Enabled: new(true), Version: "8.9.7"}, "8.9.7"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			e := Effective{CamundaClusterSpec: v1.CamundaClusterSpec{Connectors: tt.connectors}}
+
+			assert.Equal(t, tt.want, e.ConnectorsVersion())
+		})
+	}
+}

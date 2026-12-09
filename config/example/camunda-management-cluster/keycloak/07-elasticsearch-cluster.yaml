@@ -3,7 +3,7 @@
 # StorageTypeMismatch on its CamundaOptimize.
 #
 # presetRef names the shared ElasticsearchClusterPreset standard, and
-# releaseRef the shared CamundaRelease camunda-8-9, which carries the
+# releaseRef the shared CamundaRelease camunda-8-10, which carries the
 # Elasticsearch version.
 apiVersion: providers.camunda.io/v1
 kind: ElasticsearchCluster
@@ -12,5 +12,5 @@ metadata:
   namespace: my-cluster-ns
 spec:
   presetRef: standard
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   searchConfig: my-storage-config

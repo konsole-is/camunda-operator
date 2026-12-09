@@ -2323,6 +2323,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"HubReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"IdentityReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -2425,6 +2433,9 @@ metadata:
             f:port: {}
             f:protocol: {}
             f:service: {}
+        f:hub:
+          .: {}
+          f:ranWebModeler: {}
         f:managementAuthConfig: {}
         f:observedGeneration: {}
         f:serviceAccountName: {}
@@ -2517,6 +2528,12 @@ status:
     status: "True"
     type: WebModelerReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is disabled.
+    observedGeneration: 1
+    reason: Disabled
+    status: "True"
+    type: HubReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: ManagementAuthConfig "plane-a" is up to date
     observedGeneration: 1
     reason: Healthy
@@ -2556,6 +2573,8 @@ status:
     port: 80
     protocol: HTTP
     service: plane-a-web-modeler-websockets
+  hub:
+    ranWebModeler: true
   managementAuthConfig: plane-a
   observedGeneration: 1
   serviceAccountName: plane-a-management

@@ -18,8 +18,10 @@ package v1_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -83,6 +85,71 @@ func TestSearchConfigSpecReplicasExceedNodes(t *testing.T) {
 			storage := v1.SearchConfigSpec{NodeCount: tc.nodeCount}
 
 			assert.Equal(t, tc.want, storage.ReplicasExceedNodes(tc.replicas))
+		})
+	}
+}
+
+func TestSearchConfigProbedForCurrentSpec(t *testing.T) {
+	t.Parallel()
+
+	probed := func(mutate func(*v1.SearchConfig)) *v1.SearchConfig {
+		cfg := &v1.SearchConfig{
+			Spec: v1.SearchConfigSpec{
+				Engine:   v1.SearchEngineElasticsearch,
+				Endpoint: "https://orders-es-http.orders.svc:9200",
+				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+					Name: "orders-es-user", UsernameKey: "username", PasswordKey: "password",
+				},
+			},
+			Status: v1.SearchConfigStatus{
+				ServerVersion:  "9.4.10",
+				ProbedAt:       &metav1.Time{Time: time.Unix(0, 0)},
+				ProbedEndpoint: "https://orders-es-http.orders.svc:9200",
+			},
+		}
+		if mutate != nil {
+			mutate(cfg)
+		}
+
+		return cfg
+	}
+
+	tests := []struct {
+		name string
+		cfg  *v1.SearchConfig
+		want bool
+	}{
+		{
+			name: "the record describes the endpoint of the spec",
+			cfg:  probed(nil),
+			want: true,
+		},
+		{
+			name: "no probe has run",
+			cfg:  probed(func(cfg *v1.SearchConfig) { cfg.Status = v1.SearchConfigStatus{} }),
+			want: false,
+		},
+		{
+			name: "the spec moved to another endpoint",
+			cfg: probed(func(cfg *v1.SearchConfig) {
+				cfg.Spec.Endpoint = "https://other-es-http.orders.svc:9200"
+			}),
+			want: false,
+		},
+		{
+			name: "other credentials reach the same server",
+			cfg: probed(func(cfg *v1.SearchConfig) {
+				cfg.Spec.CredentialsSecretRef.Name = "orders-es-admin"
+			}),
+			want: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.cfg.ProbedForCurrentSpec())
 		})
 	}
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- A one-task process for the CamundaCluster e2e flow. The service task
-     waits for a worker of type "e2e" that never comes, so an instance stays
-     active and searchable. -->
+<!-- A one-task process for the CamundaCluster e2e flows. The service task
+     waits for a job worker of type "e2e", so an instance stays active and
+     searchable until a spec completes its job. -->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
                   xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
                   id="Definitions_e2e"

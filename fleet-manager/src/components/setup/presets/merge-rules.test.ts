@@ -10,6 +10,7 @@ describe("cannotSet", () => {
         "releaseRef",
         "externalUrl",
         "serviceAccount",
+        "secrets",
         "connectors.serviceAccount.name",
         "storage",
         "backupStorageRef",

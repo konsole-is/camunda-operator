@@ -3,7 +3,7 @@
 #
 # presetRef names the shared CamundaClusterPreset small, which carries the
 # broker count, the partitions, the volumes, and the resources. releaseRef
-# names the shared CamundaRelease camunda-8-9, which carries the version. What
+# names the shared CamundaRelease camunda-8-10, which carries the version. What
 # stays here is what belongs to this one cluster: its references.
 #
 # spec.version is unset, so the cluster runs the version of the release. A
@@ -16,7 +16,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   presetRef: small
-  releaseRef: camunda-8-9
+  releaseRef: camunda-8-10
   platformConfigRef: my-platform-config
   storage:
     database: my-camunda-db

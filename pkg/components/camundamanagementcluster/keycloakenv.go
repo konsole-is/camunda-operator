@@ -113,7 +113,11 @@ const (
 	// keycloak.init.console.root-url. The same file defines a
 	// component-presets.console block with the console client, the
 	// console-api resource server, and the Console role.
-	keycloakEnvInitConsoleRootURL    = "KEYCLOAK_INIT_CONSOLE_ROOT_URL"
+	keycloakEnvInitConsoleRootURL = "KEYCLOAK_INIT_CONSOLE_ROOT_URL"
+	// keycloakEnvInitWebModelerRootURL is the URL that browsers reach Web
+	// Modeler or Hub at. Management Identity 8.10 names the client of Hub
+	// web-modeler and keeps the preset key webmodeler, in the application.yaml
+	// inside the camunda/identity:8.10.7 image.
 	keycloakEnvInitWebModelerRootURL = "KEYCLOAK_INIT_WEBMODELER_ROOT_URL"
 )
 
@@ -159,6 +163,9 @@ const (
 	keycloakAuthPath  = "/protocol/openid-connect/auth"
 	keycloakTokenPath = "/protocol/openid-connect/token"
 	keycloakCertsPath = "/protocol/openid-connect/certs"
+	// keycloakClientIDClaim is the claim of a Keycloak token that holds the
+	// client ID of a machine client.
+	keycloakClientIDClaim = "client_id"
 
 	// The client ids that Management Identity creates.
 	keycloakClientIdentity   = "camunda-identity"
@@ -181,6 +188,11 @@ const (
 	keycloakRoleConsole         = "Console"
 	keycloakRoleWebModeler      = "Web Modeler"
 	keycloakRoleWebModelerAdmin = "Web Modeler Admin"
+	// The roles of Hub, which Management Identity 8.10 creates with the same
+	// preset, in the application.yaml inside the camunda/identity:8.10.7
+	// image. Hub Admin grants the cluster management of Hub too.
+	keycloakRoleHub      = "Hub"
+	keycloakRoleHubAdmin = "Hub Admin"
 )
 
 // keycloakProviderEnv renders the connection of Management Identity to
@@ -266,6 +278,12 @@ func keycloakPresetEnv(in Input) []corev1.EnvVar {
 			Value: webModeler.ExternalURL,
 		})
 	}
+	if hub := spec.Hub; hub != nil {
+		env = append(env, corev1.EnvVar{
+			Name:  keycloakEnvInitWebModelerRootURL,
+			Value: hub.ExternalURL,
+		})
+	}
 
 	return env
 }
@@ -326,6 +344,9 @@ func keycloakAdminRoles(in Input) []string {
 	}
 	if spec.WebModeler != nil {
 		roles = append(roles, keycloakRoleWebModeler, keycloakRoleWebModelerAdmin)
+	}
+	if spec.Hub != nil {
+		roles = append(roles, keycloakRoleHub, keycloakRoleHubAdmin)
 	}
 
 	return roles

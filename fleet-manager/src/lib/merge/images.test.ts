@@ -65,17 +65,33 @@ const twoMinors = parseImagesTable({
   minors: {
     "8.9": {
       camunda: { repository: "camunda/camunda", version: "8.9.28" },
-      "web-modeler-restapi": {
-        repository: "camunda/web-modeler-restapi",
-        version: "8.9.15",
-      },
+      identity: { repository: "camunda/identity", version: "8.9.16" },
       postgres: { version: "17" },
       elasticsearch: { version: "9.2.8" },
     },
     "8.10": {
       camunda: { repository: "camunda/camunda", version: "8.10.2" },
-      "web-modeler-restapi": { repository: "camunda/hub", version: "8.10.1" },
+      // A made-up rename, so that one image changes its repository.
+      identity: { repository: "camunda/renamed-identity", version: "8.10.7" },
       postgres: { version: "17" },
+    },
+  },
+});
+
+// consoleUntil89 holds the shape of the images table of the checkout: Hub
+// replaces Console and Web Modeler from 8.10.
+const consoleUntil89 = parseImagesTable({
+  schemaVersion: 1,
+  minors: {
+    "8.9": {
+      console: { repository: "camunda/console", version: "8.9.133" },
+      "web-modeler-restapi": {
+        repository: "camunda/web-modeler-restapi",
+        version: "8.9.16",
+      },
+    },
+    "8.10": {
+      "hub-restapi": { repository: "camunda/hub", version: "8.10.9" },
     },
   },
 });
@@ -99,8 +115,8 @@ describe("defaultRepositories", () => {
 
     expect(d.minors).toEqual(["8.9"]);
     expect(d.fromUsers).toBe(true);
-    expect(d.fields.webModelerRestapi).toEqual([
-      { repository: "camunda/web-modeler-restapi", from: "8.9", to: "8.9" },
+    expect(d.fields.identity).toEqual([
+      { repository: "camunda/identity", from: "8.9", to: "8.9" },
     ]);
   });
 
@@ -111,9 +127,9 @@ describe("defaultRepositories", () => {
     expect(d.fields.camunda).toEqual([
       { repository: "camunda/camunda", from: "8.9", to: "8.10" },
     ]);
-    expect(d.fields.webModelerRestapi).toEqual([
-      { repository: "camunda/web-modeler-restapi", from: "8.9", to: "8.9" },
-      { repository: "camunda/hub", from: "8.10", to: "8.10" },
+    expect(d.fields.identity).toEqual([
+      { repository: "camunda/identity", from: "8.9", to: "8.9" },
+      { repository: "camunda/renamed-identity", from: "8.10", to: "8.10" },
     ]);
   });
 
@@ -127,14 +143,41 @@ describe("defaultRepositories", () => {
     ]);
   });
 
-  it("shows the newest minor of the table when no user runs a minor", () => {
-    const d = defaultRepositories(twoMinors, []);
+  it("shows the newest minor with Console when no user runs a minor", () => {
+    const d = defaultRepositories(consoleUntil89, []);
 
     expect(d).toMatchObject({
-      minors: ["8.10"],
+      minors: ["8.9"],
       fromUsers: false,
       missing: [],
     });
+    expect(d.fields.webModelerRestapi).toEqual([
+      { repository: "camunda/web-modeler-restapi", from: "8.9", to: "8.9" },
+    ]);
+  });
+
+  it("skips only the minors without Console", () => {
+    const d = defaultRepositories(
+      parseImagesTable({
+        schemaVersion: 1,
+        minors: {
+          ...consoleUntil89.minors,
+          "8.11": {
+            console: { repository: "camunda/console", version: "8.11.1" },
+          },
+        },
+      }),
+      [],
+    );
+
+    expect(d.minors).toEqual(["8.11"]);
+  });
+
+  it("shows no minor when no user runs a minor and no minor has Console", () => {
+    const d = defaultRepositories(twoMinors, []);
+
+    expect(d).toMatchObject({ minors: [], missing: [] });
+    expect(Object.values(d.fields).every((f) => f.length === 0)).toBe(true);
   });
 
   it("shows no minor when every minor of the users is missing from the table", () => {
@@ -205,6 +248,8 @@ describe("defaultRepositories", () => {
       "console",
       "webModelerRestapi",
       "webModelerWebsockets",
+      "hubRestapi",
+      "hubWebsockets",
       "keycloak",
     ]);
   });
@@ -212,7 +257,8 @@ describe("defaultRepositories", () => {
   it("reads a repository for every image field from the table of the checkout", async () => {
     const { imagesTable } = await loadBundledData({});
 
-    const d = defaultRepositories(imagesTable, ["8.9"]);
+    // Console and Web Modeler run up to 8.9, Hub from 8.10.
+    const d = defaultRepositories(imagesTable, ["8.9", "8.10"]);
 
     for (const field of Object.keys(IMAGE_FIELDS) as ImageField[])
       expect(d.fields[field], field).toHaveLength(1);

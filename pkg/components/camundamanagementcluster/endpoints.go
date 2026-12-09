@@ -76,6 +76,23 @@ func Endpoints(mc *v1.CamundaManagementCluster) []v1.Endpoint {
 			),
 		)
 	}
+	if hub := mc.Spec.Hub; hub != nil {
+		endpoints = append(
+			endpoints,
+			httpEndpoint(
+				v1.EndpointHub,
+				HubRestapiName(mc),
+				HubRestapiServicePortHTTP,
+				externalurl.RoutePrefix(hub.ExternalURL),
+			),
+			httpEndpoint(
+				v1.EndpointHubWebsockets,
+				HubWebsocketsName(mc),
+				HubWebsocketsServicePortHTTP,
+				externalurl.RoutePrefix(hub.WebsocketsExternalURL),
+			),
+		)
+	}
 
 	slices.SortFunc(endpoints, func(a, b v1.Endpoint) int { return strings.Compare(a.Name, b.Name) })
 

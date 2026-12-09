@@ -39,9 +39,11 @@ type DatabaseServerSpec struct {
 	// +optional
 	ReleaseRef string `json:"releaseRef,omitempty"`
 	// Version is the PostgreSQL major version to run, as a number such as
-	// "17". Camunda 8.9 supports PostgreSQL 14 and later. The server refuses
-	// a version below 14, also when it comes from the release. Required
-	// unless the release provides it.
+	// "17". The server refuses a version below 14, also when it comes from
+	// the release. 14 is the lowest PostgreSQL major of the Camunda minors
+	// that the operator supports. A CamundaCluster on a minor with a higher
+	// floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL
+	// 15 or later. Required unless the release provides it.
 	//
 	// The major version of a running server cannot change. The server
 	// refuses another major version, higher or lower, with Ready reason

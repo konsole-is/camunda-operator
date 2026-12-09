@@ -137,6 +137,39 @@ The client Secret of the contract, and the license Secret of the [CamundaPlatfor
 
 Optimize reads tenants and users from `spec.baseUrl` of the contract. That URL is the root of Management Identity, not the Identity URL of the orchestration cluster.
 
+### Token claims
+
+From Camunda 8.10, Optimize reads two claims of a token to tell the token of a person from the token of an API client. The Optimize API answers `401` to a token that Optimize cannot classify as the token of a client. Camunda describes the claims in [Configure OIDC for Optimize](https://docs.camunda.io/docs/self-managed/concepts/authentication/authentication-to-optimize/#configure-oidc-for-optimize).
+
+On 8.10, the operator sets the claims that `usernameClaim` and `clientIdClaim` of the [ManagementAuthConfig](managementauthconfig.md#token-claims) name. A management plane writes the claims of its identity provider there. A claim that the contract leaves empty keeps the default of Optimize: `sub` for the username, and no client ID claim. To use another claim for one Optimize, set it in `extraEnv` of both workloads. An entry of `extraEnv` replaces the value of the operator.
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaOptimize
+metadata:
+  name: my-cluster-optimize
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  webapp:
+    extraEnv:
+      - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM
+        value: machine_client_id
+  importer:
+    extraEnv:
+      - name: CAMUNDA_SECURITY_AUTHENTICATION_OIDC_CLIENTIDCLAIM
+        value: machine_client_id
+  # ... the rest of your Optimize
+```
+
+Optimize 8.10 still reads the `CAMUNDA_OPTIMIZE_IDENTITY_*` variables that the operator sets. It checks the Optimize permission and looks up users and tenants with them.
+
+### Audiences
+
+On 8.10, Optimize also accepts a token that carries one of the `additionalAudiences` of the [ManagementAuthConfig](managementauthconfig.md#additional-audiences). A management plane that runs Hub names the audience of the Hub API there. Hub then calls Optimize for the person who is signed in to Hub. Optimize 8.9 ignores `additionalAudiences`.
+
+When the contract names an additional audience, the operator sets `CAMUNDA_SECURITY_AUTHENTICATION_OIDC_AUDIENCES` to the `audience` and the `additionalAudiences` of the contract. An `extraEnv` entry with that name replaces the whole list, so name every audience in it.
+
 ### The login callback
 
 After a person signs in, the identity provider sends the browser back to Optimize. The provider accepts only the callback URLs that its Optimize client lists.
@@ -162,7 +195,7 @@ A missing callback does not change the status of this resource. The sign-in fail
 
 `spec.version` is the Optimize version, as a full semantic version such as `8.9.0`. Camunda releases Optimize with the minor and the patch of the orchestration cluster. See the [component version matrix](https://docs.camunda.io/docs/reference/supported-environments/#component-version-matrix). Set it to the version of the cluster.
 
-The major and the minor must match the effective version of the cluster. That is `spec.version` of the `CamundaCluster`, or the version of its release. The operator does not refuse a different patch, but Camunda does not support it. A different major or minor reports `VersionMismatch`:
+The major and the minor must match the effective version of the cluster. That is `spec.version` of the `CamundaCluster`, or the version of its release. The operator does not refuse a different patch, but Camunda does not support it. A version on a minor that the operator does not support reports `UnsupportedVersion`. Another supported minor reports `VersionMismatch`:
 
 ```
 spec.version "8.9.0" is on minor 8.9; CamundaCluster "my-cluster" runs 8.10.0, on minor 8.10
@@ -282,8 +315,9 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 | `Ready` | `Suspended` | Both workloads are at zero with the cluster. `Ready` is `True`. | Nothing. Optimize starts again with the cluster. |
 | `Ready` | `ClusterAlreadyAttached` | Another `CamundaOptimize` holds the cluster. The message names it. | Delete one of the two. |
 | `Ready` | `WaitingForHandover` | This resource now holds the cluster, and the importer Deployment of the previous one still exists. The message names it. The pods of that importer are a separate wait, under `Suspended`. | Wait. It clears on its own. |
-| `Ready` | `InvalidReference` | A referenced resource does not exist: the cluster, the `ManagementAuthConfig`, or a resource that the cluster references. It also reports a cluster whose effective spec is invalid, such as a version below `8.9.0`. | Read the message. Create the missing resource, or correct the field it names. |
+| `Ready` | `InvalidReference` | A referenced resource does not exist: the cluster, the `ManagementAuthConfig`, or a resource that the cluster references. It also reports a cluster whose effective spec is invalid. | Read the message. Create the missing resource, or correct the field it names. |
 | `Ready` | `StorageTypeMismatch` | The cluster names a `DatabaseConfig` in `spec.storage.database`, not a `SearchConfig`. | Attach Optimize to a cluster on Elasticsearch. |
+| `Ready` | `UnsupportedVersion` | The operator does not support the minor of `spec.version`, or the minor of the cluster, or the cluster sets `spec.secrets` below Camunda 8.10. The message names the version. | Set a version of a supported minor, or correct the cluster. |
 | `Ready` | `VersionMismatch` | The minor of `spec.version` differs from the minor of the cluster. | Set `spec.version` to the version of the cluster. |
 | `Ready` | `MissingSecret` | A referenced Secret does not exist or lacks a key. | Create the Secret with the named key. |
 | `Ready` | `ExporterConflict` | The cluster already carries an exporter entry with the other kind of value. | Remove the named entries from the cluster. |
@@ -291,6 +325,15 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 `Ready` is `True` only when every condition that takes part in it is `True`. `WebappReady` and `ImporterReady` always take part. `MirroredSecretsReady` takes part only when a copy exists.
 
 `status.suspendedBy` is described under [Suspension](#suspension).
+
+`status.version`, `status.externalUrl`, and `status.managementAuthRef` are the version, the external URL, and the `ManagementAuthConfig` that run. A failed check or a refused change keeps the values of the last deployment. A [CamundaManagementCluster](camundamanagementcluster.md#hub) that runs Hub then links what runs. It links this Optimize only while `spec.managementAuthRef` and `status.managementAuthRef` both name its `ManagementAuthConfig`. All three are empty while another `CamundaOptimize` holds the cluster, and while the cluster is gone.
+
+```yaml
+status:
+  version: 8.9.30
+  externalUrl: https://optimize.camunda.example.com
+  managementAuthRef: management-auth
+```
 
 `status.observedGeneration` is the last generation the operator reconciled.
 

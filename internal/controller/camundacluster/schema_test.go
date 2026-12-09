@@ -18,12 +18,16 @@ package camundacluster
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
 	"k8s.io/client-go/util/retry"
@@ -197,6 +201,13 @@ func realisticPreset() *v1.CamundaClusterPreset {
 		},
 	}
 	return preset
+}
+
+// fileSecrets returns a file secret store that reads one Secret.
+func fileSecrets() *v1.SecretsSpec {
+	return &v1.SecretsSpec{Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{
+		SecretRefs: []v1.LocalSecretRef{{Name: "process-secrets"}},
+	}}}
 }
 
 func nineEnvFromSources() v1.DumpPodSpec {
@@ -437,6 +448,195 @@ var _ = Describe("CamundaCluster schema", func() {
 			},
 			"",
 		),
+		Entry(
+			"accepts a file secret store with one Secret and a ttl of 20m",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = fileSecrets()
+				o.Spec.Secrets.Cache = &v1.SecretCacheSpec{TTL: &metav1.Duration{Duration: 20 * time.Minute}}
+			},
+			"",
+		),
+		Entry(
+			"rejects a secret store that names no store",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) { o.Spec.Secrets = &v1.SecretsSpec{} },
+			"set exactly one of file, aws, gcp",
+		),
+		Entry(
+			"rejects a secret store that names two stores",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = fileSecrets()
+				o.Spec.Secrets.Store.AWS = &v1.AWSSecretStoreSpec{Region: "eu-west-1"}
+			},
+			"set exactly one of file, aws, gcp",
+		),
+		Entry(
+			"rejects a file store without a Secret",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{File: &v1.FileSecretStoreSpec{}}}
+			},
+			"spec.secrets.store.file.secretRefs",
+		),
+		Entry(
+			"rejects a batch size of 21",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+					Region: "eu-west-1",
+					Batch:  &v1.SecretStoreBatchSpec{Enabled: new(true), Size: new(int32(21))},
+				}}}
+			},
+			"spec.secrets.store.aws.batch.size",
+		),
+		Entry(
+			"rejects batch reads together with a container secret",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+					Region:            "eu-west-1",
+					ContainerSecretID: "camunda/app-config",
+					Batch:             &v1.SecretStoreBatchSpec{Enabled: new(true)},
+				}}}
+			},
+			"batch.enabled and containerSecretId cannot be set together",
+		),
+		Entry(
+			"accepts a container secret with batch reads turned off",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+					Region:            "eu-west-1",
+					ContainerSecretID: "arn:aws:secretsmanager:eu-west-1:123456789012:secret:app-config",
+					Batch:             &v1.SecretStoreBatchSpec{Enabled: new(false)},
+				}}}
+			},
+			"",
+		),
+		Entry(
+			"accepts an AWS store that leaves the region to Camunda",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{}}}
+			},
+			"",
+		),
+		Entry(
+			"accepts a GCP store that leaves the project to Camunda",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{}}}
+			},
+			"",
+		),
+		Entry(
+			"rejects a GCP path prefix with a slash",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					ProjectID:  "my-project",
+					PathPrefix: "camunda/",
+				}}}
+			},
+			"spec.secrets.store.gcp.pathPrefix",
+		),
+		Entry(
+			"rejects a GCP container secret ID longer than 255 characters",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					ProjectID:         "my-project",
+					ContainerSecretID: strings.Repeat("a", 256),
+				}}}
+			},
+			"spec.secrets.store.gcp.containerSecretId",
+		),
+		Entry(
+			"rejects a GCP path prefix longer than 255 characters without a container secret ID",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					PathPrefix: strings.Repeat("a", 256),
+				}}}
+			},
+			"spec.secrets.store.gcp.pathPrefix",
+		),
+		Entry(
+			"rejects a GCP path prefix and container secret ID longer than 255 characters together",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					PathPrefix:        strings.Repeat("a", 200),
+					ContainerSecretID: strings.Repeat("b", 56),
+				}}}
+			},
+			"pathPrefix and containerSecretId together must be at most 255 characters",
+		),
+		Entry(
+			"accepts a GCP path prefix and container secret ID of 255 characters together",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{
+					PathPrefix:        strings.Repeat("a", 200),
+					ContainerSecretID: strings.Repeat("b", 55),
+				}}}
+			},
+			"",
+		),
+		Entry(
+			"rejects an AWS container secret ID of only spaces",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{AWS: &v1.AWSSecretStoreSpec{
+					ContainerSecretID: "   ",
+				}}}
+			},
+			"spec.secrets.store.aws.containerSecretId",
+		),
+		Entry(
+			"rejects a GCP project ID of only spaces",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{GCP: &v1.GCPSecretStoreSpec{ProjectID: " "}}}
+			},
+			"spec.secrets.store.gcp.projectId",
+		),
+		Entry(
+			"rejects a GCP endpoint of only spaces",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = &v1.SecretsSpec{Store: v1.SecretStoreSpec{
+					GCP: &v1.GCPSecretStoreSpec{Endpoint: "\t "},
+				}}
+			},
+			"spec.secrets.store.gcp.endpoint",
+		),
+		Entry(
+			"rejects a cache maxSize of 0",
+			minimalCamundaCluster, func(o *v1.CamundaCluster) {
+				o.Spec.Secrets = fileSecrets()
+				o.Spec.Secrets.Cache = &v1.SecretCacheSpec{MaxSize: new(int32(0))}
+			},
+			"spec.secrets.cache.maxSize",
+		),
+	)
+
+	// The ttl goes in as the text a user writes, so the rule sees "90s" and
+	// "0m" and not the form that metav1.Duration encodes.
+	DescribeTable(
+		"admission of the secret cache ttl",
+		func(ttl string, wantErr string) {
+			obj := minimalCamundaCluster()
+			obj.Spec.Secrets = fileSecrets()
+			raw, err := runtime.DefaultUnstructuredConverter.ToUnstructured(obj)
+			Expect(err).NotTo(HaveOccurred())
+			u := &unstructured.Unstructured{Object: raw}
+			u.SetGroupVersionKind(v1.GroupVersion.WithKind("CamundaCluster"))
+			Expect(unstructured.SetNestedField(u.Object, ttl, "spec", "secrets", "cache", "ttl")).To(Succeed())
+
+			err = k8sClient.Create(ctx, u)
+			if wantErr == "" {
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() { _ = k8sClient.Delete(ctx, u) })
+			} else {
+				Expect(err).To(MatchError(ContainSubstring(wantErr)))
+			}
+		},
+		Entry("accepts 20m", "20m", ""),
+		Entry("accepts 1m", "1m", ""),
+		Entry("accepts 2h", "2h", ""),
+		Entry("accepts 60s", "60s", ""),
+		Entry("accepts 1h30m", "1h30m", ""),
+		Entry("rejects 60.0001s", "60.0001s", "ttl must be whole minutes, at least 1m"),
+		Entry("rejects 1m0.0005s", "1m0.0005s", "ttl must be whole minutes, at least 1m"),
+		Entry("rejects 90s", "90s", "ttl must be whole minutes, at least 1m"),
+		Entry("rejects 0m", "0m", "ttl must be whole minutes, at least 1m"),
+		Entry("rejects 30s", "30s", "ttl must be whole minutes, at least 1m"),
 	)
 
 	It("keeps the zeebe extraEnv entries of two field managers side by side", func() {
@@ -699,6 +899,11 @@ var _ = Describe("CamundaClusterPreset schema", func() {
 			minimalPreset, func(o *v1.CamundaClusterPreset) {
 				o.Spec.Cluster.ServiceAccount = &v1.ServiceAccountSpec{}
 			},
+			instanceBound,
+		),
+		Entry(
+			"rejects a secrets block",
+			minimalPreset, func(o *v1.CamundaClusterPreset) { o.Spec.Cluster.Secrets = fileSecrets() },
 			instanceBound,
 		),
 		Entry(

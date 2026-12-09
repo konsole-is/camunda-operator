@@ -20,12 +20,13 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
 // The problem messages of ValidateMerged. Tests and docs quote them, so each
@@ -34,10 +35,6 @@ const (
 	// msgMissingFields names the fields that no layer (cluster, preset, or
 	// release) provides.
 	msgMissingFields = "missing required fields: %s"
-	// msgVersionBelowFloor rejects a Camunda version below 8.9.0.
-	msgVersionBelowFloor = "version %s is below the supported floor %s"
-	// msgVersionNotThreeSegments rejects a version that is not x.y.z.
-	msgVersionNotThreeSegments = "version %s is not of the form x.y.z"
 	// msgReplicationFactorExceedsReplicas rejects more copies of a partition
 	// than there are brokers.
 	msgReplicationFactorExceedsReplicas = "zeebe.replicationFactor %d exceeds zeebe.replicas %d"
@@ -60,12 +57,17 @@ const (
 		"Keep the dash of a role ID, as in READONLY-ADMIN"
 )
 
+// msgSecretsNeedCamunda810 is the UnsupportedVersion message of a cluster
+// that sets spec.secrets on a version below 8.10.
+const msgSecretsNeedCamunda810 = "spec.secrets needs Camunda 8.10 or later, but the version is %s"
+
+// secretsSince is the version constraint of spec.secrets that
+// CheckSupportedVersion checks, in the syntax of camundaversion.Gate.
+const secretsSince = ">= 8.10.0-0"
+
 // defaultRoleEnvPrefix starts the usual form of the environment variables
 // that bind to camunda.security.initialization.default-roles.
 const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"
-
-// versionFloor is the lowest Camunda version the operator supports.
-const versionFloor = "8.9.0"
 
 // MergeSpec resolves a CamundaCluster spec against its baselines: the
 // preset, then the release over it, then spec over both, under the rules of
@@ -91,7 +93,7 @@ const versionFloor = "8.9.0"
 // whole block. A release carries only versions, images, and environment, so
 // it takes part in the version and the environment rules alone. The
 // instance-bound fields (platformConfigRef, presetRef, releaseRef,
-// externalUrl, serviceAccount, storage, backupStorageRef,
+// externalUrl, serviceAccount, secrets, storage, backupStorageRef,
 // documentStorageRef, monitoring, suspend, pause) come from spec, and a
 // preset cannot set connectors.serviceAccount.name. A nil preset or release
 // is an empty layer. The result shares no memory with spec, preset, or
@@ -119,6 +121,7 @@ func MergeSpec(
 	merged.ReleaseRef = spec.ReleaseRef
 	merged.ExternalURL = spec.ExternalURL
 	merged.ServiceAccount = spec.ServiceAccount
+	merged.Secrets = spec.Secrets
 	merged.Storage = spec.Storage
 	merged.BackupStorageRef = spec.BackupStorageRef
 	merged.DocumentStorageRef = spec.DocumentStorageRef
@@ -545,9 +548,35 @@ func ReleaseImages(merged v1.CamundaClusterSpec, release *v1.CamundaReleaseSpec)
 	return &images
 }
 
+// CheckSupportedVersion refuses a merged spec whose version is on a minor
+// that the operator does not support, or that sets spec.secrets below
+// Camunda 8.10. The failure has reason UnsupportedVersion. An empty version
+// passes, because ValidateMerged reports it.
+func CheckSupportedVersion(merged v1.CamundaClusterSpec) *conditions.PreCheckFailure {
+	if merged.Version == "" {
+		return nil
+	}
+	if err := camundaversion.Supported(merged.Version); err != nil {
+		return &conditions.PreCheckFailure{Reason: v1.ReasonUnsupportedVersion, Message: err.Error()}
+	}
+
+	if merged.Secrets != nil {
+		supported, err := camundaversion.Gate(merged.Version, secretsSince).Enabled()
+		if err != nil || !supported {
+			return &conditions.PreCheckFailure{
+				Reason:  v1.ReasonUnsupportedVersion,
+				Message: fmt.Sprintf(msgSecretsNeedCamunda810, merged.Version),
+			}
+		}
+	}
+
+	return nil
+}
+
 // ValidateMerged checks the merged spec for the rules that admission cannot
 // enforce, because a preset or a release can provide the values. The version must
-// be present, three segments, and 8.9.0 or later. The effective
+// be present. ValidateMerged does not check that the operator supports the
+// version: camundaversion.Supported does. The effective
 // replicationFactor must not exceed the effective replicas, the effective
 // partitions must be at least 1, and connectors.version must be present when
 // connectors are enabled. An extraEnv entry that reaches the brokers and that
@@ -560,8 +589,6 @@ func ValidateMerged(spec v1.CamundaClusterSpec) error {
 
 	if spec.Version == "" {
 		problems = append(problems, fmt.Sprintf(msgMissingFields, "version"))
-	} else if err := checkVersionFloor(spec.Version); err != nil {
-		problems = append(problems, err.Error())
 	}
 
 	if effective.ReplicationFactor() > effective.ZeebeReplicas() {
@@ -591,46 +618,6 @@ func ValidateMerged(spec v1.CamundaClusterSpec) error {
 	}
 
 	return nil
-}
-
-// checkVersionFloor rejects a Camunda version below versionFloor. A later
-// minor or major passes.
-func checkVersionFloor(version string) error {
-	segments, err := parseVersion(version)
-	if err != nil {
-		return err
-	}
-	floor, _ := parseVersion(versionFloor)
-
-	for i := range 3 {
-		switch {
-		case segments[i] < floor[i]:
-			return fmt.Errorf(msgVersionBelowFloor, version, versionFloor)
-		case segments[i] > floor[i]:
-			return nil
-		}
-	}
-
-	return nil
-}
-
-func parseVersion(version string) ([3]int, error) {
-	var parsed [3]int
-
-	segments := strings.Split(version, ".")
-	if len(segments) != 3 {
-		return parsed, fmt.Errorf(msgVersionNotThreeSegments, version)
-	}
-
-	for i, segment := range segments {
-		n, err := strconv.Atoi(segment)
-		if err != nil {
-			return parsed, fmt.Errorf(msgVersionNotThreeSegments, version)
-		}
-		parsed[i] = n
-	}
-
-	return parsed, nil
 }
 
 // checkDefaultRoleEnv returns one problem for each extraEnv entry that

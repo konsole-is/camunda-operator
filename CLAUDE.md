@@ -137,6 +137,7 @@ make claimpolicy-fixtures   # then `git status --porcelain test/fixtures/claimpo
 make test-version-stamp     # a stamped build reports its version, and the image builds pass it on
 go vet -tags=e2e ./test/e2e/  # go test ./... never compiles this package
 mkdocs build --strict       # catches a broken link or a missing nav entry
+make docs-sentences         # a sentence under docs/ that is too long, has a semicolon, or uses would, could, or may
 make fleet-lint             # fleet-manager/ only: eslint, prettier --check, tsc --noEmit
 make fleet-test             # fleet-manager/ only: vitest; needs make setup-envtest; keeps the log and a JUnit report in fleet-manager/test-reports
 make fleet-build            # fleet-manager/ only: next build

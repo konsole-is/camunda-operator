@@ -35,8 +35,9 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// updateGolden refreshes the golden manifests with the rendered output:
-// go test ./pkg/components/camundaoptimize/ -run Golden -update-golden
+// updateGolden refreshes the golden manifests and the version matrix with the
+// rendered output:
+// go test ./pkg/components/camundaoptimize/ -run 'Golden|VersionMatrix' -update-golden
 var updateGolden = flag.Bool("update-golden", false, "update golden files")
 
 // goldenScheme registers every type for which the golden serializer must
@@ -77,54 +78,46 @@ func previewedPodTemplate(t *testing.T, objects []client.Object) corev1.PodTempl
 	return corev1.PodTemplateSpec{}
 }
 
-// TestCamundaOptimizeGoldens pins every component of every fixture against
-// testdata/golden/<fixture>/<component>.yaml.
-func TestCamundaOptimizeGoldens(t *testing.T) {
+// The status of an Optimize trusts a component that reconciled without an
+// error to have applied its Deployment, so the Deployment is registered last.
+func TestEachComponentRegistersItsDeploymentLast(t *testing.T) {
 	t.Parallel()
 
-	for name, in := range goldenFixtures(t) {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			scheme := goldenScheme(t)
-			base := filepath.Join("testdata", "golden", name)
-
-			comps, err := Build(in)
+	for name, in := range matrixFixtures(t) {
+		for _, version := range matrixVersions {
+			comps, err := Build(atVersion(in, version))
 			require.NoError(t, err)
 			for _, comp := range comps {
-				golden.AssertComponentYAML(
-					t, filepath.Join(base, comp.GetName()+".yaml"), comp,
-					golden.WithScheme(scheme), golden.Update(*updateGolden),
+				objects := previewObjects(t, comp)
+				require.NotEmpty(t, objects)
+				assert.IsType(
+					t,
+					&appsv1.Deployment{},
+					objects[len(objects)-1],
+					"%s/%s at %s", name, comp.GetName(), version,
 				)
 			}
-
-			// The mirrored Secrets component is gated off without a copy to
-			// make, so it applies nothing and there is nothing to pin.
-			mirrors := goldenMirrors(name)
-			if len(mirrors) == 0 {
-				return
-			}
-			mirrored, err := MirroredSecretComponent(in.Optimize, mirrors)
-			require.NoError(t, err)
-			golden.AssertComponentYAML(
-				t, filepath.Join(base, mirroredComponentName+".yaml"), mirrored,
-				golden.WithScheme(scheme), golden.Update(*updateGolden),
-			)
-		})
+		}
 	}
 }
 
-// goldenMirrors returns the copied Secret data of a fixture: none for the
-// minimal one, one copy per purpose for the realistic one.
-func goldenMirrors(fixture string) map[MirrorPurpose]map[string][]byte {
-	if fixture != "realistic" {
-		return nil
-	}
+// TestMirroredSecretGolden pins the copies of the referenced Secrets against
+// testdata/golden/realistic/optimize-secrets.yaml. The version matrix pins the
+// workloads.
+func TestMirroredSecretGolden(t *testing.T) {
+	t.Parallel()
 
-	return map[MirrorPurpose]map[string][]byte{
+	mirrors := map[MirrorPurpose]map[string][]byte{
 		MirrorPurposeLicense:    {"license": []byte("golden-license")},
 		MirrorPurposeAuthClient: {"client-secret": []byte("golden-client-secret")},
 	}
+	mirrored, err := MirroredSecretComponent(fixtureRealistic(t).Optimize, mirrors)
+	require.NoError(t, err)
+
+	golden.AssertComponentYAML(
+		t, filepath.Join("testdata", "golden", "realistic", mirroredComponentName+".yaml"), mirrored,
+		golden.WithScheme(goldenScheme(t)), golden.Update(*updateGolden),
+	)
 }
 
 // Build returns the two components in reconcile order, each reporting its own

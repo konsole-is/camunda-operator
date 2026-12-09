@@ -129,7 +129,7 @@ func (r *Reconciler) finalize(ctx context.Context, mc *v1.CamundaManagementClust
 		eventReasonAttachmentRemoved,
 		eventActionFinalize,
 		"Withdrew the claims and the Console ping settings on the orchestration clusters, "+
-			"tried to remove the Web Modeler users and the login callbacks of Optimize (a failed "+
+			"tried to remove the web-modeler users and the login callbacks of Optimize (a failed "+
 			"removal has a warning event or a log line of its own), removed "+
 			"ManagementAuthConfig %q, and released the claim on the Keycloak realm",
 		components.ContractName(mc),

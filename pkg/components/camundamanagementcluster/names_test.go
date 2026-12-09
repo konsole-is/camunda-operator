@@ -41,6 +41,9 @@ func TestResourceNames(t *testing.T) {
 	assert.Equal(t, "my-management-optimize-client", OptimizeClientSecretName(mc))
 	assert.Equal(t, "my-management-identity-admin", IdentityAdminSecretName(mc))
 	assert.Equal(t, "my-management-web-modeler-pusher", PusherSecretName(mc))
+	assert.Equal(t, "my-management-hub-restapi", HubRestapiName(mc))
+	assert.Equal(t, "my-management-hub-websockets", HubWebsocketsName(mc))
+	assert.Equal(t, "my-management-hub-pusher", HubPusherSecretName(mc))
 	assert.Equal(
 		t,
 		"my-management-web-modeler-cluster-1a2b3c4d",

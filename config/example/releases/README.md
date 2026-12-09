@@ -8,7 +8,7 @@ environment that a version needs.
 
 | File | Kind | Name | Inherited through |
 | --- | --- | --- | --- |
-| `camunda-release.yaml` | `CamundaRelease` | `camunda-8-9` | `CamundaCluster.spec.releaseRef`, `ElasticsearchCluster.spec.releaseRef`, `DatabaseServer.spec.releaseRef` |
+| `camunda-release.yaml` | `CamundaRelease` | `camunda-8-10` | `CamundaCluster.spec.releaseRef`, `ElasticsearchCluster.spec.releaseRef`, `DatabaseServer.spec.releaseRef` |
 
 `CamundaRelease` is cluster scoped and passive. No controller reconciles it,
 it creates nothing, and it reports no status. The file carries no number,
@@ -35,16 +35,16 @@ also lists this directory in its `kustomization.yaml`, so
 apiVersion: core.camunda.io/v1
 kind: CamundaRelease
 metadata:
-  name: camunda-8-9
+  name: camunda-8-10
 spec:
   # renovate: datasource=docker depName=camunda/camunda
-  version: "8.9.30"
+  version: "8.10.13"
   connectors:
     # renovate: datasource=docker depName=camunda/connectors-bundle
-    version: "8.9.22"
+    version: "8.10.11"
   elasticsearch:
     # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
-    version: "9.2.8"
+    version: "9.4.10"
   databaseServer:
     version: "17"
 ```
@@ -66,7 +66,7 @@ version below each one.
   unset.
 
 The Camunda, connectors, and Elasticsearch versions are the ones the
-end-to-end suite of this repository runs, which `test/e2e/matrix/8.9.env`
+end-to-end suite of this repository runs, which `test/e2e/matrix/8.10.env`
 pins. The PostgreSQL major is the one that suite runs as well. Renovate raises
 the Camunda, connectors, and Elasticsearch versions together with that file.
 The PostgreSQL major carries no marker, because a new major is a step you take
@@ -80,13 +80,13 @@ page shows.
 
 ## Roll the fleet
 
-Raise a version in this one file, and every resource that names `camunda-8-9`
+Raise a version in this one file, and every resource that names `camunda-8-10`
 rolls to it. That is the point of a release: the version set of a platform
 lives in one place.
 
 To roll in steps, create a second release and move resources to it one at a
 time by changing `releaseRef`. Name that second release for the version it
-runs, `camunda-8-9-19` for Camunda 8.9.19, which is the convention the presets
+runs, `camunda-8-10-13` for Camunda 8.10.13, which is the convention the presets
 guide states for two releases side by side.
 
 Each kind keeps its own rule about a version it refuses. A cluster whose
@@ -108,9 +108,8 @@ pages state each rule.
   ECK operator, and PostgreSQL takes its repository from the settings of the
   class of the `DatabaseServer`, so neither has a pull reference for a release
   to replace.
-- **The versions of the management plane.** Management Identity, Console, and
-  Web Modeler each carry a patch line of their own on the
-  `CamundaManagementCluster`.
+- **The versions of the management plane.** Management Identity and Hub each
+  carry a patch line of their own on the `CamundaManagementCluster`.
 
 ## Related
 

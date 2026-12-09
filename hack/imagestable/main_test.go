@@ -43,6 +43,21 @@ POSTGRES_VERSION=17
 E2E_LABELS=
 `
 
+// entry810 holds every variable of test/e2e/matrix/8.10.env, with its values
+// of 2026-12-03.
+const entry810 = `CAMUNDA_VERSION=8.10.13
+CAMUNDA_CONNECTORS_VERSION=8.10.11
+CAMUNDA_OPTIMIZE_VERSION=8.10.13
+ELASTICSEARCH_VERSION=9.4.10
+CAMUNDA_IDENTITY_VERSION=8.10.7
+CAMUNDA_HUB_VERSION=8.10.9
+KEYCLOAK_VERSION=26.6.4
+CNPG_VERSION=1.30.2
+BARMAN_PLUGIN_VERSION=0.16.0
+POSTGRES_VERSION=17
+E2E_LABELS=
+`
+
 func TestBuild(t *testing.T) {
 	want89 := map[string]entry{
 		"camunda":                {Repository: "camunda/camunda", Version: "8.9.23"},
@@ -56,7 +71,17 @@ func TestBuild(t *testing.T) {
 		"postgres":               {Version: "17"},
 		"elasticsearch":          {Version: "9.2.8"},
 	}
-	entry810 := strings.ReplaceAll(entry89, "=8.9.", "=8.10.")
+	want810 := map[string]entry{
+		"camunda":        {Repository: "camunda/camunda", Version: "8.10.13"},
+		"connectors":     {Repository: "camunda/connectors-bundle", Version: "8.10.11"},
+		"optimize":       {Repository: "camunda/optimize", Version: "8.10.13"},
+		"identity":       {Repository: "camunda/identity", Version: "8.10.7"},
+		"hub-restapi":    {Repository: "camunda/hub", Version: "8.10.9"},
+		"hub-websockets": {Repository: "camunda/hub-websockets", Version: "8.10.9"},
+		"keycloak":       {Repository: "camunda/keycloak", TagPrefix: "quay-optimized-", Version: "26.6.4"},
+		"postgres":       {Version: "17"},
+		"elasticsearch":  {Version: "9.4.10"},
+	}
 
 	tests := []struct {
 		name    string
@@ -70,21 +95,39 @@ func TestBuild(t *testing.T) {
 			want:  map[string]map[string]entry{"8.9": want89},
 		},
 		{
-			name:  "the Web Modeler images move to the Hub repositories from 8.10",
+			name:  "the Hub version runs the Web Modeler images from the Hub repositories on 8.10",
 			files: map[string]string{"8.9.env": entry89, "8.10.env": entry810},
-			want: map[string]map[string]entry{
-				"8.9": want89,
-				"8.10": func() map[string]entry {
-					want := map[string]entry{}
-					for image, e := range want89 {
-						e.Version = strings.Replace(e.Version, "8.9.", "8.10.", 1)
-						want[image] = e
-					}
-					want["web-modeler-restapi"] = entry{Repository: "camunda/hub", Version: "8.10.10"}
-					want["web-modeler-websockets"] = entry{Repository: "camunda/hub-websockets", Version: "8.10.10"}
-					return want
-				}(),
-			},
+			want:  map[string]map[string]entry{"8.9": want89, "8.10": want810},
+		},
+		{
+			name:    "a Console version fails an 8.10 entry",
+			files:   map[string]string{"8.10.env": entry810 + "CAMUNDA_CONSOLE_VERSION=8.10.1\n"},
+			wantErr: "CAMUNDA_CONSOLE_VERSION is not used by Camunda 8.10",
+		},
+		{
+			name:    "a Web Modeler version fails an 8.10 entry",
+			files:   map[string]string{"8.10.env": entry810 + "CAMUNDA_WEB_MODELER_VERSION=8.10.1\n"},
+			wantErr: "CAMUNDA_WEB_MODELER_VERSION is not used by Camunda 8.10",
+		},
+		{
+			name:    "an 8.10 entry without the Hub version fails the run",
+			files:   map[string]string{"8.10.env": strings.Replace(entry810, "CAMUNDA_HUB_VERSION=8.10.9\n", "", 1)},
+			wantErr: "holds no CAMUNDA_HUB_VERSION",
+		},
+		{
+			name:    "a Hub version fails an 8.9 entry",
+			files:   map[string]string{"8.9.env": entry89 + "CAMUNDA_HUB_VERSION=8.9.1\n"},
+			wantErr: "CAMUNDA_HUB_VERSION is not used by Camunda 8.9",
+		},
+		{
+			name:    "an 8.9 entry without the Console version fails the run",
+			files:   map[string]string{"8.9.env": strings.Replace(entry89, "CAMUNDA_CONSOLE_VERSION=8.9.122\n", "", 1)},
+			wantErr: "holds no CAMUNDA_CONSOLE_VERSION",
+		},
+		{
+			name:    "an entry of a minor that the operator does not support fails the run",
+			files:   map[string]string{"8.9.env": entry89, "8.8.env": entry89},
+			wantErr: "8.8.env: the operator does not support Camunda 8.8",
 		},
 		{
 			name:    "a variable that maps to no image fails the run",

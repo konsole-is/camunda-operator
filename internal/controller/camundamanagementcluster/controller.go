@@ -189,11 +189,11 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 //
 // Status is written once per reconcile: the components and conditions.Stage
 // stage conditions on the in-memory CR, and the deferred FlushStatus persists
-// them together. The pass that first records the realm of the login callbacks
-// writes it once more, before the components apply, because Management
-// Identity registers those callbacks as it starts. A pass that deletes the
-// resource writes the status once, to clear that record before it gives the
-// realm back.
+// them together. Two records are written before the components apply: the
+// realm of the login callbacks, which Management Identity registers as it
+// starts, and the record of the move to Hub. A pass that deletes the resource
+// writes the status once, to clear the realm record before it gives the realm
+// back.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	var mc v1.CamundaManagementCluster
 	if err := r.APIReader.Get(ctx, req.NamespacedName, &mc); err != nil {
@@ -285,6 +285,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
+	migration, err := r.hubMigration(ctx, rec, &mc, res.Input)
+	if err != nil {
+		return ctrl.Result{}, stepHubMigration.stop(&mc, err)
+	}
+	res.Input.HubPhase = migration.Phase
+
 	// A renamed contract leaves the old name behind until the new contract is
 	// written, so the status keeps naming the old one until then.
 	previousContract := mc.Status.ManagementAuthConfig
@@ -300,7 +306,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	mc.Status.Endpoints = components.Endpoints(&mc)
 	mc.Status.ServiceAccountName = components.ServiceAccountName(&mc)
 
-	reconcileErr := reconcileComponents(ctx, rec, built.Components)
+	clearHubMigration(&mc, migration)
+	// Read before the components stage their own conditions: a step of the
+	// move keeps the transition time of the condition that the server holds.
+	stepConditionType, stepComponent := stepCondition(&mc)
+	priorStep := meta.FindStatusCondition(mc.Status.Conditions, stepConditionType).DeepCopy()
+	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
+	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
+	if !failed[stepComponent] {
+		stageHubMigration(&mc, migration, priorStep)
+	}
 	claimRefusal, claimErr := r.recordInitialClaim(ctx, &mc, res.Input.Provider.Mode)
 	claimErr = stepRecordClaim.wrap(claimErr)
 	removalRefused, userErr := r.syncWebModelerUsers(ctx, &mc, clusters, attached, rows)
@@ -311,7 +326,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// this one still has to remove.
 	var releaseErr error
 	if userErr == nil && pingErr == nil {
-		releaseErr = stepReleaseClaims.wrap(r.releaseClaims(ctx, &mc, clusters, namespaces, removalRefused))
+		releaseErr = stepReleaseClaims.wrap(r.releaseClaims(ctx, &mc, clusters, namespaces, removalRefused, true))
 	}
 	contractErr := r.writeContract(ctx, &mc, res)
 	if contractErr == nil {
@@ -336,12 +351,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		callbackFailure,
 	))
 
-	// Nothing watches the user API of a cluster or the Optimize client of the
-	// realm, so the controller comes back on its own: soon when a cluster or
-	// Keycloak refused the call, and on the converge interval to find a user
+	// Nothing watches the user API of a cluster, the Optimize client of the
+	// realm, or the pods that the move to Hub waits on, so the controller
+	// comes back on its own: soon when a cluster or Keycloak refused the call
+	// or the move waits on a pod, and on the converge interval to find a user
 	// or a login callback that somebody removed there.
 	switch {
-	case anyRow(rows, v1.ReasonBasicAuthUserFailed), len(removalRefused) > 0, callbackRetry, heldRealm:
+	case anyRow(rows, v1.ReasonBasicAuthUserFailed), len(removalRefused) > 0, callbackRetry, heldRealm,
+		migration.Polls:
 		result.RequeueAfter = r.retryInterval()
 	case convergesUsers(&mc, attached), len(res.Input.OptimizeURLs) > 0:
 		result.RequeueAfter = r.convergeInterval()
@@ -692,9 +709,8 @@ func (r *Reconciler) retryInterval() time.Duration {
 }
 
 // withdrawFromDeselected takes back what the management plane put on the
-// orchestration clusters that spec.clusterSelector and spec.namespaceSelector
-// no longer match: the Web Modeler user, the Console ping settings, and the
-// claim.
+// orchestration clusters that left its selectors: the deploy user, the
+// Console ping settings, and the claim.
 //
 // It is the half of the reconcile that a failed pre-check does not stop.
 // Nothing here reads a resolved reference, and a claim that waits for a broken
@@ -736,21 +752,30 @@ func (r *Reconciler) withdrawFromDeselected(
 		return len(refused) > 0, err
 	}
 
-	return len(refused) > 0, r.releaseClaims(ctx, mc, clusters, namespaces, refused)
+	// This path renders nothing, so the minor of the spec releases no cluster.
+	return len(refused) > 0, r.releaseClaims(ctx, mc, clusters, namespaces, refused, false)
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
-// component, so one failure does not stall the rest, and returns the first
-// error.
-func reconcileComponents(ctx context.Context, rec component.ReconcileContext, comps []*component.Component) error {
+// component, so one failure does not stall the rest. It returns the names of
+// the components that failed, and the first error.
+func reconcileComponents(
+	ctx context.Context,
+	rec component.ReconcileContext,
+	comps []*component.Component,
+) (map[string]bool, error) {
+	failed := map[string]bool{}
 	var firstErr error
 	for _, comp := range comps {
-		if err := comp.Reconcile(ctx, rec); err != nil && firstErr == nil {
-			firstErr = err
+		if err := comp.Reconcile(ctx, rec); err != nil {
+			failed[comp.GetName()] = true
+			if firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
 
-	return firstErr
+	return failed, firstErr
 }
 
 // removeAnnotation takes one annotation off the CR, through a copy for the

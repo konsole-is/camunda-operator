@@ -21,6 +21,13 @@ export interface ManagementAuthConfig {
  */
 export interface ManagementAuthConfigSpec {
   /**
+   * AdditionalAudiences are the audiences of other applications that call
+   * Optimize with the token of a person, for example Camunda Hub. Optimize
+   * 8.10 and later accepts a token with one of these audiences or with
+   * Audience. An older Optimize ignores them.
+   */
+  additionalAudiences?: string[];
+  /**
    * Audience is the audience that access tokens for this client must have.
    */
   audience: string;
@@ -37,6 +44,13 @@ export interface ManagementAuthConfigSpec {
    * ClientID is the ID of the client that Optimize signs in with.
    */
   clientId: string;
+  /**
+   * ClientIDClaim is the token claim that holds the ID of a machine client.
+   * Optimize 8.10 and later reads it. Empty means that Optimize treats each
+   * token as the token of a person, and the Optimize API answers 401 to
+   * each client.
+   */
+  clientIdClaim?: string;
   /**
    * ClientSecretRef names the Secret key that holds the secret of that
    * client.
@@ -72,6 +86,12 @@ export interface ManagementAuthConfigSpec {
    * TokenURL is the OIDC token endpoint for machine-to-machine tokens.
    */
   tokenUrl: string;
+  /**
+   * UsernameClaim is the token claim that holds the username of a person.
+   * Optimize 8.10 and later reads it. Empty means the default of Optimize,
+   * which is "sub".
+   */
+  usernameClaim?: string;
 }
 /**
  * status defines the observed state of ManagementAuthConfig

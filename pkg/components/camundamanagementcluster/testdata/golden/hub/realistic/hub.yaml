@@ -1,0 +1,391 @@
+apiVersion: v1
+data:
+  app-key: Z29sZGVuLXB1c2hlci1rZXk=
+  app-secret: Z29sZGVuLXB1c2hlci1zZWNyZXQ=
+kind: Secret
+metadata:
+  annotations:
+    credentials.camunda.io/expected-uid: cccccccc-dddd-eeee-ffff-000000000000
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-pusher
+  namespace: camunda
+type: Opaque
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-restapi
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-restapi
+  namespace: camunda
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: http
+  - name: management
+    port: 8091
+    protocol: TCP
+    targetPort: management
+  selector:
+    camunda.io/component: hub-restapi
+    camunda.io/hub-serving: "true"
+    camunda.io/management-cluster: my-management
+status:
+  loadBalancer: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-websockets
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-websockets
+  namespace: camunda
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: http
+  selector:
+    camunda.io/component: hub-websockets
+    camunda.io/management-cluster: my-management
+status:
+  loadBalancer: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-websockets
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-websockets
+  namespace: camunda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      camunda.io/component: hub-websockets
+      camunda.io/management-cluster: my-management
+  strategy: {}
+  template:
+    metadata:
+      annotations:
+        camunda.io/config-hash: b54b65b951ddec91
+        camunda.io/service-account-hash: 9b37da76ec7aa7bf
+      labels:
+        camunda.io/component: hub-websockets
+        camunda.io/management-cluster: my-management
+        team: platform
+    spec:
+      containers:
+      - env:
+        - name: PUSHER_APP_ID
+          value: hub
+        - name: PUSHER_APP_KEY
+          valueFrom:
+            secretKeyRef:
+              key: app-key
+              name: my-management-hub-pusher
+        - name: PUSHER_APP_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: app-secret
+              name: my-management-hub-pusher
+        - name: PUSHER_APP_PATH
+          value: /hub-ws
+        image: camunda/hub-websockets:8.10.9
+        name: websockets
+        ports:
+        - containerPort: 8060
+          name: http
+          protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /up
+            port: http
+          periodSeconds: 10
+        resources: {}
+        startupProbe:
+          failureThreshold: 60
+          httpGet:
+            path: /up
+            port: http
+          periodSeconds: 5
+      serviceAccountName: my-management-hub
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: hub-restapi
+    camunda.io/management-cluster: my-management
+  name: my-management-hub-restapi
+  namespace: camunda
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      camunda.io/component: hub-restapi
+      camunda.io/management-cluster: my-management
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        camunda.io/config-hash: 437dc8341b951b73
+        camunda.io/service-account-hash: 9b37da76ec7aa7bf
+      labels:
+        camunda.io/component: hub-restapi
+        camunda.io/hub-serving: "true"
+        camunda.io/management-cluster: my-management
+    spec:
+      containers:
+      - env:
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres.camunda.svc:5432/hub
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              key: username
+              name: hub-db-credentials
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: hub-db-credentials
+        - name: SPRING_MAIL_HOST
+          value: smtp.example.com
+        - name: SPRING_MAIL_PORT
+          value: "587"
+        - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE
+          value: "false"
+        - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH
+          value: "true"
+        - name: CAMUNDA_HUB_MAIL_FROMADDRESS
+          value: noreply@example.com
+        - name: CAMUNDA_HUB_MAIL_FROMNAME
+          value: Camunda Hub
+        - name: SPRING_MAIL_USERNAME
+          valueFrom:
+            secretKeyRef:
+              key: username
+              name: smtp-credentials
+        - name: SPRING_MAIL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: smtp-credentials
+        - name: CAMUNDA_HUB_SERVER_URL
+          value: https://camunda.example.com/hub
+        - name: CAMUNDA_HUB_SERVER_HTTPSONLY
+          value: "true"
+        - name: SERVER_SERVLET_CONTEXTPATH
+          value: /hub
+        - name: CAMUNDA_HUB_OAUTH2_CLIENTID
+          value: web-modeler
+        - name: CAMUNDA_IDENTITY_BASEURL
+          value: http://my-management-identity.camunda.svc:80
+        - name: CAMUNDA_IDENTITY_TYPE
+          value: GENERIC
+        - name: CAMUNDA_HUB_SECURITY_JWT_AUDIENCE_INTERNALAPI
+          value: web-modeler-api
+        - name: CAMUNDA_HUB_SECURITY_JWT_AUDIENCE_PUBLICAPI
+          value: hub-public
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI
+          value: https://login.example.com
+        - name: CAMUNDA_IDENTITY_ISSUERBACKENDURL
+          value: https://login.example.com
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI
+          value: https://login.example.com/.well-known/jwks.json
+        - name: CAMUNDA_IDENTITY_USERNAMECLAIM
+          value: preferred_username
+        - name: CAMUNDA_HUB_PUSHER_HOST
+          value: my-management-hub-websockets.camunda.svc
+        - name: CAMUNDA_HUB_PUSHER_PORT
+          value: "80"
+        - name: CAMUNDA_HUB_PUSHER_APPID
+          value: hub
+        - name: CAMUNDA_HUB_PUSHER_KEY
+          valueFrom:
+            secretKeyRef:
+              key: app-key
+              name: my-management-hub-pusher
+        - name: CAMUNDA_HUB_PUSHER_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: app-secret
+              name: my-management-hub-pusher
+        - name: CAMUNDA_HUB_PUSHER_CLIENT_HOST
+          value: camunda.example.com
+        - name: CAMUNDA_HUB_PUSHER_CLIENT_PORT
+          value: "443"
+        - name: CAMUNDA_HUB_PUSHER_CLIENT_PATH
+          value: /hub-ws
+        - name: CAMUNDA_HUB_PUSHER_CLIENT_FORCETLS
+          value: "true"
+        - name: CAMUNDA_LICENSE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: license
+              name: my-management-management-license
+        - name: CAMUNDA_HUB_CLUSTERS_0_ID
+          value: 11111111-2222-3333-4444-555555555555
+        - name: CAMUNDA_HUB_CLUSTERS_0_NAME
+          value: prod-ns/prod
+        - name: CAMUNDA_HUB_CLUSTERS_0_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_0_AUTHENTICATION
+          value: BEARER_TOKEN
+        - name: CAMUNDA_HUB_CLUSTERS_0_AUTHORIZATIONS_ENABLED
+          value: "true"
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_NAME
+          value: Orchestration Cluster
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_TYPE
+          value: orchestration
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_GRPC
+          value: grpc://prod-gateway.prod-ns.svc:26500
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_REST
+          value: http://prod-gateway.prod-ns.svc:8080
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_0_URLS_READINESS
+          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_NAME
+          value: Admin
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_TYPE
+          value: admin
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_URLS_WEBAPP
+          value: https://prod.example.com/admin
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_1_URLS_READINESS
+          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_NAME
+          value: Operate
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_TYPE
+          value: operate
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_WEBAPP
+          value: https://prod.example.com/operate
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_2_URLS_READINESS
+          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_NAME
+          value: Tasklist
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_TYPE
+          value: tasklist
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_WEBAPP
+          value: https://prod.example.com/tasklist
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_3_URLS_READINESS
+          value: http://prod-gateway.prod-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_NAME
+          value: Connectors
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_TYPE
+          value: connectors
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_VERSION
+          value: 8.9.22
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_REST
+          value: http://prod-connectors.prod-ns.svc:8080
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_4_URLS_READINESS
+          value: http://prod-connectors.prod-ns.svc:8080/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_NAME
+          value: Optimize
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_TYPE
+          value: optimize
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_VERSION
+          value: 8.9.30
+        - name: CAMUNDA_HUB_CLUSTERS_0_COMPONENTS_5_URLS_WEBAPP
+          value: https://optimize.example.com
+        - name: CAMUNDA_HUB_CLUSTERS_1_ID
+          value: 66666666-7777-8888-9999-000000000000
+        - name: CAMUNDA_HUB_CLUSTERS_1_NAME
+          value: staging-ns/staging
+        - name: CAMUNDA_HUB_CLUSTERS_1_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_1_AUTHENTICATION
+          value: BASIC
+        - name: CAMUNDA_HUB_CLUSTERS_1_AUTHORIZATIONS_ENABLED
+          value: "true"
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_NAME
+          value: Orchestration Cluster
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_TYPE
+          value: orchestration
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_URLS_GRPC
+          value: grpc://staging-gateway.staging-ns.svc:26500
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_URLS_REST
+          value: http://staging-gateway.staging-ns.svc:8080
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_0_URLS_READINESS
+          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_NAME
+          value: Admin
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_TYPE
+          value: admin
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_1_URLS_READINESS
+          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_NAME
+          value: Operate
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_TYPE
+          value: operate
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_2_URLS_READINESS
+          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_NAME
+          value: Tasklist
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_TYPE
+          value: tasklist
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_VERSION
+          value: 8.9.9
+        - name: CAMUNDA_HUB_CLUSTERS_1_COMPONENTS_3_URLS_READINESS
+          value: http://staging-gateway.staging-ns.svc:9600/actuator/health/readiness
+        - name: CAMUNDA_HUB_FEATURE_AIENABLED
+          value: "false"
+        image: camunda/hub:8.10.9
+        livenessProbe:
+          httpGet:
+            path: /health/liveness
+            port: management
+          periodSeconds: 10
+        name: restapi
+        ports:
+        - containerPort: 8081
+          name: http
+          protocol: TCP
+        - containerPort: 8091
+          name: management
+          protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /health/readiness
+            port: management
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: 1Gi
+        startupProbe:
+          failureThreshold: 60
+          httpGet:
+            path: /health/readiness
+            port: management
+          periodSeconds: 5
+      serviceAccountName: my-management-hub

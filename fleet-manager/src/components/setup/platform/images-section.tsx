@@ -20,6 +20,8 @@ export const IMAGE_LABELS: Readonly<Record<ImageField, string>> = {
   console: "Console",
   webModelerRestapi: "Web Modeler REST API",
   webModelerWebsockets: "Web Modeler websockets",
+  hubRestapi: "Hub REST API",
+  hubWebsockets: "Hub websockets",
   keycloak: "Keycloak",
 };
 
@@ -75,7 +77,7 @@ export function ImagesSection({
               ? "No Camunda version is known for the clusters and management planes that use this config. "
               : "No cluster or management plane uses this config. "}
           The defaults are those of Camunda {defaults.minors[0]}, the newest in
-          the images table.
+          the images table with Console.
         </p>
       )}
       <div className="flex flex-col gap-5">

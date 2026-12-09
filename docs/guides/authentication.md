@@ -4,7 +4,7 @@ You choose the authentication method once per environment, on a `CamundaPlatform
 
 The orchestration cluster supports two methods: `basic` and `oidc`. The operator uses `basic` when the platform config has no `auth` block.
 
-This guide covers the orchestration cluster. Management Identity, Console, Web Modeler, and Optimize sign in through the management plane. See [CamundaManagementCluster](../crds/camundamanagementcluster.md) and [CamundaOptimize](../crds/camundaoptimize.md#authentication).
+This guide covers the orchestration cluster. Management Identity, Hub, and Optimize sign in through the management plane, and so do Console and Web Modeler on Camunda 8.9. See [CamundaManagementCluster](../crds/camundamanagementcluster.md) and [CamundaOptimize](../crds/camundaoptimize.md#authentication).
 
 For the whole OIDC setup in one place, read [A complete OIDC example](#a-complete-oidc-example).
 
@@ -447,4 +447,4 @@ The identity provider has one confidential client `camunda`. Its access tokens c
 - [CamundaPlatformConfig](../crds/camundaplatformconfig.md): the authentication method and the identity provider connection.
 - [CamundaCluster](../crds/camundacluster.md): the per-cluster client, the administrators, and `externalUrl`.
 - [CamundaClusterPreset](../crds/camundaclusterpreset.md): the baseline between the platform config and the cluster, and the merge rules.
-- [CamundaManagementCluster](../crds/camundamanagementcluster.md): sign-in for Management Identity, Console, Web Modeler, and Optimize.
+- [CamundaManagementCluster](../crds/camundamanagementcluster.md): sign-in for Management Identity, Hub, Console, Web Modeler, and Optimize.

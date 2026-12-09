@@ -7,6 +7,7 @@ import {
   KEYCLOAK_RESTART_WARNING,
   type Running,
   defaultRelease,
+  hubOnlyMinor,
   prefillNote,
   versionChangeWarnings,
   versionError,
@@ -81,6 +82,73 @@ describe("versionPrefill", () => {
   it("is undefined for a minor that the table does not hold, and without a release", () => {
     expect(versionPrefill(table, release("r", "8.10.1"))).toBeUndefined();
     expect(versionPrefill(table, undefined)).toBeUndefined();
+  });
+
+  it("takes the newest minor with Console for a minor whose images have no Console", () => {
+    const hub = parseImagesTable({
+      schemaVersion: 1,
+      minors: {
+        ...table.minors,
+        "8.10": {
+          identity: { repository: "camunda/identity", version: "8.10.7" },
+          "hub-restapi": {
+            repository: "camunda/hub",
+            version: "8.10.9",
+          },
+          keycloak: {
+            repository: "camunda/keycloak",
+            tagPrefix: "quay-optimized-",
+            version: "26.6.4",
+          },
+        },
+      },
+    });
+
+    expect(versionPrefill(hub, release("r", "8.10.13"))).toEqual({
+      release: "r",
+      minor: "8.9",
+      versions: {
+        identity: "8.9.10",
+        console: "8.9.122",
+        webModeler: "8.9.11",
+        keycloak: "26.6.4",
+      },
+    });
+  });
+
+  it("is undefined when no minor of the table has Console", () => {
+    const hubOnly = parseImagesTable({
+      schemaVersion: 1,
+      minors: {
+        "8.10": {
+          identity: { repository: "camunda/identity", version: "8.10.7" },
+        },
+      },
+    });
+
+    expect(versionPrefill(hubOnly, release("r", "8.10.13"))).toBeUndefined();
+  });
+});
+
+describe("hubOnlyMinor", () => {
+  const hub = parseImagesTable({
+    schemaVersion: 1,
+    minors: {
+      ...table.minors,
+      "8.10": {
+        identity: { repository: "camunda/identity", version: "8.10.7" },
+      },
+    },
+  });
+
+  it("gives a minor that the table holds without Console", () => {
+    expect(hubOnlyMinor(hub, release("r", "8.10.13"))).toBe("8.10");
+  });
+
+  it("is undefined for a minor with Console, a minor the table lacks, and no release", () => {
+    expect(hubOnlyMinor(hub, release("r", "8.9.23"))).toBeUndefined();
+    expect(hubOnlyMinor(hub, release("r", "8.11.0"))).toBeUndefined();
+    expect(hubOnlyMinor(hub, undefined)).toBeUndefined();
   });
 });
 

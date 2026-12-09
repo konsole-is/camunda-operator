@@ -446,8 +446,9 @@ type CamundaClusterSpec struct {
 	ReleaseRef string `json:"releaseRef,omitempty"`
 	// Version is the Camunda version to deploy, as a full semantic version.
 	// Required unless the resolved release provides it. Forbidden in a
-	// preset. The operator refuses a version below 8.9.0, also when it comes
-	// from the release. The operator also refuses a version below the
+	// preset. The operator refuses a version whose minor it does not support,
+	// with Ready reason UnsupportedVersion, also when the version comes from
+	// the release. The operator also refuses a version below the
 	// version that the brokers run, with Ready reason VersionDowngradeRefused.
 	// The annotation camunda.io/allow-version-downgrade on the CamundaCluster,
 	// set to that version, permits it.
@@ -477,6 +478,14 @@ type CamundaClusterSpec struct {
 	// of that name that you created stays.
 	// +optional
 	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
+	// Secrets configures the store that the cluster resolves process secrets
+	// from: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager.
+	// Every workload except the connectors reads the store. The AWS and GCP
+	// stores authenticate through the workload identity of serviceAccount.
+	// Needs Camunda 8.10 or later: on an older version, Ready is False with
+	// reason UnsupportedVersion. Forbidden in a preset.
+	// +optional
+	Secrets *SecretsSpec `json:"secrets,omitempty"`
 	// Auth holds the credentials of this cluster and the identities that get
 	// its admin role. Under OIDC, it holds the client credentials and the
 	// administrators. Under basic authentication, it holds the admin
@@ -510,11 +519,11 @@ type CamundaClusterSpec struct {
 	// own entry next to yours. One applied manifest cannot hold two entries
 	// with the same name.
 	//
-	// A CamundaManagementCluster that serves this cluster owns the four
-	// CAMUNDA_CONSOLE_PING_ entries (CAMUNDA_HUB_PING_ on Camunda 8.10 and
-	// later). It replaces what you set under these names. If your entry under
-	// one of these names has valueFrom, the management cluster removes it. One
-	// entry cannot hold a value and a reference together.
+	// A CamundaManagementCluster that runs Console and serves this cluster
+	// owns the four CAMUNDA_CONSOLE_PING_ entries. It replaces what you set
+	// under these names. If your entry under one of these names has
+	// valueFrom, the management cluster removes it. One entry cannot hold a
+	// value and a reference together.
 	//
 	// Two field managers that apply the same name do not conflict, because the
 	// merge is per field inside the entry. One manager can own value and the
@@ -661,6 +670,13 @@ type CamundaClusterStatus struct {
 	// sets connectors.serviceAccount, and when connectors are not enabled.
 	// +optional
 	ConnectorsServiceAccountName string `json:"connectorsServiceAccountName,omitempty"`
+	// ConnectorsVersion is the version of the connectors that the operator
+	// deployed last, for example 8.9.7. It is empty when connectors are not
+	// enabled, and before the first deployment. A failed check or a refused
+	// change keeps the value, so it tells the version that runs and not the
+	// one that spec.connectors.version asks for.
+	// +optional
+	ConnectorsVersion string `json:"connectorsVersion,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or it follows the conditions of the components that
 	// the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,

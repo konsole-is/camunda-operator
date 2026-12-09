@@ -47,6 +47,7 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.management.identityProvider.keycloak) || has(self.versions.keycloak)",message="versions.keycloak is required with the keycloak identity provider"
 // +kubebuilder:validation:XValidation:rule="!has(self.management.console) || has(self.versions.console)",message="versions.console is required when management.console is set"
 // +kubebuilder:validation:XValidation:rule="!has(self.management.webModeler) || has(self.versions.webModeler)",message="versions.webModeler is required when management.webModeler is set"
+// +kubebuilder:validation:XValidation:rule="!has(self.management.hub) || has(self.versions.hub)",message="versions.hub is required when management.hub is set"
 type CamundaManagementClusterClaimSpec struct {
 	// Environments are the names of the Environments that the plane serves.
 	// The plane serves the CamundaClusters in the namespaces of these
@@ -59,9 +60,9 @@ type CamundaManagementClusterClaimSpec struct {
 	// +kubebuilder:validation:items:MaxLength=63
 	Environments []string `json:"environments"`
 	// ClusterSelector selects the CamundaClusters that Console and Web
-	// Modeler serve, in the namespaces of the environments. An unset
-	// selector selects no cluster. An empty selector ({}) selects every
-	// cluster.
+	// Modeler, or Hub, serve, in the namespaces of the environments. An
+	// unset selector selects no cluster. An empty selector ({}) selects
+	// every cluster.
 	// +optional
 	ClusterSelector *metav1.LabelSelector `json:"clusterSelector,omitempty"`
 	// PlatformConfigRef names the CamundaPlatformConfig of the plane. Empty
@@ -72,13 +73,13 @@ type CamundaManagementClusterClaimSpec struct {
 	// +optional
 	PlatformConfigRef string `json:"platformConfigRef,omitempty"`
 	// Management holds the settings of the plane that the claim can set: the
-	// identity provider, Management Identity, Console, and Web Modeler. The
-	// versions are in versions. The database references come from the
+	// identity provider, Management Identity, Console, Web Modeler, and Hub.
+	// The versions are in versions. The database references come from the
 	// management-database section.
 	Management ManagementOverrides `json:"management"`
 	// Versions holds the version of each component of the plane. The fleet
 	// manager fills them from its images table, because Identity, Console,
-	// and Web Modeler have their own version lines. For example, with
+	// Web Modeler, and Hub have their own version lines. For example, with
 	// Camunda 8.9.23, Identity is 8.9.10.
 	Versions ManagementVersions `json:"versions"`
 	// Plugins holds the registration that the claim selects for each
@@ -119,6 +120,8 @@ type CamundaManagementClusterClaimSpec struct {
 // +kubebuilder:validation:XValidation:rule="has(self.identityProvider.oidc) ? has(self.identity.admin.claimName) : has(self.identity.admin.username)",message="identity.admin: set claimName and claimValue in oidc mode, username in the keycloak modes"
 // +kubebuilder:validation:XValidation:rule="!has(self.identityProvider.oidc) || !has(self.identity.admin.passwordSecretRef)",message="identity.admin.passwordSecretRef applies to the keycloak modes only"
 // +kubebuilder:validation:XValidation:rule="!has(self.webModeler) || has(self.identityProvider.oidc) || has(self.identity.admin.email)",message="identity.admin.email is required when webModeler is set in a keycloak mode"
+// +kubebuilder:validation:XValidation:rule="!has(self.hub) || (!has(self.console) && !has(self.webModeler))",message="hub replaces console and webModeler; remove them"
+// +kubebuilder:validation:XValidation:rule="!has(self.hub) || has(self.identityProvider.oidc) || has(self.identity.admin.email)",message="identity.admin.email is required when hub is set in a keycloak mode"
 type ManagementOverrides struct {
 	// IdentityProvider selects where users sign in. Exactly one of keycloak,
 	// externalKeycloak, or oidc is set. The mode can change after creation.
@@ -134,6 +137,11 @@ type ManagementOverrides struct {
 	// Web Modeler.
 	// +optional
 	WebModeler *WebModelerOverrides `json:"webModeler,omitempty"`
+	// Hub configures Camunda Hub, which replaces Console and Web Modeler in
+	// Camunda 8.10. While it is unset, the plane has no Hub. It excludes
+	// console and webModeler, and it needs versions.identity 8.10 or later.
+	// +optional
+	Hub *HubOverrides `json:"hub,omitempty"`
 }
 
 // ManagementIdentityProvider holds one of the three identity provider modes
@@ -252,6 +260,40 @@ type WebModelerOverrides struct {
 	Websockets *v1.WorkloadSpec `json:"websockets,omitempty"`
 }
 
+// HubOverrides configures Hub for a plane claim. versions.hub is required
+// while it is set.
+type HubOverrides struct {
+	// ExternalURL is the URL where browsers reach Hub. The claim controller
+	// refuses this field with the reason SlotConflict when the access section
+	// has a selection, because the access section then gives the URL.
+	// Without a selection, set it here.
+	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https') && url(self).getHostname() != ''",message="externalUrl must be a valid http or https URL"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('%')",message="externalUrl must carry no percent-encoded character: the operator passes the decoded path to Hub"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('\\\\')",message="externalUrl must carry no backslash: browsers read one in the path as a slash, and the operator does not"
+	// +kubebuilder:validation:XValidation:rule="!self.matches('^[^?#]*/[.][.]?([/?#]|$)')",message="externalUrl must carry no . or .. path segment: browsers remove them, and the operator does not"
+	// +optional
+	ExternalURL string `json:"externalUrl,omitempty"`
+	// WebsocketsExternalURL is the URL where browsers get the live updates
+	// of Hub. The claim controller refuses this field with the reason
+	// SlotConflict when the access section has a selection, because the
+	// access section then gives the URL. Without a selection, set it here.
+	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https') && url(self).getHostname() != ''",message="websocketsExternalUrl must be a valid http or https URL"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('%')",message="websocketsExternalUrl must carry no percent-encoded character: the operator passes the decoded path to Hub"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('\\\\')",message="websocketsExternalUrl must carry no backslash: browsers read one in the path as a slash, and the operator does not"
+	// +kubebuilder:validation:XValidation:rule="!self.matches('^[^?#]*/[.][.]?([/?#]|$)')",message="websocketsExternalUrl must carry no . or .. path segment: browsers remove them, and the operator does not"
+	// +optional
+	WebsocketsExternalURL string `json:"websocketsExternalUrl,omitempty"`
+	// Mail configures the SMTP server that Hub sends notifications through.
+	// Hub does not start without mail.fromAddress.
+	Mail v1.WebModelerMailSpec `json:"mail"`
+	// Restapi configures the workload of the restapi process.
+	// +optional
+	Restapi *v1.WorkloadSpec `json:"restapi,omitempty"`
+	// Websockets configures the workload of the websockets process.
+	// +optional
+	Websockets *v1.WorkloadSpec `json:"websockets,omitempty"`
+}
+
 // ManagementVersions holds the version of each component of a plane claim,
 // each as a full semantic version.
 type ManagementVersions struct {
@@ -273,6 +315,11 @@ type ManagementVersions struct {
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	// +optional
 	WebModeler string `json:"webModeler,omitempty"`
+	// Hub is the Hub version, for example 8.10.9. It is required while
+	// management.hub is set.
+	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
+	// +optional
+	Hub string `json:"hub,omitempty"`
 }
 
 // CamundaManagementClusterClaimStatus is the state of a plane claim. The

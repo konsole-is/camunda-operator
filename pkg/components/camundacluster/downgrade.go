@@ -17,8 +17,10 @@ limitations under the License.
 package camundacluster
 
 import (
+	"fmt"
 	"math"
 	"strconv"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 )
@@ -95,4 +97,23 @@ func NextMinor(version string) string {
 	}
 
 	return strconv.Itoa(parsed[0]) + "." + strconv.Itoa(parsed[1]+1)
+}
+
+func parseVersion(version string) ([3]int, error) {
+	var parsed [3]int
+
+	segments := strings.Split(version, ".")
+	if len(segments) != 3 {
+		return parsed, fmt.Errorf("version %s is not of the form x.y.z", version)
+	}
+
+	for i, segment := range segments {
+		n, err := strconv.Atoi(segment)
+		if err != nil {
+			return parsed, fmt.Errorf("version %s is not of the form x.y.z", version)
+		}
+		parsed[i] = n
+	}
+
+	return parsed, nil
 }

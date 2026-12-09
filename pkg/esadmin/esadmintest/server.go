@@ -70,6 +70,9 @@ var explainStatuses = map[string]string{
 	"no_attempt":          "no_attempt",
 }
 
+// DefaultVersion is the server version that a new fake reports.
+const DefaultVersion = "9.4.10"
+
 // The path segments that name an API of the fake.
 const (
 	snapshotPath = "_snapshot"
@@ -148,9 +151,9 @@ type RestoreRequest struct {
 // The operations that the inherited FailNext and DropNext name are
 // "repository", "snapshotCreate", "snapshotStatus", "snapshotDelete",
 // "repositoryGet", "snapshotRestore", "indexResolve", "indexDelete",
-// "recovery", "shards", "explain", "reload", and "stats". "shards" is the
-// shard health read. A failing operation answers 500; a dropped one closes the
-// connection.
+// "recovery", "shards", "explain", "reload", "stats", and "version".
+// "shards" is the shard health read. A failing operation answers 500; a
+// dropped one closes the connection.
 //
 // SetIndices seeds the indices that the fake holds. A resolution, a delete,
 // a recovery, and a shard health read match their target against that set
@@ -201,6 +204,9 @@ type Server struct {
 
 	// nodeFS drives _nodes/stats/fs, keyed by node name.
 	nodeFS map[string]nodeFS
+
+	// version is the server version that GET / reports.
+	version string
 }
 
 // nodeFS is the filesystem report of one node.
@@ -238,7 +244,16 @@ func newServer() *Server {
 		aliases:         map[string][]string{},
 		shards:          map[string][]Shard{},
 		nodeFS:          map[string]nodeFS{"node-0": {total: 100 << 30, used: 10 << 30}},
+		version:         DefaultVersion,
 	}
+}
+
+// SetVersion sets the server version that GET / reports. The fake starts
+// with DefaultVersion.
+func (s *Server) SetVersion(version string) {
+	s.Lock()
+	defer s.Unlock()
+	s.version = version
 }
 
 // Repository returns the registered repository name, or nil.
@@ -444,6 +459,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	route, _ = url.PathUnescape(route)
 
 	switch {
+	case route == "":
+		s.handleVersion(w, r)
+
 	case r.Method == http.MethodPost && route == "_nodes/reload_secure_settings":
 		if s.Dropping(w, "reload") {
 			return
@@ -482,6 +500,27 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	default:
 		errorBody(w, http.StatusNotFound, "unknown path "+r.URL.Path)
 	}
+}
+
+// handleVersion serves GET / with the server version.
+func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		errorBody(w, http.StatusMethodNotAllowed, "unknown method "+r.Method+" on /")
+		return
+	}
+	if s.Dropping(w, "version") {
+		return
+	}
+	if s.Failing("version") {
+		errorBody(w, http.StatusInternalServerError, "injected version failure")
+		return
+	}
+	adminhttptest.WriteJSON(w, http.StatusOK, map[string]any{
+		"name":         "node-0",
+		"cluster_name": "fake",
+		"version":      map[string]any{"number": s.version},
+		"tagline":      "You Know, for Search",
+	})
 }
 
 // handleStats serves GET /_nodes/stats/fs with the filesystem of each node.

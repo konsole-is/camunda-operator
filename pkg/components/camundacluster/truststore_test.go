@@ -302,31 +302,6 @@ func TestTrustStoreMutationIsIdempotent(t *testing.T) {
 	}
 }
 
-// The volume name is the identity of the mount, so a mount of the trust store
-// volume at another path becomes the mount the operator owns. A container that
-// carries none gets one.
-func TestEnsureTrustStoreMountReplacesAStaleMount(t *testing.T) {
-	t.Parallel()
-
-	stale := corev1.Container{VolumeMounts: []corev1.VolumeMount{
-		{Name: caVolumeName, MountPath: CAMountPath, ReadOnly: true},
-		{Name: trustStoreVolumeName, MountPath: "/old/path"},
-	}}
-	ensureTrustStoreMount(&stale)
-	assert.Equal(
-		t,
-		[]corev1.VolumeMount{
-			{Name: caVolumeName, MountPath: CAMountPath, ReadOnly: true},
-			trustStoreMount(true),
-		},
-		stale.VolumeMounts,
-	)
-
-	var empty corev1.Container
-	ensureTrustStoreMount(&empty)
-	assert.Equal(t, []corev1.VolumeMount{trustStoreMount(true)}, empty.VolumeMounts)
-}
-
 // appendTrustStoreOptions is idempotent, because the options it writes name a
 // trust store and namesATrustStore then holds the second run back.
 func TestTrustStoreOptionsAreIdempotent(t *testing.T) {

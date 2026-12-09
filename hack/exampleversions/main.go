@@ -159,15 +159,9 @@ var pins = []pin{
 	},
 	{
 		file:   "camunda-management-cluster/keycloak/06-management-cluster.yaml",
-		path:   "spec.console.version",
-		env:    "CAMUNDA_CONSOLE_VERSION",
-		marker: "datasource=docker depName=camunda/console",
-	},
-	{
-		file:   "camunda-management-cluster/keycloak/06-management-cluster.yaml",
-		path:   "spec.webModeler.version",
-		env:    "CAMUNDA_WEB_MODELER_VERSION",
-		marker: "datasource=docker depName=camunda/web-modeler-restapi",
+		path:   "spec.hub.version",
+		env:    "CAMUNDA_HUB_VERSION",
+		marker: "datasource=docker depName=camunda/hub",
 	},
 	{
 		file:   "camunda-management-cluster/keycloak/09-optimize.yaml",
@@ -183,15 +177,9 @@ var pins = []pin{
 	},
 	{
 		file:   "camunda-management-cluster/oidc/06-management-cluster.yaml",
-		path:   "spec.console.version",
-		env:    "CAMUNDA_CONSOLE_VERSION",
-		marker: "datasource=docker depName=camunda/console",
-	},
-	{
-		file:   "camunda-management-cluster/oidc/06-management-cluster.yaml",
-		path:   "spec.webModeler.version",
-		env:    "CAMUNDA_WEB_MODELER_VERSION",
-		marker: "datasource=docker depName=camunda/web-modeler-restapi",
+		path:   "spec.hub.version",
+		env:    "CAMUNDA_HUB_VERSION",
+		marker: "datasource=docker depName=camunda/hub",
 	},
 }
 
@@ -200,7 +188,7 @@ func main() {
 	flag.Parse()
 
 	if *matrixFile == "" {
-		fmt.Fprintln(os.Stderr, "-matrix names the matrix entry to check against, for example test/e2e/matrix/8.9.env")
+		fmt.Fprintln(os.Stderr, "-matrix names the matrix entry to check against, for example test/e2e/matrix/8.10.env")
 		flag.Usage()
 		os.Exit(2)
 	}

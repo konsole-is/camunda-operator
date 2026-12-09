@@ -67,25 +67,33 @@ const (
 const grpcScheme = "grpc://"
 
 // clustersEnv renders the cluster list of Web Modeler: one numbered block per
-// cluster that Web Modeler can deploy to, in the order of clusters.
-//
-// A cluster that publishes no gateway endpoints is left out, and the numbering
-// closes over it, because Web Modeler stops reading at the first index it does
-// not find. Such a cluster appears in status.clusters with the reason NotReady
-// instead.
+// cluster that Web Modeler can deploy to, in the order of clusters, with the
+// rules of numberClusters.
 //
 // An oidc cluster takes the token of the person who is signed in. A basic-auth
 // cluster takes a user name and a password that Web Modeler asks the person
 // for; the operator publishes a user for that in
 // WebModelerClusterUserSecretName, because no setting can carry them.
 func clustersEnv(clusters []AttachedCluster) []corev1.EnvVar {
+	return numberClusters(clusters, clusterEnv)
+}
+
+// numberClusters renders the block of each cluster, numbered from zero in the
+// order of clusters. A cluster that publishes no gateway endpoints is left
+// out, and the numbering closes over it, because Web Modeler and Hub stop
+// reading at the first index they do not find. Such a cluster appears in
+// status.clusters with the reason NotReady instead.
+func numberClusters(
+	clusters []AttachedCluster,
+	block func(cluster AttachedCluster, index int) []corev1.EnvVar,
+) []corev1.EnvVar {
 	var env []corev1.EnvVar
 	index := 0
 	for _, cluster := range clusters {
 		if cluster.GRPCEndpoint == "" || cluster.RESTEndpoint == "" {
 			continue
 		}
-		env = append(env, clusterEnv(cluster, index)...)
+		env = append(env, block(cluster, index)...)
 		index++
 	}
 

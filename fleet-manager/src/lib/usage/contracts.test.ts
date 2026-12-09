@@ -1277,6 +1277,7 @@ describe("contractUsage", () => {
       { webModeler: { databaseConfigRef: "db" } },
       "spec.webModeler.databaseConfigRef",
     ],
+    [{ hub: { databaseConfigRef: "db" } }, "spec.hub.databaseConfigRef"],
   ])("lists a plane whose spec %j names a database config", (spec, field) => {
     const sources = sourcesWith({
       planes: [

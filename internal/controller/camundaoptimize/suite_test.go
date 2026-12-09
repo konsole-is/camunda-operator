@@ -29,10 +29,12 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundacluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/managementauthconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
@@ -47,6 +49,11 @@ const (
 // cluster this is the namespace of the operator, which always exists, like
 // this one.
 const testClaimNamespace = "default"
+
+// searchVersion is what the probe of every SearchConfig of the suite answers.
+// The suite runs no Elasticsearch, and a cluster waits until its SearchConfig
+// reports a version.
+const searchVersion = "9.4.10"
 
 var (
 	env       *envtest.Env
@@ -98,6 +105,7 @@ var _ = BeforeSuite(func() {
 			Client:    mgr.GetClient(),
 			APIReader: mgr.GetAPIReader(),
 			Scheme:    mgr.GetScheme(),
+			Probe:     probeSearch,
 		}).SetupWithManager(mgr); err != nil {
 			return err
 		}
@@ -124,6 +132,12 @@ var _ = BeforeSuite(func() {
 
 	ctx, k8sClient = env.Ctx, env.Client
 })
+
+// probeSearch answers the probe of the SearchConfig controller with
+// searchVersion.
+func probeSearch(context.Context, *v1.SearchConfig, *esadmin.Client) (string, error) {
+	return searchVersion, nil
+}
 
 var _ = AfterSuite(func() {
 	By("tearing down the test environment")

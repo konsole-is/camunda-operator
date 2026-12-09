@@ -64,7 +64,7 @@ The cluster starts from `spec.cluster` of the preset. The [CamundaRelease](camun
 | `auth.basic` | Never merged. A block set on the cluster replaces the whole preset block. A `passwordRotation` on the preset rotates the admin password of every cluster that inherits it, and each cluster reports its own `status.adminPassword.rotation`. |
 | `backup.primaryStorage` | Merged per field. A cluster can change the schedule and keep the retention of the preset. `continuous` is a pointer, so a cluster can set it to `false` while the preset sets it to `true`. |
 | `backup.dump` | Follows the component rules above. `scratchVolume` replaces as a whole block. `postgresImage` and `activeDeadlineSeconds` are replaced when the cluster sets them. |
-| `platformConfigRef`, `presetRef`, `releaseRef`, `externalUrl`, `serviceAccount` (the top-level block), `connectors.serviceAccount.name`, `storage`, `backupStorageRef`, `documentStorageRef`, `monitoring`, `suspend`, `pause` | Instance-bound. They always come from the cluster and are rejected in a preset. |
+| `platformConfigRef`, `presetRef`, `releaseRef`, `externalUrl`, `serviceAccount` (the top-level block), `secrets`, `connectors.serviceAccount.name`, `storage`, `backupStorageRef`, `documentStorageRef`, `monitoring`, `suspend`, `pause` | Instance-bound. They always come from the cluster and are rejected in a preset. |
 | `version`, `connectors.version` | Not part of a preset. They belong to a [CamundaRelease](camundarelease.md) or to the cluster, and a preset that sets one is rejected. |
 
 Each cluster reads the Secret of `auth.clientSecretRef` in its own namespace. Every namespace with a cluster that inherits the client needs that Secret.
@@ -105,7 +105,7 @@ The [API reference](api-reference.md#camundaclusterpreset) lists every field of 
 ## Validation rules
 
 - `spec.cluster` is required.
-- The instance-bound fields are rejected in `spec.cluster`: `platformConfigRef`, `presetRef`, `releaseRef`, `externalUrl`, `serviceAccount`, `connectors.serviceAccount.name`, `storage`, `backupStorageRef`, `documentStorageRef`, `monitoring`, `suspend`, and `pause`. An explicit zero value, for example `suspend: false` or an empty `presetRef`, counts as unset.
+- The instance-bound fields are rejected in `spec.cluster`: `platformConfigRef`, `presetRef`, `releaseRef`, `externalUrl`, `serviceAccount`, `secrets`, `connectors.serviceAccount.name`, `storage`, `backupStorageRef`, `documentStorageRef`, `monitoring`, `suspend`, and `pause`. An explicit zero value, for example `suspend: false` or an empty `presetRef`, counts as unset.
 - `version` and `connectors.version` are rejected in `spec.cluster`. They belong to a [CamundaRelease](camundarelease.md) or to the cluster.
 - The fields of `spec.cluster` obey the same schema rules as on a `CamundaCluster`. `whenDeleted` is `Delete` or `Retain`, and the backup durations are ISO 8601 days and time. `auth.clientId` requires `auth.clientSecretRef`.
 - The transition rules of a `CamundaCluster` do not bind a preset: a preset can lower `zeebe.storageSize`. A referencing cluster keeps its applied volumes.

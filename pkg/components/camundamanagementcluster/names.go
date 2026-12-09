@@ -46,6 +46,14 @@ const (
 	ComponentWebModelerRestapi = "web-modeler-restapi"
 	// ComponentWebModelerWebsockets is the Web Modeler websockets process.
 	ComponentWebModelerWebsockets = "web-modeler-websockets"
+	// ComponentHub is the ocf component that holds everything Hub needs: both
+	// workloads and the Secret that pairs them. The workloads carry
+	// ComponentHubRestapi and ComponentHubWebsockets in their component label.
+	ComponentHub = "hub"
+	// ComponentHubRestapi is the Hub restapi process.
+	ComponentHubRestapi = "hub-restapi"
+	// ComponentHubWebsockets is the Hub websockets process.
+	ComponentHubWebsockets = "hub-websockets"
 	// ComponentSecrets is the Secrets that the operator generates.
 	ComponentSecrets = "management-secrets"
 	// ComponentMirroredSecrets is the copies of the referenced Secrets that
@@ -59,8 +67,9 @@ const (
 	// owner and this value reaches the contract alone.
 	ComponentManagementAuth = "management-auth"
 	// ComponentWebModelerClusterUser labels the Secrets that hold the
-	// passwords of the Web Modeler users on the attached basic-auth
-	// orchestration clusters. No workload carries this value.
+	// passwords of the user that Web Modeler or Hub deploys with on the
+	// attached basic-auth orchestration clusters. No workload carries this
+	// value.
 	ComponentWebModelerClusterUser = "web-modeler-cluster-user"
 	// ComponentRealmClaim labels the Lease that claims a Keycloak realm for
 	// one management cluster. No workload carries this value.
@@ -94,6 +103,18 @@ const (
 	// and removes it once it has let go of the realm. Set it when the
 	// Keycloak of that realm is gone for good.
 	ForgetCallbackRealmAnnotation = "camunda.io/forget-callback-realm"
+	// HubMigrationBackupAnnotation is the annotation of a
+	// CamundaManagementCluster that confirms a backup of the database of Hub.
+	// On a plane that ran Web Modeler, Hub starts to migrate that database
+	// only when the value is "true". A started migration continues without
+	// the annotation.
+	HubMigrationBackupAnnotation = "camunda.io/hub-migration-backup-taken"
+	// HubServingLabel is the pod label that the Hub restapi Service selects
+	// on. The migration pod carries "false", so no traffic reaches it.
+	HubServingLabel = "camunda.io/hub-serving"
+	// HubMigrationLabel marks the Hub restapi pod that migrates the database
+	// of Hub, with the value "true".
+	HubMigrationLabel = "camunda.io/hub-migration"
 	// FieldManager owns every resource of the management cluster itself, the
 	// ManagementAuthConfig included.
 	FieldManager = "camunda-operator/camundamanagementcluster"
@@ -192,6 +213,25 @@ const (
 	WebModelerWebsocketsServicePortHTTP    int32 = 80
 )
 
+// The ports of the Hub containers. The restapi process serves the
+// application on 8081 and its health endpoints and metrics on a management
+// port of its own. The websockets process serves everything on 8060
+// (https://docs.camunda.io/docs/self-managed/components/hub/monitoring/).
+const (
+	HubRestapiPortHTTP       int32 = 8081
+	HubRestapiPortManagement int32 = 8091
+	HubWebsocketsPortHTTP    int32 = 8060
+)
+
+// The Service ports of Hub. They have the shape of the Web Modeler Services:
+// HTTP under 80, and the restapi management port under the number it answers
+// on.
+const (
+	HubRestapiServicePortHTTP       int32 = 80
+	HubRestapiServicePortManagement int32 = 8091
+	HubWebsocketsServicePortHTTP    int32 = 80
+)
+
 // The keys of the generated Web Modeler Secrets.
 const (
 	// PusherAppKeyKey and PusherAppSecretKey are the keys of the Secret that
@@ -221,6 +261,12 @@ const WebModelerClusterUserConvergedAnnotation = "camunda.io/user-converged-at"
 // administrator.
 const WebModelerClusterUsername = "web-modeler"
 
+// HubPusherAppID identifies the single Hub application at its WebSocket
+// server. It must only match on both sides, per "Configuration of the
+// websocket component" on the Hub property reference:
+// https://docs.camunda.io/docs/self-managed/components/hub/configuration/properties/
+const HubPusherAppID = "hub"
+
 // PusherAppID identifies the single Web Modeler application at its WebSocket
 // server. Web Modeler serves one tenant, so the value is fixed; it must only
 // match on both sides, per "Configuration of the websocket component" on the
@@ -238,10 +284,13 @@ const (
 	consoleSuffix               = "console"
 	webModelerRestapiSuffix     = "web-modeler-restapi"
 	webModelerWebsocketsSuffix  = "web-modeler-websockets"
+	hubRestapiSuffix            = "hub-restapi"
+	hubWebsocketsSuffix         = "hub-websockets"
 	optimizeClientSuffix        = "optimize-client"
 	optimizeURLsSuffix          = "identity-optimize-urls"
 	identityAdminSuffix         = "identity-admin"
 	pusherSuffix                = "web-modeler-pusher"
+	hubPusherSuffix             = "hub-pusher"
 	keycloakServiceSuffix       = "-service"
 	keycloakInitialAdminSuffix  = "-initial-admin"
 	keycloakDiscoverySuffix     = "-discovery"
@@ -277,6 +326,19 @@ func AttachmentFieldManager(mc *v1.CamundaManagementCluster) string {
 // exactly those pods.
 func IdentityPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
 	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentIdentity)
+}
+
+// WebModelerRestapiPodLabels returns the labels that select the pods of the
+// Web Modeler restapi Deployment, in the namespace of the management cluster.
+func WebModelerRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentWebModelerRestapi)
+}
+
+// HubRestapiPodLabels returns the labels that select the pods of the Hub
+// restapi Deployment, in the namespace of the management cluster. The
+// migration pod carries HubMigrationLabel too.
+func HubRestapiPodLabels(mc *v1.CamundaManagementCluster) map[string]string {
+	return labels.Discovery(labels.ManagementCluster(mc.Name), ComponentHubRestapi)
 }
 
 // IdentityServiceURL returns the root URL of the Management Identity Service
@@ -335,6 +397,17 @@ func WebModelerWebsocketsName(mc *v1.CamundaManagementCluster) string {
 	return suffixed(mc.Name, webModelerWebsocketsSuffix)
 }
 
+// HubRestapiName returns the name of the Hub restapi Deployment and Service.
+func HubRestapiName(mc *v1.CamundaManagementCluster) string {
+	return suffixed(mc.Name, hubRestapiSuffix)
+}
+
+// HubWebsocketsName returns the name of the Hub websockets Deployment and
+// Service.
+func HubWebsocketsName(mc *v1.CamundaManagementCluster) string {
+	return suffixed(mc.Name, hubWebsocketsSuffix)
+}
+
 // KeycloakServiceName returns the name of the Service that the Keycloak
 // Operator creates for the Keycloak custom resource. The Keycloak Operator
 // names it after the resource, with a "-service" suffix.
@@ -386,6 +459,12 @@ func IdentityAdminSecretName(mc *v1.CamundaManagementCluster) string {
 // credentials the two Web Modeler processes push live updates over.
 func PusherSecretName(mc *v1.CamundaManagementCluster) string {
 	return suffixed(mc.Name, pusherSuffix)
+}
+
+// HubPusherSecretName returns the name of the generated Secret that holds the
+// credentials the two Hub processes push live updates over.
+func HubPusherSecretName(mc *v1.CamundaManagementCluster) string {
+	return suffixed(mc.Name, hubPusherSuffix)
 }
 
 // WebModelerClusterUserSecretName returns the name of the generated Secret

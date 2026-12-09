@@ -108,10 +108,12 @@ export type KindName = keyof KindTypes;
  */
 export type Resource<K extends KindName> = JSONValue<KindTypes[K]>;
 
+// The mapped type over an array keeps a tuple a tuple, so a list with
+// minItems stays assignable to its generated CRD type.
 type JSONValue<T> = T extends Date
   ? string
-  : T extends (infer U)[]
-    ? JSONValue<U>[]
+  : T extends readonly unknown[]
+    ? { [I in keyof T]: JSONValue<T[I]> }
     : T extends object
       ? { [P in keyof T]: JSONValue<T[P]> }
       : T;

@@ -17,8 +17,10 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"fmt"
 	"testing"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -223,13 +225,39 @@ func TestWebModelerRendersOneComponentOverBothProcesses(t *testing.T) {
 	for _, obj := range objects {
 		names = append(names, obj.GetName())
 	}
-	assert.Equal(
+	assert.ElementsMatch(
 		t, []string{
 			"my-management-web-modeler-pusher",
 			"my-management-web-modeler-restapi",
 			"my-management-web-modeler-restapi",
 			"my-management-web-modeler-websockets",
 			"my-management-web-modeler-websockets",
+		}, names,
+	)
+}
+
+// Web Modeler applies the pairing Secret and the Services before its
+// workloads, and the restapi Deployment last, so a Web Modeler component that
+// reconciled without an error has applied the restapi Deployment too.
+func TestWebModelerRegistersItsWorkloadsLast(t *testing.T) {
+	t.Parallel()
+
+	built, err := webModelerComponents(fixtureWebModelerMinimal(t))
+	require.NoError(t, err)
+	objects, err := built.Components[0].Preview()
+	require.NoError(t, err)
+
+	names := make([]string, 0, len(objects))
+	for _, obj := range objects {
+		names = append(names, fmt.Sprintf("%T/%s", obj, obj.GetName()))
+	}
+	assert.Equal(
+		t, []string{
+			"*v1.Secret/my-management-web-modeler-pusher",
+			"*v1.Service/my-management-web-modeler-restapi",
+			"*v1.Service/my-management-web-modeler-websockets",
+			"*v1.Deployment/my-management-web-modeler-websockets",
+			"*v1.Deployment/my-management-web-modeler-restapi",
 		}, names,
 	)
 }
@@ -431,13 +459,17 @@ func TestWebModelerComponentInputsRollWebModelerAlone(t *testing.T) {
 func TestWebModelerPusherSecretCarriesTheApplyPrecondition(t *testing.T) {
 	t.Parallel()
 
-	fresh, err := webModelerPusherSecret(fixtureWebModelerMinimal(t))
+	webModelerPusher := func(in Input) (*secret.Resource, error) {
+		return pusherSecret(in, PusherSecretName(in.Cluster), ComponentWebModeler, in.Pusher)
+	}
+
+	fresh, err := webModelerPusher(fixtureWebModelerMinimal(t))
 	require.NoError(t, err)
 	object, err := fresh.Preview()
 	require.NoError(t, err)
 	assert.NotContains(t, object.GetAnnotations(), credentials.PreconditionAnnotation)
 
-	reused, err := webModelerPusherSecret(fixtureWebModelerRealistic(t))
+	reused, err := webModelerPusher(fixtureWebModelerRealistic(t))
 	require.NoError(t, err)
 	object, err = reused.Preview()
 	require.NoError(t, err)

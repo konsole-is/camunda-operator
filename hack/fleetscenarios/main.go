@@ -29,7 +29,14 @@ limitations under the License.
 //   - seed: required. The Kubernetes objects that a user applies. The
 //     generator applies them with server-side apply before the reconcilers
 //     start, the Namespaces first. The built-in PluginSections and
-//     PluginRegistrations of the operator exist before the seed.
+//     PluginRegistrations of the operator exist before the seed. Each
+//     SearchConfig of the seed, or of apply or thenApply of a state, starts
+//     with the record of a probe that read Elasticsearch 9.4.10, and the
+//     probe of the operator reads the same version. A scenario reaches no
+//     Elasticsearch.
+//   - seedOverlays: optional. Overlays, as below, that are written right
+//     after the seed, before the reconcilers start, so that the reconcilers
+//     read them.
 //   - workload: optional. Each step changes what the workload simulator
 //     reports for one object, for the rest of the scenario. A step has kind
 //     (StatefulSet, Deployment, or Job), namespace, and name, and then
@@ -38,8 +45,8 @@ limitations under the License.
 //   - overlays: optional. A status that only an API outside the cluster can
 //     produce, such as the user API of Camunda. Each overlay has a reason,
 //     the object (apiVersion, kind, namespace, name), and a status that is
-//     written as a JSON merge patch after the reconcilers stop. It is the
-//     only status that a person writes.
+//     written as a JSON merge patch after the reconcilers stop. Overlays and
+//     seed overlays are the only status that a person writes.
 //   - states: optional. Named changes, each on top of the one before. A
 //     state has a name (a DNS label other than objects, scenario, and
 //     observe), a description, and optional apply (objects), thenApply
@@ -107,8 +114,9 @@ limitations under the License.
 //
 // The managed fields name these field managers: kubectl for the seed and
 // the objects of a state, the field managers of the reconcilers,
-// kube-controller-manager and kubelet for the workload simulator, and
-// fleetscenarios-overlay for the overlays.
+// kube-controller-manager and kubelet for the workload simulator,
+// fleetscenarios-overlay for the overlays, and fleetscenarios-probe for the
+// probe record of each SearchConfig.
 //
 // # Settle
 //

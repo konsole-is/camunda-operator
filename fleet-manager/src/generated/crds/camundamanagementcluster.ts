@@ -5,8 +5,8 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
 
 /**
  * CamundaManagementCluster describes one Camunda management plane: Management
- * Identity, an identity provider, and, when set, Console and Web Modeler. The
- * operator creates its Deployments and Services. It writes the
+ * Identity, an identity provider, and, when set, Console and Web Modeler or
+ * Hub. The operator creates its Deployments and Services. It writes the
  * ManagementAuthConfig that Optimize reads. It attaches the management plane
  * to the orchestration clusters that clusterSelector matches.
  *
@@ -27,9 +27,9 @@ export interface CamundaManagementCluster {
 export interface CamundaManagementClusterSpec {
   /**
    * ClusterSelector selects the CamundaClusters that Console and Web
-   * Modeler serve, in every namespace that namespaceSelector permits. An
-   * unset selector selects no cluster. An empty selector ({}) selects every
-   * cluster.
+   * Modeler, or Hub, serve, in every namespace that namespaceSelector
+   * permits. An unset selector selects no cluster. An empty selector ({})
+   * selects every cluster.
    */
   clusterSelector?: {
     /**
@@ -861,13 +861,1615 @@ export interface CamundaManagementClusterSpec {
     };
     /**
      * Version is the Console version, as a full semantic version. The
-     * operator supports 8.9.0 and later.
+     * operator refuses a version whose minor it does not support.
      */
     version: string;
   };
   /**
-   * Identity configures Management Identity. Console, Web Modeler, and
+   * Hub configures Camunda Hub, which replaces Console and Web Modeler in
+   * Camunda 8.10. While it is unset, the operator does not deploy Hub. It
+   * excludes console and webModeler, and it needs an identity version of
+   * 8.10 or later.
+   */
+  hub?: {
+    /**
+     * DatabaseConfigRef names the DatabaseConfig of the Hub database, in the
+     * namespace of this resource. Hub needs its own PostgreSQL database.
+     */
+    databaseConfigRef: string;
+    /**
+     * ExternalURL is the URL where browsers reach Hub. Hub builds its login
+     * redirects and the links in its notification emails from it.
+     */
+    externalUrl: string;
+    /**
+     * Mail configures the SMTP server that Hub sends notifications through.
+     * Hub does not start without mail.fromAddress.
+     */
+    mail: {
+      /**
+       * CredentialsSecretRef names the Secret with the user and the password of
+       * the SMTP server. Leave it unset for a server that needs no credentials.
+       */
+      credentialsSecretRef?: {
+        /**
+         * Name is the name of the Secret that holds the credentials.
+         */
+        name: string;
+        /**
+         * PasswordKey is the key in the Secret that holds the plaintext password.
+         */
+        passwordKey?: string;
+        /**
+         * UsernameKey is the key in the Secret that holds the plaintext username.
+         */
+        usernameKey?: string;
+      };
+      /**
+       * FromAddress is the address that Web Modeler or Hub sends from.
+       */
+      fromAddress: string;
+      /**
+       * FromName is the display name of the sender of Web Modeler or Hub mail.
+       */
+      fromName?: string;
+      /**
+       * SMTPHost is the host name of the SMTP server.
+       */
+      smtpHost: string;
+      /**
+       * SMTPPort is the port of the SMTP server. Defaults to 587.
+       */
+      smtpPort?: number;
+      /**
+       * TLS turns STARTTLS on. Defaults to true.
+       */
+      tls?: boolean;
+    };
+    /**
+     * Restapi configures the workload of the restapi process.
+     */
+    restapi?: {
+      /**
+       * ExtraEnv are extra environment variables of the container of this
+       * process. On a CamundaCluster, an entry here wins over a top-level entry
+       * with the same name. The entries of an embedded web application apply to
+       * its host process.
+       *
+       * The list merges by name under server-side apply. Each field manager owns
+       * only the entries that it applies, so an extension controller can add its
+       * own entry next to yours. One applied manifest cannot hold two entries
+       * with the same name.
+       *
+       * Two field managers that apply the same name do not conflict, because the
+       * merge is per field inside the entry. One manager can own value and the
+       * other valueFrom. A container rejects an entry that has both, so the API
+       * server refuses to store such an entry.
+       *
+       * Items: EnvVar represents an environment variable present in a Container.
+       */
+      extraEnv?: {
+        /**
+         * Name of the environment variable.
+         * May consist of any printable ASCII characters except '='.
+         */
+        name: string;
+        /**
+         * Variable references $(VAR_NAME) are expanded
+         * using the previously defined environment variables in the container and
+         * any service environment variables. If a variable cannot be resolved,
+         * the reference in the input string will be unchanged. Double $$ are reduced
+         * to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e.
+         * "$$(VAR_NAME)" will produce the string literal "$(VAR_NAME)".
+         * Escaped references will never be expanded, regardless of whether the variable
+         * exists or not.
+         * Defaults to "".
+         */
+        value?: string;
+        /**
+         * Source for the environment variable's value. Cannot be used if value is not empty.
+         */
+        valueFrom?: {
+          /**
+           * Selects a key of a ConfigMap.
+           */
+          configMapKeyRef?: {
+            /**
+             * The key to select from the ConfigMap's Data field.
+             * Keys in the BinaryData field are not currently propagated to container env vars.
+             */
+            key: string;
+            /**
+             * Name of the referent.
+             * This field is effectively required, but due to backwards compatibility is
+             * allowed to be empty. Instances of this type with an empty value here are
+             * almost certainly wrong.
+             * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+             */
+            name?: string;
+            /**
+             * Specify whether the ConfigMap or its key must be defined
+             */
+            optional?: boolean;
+          };
+          /**
+           * Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
+           * spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
+           */
+          fieldRef?: {
+            /**
+             * Version of the schema the FieldPath is written in terms of, defaults to "v1".
+             */
+            apiVersion?: string;
+            /**
+             * Path of the field to select in the specified API version.
+             */
+            fieldPath: string;
+          };
+          /**
+           * FileKeyRef selects a key of the env file.
+           * Requires the EnvFiles feature gate to be enabled.
+           */
+          fileKeyRef?: {
+            /**
+             * The key within the env file. An invalid key will prevent the pod from starting.
+             * The keys defined within a source may consist of any printable ASCII characters except '='.
+             * During Alpha stage of the EnvFiles feature gate, the key size is limited to 128 characters.
+             */
+            key: string;
+            /**
+             * Specify whether the file or its key must be defined. If the file or key
+             * does not exist, then the env var is not published.
+             * If optional is set to true and the specified key does not exist,
+             * the environment variable will not be set in the Pod's containers.
+             *
+             * If optional is set to false and the specified key does not exist,
+             * an error will be returned during Pod creation.
+             */
+            optional?: boolean;
+            /**
+             * The path within the volume from which to select the file.
+             * Must be relative and may not contain the '..' path or start with '..'.
+             */
+            path: string;
+            /**
+             * The name of the volume mount containing the env file.
+             */
+            volumeName: string;
+          };
+          /**
+           * Selects a resource of the container: only resources limits and requests
+           * (limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
+           */
+          resourceFieldRef?: {
+            /**
+             * Container name: required for volumes, optional for env vars
+             */
+            containerName?: string;
+            /**
+             * Specifies the output format of the exposed resources, defaults to "1"
+             */
+            divisor?: number | string;
+            /**
+             * Required: resource to select
+             */
+            resource: string;
+          };
+          /**
+           * Selects a key of a secret in the pod's namespace
+           */
+          secretKeyRef?: {
+            /**
+             * The key of the secret to select from.  Must be a valid secret key.
+             */
+            key: string;
+            /**
+             * Name of the referent.
+             * This field is effectively required, but due to backwards compatibility is
+             * allowed to be empty. Instances of this type with an empty value here are
+             * almost certainly wrong.
+             * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+             */
+            name?: string;
+            /**
+             * Specify whether the Secret or its key must be defined
+             */
+            optional?: boolean;
+          };
+        };
+      }[];
+      /**
+       * ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the
+       * container of this process.
+       *
+       * Items: EnvFromSource represents the source of a set of ConfigMaps or Secrets
+       */
+      extraEnvFrom?: {
+        /**
+         * The ConfigMap to select from
+         */
+        configMapRef?: {
+          /**
+           * Name of the referent.
+           * This field is effectively required, but due to backwards compatibility is
+           * allowed to be empty. Instances of this type with an empty value here are
+           * almost certainly wrong.
+           * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+           */
+          name?: string;
+          /**
+           * Specify whether the ConfigMap must be defined
+           */
+          optional?: boolean;
+        };
+        /**
+         * Optional text to prepend to the name of each environment variable.
+         * May consist of any printable ASCII characters except '='.
+         */
+        prefix?: string;
+        /**
+         * The Secret to select from
+         */
+        secretRef?: {
+          /**
+           * Name of the referent.
+           * This field is effectively required, but due to backwards compatibility is
+           * allowed to be empty. Instances of this type with an empty value here are
+           * almost certainly wrong.
+           * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+           */
+          name?: string;
+          /**
+           * Specify whether the Secret must be defined
+           */
+          optional?: boolean;
+        };
+      }[];
+      /**
+       * PodAnnotations are extra annotations of the pods of this process. In a
+       * CamundaCluster, the keys camunda.io/config-hash and
+       * camunda.io/service-account-hash belong to the operator, and a value for
+       * them does not reach the pods.
+       */
+      podAnnotations?: {
+        [k: string]: string;
+      };
+      /**
+       * PodLabels are extra labels of the pods of this process.
+       */
+      podLabels?: {
+        [k: string]: string;
+      };
+      /**
+       * Replicas is the number of pods of this process. Defaults to 1. On a
+       * CamundaCluster it has no effect on an embedded web application.
+       */
+      replicas?: number;
+      /**
+       * Resources are the CPU and memory of the container of this process.
+       */
+      resources?: {
+        /**
+         * Claims lists the names of resources, defined in spec.resourceClaims,
+         * that are used by this container.
+         *
+         * This field depends on the
+         * DynamicResourceAllocation feature gate.
+         *
+         * This field is immutable. It can only be set for containers.
+         *
+         * Items: ResourceClaim references one entry in PodSpec.ResourceClaims.
+         */
+        claims?: {
+          /**
+           * Name must match the name of one entry in pod.spec.resourceClaims of
+           * the Pod where this field is used. It makes that resource available
+           * inside a container.
+           */
+          name: string;
+          /**
+           * Request is the name chosen for a request in the referenced claim.
+           * If empty, everything from the claim is made available, otherwise
+           * only the result of this request.
+           */
+          request?: string;
+        }[];
+        /**
+         * Limits describes the maximum amount of compute resources allowed.
+         * More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+         */
+        limits?: {
+          [k: string]: number | string;
+        };
+        /**
+         * Requests describes the minimum amount of compute resources required.
+         * If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+         * otherwise to an implementation-defined value. Requests cannot exceed Limits.
+         * More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+         */
+        requests?: {
+          [k: string]: number | string;
+        };
+      };
+      /**
+       * Scheduling holds the scheduling constraints of the pods of this process.
+       * When set, it replaces all other scheduling blocks for this process, with
+       * no merge. On a CamundaCluster, these are the top-level block and the
+       * block of a preset.
+       */
+      scheduling?: {
+        /**
+         * NodeAffinity rules for the pods.
+         */
+        nodeAffinity?: {
+          /**
+           * The scheduler will prefer to schedule pods to nodes that satisfy
+           * the affinity expressions specified by this field, but it may choose
+           * a node that violates one or more of the expressions. The node that is
+           * most preferred is the one with the greatest sum of weights, i.e.
+           * for each node that meets all of the scheduling requirements (resource
+           * request, requiredDuringScheduling affinity expressions, etc.),
+           * compute a sum by iterating through the elements of this field and adding
+           * "weight" to the sum if the node matches the corresponding matchExpressions; the
+           * node(s) with the highest sum are the most preferred.
+           *
+           * Items: An empty preferred scheduling term matches all objects with implicit weight 0
+           * (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).
+           */
+          preferredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * A node selector term, associated with the corresponding weight.
+             */
+            preference: {
+              /**
+               * A list of node selector requirements by node's labels.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * A list of node selector requirements by node's fields.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchFields?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+            };
+            /**
+             * Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100.
+             */
+            weight: number;
+          }[];
+          /**
+           * If the affinity requirements specified by this field are not met at
+           * scheduling time, the pod will not be scheduled onto the node.
+           * If the affinity requirements specified by this field cease to be met
+           * at some point during pod execution (e.g. due to an update), the system
+           * may or may not try to eventually evict the pod from its node.
+           */
+          requiredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * Required. A list of node selector terms. The terms are ORed.
+             *
+             * Items: A null or empty node selector term matches no objects. The requirements of
+             * them are ANDed.
+             * The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.
+             */
+            nodeSelectorTerms: {
+              /**
+               * A list of node selector requirements by node's labels.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * A list of node selector requirements by node's fields.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchFields?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+            }[];
+          };
+        };
+        /**
+         * PodAffinity rules for the pods.
+         */
+        podAffinity?: {
+          /**
+           * The scheduler will prefer to schedule pods to nodes that satisfy
+           * the affinity expressions specified by this field, but it may choose
+           * a node that violates one or more of the expressions. The node that is
+           * most preferred is the one with the greatest sum of weights, i.e.
+           * for each node that meets all of the scheduling requirements (resource
+           * request, requiredDuringScheduling affinity expressions, etc.),
+           * compute a sum by iterating through the elements of this field and adding
+           * "weight" to the sum if the node has pods which matches the corresponding podAffinityTerm; the
+           * node(s) with the highest sum are the most preferred.
+           *
+           * Items: The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)
+           */
+          preferredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * Required. A pod affinity term, associated with the corresponding weight.
+             */
+            podAffinityTerm: {
+              /**
+               * A label query over a set of resources, in this case pods.
+               * If it's null, this PodAffinityTerm matches with no Pods.
+               */
+              labelSelector?: {
+                /**
+                 * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                 *
+                 * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+                 * relates the key and values.
+                 */
+                matchExpressions?: {
+                  /**
+                   * key is the label key that the selector applies to.
+                   */
+                  key: string;
+                  /**
+                   * operator represents a key's relationship to a set of values.
+                   * Valid operators are In, NotIn, Exists and DoesNotExist.
+                   */
+                  operator: string;
+                  /**
+                   * values is an array of string values. If the operator is In or NotIn,
+                   * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                   * the values array must be empty. This array is replaced during a strategic
+                   * merge patch.
+                   */
+                  values?: string[];
+                }[];
+                /**
+                 * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                 * map is equivalent to an element of matchExpressions, whose key field is "key", the
+                 * operator is "In", and the values array contains only "value". The requirements are ANDed.
+                 */
+                matchLabels?: {
+                  [k: string]: string;
+                };
+              };
+              /**
+               * MatchLabelKeys is a set of pod label keys to select which pods will
+               * be taken into consideration. The keys are used to lookup values from the
+               * incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
+               * to select the group of existing pods which pods will be taken into consideration
+               * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+               * pod labels will be ignored. The default value is empty.
+               * The same key is forbidden to exist in both matchLabelKeys and labelSelector.
+               * Also, matchLabelKeys cannot be set when labelSelector isn't set.
+               */
+              matchLabelKeys?: string[];
+              /**
+               * MismatchLabelKeys is a set of pod label keys to select which pods will
+               * be taken into consideration. The keys are used to lookup values from the
+               * incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
+               * to select the group of existing pods which pods will be taken into consideration
+               * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+               * pod labels will be ignored. The default value is empty.
+               * The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
+               * Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
+               */
+              mismatchLabelKeys?: string[];
+              /**
+               * A label query over the set of namespaces that the term applies to.
+               * The term is applied to the union of the namespaces selected by this field
+               * and the ones listed in the namespaces field.
+               * null selector and null or empty namespaces list means "this pod's namespace".
+               * An empty selector ({}) matches all namespaces.
+               */
+              namespaceSelector?: {
+                /**
+                 * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                 *
+                 * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+                 * relates the key and values.
+                 */
+                matchExpressions?: {
+                  /**
+                   * key is the label key that the selector applies to.
+                   */
+                  key: string;
+                  /**
+                   * operator represents a key's relationship to a set of values.
+                   * Valid operators are In, NotIn, Exists and DoesNotExist.
+                   */
+                  operator: string;
+                  /**
+                   * values is an array of string values. If the operator is In or NotIn,
+                   * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                   * the values array must be empty. This array is replaced during a strategic
+                   * merge patch.
+                   */
+                  values?: string[];
+                }[];
+                /**
+                 * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                 * map is equivalent to an element of matchExpressions, whose key field is "key", the
+                 * operator is "In", and the values array contains only "value". The requirements are ANDed.
+                 */
+                matchLabels?: {
+                  [k: string]: string;
+                };
+              };
+              /**
+               * namespaces specifies a static list of namespace names that the term applies to.
+               * The term is applied to the union of the namespaces listed in this field
+               * and the ones selected by namespaceSelector.
+               * null or empty namespaces list and null namespaceSelector means "this pod's namespace".
+               */
+              namespaces?: string[];
+              /**
+               * This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
+               * the labelSelector in the specified namespaces, where co-located is defined as running on a node
+               * whose value of the label with key topologyKey matches that of any node on which any of the
+               * selected pods is running.
+               * Empty topologyKey is not allowed.
+               */
+              topologyKey: string;
+            };
+            /**
+             * weight associated with matching the corresponding podAffinityTerm,
+             * in the range 1-100.
+             */
+            weight: number;
+          }[];
+          /**
+           * If the affinity requirements specified by this field are not met at
+           * scheduling time, the pod will not be scheduled onto the node.
+           * If the affinity requirements specified by this field cease to be met
+           * at some point during pod execution (e.g. due to a pod label update), the
+           * system may or may not try to eventually evict the pod from its node.
+           * When there are multiple elements, the lists of nodes corresponding to each
+           * podAffinityTerm are intersected, i.e. all terms must be satisfied.
+           *
+           * Items: Defines a set of pods (namely those matching the labelSelector
+           * relative to the given namespace(s)) that this pod should be
+           * co-located (affinity) or not co-located (anti-affinity) with,
+           * where co-located is defined as running on a node whose value of
+           * the label with key <topologyKey> matches that of any node on which
+           * a pod of the set of pods is running
+           */
+          requiredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * A label query over a set of resources, in this case pods.
+             * If it's null, this PodAffinityTerm matches with no Pods.
+             */
+            labelSelector?: {
+              /**
+               * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+               *
+               * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+               * relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * key is the label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * operator represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists and DoesNotExist.
+                 */
+                operator: string;
+                /**
+                 * values is an array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. This array is replaced during a strategic
+                 * merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+               * map is equivalent to an element of matchExpressions, whose key field is "key", the
+               * operator is "In", and the values array contains only "value". The requirements are ANDed.
+               */
+              matchLabels?: {
+                [k: string]: string;
+              };
+            };
+            /**
+             * MatchLabelKeys is a set of pod label keys to select which pods will
+             * be taken into consideration. The keys are used to lookup values from the
+             * incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
+             * to select the group of existing pods which pods will be taken into consideration
+             * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+             * pod labels will be ignored. The default value is empty.
+             * The same key is forbidden to exist in both matchLabelKeys and labelSelector.
+             * Also, matchLabelKeys cannot be set when labelSelector isn't set.
+             */
+            matchLabelKeys?: string[];
+            /**
+             * MismatchLabelKeys is a set of pod label keys to select which pods will
+             * be taken into consideration. The keys are used to lookup values from the
+             * incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
+             * to select the group of existing pods which pods will be taken into consideration
+             * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+             * pod labels will be ignored. The default value is empty.
+             * The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
+             * Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
+             */
+            mismatchLabelKeys?: string[];
+            /**
+             * A label query over the set of namespaces that the term applies to.
+             * The term is applied to the union of the namespaces selected by this field
+             * and the ones listed in the namespaces field.
+             * null selector and null or empty namespaces list means "this pod's namespace".
+             * An empty selector ({}) matches all namespaces.
+             */
+            namespaceSelector?: {
+              /**
+               * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+               *
+               * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+               * relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * key is the label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * operator represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists and DoesNotExist.
+                 */
+                operator: string;
+                /**
+                 * values is an array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. This array is replaced during a strategic
+                 * merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+               * map is equivalent to an element of matchExpressions, whose key field is "key", the
+               * operator is "In", and the values array contains only "value". The requirements are ANDed.
+               */
+              matchLabels?: {
+                [k: string]: string;
+              };
+            };
+            /**
+             * namespaces specifies a static list of namespace names that the term applies to.
+             * The term is applied to the union of the namespaces listed in this field
+             * and the ones selected by namespaceSelector.
+             * null or empty namespaces list and null namespaceSelector means "this pod's namespace".
+             */
+            namespaces?: string[];
+            /**
+             * This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
+             * the labelSelector in the specified namespaces, where co-located is defined as running on a node
+             * whose value of the label with key topologyKey matches that of any node on which any of the
+             * selected pods is running.
+             * Empty topologyKey is not allowed.
+             */
+            topologyKey: string;
+          }[];
+        };
+        /**
+         * Tolerations for the pods.
+         *
+         * Items: The pod this Toleration is attached to tolerates any taint that matches
+         * the triple <key,value,effect> using the matching operator <operator>.
+         */
+        tolerations?: {
+          /**
+           * Effect indicates the taint effect to match. Empty means match all taint effects.
+           * When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
+           */
+          effect?: string;
+          /**
+           * Key is the taint key that the toleration applies to. Empty means match all taint keys.
+           * If the key is empty, operator must be Exists; this combination means to match all values and all keys.
+           */
+          key?: string;
+          /**
+           * Operator represents a key's relationship to the value.
+           * Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
+           * Exists is equivalent to wildcard for value, so that a pod can
+           * tolerate all taints of a particular category.
+           * Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
+           */
+          operator?: string;
+          /**
+           * TolerationSeconds represents the period of time the toleration (which must be
+           * of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
+           * it is not set, which means tolerate the taint forever (do not evict). Zero and
+           * negative values will be treated as 0 (evict immediately) by the system.
+           */
+          tolerationSeconds?: number;
+          /**
+           * Value is the taint value the toleration matches to.
+           * If the operator is Exists, the value should be empty, otherwise just a regular string.
+           */
+          value?: string;
+        }[];
+      };
+    };
+    /**
+     * ServiceAccount gives the Hub pods a ServiceAccount of their own. When
+     * unset, they run under spec.serviceAccount. When set, they run under
+     * <name>-hub, or under name, and they do not get the access that a plugin
+     * grants to the account of spec.serviceAccount. The name default needs
+     * create false.
+     */
+    serviceAccount?: {
+      /**
+       * Annotations to set on the ServiceAccount that the operator creates.
+       * Usually these are workload-identity annotations (IRSA, GCP Workload
+       * Identity, and more) that give the pods access to cloud resources, such
+       * as the snapshot bucket for backups. Except on connectors.serviceAccount
+       * of a CamundaCluster, the operator also adds the identity annotation of
+       * each referenced bucket that names an identity. An annotation set here
+       * wins over it. With create false, the operator sets no annotation. Add them
+       * to the existing ServiceAccount yourself.
+       */
+      annotations?: {
+        [k: string]: string;
+      };
+      /**
+       * Create makes the operator create and own the ServiceAccount. Defaults
+       * to true. False names a ServiceAccount that already exists. The operator
+       * then does not create, annotate, or own it. If it does not exist, Ready
+       * reports InvalidReference. Ready does not report it on a suspended
+       * ElasticsearchCluster or for connectors that are not enabled. It also
+       * does not report it for a component of a CamundaManagementCluster that
+       * does not run.
+       * While create is false, the operator never takes ownership of the
+       * ServiceAccount, because it deletes an owned one with the resource. A
+       * switch to false removes the owner reference from the account that the
+       * operator created. The account then stays when the resource is deleted.
+       * With create true, the operator owns and annotates the account of that
+       * name, also one that it did not create. An account that another
+       * resource controls is not taken over, and the apply fails.
+       */
+      create?: boolean;
+      /**
+       * Name is the name of the ServiceAccount. When empty, the operator
+       * derives the name from the name of the resource, as the doc of each kind
+       * states. The cloud provider uses this name. A workload identity that
+       * needs no annotation, such as EKS Pod Identity, binds the principal
+       * system:serviceaccount:<namespace>:<name>.
+       */
+      name?: string;
+    };
+    /**
+     * Version is the Hub version, as a full semantic version. The operator
+     * refuses a version below 8.10.0 and a version whose minor it does not
+     * support.
+     */
+    version: string;
+    /**
+     * Websockets configures the workload of the websockets process.
+     */
+    websockets?: {
+      /**
+       * ExtraEnv are extra environment variables of the container of this
+       * process. On a CamundaCluster, an entry here wins over a top-level entry
+       * with the same name. The entries of an embedded web application apply to
+       * its host process.
+       *
+       * The list merges by name under server-side apply. Each field manager owns
+       * only the entries that it applies, so an extension controller can add its
+       * own entry next to yours. One applied manifest cannot hold two entries
+       * with the same name.
+       *
+       * Two field managers that apply the same name do not conflict, because the
+       * merge is per field inside the entry. One manager can own value and the
+       * other valueFrom. A container rejects an entry that has both, so the API
+       * server refuses to store such an entry.
+       *
+       * Items: EnvVar represents an environment variable present in a Container.
+       */
+      extraEnv?: {
+        /**
+         * Name of the environment variable.
+         * May consist of any printable ASCII characters except '='.
+         */
+        name: string;
+        /**
+         * Variable references $(VAR_NAME) are expanded
+         * using the previously defined environment variables in the container and
+         * any service environment variables. If a variable cannot be resolved,
+         * the reference in the input string will be unchanged. Double $$ are reduced
+         * to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e.
+         * "$$(VAR_NAME)" will produce the string literal "$(VAR_NAME)".
+         * Escaped references will never be expanded, regardless of whether the variable
+         * exists or not.
+         * Defaults to "".
+         */
+        value?: string;
+        /**
+         * Source for the environment variable's value. Cannot be used if value is not empty.
+         */
+        valueFrom?: {
+          /**
+           * Selects a key of a ConfigMap.
+           */
+          configMapKeyRef?: {
+            /**
+             * The key to select from the ConfigMap's Data field.
+             * Keys in the BinaryData field are not currently propagated to container env vars.
+             */
+            key: string;
+            /**
+             * Name of the referent.
+             * This field is effectively required, but due to backwards compatibility is
+             * allowed to be empty. Instances of this type with an empty value here are
+             * almost certainly wrong.
+             * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+             */
+            name?: string;
+            /**
+             * Specify whether the ConfigMap or its key must be defined
+             */
+            optional?: boolean;
+          };
+          /**
+           * Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
+           * spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
+           */
+          fieldRef?: {
+            /**
+             * Version of the schema the FieldPath is written in terms of, defaults to "v1".
+             */
+            apiVersion?: string;
+            /**
+             * Path of the field to select in the specified API version.
+             */
+            fieldPath: string;
+          };
+          /**
+           * FileKeyRef selects a key of the env file.
+           * Requires the EnvFiles feature gate to be enabled.
+           */
+          fileKeyRef?: {
+            /**
+             * The key within the env file. An invalid key will prevent the pod from starting.
+             * The keys defined within a source may consist of any printable ASCII characters except '='.
+             * During Alpha stage of the EnvFiles feature gate, the key size is limited to 128 characters.
+             */
+            key: string;
+            /**
+             * Specify whether the file or its key must be defined. If the file or key
+             * does not exist, then the env var is not published.
+             * If optional is set to true and the specified key does not exist,
+             * the environment variable will not be set in the Pod's containers.
+             *
+             * If optional is set to false and the specified key does not exist,
+             * an error will be returned during Pod creation.
+             */
+            optional?: boolean;
+            /**
+             * The path within the volume from which to select the file.
+             * Must be relative and may not contain the '..' path or start with '..'.
+             */
+            path: string;
+            /**
+             * The name of the volume mount containing the env file.
+             */
+            volumeName: string;
+          };
+          /**
+           * Selects a resource of the container: only resources limits and requests
+           * (limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
+           */
+          resourceFieldRef?: {
+            /**
+             * Container name: required for volumes, optional for env vars
+             */
+            containerName?: string;
+            /**
+             * Specifies the output format of the exposed resources, defaults to "1"
+             */
+            divisor?: number | string;
+            /**
+             * Required: resource to select
+             */
+            resource: string;
+          };
+          /**
+           * Selects a key of a secret in the pod's namespace
+           */
+          secretKeyRef?: {
+            /**
+             * The key of the secret to select from.  Must be a valid secret key.
+             */
+            key: string;
+            /**
+             * Name of the referent.
+             * This field is effectively required, but due to backwards compatibility is
+             * allowed to be empty. Instances of this type with an empty value here are
+             * almost certainly wrong.
+             * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+             */
+            name?: string;
+            /**
+             * Specify whether the Secret or its key must be defined
+             */
+            optional?: boolean;
+          };
+        };
+      }[];
+      /**
+       * ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the
+       * container of this process.
+       *
+       * Items: EnvFromSource represents the source of a set of ConfigMaps or Secrets
+       */
+      extraEnvFrom?: {
+        /**
+         * The ConfigMap to select from
+         */
+        configMapRef?: {
+          /**
+           * Name of the referent.
+           * This field is effectively required, but due to backwards compatibility is
+           * allowed to be empty. Instances of this type with an empty value here are
+           * almost certainly wrong.
+           * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+           */
+          name?: string;
+          /**
+           * Specify whether the ConfigMap must be defined
+           */
+          optional?: boolean;
+        };
+        /**
+         * Optional text to prepend to the name of each environment variable.
+         * May consist of any printable ASCII characters except '='.
+         */
+        prefix?: string;
+        /**
+         * The Secret to select from
+         */
+        secretRef?: {
+          /**
+           * Name of the referent.
+           * This field is effectively required, but due to backwards compatibility is
+           * allowed to be empty. Instances of this type with an empty value here are
+           * almost certainly wrong.
+           * More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+           */
+          name?: string;
+          /**
+           * Specify whether the Secret must be defined
+           */
+          optional?: boolean;
+        };
+      }[];
+      /**
+       * PodAnnotations are extra annotations of the pods of this process. In a
+       * CamundaCluster, the keys camunda.io/config-hash and
+       * camunda.io/service-account-hash belong to the operator, and a value for
+       * them does not reach the pods.
+       */
+      podAnnotations?: {
+        [k: string]: string;
+      };
+      /**
+       * PodLabels are extra labels of the pods of this process.
+       */
+      podLabels?: {
+        [k: string]: string;
+      };
+      /**
+       * Replicas is the number of pods of this process. Defaults to 1. On a
+       * CamundaCluster it has no effect on an embedded web application.
+       */
+      replicas?: number;
+      /**
+       * Resources are the CPU and memory of the container of this process.
+       */
+      resources?: {
+        /**
+         * Claims lists the names of resources, defined in spec.resourceClaims,
+         * that are used by this container.
+         *
+         * This field depends on the
+         * DynamicResourceAllocation feature gate.
+         *
+         * This field is immutable. It can only be set for containers.
+         *
+         * Items: ResourceClaim references one entry in PodSpec.ResourceClaims.
+         */
+        claims?: {
+          /**
+           * Name must match the name of one entry in pod.spec.resourceClaims of
+           * the Pod where this field is used. It makes that resource available
+           * inside a container.
+           */
+          name: string;
+          /**
+           * Request is the name chosen for a request in the referenced claim.
+           * If empty, everything from the claim is made available, otherwise
+           * only the result of this request.
+           */
+          request?: string;
+        }[];
+        /**
+         * Limits describes the maximum amount of compute resources allowed.
+         * More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+         */
+        limits?: {
+          [k: string]: number | string;
+        };
+        /**
+         * Requests describes the minimum amount of compute resources required.
+         * If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+         * otherwise to an implementation-defined value. Requests cannot exceed Limits.
+         * More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+         */
+        requests?: {
+          [k: string]: number | string;
+        };
+      };
+      /**
+       * Scheduling holds the scheduling constraints of the pods of this process.
+       * When set, it replaces all other scheduling blocks for this process, with
+       * no merge. On a CamundaCluster, these are the top-level block and the
+       * block of a preset.
+       */
+      scheduling?: {
+        /**
+         * NodeAffinity rules for the pods.
+         */
+        nodeAffinity?: {
+          /**
+           * The scheduler will prefer to schedule pods to nodes that satisfy
+           * the affinity expressions specified by this field, but it may choose
+           * a node that violates one or more of the expressions. The node that is
+           * most preferred is the one with the greatest sum of weights, i.e.
+           * for each node that meets all of the scheduling requirements (resource
+           * request, requiredDuringScheduling affinity expressions, etc.),
+           * compute a sum by iterating through the elements of this field and adding
+           * "weight" to the sum if the node matches the corresponding matchExpressions; the
+           * node(s) with the highest sum are the most preferred.
+           *
+           * Items: An empty preferred scheduling term matches all objects with implicit weight 0
+           * (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).
+           */
+          preferredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * A node selector term, associated with the corresponding weight.
+             */
+            preference: {
+              /**
+               * A list of node selector requirements by node's labels.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * A list of node selector requirements by node's fields.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchFields?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+            };
+            /**
+             * Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100.
+             */
+            weight: number;
+          }[];
+          /**
+           * If the affinity requirements specified by this field are not met at
+           * scheduling time, the pod will not be scheduled onto the node.
+           * If the affinity requirements specified by this field cease to be met
+           * at some point during pod execution (e.g. due to an update), the system
+           * may or may not try to eventually evict the pod from its node.
+           */
+          requiredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * Required. A list of node selector terms. The terms are ORed.
+             *
+             * Items: A null or empty node selector term matches no objects. The requirements of
+             * them are ANDed.
+             * The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.
+             */
+            nodeSelectorTerms: {
+              /**
+               * A list of node selector requirements by node's labels.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * A list of node selector requirements by node's fields.
+               *
+               * Items: A node selector requirement is a selector that contains values, a key, and an operator
+               * that relates the key and values.
+               */
+              matchFields?: {
+                /**
+                 * The label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * Represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
+                 */
+                operator: string;
+                /**
+                 * An array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. If the operator is Gt or Lt, the values
+                 * array must have a single element, which will be interpreted as an integer.
+                 * This array is replaced during a strategic merge patch.
+                 */
+                values?: string[];
+              }[];
+            }[];
+          };
+        };
+        /**
+         * PodAffinity rules for the pods.
+         */
+        podAffinity?: {
+          /**
+           * The scheduler will prefer to schedule pods to nodes that satisfy
+           * the affinity expressions specified by this field, but it may choose
+           * a node that violates one or more of the expressions. The node that is
+           * most preferred is the one with the greatest sum of weights, i.e.
+           * for each node that meets all of the scheduling requirements (resource
+           * request, requiredDuringScheduling affinity expressions, etc.),
+           * compute a sum by iterating through the elements of this field and adding
+           * "weight" to the sum if the node has pods which matches the corresponding podAffinityTerm; the
+           * node(s) with the highest sum are the most preferred.
+           *
+           * Items: The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)
+           */
+          preferredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * Required. A pod affinity term, associated with the corresponding weight.
+             */
+            podAffinityTerm: {
+              /**
+               * A label query over a set of resources, in this case pods.
+               * If it's null, this PodAffinityTerm matches with no Pods.
+               */
+              labelSelector?: {
+                /**
+                 * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                 *
+                 * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+                 * relates the key and values.
+                 */
+                matchExpressions?: {
+                  /**
+                   * key is the label key that the selector applies to.
+                   */
+                  key: string;
+                  /**
+                   * operator represents a key's relationship to a set of values.
+                   * Valid operators are In, NotIn, Exists and DoesNotExist.
+                   */
+                  operator: string;
+                  /**
+                   * values is an array of string values. If the operator is In or NotIn,
+                   * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                   * the values array must be empty. This array is replaced during a strategic
+                   * merge patch.
+                   */
+                  values?: string[];
+                }[];
+                /**
+                 * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                 * map is equivalent to an element of matchExpressions, whose key field is "key", the
+                 * operator is "In", and the values array contains only "value". The requirements are ANDed.
+                 */
+                matchLabels?: {
+                  [k: string]: string;
+                };
+              };
+              /**
+               * MatchLabelKeys is a set of pod label keys to select which pods will
+               * be taken into consideration. The keys are used to lookup values from the
+               * incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
+               * to select the group of existing pods which pods will be taken into consideration
+               * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+               * pod labels will be ignored. The default value is empty.
+               * The same key is forbidden to exist in both matchLabelKeys and labelSelector.
+               * Also, matchLabelKeys cannot be set when labelSelector isn't set.
+               */
+              matchLabelKeys?: string[];
+              /**
+               * MismatchLabelKeys is a set of pod label keys to select which pods will
+               * be taken into consideration. The keys are used to lookup values from the
+               * incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
+               * to select the group of existing pods which pods will be taken into consideration
+               * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+               * pod labels will be ignored. The default value is empty.
+               * The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
+               * Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
+               */
+              mismatchLabelKeys?: string[];
+              /**
+               * A label query over the set of namespaces that the term applies to.
+               * The term is applied to the union of the namespaces selected by this field
+               * and the ones listed in the namespaces field.
+               * null selector and null or empty namespaces list means "this pod's namespace".
+               * An empty selector ({}) matches all namespaces.
+               */
+              namespaceSelector?: {
+                /**
+                 * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                 *
+                 * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+                 * relates the key and values.
+                 */
+                matchExpressions?: {
+                  /**
+                   * key is the label key that the selector applies to.
+                   */
+                  key: string;
+                  /**
+                   * operator represents a key's relationship to a set of values.
+                   * Valid operators are In, NotIn, Exists and DoesNotExist.
+                   */
+                  operator: string;
+                  /**
+                   * values is an array of string values. If the operator is In or NotIn,
+                   * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                   * the values array must be empty. This array is replaced during a strategic
+                   * merge patch.
+                   */
+                  values?: string[];
+                }[];
+                /**
+                 * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                 * map is equivalent to an element of matchExpressions, whose key field is "key", the
+                 * operator is "In", and the values array contains only "value". The requirements are ANDed.
+                 */
+                matchLabels?: {
+                  [k: string]: string;
+                };
+              };
+              /**
+               * namespaces specifies a static list of namespace names that the term applies to.
+               * The term is applied to the union of the namespaces listed in this field
+               * and the ones selected by namespaceSelector.
+               * null or empty namespaces list and null namespaceSelector means "this pod's namespace".
+               */
+              namespaces?: string[];
+              /**
+               * This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
+               * the labelSelector in the specified namespaces, where co-located is defined as running on a node
+               * whose value of the label with key topologyKey matches that of any node on which any of the
+               * selected pods is running.
+               * Empty topologyKey is not allowed.
+               */
+              topologyKey: string;
+            };
+            /**
+             * weight associated with matching the corresponding podAffinityTerm,
+             * in the range 1-100.
+             */
+            weight: number;
+          }[];
+          /**
+           * If the affinity requirements specified by this field are not met at
+           * scheduling time, the pod will not be scheduled onto the node.
+           * If the affinity requirements specified by this field cease to be met
+           * at some point during pod execution (e.g. due to a pod label update), the
+           * system may or may not try to eventually evict the pod from its node.
+           * When there are multiple elements, the lists of nodes corresponding to each
+           * podAffinityTerm are intersected, i.e. all terms must be satisfied.
+           *
+           * Items: Defines a set of pods (namely those matching the labelSelector
+           * relative to the given namespace(s)) that this pod should be
+           * co-located (affinity) or not co-located (anti-affinity) with,
+           * where co-located is defined as running on a node whose value of
+           * the label with key <topologyKey> matches that of any node on which
+           * a pod of the set of pods is running
+           */
+          requiredDuringSchedulingIgnoredDuringExecution?: {
+            /**
+             * A label query over a set of resources, in this case pods.
+             * If it's null, this PodAffinityTerm matches with no Pods.
+             */
+            labelSelector?: {
+              /**
+               * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+               *
+               * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+               * relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * key is the label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * operator represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists and DoesNotExist.
+                 */
+                operator: string;
+                /**
+                 * values is an array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. This array is replaced during a strategic
+                 * merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+               * map is equivalent to an element of matchExpressions, whose key field is "key", the
+               * operator is "In", and the values array contains only "value". The requirements are ANDed.
+               */
+              matchLabels?: {
+                [k: string]: string;
+              };
+            };
+            /**
+             * MatchLabelKeys is a set of pod label keys to select which pods will
+             * be taken into consideration. The keys are used to lookup values from the
+             * incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
+             * to select the group of existing pods which pods will be taken into consideration
+             * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+             * pod labels will be ignored. The default value is empty.
+             * The same key is forbidden to exist in both matchLabelKeys and labelSelector.
+             * Also, matchLabelKeys cannot be set when labelSelector isn't set.
+             */
+            matchLabelKeys?: string[];
+            /**
+             * MismatchLabelKeys is a set of pod label keys to select which pods will
+             * be taken into consideration. The keys are used to lookup values from the
+             * incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
+             * to select the group of existing pods which pods will be taken into consideration
+             * for the incoming pod's pod (anti) affinity. Keys that don't exist in the incoming
+             * pod labels will be ignored. The default value is empty.
+             * The same key is forbidden to exist in both mismatchLabelKeys and labelSelector.
+             * Also, mismatchLabelKeys cannot be set when labelSelector isn't set.
+             */
+            mismatchLabelKeys?: string[];
+            /**
+             * A label query over the set of namespaces that the term applies to.
+             * The term is applied to the union of the namespaces selected by this field
+             * and the ones listed in the namespaces field.
+             * null selector and null or empty namespaces list means "this pod's namespace".
+             * An empty selector ({}) matches all namespaces.
+             */
+            namespaceSelector?: {
+              /**
+               * matchExpressions is a list of label selector requirements. The requirements are ANDed.
+               *
+               * Items: A label selector requirement is a selector that contains values, a key, and an operator that
+               * relates the key and values.
+               */
+              matchExpressions?: {
+                /**
+                 * key is the label key that the selector applies to.
+                 */
+                key: string;
+                /**
+                 * operator represents a key's relationship to a set of values.
+                 * Valid operators are In, NotIn, Exists and DoesNotExist.
+                 */
+                operator: string;
+                /**
+                 * values is an array of string values. If the operator is In or NotIn,
+                 * the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                 * the values array must be empty. This array is replaced during a strategic
+                 * merge patch.
+                 */
+                values?: string[];
+              }[];
+              /**
+               * matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+               * map is equivalent to an element of matchExpressions, whose key field is "key", the
+               * operator is "In", and the values array contains only "value". The requirements are ANDed.
+               */
+              matchLabels?: {
+                [k: string]: string;
+              };
+            };
+            /**
+             * namespaces specifies a static list of namespace names that the term applies to.
+             * The term is applied to the union of the namespaces listed in this field
+             * and the ones selected by namespaceSelector.
+             * null or empty namespaces list and null namespaceSelector means "this pod's namespace".
+             */
+            namespaces?: string[];
+            /**
+             * This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
+             * the labelSelector in the specified namespaces, where co-located is defined as running on a node
+             * whose value of the label with key topologyKey matches that of any node on which any of the
+             * selected pods is running.
+             * Empty topologyKey is not allowed.
+             */
+            topologyKey: string;
+          }[];
+        };
+        /**
+         * Tolerations for the pods.
+         *
+         * Items: The pod this Toleration is attached to tolerates any taint that matches
+         * the triple <key,value,effect> using the matching operator <operator>.
+         */
+        tolerations?: {
+          /**
+           * Effect indicates the taint effect to match. Empty means match all taint effects.
+           * When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
+           */
+          effect?: string;
+          /**
+           * Key is the taint key that the toleration applies to. Empty means match all taint keys.
+           * If the key is empty, operator must be Exists; this combination means to match all values and all keys.
+           */
+          key?: string;
+          /**
+           * Operator represents a key's relationship to the value.
+           * Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
+           * Exists is equivalent to wildcard for value, so that a pod can
+           * tolerate all taints of a particular category.
+           * Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
+           */
+          operator?: string;
+          /**
+           * TolerationSeconds represents the period of time the toleration (which must be
+           * of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
+           * it is not set, which means tolerate the taint forever (do not evict). Zero and
+           * negative values will be treated as 0 (evict immediately) by the system.
+           */
+          tolerationSeconds?: number;
+          /**
+           * Value is the taint value the toleration matches to.
+           * If the operator is Exists, the value should be empty, otherwise just a regular string.
+           */
+          value?: string;
+        }[];
+      };
+    };
+    /**
+     * WebsocketsExternalURL is the URL where browsers reach the websockets
+     * process. Hub sends live updates through it.
+     */
+    websocketsExternalUrl: string;
+  };
+  /**
+   * Identity configures Management Identity. Console, Web Modeler, Hub, and
    * Optimize authenticate through it, so the operator always deploys it.
+   * Identity 8.10 serves Hub and refuses Console and Web Modeler. Identity
+   * 8.9 serves Console and Web Modeler and refuses Hub.
    */
   identity: {
     /**
@@ -1714,7 +3316,7 @@ export interface CamundaManagementClusterSpec {
     };
     /**
      * Version is the Management Identity version, as a full semantic version.
-     * The operator supports 8.9.0 and later.
+     * The operator refuses a version whose minor it does not support.
      */
     version: string;
   };
@@ -2540,11 +4142,11 @@ export interface CamundaManagementClusterSpec {
         usernameKey?: string;
       };
       /**
-       * FromAddress is the address that Web Modeler sends from.
+       * FromAddress is the address that Web Modeler or Hub sends from.
        */
       fromAddress: string;
       /**
-       * FromName is the display name of the sender of Web Modeler mail.
+       * FromName is the display name of the sender of Web Modeler or Hub mail.
        */
       fromName?: string;
       /**
@@ -3349,7 +4951,7 @@ export interface CamundaManagementClusterSpec {
     };
     /**
      * Version is the Web Modeler version, as a full semantic version. The
-     * operator supports 8.9.0 and later.
+     * operator refuses a version whose minor it does not support.
      */
     version: string;
     /**
@@ -4184,8 +5786,8 @@ export interface CamundaManagementClusterStatus {
   clusters?: {
     /**
      * Attached shows whether the management plane serves this cluster.
-     * Console lists the cluster, and Web Modeler deploys to it, only while
-     * this is true.
+     * Console and Hub list the cluster, and Web Modeler and Hub deploy to it,
+     * only while this is true.
      */
     attached: boolean;
     /**
@@ -4202,17 +5804,18 @@ export interface CamundaManagementClusterStatus {
     namespace: string;
     /**
      * Reason names what the management plane found on this cluster. It has
-     * one of five values. Four values tell why the cluster is not attached.
+     * one of six values. Five values tell why the cluster is not attached.
      * ClaimedElsewhere means that another management plane holds the
      * cluster. NotReady means that the cluster publishes no gateway endpoints,
      * or that it changed while the operator claimed it. InvalidReference
      * means that the operator cannot read the platform config of the cluster.
      * It also means that the OIDC issuer of the cluster differs from the
      * issuer of the management plane. WriteFailed means that the API server refused the
-     * write of the Console ping settings. The fifth value,
-     * BasicAuthUserFailed, is on an attached row.
-     * The management plane serves the cluster, but the Web Modeler user on
-     * it is missing.
+     * write of the Console ping settings. UnsupportedVersion means that the
+     * cluster runs a newer Camunda minor than the Management Identity of the
+     * management plane. The sixth value, BasicAuthUserFailed, is on an
+     * attached row. The management plane serves the cluster, but the user
+     * that Web Modeler or Hub deploys with is missing on it.
      */
     reason?: string;
   }[];
@@ -4225,8 +5828,9 @@ export interface CamundaManagementClusterStatus {
    * Otherwise it follows the conditions of the deployed components. When
    * all of them are True, a failed OptimizeCallbacksReady makes Ready False
    * with its reason. The per-component conditions (KeycloakReady,
-   * IdentityReady, ConsoleReady, WebModelerReady, ManagementAuthReady,
-   * SecretsReady, MirroredSecretsReady, ServiceAccountsReady) and
+   * IdentityReady, ConsoleReady, WebModelerReady, HubReady,
+   * ManagementAuthReady, SecretsReady, MirroredSecretsReady,
+   * ServiceAccountsReady) and
    * OptimizeCallbacksReady also appear here.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
@@ -4272,9 +5876,10 @@ export interface CamundaManagementClusterStatus {
    * Service from the mode fields. The path of an entry is the path of the
    * external URL of its app, or / for a URL without a path. The entry
    * belongs to the host of that URL. keycloak is present in the keycloak
-   * mode, console while spec.console is set, and web-modeler and
-   * web-modeler-websockets while spec.webModeler is set. The longest
-   * matching path prefix wins. The entries stay while the management plane
+   * mode, and console while spec.console is set. web-modeler and
+   * web-modeler-websockets are present while spec.webModeler is set, and
+   * hub and hub-websockets while spec.hub is set. The longest matching path
+   * prefix wins. The entries stay while the management plane
    * is suspended, because the Services stay.
    *
    * Items: Endpoint is one route that a resource needs: a path on the external URL
@@ -4302,6 +5907,46 @@ export interface CamundaManagementClusterStatus {
      */
     service: string;
   }[];
+  /**
+   * Hub records the move of this management plane from Web Modeler to Hub.
+   * It is absent while the plane ran neither of them.
+   */
+  hub?: {
+    /**
+     * InterruptedDatabases are the databases whose migration stopped before it
+     * completed, because Hub moved to another database or left the plane,
+     * oldest first. Keep their backups from before the migration. Running Web
+     * Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
+     *
+     * @maxItems 16
+     */
+    interruptedDatabases?: string[];
+    /**
+     * MigratedDatabases are the databases that a migration completed on since
+     * Web Modeler last ran, oldest first. Hub starts on one of them without a
+     * migration. Beyond 16 databases, the oldest one is dropped, and Hub
+     * migrates it again when it returns to it.
+     *
+     * @maxItems 16
+     */
+    migratedDatabases?: string[];
+    /**
+     * Migration is the step that the move to migrationDatabaseAddress has
+     * reached.
+     */
+    migration?: "Quiesced" | "Migrating" | "Completed";
+    /**
+     * MigrationDatabaseAddress is the database that migration and the backup
+     * annotation belong to, as <host>:<port>/<database>, or as the reference
+     * that Hub reads its datasource URL from.
+     */
+    migrationDatabaseAddress?: string;
+    /**
+     * RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+     * a database with no completed migration only after a confirmed backup.
+     */
+    ranWebModeler?: boolean;
+  };
   /**
    * ManagementAuthConfig is the name of the ManagementAuthConfig that this
    * management cluster writes. A CamundaOptimize reads it through its

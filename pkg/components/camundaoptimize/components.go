@@ -51,6 +51,22 @@ const (
 // (optimize.Dockerfile, USER 1001:1001).
 const optimizeUID int64 = 1001
 
+// The names of the mutations of the Optimize workload that run before its
+// override mutations, so an extraEnv entry wins over each of them.
+const (
+	// mutationTokenClaims is the name of tokenClaimsMutation.
+	mutationTokenClaims = "TokenClaims"
+	// mutationAudiences is the name of audiencesMutation.
+	mutationAudiences = "Audiences"
+	// mutationCompat89TokenSettings is the name of
+	// compat89TokenSettingsMutation.
+	mutationCompat89TokenSettings = "Compat89TokenSettings"
+)
+
+// before810 is the version constraint of compat89TokenSettingsMutation, in
+// the syntax of camundaversion.Gate.
+const before810 = "< 8.10.0-0"
+
 // components are the components of one CamundaOptimize, in reconcile order.
 var components = []string{ComponentWebapp, ComponentImporter}
 
@@ -111,6 +127,9 @@ func Build(in Input) ([]*component.Component, error) {
 // ServiceMonitor of one component.
 func buildComponent(in Input, name string) (*component.Component, error) {
 	workload, err := deployment.NewBuilder(deploymentFor(in, name)).
+		WithMutation(tokenClaimsMutation(in)).
+		WithMutation(audiencesMutation(in)).
+		WithMutation(compat89TokenSettingsMutation(in)).
 		WithMutation(workloadmutations.Mutations(in.workload(name), optimizeContainer)...).
 		Build()
 	if err != nil {
@@ -130,7 +149,6 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 	return component.NewComponentBuilder().
 		WithName(name).
 		WithConditionType(component.ConditionType(conditionTypes[name])).
-		WithResource(workload).
 		WithResource(svc).
 		IncludeWhen(
 			in.ServiceMonitorSupported,
@@ -138,6 +156,9 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
+		// The workload goes last: a component that reconciled without an
+		// error then also applied its workload, which the status relies on.
+		WithResource(workload).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()

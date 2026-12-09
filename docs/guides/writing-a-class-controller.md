@@ -87,7 +87,7 @@ Write the status of each of your servers. `kubectl get databaseserver` shows `Re
 - `status.ignoredFields`, each field that is set and that your class does not use, as a path from `spec`.
 - `status.parameters`, the PostgreSQL parameters that you give to your provider. See [PostgreSQL parameters](#postgresql-parameters).
 
-The PostgreSQL major comes from `spec.version`. Without it, read `spec.databaseServer.version` of the [CamundaRelease](../crds/camundarelease.md) that `spec.releaseRef` names. A server of the built-in option `database-server` sets only `releaseRef`. The operator supports PostgreSQL 14 and later. When no version resolves, or it is below 14, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`.
+The PostgreSQL major comes from `spec.version`. Without it, read `spec.databaseServer.version` of the [CamundaRelease](../crds/camundarelease.md) that `spec.releaseRef` names. A server of the built-in option `database-server` sets only `releaseRef`. The operator supports PostgreSQL 14 and later. When no version resolves, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`. When the version is below 14, the reason is `UnsupportedVersion`.
 
 When a check of the server fails, set `Ready` to `False` with a reason of the API. The message names the field:
 

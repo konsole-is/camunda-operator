@@ -122,13 +122,13 @@ func TestCannotStart(t *testing.T) {
 		{
 			name: "a binding that the backup controllers refuse does not start the backup",
 			cluster: cluster(
-				&v1.ManagementBinding{Endpoint: binding.Endpoint, Version: "8.10.0", BackupRepository: "camunda"},
+				&v1.ManagementBinding{Endpoint: binding.Endpoint, Version: "8.11.0", BackupRepository: "camunda"},
 				metav1.ConditionTrue,
 				v1.ReasonHealthy,
 			),
 			kind: clusterstorage.KindSearch,
 			want: "the management binding of CamundaCluster ns/cc is unusable: " +
-				`unsupported Camunda version "8.10.0": this client knows 8.9 only, ` +
+				"Camunda 8.11.0 is not supported: the operator supports 8.9 and 8.10, " +
 				"and Ready is True with reason Healthy",
 		},
 	}

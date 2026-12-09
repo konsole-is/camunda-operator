@@ -37,6 +37,9 @@ const (
 	// ConditionWebModelerReady is the condition of the two Web Modeler
 	// workloads. It reads Disabled while webModeler is unset.
 	ConditionWebModelerReady = "WebModelerReady"
+	// ConditionHubReady is the condition of the two Hub workloads. It reads
+	// Disabled while hub is unset.
+	ConditionHubReady = "HubReady"
 	// ConditionManagementAuthReady is the condition of the
 	// ManagementAuthConfig that this management cluster writes.
 	ConditionManagementAuthReady = "ManagementAuthReady"
@@ -84,12 +87,6 @@ const (
 	// healthy, because the operator did not complete its work. Every other condition keeps its
 	// last value. The operator tries again.
 	ReasonStepFailed = "StepFailed"
-	// ReasonUnsupportedVersion means that a version in the spec is outside
-	// the range that the operator supports. The version is below the lowest
-	// supported version of its component. Or, for the Keycloak that the
-	// operator runs, it is at or above the upper limit, which is not
-	// supported. The message names the field and the limit.
-	ReasonUnsupportedVersion = "UnsupportedVersion"
 	// ReasonClaimedElsewhere means that another management cluster already
 	// claims a selected CamundaCluster. A cluster has one management plane,
 	// so the operator does not change the cluster. The message names the
@@ -118,8 +115,8 @@ const (
 	// operator refuses the change, because it has no effect.
 	ReasonImmutableAfterStart = "ImmutableAfterStart"
 	// ReasonBasicAuthUserFailed means that the operator failed to create the
-	// Web Modeler user on a basic-auth CamundaCluster. The row of that
-	// cluster in status.clusters carries the message.
+	// user that Web Modeler or Hub deploys with on a basic-auth CamundaCluster.
+	// The row of that cluster in status.clusters carries the message.
 	ReasonBasicAuthUserFailed = "BasicAuthUserFailed"
 	// ReasonOptimizeClientMissing means that the realm has no Optimize
 	// client and Management Identity has started. Identity creates that
@@ -144,6 +141,18 @@ const (
 	// of Keycloak. Put the certificate authority of Keycloak in that key, in
 	// PEM form.
 	ReasonInvalidCABundle = "InvalidCABundle"
+
+	// ReasonAwaitingBackup means that the plane ran Web Modeler, and that Hub
+	// waits for a backup of a database with no completed migration. Back up
+	// the database, then set the annotation
+	// camunda.io/hub-migration-backup-taken: "true" on the
+	// CamundaManagementCluster. HubReady and Ready carry this reason.
+	ReasonAwaitingBackup = "AwaitingBackup"
+	// ReasonMigrating means that one Hub pod migrates the database of Hub, or
+	// starts to. No Service sends traffic to it, and Hub serves when it is
+	// ready. When the pod fails, the message says why, and the operator does
+	// not roll back. HubReady and Ready carry this reason.
+	ReasonMigrating = "Migrating"
 )
 
 // The names of the entries of status.endpoints of a
@@ -163,13 +172,22 @@ const (
 	// EndpointWebModelerWebsockets routes the live updates of Web Modeler. It
 	// is present only while spec.webModeler is set.
 	EndpointWebModelerWebsockets = "web-modeler-websockets"
+	// EndpointHub routes the Hub application and its API. It is present only
+	// while spec.hub is set.
+	EndpointHub = "hub"
+	// EndpointHubWebsockets routes the live updates of Hub. It is present
+	// only while spec.hub is set.
+	EndpointHubWebsockets = "hub-websockets"
 )
 
 // CamundaManagementClusterSpec describes one management plane: Management
-// Identity, its identity provider, and, when set, Console and Web Modeler.
+// Identity, its identity provider, and, when set, Console and Web Modeler on
+// Camunda 8.9 or Hub on Camunda 8.10.
 // +kubebuilder:validation:XValidation:rule="has(self.identityProvider.oidc) ? has(self.identity.admin.claimName) : has(self.identity.admin.username)",message="identity.admin: set claimName and claimValue in oidc mode, username in the keycloak modes"
 // +kubebuilder:validation:XValidation:rule="!has(self.identityProvider.oidc) || !has(self.identity.admin.passwordSecretRef)",message="identity.admin.passwordSecretRef applies to the keycloak modes only"
 // +kubebuilder:validation:XValidation:rule="!has(self.webModeler) || has(self.identityProvider.oidc) || has(self.identity.admin.email)",message="identity.admin.email is required when webModeler is set in a keycloak mode"
+// +kubebuilder:validation:XValidation:rule="!has(self.hub) || (!has(self.console) && !has(self.webModeler))",message="hub replaces console and webModeler; remove them"
+// +kubebuilder:validation:XValidation:rule="!has(self.hub) || has(self.identityProvider.oidc) || has(self.identity.admin.email)",message="identity.admin.email is required when hub is set in a keycloak mode"
 type CamundaManagementClusterSpec struct {
 	// PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that
 	// holds the license and the image settings. In the oidc mode, it also
@@ -183,9 +201,9 @@ type CamundaManagementClusterSpec struct {
 	// +optional
 	Suspend bool `json:"suspend,omitempty"`
 	// ClusterSelector selects the CamundaClusters that Console and Web
-	// Modeler serve, in every namespace that namespaceSelector permits. An
-	// unset selector selects no cluster. An empty selector ({}) selects every
-	// cluster.
+	// Modeler, or Hub, serve, in every namespace that namespaceSelector
+	// permits. An unset selector selects no cluster. An empty selector ({})
+	// selects every cluster.
 	// +optional
 	ClusterSelector *metav1.LabelSelector `json:"clusterSelector,omitempty"`
 	// NamespaceSelector limits clusterSelector to the namespaces whose labels
@@ -214,8 +232,10 @@ type CamundaManagementClusterSpec struct {
 	// keycloak, externalKeycloak, or oidc is set.
 	// +kubebuilder:validation:XValidation:rule="[has(self.keycloak), has(self.externalKeycloak), has(self.oidc)].filter(x, x).size() == 1",message="exactly one identity provider: keycloak, externalKeycloak, or oidc"
 	IdentityProvider IdentityProviderSpec `json:"identityProvider"`
-	// Identity configures Management Identity. Console, Web Modeler, and
+	// Identity configures Management Identity. Console, Web Modeler, Hub, and
 	// Optimize authenticate through it, so the operator always deploys it.
+	// Identity 8.10 serves Hub and refuses Console and Web Modeler. Identity
+	// 8.9 serves Console and Web Modeler and refuses Hub.
 	Identity IdentitySpec `json:"identity"`
 	// Console configures Console. While it is unset, the operator does not
 	// deploy Console.
@@ -225,6 +245,12 @@ type CamundaManagementClusterSpec struct {
 	// not deploy Web Modeler.
 	// +optional
 	WebModeler *WebModelerSpec `json:"webModeler,omitempty"`
+	// Hub configures Camunda Hub, which replaces Console and Web Modeler in
+	// Camunda 8.10. While it is unset, the operator does not deploy Hub. It
+	// excludes console and webModeler, and it needs an identity version of
+	// 8.10 or later.
+	// +optional
+	Hub *HubSpec `json:"hub,omitempty"`
 }
 
 // IdentityProviderSpec holds one of the three identity provider modes.
@@ -351,7 +377,7 @@ type ManagementOIDCSpec struct{}
 // +kubebuilder:validation:XValidation:rule="!has(self.extraEnv) || self.extraEnv.all(e, e.name != 'KEYCLOAK_URL' && e.name != 'KEYCLOAK_REALM')",message="extraEnv must not set KEYCLOAK_URL or KEYCLOAK_REALM. Both follow from spec.identityProvider, and in a Keycloak mode this management plane claims the realm they name"
 type IdentitySpec struct {
 	// Version is the Management Identity version, as a full semantic version.
-	// The operator supports 8.9.0 and later.
+	// The operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	Version string `json:"version"`
 	// ExternalURL is the URL where browsers reach Management Identity.
@@ -432,7 +458,7 @@ type IdentityAdminSpec struct {
 // ConsoleSpec configures Console.
 type ConsoleSpec struct {
 	// Version is the Console version, as a full semantic version. The
-	// operator supports 8.9.0 and later.
+	// operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	Version string `json:"version"`
 	// ExternalURL is the URL where browsers reach Console. Console serves
@@ -459,7 +485,7 @@ type ConsoleSpec struct {
 // the restapi process and the websockets process.
 type WebModelerSpec struct {
 	// Version is the Web Modeler version, as a full semantic version. The
-	// operator supports 8.9.0 and later.
+	// operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	Version string `json:"version"`
 	// ExternalURL is the URL where browsers reach Web Modeler.
@@ -499,7 +525,52 @@ type WebModelerSpec struct {
 	Websockets *WorkloadSpec `json:"websockets,omitempty"`
 }
 
-// WebModelerMailSpec configures the SMTP server of Web Modeler.
+// HubSpec configures Camunda Hub. Hub runs as two workloads: the restapi
+// process and the websockets process.
+type HubSpec struct {
+	// Version is the Hub version, as a full semantic version. The operator
+	// refuses a version below 8.10.0 and a version whose minor it does not
+	// support.
+	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
+	Version string `json:"version"`
+	// ExternalURL is the URL where browsers reach Hub. Hub builds its login
+	// redirects and the links in its notification emails from it.
+	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https') && url(self).getHostname() != ''",message="externalUrl must be a valid http or https URL"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('%')",message="externalUrl must carry no percent-encoded character: the operator passes the decoded path to Hub"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('\\\\')",message="externalUrl must carry no backslash: browsers read one in the path as a slash, and the operator does not"
+	// +kubebuilder:validation:XValidation:rule="!self.matches('^[^?#]*/[.][.]?([/?#]|$)')",message="externalUrl must carry no . or .. path segment: browsers remove them, and the operator does not"
+	ExternalURL string `json:"externalUrl"`
+	// WebsocketsExternalURL is the URL where browsers reach the websockets
+	// process. Hub sends live updates through it.
+	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https') && url(self).getHostname() != ''",message="websocketsExternalUrl must be a valid http or https URL"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('%')",message="websocketsExternalUrl must carry no percent-encoded character: the operator passes the decoded path to Hub"
+	// +kubebuilder:validation:XValidation:rule="!self.contains('\\\\')",message="websocketsExternalUrl must carry no backslash: browsers read one in the path as a slash, and the operator does not"
+	// +kubebuilder:validation:XValidation:rule="!self.matches('^[^?#]*/[.][.]?([/?#]|$)')",message="websocketsExternalUrl must carry no . or .. path segment: browsers remove them, and the operator does not"
+	WebsocketsExternalURL string `json:"websocketsExternalUrl"`
+	// DatabaseConfigRef names the DatabaseConfig of the Hub database, in the
+	// namespace of this resource. Hub needs its own PostgreSQL database.
+	// +kubebuilder:validation:MinLength=1
+	DatabaseConfigRef string `json:"databaseConfigRef"`
+	// Mail configures the SMTP server that Hub sends notifications through.
+	// Hub does not start without mail.fromAddress.
+	Mail WebModelerMailSpec `json:"mail"`
+	// ServiceAccount gives the Hub pods a ServiceAccount of their own. When
+	// unset, they run under spec.serviceAccount. When set, they run under
+	// <name>-hub, or under name, and they do not get the access that a plugin
+	// grants to the account of spec.serviceAccount. The name default needs
+	// create false.
+	// +kubebuilder:validation:XValidation:rule="!has(self.name) || self.name != 'default' || (has(self.create) && !self.create)",message="hub.serviceAccount.name default requires create: false"
+	// +optional
+	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
+	// Restapi configures the workload of the restapi process.
+	// +optional
+	Restapi *WorkloadSpec `json:"restapi,omitempty"`
+	// Websockets configures the workload of the websockets process.
+	// +optional
+	Websockets *WorkloadSpec `json:"websockets,omitempty"`
+}
+
+// WebModelerMailSpec configures the SMTP server of Web Modeler or of Hub.
 type WebModelerMailSpec struct {
 	// SMTPHost is the host name of the SMTP server.
 	// +kubebuilder:validation:MinLength=1
@@ -510,10 +581,10 @@ type WebModelerMailSpec struct {
 	// +kubebuilder:validation:Maximum=65535
 	// +optional
 	SMTPPort int32 `json:"smtpPort,omitempty"`
-	// FromAddress is the address that Web Modeler sends from.
+	// FromAddress is the address that Web Modeler or Hub sends from.
 	// +kubebuilder:validation:MinLength=3
 	FromAddress string `json:"fromAddress"`
-	// FromName is the display name of the sender of Web Modeler mail.
+	// FromName is the display name of the sender of Web Modeler or Hub mail.
 	// +optional
 	FromName string `json:"fromName,omitempty"`
 	// TLS turns STARTTLS on. Defaults to true.
@@ -549,9 +620,10 @@ type CamundaManagementClusterStatus struct {
 	// Service from the mode fields. The path of an entry is the path of the
 	// external URL of its app, or / for a URL without a path. The entry
 	// belongs to the host of that URL. keycloak is present in the keycloak
-	// mode, console while spec.console is set, and web-modeler and
-	// web-modeler-websockets while spec.webModeler is set. The longest
-	// matching path prefix wins. The entries stay while the management plane
+	// mode, and console while spec.console is set. web-modeler and
+	// web-modeler-websockets are present while spec.webModeler is set, and
+	// hub and hub-websockets while spec.hub is set. The longest matching path
+	// prefix wins. The entries stay while the management plane
 	// is suspended, because the Services stay.
 	// +listType=map
 	// +listMapKey=name
@@ -603,6 +675,10 @@ type CamundaManagementClusterStatus struct {
 	// OptimizeCallbacksReady message names.
 	// +optional
 	CallbackRealm *KeycloakRealmTarget `json:"callbackRealm,omitempty"`
+	// Hub records the move of this management plane from Web Modeler to Hub.
+	// It is absent while the plane ran neither of them.
+	// +optional
+	Hub *HubStatus `json:"hub,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or StepFailed for a failed step. When the write of
 	// the ManagementAuthConfig is the first failed step, Ready holds
@@ -611,13 +687,65 @@ type CamundaManagementClusterStatus struct {
 	// Otherwise it follows the conditions of the deployed components. When
 	// all of them are True, a failed OptimizeCallbacksReady makes Ready False
 	// with its reason. The per-component conditions (KeycloakReady,
-	// IdentityReady, ConsoleReady, WebModelerReady, ManagementAuthReady,
-	// SecretsReady, MirroredSecretsReady, ServiceAccountsReady) and
+	// IdentityReady, ConsoleReady, WebModelerReady, HubReady,
+	// ManagementAuthReady, SecretsReady, MirroredSecretsReady,
+	// ServiceAccountsReady) and
 	// OptimizeCallbacksReady also appear here.
 	// +listType=map
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+}
+
+// HubMigrationPhase is the step that the move of a management plane from Web
+// Modeler to Hub has reached.
+// +kubebuilder:validation:Enum=Quiesced;Migrating;Completed
+type HubMigrationPhase string
+
+// The steps of the move from Web Modeler to Hub.
+const (
+	// HubMigrationQuiesced means that no Hub pod runs, and that Hub waits for
+	// a backup of the database, or for its first migration pod.
+	HubMigrationQuiesced HubMigrationPhase = "Quiesced"
+	// HubMigrationMigrating means that one Hub pod migrates the database. The
+	// operator does not roll the migration back.
+	HubMigrationMigrating HubMigrationPhase = "Migrating"
+	// HubMigrationCompleted means that Hub serves from its database. The
+	// migration does not run again while migratedDatabases lists it.
+	HubMigrationCompleted HubMigrationPhase = "Completed"
+)
+
+// HubStatus records the move of a management plane from Web Modeler to Hub.
+type HubStatus struct {
+	// RanWebModeler reports that the plane ran Web Modeler. Hub then starts on
+	// a database with no completed migration only after a confirmed backup.
+	// +optional
+	RanWebModeler bool `json:"ranWebModeler,omitempty"`
+	// Migration is the step that the move to migrationDatabaseAddress has
+	// reached.
+	// +optional
+	Migration HubMigrationPhase `json:"migration,omitempty"`
+	// MigrationDatabaseAddress is the database that migration and the backup
+	// annotation belong to, as <host>:<port>/<database>, or as the reference
+	// that Hub reads its datasource URL from.
+	// +optional
+	MigrationDatabaseAddress string `json:"migrationDatabaseAddress,omitempty"`
+	// InterruptedDatabases are the databases whose migration stopped before it
+	// completed, because Hub moved to another database or left the plane,
+	// oldest first. Keep their backups from before the migration. Running Web
+	// Modeler clears the list. Beyond 16 databases, the oldest one is dropped.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
+	// +optional
+	InterruptedDatabases []string `json:"interruptedDatabases,omitempty"`
+	// MigratedDatabases are the databases that a migration completed on since
+	// Web Modeler last ran, oldest first. Hub starts on one of them without a
+	// migration. Beyond 16 databases, the oldest one is dropped, and Hub
+	// migrates it again when it returns to it.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=16
+	// +optional
+	MigratedDatabases []string `json:"migratedDatabases,omitempty"`
 }
 
 // AttachedClusterStatus is one CamundaCluster that clusterSelector matched.
@@ -627,21 +755,22 @@ type AttachedClusterStatus struct {
 	// Namespace is the namespace of the CamundaCluster.
 	Namespace string `json:"namespace"`
 	// Attached shows whether the management plane serves this cluster.
-	// Console lists the cluster, and Web Modeler deploys to it, only while
-	// this is true.
+	// Console and Hub list the cluster, and Web Modeler and Hub deploy to it,
+	// only while this is true.
 	Attached bool `json:"attached"`
 	// Reason names what the management plane found on this cluster. It has
-	// one of five values. Four values tell why the cluster is not attached.
+	// one of six values. Five values tell why the cluster is not attached.
 	// ClaimedElsewhere means that another management plane holds the
 	// cluster. NotReady means that the cluster publishes no gateway endpoints,
 	// or that it changed while the operator claimed it. InvalidReference
 	// means that the operator cannot read the platform config of the cluster.
 	// It also means that the OIDC issuer of the cluster differs from the
 	// issuer of the management plane. WriteFailed means that the API server refused the
-	// write of the Console ping settings. The fifth value,
-	// BasicAuthUserFailed, is on an attached row.
-	// The management plane serves the cluster, but the Web Modeler user on
-	// it is missing.
+	// write of the Console ping settings. UnsupportedVersion means that the
+	// cluster runs a newer Camunda minor than the Management Identity of the
+	// management plane. The sixth value, BasicAuthUserFailed, is on an
+	// attached row. The management plane serves the cluster, but the user
+	// that Web Modeler or Hub deploys with is missing on it.
 	// +optional
 	Reason string `json:"reason,omitempty"`
 	// Message explains the reason in one sentence.
@@ -689,8 +818,8 @@ type KeycloakRealmTarget struct {
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // CamundaManagementCluster describes one Camunda management plane: Management
-// Identity, an identity provider, and, when set, Console and Web Modeler. The
-// operator creates its Deployments and Services. It writes the
+// Identity, an identity provider, and, when set, Console and Web Modeler or
+// Hub. The operator creates its Deployments and Services. It writes the
 // ManagementAuthConfig that Optimize reads. It attaches the management plane
 // to the orchestration clusters that clusterSelector matches.
 //

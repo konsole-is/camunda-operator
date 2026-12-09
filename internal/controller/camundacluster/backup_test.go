@@ -449,6 +449,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 			server := newDatabaseServerConfig(ns)
 			Expect(k8sClient.Create(ctx, server)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, server) })
+			recordProbe(server, "17")
 
 			createSecret(ns, "app-user", map[string]string{
 				"username": "camunda", "password": "app-secret",
@@ -499,6 +500,7 @@ var _ = Describe("CamundaCluster backup wiring", func() {
 			server := newDatabaseServerConfig(ns)
 			Expect(k8sClient.Create(ctx, server)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, server) })
+			recordProbe(server, "17")
 
 			createSecret(ns, "app-user", map[string]string{
 				"username": "camunda", "password": "app-secret",

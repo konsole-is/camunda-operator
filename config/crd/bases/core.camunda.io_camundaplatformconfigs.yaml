@@ -259,8 +259,9 @@ spec:
                                 type: object
                               webModeler:
                                 description: |-
-                                  WebModeler is the client of the Web Modeler user interface. The browser
-                                  holds no secret, so it is a public client.
+                                  WebModeler is the client of the user interface of Web Modeler, and of
+                                  Hub, which uses the same client. The browser holds no secret, so it is
+                                  a public client.
                                 properties:
                                   audience:
                                     description: |-
@@ -276,8 +277,9 @@ spec:
                                 - clientId
                                 type: object
                               webModelerApi:
-                                description: WebModelerAPI is the client of the Web
-                                  Modeler API.
+                                description: |-
+                                  WebModelerAPI is the client of the API of Web Modeler, and of Hub,
+                                  which uses the same client.
                                 properties:
                                   audience:
                                     description: |-
@@ -387,6 +389,18 @@ spec:
                     description: Console is the image of Console. Defaults to camunda/console.
                     pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$
                     type: string
+                  hubRestapi:
+                    description: |-
+                      HubRestapi is the image of the Hub restapi process. Defaults to
+                      camunda/hub.
+                    pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$
+                    type: string
+                  hubWebsockets:
+                    description: |-
+                      HubWebsockets is the image of the Hub websockets process. Defaults to
+                      camunda/hub-websockets.
+                    pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$
+                    type: string
                   identity:
                     description: |-
                       Identity is the image of Management Identity. Defaults to
@@ -406,15 +420,13 @@ spec:
                   webModelerRestapi:
                     description: |-
                       WebModelerRestapi is the image of the Web Modeler restapi process.
-                      Defaults to camunda/web-modeler-restapi below 8.10, and to camunda/hub
-                      from 8.10 on.
+                      Defaults to camunda/web-modeler-restapi.
                     pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$
                     type: string
                   webModelerWebsockets:
                     description: |-
                       WebModelerWebsockets is the image of the Web Modeler websockets
-                      process. Defaults to camunda/web-modeler-websockets below 8.10, and to
-                      camunda/hub-websockets from 8.10 on.
+                      process. Defaults to camunda/web-modeler-websockets.
                     pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+(/[a-z0-9]+([._-][a-z0-9]+)*)+|(/[a-z0-9]+([._-][a-z0-9]+)*)*)/?$
                     type: string
                 type: object

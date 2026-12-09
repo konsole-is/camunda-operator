@@ -9,14 +9,15 @@ export const HARNESS_NAMESPACE = "fleet-smoke";
 export const HARNESS_STORAGE = "fleet-harness-storage";
 
 /**
- * HARNESS_REFUSAL is how the operator refuses a cluster with the options of
- * the harness claim: HARNESS_STORAGE has no snapshot repository, and the
- * backup storage option gives the cluster a bucket. The cluster then runs
- * no Camunda pod on kind. A cluster with another Ready reason can run one.
+ * HARNESS_REFUSAL is how the operator holds back a cluster with the options
+ * of the harness claim: no server answers at the endpoint of
+ * HARNESS_STORAGE, so the SearchConfig never reports the version of its
+ * server. The cluster then runs no Camunda pod on kind. A cluster with
+ * another Ready reason can run one.
  */
 export const HARNESS_REFUSAL = {
-  reason: "InvalidReference",
-  message: `SearchConfig "${HARNESS_NAMESPACE}/${HARNESS_STORAGE}" has no spec.snapshotRepository`,
+  reason: "ServerVersionUnknown",
+  message: `SearchConfig ${HARNESS_NAMESPACE}/${HARNESS_STORAGE} has not reported the version of its server yet. Wait until it reports Ready`,
 };
 
 /** kubectl runs kubectl with args and returns its output. It throws when kubectl fails. */

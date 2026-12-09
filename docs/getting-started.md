@@ -70,7 +70,7 @@ metadata:
   name: my-cluster-es
   namespace: my-cluster-ns
 spec:
-  version: "9.2.8"
+  version: "9.4.10"
   replicas: 1
   storageSize: 16Gi
   resources:
@@ -112,7 +112,7 @@ metadata:
   name: my-cluster
   namespace: my-cluster-ns
 spec:
-  version: "8.9.21"
+  version: "8.10.13"
   platformConfigRef: my-platform-config
   storage:
     search: my-storage-config
@@ -143,7 +143,7 @@ kubectl get camundacluster -n my-cluster-ns
 
 ```
 NAME         READY   REASON    VERSION   AGE
-my-cluster   True    Healthy   8.9.21    12m
+my-cluster   True    Healthy   8.10.13   12m
 ```
 
 If `Ready` stays `False`, read the conditions. The reason names the problem, for example a missing reference:

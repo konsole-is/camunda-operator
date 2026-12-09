@@ -53,6 +53,8 @@ const (
 	PathConsoleExternalURL                  = "spec.console.externalUrl"
 	PathWebModelerExternalURL               = "spec.webModeler.externalUrl"
 	PathWebModelerWebsocketsExternalURL     = "spec.webModeler.websocketsExternalUrl"
+	PathHubExternalURL                      = "spec.hub.externalUrl"
+	PathHubWebsocketsExternalURL            = "spec.hub.websocketsExternalUrl"
 )
 
 // FieldValue is one field that a slot fills.
@@ -175,15 +177,27 @@ var slotTable = append([]slotField{
 		kind: KindCamundaManagementCluster, path: PathWebModelerWebsocketsExternalURL,
 		output: outputManagementHost, prefix: "https://", suffix: "/modeler-ws",
 	},
+	{
+		claimKind: planeClaim, slot: pluginsv1alpha1.SlotExternalAccess,
+		kind: KindCamundaManagementCluster, path: PathHubExternalURL,
+		output: outputManagementHost, prefix: "https://", suffix: "/hub",
+	},
+	{
+		claimKind: planeClaim, slot: pluginsv1alpha1.SlotExternalAccess,
+		kind: KindCamundaManagementCluster, path: PathHubWebsocketsExternalURL,
+		output: outputManagementHost, prefix: "https://", suffix: "/hub-ws",
+	},
 }, managementDatabaseFields()...)
 
 func managementDatabaseFields() []slotField {
-	fields := make([]slotField, 0, len(planedatabases.All))
+	var fields []slotField
 	for _, d := range planedatabases.All {
-		fields = append(fields, slotField{
-			claimKind: planeClaim, slot: pluginsv1alpha1.SlotManagementDatabases,
-			kind: KindCamundaManagementCluster, path: d.FieldPath, output: d.Output,
-		})
+		for _, path := range d.FieldPaths {
+			fields = append(fields, slotField{
+				claimKind: planeClaim, slot: pluginsv1alpha1.SlotManagementDatabases,
+				kind: KindCamundaManagementCluster, path: path, output: d.Output,
+			})
+		}
 	}
 
 	return fields
@@ -194,7 +208,7 @@ func managementDatabaseFields() []slotField {
 // by Kind and then by Path. A section without a slot fills nothing. A field
 // has a Value only while the request of its selection reports
 // OutputsReady=True for its current generation and has the output. The
-// externalAccess slot of a plane fills five URLs, https://<managementHost>
+// externalAccess slot of a plane fills seven URLs, https://<managementHost>
 // with a fixed path each.
 //
 // A selection in a section that does not exist is refused with

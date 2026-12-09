@@ -458,6 +458,71 @@ export const fieldSchemas: FieldSchemas = {
         "type": "object"
       }
     },
+    "secrets": {
+      "type": "object"
+    },
+    "secrets.cache": {
+      "type": "object"
+    },
+    "secrets.cache.maxSize": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
+    },
+    "secrets.cache.ttl": {
+      "type": "string"
+    },
+    "secrets.store": {
+      "type": "object"
+    },
+    "secrets.store.aws": {
+      "type": "object"
+    },
+    "secrets.store.aws.batch": {
+      "type": "object"
+    },
+    "secrets.store.aws.batch.enabled": {
+      "type": "boolean"
+    },
+    "secrets.store.aws.batch.size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "format": "int32"
+    },
+    "secrets.store.aws.containerSecretId": {
+      "type": "string"
+    },
+    "secrets.store.aws.pathPrefix": {
+      "type": "string"
+    },
+    "secrets.store.aws.region": {
+      "type": "string"
+    },
+    "secrets.store.file": {
+      "type": "object"
+    },
+    "secrets.store.file.secretRefs": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "secrets.store.gcp": {
+      "type": "object"
+    },
+    "secrets.store.gcp.containerSecretId": {
+      "type": "string"
+    },
+    "secrets.store.gcp.endpoint": {
+      "type": "string"
+    },
+    "secrets.store.gcp.pathPrefix": {
+      "type": "string"
+    },
+    "secrets.store.gcp.projectId": {
+      "type": "string"
+    },
     "serviceAccount": {
       "type": "object"
     },

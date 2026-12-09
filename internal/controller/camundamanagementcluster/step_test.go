@@ -105,7 +105,11 @@ func TestStepFailureNamesTheStepOnReady(t *testing.T) {
 	assert.Equal(t, v1.ConditionReady, condition.Type)
 	assert.Equal(t, metav1.ConditionFalse, condition.Status)
 	assert.Equal(t, v1.ReasonStepFailed, condition.Reason)
-	assert.Equal(t, "Could not sync the Web Modeler users: "+errRefused.Error(), condition.Message)
+	assert.Equal(
+		t,
+		"Could not sync the users that Web Modeler and Hub deploy with: "+errRefused.Error(),
+		condition.Message,
+	)
 	assert.Equal(t, int64(7), condition.ObservedGeneration)
 }
 

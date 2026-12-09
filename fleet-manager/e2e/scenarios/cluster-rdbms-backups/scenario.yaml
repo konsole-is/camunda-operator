@@ -7,7 +7,8 @@ description: >-
   a point-in-time restore. The Database camundacluster-sample-db holds the
   database camunda that the DatabaseConfig names. No DatabaseServer
   publishes the server, and envtest reaches no database and no bucket, so
-  the server publishes no identity and the cluster takes no backup.
+  the server publishes no identity and the cluster takes no backup. A probe
+  before the scenario recorded PostgreSQL 17, so the cluster runs.
 seed:
   - apiVersion: v1
     kind: Namespace
@@ -214,3 +215,19 @@ seed:
           type: workloadIdentity
           workloadIdentity:
             roleArn: "arn:aws:iam::123456789012:role/backups-role"
+seedOverlays:
+  - reason: >-
+      The operator records the version of the server only after it reaches
+      the server. envtest reaches no database, so the scenario starts from
+      the record of an earlier probe.
+    object:
+      apiVersion: core.camunda.io/v1
+      kind: DatabaseServerConfig
+      namespace: team-a
+      name: postgres
+    status:
+      serverVersion: "17"
+      probedAt: "2026-01-01T00:00:00Z"
+      probedEndpoint: 127.0.0.1:1
+      probedSecretName: postgres-admin
+      probedSecretKeys: username/password

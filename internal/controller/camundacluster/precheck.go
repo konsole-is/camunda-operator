@@ -19,6 +19,7 @@ package camundacluster
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,6 +51,12 @@ const eventReasonDumpCredentials = "DumpCredentialsUnresolved"
 // trust store, so the cluster warns and does not park.
 const eventReasonTrustStoreOptions = "TrustStoreOptionsNotApplied"
 
+// msgSecretKeyInTwoSecrets refuses a file secret store whose Secrets share a
+// key: each key is one file of the store, and one file cannot hold the values
+// of both.
+const msgSecretKeyInTwoSecrets = "key %q is in Secret %s and in Secret %s of spec.secrets.store.file. " +
+	"Each key of the store must be in one Secret only"
+
 // mirroredSecrets are the copies of the referenced Secrets that live outside
 // the cluster namespace: the copied keys and their data, by purpose.
 type mirroredSecrets map[components.MirrorPurpose]map[string][]byte
@@ -74,18 +81,23 @@ type resolver struct {
 
 // preCheck resolves every reference of cluster into the render input, in
 // the documented order: the preset, the release and the merged spec, the
-// platform config and its Secrets, the storage and its chain, the object
-// storage references, the claim on the backend of the storage. Every Secret is
-// checked for its keys through the uncached reader. A Secret outside the
-// cluster namespace is copied into the returned mirrors, and the input
-// references the copy, so the renderer only ever names Secrets of the
-// cluster namespace. HashInputs carry a digest of the keys read from every
-// Secret and the generation of every CR read, sorted, so a change to any of
-// them rolls the pods. The inputs of the buckets go to BucketHashInputs
-// instead. A failed check returns a
-// *conditions.PreCheckFailure: InvalidReference for a dangling reference or
-// an invalid effective spec, MissingSecret for a missing Secret or key. Any
-// other error is a transient API failure.
+// platform config and its Secrets, the storage and its chain, the Secrets of
+// the file secret store, the object storage references, the claim on the
+// backend of the storage. Every Secret is checked for its keys through the
+// uncached reader. A Secret outside the cluster namespace is copied into the
+// returned mirrors, and the input references the copy, so the renderer only
+// ever names Secrets of the cluster namespace. HashInputs carry a digest of
+// the keys that the workloads read from each Secret, except the Secrets of
+// the file secret store, and the generation of every CR read, the fingerprint
+// for the preset, sorted, so a change to any of them rolls the pods. The
+// inputs of the buckets go to BucketHashInputs instead. A failed check
+// returns a *conditions.PreCheckFailure: InvalidReference for a dangling
+// reference, an invalid effective spec, or a key in two Secrets of the file
+// secret store, ServerVersionUnknown for a database server whose version is
+// not known yet, UnsupportedVersion for a version that the operator does not
+// support, for spec.secrets below Camunda 8.10, or for a server below the
+// floor of the minor, MissingSecret for a missing Secret or key. Any other
+// error is a transient API failure.
 func (r *CamundaClusterReconciler) preCheck(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
@@ -106,6 +118,7 @@ func (r *CamundaClusterReconciler) preCheck(
 		res.resolvePlatform,
 		res.resolveAuth,
 		res.resolveStorage,
+		res.resolveSecrets,
 		res.warnReferencedJavaToolOptions,
 		res.resolveObjectStorage,
 		// The claim comes last: a cluster takes a backend only on a pass
@@ -127,8 +140,10 @@ func (r *CamundaClusterReconciler) preCheck(
 
 // resolveEffective reads the preset that spec.presetRef names and the
 // release that spec.releaseRef names, merges them under the cluster spec,
-// validates the result, and sets in.Effective and in.Images. An invalid
-// merged spec maps to InvalidReference with the fields named.
+// validates the result, and sets in.Effective and in.Images. A version that
+// the operator does not support, and spec.secrets below Camunda 8.10, map to
+// UnsupportedVersion. An invalid merged spec maps to InvalidReference with
+// the fields named.
 func (res *resolver) resolveEffective(ctx context.Context, in *components.Input) error {
 	var preset *v1.CamundaClusterPresetSpec
 	if res.cluster.Spec.PresetRef != "" {
@@ -162,6 +177,9 @@ func (res *resolver) resolveEffective(ctx context.Context, in *components.Input)
 	}
 
 	merged := components.MergeSpec(res.cluster.Spec, preset, release)
+	if failure := components.CheckSupportedVersion(merged); failure != nil {
+		return failure
+	}
 	if err := components.ValidateMerged(merged); err != nil {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
@@ -214,7 +232,10 @@ func (res *resolver) resolveAuth(ctx context.Context, in *components.Input) erro
 
 // resolveStorage resolves the storage of the cluster into in.Storage, records
 // each object that it read as a hash input, and checks the Secrets that the
-// pods read.
+// pods read. It needs in.Effective. A SearchConfig or a DatabaseServerConfig
+// that does not report the version of the server that its spec names yet
+// maps to ServerVersionUnknown. A server below the floor of the minor of the
+// cluster maps to UnsupportedVersion.
 func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) error {
 	storage, failure, err := clusterstorage.Resolve(ctx, res.reader, res.cluster)
 	if err != nil {
@@ -236,10 +257,33 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 			return err
 		}
 		if ca := es.CASecretRef; ca != nil {
-			return res.checkLocalSecret(ctx, ca.Name, ca.Key)
+			if err := res.checkLocalSecret(ctx, ca.Name, ca.Key); err != nil {
+				return err
+			}
+		}
+
+		contract, ok := storage.Object.(*v1.SearchConfig)
+		if !ok {
+			return fmt.Errorf("the search storage %s holds no SearchConfig", storage.Key)
+		}
+		if failure := serverVersionUnknown(contract); failure != nil {
+			return failure
+		}
+		if failure := storageFloor(
+			in.Effective.Version, storageKindElasticsearch, contract.Status.ServerVersion,
+		); failure != nil {
+			return failure
 		}
 
 		return nil
+	}
+
+	server := storage.Read.DatabaseServerConfig
+	if failure := serverVersionUnknown(server); failure != nil {
+		return failure
+	}
+	if failure := storageFloor(in.Effective.Version, storageKindPostgres, server.Status.ServerVersion); failure != nil {
+		return failure
 	}
 
 	creds := storage.Database.Credentials
@@ -248,6 +292,72 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	}
 
 	return res.checkDumpCredentials(ctx, storage.Read.DatabaseConfig.Spec.BackupCredentialsSecretRef)
+}
+
+// resolveSecrets checks that every Secret of the file secret store exists in
+// the cluster namespace, and that no key is in two of them. It needs
+// in.Effective. A missing Secret maps to MissingSecret, and a key in two
+// Secrets maps to InvalidReference. It records no hash input: the store reads
+// its files on each call, so a changed value must not roll the pods.
+func (res *resolver) resolveSecrets(ctx context.Context, in *components.Input) error {
+	if in.Effective.Secrets == nil || in.Effective.Secrets.Store.File == nil {
+		return nil
+	}
+
+	holders := map[string]string{}
+	for _, ref := range in.Effective.Secrets.Store.File.SecretRefs {
+		key := client.ObjectKey{Namespace: res.cluster.Namespace, Name: ref.Name}
+		secret, msg, err := secretref.Get(ctx, res.reader, key)
+		if err != nil {
+			return fmt.Errorf("reading Secret %q: %w", key, err)
+		}
+		if msg != "" {
+			return &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: msg}
+		}
+
+		for _, k := range slices.Sorted(maps.Keys(secret.Data)) {
+			if holder, held := holders[k]; held {
+				return &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: fmt.Sprintf(msgSecretKeyInTwoSecrets, k, holder, objectPath(key)),
+				}
+			}
+			holders[k] = objectPath(key)
+		}
+	}
+
+	return nil
+}
+
+// probedContract is the contract of a storage server whose status records the
+// version that the server reported.
+type probedContract interface {
+	client.Object
+	GetKind() string
+	ProbedForCurrentSpec() bool
+	ProbedBefore() bool
+}
+
+// serverVersionUnknown returns the failure for a contract whose status does
+// not describe the server that its spec names, or nil.
+func serverVersionUnknown(contract probedContract) *conditions.PreCheckFailure {
+	if contract.ProbedForCurrentSpec() {
+		return nil
+	}
+
+	message := fmt.Sprintf(
+		"%s %s has not reported the version of its server yet. Wait until it reports Ready",
+		contract.GetKind(), client.ObjectKeyFromObject(contract),
+	)
+	if contract.ProbedBefore() {
+		message = fmt.Sprintf(
+			"%s %s has not reached the server that its spec names now, so the version "+
+				"that it reports belongs to the server before that change. Wait until it reports Ready",
+			contract.GetKind(), client.ObjectKeyFromObject(contract),
+		)
+	}
+
+	return &conditions.PreCheckFailure{Reason: v1.ReasonServerVersionUnknown, Message: message}
 }
 
 // checkDumpCredentials reports the backup user of the database as a Warning

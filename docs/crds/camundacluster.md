@@ -1,6 +1,6 @@
 # CamundaCluster
 
-A `CamundaCluster` is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or later, and keeps them healthy.
+A `CamundaCluster` is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or 8.10, and keeps them healthy.
 
 The cluster owns only its workloads. Secondary storage comes from a [SearchConfig](searchconfig.md) or a [DatabaseConfig](databaseconfig.md), and bucket storage from an [ObjectStorageConfig](objectstorageconfig.md). These are [contracts](index.md#contracts): resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a [CamundaPlatformConfig](camundaplatformconfig.md), sizing defaults from a [CamundaClusterPreset](camundaclusterpreset.md), and the versions from a [CamundaRelease](camundarelease.md). Backups attach from the outside through [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md).
 
@@ -91,6 +91,17 @@ The [authentication guide](../guides/authentication.md) explains both methods, t
 
 The effective version is `spec.version`, or the version of the [CamundaRelease](camundarelease.md) of `releaseRef` when the field is absent. A release can also pin the image to pull, but the rules below read the version, not the image. `spec.connectors.version` uses the same minor as the Camunda version, but its own patch. Set it on its own.
 
+The operator supports Camunda 8.9 and 8.10. It refuses an effective version on any other minor, with reason `UnsupportedVersion`. A running cluster keeps its workloads running on the version that they have.
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: 'Camunda 8.11.0 is not supported: the operator supports 8.9 and 8.10'
+```
+
 ### Upgrade
 
 To upgrade, raise `spec.version`, or raise the version of the release that `releaseRef` names. The operator rolls every workload to the new version, except Connectors, which follows `spec.connectors.version`. When you move to a new minor, raise `spec.connectors.version` to that minor too. `kubectl get camundacluster` shows the new version at once, and `Ready` reads `Updating` until every process is healthy again.
@@ -103,6 +114,8 @@ Wait between two minor upgrades in a row. Each broker must take a snapshot on th
 
 The operator refuses a version more than one minor above the version that the brokers run. The cluster reports `Ready: False` with reason `VersionSkipRefused` and records a Warning event with the same name. It applies no change of the spec, and the brokers keep the version they have.
 
+The operator checks the supported minors first. A version on another minor or major reports `UnsupportedVersion`, see [Version](#version). So this refusal occurs only when the brokers run a minor below the supported minors, for example on the retained volumes of an older cluster.
+
 ```yaml
 status:
   observedGeneration: 5
@@ -110,17 +123,17 @@ status:
     - type: Ready
       status: "False"
       reason: VersionSkipRefused
-      message: 'the effective version 8.11.0 skips a minor: the brokers run 8.9.9.
+      message: 'the effective version 8.10.13 skips a minor: the brokers run 8.8.9.
         Camunda upgrades one minor at a time, and a broker that starts after a skipped
         minor marks itself unhealthy and applies no migration. Set the version to
-        the latest patch of 8.10 first, and move to 8.11.0 once every broker runs it'
+        the latest patch of 8.9 first, and move to 8.10.13 once every broker runs it'
       observedGeneration: 5
       lastTransitionTime: "2026-10-11T09:14:00Z"
 ```
 
 To recover, set the version to the latest patch of the next minor. When `Ready` is `True` again, every broker runs it. Then wait for a snapshot, as [Upgrade](#upgrade) says, and set the version that you want. No annotation lets a skipped minor through. `camunda.io/allow-version-downgrade` applies to a lower version only.
 
-The rule reads the effective version and the running version, as the downgrade rule below does. A raised `spec.version`, a removed `spec.version` over a newer release, and a raised release all meet it. A cluster that you create again on retained volumes obeys the rule too. A change of major is not a skipped minor, and the operator does not refuse it. Camunda does not support a change of major, see [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/).
+The rule reads the effective version and the running version, as the downgrade rule below does. A raised `spec.version`, a removed `spec.version` over a newer release, and a raised release all meet it. A cluster that you create again on retained volumes obeys the rule too. A change of major is not a skipped minor, but the new major is not a supported minor, so the cluster reports `UnsupportedVersion`. Camunda does not support a change of major, see [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/).
 
 A suspended cluster reports the refusal when it resumes. It then stays at zero until you set a version that the brokers can move to.
 
@@ -199,6 +212,26 @@ spec:
     database: my-camunda-db
   # ... the rest of your cluster
 ```
+
+Each Camunda minor needs a storage server version of its own. Camunda lists them in [Supported environments](https://docs.camunda.io/docs/reference/supported-environments/).
+
+| Camunda minor | Elasticsearch | PostgreSQL |
+| --- | --- | --- |
+| 8.9 | 8.19 or later, or 9.2 or later | 14 or later |
+| 8.10 | 8.19 or later, or 9.4 or later | 15 or later |
+
+The operator compares this floor with the version in `status.serverVersion` of the `SearchConfig` or of the `DatabaseServerConfig`. Until that status describes the server that the spec of the contract names, the cluster waits with `Ready: False` and reason `ServerVersionUnknown`. A cluster on an older server reports `Ready: False` with reason `UnsupportedVersion`, and a running cluster keeps its workloads.
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: 'Camunda 8.10 needs PostgreSQL 15 or later: the server version is 14'
+```
+
+To clear the refusal, upgrade the server to the floor of the minor. The operator reads the version of the server again within 10 minutes, and the cluster then continues. On Elasticsearch, the message names both majors, for example `Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later: the server version is 9.2.8`.
 
 One `CamundaCluster` writes one backend. Camunda fixes the index names and the tables, so two clusters on one backend write each other's data. A restore of one of them deletes the data of the other.
 
@@ -399,6 +432,140 @@ On Azure, a pod needs the label `azure.workload.identity/use: "true"` as well as
 
 The operator reads the annotations of the spec, not of the account. With `create: false`, the operator does not read the annotations of the existing account. If that account carries the client ID, add the label `azure.workload.identity/use: "true"` through `podLabels` or `connectors.podLabels` yourself.
 
+## Secrets
+
+On Camunda 8.10 and later, a cluster resolves the process secrets that a model references as `camunda.secrets.<name>`. Camunda describes the references in [Secret resolution](https://docs.camunda.io/docs/components/concepts/secret-resolution/). `spec.secrets` selects the one store that the cluster reads them from: Kubernetes Secrets, AWS Secrets Manager, or GCP Secret Manager. The brokers, the gateway, Operate, Tasklist, and Admin read the store. The connectors runtime gets the secrets from the cluster, so it needs no access to the store. Under OIDC it needs a client id claim for this, see [Requirements](#requirements).
+
+### Kubernetes Secrets
+
+List the Secrets in `spec.secrets.store.file.secretRefs`. They must be in the namespace of the cluster:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: process-secrets
+  namespace: my-cluster-ns
+stringData:
+  partner_api_token: "s3cr3t"
+---
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  secrets:
+    store:
+      file:
+        secretRefs:
+          - name: process-secrets
+  # ... the rest of your cluster
+```
+
+Each key of a listed Secret is one secret, and its value is the value of the secret. In a model, the expression `=camunda.secrets.partner_api_token` reads the key above. Camunda resolves only a name of letters, digits, `_`, and `-`, so a key such as `api.key` does not resolve. A key must be in one listed Secret only. When two listed Secrets hold the same key, `Ready` is `False` with reason `InvalidReference`, and the message names the key and both Secrets.
+
+A changed value takes effect without a restart of the pods. The new value arrives after the kubelet updates the files in the pods, and after the cluster drops the old value from its cache. The cache keeps a value for the cache `ttl`, 20 minutes by default. A new key works in the same way. A change of `spec.secrets` itself, for example one more Secret in the list, restarts every pod except the connectors.
+
+While a listed Secret does not exist, `Ready` is `False` with reason `MissingSecret`. When you create the Secret, the cluster continues by itself.
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: MissingSecret
+      message: Secret my-cluster-ns/process-secrets not found
+```
+
+### AWS Secrets Manager and GCP Secret Manager
+
+The AWS and GCP stores accept no static credentials. The pods authenticate through the workload identity of `spec.serviceAccount`, see [Workload identity](#workload-identity). For AWS, give the role `secretsmanager:GetSecretValue` on the secrets, and `secretsmanager:ListSecrets`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-cluster-secrets"
+  secrets:
+    store:
+      aws:
+        region: "eu-west-1"
+        pathPrefix: "camunda/my-cluster/"
+  # ... the rest of your cluster
+```
+
+With this store, `camunda.secrets.partner_api_token` reads the AWS secret `camunda/my-cluster/partner_api_token`. Set `region` when the pods have no `AWS_REGION` variable and the node gives no region in its instance metadata. `batch.enabled: true` reads several secrets in one call, and then the role also needs `secretsmanager:BatchGetSecretValue`. `containerSecretId` reads every secret as a key of one AWS secret that holds a JSON object. It cannot be set together with `batch.enabled: true`. With `containerSecretId`, the role needs only `secretsmanager:GetSecretValue` on that one secret. Without it, Camunda lists the secrets when it starts and when a client lists them, so it needs `secretsmanager:ListSecrets` too. With read access only, the pods log a failed connectivity check, and the list fails, but secrets still resolve.
+
+For GCP, give the Google service account the role `roles/secretmanager.secretAccessor`, and the permission `secretmanager.secrets.list`, for example through `roles/secretmanager.viewer`. With `containerSecretId`, it needs read access to that one secret only:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  version: "8.10.13"
+  serviceAccount:
+    annotations:
+      iam.gke.io/gcp-service-account: "my-cluster@my-project.iam.gserviceaccount.com"
+  secrets:
+    store:
+      gcp:
+        projectId: "my-project"
+        pathPrefix: "camunda-"
+  # ... the rest of your cluster
+```
+
+Set `projectId` unless the pods find a default project, for example from the GKE metadata server. Without a project, the pods do not start. They also do not start when they find no Google credentials, so a GCP store needs a workload with a cloud identity. An AWS store without credentials starts, and its secrets fail to resolve. A GCP secret ID holds letters, digits, `_`, and `-` only, so use a prefix such as `camunda-`, not `camunda/`. `endpoint` and `containerSecretId` are optional, as on AWS. Camunda describes each setting of the two stores in the [property reference](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/configuration/properties/#secrets). To set a store setting that `spec.secrets` has no field for, such as a call timeout, put its environment variable in the top-level `extraEnv`.
+
+### Cache
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  secrets:
+    store:
+      file:
+        secretRefs:
+          - name: process-secrets
+    cache:
+      ttl: 5m
+      maxSize: 500
+  # ... the rest of your cluster
+```
+
+`ttl` is how long the cluster serves a resolved secret before it reads the store again. It is a whole number of minutes, at least `1m`, such as `5m` or `2h`. The API server rejects any other value, such as `90s`. `maxSize` is the largest number of secrets in the cache. Without the block, Camunda keeps a `ttl` of 20 minutes and a `maxSize` of 1000.
+
+### Requirements
+
+`spec.secrets` needs Camunda 8.10 or later. On an older version, `Ready` is `False` with reason `UnsupportedVersion`. The operator applies no change, and a running cluster keeps the workloads that it has:
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: UnsupportedVersion
+      message: spec.secrets needs Camunda 8.10 or later, but the version is 8.9.31
+```
+
+Under OIDC, the connectors runtime reads secrets only when the [CamundaPlatformConfig](camundaplatformconfig.md) sets `spec.auth.oidc.clientIdClaim`. The runtime then has the `connectors` role, which can read every secret. See [Connectors](../guides/authentication.md#connectors) in the authentication guide.
+
+The API server rejects `spec.secrets` in a [CamundaClusterPreset](camundaclusterpreset.md), because the field names Secrets of one namespace and the identity of one cluster.
+
 ## Environment and JVM
 
 The operator renders its own environment first. Then it adds your entries in this order:
@@ -432,7 +599,7 @@ metadata:
     camunda.io/management-cluster: my-management-ns/my-management
 ```
 
-While the management plane sets `spec.console`, it also adds four entries to `spec.extraEnv`, which make the cluster report to Console: `CAMUNDA_CONSOLE_PING_ENABLED`, `CAMUNDA_CONSOLE_PING_ENDPOINT`, `CAMUNDA_CONSOLE_PING_CLUSTERNAME`, and `CAMUNDA_CONSOLE_PING_PINGPERIOD`. On Camunda 8.10 and later the four names are `CAMUNDA_HUB_PING_*`. The management plane owns these names and replaces what you set under one of them. To keep an entry of your own, give it another name. The entries change `spec`, so the pods roll once when they arrive and once when they go.
+While the management plane sets `spec.console`, it also adds four entries to `spec.extraEnv`, which make the cluster report to Console: `CAMUNDA_CONSOLE_PING_ENABLED`, `CAMUNDA_CONSOLE_PING_ENDPOINT`, `CAMUNDA_CONSOLE_PING_CLUSTERNAME`, and `CAMUNDA_CONSOLE_PING_PINGPERIOD`. A management plane that runs Hub adds no entries. The management plane owns these names and replaces what you set under one of them. To keep an entry of your own, give it another name. The entries change `spec`, so the pods roll once when they arrive and once when they go.
 
 To remove the annotation and the entries, take the cluster out of `spec.clusterSelector` of the `CamundaManagementCluster`. Change the selector, or remove the label that it matches on. Removing `spec.console` from the management plane removes the four entries only. If you delete the annotation or the entries by hand, the management plane writes them again.
 
@@ -459,7 +626,7 @@ spec:
 
 ## Changes and referenced Secrets
 
-A change to the cluster or to a referenced resource rolls out to the pods on its own. So does a change to a key that the cluster reads from a referenced Secret. A change to the labels or annotations of a Secret, or to a key that the cluster does not read, rolls nothing. The [CamundaPlatformConfig](camundaplatformconfig.md) is cluster-scoped, so the operator copies the Secrets it names in another namespace into the namespace of the cluster. Each copy follows its source.
+A change to the cluster or to a referenced resource rolls out to the pods on its own. So does a change to a key that the cluster reads from a referenced Secret. A change to the labels or annotations of a Secret, or to a key that the cluster does not read, rolls nothing. The Secrets of the secret store are the exception: the cluster reads a changed value without a restart, see [Secrets](#secrets). The [CamundaPlatformConfig](camundaplatformconfig.md) is cluster-scoped, so the operator copies the Secrets it names in another namespace into the namespace of the cluster. Each copy follows its source.
 
 A change to a referenced ObjectStorageConfig or its credentials Secret restarts the brokers, the gateway, and every web application, also one in its own Deployment. The connectors keep running, because they do not use the buckets.
 
@@ -581,8 +748,10 @@ Deleting the cluster removes every resource that the operator created for it, an
 | `Ready` | `Degraded` | A process is still not ready at the end of its grace period, but some of its replicas are ready. | Read the pods and events of the process that the message names. |
 | `Ready` | `Down` | A process is still not ready at the end of its grace period, and none of its replicas is ready. | Read the pods and events of the process that the message names. |
 | `Ready` | `Suspended` / `SuspensionHeld` / `StorageAlreadyAttached` / `WaitingForHandover` | Every workload is at zero. Only `Suspended` has `Ready: True`. | See [Why the cluster is at zero replicas](#why-the-cluster-is-at-zero-replicas). |
-| `Ready` | `InvalidReference` | A referenced resource does not exist, or the merged spec is invalid. Other causes are an absent ServiceAccount with `create: false`, two conflicting buckets, a shared Azure container, or a missing snapshot repository. A connectors ServiceAccount with the name of the cluster ServiceAccount is a cause too. So are connectors without their own ServiceAccount when the cluster ServiceAccount is `default`. A running cluster keeps its workloads. | Read the message. Create the missing resource or correct the named field. |
+| `Ready` | `InvalidReference` | A referenced resource does not exist, or the merged spec is invalid. Other causes are an absent ServiceAccount with `create: false`, two conflicting buckets, a shared Azure container, or a missing snapshot repository. A connectors ServiceAccount with the name of the cluster ServiceAccount is a cause too. So are connectors without their own ServiceAccount when the cluster ServiceAccount is `default`, and a key that two Secrets of the [file secret store](#kubernetes-secrets) hold. A running cluster keeps its workloads. | Read the message. Create the missing resource or correct the named field. |
 | `Ready` | `MissingSecret` | A referenced Secret or one of its keys is missing. A running cluster keeps its workloads. | Create the Secret with the named key. |
+| `Ready` | `ServerVersionUnknown` | The `SearchConfig` or the `DatabaseServerConfig` does not report the version of the server that its spec names yet. The message names it. A running cluster keeps its workloads. | Wait until the contract reports `Ready`. If it does not, read its conditions. |
+| `Ready` | `UnsupportedVersion` | The operator does not support the minor of the effective version, or the Elasticsearch or PostgreSQL server is below the floor of that minor. The message names the version and the limit. A running cluster keeps its workloads. | Set a version of a supported minor, or move the cluster to a newer server. |
 | `Ready` | `VersionDowngradeRefused` | The effective version is below the version that the brokers run, and no annotation sanctions the move. The operator applies nothing. | Set the version forward again, or [downgrade on purpose](#downgrade-on-purpose). |
 | `Ready` | `VersionSkipRefused` | The effective version is more than one minor above the version that the brokers run. The operator applies nothing. | Move one minor at a time. Set the version to the latest patch of the next minor first, see [A skipped minor is refused](#a-skipped-minor-is-refused). |
 
@@ -599,7 +768,7 @@ status:
     restEndpoint: http://my-cluster-gateway.my-cluster-ns.svc:8080
 ```
 
-`status.management` publishes the address of the management API, which the backup kinds call. It is empty while the cluster is suspended.
+`status.management` publishes the address of the management API, which the backup kinds call. It is empty once a suspension has stopped the brokers. When the operator fails to apply a change to the brokers, it keeps its earlier value.
 
 ```yaml
 status:
@@ -627,6 +796,14 @@ status:
   serviceAccountName: my-cluster-camunda
   # Set only when the cluster or its preset sets connectors.serviceAccount, while connectors are enabled.
   connectorsServiceAccountName: my-cluster-connectors
+```
+
+`status.connectorsVersion` is the version of the connectors that run. It is empty when connectors are not enabled. A failed check or a refused change keeps the version of the last deployment. A [CamundaManagementCluster](camundamanagementcluster.md#hub) that runs Hub then shows the version that runs.
+
+```yaml
+status:
+  # Empty when connectors are not enabled.
+  connectorsVersion: 8.9.7
 ```
 
 `status.volumes` lists every bound broker volume, sorted by name, with its `name` and its `capacity`. `status.observedGeneration` is the last generation the operator reconciled.
@@ -708,14 +885,21 @@ The API server enforces these rules at admission:
 - `spec.auth.clientId` requires `spec.auth.clientSecretRef`.
 - `spec.backup.dump.scratchVolume.storageClassName` requires `sizeLimit`.
 - `spec.backup.primaryStorage.checkpointInterval` and `retention.window` are ISO 8601 durations of days and time. Weeks, months, and years are rejected.
+- `spec.secrets.store` sets exactly one of `file`, `aws`, and `gcp`. `file.secretRefs` lists 1 to 16 Secrets.
+- `spec.secrets.cache.ttl` is a whole number of minutes, at least `1m`. `90s` and `0m` are rejected.
+- `spec.secrets.store.aws.batch.size` is 1 to 20, and `batch.enabled: true` cannot be set together with `containerSecretId`.
+- `spec.secrets.store.gcp.pathPrefix` and `containerSecretId` hold letters, digits, `_`, and `-` only. Each one, and the two together, are at most 255 characters.
+- `spec.secrets.store.aws.containerSecretId`, `spec.secrets.store.gcp.projectId`, and `spec.secrets.store.gcp.endpoint` are not only whitespace.
 
 The operator checks these rules on the merged spec after the preset and the release are applied. When one fails, it reports `Ready: InvalidReference` with a message that starts with `invalid effective spec:`.
 
-- The effective version is present and 8.9.0 or later.
+- The effective version is present.
 - The effective `replicationFactor` does not exceed the effective `replicas`, and the effective `partitions` is at least 1.
 - `connectors.version` is present when connectors are enabled.
 - `backup.primaryStorage.continuous` is not true with a `schedule` of `none`.
 - An `extraEnv` entry under `CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_` reads as `<role>_<type>_<n>` or `<role>_<type>`, with `USERS`, `CLIENTS`, `GROUPS`, `ROLES`, or `MAPPINGRULES` as the type. `MAPPING_RULES` and `MAPPING-RULES` also work. Camunda stops the identity initialization on any other form. The brokers alone run the identity initialization. So the rule covers the top level, `zeebe`, and each block that runs embedded on the brokers. [Authentication](../guides/authentication.md) shows the form that works.
+
+The operator also refuses an effective version whose minor it does not support, with reason `UnsupportedVersion`, see [Version](#version). It refuses `spec.secrets` below Camunda 8.10 with the same reason, see [Secrets](#secrets).
 
 Two separate rules compare the effective version with the version that the brokers run. A lower version is refused with reason `VersionDowngradeRefused`, see [A lower version is refused](#a-lower-version-is-refused). A version that skips a minor is refused with reason `VersionSkipRefused`, see [A skipped minor is refused](#a-skipped-minor-is-refused).
 
@@ -763,7 +947,7 @@ spec:
 - [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): `spec.storage` names one of them, in the namespace of the cluster.
 - [ObjectStorageConfig](objectstorageconfig.md): `backupStorageRef` and `documentStorageRef` name the buckets.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): they reference this cluster through `clusterRef` and back it up.
-- [CamundaManagementCluster](camundamanagementcluster.md): selects this cluster through `clusterSelector`, so that Console lists it and Web Modeler deploys to it.
+- [CamundaManagementCluster](camundamanagementcluster.md): selects this cluster through `clusterSelector`, so that Hub lists it and deploys to it. On Camunda 8.9, Console lists it and Web Modeler deploys to it.
 - [Getting started](../getting-started.md): the order in which you create the resources.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up Elasticsearch or a database.
 - [Authentication guide](../guides/authentication.md): basic and OIDC authentication, and the admin role.

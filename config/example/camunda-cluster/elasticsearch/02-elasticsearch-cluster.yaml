@@ -13,7 +13,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
-  version: "9.2.8"
+  version: "9.4.10"
   replicas: 1
   storageSize: 16Gi
   resources:
