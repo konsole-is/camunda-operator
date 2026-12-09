@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/selectors"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
@@ -285,8 +286,8 @@ func identityEnv(in Input) []corev1.EnvVar {
 	}
 }
 
-// tokenClaimsMutation sets the token claims of the contract on an Optimize of
-// 8.10 or later, each one that the contract names.
+// tokenClaimsMutation sets each token claim that the contract names.
+// compat89TokenSettingsMutation removes them again on Optimize 8.9.
 func tokenClaimsMutation(in Input) deployment.Mutation {
 	auth := in.Auth.Spec
 	claims := []struct {
@@ -305,8 +306,7 @@ func tokenClaimsMutation(in Input) deployment.Mutation {
 	}
 
 	return deployment.Mutation{
-		Name:    mutationTokenClaims,
-		Feature: camundaversion.Gate(in.Optimize.Spec.Version, tokenClaimsSince),
+		Name: mutationTokenClaims,
 		Mutate: func(m *deployment.Mutator) error {
 			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
 				c.EnsureEnvVars(env)
@@ -317,9 +317,10 @@ func tokenClaimsMutation(in Input) deployment.Mutation {
 	}
 }
 
-// audiencesMutation sets the audiences that an Optimize of 8.10 or later
-// accepts: the audience of the contract and its additional audiences. It
-// fires only when the contract names an additional audience.
+// audiencesMutation sets the audiences that Optimize accepts: the audience of
+// the contract and its additional audiences. It fires only when the contract
+// names an additional audience. compat89TokenSettingsMutation removes the
+// list again on Optimize 8.9.
 func audiencesMutation(in Input) deployment.Mutation {
 	auth := in.Auth.Spec
 	// The list replaces the one that Optimize derives from
@@ -334,12 +335,35 @@ func audiencesMutation(in Input) deployment.Mutation {
 	env := []corev1.EnvVar{camundaconfig.Var(camundaconfig.KeyOIDCAudiences, strings.Join(audiences, ","))}
 
 	return deployment.Mutation{
-		Name: mutationAudiences,
-		Feature: camundaversion.Gate(in.Optimize.Spec.Version, audiencesSince).
-			When(len(auth.AdditionalAudiences) > 0),
+		Name:    mutationAudiences,
+		Feature: feature.NewBooleanGate(len(auth.AdditionalAudiences) > 0),
 		Mutate: func(m *deployment.Mutator) error {
 			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
 				c.EnsureEnvVars(env)
+				return nil
+			})
+			return nil
+		},
+	}
+}
+
+// compat89TokenSettingsMutation removes the token claims and the audience list
+// from an Optimize of 8.9, which reads neither. It must come after
+// tokenClaimsMutation and audiencesMutation and before the override
+// mutations, so an extraEnv entry with one of these names stays.
+func compat89TokenSettingsMutation(in Input) deployment.Mutation {
+	names := []string{
+		camundaconfig.KeyOIDCUsernameClaim.Env(),
+		camundaconfig.KeyOIDCClientIDClaim.Env(),
+		camundaconfig.KeyOIDCAudiences.Env(),
+	}
+
+	return deployment.Mutation{
+		Name:    mutationCompat89TokenSettings,
+		Feature: camundaversion.Gate(in.Optimize.Spec.Version, before810),
+		Mutate: func(m *deployment.Mutator) error {
+			m.EditContainers(selectors.ContainerNamed(optimizeContainer), func(c *editors.ContainerEditor) error {
+				c.RemoveEnvVars(names)
 				return nil
 			})
 			return nil
