@@ -32,14 +32,14 @@ import (
 )
 
 // engineKey matches the Go name of a Camunda key that belongs to one engine.
-var engineKey = regexp.MustCompile(`^Key(Exporter)?Elasticsearch\w*$`)
+var engineKey = regexp.MustCompile(`^Key((Exporter)?Elasticsearch\w*|BackupRepositoryName)$`)
 
 // engineEnvName is a part of each Optimize environment variable that belongs
 // to one engine.
 const engineEnvName = "OPTIMIZE_ELASTICSEARCH"
 
 // mayNameAnEngine lists the directories, relative to the module root, whose
-// code may name an engine: this package, the key catalog, and the ECK
+// code can name an engine: this package, the key catalog, and the ECK
 // packages.
 var mayNameAnEngine = []string{
 	"pkg/searchengine/",
@@ -54,7 +54,11 @@ var mayNameAnEngine = []string{
 func TestNoReaderNamesAnEngine(t *testing.T) {
 	root := filepath.Join("..", "..")
 
-	var hits []string
+	var (
+		hits       []string
+		sawCatalog bool
+		scanned    int
+	)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -73,6 +77,7 @@ func TestNoReaderNamesAnEngine(t *testing.T) {
 			return nil
 		}
 
+		sawCatalog = sawCatalog || rel == "pkg/camundaconfig/keys.go"
 		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") || mayName(rel) {
 			return nil
 		}
@@ -82,12 +87,15 @@ func TestNoReaderNamesAnEngine(t *testing.T) {
 			return err
 		}
 
+		scanned++
 		for _, name := range engineNames(src) {
 			hits = append(hits, rel+":"+name)
 		}
 		return nil
 	})
 	require.NoError(t, err)
+	require.True(t, sawCatalog, "the walk from %s did not reach the key catalog", root)
+	require.Positive(t, scanned, "the walk from %s scanned no Go file", root)
 
 	assert.Empty(
 		t,
@@ -109,6 +117,10 @@ func TestEngineNames(t *testing.T) {
 		"a key of the exporter": {
 			src:  "package p\nvar k = camundaconfig.KeyExporterElasticsearchURL\n",
 			want: []string{"2: KeyExporterElasticsearchURL"},
+		},
+		"the backup repository key": {
+			src:  "package p\nvar k = camundaconfig.KeyBackupRepositoryName\n",
+			want: []string{"2: KeyBackupRepositoryName"},
 		},
 		"an Optimize environment variable": {
 			src:  "package p\nconst e = \"OPTIMIZE_ELASTICSEARCH_HTTP_PORT\"\n",
