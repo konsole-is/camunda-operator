@@ -133,8 +133,7 @@ func TestRepositoryConfigOfAnEndpointWithoutARegion(t *testing.T) {
 	assert.Equal(t, "http://minio.minio.svc:9000", config.Endpoint)
 }
 
-// A contract whose declared type and block disagree names no bucket at all,
-// so it resolves to nothing and its settings are the zero value.
+// A contract whose declared type and block disagree names no bucket at all.
 func TestAMismatchedBlockResolvesToNothing(t *testing.T) {
 	t.Parallel()
 
