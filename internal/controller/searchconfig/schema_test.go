@@ -19,6 +19,9 @@ package searchconfig
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -95,6 +98,49 @@ var _ = Describe("SearchConfig schema", func() {
 			"spec.snapshotRepository",
 		),
 	)
+
+	It("refuses a change of the engine", func() {
+		obj := newSearchConfig()
+		obj.Namespace = schemaTestNamespace
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		base := obj.DeepCopy()
+		obj.Spec.Engine = "opensearch"
+
+		Expect(k8sClient.Patch(ctx, obj, client.MergeFrom(base))).
+			To(MatchError(ContainSubstring("spec.engine: Unsupported value")))
+	})
+
+	// The API server skips CEL rules after an enum error, so the message of
+	// this rule is reachable only once a second engine exists.
+	It("serves engine with a rule that keeps it immutable", func() {
+		served := &unstructured.Unstructured{}
+		served.SetGroupVersionKind(apiextensionsv1.SchemeGroupVersion.WithKind("CustomResourceDefinition"))
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: "searchconfigs.core.camunda.io"}, served)).To(Succeed())
+
+		var crd apiextensionsv1.CustomResourceDefinition
+		Expect(runtime.DefaultUnstructuredConverter.FromUnstructured(served.Object, &crd)).To(Succeed())
+
+		Expect(crd.Spec.Versions).To(HaveLen(1))
+		engine := crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].Properties["engine"]
+		Expect(engine.XValidations).To(ContainElement(SatisfyAll(
+			HaveField("Rule", "self == oldSelf"),
+			HaveField("Message", "engine is immutable"),
+		)))
+	})
+
+	It("admits an update of the endpoint that keeps the engine", func() {
+		obj := newSearchConfig()
+		obj.Namespace = schemaTestNamespace
+		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+
+		base := obj.DeepCopy()
+		obj.Spec.Endpoint = "https://other-es-http.orders.svc:9200"
+
+		Expect(k8sClient.Patch(ctx, obj, client.MergeFrom(base))).To(Succeed())
+	})
 
 	It("round-trips caSecretRef", func() {
 		obj := newSearchConfig()

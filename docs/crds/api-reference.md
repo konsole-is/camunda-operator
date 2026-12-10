@@ -3992,7 +3992,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `engine` _[SearchEngine](#searchengine)_ | Engine is the search engine at the endpoint. The only value is<br />elasticsearch. |  | Enum: [elasticsearch] <br /> |
+| `engine` _[SearchEngine](#searchengine)_ | Engine is the search engine at the endpoint. The only value is<br />elasticsearch. It cannot change after the SearchConfig is created.<br />To move to another engine, create a new SearchConfig. |  | Enum: [elasticsearch] <br /> |
 | `endpoint` _string_ | Endpoint is the HTTP(S) endpoint of the search engine. |  |  |
 | `credentialsSecretRef` _[LocalCredentialsSecretRef](#localcredentialssecretref)_ | CredentialsSecretRef names a basic-auth user with read and write<br />access to the Camunda indices. |  |  |
 | `caSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CASecretRef names the CA bundle that consumers use to verify the TLS<br />certificate of the endpoint. Set it when a well-known CA did not sign<br />the certificate of the endpoint. An example is the self-signed<br />certificate of a cluster that ECK runs. Omit it for an endpoint with a<br />publicly trusted certificate. It is valid only with an https endpoint. |  | Optional: \{\} <br /> |
