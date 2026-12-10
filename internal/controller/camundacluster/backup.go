@@ -34,7 +34,7 @@ import (
 // contribute their workload identity to the ServiceAccount annotations; two
 // identities of one cloud are rejected, because a pod has one ServiceAccount.
 //
-// An Elasticsearch cluster that takes backups also needs the snapshot
+// A cluster on search storage that takes backups also needs the snapshot
 // repository of its storage contract: without it the web applications have
 // nowhere to write, so the reference is incomplete.
 //
@@ -215,7 +215,7 @@ func (res *resolver) checkBucketCredentials(ctx context.Context, bucket *v1.Obje
 	return res.checkLocalSecret(ctx, creds.Name, creds.Keys...)
 }
 
-// requireSnapshotRepository rejects an Elasticsearch cluster that takes
+// requireSnapshotRepository rejects a cluster on search storage that takes
 // backups whose storage contract carries no snapshot repository. The
 // ElasticsearchCluster controller fills the field when it manages the
 // cluster; a hand-written contract needs it set by hand, after the repository

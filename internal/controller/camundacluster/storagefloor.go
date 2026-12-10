@@ -24,49 +24,31 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
-// The kinds of storage server that storageFloor checks.
-const (
-	storageKindPostgres      = "PostgreSQL"
-	storageKindElasticsearch = "Elasticsearch"
-)
-
-// storageFloor refuses a storage server that the cluster's minor does not support.
-// kind is storageKindPostgres, with a major such as "14" as serverVersion, or
-// storageKindElasticsearch, with a version such as "9.2.8". A cluster version
-// whose minor the operator does not support passes, because no floor exists
-// for it. A server version that does not parse is refused.
-func storageFloor(clusterVersion, kind, serverVersion string) *conditions.PreCheckFailure {
+// floorFacts returns the minor of clusterVersion and its facts, which hold the
+// floor of each storage server. It reports false when no floor exists: for a
+// version that does not parse, and for a minor that the operator does not
+// support.
+func floorFacts(clusterVersion string) (camundaversion.Minor, camundaversion.Facts, bool) {
 	minor, err := camundaversion.MinorOf(clusterVersion)
 	if err != nil {
-		return nil
+		return "", camundaversion.Facts{}, false
 	}
+
 	facts, ok := camundaversion.FactsFor(minor)
-	if !ok {
-		return nil
-	}
 
-	var floor string
-	switch kind {
-	case storageKindPostgres:
-		if facts.PostgresMajor.AllowsVersion(serverVersion) {
-			return nil
-		}
-		floor = fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)
-	case storageKindElasticsearch:
-		if facts.Elasticsearch.AllowsVersion(serverVersion) {
-			return nil
-		}
-		floor = fmt.Sprintf(
-			"Elasticsearch 8.%d or later, or 9.%d or later",
-			facts.Elasticsearch.Major8Minor,
-			facts.Elasticsearch.Major9Minor,
-		)
-	default:
-		return nil
-	}
+	return minor, facts, ok
+}
 
+// belowFloor returns the UnsupportedVersion failure for a server of version
+// serverVersion below floorText.
+func belowFloor(minor camundaversion.Minor, floorText, serverVersion string) *conditions.PreCheckFailure {
 	return &conditions.PreCheckFailure{
-		Reason:  v1.ReasonUnsupportedVersion,
-		Message: fmt.Sprintf("Camunda %s needs %s: the server version is %s", minor, floor, serverVersion),
+		Reason: v1.ReasonUnsupportedVersion,
+		Message: fmt.Sprintf(
+			"Camunda %s needs %s: the server version is %s",
+			minor,
+			floorText,
+			serverVersion,
+		),
 	}
 }

@@ -50,7 +50,7 @@ const (
 	// ssoCallbackPath is the OIDC redirect path of the binary
 	// (WebSecurityConfig.java:154, ClientRegistrationFactory.java:26).
 	ssoCallbackPath = "/sso-callback"
-	// caVolumeName is the volume that carries the Elasticsearch CA.
+	// caVolumeName is the volume that carries the search engine CA.
 	caVolumeName = "es-ca"
 	// nodeIDCommand exports the broker node id from the pod ordinal before
 	// it starts the binary; camunda.cluster.node-id has no ordinal provider
@@ -59,8 +59,8 @@ const (
 	nodeIDCommand = "export %s=${HOSTNAME##*-}; exec " + CamundaEntrypoint
 )
 
-// legacyReplicasEnv are the environment variables of the legacy keys of
-// camunda.data.secondary-storage.elasticsearch.number-of-replicas
+// legacyReplicasEnv are the environment variables of the legacy keys of the
+// index replica count of the search engine
 // (DocumentBasedSecondaryStorageDatabase.legacyNumberOfReplicasProperties).
 var legacyReplicasEnv = []string{
 	camundaconfig.Key("camunda.database.index.numberOfReplicas").Env(),
@@ -234,40 +234,35 @@ func userEnvFrom(in Input, p Process) []corev1.EnvFromSource {
 }
 
 // storageEnv is the secondary storage layer. It returns the volume and mount
-// of the Elasticsearch CA when the binding names one.
+// of the search engine CA when the binding names one.
 func storageEnv(in Input, p Process) rendered {
 	var r rendered
-	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, in.Storage.Kind.CamundaType()))
+	r.env = append(r.env, camundaconfig.Var(camundaconfig.KeySecondaryStorageType, in.Storage.CamundaType()))
 
 	if es := in.Storage.SearchSpec(); es != nil {
+		keys := in.Storage.Engine.Storage
 		r.env = append(
 			r.env,
-			camundaconfig.Var(camundaconfig.KeyElasticsearchURL, es.Endpoint),
+			camundaconfig.Var(keys.URL, es.Endpoint),
 			camundaconfig.VarFrom(
-				camundaconfig.KeyElasticsearchUsername,
+				keys.Username,
 				secretSource(es.CredentialsSecretRef.Name, es.CredentialsSecretRef.UsernameKey),
 			),
 			camundaconfig.VarFrom(
-				camundaconfig.KeyElasticsearchPassword,
+				keys.Password,
 				secretSource(es.CredentialsSecretRef.Name, es.CredentialsSecretRef.PasswordKey),
 			),
 		)
 		if replicas := indexReplicas(in, p); replicas != nil {
-			r.env = append(
-				r.env,
-				camundaconfig.Var(camundaconfig.KeyElasticsearchIndexReplicas, strconv.Itoa(int(*replicas))),
-			)
+			r.env = append(r.env, camundaconfig.Var(keys.IndexReplicas, strconv.Itoa(int(*replicas))))
 		}
 		if es.CASecretRef != nil {
 			r.env = append(
 				r.env,
-				camundaconfig.Var(camundaconfig.KeyElasticsearchSecurityEnabled, "true"),
-				camundaconfig.Var(
-					camundaconfig.KeyElasticsearchSecurityCertificatePath,
-					CAMountPath+"/"+es.CASecretRef.Key,
-				),
-				camundaconfig.Var(camundaconfig.KeyElasticsearchSecurityVerifyHostname, "true"),
-				camundaconfig.Var(camundaconfig.KeyElasticsearchSecuritySelfSigned, "false"),
+				camundaconfig.Var(keys.SecurityEnabled, "true"),
+				camundaconfig.Var(keys.SecurityCertificatePath, CAMountPath+"/"+es.CASecretRef.Key),
+				camundaconfig.Var(keys.SecurityVerifyHostname, "true"),
+				camundaconfig.Var(keys.SecuritySelfSigned, "false"),
 			)
 			r.volumes = []corev1.Volume{{
 				Name: caVolumeName,

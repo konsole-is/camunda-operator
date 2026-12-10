@@ -26,13 +26,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
-// The values of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE, which also start the claim
-// key and the contract string.
 const (
-	camundaTypeElasticsearch = "elasticsearch"
-	camundaTypeRDBMS         = "rdbms"
+	// camundaTypeRDBMS is the value of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE for
+	// a database, which also starts its claim key and its contract string.
+	camundaTypeRDBMS = "rdbms"
+	// searchClaimPrefix starts the claim key and the contract string of a
+	// search storage.
+	searchClaimPrefix = "elasticsearch"
 )
 
 // scheme names the kind of an object that a typed read returned, whose
@@ -63,20 +66,6 @@ func (k Kind) Noun() string {
 		return "a relational database"
 	default:
 		return fmt.Sprintf("storage of the unknown kind %q", string(k))
-	}
-}
-
-// CamundaType returns "elasticsearch" for KindSearch and "rdbms" for
-// KindDatabase: the value of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE and the
-// prefix of the claim key. Any other kind returns the empty string.
-func (k Kind) CamundaType() string {
-	switch k {
-	case KindSearch:
-		return camundaTypeElasticsearch
-	case KindDatabase:
-		return camundaTypeRDBMS
-	default:
-		return ""
 	}
 }
 
@@ -164,11 +153,50 @@ type Storage struct {
 	Ref
 	// Search is set for KindSearch.
 	Search *v1.SearchConfigSpec
+	// Engine is the engine of Search. It is zero for KindDatabase.
+	Engine searchengine.Engine
 	// Database is set for KindDatabase.
 	Database *Database
 	// Read is the database contract and the chain behind it, for the fields
 	// that Database leaves out.
 	Read Objects
+}
+
+// NewSearchStorage returns the storage of the SearchConfig cfg, with a copy of
+// its spec and its engine. An engine that the operator does not support
+// returns a CauseUnknownEngine failure.
+func NewSearchStorage(cfg *v1.SearchConfig) (*Storage, *Failure) {
+	key := client.ObjectKeyFromObject(cfg)
+
+	engine, err := searchengine.For(cfg.Spec.Engine)
+	if err != nil {
+		return nil, &Failure{
+			Cause:   CauseUnknownEngine,
+			Object:  kindOf(cfg),
+			Key:     key,
+			Message: fmt.Sprintf("%s %s names the unknown search engine %q", kindOf(cfg), key, cfg.Spec.Engine),
+		}
+	}
+
+	return &Storage{
+		Ref:    Ref{Kind: KindSearch, Key: key, Object: cfg},
+		Search: cfg.Spec.DeepCopy(),
+		Engine: engine,
+	}, nil
+}
+
+// CamundaType returns the value of CAMUNDA_DATA_SECONDARYSTORAGE_TYPE: the
+// Camunda type of Engine for KindSearch, and "rdbms" for KindDatabase. Any
+// other kind returns the empty string.
+func (s Storage) CamundaType() string {
+	switch s.Kind {
+	case KindSearch:
+		return s.Engine.CamundaType
+	case KindDatabase:
+		return camundaTypeRDBMS
+	default:
+		return ""
+	}
 }
 
 // SearchSpec returns Search when s is of KindSearch, and nil otherwise.

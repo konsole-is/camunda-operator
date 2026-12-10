@@ -121,7 +121,7 @@ const (
 	// camunda.data.primary-storage.directory default "data" under
 	// CAMUNDA_HOME (PrimaryStorage.java:24, camunda.Dockerfile:122-131).
 	DataMountPath = "/usr/local/camunda/data"
-	// CAMountPath is where the Elasticsearch CA certificate is mounted.
+	// CAMountPath is where the search engine CA certificate is mounted.
 	CAMountPath = "/etc/camunda/es-ca"
 	// CamundaEntrypoint is the entrypoint of the unified image
 	// (camunda.Dockerfile:156).

@@ -21,15 +21,20 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/client-go/tools/events"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 func TestRecordUnplaceableReplicas(t *testing.T) {
 	t.Parallel()
+
+	engine, err := searchengine.For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
 
 	tests := []struct {
 		name      string
@@ -42,6 +47,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Engine: engine,
 					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
 				},
 			},
@@ -56,6 +62,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Engine: engine,
 					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
 				},
 			},
@@ -70,6 +77,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Engine: engine,
 					Search: &v1.SearchConfigSpec{NodeCount: new(int32(1))},
 				},
 			},
@@ -79,6 +87,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Engine: engine,
 					Search: &v1.SearchConfigSpec{NodeCount: new(int32(3))},
 				},
 			},
@@ -89,6 +98,7 @@ func TestRecordUnplaceableReplicas(t *testing.T) {
 			storage: components.Storage{
 				Storage: clusterstorage.Storage{
 					Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
+					Engine: engine,
 					Search: &v1.SearchConfigSpec{},
 				},
 			},

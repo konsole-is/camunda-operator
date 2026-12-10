@@ -24,7 +24,6 @@ package elasticsearchcluster
 
 import (
 	"maps"
-	"strings"
 	"time"
 
 	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
@@ -37,14 +36,13 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/validation"
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
@@ -105,11 +103,6 @@ const (
 	PasswordKey = "password"
 	// rolesKey is the key of the roles in the user Secret.
 	rolesKey = "roles"
-	// repositorySeparator joins the namespace and the name of a cluster into
-	// the name of its snapshot repository. A Kubernetes namespace is a
-	// DNS-1123 label and holds no dot, so the first dot of a repository name
-	// splits it back into the two parts that give the base path.
-	repositorySeparator = "."
 )
 
 // camundaRole is the definition of the role that the Camunda user holds, in
@@ -707,7 +700,7 @@ func publishedRepositoryName(
 	registeredName string,
 	suspended bool,
 ) string {
-	name := RepositoryName(cluster)
+	name := snapshotrepository.RepositoryName(cluster)
 	if registeredName != name {
 		return ""
 	}
@@ -716,35 +709,4 @@ func publishedRepositoryName(
 	}
 
 	return name
-}
-
-// RepositoryName returns the name of the snapshot repository that the operator
-// registers for the cluster: "<namespace>.<name>". Consumers read it from the
-// snapshotRepository field of the published SearchConfig rather than
-// deriving it.
-//
-// A snapshot repository is a name on one Elasticsearch server, and two
-// clusters of one name in two namespaces can reach one server, so the name
-// carries the namespace. RepositoryBasePath reads it back: a registration
-// under this name therefore carries one base path, whichever controller
-// writes it.
-func RepositoryName(cluster *providersv1.ElasticsearchCluster) string {
-	return cluster.Namespace + repositorySeparator + cluster.Name
-}
-
-// RepositoryBasePath returns the base path that the snapshot repository named
-// repository holds in the bucket whose base path is bucketPath. It reports
-// true only when repository can be a name that RepositoryName produced: a
-// namespace and a cluster name that Kubernetes itself accepts. Any other name
-// holds a prefix that only its own registration knows, so a caller must read
-// that registration instead of writing one of its own.
-func RepositoryBasePath(bucketPath, repository string) (string, bool) {
-	namespace, name, found := strings.Cut(repository, repositorySeparator)
-	if !found ||
-		len(validation.IsDNS1123Label(namespace)) > 0 ||
-		len(validation.IsDNS1123Subdomain(name)) > 0 {
-		return "", false
-	}
-
-	return logicalbackup.ClusterPrefix(bucketPath, namespace, name), true
 }

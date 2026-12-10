@@ -26,7 +26,12 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
+
+// elasticsearch is the engine that a resolve of a SearchConfig on
+// Elasticsearch sets.
+var elasticsearch, _ = searchengine.For(v1.SearchEngineElasticsearch)
 
 // onSearch is the storage of a search contract named "search" in namespace.
 func onSearch(namespace, endpoint string) *clusterstorage.Storage {
@@ -37,6 +42,7 @@ func onSearch(namespace, endpoint string) *clusterstorage.Storage {
 			Object: &v1.SearchConfig{},
 		},
 		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: endpoint},
+		Engine: elasticsearch,
 	}
 }
 
@@ -194,7 +200,7 @@ func TestClaimKeyFailureNamesTheContract(t *testing.T) {
 	require.NotNil(t, failure)
 	assert.Equal(t, "SearchConfig", failure.Object)
 	assert.Equal(t, types.NamespacedName{Namespace: "apps", Name: "search"}, failure.Key)
-	assert.Contains(t, failure.Message, `SearchConfig "apps/search": `)
+	assert.Contains(t, failure.Message, `SearchConfig "apps/search": parsing the search endpoint "://bad"`)
 }
 
 func TestContractOfADatabase(t *testing.T) {
@@ -252,8 +258,21 @@ func TestClaimLeaseNameIsThePrefixAndTheHashOfTheKey(t *testing.T) {
 	assert.Equal(t, "camunda-storage-", clusterstorage.ClaimLeasePrefix)
 }
 
+// The claim key of a search storage keeps its prefix whatever the engine
+// reports as its Camunda type.
+func TestSearchClaimKeyPrefixIsNotTheCamundaType(t *testing.T) {
+	storage := onSearch("", "https://es.data.svc:9200")
+	storage.Engine.CamundaType = "other"
+
+	key, failure := storage.ClaimKey()
+
+	require.Nil(t, failure)
+	assert.True(t, strings.HasPrefix(key, "elasticsearch|"), key)
+	assert.True(t, strings.HasPrefix(storage.Contract(), "elasticsearch|"), storage.Contract())
+}
+
 func TestCamundaType(t *testing.T) {
-	assert.Equal(t, "elasticsearch", clusterstorage.KindSearch.CamundaType())
-	assert.Equal(t, "rdbms", clusterstorage.KindDatabase.CamundaType())
-	assert.Empty(t, clusterstorage.Kind("").CamundaType(), "a value with no storage names no type")
+	assert.Equal(t, "elasticsearch", onSearch("", "https://es.data.svc:9200").CamundaType())
+	assert.Equal(t, "rdbms", onDatabase("", "pg").CamundaType())
+	assert.Empty(t, clusterstorage.Storage{}.CamundaType(), "a value with no storage names no type")
 }

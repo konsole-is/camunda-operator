@@ -82,6 +82,15 @@ func searchContract() *v1.SearchConfig {
 	}
 }
 
+// unknownEngineContract is searchContract with an engine that the operator
+// does not support. The API server refuses it, and a fake client does not.
+func unknownEngineContract() *v1.SearchConfig {
+	contract := searchContract()
+	contract.Spec.Engine = "other"
+
+	return contract
+}
+
 var databaseCredentials = v1.LocalCredentialsSecretRef{
 	Name: "orders-db-user", UsernameKey: "username", PasswordKey: "password",
 }
@@ -130,6 +139,8 @@ func TestResolveSearchContract(t *testing.T) {
 	require.NotNil(t, storage.Search)
 	assert.Equal(t, v1.SearchEngineElasticsearch, storage.Search.Engine)
 	assert.Equal(t, "https://orders-es-http.orders.svc:9200", storage.Search.Endpoint)
+	assert.Equal(t, v1.SearchEngineElasticsearch, storage.Engine.Name)
+	assert.Equal(t, "elasticsearch", storage.CamundaType())
 	assert.Nil(t, storage.Database)
 	assert.Equal(t, []string{"orders-search"}, names(storage.ReadObjects()))
 }
@@ -144,6 +155,8 @@ func TestResolveDatabaseContract(t *testing.T) {
 	assert.Equal(t, clusterstorage.KindDatabase, storage.Kind)
 	assert.Equal(t, "DatabaseConfig", storage.ObjectKind())
 	assert.Nil(t, storage.Search)
+	assert.Zero(t, storage.Engine)
+	assert.Equal(t, "rdbms", storage.CamundaType())
 	assert.Equal(
 		t, &clusterstorage.Database{
 			Server:       types.NamespacedName{Namespace: namespace, Name: "orders-pg"},
@@ -187,6 +200,14 @@ func TestResolveFailures(t *testing.T) {
 			object:  "SearchConfig",
 			key:     "orders-search",
 			message: "SearchConfig apps/orders-search does not exist",
+		},
+		"a SearchConfig of an unknown engine": {
+			cluster: searchCluster(),
+			objects: []client.Object{unknownEngineContract()},
+			cause:   clusterstorage.CauseUnknownEngine,
+			object:  "SearchConfig",
+			key:     "orders-search",
+			message: `SearchConfig apps/orders-search names the unknown search engine "other"`,
 		},
 		"a missing DatabaseConfig": {
 			cluster: databaseCluster(),
@@ -375,6 +396,20 @@ func TestResolveContractReadsTheChain(t *testing.T) {
 	assert.Equal(t, []string{"orders-db", "orders-pg"}, names(storage.ReadObjects()))
 }
 
+func TestResolveContractReportsAnUnknownEngine(t *testing.T) {
+	key := types.NamespacedName{Namespace: namespace, Name: "orders-search"}
+
+	storage, failure, err := clusterstorage.ResolveContract(
+		context.Background(), newReader(t, unknownEngineContract()), clusterstorage.KindSearch, key,
+	)
+
+	require.NoError(t, err)
+	assert.Nil(t, storage)
+	require.NotNil(t, failure)
+	assert.Equal(t, clusterstorage.CauseUnknownEngine, failure.Cause)
+	assert.Equal(t, key, failure.Key)
+}
+
 func TestResolveContractReportsAMissingContract(t *testing.T) {
 	key := types.NamespacedName{Namespace: namespace, Name: "orders-search"}
 
@@ -447,6 +482,32 @@ func TestStorageReturnsTheBlockOfItsKindOnly(t *testing.T) {
 	mixed := clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: clusterstorage.KindDatabase}, Search: search}
 	assert.Nil(t, mixed.SearchSpec(), "a block of the other kind is not returned")
 	assert.Nil(t, mixed.DatabaseChain(), "a kind with no block returns nil")
+}
+
+func TestNewSearchStorage(t *testing.T) {
+	contract := searchContract()
+
+	storage, failure := clusterstorage.NewSearchStorage(contract)
+
+	require.Nil(t, failure)
+	assert.Equal(t, clusterstorage.KindSearch, storage.Kind)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, storage.Key)
+	assert.Same(t, contract, storage.Object)
+	assert.Equal(t, &contract.Spec, storage.Search)
+	assert.NotSame(t, &contract.Spec, storage.Search, "the storage holds a copy of the spec")
+	assert.Equal(t, v1.SearchEngineElasticsearch, storage.Engine.Name)
+	assert.Equal(t, "elasticsearch", storage.CamundaType())
+}
+
+func TestNewSearchStorageRefusesAnUnknownEngine(t *testing.T) {
+	storage, failure := clusterstorage.NewSearchStorage(unknownEngineContract())
+
+	assert.Nil(t, storage)
+	require.NotNil(t, failure)
+	assert.Equal(t, clusterstorage.CauseUnknownEngine, failure.Cause)
+	assert.Equal(t, "SearchConfig", failure.Object)
+	assert.Equal(t, types.NamespacedName{Namespace: namespace, Name: "orders-search"}, failure.Key)
+	assert.Equal(t, `SearchConfig apps/orders-search names the unknown search engine "other"`, failure.Message)
 }
 
 // countingReader counts the Gets that pass through it, by the Go type name of

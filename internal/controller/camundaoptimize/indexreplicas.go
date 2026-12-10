@@ -42,9 +42,10 @@ func (r *Reconciler) recordUnplaceableReplicas(optimize *v1.CamundaOptimize, res
 		corev1.EventTypeWarning,
 		eventReasonIndexReplicasExceedNodes,
 		eventActionReconcile,
-		"indexReplicas %d needs %d Elasticsearch nodes, but the storage contract names %d. The indices stay yellow",
+		"indexReplicas %d needs %d %s nodes, but the storage contract names %d. The indices stay yellow",
 		*replicas,
 		int64(*replicas)+1,
+		res.Input.Engine.DisplayName,
 		*storage.NodeCount,
 	)
 }

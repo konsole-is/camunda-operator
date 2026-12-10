@@ -19,12 +19,14 @@ package camundaoptimize
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // The fixture identities. Every value is fixed, so the golden manifests stay
@@ -57,6 +59,7 @@ func newInput(t *testing.T, mutate func(in *Input)) Input {
 		ClusterUID:   fixtureClusterUID,
 		StorageClaim: clustercomponents.StorageClaimSchema().LeaseName(fixtureBackend),
 		Partitions:   1,
+		Engine:       searchEngine(t),
 		Storage: v1.SearchConfigSpec{
 			Engine:   v1.SearchEngineElasticsearch,
 			Endpoint: "http://elasticsearch.camunda.svc:9200",
@@ -90,6 +93,16 @@ func newInput(t *testing.T, mutate func(in *Input)) Input {
 	}
 
 	return in
+}
+
+// searchEngine returns the engine of the fixture storage.
+func searchEngine(t *testing.T) searchengine.Engine {
+	t.Helper()
+
+	engine, err := searchengine.For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
+
+	return engine
 }
 
 // fixtureMinimal is a CamundaOptimize with nothing but the required fields.

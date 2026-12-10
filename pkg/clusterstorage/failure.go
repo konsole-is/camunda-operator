@@ -33,6 +33,9 @@ const (
 	// CauseWrongKind means that the contract is not of the kind that the
 	// caller requires.
 	CauseWrongKind Cause = "WrongKind"
+	// CauseUnknownEngine means that the SearchConfig names a search engine
+	// that the operator does not support.
+	CauseUnknownEngine Cause = "UnknownEngine"
 	// CauseNoAddress means that the contract names no address that a claim
 	// key can come from.
 	CauseNoAddress Cause = "NoAddress"

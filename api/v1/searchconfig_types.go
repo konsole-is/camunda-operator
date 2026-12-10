@@ -32,7 +32,9 @@ const SearchEngineElasticsearch SearchEngine = "elasticsearch"
 // +kubebuilder:validation:XValidation:rule="!has(self.caSecretRef) || url(self.endpoint).getScheme() == 'https'",message="caSecretRef requires an https endpoint"
 type SearchConfigSpec struct {
 	// Engine is the search engine at the endpoint. The only value is
-	// elasticsearch.
+	// elasticsearch. It cannot change after the SearchConfig is created.
+	// To move to another engine, create a new SearchConfig.
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="engine is immutable"
 	Engine SearchEngine `json:"engine"`
 	// Endpoint is the HTTP(S) endpoint of the search engine.
 	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https')",message="endpoint must be a valid http or https URL"

@@ -33,6 +33,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // The cache can hand a reconcile a copy of the cluster from before the status
@@ -52,8 +53,8 @@ func TestRegisterSnapshotRepositoryKeepsARegistrationThatTheReadDoesNotShowYet(t
 	second := r.registerSnapshotRepository(t.Context(), stale, storage)
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
-	assert.Equal(t, components.RepositoryName(cluster), stale.Status.SnapshotRepository)
-	assert.Equal(t, 1, search.RepositoryPuts(components.RepositoryName(cluster)))
+	assert.Equal(t, snapshotrepository.RepositoryName(cluster), stale.Status.SnapshotRepository)
+	assert.Equal(t, 1, search.RepositoryPuts(snapshotrepository.RepositoryName(cluster)))
 }
 
 // A cluster that was deleted and created again under the same name can sit on
@@ -71,7 +72,7 @@ func TestRegisterSnapshotRepositoryRegistersARecreatedCluster(t *testing.T) {
 	second := r.registerSnapshotRepository(t.Context(), recreated, storage)
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
-	assert.Equal(t, 2, search.RepositoryPuts(components.RepositoryName(recreated)))
+	assert.Equal(t, 2, search.RepositoryPuts(snapshotrepository.RepositoryName(recreated)))
 }
 
 // A cluster whose pre-check failed is registered again once the pre-check
@@ -90,7 +91,7 @@ func TestRegisterSnapshotRepositoryRegistersAgainAfterTheRecordIsForgotten(t *te
 	second := r.registerSnapshotRepository(t.Context(), cluster.DeepCopy(), storage)
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
-	assert.Equal(t, 2, search.RepositoryPuts(components.RepositoryName(cluster)))
+	assert.Equal(t, 2, search.RepositoryPuts(snapshotrepository.RepositoryName(cluster)))
 }
 
 // repositoryRig returns a reconciler that reaches a fake Elasticsearch with

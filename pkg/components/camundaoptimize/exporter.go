@@ -25,6 +25,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // ExporterFieldManager is the field manager of the exporter patch. The patch
@@ -35,15 +36,8 @@ import (
 // owns only the entries it applies, and a user or a GitOps tool keeps theirs.
 const ExporterFieldManager = "camunda-operator/camundaoptimize"
 
-// ExporterClassName is the exporter that writes the records Optimize reads
-// (ElasticsearchExporter.java of the camunda/camunda repository). From 8.8 on,
-// the Camunda Exporter writes the indices of the orchestration cluster, and
-// this exporter writes the zeebe-record indices for Optimize only. It is
-// packaged with the binary, so the patch names no jar path.
-const ExporterClassName = "io.camunda.zeebe.exporter.ElasticsearchExporter"
-
 // ExporterEnv returns the environment entries that turn the legacy Zeebe
-// Elasticsearch exporter on for the given secondary storage, in the unified
+// exporter of engine on for the given secondary storage, in the unified
 // configuration keys of Camunda 8.9. The broker refuses to start when
 // zeebe.broker.exporters.* properties for the same exporter are also set.
 // A nil replicas keeps the replica default of the exporter.
@@ -55,28 +49,20 @@ const ExporterClassName = "io.camunda.zeebe.exporter.ElasticsearchExporter"
 // The entries carry no TLS setting: a certificate authority of storage
 // reaches the exporter only through the JVM trust store of the broker
 // (camunda/camunda#9839).
-func ExporterEnv(storage v1.SearchConfigSpec, replicas *int32) []corev1.EnvVar {
+func ExporterEnv(engine searchengine.Engine, storage v1.SearchConfigSpec, replicas *int32) []corev1.EnvVar {
+	keys := engine.Exporter
 	creds := storage.CredentialsSecretRef
 
 	env := []corev1.EnvVar{
-		camundaconfig.Var(camundaconfig.KeyExporterElasticsearchClassName, ExporterClassName),
-		camundaconfig.Var(camundaconfig.KeyExporterElasticsearchURL, storage.Endpoint),
-		camundaconfig.Var(camundaconfig.KeyExporterElasticsearchIndexPrefix, ZeebeRecordPrefix),
-		camundaconfig.VarFrom(
-			camundaconfig.KeyExporterElasticsearchUsername,
-			secretSource(creds.Name, creds.UsernameKey),
-		),
-		camundaconfig.VarFrom(
-			camundaconfig.KeyExporterElasticsearchPassword,
-			secretSource(creds.Name, creds.PasswordKey),
-		),
+		camundaconfig.Var(keys.ClassNameKey, keys.ClassName),
+		camundaconfig.Var(keys.URL, storage.Endpoint),
+		camundaconfig.Var(keys.IndexPrefix, ZeebeRecordPrefix),
+		camundaconfig.VarFrom(keys.Username, secretSource(creds.Name, creds.UsernameKey)),
+		camundaconfig.VarFrom(keys.Password, secretSource(creds.Name, creds.PasswordKey)),
 	}
 
 	if replicas != nil {
-		env = append(
-			env,
-			camundaconfig.Var(camundaconfig.KeyExporterElasticsearchIndexReplicas, strconv.Itoa(int(*replicas))),
-		)
+		env = append(env, camundaconfig.Var(keys.IndexReplicas, strconv.Itoa(int(*replicas))))
 	}
 
 	return env

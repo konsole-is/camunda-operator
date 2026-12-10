@@ -30,8 +30,10 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
-func esStorage(ca bool) *clusterstorage.Storage {
-	es := &v1.SearchConfigSpec{
+func esStorage(t *testing.T, ca bool) *clusterstorage.Storage {
+	t.Helper()
+
+	es := v1.SearchConfigSpec{
 		Engine:   v1.SearchEngineElasticsearch,
 		Endpoint: "https://es.my-ns.svc:9200",
 		CredentialsSecretRef: v1.LocalCredentialsSecretRef{
@@ -44,13 +46,13 @@ func esStorage(ca bool) *clusterstorage.Storage {
 		es.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-ca", Key: "ca.crt"}
 	}
 
-	return &clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  types.NamespacedName{Namespace: "my-ns", Name: "my-storage"},
-		},
-		Search: es,
-	}
+	storage, failure := clusterstorage.NewSearchStorage(&v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "my-ns", Name: "my-storage"},
+		Spec:       es,
+	})
+	require.Nil(t, failure)
+
+	return storage
 }
 
 func userSecret() *corev1.Secret {
@@ -60,7 +62,7 @@ func userSecret() *corev1.Secret {
 	}
 }
 
-func TestElasticsearchAdminRefusesADatabase(t *testing.T) {
+func TestSearchAdminRefusesADatabase(t *testing.T) {
 	storage := &clusterstorage.Storage{
 		Ref: clusterstorage.Ref{
 			Kind: clusterstorage.KindDatabase,
@@ -69,7 +71,7 @@ func TestElasticsearchAdminRefusesADatabase(t *testing.T) {
 		Database: &clusterstorage.Database{Host: "pg", Port: 5432, DatabaseName: "camunda"},
 	}
 
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(t.Context(), newReader(t), storage)
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t), storage)
 
 	require.NoError(t, err)
 	assert.Nil(t, admin)
@@ -77,8 +79,8 @@ func TestElasticsearchAdminRefusesADatabase(t *testing.T) {
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 }
 
-func TestElasticsearchAdminReportsAMissingCredentialsSecret(t *testing.T) {
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(t.Context(), newReader(t), esStorage(false))
+func TestSearchAdminReportsAMissingCredentialsSecret(t *testing.T) {
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t), esStorage(t, false))
 
 	require.NoError(t, err)
 	assert.Nil(t, admin)
@@ -87,8 +89,8 @@ func TestElasticsearchAdminReportsAMissingCredentialsSecret(t *testing.T) {
 	assert.Contains(t, failure.Message, "es-user")
 }
 
-func TestElasticsearchAdminReportsAMissingCASecret(t *testing.T) {
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(true))
+func TestSearchAdminReportsAMissingCASecret(t *testing.T) {
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(t, true))
 
 	require.NoError(t, err)
 	assert.Nil(t, admin)
@@ -97,21 +99,21 @@ func TestElasticsearchAdminReportsAMissingCASecret(t *testing.T) {
 	assert.Contains(t, failure.Message, "es-ca")
 }
 
-func TestElasticsearchAdminBuildsWithoutACA(t *testing.T) {
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(false))
+func TestSearchAdminBuildsWithoutACA(t *testing.T) {
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(t, false))
 
 	require.NoError(t, err)
 	require.Nil(t, failure)
 	assert.NotNil(t, admin)
 }
 
-func TestElasticsearchAdminRejectsAnEmptyCABundle(t *testing.T) {
+func TestSearchAdminRejectsAnEmptyCABundle(t *testing.T) {
 	objs := []client.Object{userSecret(), &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "es-ca", Namespace: "my-ns"},
 		Data:       map[string][]byte{"ca.crt": {}},
 	}}
 
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(t.Context(), newReader(t, objs...), esStorage(true))
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, objs...), esStorage(t, true))
 
 	// An unusable bundle is a state the user corrects, so it is a failure
 	// with a reason, not an error that a retry fixes.

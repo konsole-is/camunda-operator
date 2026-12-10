@@ -575,13 +575,11 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 
 	backup := &v1.LogicalBackupElasticsearch{}
 	backup.Status.Storage = &v1.PinnedStorage{SearchConfig: "storage", Endpoint: "https://es:9200"}
-	storage := &clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  types.NamespacedName{Name: "storage"},
-		},
-		Search: &v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: "https://es:9200/"},
-	}
+	storage, failure := clusterstorage.NewSearchStorage(&v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "storage"},
+		Spec:       v1.SearchConfigSpec{Engine: v1.SearchEngineElasticsearch, Endpoint: "https://es:9200/"},
+	})
+	require.Nil(t, failure)
 
 	assert.NoError(t, pinnedStorageMatches(backup, storage))
 
@@ -590,6 +588,26 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 	storage.Search.Endpoint = "https://es:9200"
 	storage.Key.Name = "another"
 	assert.ErrorContains(t, pinnedStorageMatches(backup, storage), "storage contract")
+}
+
+// A cluster that moved to a DatabaseConfig with the name of the pinned
+// SearchConfig is on another contract, not on a moved endpoint.
+func TestPinnedStorageMatchesRefusesASameNamedDatabaseConfig(t *testing.T) {
+	t.Parallel()
+
+	backup := &v1.LogicalBackupElasticsearch{}
+	backup.Status.Storage = &v1.PinnedStorage{SearchConfig: "storage", Endpoint: "https://es:9200"}
+	storage := &clusterstorage.Storage{Ref: clusterstorage.Ref{
+		Kind: clusterstorage.KindDatabase,
+		Key:  types.NamespacedName{Name: "storage"},
+	}}
+
+	assert.EqualError(
+		t,
+		pinnedStorageMatches(backup, storage),
+		`the storage contract of the cluster changed from SearchConfig "storage" to DatabaseConfig "storage" mid-run; `+
+			`the set must stay on one cluster`,
+	)
 }
 
 // Round 14 S1 and S2: the request paths never cleared the unreachable clock.

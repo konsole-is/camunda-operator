@@ -60,7 +60,8 @@ export interface SearchConfigSpec {
   endpoint: string;
   /**
    * Engine is the search engine at the endpoint. The only value is
-   * elasticsearch.
+   * elasticsearch. It cannot change after the SearchConfig is created.
+   * To move to another engine, create a new SearchConfig.
    */
   engine: "elasticsearch";
   /**

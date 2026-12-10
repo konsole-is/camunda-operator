@@ -365,7 +365,7 @@ func (r *Reconciler) elasticsearch(
 	step string,
 	part *v1.BackupPart,
 ) (*esadmin.Client, ctrl.Result, error) {
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, ctrl.Result{}, err
 	}
@@ -673,6 +673,13 @@ func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *cluste
 	if pinned == nil {
 		return nil
 	}
+	if storage.Kind != clusterstorage.KindSearch {
+		return fmt.Errorf(
+			"the storage contract of the cluster changed from SearchConfig %q to %s %q mid-run; "+
+				"the set must stay on one cluster",
+			pinned.SearchConfig, storage.ObjectKind(), storage.Key.Name,
+		)
+	}
 	if storage.Key.Name != pinned.SearchConfig {
 		return fmt.Errorf(
 			"the storage contract of the cluster changed from %q to %q mid-run; the set must stay on one cluster",
@@ -682,8 +689,8 @@ func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *cluste
 	if es := storage.Search; es == nil ||
 		strings.TrimRight(es.Endpoint, "/") != strings.TrimRight(pinned.Endpoint, "/") {
 		return fmt.Errorf(
-			"the Elasticsearch endpoint of %q changed from %q mid-run; the set must stay on one cluster",
-			pinned.SearchConfig, pinned.Endpoint,
+			"the %s endpoint of %q changed from %q mid-run; the set must stay on one cluster",
+			storage.Engine.DisplayName, pinned.SearchConfig, pinned.Endpoint,
 		)
 	}
 	return nil

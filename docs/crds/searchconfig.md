@@ -157,11 +157,12 @@ The [API reference](api-reference.md#searchconfig) lists every field of `SearchC
 ## Validation rules
 
 - `spec.engine` must be `elasticsearch`.
+- `spec.engine` cannot change after you create the contract. To use another engine, create a new contract and name it in `spec.storage.search` of the cluster. The data on the old server does not move with the cluster.
 - `spec.endpoint` must be a valid `http` or `https` URL.
 - `spec.caSecretRef` is only valid when the endpoint is `https`.
 - `spec.nodeCount` must be at least 1.
 - `spec.snapshotRepository` must match `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and must be at most 253 characters.
-- No field is immutable.
+- The other fields can change.
 
 ## An ECK cluster with a self-signed certificate
 

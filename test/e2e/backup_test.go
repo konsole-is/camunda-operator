@@ -35,8 +35,8 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	escomponents "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
@@ -249,7 +249,7 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 // named elasticsearch registers. Both flows run their Elasticsearch in the
 // namespace of their cluster.
 func esRepository(cluster *v1.CamundaCluster, elasticsearch string) string {
-	return escomponents.RepositoryName(&providersv1.ElasticsearchCluster{
+	return snapshotrepository.RepositoryName(&providersv1.ElasticsearchCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: elasticsearch, Namespace: cluster.Namespace},
 	})
 }
