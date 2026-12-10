@@ -1,0 +1,78 @@
+{
+  "components": {
+    "fleet-metricchart": {
+      "id": "fleet-metricchart",
+      "name": "MetricChart",
+      "path": "./src/components/fleet/metric-chart.stories.tsx",
+      "import": "import { MetricChart } from './metric-chart';",
+      "stories": {
+        "fleet-metricchart--series": {
+          "id": "fleet-metricchart--series",
+          "name": "Series",
+          "snippet": "const Series = () => (\n  <MetricChart\n    title=\"Exported records per second\"\n    series={[\n      {\n        name: \"orders-zeebe-0\",\n        points: Array.from({ length: 30 }, (_, i) => [\n          start + i * 120_000,\n          400 + Math.round(120 * Math.sin(i / 4)),\n        ]),\n      },\n      {\n        name: \"orders-zeebe-1\",\n        points: Array.from({ length: 30 }, (_, i) => [\n          start + i * 120_000,\n          300 + Math.round(90 * Math.cos(i / 5)),\n        ]),\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const Series = () => (\n  <MetricChart",
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n    title=\"Exported records per second\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "series",
+              "text": "\n    series={[\n      {\n        name: \"orders-zeebe-0\",\n        points: Array.from({ length: 30 }, (_, i) => [\n          start + i * 120_000,\n          400 + Math.round(120 * Math.sin(i / 4)),\n        ]),\n      },\n      {\n        name: \"orders-zeebe-1\",\n        points: Array.from({ length: 30 }, (_, i) => [\n          start + i * 120_000,\n          300 + Math.round(90 * Math.cos(i / 5)),\n        ]),\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "title",
+                "series"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `start` could not be resolved statically."
+        },
+        "fleet-metricchart--no-data": {
+          "id": "fleet-metricchart--no-data",
+          "name": "No data",
+          "snippet": "const NoData = () => (\n  <MetricChart title=\"Exported records per second\" series={[]} />\n);",
+          "template": [
+            "const NoData = () => (\n  <MetricChart",
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": " title=\"Exported records per second\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "series",
+              "text": " series={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "title",
+                "series"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

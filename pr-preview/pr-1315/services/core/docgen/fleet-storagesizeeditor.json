@@ -1,0 +1,190 @@
+{
+  "components": {
+    "fleet-storagesizeeditor": {
+      "id": "fleet-storagesizeeditor",
+      "path": "./src/components/fleet/storage-size-editor.stories.tsx",
+      "name": "StorageSizeEditor",
+      "description": "StorageSizeEditor edits a volume size as an amount and a unit (Mi, Gi,\nTi). A value in another unit keeps its unit. Empty means not set. A size\nbelow current shows that volumes cannot shrink. onChange gets the size,\nor undefined when empty, and the errors: an amount that is not a\npositive number, at the path \"\". describedBy names the hint and error\nelements of the field for the amount and the unit. onErrors gets the\nerrors that it shows, also at mount.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "StorageSizeEditor",
+        "exportName": "StorageSizeEditor",
+        "filePath": "src/components/fleet/storage-size-editor.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/storage-size-editor.tsx"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/storage-size-editor.tsx"
+              }
+            ]
+          },
+          "current": {
+            "name": "current",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/storage-size-editor.tsx"
+              }
+            ]
+          },
+          "describedBy": {
+            "name": "describedBy",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/storage-size-editor.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": false,
+            "type": {
+              "name": "(value: string | undefined, errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/storage-size-editor.tsx"
+              }
+            ]
+          },
+          "onErrors": {
+            "name": "onErrors",
+            "required": false,
+            "type": {
+              "name": "(errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/storage-size-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "current": {
+          "name": "current",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "describedBy": {
+          "name": "describedBy",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(value: string | undefined, errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(value: string | undefined, errors: ValidationError[]) => void"
+            }
+          }
+        },
+        "onErrors": {
+          "name": "onErrors",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(errors: ValidationError[]) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

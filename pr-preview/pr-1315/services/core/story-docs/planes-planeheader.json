@@ -1,0 +1,253 @@
+{
+  "components": {
+    "planes-planeheader": {
+      "id": "planes-planeheader",
+      "name": "PlaneHeader",
+      "path": "./src/components/planes/plane-header.stories.tsx",
+      "import": "import { Button } from '@/components/ui/button';\nimport { PlaneHeader } from './plane-header';",
+      "stories": {
+        "planes-planeheader--oidc-ready": {
+          "id": "planes-planeheader--oidc-ready",
+          "name": "OIDC ready",
+          "snippet": "const OidcReady = () => (\n  <PlaneHeader\n    name=\"plane-a\"\n    namespace=\"platform\"\n    ready={{ status: \"True\", reason: \"Healthy\" }}\n    mode=\"OIDC\"\n    platformConfig=\"oidc-platform\"\n    serves={{ environments: [\"platform\", \"staging\"] }}\n  />\n);",
+          "template": [
+            "const OidcReady = () => (\n  <PlaneHeader",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"plane-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"platform\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "ready",
+              "text": "\n    ready={{ status: \"True\", reason: \"Healthy\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"OIDC\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "platformConfig",
+              "text": "\n    platformConfig=\"oidc-platform\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "serves",
+              "text": "\n    serves={{ environments: [\"platform\", \"staging\"] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "ready",
+                "mode",
+                "platformConfig",
+                "serves"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "planes-planeheader--keycloak-not-ready": {
+          "id": "planes-planeheader--keycloak-not-ready",
+          "name": "Keycloak not ready",
+          "snippet": "const KeycloakNotReady = () => (\n  <PlaneHeader\n    name=\"plane-b\"\n    namespace=\"platform\"\n    ready={{\n      status: \"False\",\n      reason: \"KeycloakNotReady\",\n      message: \"0 of 1 Keycloak pods are ready\",\n    }}\n    mode=\"Keycloak\"\n    platformConfig=\"default-platform\"\n    serves={{ environments: [\"production\"] }}\n    actions={<Button variant=\"outline\" size=\"sm\">\n      Suspend\n    </Button>}\n  />\n);",
+          "template": [
+            "const KeycloakNotReady = () => (\n  <PlaneHeader",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"plane-b\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"platform\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "ready",
+              "text": "\n    ready={{\n      status: \"False\",\n      reason: \"KeycloakNotReady\",\n      message: \"0 of 1 Keycloak pods are ready\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"Keycloak\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "platformConfig",
+              "text": "\n    platformConfig=\"default-platform\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "serves",
+              "text": "\n    serves={{ environments: [\"production\"] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={<Button variant=\"outline\" size=\"sm\">\n      Suspend\n    </Button>}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "ready",
+                "mode",
+                "platformConfig",
+                "serves",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "planes-planeheader--suspended": {
+          "id": "planes-planeheader--suspended",
+          "name": "Suspended",
+          "snippet": "const Suspended = () => (\n  <PlaneHeader\n    name=\"plane-c\"\n    namespace=\"platform\"\n    ready={{ status: \"True\", reason: \"Suspended\" }}\n    mode=\"External Keycloak\"\n    platformConfig=\"default-platform\"\n    serves={{ environments: [\"platform\"] }}\n  />\n);",
+          "template": [
+            "const Suspended = () => (\n  <PlaneHeader",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"plane-c\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"platform\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "ready",
+              "text": "\n    ready={{ status: \"True\", reason: \"Suspended\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"External Keycloak\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "platformConfig",
+              "text": "\n    platformConfig=\"default-platform\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "serves",
+              "text": "\n    serves={{ environments: [\"platform\"] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "ready",
+                "mode",
+                "platformConfig",
+                "serves"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "planes-planeheader--unmanaged-with-selector": {
+          "id": "planes-planeheader--unmanaged-with-selector",
+          "name": "Unmanaged with a selector",
+          "snippet": "const UnmanagedWithSelector = () => (\n  <PlaneHeader\n    name=\"legacy-plane\"\n    namespace=\"camunda-system\"\n    ready={{ status: \"True\", reason: \"Healthy\" }}\n    mode=\"Keycloak\"\n    serves={{ selector: \"team in (orders,payments), !legacy\" }}\n  />\n);",
+          "template": [
+            "const UnmanagedWithSelector = () => (\n  <PlaneHeader",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"legacy-plane\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"camunda-system\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "ready",
+              "text": "\n    ready={{ status: \"True\", reason: \"Healthy\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"Keycloak\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "serves",
+              "text": "\n    serves={{ selector: \"team in (orders,payments), !legacy\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "ready",
+                "mode",
+                "serves"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

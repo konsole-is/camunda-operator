@@ -1,0 +1,49 @@
+{
+  "components": {
+    "setup-presets-impactpreview": {
+      "id": "setup-presets-impactpreview",
+      "path": "./src/components/setup/presets/impact-preview.stories.tsx",
+      "name": "ImpactPreview",
+      "description": "ImpactPreview shows each resource that inherits the preset with its roll\nmark, then the notes of the change. While a list that the marks need is\nnot read, it names those lists and shows no resource.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ImpactPreview",
+        "exportName": "ImpactPreview",
+        "filePath": "src/components/setup/presets/impact-preview.tsx",
+        "props": {
+          "impact": {
+            "name": "impact",
+            "required": true,
+            "type": {
+              "name": "PresetImpact"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/impact-preview.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "impact": {
+          "name": "impact",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PresetImpact"
+          },
+          "table": {
+            "type": {
+              "summary": "PresetImpact"
+            }
+          }
+        }
+      }
+    }
+  }
+}

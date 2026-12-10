@@ -1,0 +1,318 @@
+{
+  "components": {
+    "create-clusterprogressview": {
+      "id": "create-clusterprogressview",
+      "name": "ClusterProgressView",
+      "path": "./src/components/create/cluster-progress.stories.tsx",
+      "import": "import { ClusterProgressView } from './cluster-progress';",
+      "stories": {
+        "create-clusterprogressview--every-row-pending": {
+          "id": "create-clusterprogressview--every-row-pending",
+          "name": "Every row pending",
+          "snippet": "const EveryRowPending = () => (\n  <ClusterProgressView\n    name=\"orders\"\n    namespace=\"team-a\"\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}\n    requests={[]}\n    claim={claim()}\n  />\n);",
+          "template": [
+            "const EveryRowPending = () => (\n  <ClusterProgressView",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sections",
+              "text": "\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "registrations",
+              "text": "\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "requests",
+              "text": "\n    requests={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={claim()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "sections",
+                "registrations",
+                "requests",
+                "claim"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `claim` could not be resolved statically."
+        },
+        "create-clusterprogressview--waiting-for-outputs": {
+          "id": "create-clusterprogressview--waiting-for-outputs",
+          "name": "Waiting for outputs",
+          "snippet": "const WaitingForOutputs = () => (\n  <ClusterProgressView\n    name=\"orders\"\n    namespace=\"team-a\"\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}\n    requests={[\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-access\" },\n        status: {\n          summary: [{ label: \"Host\", value: \"orders.team-a.example.com\" }],\n        },\n      },\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-secondary-storage\" },\n        status: { summary: [{ label: \"Nodes\", value: \"3 of 3 ready\" }] },\n      },\n    ]}\n    claim={claim({\n      conditions: [\n        condition(\"Ready\", \"False\", \"PrerequisiteNotMet\", waiting),\n        condition(\"RequestsReady\", \"False\", \"Blocked\", waiting),\n      ],\n      requests: [\n        entry(\"access\", \"gateway\", \"True\", \"True\"),\n        entry(\"secondary-storage\", \"elasticsearch\", \"True\", \"True\"),\n        entry(\"encryption-key\", \"kms\", \"False\", \"False\"),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const WaitingForOutputs = () => (\n  <ClusterProgressView",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sections",
+              "text": "\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "registrations",
+              "text": "\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "requests",
+              "text": "\n    requests={[\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-access\" },\n        status: {\n          summary: [{ label: \"Host\", value: \"orders.team-a.example.com\" }],\n        },\n      },\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-secondary-storage\" },\n        status: { summary: [{ label: \"Nodes\", value: \"3 of 3 ready\" }] },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={claim({\n      conditions: [\n        condition(\"Ready\", \"False\", \"PrerequisiteNotMet\", waiting),\n        condition(\"RequestsReady\", \"False\", \"Blocked\", waiting),\n      ],\n      requests: [\n        entry(\"access\", \"gateway\", \"True\", \"True\"),\n        entry(\"secondary-storage\", \"elasticsearch\", \"True\", \"True\"),\n        entry(\"encryption-key\", \"kms\", \"False\", \"False\"),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "sections",
+                "registrations",
+                "requests",
+                "claim"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `claim`, `condition`, `waiting`, `entry` could not be resolved statically."
+        },
+        "create-clusterprogressview--refused-by-the-precheck": {
+          "id": "create-clusterprogressview--refused-by-the-precheck",
+          "name": "Refused by the precheck",
+          "snippet": "const RefusedByThePrecheck = () => (\n  <ClusterProgressView\n    name=\"orders\"\n    namespace=\"team-a\"\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}\n    requests={[]}\n    claim={claim({\n      conditions: [\n        condition(\n          \"Ready\",\n          \"False\",\n          \"NoEnvironment\",\n          \"the namespace team-a has no fleet.camunda.io/environment label\",\n        ),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const RefusedByThePrecheck = () => (\n  <ClusterProgressView",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sections",
+              "text": "\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "registrations",
+              "text": "\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "requests",
+              "text": "\n    requests={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={claim({\n      conditions: [\n        condition(\n          \"Ready\",\n          \"False\",\n          \"NoEnvironment\",\n          \"the namespace team-a has no fleet.camunda.io/environment label\",\n        ),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "sections",
+                "registrations",
+                "requests",
+                "claim"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `claim`, `condition` could not be resolved statically."
+        },
+        "create-clusterprogressview--cluster-held-at-zero": {
+          "id": "create-clusterprogressview--cluster-held-at-zero",
+          "name": "Cluster held at zero",
+          "snippet": "const ClusterHeldAtZero = () => (\n  <ClusterProgressView\n    name=\"orders\"\n    namespace=\"team-a\"\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}\n    requests={[\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-access\" },\n        status: {\n          summary: [{ label: \"Host\", value: \"orders.team-a.example.com\" }],\n        },\n      },\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-secondary-storage\" },\n        status: { summary: [{ label: \"Nodes\", value: \"3 of 3 ready\" }] },\n      },\n    ]}\n    claim={claim({\n      cluster: { name: \"orders\" },\n      conditions: [\n        condition(\"Ready\", \"False\", \"ClusterNotReady\", held),\n        condition(\"RequestsReady\", \"True\", \"Ready\", \"All requests are ready\"),\n        condition(\"ClusterReady\", \"False\", \"StorageAlreadyAttached\", held),\n        condition(\"AttachmentsReady\", \"True\", \"Ready\", \"No attachments\"),\n      ],\n      requests: [\n        entry(\"access\", \"gateway\", \"True\", \"True\"),\n        entry(\"secondary-storage\", \"elasticsearch\", \"True\", \"True\"),\n        entry(\"encryption-key\", \"kms\", \"True\", \"True\"),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const ClusterHeldAtZero = () => (\n  <ClusterProgressView",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sections",
+              "text": "\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "registrations",
+              "text": "\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "requests",
+              "text": "\n    requests={[\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-access\" },\n        status: {\n          summary: [{ label: \"Host\", value: \"orders.team-a.example.com\" }],\n        },\n      },\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-secondary-storage\" },\n        status: { summary: [{ label: \"Nodes\", value: \"3 of 3 ready\" }] },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={claim({\n      cluster: { name: \"orders\" },\n      conditions: [\n        condition(\"Ready\", \"False\", \"ClusterNotReady\", held),\n        condition(\"RequestsReady\", \"True\", \"Ready\", \"All requests are ready\"),\n        condition(\"ClusterReady\", \"False\", \"StorageAlreadyAttached\", held),\n        condition(\"AttachmentsReady\", \"True\", \"Ready\", \"No attachments\"),\n      ],\n      requests: [\n        entry(\"access\", \"gateway\", \"True\", \"True\"),\n        entry(\"secondary-storage\", \"elasticsearch\", \"True\", \"True\"),\n        entry(\"encryption-key\", \"kms\", \"True\", \"True\"),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "sections",
+                "registrations",
+                "requests",
+                "claim"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `claim`, `condition`, `held`, `entry` could not be resolved statically."
+        },
+        "create-clusterprogressview--ready-with-the-cluster-link": {
+          "id": "create-clusterprogressview--ready-with-the-cluster-link",
+          "name": "Ready with the cluster link",
+          "snippet": "const ReadyWithTheClusterLink = () => (\n  <ClusterProgressView\n    name=\"orders\"\n    namespace=\"team-a\"\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}\n    requests={[\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-access\" },\n        status: {\n          summary: [{ label: \"Host\", value: \"orders.team-a.example.com\" }],\n        },\n      },\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-secondary-storage\" },\n        status: { summary: [{ label: \"Nodes\", value: \"3 of 3 ready\" }] },\n      },\n    ]}\n    claim={claim({\n      cluster: { name: \"orders\" },\n      conditions: [\n        condition(\"Ready\", \"True\", \"Ready\", \"The cluster is ready\"),\n        condition(\"RequestsReady\", \"True\", \"Ready\", \"All requests are ready\"),\n        condition(\n          \"ClusterReady\",\n          \"True\",\n          \"Ready\",\n          \"Ready: The cluster is ready\",\n        ),\n        condition(\"AttachmentsReady\", \"True\", \"Ready\", \"No attachments\"),\n      ],\n      requests: [\n        entry(\"access\", \"gateway\", \"True\", \"True\"),\n        entry(\"secondary-storage\", \"elasticsearch\", \"True\", \"True\"),\n        entry(\"encryption-key\", \"kms\", \"True\", \"True\"),\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const ReadyWithTheClusterLink = () => (\n  <ClusterProgressView",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sections",
+              "text": "\n    sections={[\n      { metadata: { name: \"access\" }, spec: { label: \"Access\", selection: \"One\" } },\n      {\n        metadata: { name: \"secondary-storage\" },\n        spec: { label: \"Secondary storage\", selection: \"One\" },\n      },\n      {\n        metadata: { name: \"encryption-key\" },\n        spec: { label: \"Encryption key\", selection: \"One\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "registrations",
+              "text": "\n    registrations={[\n      { metadata: { name: \"gateway\" }, spec: { label: \"Gateway\" } },\n      {\n        metadata: { name: \"elasticsearch\" },\n        spec: { label: \"New Elasticsearch cluster\" },\n      },\n      { metadata: { name: \"kms\" }, spec: { label: \"KMS key\" } },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "requests",
+              "text": "\n    requests={[\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-access\" },\n        status: {\n          summary: [{ label: \"Host\", value: \"orders.team-a.example.com\" }],\n        },\n      },\n      {\n        metadata: { namespace: \"team-a\", name: \"orders-secondary-storage\" },\n        status: { summary: [{ label: \"Nodes\", value: \"3 of 3 ready\" }] },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={claim({\n      cluster: { name: \"orders\" },\n      conditions: [\n        condition(\"Ready\", \"True\", \"Ready\", \"The cluster is ready\"),\n        condition(\"RequestsReady\", \"True\", \"Ready\", \"All requests are ready\"),\n        condition(\n          \"ClusterReady\",\n          \"True\",\n          \"Ready\",\n          \"Ready: The cluster is ready\",\n        ),\n        condition(\"AttachmentsReady\", \"True\", \"Ready\", \"No attachments\"),\n      ],\n      requests: [\n        entry(\"access\", \"gateway\", \"True\", \"True\"),\n        entry(\"secondary-storage\", \"elasticsearch\", \"True\", \"True\"),\n        entry(\"encryption-key\", \"kms\", \"True\", \"True\"),\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "sections",
+                "registrations",
+                "requests",
+                "claim"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `claim`, `condition`, `entry` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

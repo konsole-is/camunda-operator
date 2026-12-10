@@ -1,0 +1,233 @@
+{
+  "components": {
+    "fleet-wizardstepper": {
+      "id": "fleet-wizardstepper",
+      "path": "./src/components/fleet/wizard-stepper.stories.tsx",
+      "name": "WizardStepper",
+      "description": "WizardStepper shows the steps of a create flow, numbered in order, with\nthe state of each: done before the current step, the current step, or not\nstarted. A step with errors shows \"Has errors\". The current step renders\nas children in a card, so children bring no card of their own. On a wide\nscreen the steps are a list left of the card. In AppShell the list moves\ninto the empty space beside the page as far as it fits, and the card\ngrows into the room it leaves. On a narrow screen the steps sit above the\ncard, with the position of the current step. The card opens with the\nlabel of the current step as a heading. When the current step changes,\nfocus moves to that heading, but not on the first render. \"Next\" stays\nblocked while the current step or a step before it has errors. The\nfooter lists those errors, each with the label of its step. The last\nstep has neither \"Next\" nor \"Back\": its review holds the confirm and its\nown Back. The first step has no \"Back\". With onStep, a step before the\ncurrent one is a button that goes back to it.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "WizardStepper",
+        "exportName": "WizardStepper",
+        "filePath": "src/components/fleet/wizard-stepper.tsx",
+        "props": {
+          "steps": {
+            "name": "steps",
+            "required": true,
+            "type": {
+              "name": "WizardStep[]",
+              "element": {
+                "name": "WizardStep"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          },
+          "current": {
+            "name": "current",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          },
+          "children": {
+            "name": "children",
+            "required": true,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          },
+          "nextLabel": {
+            "name": "nextLabel",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"Next\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          },
+          "onNext": {
+            "name": "onNext",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          },
+          "onBack": {
+            "name": "onBack",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          },
+          "onStep": {
+            "name": "onStep",
+            "required": false,
+            "type": {
+              "name": "(id: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/wizard-stepper.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "steps": {
+          "name": "steps",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "WizardStep[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "WizardStep"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "WizardStep[]"
+            }
+          }
+        },
+        "current": {
+          "name": "current",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "children": {
+          "name": "children",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "nextLabel": {
+          "name": "nextLabel",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            },
+            "defaultValue": {
+              "summary": "\"Next\""
+            }
+          }
+        },
+        "onNext": {
+          "name": "onNext",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onBack": {
+          "name": "onBack",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onStep": {
+          "name": "onStep",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(id: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(id: string) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

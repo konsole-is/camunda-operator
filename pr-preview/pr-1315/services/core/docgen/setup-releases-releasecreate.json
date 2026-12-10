@@ -1,0 +1,177 @@
+{
+  "components": {
+    "setup-releases-releasecreate": {
+      "id": "setup-releases-releasecreate",
+      "path": "./src/components/setup/releases/release-create.stories.tsx",
+      "name": "ReleaseCreate",
+      "description": "ReleaseCreate is the create page of a release on sources.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ReleaseCreate",
+        "exportName": "ReleaseCreate",
+        "filePath": "src/components/setup/releases/release-create.tsx",
+        "props": {
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "ReleasesData & { errors: ReadError[]; } & SourceReads"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-create.tsx"
+              }
+            ]
+          },
+          "imagesTable": {
+            "name": "imagesTable",
+            "required": true,
+            "type": {
+              "name": "ImagesTable"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-create.tsx"
+              }
+            ]
+          },
+          "from": {
+            "name": "from",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-create.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-create.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "ReleaseActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/release-create.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReleasesData & { errors: ReadError[]; } & SourceReads"
+          },
+          "table": {
+            "type": {
+              "summary": "ReleasesData & { errors: ReadError[]; } & SourceReads"
+            }
+          }
+        },
+        "imagesTable": {
+          "name": "imagesTable",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ImagesTable"
+          },
+          "table": {
+            "type": {
+              "summary": "ImagesTable"
+            }
+          }
+        },
+        "from": {
+          "name": "from",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReleaseActions"
+          },
+          "table": {
+            "type": {
+              "summary": "ReleaseActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}

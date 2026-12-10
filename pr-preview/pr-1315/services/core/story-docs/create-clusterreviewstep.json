@@ -1,0 +1,430 @@
+{
+  "components": {
+    "create-clusterreviewstep": {
+      "id": "create-clusterreviewstep",
+      "name": "ClusterReviewStep",
+      "path": "./src/components/create/cluster-review-step.stories.tsx",
+      "import": "import { ClusterReviewStep } from './cluster-review-step';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "create-clusterreviewstep--direct-mode-with-new-namespace": {
+          "id": "create-clusterreviewstep--direct-mode-with-new-namespace",
+          "name": "Direct mode with a new namespace",
+          "snippet": "const DirectModeWithNewNamespace = () => (\n  <ClusterReviewStep\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}\n    grants={[]}\n    mode=\"direct\"\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    onWritten={fn()}\n    onCancel={fn()}\n  />\n);",
+          "template": [
+            "const DirectModeWithNewNamespace = () => (\n  <ClusterReviewStep",
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": "\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "grants",
+              "text": "\n    grants={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": "\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "create",
+              "text": "\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onWritten",
+              "text": "\n    onWritten={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n    onCancel={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "change",
+                "summary",
+                "effects",
+                "grants",
+                "mode",
+                "preview",
+                "create",
+                "onWritten",
+                "onCancel"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `namespace`, `claim` could not be resolved statically."
+        },
+        "create-clusterreviewstep--git-mode": {
+          "id": "create-clusterreviewstep--git-mode",
+          "name": "Git mode",
+          "snippet": "const GitMode = () => (\n  <ClusterReviewStep\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}\n    grants={[]}\n    mode=\"git\"\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    onWritten={fn()}\n    onCancel={fn()}\n  />\n);",
+          "template": [
+            "const GitMode = () => (\n  <ClusterReviewStep",
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": "\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "grants",
+              "text": "\n    grants={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"git\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": "\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "create",
+              "text": "\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onWritten",
+              "text": "\n    onWritten={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n    onCancel={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "change",
+                "summary",
+                "effects",
+                "grants",
+                "mode",
+                "preview",
+                "create",
+                "onWritten",
+                "onCancel"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `namespace`, `claim` could not be resolved statically."
+        },
+        "create-clusterreviewstep--refused-dry-run": {
+          "id": "create-clusterreviewstep--refused-dry-run",
+          "name": "Refused dry run",
+          "snippet": "const RefusedDryRun = () => (\n  <ClusterReviewStep\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}\n    grants={[]}\n    mode=\"direct\"\n    preview={async () => ({\n      objects: [],\n      errors: [\n        {\n          code: \"Forbidden\",\n          message:\n            \"The fleet manager may not create Namespaces. Ask your admin to create team-new.\",\n        },\n      ],\n    })}\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    onWritten={fn()}\n    onCancel={fn()}\n  />\n);",
+          "template": [
+            "const RefusedDryRun = () => (\n  <ClusterReviewStep",
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": "\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "grants",
+              "text": "\n    grants={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": "\n    preview={async () => ({\n      objects: [],\n      errors: [\n        {\n          code: \"Forbidden\",\n          message:\n            \"The fleet manager may not create Namespaces. Ask your admin to create team-new.\",\n        },\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "create",
+              "text": "\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onWritten",
+              "text": "\n    onWritten={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n    onCancel={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "change",
+                "summary",
+                "effects",
+                "grants",
+                "mode",
+                "preview",
+                "create",
+                "onWritten",
+                "onCancel"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `namespace`, `claim` could not be resolved statically."
+        },
+        "create-clusterreviewstep--grant-preview-with-placeholder": {
+          "id": "create-clusterreviewstep--grant-preview-with-placeholder",
+          "name": "Grant preview with a placeholder",
+          "snippet": "const GrantPreviewWithPlaceholder = () => (\n  <ClusterReviewStep\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}\n    grants={[grant]}\n    mode=\"direct\"\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    onWritten={fn()}\n    onCancel={fn()}\n  />\n);",
+          "template": [
+            "const GrantPreviewWithPlaceholder = () => (\n  <ClusterReviewStep",
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": "\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "grants",
+              "text": "\n    grants={[grant]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": "\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "create",
+              "text": "\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onWritten",
+              "text": "\n    onWritten={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n    onCancel={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "change",
+                "summary",
+                "effects",
+                "grants",
+                "mode",
+                "preview",
+                "create",
+                "onWritten",
+                "onCancel"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `namespace`, `claim`, `grant` could not be resolved statically."
+        },
+        "create-clusterreviewstep--list-unread": {
+          "id": "create-clusterreviewstep--list-unread",
+          "name": "A list could not be read",
+          "snippet": "const ListUnread = () => (\n  <ClusterReviewStep\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}\n    grants={[grant]}\n    mode=\"direct\"\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}\n    onWritten={fn()}\n    onCancel={fn()}\n    unread={[\"PluginRegistration\"]}\n  />\n);",
+          "template": [
+            "const ListUnread = () => (\n  <ClusterReviewStep",
+            {
+              "kind": "attr",
+              "arg": "change",
+              "text": "\n    change={{\n      intent: \"Create the cluster orders in team-new\",\n      apply: [namespace, claim],\n      create: [\"Namespace//team-new\", \"CamundaClusterClaim/team-new/orders\"],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n    summary={[\n      {\n        label: \"Environment and name\",\n        terms: [\n          { label: \"Environment\", value: \"Apps\" },\n          { label: \"Name\", value: \"orders\" },\n          { label: \"Namespace\", value: \"team-new\", note: \"New\" },\n          { label: \"Preset\", value: \"small\" },\n        ],\n      },\n      {\n        label: \"Storage and access\",\n        terms: [\n          {\n            label: \"Secondary storage\",\n            value: \"New Elasticsearch cluster\",\n            note: \"Preset: small-es\",\n          },\n          { label: \"Backup storage\", value: \"S3 bucket\" },\n          { label: \"When the claim is deleted\", value: \"Delete the data\" },\n        ],\n      },\n      {\n        label: \"Cluster settings\",\n        terms: [\n          { label: \"Release\", value: \"camunda-8-9-0 (8.9.0)\" },\n          {\n            label: \"Platform config\",\n            value: \"default-platform\",\n            note: \"Default of the environment\",\n          },\n          { label: \"Changed settings\", value: \"None\" },\n        ],\n      },\n      {\n        label: \"Attachments\",\n        terms: [\n          { label: \"Optimize\", value: \"Off\" },\n          { label: \"Backup schedule\", value: \"Off\" },\n        ],\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": "\n    effects={[\n      \"Creates the namespace team-new.\",\n      \"Creates the claim orders.\",\n      \"Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.\",\n      \"Requests Backup storage: S3 bucket as orders-backup-storage.\",\n      \"Creates the CamundaCluster orders.\",\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "grants",
+              "text": "\n    grants={[grant]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "preview",
+              "text": "\n    preview={async (): Promise<Preview> => ({ objects: [], errors: [] })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "create",
+              "text": "\n    create={fn(async () => ({ ok: true as const, mode: \"direct\" as const }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onWritten",
+              "text": "\n    onWritten={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n    onCancel={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[\"PluginRegistration\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "change",
+                "summary",
+                "effects",
+                "grants",
+                "mode",
+                "preview",
+                "create",
+                "onWritten",
+                "onCancel",
+                "unread"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `namespace`, `claim`, `grant` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

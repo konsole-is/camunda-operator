@@ -1,0 +1,55 @@
+{
+  "components": {
+    "cluster-unmanagedbanner": {
+      "id": "cluster-unmanagedbanner",
+      "name": "UnmanagedBanner",
+      "path": "./src/components/cluster/unmanaged-banner.stories.tsx",
+      "import": "import { UnmanagedBanner } from './banners';",
+      "stories": {
+        "cluster-unmanagedbanner--default": {
+          "id": "cluster-unmanagedbanner--default",
+          "name": "Default",
+          "snippet": "const Default = () => <UnmanagedBanner />;",
+          "template": [
+            "const Default = () => <UnmanagedBanner",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "cluster-unmanagedbanner--management-plane": {
+          "id": "cluster-unmanagedbanner--management-plane",
+          "name": "Management plane",
+          "snippet": "const ManagementPlane = () => <UnmanagedBanner subject=\"management plane\" />;",
+          "template": [
+            "const ManagementPlane = () => <UnmanagedBanner",
+            {
+              "kind": "attr",
+              "arg": "subject",
+              "text": " subject=\"management plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "subject"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

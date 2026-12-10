@@ -1,0 +1,198 @@
+{
+  "components": {
+    "setup-presets-presetlist": {
+      "id": "setup-presets-presetlist",
+      "name": "PresetList",
+      "path": "./src/components/setup/presets/preset-list.stories.tsx",
+      "import": "import { PresetList } from './preset-list';\nimport { presetRows } from './rows';\nimport { presetFixtures } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-presets-presetlist--both-kinds-used-and-unused": {
+          "id": "setup-presets-presetlist--both-kinds-used-and-unused",
+          "name": "Both kinds, used and unused",
+          "snippet": "const BothKindsUsedAndUnused = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), [])}\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const BothKindsUsedAndUnused = () => (\n  <PresetList",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={presetRows(presetFixtures(), [])}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-presets-presetlist--no-preset": {
+          "id": "setup-presets-presetlist--no-preset",
+          "name": "No preset",
+          "snippet": "const NoPreset = () => (\n  <PresetList\n    rows={[]}\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const NoPreset = () => (\n  <PresetList",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-presets-presetlist--a-list-that-cannot-be-read": {
+          "id": "setup-presets-presetlist--a-list-that-cannot-be-read",
+          "name": "A list that cannot be read",
+          "snippet": "const AListThatCannotBeRead = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), unreadable)}\n    errors={[{ kind: \"ElasticsearchCluster\", message: \"forbidden\" }]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const AListThatCannotBeRead = () => (\n  <PresetList",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={presetRows(presetFixtures(), unreadable)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[{ kind: \"ElasticsearchCluster\", message: \"forbidden\" }]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `unreadable` could not be resolved statically."
+        },
+        "setup-presets-presetlist--git-mode": {
+          "id": "setup-presets-presetlist--git-mode",
+          "name": "Git mode",
+          "snippet": "const GitMode = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), [])}\n    errors={[]}\n    mode=\"git\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const GitMode = () => (\n  <PresetList",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={presetRows(presetFixtures(), [])}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"git\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
