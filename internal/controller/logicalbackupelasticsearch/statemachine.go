@@ -673,7 +673,7 @@ func pinnedStorageMatches(backup *v1.LogicalBackupElasticsearch, storage *cluste
 	if pinned == nil {
 		return nil
 	}
-	if storage.Key.Name != pinned.SearchConfig {
+	if storage.Kind != clusterstorage.KindSearch || storage.Key.Name != pinned.SearchConfig {
 		return fmt.Errorf(
 			"the storage contract of the cluster changed from %q to %q mid-run; the set must stay on one cluster",
 			pinned.SearchConfig, storage.Key.Name,

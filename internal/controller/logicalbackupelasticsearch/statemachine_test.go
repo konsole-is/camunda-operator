@@ -28,6 +28,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -587,6 +588,25 @@ func TestPinnedStorageMatchesIgnoresATrailingSlash(t *testing.T) {
 	storage.Search.Endpoint = "https://es:9200"
 	storage.Key.Name = "another"
 	assert.ErrorContains(t, pinnedStorageMatches(backup, storage), "storage contract")
+}
+
+// A cluster that moved to a DatabaseConfig with the name of the pinned
+// SearchConfig is on another contract, not on a moved endpoint.
+func TestPinnedStorageMatchesRefusesASameNamedDatabaseConfig(t *testing.T) {
+	t.Parallel()
+
+	backup := &v1.LogicalBackupElasticsearch{}
+	backup.Status.Storage = &v1.PinnedStorage{SearchConfig: "storage", Endpoint: "https://es:9200"}
+	storage := &clusterstorage.Storage{Ref: clusterstorage.Ref{
+		Kind: clusterstorage.KindDatabase,
+		Key:  types.NamespacedName{Name: "storage"},
+	}}
+
+	assert.EqualError(
+		t,
+		pinnedStorageMatches(backup, storage),
+		`the storage contract of the cluster changed from "storage" to "storage" mid-run; the set must stay on one cluster`,
+	)
 }
 
 // Round 14 S1 and S2: the request paths never cleared the unreachable clock.

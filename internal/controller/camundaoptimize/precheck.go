@@ -100,7 +100,7 @@ type resolver struct {
 // preCheck resolves every reference of optimize, in the documented order: the
 // referenced cluster, the attachment to it, its secondary storage, the claim of
 // the backend, the version gate, the Management Identity contract and its
-// client Secret, the platform config of the cluster, the Elasticsearch
+// client Secret, the platform config of the cluster, the search engine
 // credentials, and the exporter settings already on the cluster. A Secret
 // outside the CamundaOptimize namespace is copied into the returned mirrors,
 // and the input references the copy, so the renderer only ever names Secrets of
@@ -108,8 +108,8 @@ type resolver struct {
 //
 // A failed check returns a *conditions.PreCheckFailure: ClusterAlreadyAttached
 // when another CamundaOptimize holds the cluster, InvalidReference for a
-// dangling reference, StorageTypeMismatch for a cluster that is not on
-// Elasticsearch, UnsupportedVersion for a Camunda minor that the operator
+// dangling reference or an unknown search engine, StorageTypeMismatch for a
+// cluster that is not on Elasticsearch, UnsupportedVersion for a Camunda minor that the operator
 // does not support or a cluster with spec.secrets below 8.10, VersionMismatch for a minor that differs from the
 // cluster's, MissingSecret for a missing Secret or key, and ExporterConflict when an
 // exporter setting collides with an entry the user owns. Any other error is a
