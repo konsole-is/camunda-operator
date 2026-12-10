@@ -818,10 +818,9 @@ func expectClaimedBy(search *v1.SearchConfig, cluster *v1.CamundaCluster) {
 // storageKeyOf returns the claim key of the backend that search names.
 func storageKeyOf(search *v1.SearchConfig) string {
 	GinkgoHelper()
-	key, unaddressed := (clusterstorage.Storage{
-		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-		Search: &search.Spec,
-	}).ClaimKey()
+	storage, failure := clusterstorage.NewSearchStorage(search)
+	Expect(failure).To(BeNil())
+	key, unaddressed := storage.ClaimKey()
 	Expect(unaddressed).To(BeNil())
 
 	return key
@@ -1865,10 +1864,11 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 // elasticsearchContractOf returns the contract of the Elasticsearch that
 // search names.
 func elasticsearchContractOf(search *v1.SearchConfig) string {
-	return (clusterstorage.Storage{Ref: clusterstorage.Ref{
-		Kind: clusterstorage.KindSearch,
-		Key:  client.ObjectKeyFromObject(search),
-	}}).Contract()
+	GinkgoHelper()
+	storage, failure := clusterstorage.NewSearchStorage(search)
+	Expect(failure).To(BeNil())
+
+	return storage.Contract()
 }
 
 // moveEndpoint points search at endpoint and returns the claim key there.

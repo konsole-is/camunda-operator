@@ -91,10 +91,11 @@ var _ = Describe("LogicalRestoreElasticsearch hold on its contract", func() {
 
 // contractOf returns the contract of the Elasticsearch that storage names.
 func contractOf(storage *v1.SearchConfig) string {
-	return (clusterstorage.Storage{Ref: clusterstorage.Ref{
-		Kind: clusterstorage.KindSearch,
-		Key:  client.ObjectKeyFromObject(storage),
-	}}).Contract()
+	GinkgoHelper()
+	resolved, failure := clusterstorage.NewSearchStorage(storage)
+	Expect(failure).To(BeNil())
+
+	return resolved.Contract()
 }
 
 // moveEndpoint points the storage contract of w at endpoint.
@@ -112,12 +113,11 @@ func moveEndpoint(w *world, endpoint string) {
 // keyAt returns the claim key of the storage contract of w at endpoint.
 func keyAt(w *world, endpoint string) string {
 	GinkgoHelper()
-	search := w.storage.Spec.DeepCopy()
-	search.Endpoint = endpoint
-	key, unaddressed := (clusterstorage.Storage{
-		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(w.storage)},
-		Search: search,
-	}).ClaimKey()
+	moved := w.storage.DeepCopy()
+	moved.Spec.Endpoint = endpoint
+	storage, failure := clusterstorage.NewSearchStorage(moved)
+	Expect(failure).To(BeNil())
+	key, unaddressed := storage.ClaimKey()
 	Expect(unaddressed).To(BeNil())
 
 	return key

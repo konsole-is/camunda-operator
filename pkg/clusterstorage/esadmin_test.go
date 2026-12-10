@@ -30,8 +30,10 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 )
 
-func esStorage(ca bool) *clusterstorage.Storage {
-	es := &v1.SearchConfigSpec{
+func esStorage(t *testing.T, ca bool) *clusterstorage.Storage {
+	t.Helper()
+
+	es := v1.SearchConfigSpec{
 		Engine:   v1.SearchEngineElasticsearch,
 		Endpoint: "https://es.my-ns.svc:9200",
 		CredentialsSecretRef: v1.LocalCredentialsSecretRef{
@@ -44,13 +46,13 @@ func esStorage(ca bool) *clusterstorage.Storage {
 		es.CASecretRef = &v1.LocalSecretKeyRef{Name: "es-ca", Key: "ca.crt"}
 	}
 
-	return &clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  types.NamespacedName{Namespace: "my-ns", Name: "my-storage"},
-		},
-		Search: es,
-	}
+	storage, failure := clusterstorage.NewSearchStorage(&v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "my-ns", Name: "my-storage"},
+		Spec:       es,
+	})
+	require.Nil(t, failure)
+
+	return storage
 }
 
 func userSecret() *corev1.Secret {
@@ -78,7 +80,7 @@ func TestSearchAdminRefusesADatabase(t *testing.T) {
 }
 
 func TestSearchAdminReportsAMissingCredentialsSecret(t *testing.T) {
-	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t), esStorage(false))
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t), esStorage(t, false))
 
 	require.NoError(t, err)
 	assert.Nil(t, admin)
@@ -88,7 +90,7 @@ func TestSearchAdminReportsAMissingCredentialsSecret(t *testing.T) {
 }
 
 func TestSearchAdminReportsAMissingCASecret(t *testing.T) {
-	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(true))
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(t, true))
 
 	require.NoError(t, err)
 	assert.Nil(t, admin)
@@ -98,7 +100,7 @@ func TestSearchAdminReportsAMissingCASecret(t *testing.T) {
 }
 
 func TestSearchAdminBuildsWithoutACA(t *testing.T) {
-	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(false))
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, userSecret()), esStorage(t, false))
 
 	require.NoError(t, err)
 	require.Nil(t, failure)
@@ -111,7 +113,7 @@ func TestSearchAdminRejectsAnEmptyCABundle(t *testing.T) {
 		Data:       map[string][]byte{"ca.crt": {}},
 	}}
 
-	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, objs...), esStorage(true))
+	admin, failure, err := clusterstorage.SearchAdmin(t.Context(), newReader(t, objs...), esStorage(t, true))
 
 	// An unusable bundle is a state the user corrects, so it is a failure
 	// with a reason, not an error that a retry fixes.

@@ -137,10 +137,9 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 		},
 	}
 
-	key, unaddressed := (clusterstorage.Storage{
-		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch, Key: client.ObjectKeyFromObject(search)},
-		Search: &search.Spec,
-	}).ClaimKey()
+	storage, failure := clusterstorage.NewSearchStorage(search)
+	require.Nil(t, failure)
+	key, unaddressed := storage.ClaimKey()
 	require.Nil(t, unaddressed)
 	lease := clustercomponents.StorageClaimSchema().NewLease(harnessClaimNamespace, key, cluster)
 
