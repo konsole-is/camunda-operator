@@ -99,7 +99,10 @@ var _ = Describe("SearchConfig schema", func() {
 		),
 	)
 
-	It("refuses a change of the engine", func() {
+	// The API server skips CEL rules after an enum error, so an update to an
+	// engine that the enum does not hold fails on the enum, not on the rule
+	// that keeps the engine immutable.
+	It("refuses an update to an engine that the API server does not know", func() {
 		obj := newSearchConfig()
 		obj.Namespace = schemaTestNamespace
 		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
@@ -112,8 +115,8 @@ var _ = Describe("SearchConfig schema", func() {
 			To(MatchError(ContainSubstring("spec.engine: Unsupported value")))
 	})
 
-	// The API server skips CEL rules after an enum error, so the message of
-	// this rule is reachable only once a second engine exists.
+	// No update reaches this rule while the enum holds one engine, so the
+	// spec reads the served schema.
 	It("serves engine with a rule that keeps it immutable", func() {
 		served := &unstructured.Unstructured{}
 		served.SetGroupVersionKind(apiextensionsv1.SchemeGroupVersion.WithKind("CustomResourceDefinition"))
