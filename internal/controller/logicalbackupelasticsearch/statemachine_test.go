@@ -605,7 +605,8 @@ func TestPinnedStorageMatchesRefusesASameNamedDatabaseConfig(t *testing.T) {
 	assert.EqualError(
 		t,
 		pinnedStorageMatches(backup, storage),
-		`the storage contract of the cluster changed from "storage" to "storage" mid-run; the set must stay on one cluster`,
+		`the storage contract of the cluster changed from SearchConfig "storage" to DatabaseConfig "storage" mid-run; `+
+			`the set must stay on one cluster`,
 	)
 }
 

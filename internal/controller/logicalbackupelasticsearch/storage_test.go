@@ -124,7 +124,7 @@ func TestDestinationNamesTheMoveOfTheStorage(t *testing.T) {
 		},
 		"the cluster moved to a relational database": {
 			storage: &v1.ClusterStorage{Database: "orders-db"},
-			reason:  `the storage contract of the cluster changed from "orders-search" to "orders-db" mid-run`,
+			reason:  `the storage contract of the cluster changed from SearchConfig "orders-search" to DatabaseConfig "orders-db" mid-run`,
 		},
 	}
 
