@@ -18,6 +18,7 @@ package elasticsearchcluster
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 
 	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
@@ -329,14 +330,15 @@ func (s *SnapshotStorage) repository() bool {
 // resolve reduces the contract and its credentials to how the nodes reach the
 // bucket, or reports why the bucket cannot back a repository.
 //
-// It adds no failure of its own to snapshotrepository.Resolve, so a bucket
-// that the pre-check accepts is a bucket every renderer here can render.
+// Its only failure beyond snapshotrepository.Resolve is a repository type
+// that Resolve does not produce, so a bucket that the pre-check accepts is a
+// bucket every renderer here can render.
 func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 	if s == nil || s.Config == nil {
 		return nil, errors.New("the cluster references no bucket")
 	}
 
-	bucket, err := snapshotrepository.Resolve(s.Config)
+	resolved, err := snapshotrepository.Resolve(s.Config)
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +351,7 @@ func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 		repo.identity = identityFromKeystore
 	}
 
-	switch bucket.Settings.Type {
+	switch resolved.Type() {
 	case esadmin.RepositoryTypeS3:
 		if s.Credentials != nil {
 			repo.keystore[accessKeyKeystorePath] = []byte(s.Credentials.AccessKeyID)
@@ -375,9 +377,12 @@ func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 			repo.identity = identityFromFederatedToken
 		}
 
-		if bucket.AzureEndpointSuffix != "" {
-			repo.nodeConfig = map[string]any{azureEndpointSuffixSetting: bucket.AzureEndpointSuffix}
+		if suffix := resolved.AzureEndpointSuffix(); suffix != "" {
+			repo.nodeConfig = map[string]any{azureEndpointSuffixSetting: suffix}
 		}
+
+	default:
+		return nil, fmt.Errorf("the snapshot repository type %q has no client settings", resolved.Type())
 	}
 
 	return repo, nil

@@ -169,7 +169,9 @@ func (r *Reconciler) ensureRepository(
 	if err != nil || failure != nil {
 		return "", failure, err
 	}
-	if _, err := snapshotrepository.Resolve(bucket); err != nil {
+
+	repo, err := snapshotrepository.Resolve(bucket)
+	if err != nil {
 		return "", logicalbackup.InvalidReference("%s", err.Error()), nil
 	}
 
@@ -187,9 +189,7 @@ func (r *Reconciler) ensureRepository(
 	// The settings carry no credentials. Elasticsearch reads them from the
 	// node keystore, which the ElasticsearchCluster controller of the target
 	// fills for the same bucket.
-	config := snapshotrepository.RepositoryConfigAt(bucket, basePath)
-
-	if err := admin.EnsureSnapshotRepository(ctx, repository, config); err != nil {
+	if err := admin.EnsureSnapshotRepository(ctx, repository, repo.At(basePath)); err != nil {
 		return "", elasticsearchFailure(
 			fmt.Sprintf("registering the snapshot repository %s", repository), err,
 		), nil
@@ -247,7 +247,7 @@ func (r *Reconciler) trackRestore(
 
 		return restore.Outcome{Wait: r.opts.PollInterval}, nil
 	case esadmin.RestoreStranded:
-		r.fail(lres, v1.ReasonFailed, strandedMessage(progress.Stranded))
+		r.fail(lres, v1.ReasonFailed, strandedMessage(resolved.storage.Engine.DisplayName, progress.Stranded))
 
 		return restore.Outcome{}, nil
 	}
@@ -261,12 +261,12 @@ func (r *Reconciler) trackRestore(
 // strandedMessage says which restored primary gets no node, and where the
 // user finds out why. It names the first one only, because a full disk can
 // strand every index of the restore.
-func strandedMessage(stranded []esadmin.StrandedShard) string {
+func strandedMessage(engine string, stranded []esadmin.StrandedShard) string {
 	first := stranded[0]
 	message := fmt.Sprintf(
-		"Elasticsearch gives no node to shard %d of the restored index %s "+
+		"%s gives no node to shard %d of the restored index %s "+
 			"(unassigned reason %s, allocation status %s), so the index stays red",
-		first.Shard, first.Index, first.Reason, first.AllocationStatus,
+		engine, first.Shard, first.Index, first.Reason, first.AllocationStatus,
 	)
 	if more := len(stranded) - 1; more > 0 {
 		message += fmt.Sprintf(". %d more restored primary shards get no node", more)

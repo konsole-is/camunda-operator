@@ -103,12 +103,13 @@ func TestRepositoryConfigOfEachStorageType(t *testing.T) {
 
 // A restore registers the repository over the prefix of the source server,
 // so the prefix is the one the caller gives, not one of the bucket.
-func TestRepositoryConfigAtTakesThePrefixOfTheCaller(t *testing.T) {
+func TestAtTakesThePrefixOfTheCaller(t *testing.T) {
 	t.Parallel()
 
-	bucket := s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity})
+	repo, err := Resolve(s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}))
+	require.NoError(t, err)
 
-	config := RepositoryConfigAt(bucket, "clusters/source-ns/source")
+	config := repo.At("clusters/source-ns/source")
 	assert.Equal(t, "clusters/source-ns/source", config.BasePath)
 	assert.Equal(t, "camunda-backups", config.Bucket)
 }
@@ -186,7 +187,7 @@ func TestResolveOnAzureEndpoints(t *testing.T) {
 		t.Run("accepts "+name, func(t *testing.T) {
 			resolved, err := Resolve(azureBucket(auth, tc.endpoint))
 			require.NoError(t, err)
-			assert.Equal(t, tc.suffix, resolved.AzureEndpointSuffix)
+			assert.Equal(t, tc.suffix, resolved.AzureEndpointSuffix())
 		})
 	}
 
