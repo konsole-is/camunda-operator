@@ -39,8 +39,8 @@ func floorFacts(clusterVersion string) (camundaversion.Minor, camundaversion.Fac
 	return minor, facts, ok
 }
 
-// belowFloor refuses a server of version serverVersion, which is below the
-// floor floorText of the Camunda minor minor.
+// belowFloor returns the UnsupportedVersion failure for a server of version
+// serverVersion below floorText.
 func belowFloor(minor camundaversion.Minor, floorText, serverVersion string) *conditions.PreCheckFailure {
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonUnsupportedVersion,

@@ -330,9 +330,7 @@ func (s *SnapshotStorage) repository() bool {
 // resolve reduces the contract and its credentials to how the nodes reach the
 // bucket, or reports why the bucket cannot back a repository.
 //
-// Its only failure beyond snapshotrepository.Resolve is a repository type
-// that Resolve does not produce, so a bucket that the pre-check accepts is a
-// bucket every renderer here can render.
+// A bucket that snapshotrepository.Resolve accepts also resolves here.
 func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 	if s == nil || s.Config == nil {
 		return nil, errors.New("the cluster references no bucket")
