@@ -18,6 +18,7 @@ package camundacluster
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 
@@ -30,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
@@ -196,14 +198,29 @@ func recordProbe(server *v1.DatabaseServerConfig, major string) {
 func TestStorageFloor(t *testing.T) {
 	t.Parallel()
 
-	elasticsearch, err := searchengine.For(v1.SearchEngineElasticsearch)
+	// server is the floor of one kind of storage server, as the pre-check
+	// applies it.
+	type server struct {
+		allows    func(facts camundaversion.Facts, version string) bool
+		floorText func(facts camundaversion.Facts) string
+	}
+
+	engine, err := searchengine.For(v1.SearchEngineElasticsearch)
 	require.NoError(t, err)
-	postgres := postgresServer{}
+	elasticsearch := server{allows: engine.AllowsVersion, floorText: engine.FloorText}
+	postgres := server{
+		allows: func(facts camundaversion.Facts, version string) bool {
+			return facts.PostgresMajor.AllowsVersion(version)
+		},
+		floorText: func(facts camundaversion.Facts) string {
+			return fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor)
+		},
+	}
 
 	tests := []struct {
 		name        string
 		cluster     string
-		storage     storageServer
+		storage     server
 		server      string
 		wantMessage string
 	}{
@@ -239,15 +256,29 @@ func TestStorageFloor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			failure := storageFloor(tt.cluster, tt.storage, tt.server)
+			minor, facts, ok := floorFacts(tt.cluster)
+			require.True(t, ok)
 			if tt.wantMessage == "" {
-				assert.Nil(t, failure)
+				assert.True(t, tt.storage.allows(facts, tt.server))
 				return
 			}
 
+			require.False(t, tt.storage.allows(facts, tt.server))
+			failure := belowFloor(minor, tt.storage.floorText(facts), tt.server)
 			require.NotNil(t, failure)
 			assert.Equal(t, v1.ReasonUnsupportedVersion, failure.Reason)
 			assert.Equal(t, tt.wantMessage, failure.Message)
 		})
+	}
+}
+
+// A cluster version with no floor passes every server: one that does not
+// parse, and one whose minor the operator does not support.
+func TestFloorFactsOfAVersionWithNoFloor(t *testing.T) {
+	t.Parallel()
+
+	for _, version := range []string{"latest", "7.0.0"} {
+		_, _, ok := floorFacts(version)
+		assert.False(t, ok, version)
 	}
 }

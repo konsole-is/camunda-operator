@@ -269,10 +269,10 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 		if failure := serverVersionUnknown(contract); failure != nil {
 			return failure
 		}
-		if failure := storageFloor(
-			in.Effective.Version, storage.Engine, contract.Status.ServerVersion,
-		); failure != nil {
-			return failure
+
+		version := contract.Status.ServerVersion
+		if minor, facts, ok := floorFacts(in.Effective.Version); ok && !storage.Engine.AllowsVersion(facts, version) {
+			return belowFloor(minor, storage.Engine.FloorText(facts), version)
 		}
 
 		return nil
@@ -282,8 +282,10 @@ func (res *resolver) resolveStorage(ctx context.Context, in *components.Input) e
 	if failure := serverVersionUnknown(server); failure != nil {
 		return failure
 	}
-	if failure := storageFloor(in.Effective.Version, postgresServer{}, server.Status.ServerVersion); failure != nil {
-		return failure
+
+	version := server.Status.ServerVersion
+	if minor, facts, ok := floorFacts(in.Effective.Version); ok && !facts.PostgresMajor.AllowsVersion(version) {
+		return belowFloor(minor, fmt.Sprintf("PostgreSQL %d or later", facts.PostgresMajor), version)
 	}
 
 	creds := storage.Database.Credentials
