@@ -1,0 +1,375 @@
+{
+  "components": {
+    "cluster-backupactions": {
+      "id": "cluster-backupactions",
+      "name": "BackupHeaderActions",
+      "path": "./src/components/cluster/backup-actions.stories.tsx",
+      "import": "import { BackupHeaderActions, BackupRowActions } from './backup-actions-view';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-backupactions--back-up-now-on-elasticsearch": {
+          "id": "cluster-backupactions--back-up-now-on-elasticsearch",
+          "name": "Back up now on Elasticsearch",
+          "snippet": "const BackUpNowOnElasticsearch = () => (\n  <BackupHeaderActions\n    context={context(\"elasticsearch\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const BackUpNowOnElasticsearch = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"elasticsearch\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--back-up-now-while-a-restore-runs": {
+          "id": "cluster-backupactions--back-up-now-while-a-restore-runs",
+          "name": "Back up now while a restore runs",
+          "snippet": "const BackUpNowWhileARestoreRuns = () => (\n  <BackupHeaderActions\n    context={context(\"rdbms\", {\n      suspension: \"held\",\n      running: { what: \"Restore\", name: \"orders-restore-1\" },\n      restoring: \"orders-restore-1\",\n    })}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const BackUpNowWhileARestoreRuns = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"rdbms\", {\n      suspension: \"held\",\n      running: { what: \"Restore\", name: \"orders-restore-1\" },\n      restoring: \"orders-restore-1\",\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--back-up-now-without-backup-storage": {
+          "id": "cluster-backupactions--back-up-now-without-backup-storage",
+          "name": "Back up now without backup storage",
+          "snippet": "const BackUpNowWithoutBackupStorage = () => (\n  <BackupHeaderActions\n    context={context(\"none\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const BackUpNowWithoutBackupStorage = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"none\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--restore-a-completed-postgre-sql-backup": {
+          "id": "cluster-backupactions--restore-a-completed-postgre-sql-backup",
+          "name": "Restore a completed PostgreSQL backup",
+          "snippet": "const RestoreACompletedPostgreSQLBackup = () => <RowCell\n  context={context(\"rdbms\")}\n  apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n  show={fn()}\n  row={scheduled}\n/>;",
+          "template": [
+            "const RestoreACompletedPostgreSQLBackup = () => <RowCell",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n  context={context(\"rdbms\")}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n  apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n  show={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "row",
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n  row={scheduled}\n/>;"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--restore-of-a-backup-that-recorded-no-version": {
+          "id": "cluster-backupactions--restore-of-a-backup-that-recorded-no-version",
+          "name": "Restore of a backup that recorded no version",
+          "snippet": "const RestoreOfABackupThatRecordedNoVersion = () => <RowCell\n  context={context(\"rdbms\")}\n  apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n  show={fn()}\n  row={{ ...scheduled, version: \"-\" }}\n/>;",
+          "template": [
+            "const RestoreOfABackupThatRecordedNoVersion = () => <RowCell",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n  context={context(\"rdbms\")}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n  apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n  show={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "row",
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n  row={{ ...scheduled, version: \"-\" }}\n/>;"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--point-in-time-on-postgre-sql-with-recovery-by-the-operator": {
+          "id": "cluster-backupactions--point-in-time-on-postgre-sql-with-recovery-by-the-operator",
+          "name": "Point in time on PostgreSQL with recovery by the operator",
+          "snippet": "const PointInTimeOnPostgreSQLWithRecoveryByTheOperator = () => (\n  <BackupHeaderActions\n    context={context(\"archived\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const PointInTimeOnPostgreSQLWithRecoveryByTheOperator = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"archived\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--point-in-time-after-a-rollback-outside-the-operator": {
+          "id": "cluster-backupactions--point-in-time-after-a-rollback-outside-the-operator",
+          "name": "Point in time after a rollback outside the operator",
+          "snippet": "const PointInTimeAfterARollbackOutsideTheOperator = () => (\n  <BackupHeaderActions\n    context={context(\"manual\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const PointInTimeAfterARollbackOutsideTheOperator = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"manual\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--point-in-time-on-a-server-without-point-in-time-recovery": {
+          "id": "cluster-backupactions--point-in-time-on-a-server-without-point-in-time-recovery",
+          "name": "Point in time on a server without point-in-time recovery",
+          "snippet": "const PointInTimeOnAServerWithoutPointInTimeRecovery = () => (\n  <BackupHeaderActions\n    context={context(\"manualWithoutPitr\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const PointInTimeOnAServerWithoutPointInTimeRecovery = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"manualWithoutPitr\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        },
+        "cluster-backupactions--point-in-time-on-a-shared-server": {
+          "id": "cluster-backupactions--point-in-time-on-a-shared-server",
+          "name": "Point in time on a server that another database uses",
+          "snippet": "const PointInTimeOnASharedServer = () => (\n  <BackupHeaderActions\n    context={context(\"manualShared\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "template": [
+            "const PointInTimeOnASharedServer = () => (\n  <BackupHeaderActions",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={context(\"manualShared\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "apply",
+              "text": "\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "show",
+              "text": "\n    show={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "apply",
+                "show"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `context` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

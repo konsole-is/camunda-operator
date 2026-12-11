@@ -1,0 +1,77 @@
+{
+  "components": {
+    "cluster-edit-waitingpanel": {
+      "id": "cluster-edit-waitingpanel",
+      "name": "WaitingPanel",
+      "path": "./src/components/cluster/edit/waiting-panel.stories.tsx",
+      "import": "import { WaitingPanel, WAITING_FOR_GITOPS, WAITING_ON_LIVE } from './waiting-panel';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-edit-waitingpanel--a-push-of-this-page": {
+          "id": "cluster-edit-waitingpanel--a-push-of-this-page",
+          "name": "A push of this page",
+          "snippet": "const APushOfThisPage = () => (\n  <WaitingPanel onStopWaiting={fn()} text={WAITING_FOR_GITOPS} />\n);",
+          "template": [
+            "const APushOfThisPage = () => (\n  <WaitingPanel",
+            {
+              "kind": "attr",
+              "arg": "onStopWaiting",
+              "text": " onStopWaiting={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "text",
+              "text": " text={WAITING_FOR_GITOPS}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onStopWaiting",
+                "text"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "cluster-edit-waitingpanel--a-push-of-an-earlier-visit": {
+          "id": "cluster-edit-waitingpanel--a-push-of-an-earlier-visit",
+          "name": "A push of an earlier visit",
+          "snippet": "const APushOfAnEarlierVisit = () => (\n  <WaitingPanel onStopWaiting={fn()} text={WAITING_ON_LIVE} />\n);",
+          "template": [
+            "const APushOfAnEarlierVisit = () => (\n  <WaitingPanel",
+            {
+              "kind": "attr",
+              "arg": "onStopWaiting",
+              "text": " onStopWaiting={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "text",
+              "text": " text={WAITING_ON_LIVE}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onStopWaiting",
+                "text"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,387 @@
+{
+  "components": {
+    "create-clusterreviewstep": {
+      "id": "create-clusterreviewstep",
+      "path": "./src/components/create/cluster-review-step.stories.tsx",
+      "name": "ClusterReviewStep",
+      "description": "ClusterReviewStep is step 5 of the cluster create flow: the YAML of the\nclaim of change, the summary of each step, the YAML of the new namespace\nwhen change creates one, the grant previews, effects, the refusals of the\ndry run, and the confirm. Create stays off until the dry run of change\nis clean, and while a write runs, while blocked, or while unread names a\nkind that could not be read. Create gives the result of create to\nonWritten. Back, beside Create, calls onCancel.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClusterReviewStep",
+        "exportName": "ClusterReviewStep",
+        "filePath": "src/components/create/cluster-review-step.tsx",
+        "props": {
+          "change": {
+            "name": "change",
+            "required": true,
+            "type": {
+              "name": "Change"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "summary": {
+            "name": "summary",
+            "required": true,
+            "type": {
+              "name": "ClusterReviewSummary",
+              "element": {
+                "name": "{ label: string; terms: { label: string; value: string; note?: string | undefined; }[]; }"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "effects": {
+            "name": "effects",
+            "required": true,
+            "type": {
+              "name": "string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "grants": {
+            "name": "grants",
+            "required": true,
+            "type": {
+              "name": "readonly GrantPreview[]",
+              "element": {
+                "name": "GrantPreview"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "preview": {
+            "name": "preview",
+            "required": true,
+            "type": {
+              "name": "(change: Change) => Promise<Preview>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "create": {
+            "name": "create",
+            "required": true,
+            "type": {
+              "name": "(change: Change) => Promise<WriteResult>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "onWritten": {
+            "name": "onWritten",
+            "required": true,
+            "type": {
+              "name": "(result: WriteResult) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "onCancel": {
+            "name": "onCancel",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "blocked": {
+            "name": "blocked",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-review-step.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "change": {
+          "name": "change",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Change"
+          },
+          "table": {
+            "type": {
+              "summary": "Change"
+            }
+          }
+        },
+        "summary": {
+          "name": "summary",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ClusterReviewSummary",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ label: string; terms: { label: string; value: string; note?: string | undefined; }[]; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ClusterReviewSummary"
+            }
+          }
+        },
+        "effects": {
+          "name": "effects",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "string[]"
+            }
+          }
+        },
+        "grants": {
+          "name": "grants",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly GrantPreview[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "GrantPreview"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly GrantPreview[]"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "preview": {
+          "name": "preview",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(change: Change) => Promise<Preview>"
+          },
+          "table": {
+            "type": {
+              "summary": "(change: Change) => Promise<Preview>"
+            }
+          }
+        },
+        "create": {
+          "name": "create",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(change: Change) => Promise<WriteResult>"
+          },
+          "table": {
+            "type": {
+              "summary": "(change: Change) => Promise<WriteResult>"
+            }
+          }
+        },
+        "onWritten": {
+          "name": "onWritten",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(result: WriteResult) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(result: WriteResult) => void"
+            }
+          }
+        },
+        "onCancel": {
+          "name": "onCancel",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "blocked": {
+          "name": "blocked",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

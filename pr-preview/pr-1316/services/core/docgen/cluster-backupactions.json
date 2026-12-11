@@ -1,0 +1,115 @@
+{
+  "components": {
+    "cluster-backupactions": {
+      "id": "cluster-backupactions",
+      "path": "./src/components/cluster/backup-actions.stories.tsx",
+      "name": "BackupHeaderActions",
+      "description": "BackupHeaderActions holds Back up now, Restore to a point in time when\nthe cluster has it, Change schedule, and the note that the writes skip\nGit.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "BackupHeaderActions",
+        "exportName": "BackupHeaderActions",
+        "filePath": "src/components/cluster/backup-actions-view.tsx",
+        "props": {
+          "context": {
+            "name": "context",
+            "required": true,
+            "type": {
+              "name": "BackupContext"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backup-actions-view.tsx"
+              }
+            ]
+          },
+          "apply": {
+            "name": "apply",
+            "required": true,
+            "type": {
+              "name": "(cluster: { namespace: string; name: string; }, change: Change) => Promise<WriteResult>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "Write",
+              "fileName": "src/components/cluster/backup-actions-view.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backup-actions-view.tsx"
+              }
+            ]
+          },
+          "show": {
+            "name": "show",
+            "required": true,
+            "type": {
+              "name": "(result: WriteResult, message: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "Write",
+              "fileName": "src/components/cluster/backup-actions-view.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backup-actions-view.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "context": {
+          "name": "context",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "BackupContext"
+          },
+          "table": {
+            "type": {
+              "summary": "BackupContext"
+            }
+          }
+        },
+        "apply": {
+          "name": "apply",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(cluster: { namespace: string; name: string; }, change: Change) => Promise<WriteResult>"
+          },
+          "table": {
+            "type": {
+              "summary": "(cluster: { namespace: string; name: string; }, change: Change) => Promise<WriteResult>"
+            }
+          }
+        },
+        "show": {
+          "name": "show",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(result: WriteResult, message: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(result: WriteResult, message: string) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

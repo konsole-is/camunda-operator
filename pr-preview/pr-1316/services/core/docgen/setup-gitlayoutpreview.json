@@ -1,0 +1,106 @@
+{
+  "components": {
+    "setup-gitlayoutpreview": {
+      "id": "setup-gitlayoutpreview",
+      "path": "./src/components/setup/git-layout-preview.stories.tsx",
+      "name": "GitLayoutPreview",
+      "description": "GitLayoutPreview shows the file that a save in Git mode writes for the\nclaim team-a/orders of namespaced and for the object production of\nclusterScoped, under path. A path that names no folder shows an alert and\nno file.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "GitLayoutPreview",
+        "exportName": "GitLayoutPreview",
+        "filePath": "src/components/setup/git-layout-preview.tsx",
+        "props": {
+          "path": {
+            "name": "path",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/git-layout-preview.tsx"
+              }
+            ]
+          },
+          "namespaced": {
+            "name": "namespaced",
+            "required": true,
+            "type": {
+              "name": "KindInfo"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/git-layout-preview.tsx"
+              }
+            ]
+          },
+          "clusterScoped": {
+            "name": "clusterScoped",
+            "required": true,
+            "type": {
+              "name": "KindInfo"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/git-layout-preview.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "path": {
+          "name": "path",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "namespaced": {
+          "name": "namespaced",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "KindInfo"
+          },
+          "table": {
+            "type": {
+              "summary": "KindInfo"
+            }
+          }
+        },
+        "clusterScoped": {
+          "name": "clusterScoped",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "KindInfo"
+          },
+          "table": {
+            "type": {
+              "summary": "KindInfo"
+            }
+          }
+        }
+      }
+    }
+  }
+}

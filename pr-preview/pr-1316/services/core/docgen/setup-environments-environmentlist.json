@@ -1,0 +1,168 @@
+{
+  "components": {
+    "setup-environments-environmentlist": {
+      "id": "setup-environments-environmentlist",
+      "path": "./src/components/setup/environments/environment-list.stories.tsx",
+      "name": "EnvironmentList",
+      "description": "EnvironmentList is the list page of the environments. Each of errors\nshows above the table, and the rows stay. stale holds the kinds whose\nwatch is not fresh (freshKey), as useEnvironmentSources gives them.\nunassigned is undefined while it is not known.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "EnvironmentList",
+        "exportName": "EnvironmentList",
+        "filePath": "src/components/setup/environments/environment-list.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "EnvironmentRow[]",
+              "element": {
+                "name": "EnvironmentRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-list.tsx"
+              }
+            ]
+          },
+          "unassigned": {
+            "name": "unassigned",
+            "required": false,
+            "type": {
+              "name": "UnassignedNamespace[]",
+              "element": {
+                "name": "UnassignedNamespace"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-list.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-list.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-list.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "EnvironmentRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "EnvironmentRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "EnvironmentRow[]"
+            }
+          }
+        },
+        "unassigned": {
+          "name": "unassigned",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "UnassignedNamespace[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "UnassignedNamespace"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "UnassignedNamespace[]"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

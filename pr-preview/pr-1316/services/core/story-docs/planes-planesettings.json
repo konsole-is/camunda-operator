@@ -1,0 +1,91 @@
+{
+  "components": {
+    "planes-planesettings": {
+      "id": "planes-planesettings",
+      "name": "PlaneSettings",
+      "path": "./src/components/planes/plane-settings.stories.tsx",
+      "import": "import { PlaneSettings } from './plane-settings';",
+      "stories": {
+        "planes-planesettings--identity-oidc": {
+          "id": "planes-planesettings--identity-oidc",
+          "name": "Identity in OIDC mode",
+          "snippet": "const IdentityOidc = () => (\n  <PlaneSettings\n    fields={[\n      field(\"identityProvider\", \"Identity provider\", \"oidc\"),\n      field(\"admin.claimName\", \"Administrator claim name\", \"email\", {\n        lock: { reason: \"immutableAfterStart\" },\n      }),\n      field(\n        \"admin.claimValue\",\n        \"Administrator claim value\",\n        \"admin@example.com\",\n        {\n          lock: { reason: \"immutableAfterStart\" },\n        },\n      ),\n      field(\"versions.identity\", \"Management Identity version\", \"8.9.14\"),\n      field(\n        \"url.identity\",\n        \"Management Identity URL\",\n        \"https://management.example.com/identity\",\n      ),\n    ]}\n  />\n);",
+          "template": [
+            "const IdentityOidc = () => (\n  <PlaneSettings",
+            {
+              "kind": "attr",
+              "arg": "fields",
+              "text": "\n    fields={[\n      field(\"identityProvider\", \"Identity provider\", \"oidc\"),\n      field(\"admin.claimName\", \"Administrator claim name\", \"email\", {\n        lock: { reason: \"immutableAfterStart\" },\n      }),\n      field(\n        \"admin.claimValue\",\n        \"Administrator claim value\",\n        \"admin@example.com\",\n        {\n          lock: { reason: \"immutableAfterStart\" },\n        },\n      ),\n      field(\"versions.identity\", \"Management Identity version\", \"8.9.14\"),\n      field(\n        \"url.identity\",\n        \"Management Identity URL\",\n        \"https://management.example.com/identity\",\n      ),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "fields"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `field` could not be resolved statically."
+        },
+        "planes-planesettings--identity-keycloak": {
+          "id": "planes-planesettings--identity-keycloak",
+          "name": "Identity in Keycloak mode",
+          "snippet": "const IdentityKeycloak = () => (\n  <PlaneSettings\n    fields={[\n      field(\"identityProvider\", \"Identity provider\", \"keycloak\"),\n      field(\"admin.username\", \"Administrator username\", \"admin\", {\n        note: \"A new username creates a second user.\",\n      }),\n      field(\"admin.email\", \"Administrator email\", \"admin@example.com\"),\n      field(\"versions.identity\", \"Management Identity version\", \"8.9.14\"),\n    ]}\n  />\n);",
+          "template": [
+            "const IdentityKeycloak = () => (\n  <PlaneSettings",
+            {
+              "kind": "attr",
+              "arg": "fields",
+              "text": "\n    fields={[\n      field(\"identityProvider\", \"Identity provider\", \"keycloak\"),\n      field(\"admin.username\", \"Administrator username\", \"admin\", {\n        note: \"A new username creates a second user.\",\n      }),\n      field(\"admin.email\", \"Administrator email\", \"admin@example.com\"),\n      field(\"versions.identity\", \"Management Identity version\", \"8.9.14\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "fields"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `field` could not be resolved statically."
+        },
+        "planes-planesettings--web-modeler": {
+          "id": "planes-planesettings--web-modeler",
+          "name": "Web Modeler with mail",
+          "snippet": "const WebModeler = () => (\n  <PlaneSettings\n    fields={[\n      field(\"webModeler\", \"Web Modeler\", true),\n      field(\"webModeler.mail\", \"Web Modeler mail\", {\n        fromAddress: \"modeler@example.com\",\n        smtpHost: \"smtp.example.com\",\n      }),\n      field(\"versions.webModeler\", \"Web Modeler version\", \"8.9.15\"),\n      field(\n        \"url.webModeler\",\n        \"Web Modeler URL\",\n        \"https://management.example.com/modeler\",\n      ),\n      field(\n        \"url.webModelerWebsockets\",\n        \"Web Modeler websockets URL\",\n        \"https://management.example.com/modeler-ws\",\n        { lock: { reason: \"section\" } },\n      ),\n    ]}\n  />\n);",
+          "template": [
+            "const WebModeler = () => (\n  <PlaneSettings",
+            {
+              "kind": "attr",
+              "arg": "fields",
+              "text": "\n    fields={[\n      field(\"webModeler\", \"Web Modeler\", true),\n      field(\"webModeler.mail\", \"Web Modeler mail\", {\n        fromAddress: \"modeler@example.com\",\n        smtpHost: \"smtp.example.com\",\n      }),\n      field(\"versions.webModeler\", \"Web Modeler version\", \"8.9.15\"),\n      field(\n        \"url.webModeler\",\n        \"Web Modeler URL\",\n        \"https://management.example.com/modeler\",\n      ),\n      field(\n        \"url.webModelerWebsockets\",\n        \"Web Modeler websockets URL\",\n        \"https://management.example.com/modeler-ws\",\n        { lock: { reason: \"section\" } },\n      ),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "fields"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `field` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,63 @@
+{
+  "components": {
+    "fleet-setupbreadcrumb": {
+      "id": "fleet-setupbreadcrumb",
+      "name": "SetupBreadcrumb",
+      "path": "./src/components/fleet/setup-breadcrumb.stories.tsx",
+      "import": "import { SetupBreadcrumb } from './setup-breadcrumb';",
+      "stories": {
+        "fleet-setupbreadcrumb--detail-page": {
+          "id": "fleet-setupbreadcrumb--detail-page",
+          "name": "Detail page",
+          "snippet": "const DetailPage = () => <SetupBreadcrumb pathname=\"/setup/presets/gold\" />;",
+          "template": [
+            "const DetailPage = () => <SetupBreadcrumb",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/setup/presets/gold\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-setupbreadcrumb--long-name": {
+          "id": "fleet-setupbreadcrumb--long-name",
+          "name": "Long name",
+          "snippet": "const LongName = () => (\n  <SetupBreadcrumb pathname=\"/setup/releases/camunda-8-9-long-term-support-with-extended-security-patches-eu-north-1\" />\n);",
+          "template": [
+            "const LongName = () => (\n  <SetupBreadcrumb",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/setup/releases/camunda-8-9-long-term-support-with-extended-security-patches-eu-north-1\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

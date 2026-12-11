@@ -1,0 +1,338 @@
+{
+  "components": {
+    "cluster-settingseditor": {
+      "id": "cluster-settingseditor",
+      "path": "./src/components/cluster/settings-editor.stories.tsx",
+      "name": "SettingsEditor",
+      "description": "SettingsEditor edits the settings of one group. Each setting shows its\nstate and its editor, or its lock reason and no editor. A setting that\nthe claim sets has a reset link. An embedded group notes that its\nsettings apply when the app runs standalone. A change with errors is not\npassed on. errors are the field errors of the claim, such as a refusal of\nthe server, and each shows at the setting whose claim path holds it.\ninvalid gets the error that a setting shows, as SettingRow gives it. A\ncollapsed group starts closed. Its heading counts the settings changed\nin the claim and, when there are any, the settings with an error or a\nmerged error that blocks. It opens each time that number of errors\ngrows, and settingsSummary is the first line of its body. It holds no\nsession. otherSourceReason is the lock reason of a variable that the\neditor of variables cannot change, as EnvEditor takes it. noSecretsText\nreplaces the text of a Secret reference setting that has no Secret to\npick.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "SettingsEditor",
+        "exportName": "SettingsEditor",
+        "filePath": "src/components/cluster/settings-editor.tsx",
+        "props": {
+          "group": {
+            "name": "group",
+            "required": true,
+            "type": {
+              "name": "SettingsGroup"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "settings": {
+            "name": "settings",
+            "required": true,
+            "type": {
+              "name": "readonly Setting[]",
+              "element": {
+                "name": "Setting"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "secrets": {
+            "name": "secrets",
+            "required": true,
+            "type": {
+              "name": "SecretRefs",
+              "element": {
+                "name": "{ name: string; keys: string[]; }"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": false,
+            "type": {
+              "name": "readonly FieldError[]",
+              "element": {
+                "name": "FieldError"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "collapsed": {
+            "name": "collapsed",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "set": {
+            "name": "set",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[], value: unknown) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "reset": {
+            "name": "reset",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "invalid": {
+            "name": "invalid",
+            "required": false,
+            "type": {
+              "name": "(steps: Step[], message: string | undefined) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "otherSourceReason": {
+            "name": "otherSourceReason",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          },
+          "noSecretsText": {
+            "name": "noSecretsText",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/settings-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "group": {
+          "name": "group",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "SettingsGroup"
+          },
+          "table": {
+            "type": {
+              "summary": "SettingsGroup"
+            }
+          }
+        },
+        "settings": {
+          "name": "settings",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly Setting[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Setting"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly Setting[]"
+            }
+          }
+        },
+        "secrets": {
+          "name": "secrets",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "SecretRefs",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ name: string; keys: string[]; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "SecretRefs"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly FieldError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "FieldError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly FieldError[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "collapsed": {
+          "name": "collapsed",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "set": {
+          "name": "set",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[], value: unknown) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[], value: unknown) => void"
+            }
+          }
+        },
+        "reset": {
+          "name": "reset",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[]) => void"
+            }
+          }
+        },
+        "invalid": {
+          "name": "invalid",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(steps: Step[], message: string | undefined) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[], message: string | undefined) => void"
+            }
+          }
+        },
+        "otherSourceReason": {
+          "name": "otherSourceReason",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "noSecretsText": {
+          "name": "noSecretsText",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

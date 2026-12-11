@@ -1,0 +1,165 @@
+{
+  "components": {
+    "cluster-attachmentfields": {
+      "id": "cluster-attachmentfields",
+      "path": "./src/components/cluster/attachment-fields.stories.tsx",
+      "name": "AttachmentFields",
+      "description": "AttachmentFields edits spec.attachments of a claim, as value. Attach\nOptimize sets spec.attachments.optimize to the first ManagementAuthConfig,\nand turning it off removes the attachment with its settings. Optimize\nattaches only as optimizeBlocked allows, but an attached Optimize stays\nremovable. While Optimize is on, the fields edit its ManagementAuthConfig\nand its external URL, which shows locked while lock gives a lock for it.\nBack up on a schedule sets DEFAULT_SCHEDULE and needs backup storage.\nWhile it is on, the fields edit the cron and the counts to keep, where an\nempty count removes the field. A count with an error is not set: invalid\ngets its message, and undefined once the error or the field goes. set,\nreset, and invalid take steps from the root of the claim, and invalid\nmust be stable.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "AttachmentFields",
+        "exportName": "AttachmentFields",
+        "filePath": "src/components/cluster/attachment-fields.tsx",
+        "props": {
+          "value": {
+            "name": "value",
+            "required": true,
+            "type": {
+              "name": "{ backupSchedule?: { retained?: { completed?: number | undefined; failed?: number | undefined; } | undefined; schedule: string; } | undefined; optimize?: { externalUrl?: string | undefined; ... 4 more ...; webapp?: { ...; } | undefined; } | undefined; } | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/attachment-fields.tsx"
+              }
+            ]
+          },
+          "set": {
+            "name": "set",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[], value: unknown) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/attachment-fields.tsx"
+              }
+            ]
+          },
+          "reset": {
+            "name": "reset",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/attachment-fields.tsx"
+              }
+            ]
+          },
+          "invalid": {
+            "name": "invalid",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[], message: string | undefined) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/attachment-fields.tsx"
+              }
+            ]
+          },
+          "context": {
+            "name": "context",
+            "required": true,
+            "type": {
+              "name": "AttachmentContext"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/attachment-fields.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "value": {
+          "name": "value",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ backupSchedule?: { retained?: { completed?: number | undefined; failed?: number | undefined; } | undefined; schedule: string; } | undefined; optimize?: { externalUrl?: string | undefined; ... 4 more ...; webapp?: { ...; } | undefined; } | undefined; } | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "{ backupSchedule?: { retained?: { completed?: number | undefined; failed?: number | undefined; } | undefined; schedule: string; } | undefined; optimize?: { externalUrl?: string | undefined; ... 4 more ...; webapp?: { ...; } | undefined; } | undefined; } | undefined"
+            }
+          }
+        },
+        "set": {
+          "name": "set",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[], value: unknown) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[], value: unknown) => void"
+            }
+          }
+        },
+        "reset": {
+          "name": "reset",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[]) => void"
+            }
+          }
+        },
+        "invalid": {
+          "name": "invalid",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[], message: string | undefined) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[], message: string | undefined) => void"
+            }
+          }
+        },
+        "context": {
+          "name": "context",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "AttachmentContext"
+          },
+          "table": {
+            "type": {
+              "summary": "AttachmentContext"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,443 @@
+{
+  "components": {
+    "cluster-deleteclusterview": {
+      "id": "cluster-deleteclusterview",
+      "path": "./src/components/cluster/delete-cluster-view.stories.tsx",
+      "name": "DeleteClusterView",
+      "description": "DeleteClusterView is the delete page of a cluster: ClaimDeleteView with\nwhat the delete of the cluster takes. The other props are those of\nClaimDeleteView.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "DeleteClusterView",
+        "exportName": "DeleteClusterView",
+        "filePath": "src/components/cluster/delete-cluster-view.tsx",
+        "props": {
+          "model": {
+            "name": "model",
+            "required": true,
+            "type": {
+              "name": "DeleteClusterModel"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "stage": {
+            "name": "stage",
+            "required": true,
+            "type": {
+              "name": "DeleteStage"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "readonly ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "remove": {
+            "name": "remove",
+            "required": true,
+            "type": {
+              "name": "Change"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "policyStep": {
+            "name": "policyStep",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "keepRefused": {
+            "name": "keepRefused",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "policyOwned": {
+            "name": "policyOwned",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "onPick": {
+            "name": "onPick",
+            "required": true,
+            "type": {
+              "name": "(policy: \"Delete\" | \"Orphan\") => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "preview": {
+            "name": "preview",
+            "required": true,
+            "type": {
+              "name": "(change: Change, taken?: readonly ObjectOwnership[] | undefined) => Promise<Preview>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "apply": {
+            "name": "apply",
+            "required": true,
+            "type": {
+              "name": "(change: Change, taken?: readonly ObjectOwnership[] | undefined) => Promise<WriteResult>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "show": {
+            "name": "show",
+            "required": true,
+            "type": {
+              "name": "(result: WriteResult, message: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "onWritten": {
+            "name": "onWritten",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          },
+          "onStopWaiting": {
+            "name": "onStopWaiting",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/delete-cluster-view.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "model": {
+          "name": "model",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "DeleteClusterModel"
+          },
+          "table": {
+            "type": {
+              "summary": "DeleteClusterModel"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "stage": {
+          "name": "stage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "DeleteStage"
+          },
+          "table": {
+            "type": {
+              "summary": "DeleteStage"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly ReadError[]"
+            }
+          }
+        },
+        "remove": {
+          "name": "remove",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Change"
+          },
+          "table": {
+            "type": {
+              "summary": "Change"
+            }
+          }
+        },
+        "policyStep": {
+          "name": "policyStep",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "keepRefused": {
+          "name": "keepRefused",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "policyOwned": {
+          "name": "policyOwned",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onPick": {
+          "name": "onPick",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(policy: \"Delete\" | \"Orphan\") => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(policy: \"Delete\" | \"Orphan\") => void"
+            }
+          }
+        },
+        "preview": {
+          "name": "preview",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(change: Change, taken?: readonly ObjectOwnership[] | undefined) => Promise<Preview>"
+          },
+          "table": {
+            "type": {
+              "summary": "(change: Change, taken?: readonly ObjectOwnership[] | undefined) => Promise<Preview>"
+            }
+          }
+        },
+        "apply": {
+          "name": "apply",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(change: Change, taken?: readonly ObjectOwnership[] | undefined) => Promise<WriteResult>"
+          },
+          "table": {
+            "type": {
+              "summary": "(change: Change, taken?: readonly ObjectOwnership[] | undefined) => Promise<WriteResult>"
+            }
+          }
+        },
+        "show": {
+          "name": "show",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(result: WriteResult, message: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(result: WriteResult, message: string) => void"
+            }
+          }
+        },
+        "onWritten": {
+          "name": "onWritten",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onStopWaiting": {
+          "name": "onStopWaiting",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

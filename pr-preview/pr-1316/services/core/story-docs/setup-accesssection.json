@@ -1,0 +1,70 @@
+{
+  "components": {
+    "setup-accesssection": {
+      "id": "setup-accesssection",
+      "name": "AccessSection",
+      "path": "./src/components/setup/access-section.stories.tsx",
+      "import": "import { AccessSection } from './access-section';",
+      "stories": {
+        "setup-accesssection--with-the-service-name": {
+          "id": "setup-accesssection--with-the-service-name",
+          "name": "With the Service name",
+          "snippet": "const WithTheServiceName = () => (\n  <AccessSection\n    namespace=\"camunda-system\"\n    serviceName=\"camunda-operator-fleet-manager\"\n  />\n);",
+          "template": [
+            "const WithTheServiceName = () => (\n  <AccessSection",
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"camunda-system\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "serviceName",
+              "text": "\n    serviceName=\"camunda-operator-fleet-manager\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespace",
+                "serviceName"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-accesssection--without-the-service-name": {
+          "id": "setup-accesssection--without-the-service-name",
+          "name": "Without the Service name",
+          "snippet": "const WithoutTheServiceName = () => (\n  <AccessSection namespace=\"camunda-system\" />\n);",
+          "template": [
+            "const WithoutTheServiceName = () => (\n  <AccessSection",
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": " namespace=\"camunda-system\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespace"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

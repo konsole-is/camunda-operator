@@ -1,0 +1,65 @@
+{
+  "components": {
+    "setup-environments-environmentlist": {
+      "id": "setup-environments-environmentlist",
+      "name": "EnvironmentList",
+      "path": "./src/components/setup/environments/environment-list.stories.tsx",
+      "import": "import { EnvironmentList } from './environment-list';",
+      "stories": {
+        "setup-environments-environmentlist--three-environments-and-the-banner": {
+          "id": "setup-environments-environmentlist--three-environments-and-the-banner",
+          "name": "Three environments and the banner",
+          "snippet": "const ThreeEnvironmentsAndTheBanner = () => <EnvironmentList errors={[]} />;",
+          "template": [
+            "const ThreeEnvironmentsAndTheBanner = () => <EnvironmentList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `...listOf(environmentFixtures())` could not be resolved statically."
+        },
+        "setup-environments-environmentlist--no-environment": {
+          "id": "setup-environments-environmentlist--no-environment",
+          "name": "No environment",
+          "snippet": "const NoEnvironment = () => <EnvironmentList errors={[]} />;",
+          "template": [
+            "const NoEnvironment = () => <EnvironmentList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `...listOf(environmentFixtures())`, `args: listOf({ ...environmentFixtures(), environments: [] })` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

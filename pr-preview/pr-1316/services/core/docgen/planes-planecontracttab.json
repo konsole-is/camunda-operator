@@ -1,0 +1,154 @@
+{
+  "components": {
+    "planes-planecontracttab": {
+      "id": "planes-planecontracttab",
+      "path": "./src/components/planes/contract-tab.stories.tsx",
+      "name": "PlaneContractTab",
+      "description": "PlaneContractTab is the Contract tab of a plane. name is the contract\nthat the plane writes, undefined before it wrote one. contract is the\nManagementAuthConfig of that name, undefined when it is not in the list.\nThe client secret shows as a reference only. readers are the\nCamundaOptimize objects that read the contract. unread names the kinds\nthat the page could not read. While unread is not empty, the tab never\nsays that the contract or its readers are missing.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PlaneContractTab",
+        "exportName": "PlaneContractTab",
+        "filePath": "src/components/planes/contract-tab.tsx",
+        "props": {
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/contract-tab.tsx"
+              }
+            ]
+          },
+          "contract": {
+            "name": "contract",
+            "required": true,
+            "type": {
+              "name": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"ManagementAuthConfig\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; } | u..."
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/contract-tab.tsx"
+              }
+            ]
+          },
+          "readers": {
+            "name": "readers",
+            "required": true,
+            "type": {
+              "name": "readonly { apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaOptimize\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }[]",
+              "element": {
+                "name": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaOptimize\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/contract-tab.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/contract-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "string | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "string | undefined"
+            }
+          }
+        },
+        "contract": {
+          "name": "contract",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"ManagementAuthConfig\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; } | u..."
+          },
+          "table": {
+            "type": {
+              "summary": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"ManagementAuthConfig\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; } | u..."
+            }
+          }
+        },
+        "readers": {
+          "name": "readers",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly { apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaOptimize\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaOptimize\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly { apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaOptimize\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }[]"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

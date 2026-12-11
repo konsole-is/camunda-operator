@@ -1,0 +1,347 @@
+{
+  "components": {
+    "fleet-enveditor": {
+      "id": "fleet-enveditor",
+      "path": "./src/components/fleet/env-editor.stories.tsx",
+      "name": "EnvEditor",
+      "description": "EnvEditor edits environment variables as rows of a name with a value or a\nSecret key. A Secret entry holds only a reference to a key: the editor has\nno field for a Secret value, and a value typed before the switch to a\nSecret is dropped. An entry from another source, such as a ConfigMap key\nor a field of the pod, stays unchanged and read only, with\notherSourceReason as its lock reason. onChange gets the entries and the\nerrors after each edit. An error path is \"<row>.name\" or \"<row>.secret\",\ncounting rows from 0. describedBy names the hint and error elements of the\nfield for each control of a row. missingIn gives the namespaces that lack\na picked Secret key, and the row names them. onErrors gets the errors that\nit shows, also at mount. checkedEntries are entries of defaultValue that\nthe host checks itself, and that a value below the entries keeps. While\nits row is unchanged, such an entry shows no error, refuses no change, and\nis not in the entries that onChange gets. With openedUnchecked, a row of\ndefaultValue shows no error and refuses no change while it is unchanged.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "EnvEditor",
+        "exportName": "EnvEditor",
+        "filePath": "src/components/fleet/env-editor.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "secrets": {
+            "name": "secrets",
+            "required": true,
+            "type": {
+              "name": "SecretRefs",
+              "element": {
+                "name": "{ name: string; keys: string[]; }"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": false,
+            "type": {
+              "name": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin...",
+              "element": {
+                "name": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin..."
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "describedBy": {
+            "name": "describedBy",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "missingIn": {
+            "name": "missingIn",
+            "required": false,
+            "type": {
+              "name": "(name: string, key: string) => readonly string[]"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "checkedEntries": {
+            "name": "checkedEntries",
+            "required": false,
+            "type": {
+              "name": "readonly { name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } ...",
+              "element": {
+                "name": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin..."
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "openedUnchecked": {
+            "name": "openedUnchecked",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "otherSourceReason": {
+            "name": "otherSourceReason",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"Edit this variable in the YAML of the claim\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": false,
+            "type": {
+              "name": "(env: { name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | u..."
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          },
+          "onErrors": {
+            "name": "onErrors",
+            "required": false,
+            "type": {
+              "name": "(errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/env-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "secrets": {
+          "name": "secrets",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "SecretRefs",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ name: string; keys: string[]; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "SecretRefs"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin...",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin..."
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin..."
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "describedBy": {
+          "name": "describedBy",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "missingIn": {
+          "name": "missingIn",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(name: string, key: string) => readonly string[]"
+          },
+          "table": {
+            "type": {
+              "summary": "(name: string, key: string) => readonly string[]"
+            }
+          }
+        },
+        "checkedEntries": {
+          "name": "checkedEntries",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly { name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } ...",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | undefin..."
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly { name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } ..."
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "openedUnchecked": {
+          "name": "openedUnchecked",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "otherSourceReason": {
+          "name": "otherSourceReason",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            },
+            "defaultValue": {
+              "summary": "\"Edit this variable in the YAML of the claim\""
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "(env: { name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | u..."
+          },
+          "table": {
+            "type": {
+              "summary": "(env: { name: string; value?: string | undefined; valueFrom?: { configMapKeyRef?: { key: string; name?: string | undefined; optional?: boolean | undefined; } | undefined; fieldRef?: { apiVersion?: string | undefined; fieldPath: string; } | undefined; fileKeyRef?: { ...; } | undefined; resourceFieldRef?: { ...; } | u..."
+            }
+          }
+        },
+        "onErrors": {
+          "name": "onErrors",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(errors: ValidationError[]) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
