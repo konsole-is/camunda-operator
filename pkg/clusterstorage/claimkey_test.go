@@ -66,23 +66,23 @@ func TestClaimKey(t *testing.T) {
 	}{
 		"elasticsearch with an explicit port": {
 			storage: onSearch("", "https://es.data.svc:9200"),
-			key:     "elasticsearch|https://es.data.svc:9200",
+			key:     "search|https://es.data.svc:9200",
 		},
 		"elasticsearch fills the default port, lowercases, and drops the trailing slash": {
 			storage: onSearch("", "HTTPS://ES.Example.COM/"),
-			key:     "elasticsearch|https://es.example.com:443",
+			key:     "search|https://es.example.com:443",
 		},
 		"a bare service name takes the namespace of the contract": {
 			storage: onSearch("data", "https://es:9200"),
-			key:     "elasticsearch|https://es.data.svc:9200",
+			key:     "search|https://es.data.svc:9200",
 		},
 		"a qualified name keeps its namespace": {
 			storage: onSearch("apps", "https://es.data.svc:9200"),
-			key:     "elasticsearch|https://es.data.svc:9200",
+			key:     "search|https://es.data.svc:9200",
 		},
 		"an IP literal takes no namespace": {
 			storage: onSearch("data", "https://10.0.0.7:9200"),
-			key:     "elasticsearch|https://10.0.0.7:9200",
+			key:     "search|https://10.0.0.7:9200",
 		},
 		"a database bare host takes the namespace of the contract": {
 			storage: onDatabase("data", "pg-rw"),
@@ -90,41 +90,41 @@ func TestClaimKey(t *testing.T) {
 		},
 		"elasticsearch renders the port as a number": {
 			storage: onSearch("", "https://es:09200"),
-			key:     "elasticsearch|https://es:9200",
+			key:     "search|https://es:9200",
 		},
 		"elasticsearch drops every trailing slash": {
 			storage: onSearch("", "https://es.example.com///"),
-			key:     "elasticsearch|https://es.example.com:443",
+			key:     "search|https://es.example.com:443",
 		},
 		// An HTTP client reaches one server through either spelling of an
 		// internationalized host, so both must give one key.
 		"elasticsearch folds an internationalized host": {
 			storage: onSearch("", "https://BÜCHER.example:9200"),
-			key:     "elasticsearch|https://xn--bcher-kva.example:9200",
+			key:     "search|https://xn--bcher-kva.example:9200",
 		},
 		"elasticsearch keeps the punycode of that host": {
 			storage: onSearch("", "https://xn--bcher-kva.example:9200"),
-			key:     "elasticsearch|https://xn--bcher-kva.example:9200",
+			key:     "search|https://xn--bcher-kva.example:9200",
 		},
 		// One IP address has many spellings, an IPv6 literal most of all. Each
 		// would otherwise take a claim of its own on one backend.
 		"elasticsearch folds a long IPv6 spelling": {
 			storage: onSearch("", "https://[0:0:0:0:0:0:0:1]:9200"),
-			key:     "elasticsearch|https://[::1]:9200",
+			key:     "search|https://[::1]:9200",
 		},
 		"elasticsearch leaves an IPv4 literal alone": {
 			storage: onSearch("", "https://10.0.0.1:9200"),
-			key:     "elasticsearch|https://10.0.0.1:9200",
+			key:     "search|https://10.0.0.1:9200",
 		},
 		"elasticsearch keeps the brackets of an IPv6 host": {
 			storage: onSearch("", "https://[::1]:9200"),
-			key:     "elasticsearch|https://[::1]:9200",
+			key:     "search|https://[::1]:9200",
 		},
 		// A trailing dot is the DNS root. It names the same host, so it must not
 		// give a second key.
 		"elasticsearch drops the DNS root dot of the host": {
 			storage: onSearch("", "https://ES.data.svc.cluster.local.:9200"),
-			key:     "elasticsearch|https://es.data.svc.cluster.local:9200",
+			key:     "search|https://es.data.svc.cluster.local:9200",
 		},
 		// DatabaseServerConfig.Host takes an IPv6 literal with or without the
 		// brackets of a URL authority, and both reach one server.
@@ -148,11 +148,11 @@ func TestClaimKey(t *testing.T) {
 		// the path, so two paths on one host and port are one Elasticsearch.
 		"elasticsearch drops a path prefix": {
 			storage: onSearch("", "http://proxy:8080/es/"),
-			key:     "elasticsearch|http://proxy:8080",
+			key:     "search|http://proxy:8080",
 		},
 		"elasticsearch drops another path prefix on the same address": {
 			storage: onSearch("", "http://proxy:8080/analytics"),
-			key:     "elasticsearch|http://proxy:8080",
+			key:     "search|http://proxy:8080",
 		},
 		"a database": {
 			storage: onDatabase("", "PG.data.svc"),
@@ -217,7 +217,7 @@ func TestContractOfADatabase(t *testing.T) {
 }
 
 func TestContractOfASearchEngine(t *testing.T) {
-	assert.Equal(t, "elasticsearch|apps/search", onSearch("apps", "https://es:9200").Contract())
+	assert.Equal(t, "search|apps/search", onSearch("apps", "https://es:9200").Contract())
 	assert.Equal(
 		t,
 		onSearch("apps", "https://es:9200").Contract(),
@@ -267,8 +267,8 @@ func TestSearchClaimKeyPrefixIsNotTheCamundaType(t *testing.T) {
 	key, failure := storage.ClaimKey()
 
 	require.Nil(t, failure)
-	assert.True(t, strings.HasPrefix(key, "elasticsearch|"), key)
-	assert.True(t, strings.HasPrefix(storage.Contract(), "elasticsearch|"), storage.Contract())
+	assert.True(t, strings.HasPrefix(key, "search|"), key)
+	assert.True(t, strings.HasPrefix(storage.Contract(), "search|"), storage.Contract())
 }
 
 func TestCamundaType(t *testing.T) {

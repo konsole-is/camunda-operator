@@ -81,7 +81,7 @@ func serverInNewNamespace(class string, mutate func(*v1.DatabaseServerSpec)) *v1
 			Class:                class,
 			Version:              "17",
 			Size:                 serverSize(),
-			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: "camunda",
 		},
 	}
@@ -283,7 +283,7 @@ var _ = Describe("DatabaseServer class", func() {
 	It("lists the fields it ignores", func() {
 		server := serverInNewNamespace(components.ShippedClass, func(spec *v1.DatabaseServerSpec) {
 			spec.Size.InstanceClass = "db.t4g.medium"
-			spec.Storage.Encryption = &v1.DatabaseServerEncryption{KeyRef: "arn:aws:kms:eu-west-1:1:key/orders"}
+			spec.Storage.Encryption = &v1.ServerStorageEncryption{KeyRef: "arn:aws:kms:eu-west-1:1:key/orders"}
 		})
 
 		Eventually(func(g Gomega) {

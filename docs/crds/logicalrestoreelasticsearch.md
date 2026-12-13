@@ -88,7 +88,7 @@ The restore can set a version below the one the brokers run. Camunda does not su
 
 ## The backend
 
-The backend is the Elasticsearch that the `SearchConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `elasticsearch|<scheme>://<host>:<port>`.
+The backend is the Elasticsearch that the `SearchConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `search|<scheme>://<host>:<port>`.
 
 From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The hold is on the `SearchConfig` of the target, so it stays when you move the endpoint of that `SearchConfig`. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. A restore that fails or that you delete keeps the backend while Elasticsearch recovers its snapshots, see [After a failure or a delete](#after-a-failure-or-a-delete).
 

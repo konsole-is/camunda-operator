@@ -42,3 +42,13 @@ func TestCoreGroupServesNoElasticsearchKind(t *testing.T) {
 	assert.False(t, s.Recognizes(v1.GroupVersion.WithKind("ElasticsearchCluster")))
 	assert.False(t, s.Recognizes(v1.GroupVersion.WithKind("ElasticsearchClusterPreset")))
 }
+
+func TestCoreGroupServesTheSearchServerKinds(t *testing.T) {
+	s := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(s))
+
+	assert.True(t, s.Recognizes(v1.GroupVersion.WithKind("SearchServer")))
+	assert.True(t, s.Recognizes(v1.GroupVersion.WithKind("SearchServerList")))
+	assert.True(t, s.Recognizes(v1.GroupVersion.WithKind("SearchServerClass")))
+	assert.True(t, s.Recognizes(v1.GroupVersion.WithKind("SearchServerClassList")))
+}

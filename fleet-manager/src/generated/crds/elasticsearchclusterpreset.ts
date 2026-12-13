@@ -287,8 +287,9 @@ export interface ElasticsearchClusterPresetSpec {
           [k: string]: string;
         };
         /**
-         * Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,
-         * the exporter) when true. Defaults to false.
+         * Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
+         * or a SearchServer of the class eck, the exporter) when true. Defaults
+         * to false.
          */
         enabled?: boolean;
         /**
@@ -899,7 +900,8 @@ export interface ElasticsearchClusterPresetSpec {
         path: string;
       }[];
       /**
-       * SecretName is the Secret, in the namespace of the ElasticsearchCluster.
+       * SecretName is the Secret, in the namespace of the ElasticsearchCluster
+       * or the SearchServer that loads it.
        */
       secretName: string;
     }[];

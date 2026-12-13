@@ -61,8 +61,8 @@ func TestReleaseLeftBackendsKeepsOneItsPodsStillWrite(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "orders", UID: "uid-1"},
 	}
 	const (
-		oldKey = "elasticsearch|https://old.es:9200"
-		newKey = "elasticsearch|https://new.es:9200"
+		oldKey = "search|https://old.es:9200"
+		newKey = "search|https://new.es:9200"
 	)
 	oldClaim := components.StorageClaimSchema().LeaseName(oldKey)
 	newClaim := components.StorageClaimSchema().LeaseName(newKey)
@@ -239,8 +239,8 @@ func TestReleaseRefusedWaitKeepsTheBackendThePodsWrite(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "orders", UID: "uid-1"},
 	}
 	const (
-		oldKey = "elasticsearch|https://old.es:9200"
-		newKey = "elasticsearch|https://new.es:9200"
+		oldKey = "search|https://old.es:9200"
+		newKey = "search|https://new.es:9200"
 	)
 	oldClaim := components.StorageClaimSchema().LeaseName(oldKey)
 	newClaim := components.StorageClaimSchema().LeaseName(newKey)
@@ -466,7 +466,7 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 			waitsOn: "LogicalRestoreRDBMS apps/restore",
 		},
 		"a writer on another backend": {
-			backend: "elasticsearch|https://other:9200",
+			backend: "search|https://other:9200",
 			writer:  restore("LogicalRestoreElasticsearch", "uid-old"),
 		},
 		"a writer for this cluster": {
@@ -544,7 +544,7 @@ func TestReportFailedPreCheckKeepsTheBackendThePodsWrite(t *testing.T) {
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
-	const key = "elasticsearch|https://es.data.svc:9200"
+	const key = "search|https://es.data.svc:9200"
 	self := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "orders", UID: "uid-1"},
 	}
@@ -642,7 +642,7 @@ func TestClaimStorageReportsAForeignLeaseAsUnwatched(t *testing.T) {
 func TestStorageHeld(t *testing.T) {
 	holder := &components.StorageHolder{
 		Cluster: types.NamespacedName{Namespace: "ns", Name: "holder"},
-		Backend: "elasticsearch|https://es:9200",
+		Backend: "search|https://es:9200",
 	}
 	cluster := &v1.CamundaCluster{
 		ObjectMeta: metav1.ObjectMeta{Generation: 3},
@@ -654,7 +654,7 @@ func TestStorageHeld(t *testing.T) {
 		assert.Equal(t, v1.ReasonStorageAlreadyAttached, cond.Reason)
 		assert.Equal(t, cluster.Generation, cond.ObservedGeneration)
 		assert.Contains(t, cond.Message, "ns/holder")
-		assert.Contains(t, cond.Message, "elasticsearch|https://es:9200")
+		assert.Contains(t, cond.Message, "search|https://es:9200")
 		assert.NotContains(t, cond.Message, "failed")
 	})
 
@@ -684,7 +684,7 @@ func TestStorageHeld(t *testing.T) {
 // CamundaCluster.Suspended true either way.
 func TestStorageHandover(t *testing.T) {
 	handover := &components.StorageHandover{
-		Backend: "elasticsearch|https://es:9200",
+		Backend: "search|https://es:9200",
 		Pods:    []string{"ns/old-zeebe-0", "ns/old-zeebe-1"},
 	}
 	cluster := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
@@ -694,7 +694,7 @@ func TestStorageHandover(t *testing.T) {
 		assert.Equal(t, metav1.ConditionFalse, cond.Status)
 		assert.Equal(t, v1.ReasonWaitingForHandover, cond.Reason)
 		assert.Equal(t, cluster.Generation, cond.ObservedGeneration)
-		assert.Contains(t, cond.Message, "elasticsearch|https://es:9200")
+		assert.Contains(t, cond.Message, "search|https://es:9200")
 		assert.Contains(t, cond.Message, "ns/old-zeebe-0, ns/old-zeebe-1")
 		assert.NotContains(t, cond.Message, "failed")
 	})
@@ -965,7 +965,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 			second,
 			metav1.ConditionFalse,
 			Equal(v1.ReasonStorageAlreadyAttached),
-			ContainSubstring("elasticsearch|https://shared.es:9200"),
+			ContainSubstring("search|https://shared.es:9200"),
 		)
 	})
 

@@ -18,7 +18,6 @@ package v1
 
 import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -73,7 +72,7 @@ type DatabaseServerSpec struct {
 	// Storage is the storage of each database instance. A managed database
 	// can run without it. Storage cannot be removed once set.
 	// +optional
-	Storage *DatabaseServerStorage `json:"storage,omitempty"`
+	Storage *ServerStorage `json:"storage,omitempty"`
 	// PITR asks for point-in-time recovery. Without it, no point-in-time
 	// restore can reach the server, and its contract publishes
 	// pitr.enabled false.
@@ -85,10 +84,10 @@ type DatabaseServerSpec struct {
 	// server with pitr and no backupStorage is not Ready, with the reason
 	// BackupStorageMissing.
 	// +optional
-	BackupStorage *DatabaseServerBackupStorage `json:"backupStorage,omitempty"`
+	BackupStorage *ServerBackupStorage `json:"backupStorage,omitempty"`
 	// Identity is the identity of the workloads of the server.
 	// +optional
-	Identity *DatabaseServerIdentity `json:"identity,omitempty"`
+	Identity *ServerIdentity `json:"identity,omitempty"`
 	// Parameters are PostgreSQL parameters, by name, such as max_connections
 	// or work_mem. The settings of the class can give defaults. A value here
 	// wins over the class default of the same name, one parameter at a time.
@@ -127,44 +126,6 @@ type DatabaseServerSpec struct {
 	Suspend bool `json:"suspend,omitempty"`
 }
 
-// DatabaseServerStorage is the storage of each database instance.
-// +kubebuilder:validation:XValidation:rule="!has(oldSelf.size) || (has(self.size) && !quantity(string(self.size)).isLessThan(quantity(string(oldSelf.size))))",message="storage.size cannot decrease or be removed"
-// +kubebuilder:validation:XValidation:rule="!has(oldSelf.className) || (has(self.className) && self.className == oldSelf.className)",message="storage.className cannot change once set"
-// +kubebuilder:validation:XValidation:rule="!has(oldSelf.encryption) || (has(self.encryption) && self.encryption == oldSelf.encryption)",message="storage.encryption cannot change once set"
-type DatabaseServerStorage struct {
-	// Size is the size of the data volume of each instance. A class that runs
-	// the database in pods needs it. A server of the class cloudnative-pg
-	// without it is not Ready, with the reason StorageSizeMissing.
-	//
-	// Size can be added later. Once set, it cannot decrease and cannot be
-	// removed, because a data volume of PostgreSQL cannot become smaller in
-	// place.
-	// +optional
-	Size *resource.Quantity `json:"size,omitempty"`
-	// ClassName is the StorageClass of the data volumes. When unset, the class
-	// of the server chooses the StorageClass. ClassName cannot change once
-	// set.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=253
-	// +optional
-	ClassName *string `json:"className,omitempty"`
-	// Encryption is the key that encrypts the data at rest, for a class that
-	// can use a key of its own. Encryption cannot change once set.
-	// +optional
-	Encryption *DatabaseServerEncryption `json:"encryption,omitempty"`
-}
-
-// DatabaseServerEncryption names the key that encrypts the data of a server
-// at rest.
-type DatabaseServerEncryption struct {
-	// KeyRef names the key, as the class of the server reads it, for example
-	// the ARN of a key in AWS KMS.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=2048
-	// +required
-	KeyRef string `json:"keyRef"`
-}
-
 // DatabaseServerPITR asks for point-in-time recovery of a server.
 type DatabaseServerPITR struct {
 	// RetentionDays is how far into the past a restore can reach. The
@@ -179,36 +140,8 @@ type DatabaseServerPITR struct {
 	RetentionDays int32 `json:"retentionDays"`
 }
 
-// DatabaseServerBackupStorage names the bucket for the backups of a server.
-type DatabaseServerBackupStorage struct {
-	// ObjectStorageRef names an ObjectStorageConfig in the namespace of the
-	// server. The server writes under a prefix of that bucket that only this
-	// server uses.
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
-	// +kubebuilder:validation:MaxLength=253
-	// +required
-	ObjectStorageRef string `json:"objectStorageRef"`
-}
-
-// DatabaseServerIdentity is the identity of the workloads of a server.
-type DatabaseServerIdentity struct {
-	// ServiceAccountName is the ServiceAccount of the workloads of the server.
-	// A class that runs pods creates it and runs each pod under it. When
-	// unset, the class cloudnative-pg uses <server name>-postgres. It cannot
-	// be added, changed, or removed after the server is created.
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	// +optional
-	ServiceAccountName string `json:"serviceAccountName,omitempty"`
-	// ServiceAccountAnnotations are set on that ServiceAccount. Usually these
-	// are workload-identity annotations (IRSA, GCP Workload Identity, and
-	// more) that give the workloads access to cloud resources. An annotation
-	// set here wins over an annotation that the server adds with the same key.
-	// +optional
-	ServiceAccountAnnotations map[string]string `json:"serviceAccountAnnotations,omitempty"`
-}
-
-// The reasons of a DatabaseServer that each class controller reports.
+// The reasons of a DatabaseServer and a SearchServer that each class
+// controller reports.
 const (
 	// ReasonClassNotAccepted is the Ready reason of a server whose class the
 	// controller of the class cannot use, for example because the settings of
@@ -225,6 +158,9 @@ const (
 	// ReasonBackupStorageMissing is the Ready reason of a server that asks for
 	// pitr on a class that needs backupStorage for it, and sets none.
 	ReasonBackupStorageMissing = "BackupStorageMissing"
+	// ReasonEngineNotServed is the Ready reason of a SearchServer whose class
+	// does not serve the engine of the server.
+	ReasonEngineNotServed = "EngineNotServed"
 )
 
 // The per-component conditions of a DatabaseServer of the class

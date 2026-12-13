@@ -60,6 +60,17 @@ type EnvironmentSpec struct {
 	// +kubebuilder:validation:items:MinLength=1
 	// +optional
 	DatabaseServerClasses []string `json:"databaseServerClasses,omitempty"`
+	// SearchServerClasses are the names of the SearchServerClasses that the
+	// built-in search server of a claim can use. The claim controller checks
+	// a new claim, and a class change of an existing claim, against the
+	// current list. A list that is empty or not set allows no class. A class
+	// that an existing claim already uses stays allowed when the list drops
+	// it.
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=64
+	// +kubebuilder:validation:items:MinLength=1
+	// +optional
+	SearchServerClasses []string `json:"searchServerClasses,omitempty"`
 	// Releases lists the CamundaReleases that a claim of the environment can
 	// use. The claim controller checks a new claim, and a release change of
 	// an existing claim, against the current list.

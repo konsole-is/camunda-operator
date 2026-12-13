@@ -460,6 +460,11 @@ func (in *EnvironmentSpec) DeepCopyInto(out *EnvironmentSpec) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.SearchServerClasses != nil {
+		in, out := &in.SearchServerClasses, &out.SearchServerClasses
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	if in.Releases != nil {
 		in, out := &in.Releases, &out.Releases
 		*out = new(EnvironmentReleases)

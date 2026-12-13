@@ -199,13 +199,13 @@ func TestPostgresServerSetsPITROnlyWithABucket(t *testing.T) {
 	tests := []struct {
 		name, params, bucket string
 		wantPITR             *v1.DatabaseServerPITR
-		wantStorage          *v1.DatabaseServerBackupStorage
+		wantStorage          *v1.ServerBackupStorage
 		warning              string
 	}{
 		{
 			name: "retention and bucket", params: parametersWith(`"retentionDays":7`), bucket: "orders-backup",
 			wantPITR:    &v1.DatabaseServerPITR{RetentionDays: 7},
-			wantStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"},
+			wantStorage: &v1.ServerBackupStorage{ObjectStorageRef: "orders-backup"},
 		},
 		{
 			name: "retention without a bucket", params: parametersWith(`"retentionDays":7`),
@@ -251,7 +251,7 @@ func TestPostgresServerSetsTheServiceAccountName(t *testing.T) {
 // liveOrders returns the live DatabaseServer orders-pg with class, storage
 // class, and storage size. An empty size sets no storage size.
 func liveOrders(class string, storageClass *string, size string) adapter.LiveObjects {
-	storage := &v1.DatabaseServerStorage{ClassName: storageClass}
+	storage := &v1.ServerStorage{ClassName: storageClass}
 	if size != "" {
 		storage.Size = new(resource.MustParse(size))
 	}
@@ -358,7 +358,7 @@ func TestPostgreSQLSetsTheInputs(t *testing.T) {
 
 	server, _ := renderedPostgres(t, s)
 	assert.Equal(t, new("encrypted"), server.Spec.Storage.ClassName)
-	assert.Equal(t, &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"}, server.Spec.BackupStorage)
+	assert.Equal(t, &v1.ServerBackupStorage{ObjectStorageRef: "orders-backup"}, server.Spec.BackupStorage)
 	assert.Equal(
 		t, map[string]string{"iam.gke.io/gcp-service-account": "orders@p.iam"},
 		server.Spec.Identity.ServiceAccountAnnotations,
@@ -379,7 +379,7 @@ func TestPostgreSQLSetsNoStorageSizeWithoutOne(t *testing.T) {
 	s, err = Handler{}.Build(postgresRequest(params, map[string]string{"storageClassName": "encrypted"}), nil)
 	require.NoError(t, err)
 	server, _ = renderedPostgres(t, s)
-	assert.Equal(t, &v1.DatabaseServerStorage{ClassName: new("encrypted")}, server.Spec.Storage)
+	assert.Equal(t, &v1.ServerStorage{ClassName: new("encrypted")}, server.Spec.Storage)
 }
 
 func TestPostgreSQLTreatsAnEmptyInputAsAbsent(t *testing.T) {

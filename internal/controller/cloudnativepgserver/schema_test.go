@@ -45,7 +45,7 @@ func validDatabaseServer() *v1.DatabaseServer {
 		Spec: v1.DatabaseServerSpec{
 			Class:                schemaTestClass,
 			ReleaseRef:           "camunda-8-9-4",
-			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("20Gi"))},
 			DatabaseServerConfig: "my-database-server",
 		},
 	}
@@ -70,14 +70,14 @@ func realisticDatabaseServer() *v1.DatabaseServer {
 				InstanceClass: "db.t4g.medium",
 			},
 			Instances: new(int32(2)),
-			Storage: &v1.DatabaseServerStorage{
+			Storage: &v1.ServerStorage{
 				Size:       new(resource.MustParse("128Gi")),
 				ClassName:  new("ssd"),
-				Encryption: &v1.DatabaseServerEncryption{KeyRef: "arn:aws:kms:eu-west-1:123456789012:key/orders"},
+				Encryption: &v1.ServerStorageEncryption{KeyRef: "arn:aws:kms:eu-west-1:123456789012:key/orders"},
 			},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 30},
-			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "my-backup-config"},
-			Identity: &v1.DatabaseServerIdentity{
+			BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: "my-backup-config"},
+			Identity: &v1.ServerIdentity{
 				ServiceAccountName: "orders-pg",
 				ServiceAccountAnnotations: map[string]string{
 					"eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/my-archive-role",
@@ -317,7 +317,7 @@ var _ = Describe("DatabaseServer schema", func() {
 		Entry(
 			"accepts storage without a size",
 			validDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Storage = &v1.DatabaseServerStorage{ClassName: new("ssd")}
+				o.Spec.Storage = &v1.ServerStorage{ClassName: new("ssd")}
 			}, "",
 		),
 		Entry(
@@ -458,7 +458,7 @@ var _ = Describe("DatabaseServer schema", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Storage = &v1.DatabaseServerStorage{ClassName: new("ssd")}
+			o.Spec.Storage = &v1.ServerStorage{ClassName: new("ssd")}
 		})).To(Succeed(), "storage without a size on a server that had no storage")
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
@@ -478,9 +478,9 @@ var _ = Describe("DatabaseServer schema", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Storage = &v1.DatabaseServerStorage{
+			o.Spec.Storage = &v1.ServerStorage{
 				ClassName:  new("ssd"),
-				Encryption: &v1.DatabaseServerEncryption{KeyRef: "orders-key"},
+				Encryption: &v1.ServerStorageEncryption{KeyRef: "orders-key"},
 			}
 		})).To(Succeed())
 
@@ -489,7 +489,7 @@ var _ = Describe("DatabaseServer schema", func() {
 		})).To(MatchError(ContainSubstring("storage.className cannot change once set")))
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Storage.Encryption = &v1.DatabaseServerEncryption{KeyRef: "another-key"}
+			o.Spec.Storage.Encryption = &v1.ServerStorageEncryption{KeyRef: "another-key"}
 		})).To(MatchError(ContainSubstring("storage.encryption cannot change once set")))
 	})
 
@@ -544,7 +544,7 @@ var _ = Describe("DatabaseServer schema", func() {
 		obj := createdDatabaseServer()
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Storage.Encryption = &v1.DatabaseServerEncryption{KeyRef: "another-key"}
+			o.Spec.Storage.Encryption = &v1.ServerStorageEncryption{KeyRef: "another-key"}
 		})).To(MatchError(ContainSubstring("storage.encryption cannot change once set")))
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
@@ -573,11 +573,11 @@ var _ = Describe("DatabaseServer schema", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Identity = &v1.DatabaseServerIdentity{ServiceAccountName: "orders-pg"}
+			o.Spec.Identity = &v1.ServerIdentity{ServiceAccountName: "orders-pg"}
 		})).To(MatchError(ContainSubstring("identity.serviceAccountName is immutable")))
 
 		Expect(update(obj, func(o *v1.DatabaseServer) {
-			o.Spec.Identity = &v1.DatabaseServerIdentity{
+			o.Spec.Identity = &v1.ServerIdentity{
 				ServiceAccountAnnotations: map[string]string{"iam.gke.io/gcp-service-account": "orders@p.iam"},
 			}
 		})).To(Succeed(), "annotations without a name")

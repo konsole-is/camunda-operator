@@ -25,9 +25,9 @@ import (
 
 // LiveStorage returns the storage of the live server current, or empty
 // storage when it has none. The result shares memory with current.
-func LiveStorage(current *v1.DatabaseServer) v1.DatabaseServerStorage {
+func LiveStorage(current *v1.DatabaseServer) v1.ServerStorage {
 	if current.Spec.Storage == nil {
-		return v1.DatabaseServerStorage{}
+		return v1.ServerStorage{}
 	}
 
 	return *current.Spec.Storage

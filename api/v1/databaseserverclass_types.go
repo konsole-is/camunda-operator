@@ -20,8 +20,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The condition vocabulary of a DatabaseServerClass. A class controller
-// outside this operator reports the same type and reasons.
+// The condition vocabulary of a DatabaseServerClass and a SearchServerClass.
+// A class controller outside this operator reports the same type and reasons.
 const (
 	// ConditionAccepted reports whether the controller that the class names
 	// can serve the class.

@@ -85,13 +85,13 @@ func server(name, bucket string) *v1.DatabaseServer {
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
 			}},
 			Instances:            new(int32(1)),
-			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: name,
 		},
 	}
 	if bucket != "" {
 		server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 30}
-		server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: bucket}
+		server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: bucket}
 	}
 
 	return server

@@ -1399,7 +1399,7 @@ spec:
         camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
         camunda.io/component: optimize-importer
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-        camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
+        camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     spec:
       containers:
       - env:
@@ -1509,7 +1509,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "orders-importer-93538afe6c" has successfully progressed.
+    message: ReplicaSet "orders-importer-c752e96771" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -1735,7 +1735,7 @@ spec:
         camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
         camunda.io/component: optimize-webapp
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-        camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
+        camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     spec:
       containers:
       - env:
@@ -1847,7 +1847,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "orders-webapp-03da340980" has successfully progressed.
+    message: ReplicaSet "orders-webapp-a3ee89bbcd" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -3020,8 +3020,8 @@ metadata:
     camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
     camunda.io/component: optimize-importer
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-    camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-    pod-template-hash: 93538afe6c
+    camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+    pod-template-hash: c752e96771
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -3213,7 +3213,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-importer-93538afe6c
+  name: orders-importer-c752e96771
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
@@ -3222,14 +3222,14 @@ metadata:
     kind: Deployment
     name: orders-importer
     uid: 570f08a0-d19a-5701-9c85-09a8844194f4
-  uid: f655c6a2-d0b2-5569-bb56-c34b2d6873e9
+  uid: d3c155de-ac1f-552e-b2bc-691dcb1d7dca
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/cluster: orders
       camunda.io/component: optimize-importer
-      pod-template-hash: 93538afe6c
+      pod-template-hash: c752e96771
   template:
     metadata:
       annotations:
@@ -3239,8 +3239,8 @@ spec:
         camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
         camunda.io/component: optimize-importer
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-        camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-        pod-template-hash: 93538afe6c
+        camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+        pod-template-hash: c752e96771
     spec:
       containers:
       - env:
@@ -3356,8 +3356,8 @@ metadata:
     camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
     camunda.io/component: optimize-webapp
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-    camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-    pod-template-hash: 03da340980
+    camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+    pod-template-hash: a3ee89bbcd
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -3553,7 +3553,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-webapp-03da340980
+  name: orders-webapp-a3ee89bbcd
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
@@ -3562,14 +3562,14 @@ metadata:
     kind: Deployment
     name: orders-webapp
     uid: 0a90d55c-b6d7-5a04-a507-364480fb99d8
-  uid: 5e132a59-5be8-5d74-9cc7-d81e4e203ffc
+  uid: 29bc219f-efef-508e-a578-e5c306f69eb5
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/cluster: orders
       camunda.io/component: optimize-webapp
-      pod-template-hash: 03da340980
+      pod-template-hash: a3ee89bbcd
   template:
     metadata:
       annotations:
@@ -3579,8 +3579,8 @@ spec:
         camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
         camunda.io/component: optimize-webapp
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-        camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-        pod-template-hash: 03da340980
+        camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+        pod-template-hash: a3ee89bbcd
     spec:
       containers:
       - env:
@@ -3978,7 +3978,7 @@ spec:
         camunda.io/cluster: orders
         camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
         camunda.io/component: zeebe
-        camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
+        camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     spec:
       containers:
       - command:
@@ -4151,11 +4151,11 @@ spec:
 status:
   availableReplicas: 1
   currentReplicas: 1
-  currentRevision: orders-zeebe-a7ea0d1bce
+  currentRevision: orders-zeebe-bd0b0d72f6
   observedGeneration: 1
   readyReplicas: 1
   replicas: 1
-  updateRevision: orders-zeebe-a7ea0d1bce
+  updateRevision: orders-zeebe-bd0b0d72f6
   updatedReplicas: 1
 ---
 apiVersion: coordination.k8s.io/v1
@@ -4165,7 +4165,7 @@ metadata:
     camunda.io/storage-claim-holder-name: orders
     camunda.io/storage-claim-holder-namespace: team-orders
     camunda.io/storage-claim-holder-uid: 2810522a-07cb-52ab-926e-443b927a774b
-    camunda.io/storage-claim-key: elasticsearch|https://orders-es-http.team-orders.svc:9200
+    camunda.io/storage-claim-key: search|https://orders-es-http.team-orders.svc:9200
   creationTimestamp: "2026-01-01T00:00:00Z"
   labels:
     app.kubernetes.io/managed-by: camunda-operator
@@ -4193,9 +4193,9 @@ metadata:
     manager: manager
     operation: Update
     time: "2026-01-01T00:00:00Z"
-  name: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
+  name: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
   namespace: camunda-system
-  uid: 79501cd4-d4ac-559a-9605-6f9fbe5d73fb
+  uid: 0cc8cffc-e4be-5d70-b89b-5979b578b735
 spec:
   acquireTime: "2026-01-01T00:00:00.000000Z"
   holderIdentity: team-orders/orders
@@ -6512,46 +6512,6 @@ reportingController: camundaoptimize
 reportingInstance: camundaoptimize-scenario-node
 type: Normal
 ---
-action: Reconcile
-apiVersion: events.k8s.io/v1
-deprecatedFirstTimestamp: null
-deprecatedLastTimestamp: null
-deprecatedSource: {}
-eventTime: "2026-01-01T00:00:00.000000Z"
-kind: Event
-metadata:
-  creationTimestamp: "2026-01-01T00:00:00Z"
-  managedFields:
-  - apiVersion: events.k8s.io/v1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:action: {}
-      f:eventTime: {}
-      f:note: {}
-      f:reason: {}
-      f:regarding: {}
-      f:reportingController: {}
-      f:reportingInstance: {}
-      f:type: {}
-    manager: manager
-    operation: Update
-    time: "2026-01-01T00:00:00Z"
-  name: orders.223cdda4477051e9
-  namespace: team-orders
-  uid: c8d91412-4e50-5240-92f0-818dde44f3ff
-note: Claimed the backend "elasticsearch|https://orders-es-http.team-orders.svc:9200"
-  through SearchConfig "orders-storage"
-reason: StorageClaimed
-regarding:
-  apiVersion: core.camunda.io/v1
-  kind: CamundaCluster
-  name: orders
-  namespace: team-orders
-  uid: 2810522a-07cb-52ab-926e-443b927a774b
-reportingController: camundacluster
-reportingInstance: camundacluster-scenario-node
-type: Normal
----
 action: Update
 apiVersion: events.k8s.io/v1
 deprecatedFirstTimestamp: null
@@ -6824,6 +6784,46 @@ related:
   name: orders-camunda-oidc-client
   namespace: team-orders
   uid: 09f383fe-cbf1-5c92-b720-91bc649b510d
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
+---
+action: Reconcile
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: orders.ab162a6e9cca7304
+  namespace: team-orders
+  uid: 789a6097-8c11-5a64-94d4-bd112bb3eecf
+note: Claimed the backend "search|https://orders-es-http.team-orders.svc:9200" through
+  SearchConfig "orders-storage"
+reason: StorageClaimed
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: orders
+  namespace: team-orders
+  uid: 2810522a-07cb-52ab-926e-443b927a774b
 reportingController: camundacluster
 reportingInstance: camundacluster-scenario-node
 type: Normal
@@ -11002,8 +11002,8 @@ metadata:
     camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
     camunda.io/component: optimize-importer
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-    camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-    pod-template-hash: 93538afe6c
+    camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+    pod-template-hash: c752e96771
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -11022,7 +11022,7 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"f655c6a2-d0b2-5569-bb56-c34b2d6873e9"}: {}
+          k:{"uid":"d3c155de-ac1f-552e-b2bc-691dcb1d7dca"}: {}
       f:spec:
         f:containers:
           k:{"name":"optimize"}:
@@ -11208,16 +11208,16 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-importer-93538afe6c-qkjdc
+  name: orders-importer-c752e96771-pptbq
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-importer-93538afe6c
-    uid: f655c6a2-d0b2-5569-bb56-c34b2d6873e9
-  uid: c915fdc2-3e76-5d9d-bda2-3887fd477093
+    name: orders-importer-c752e96771
+    uid: d3c155de-ac1f-552e-b2bc-691dcb1d7dca
+  uid: fa9e4ff2-480b-5986-8eb7-ce8372a146d4
 spec:
   containers:
   - env:
@@ -11374,8 +11374,8 @@ metadata:
     camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
     camunda.io/component: optimize-webapp
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
-    camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-    pod-template-hash: 03da340980
+    camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+    pod-template-hash: a3ee89bbcd
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -11394,7 +11394,7 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"5e132a59-5be8-5d74-9cc7-d81e4e203ffc"}: {}
+          k:{"uid":"29bc219f-efef-508e-a578-e5c306f69eb5"}: {}
       f:spec:
         f:containers:
           k:{"name":"optimize"}:
@@ -11584,16 +11584,16 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-webapp-03da340980-lt57t
+  name: orders-webapp-a3ee89bbcd-bps5r
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-webapp-03da340980
-    uid: 5e132a59-5be8-5d74-9cc7-d81e4e203ffc
-  uid: f016b7e4-0094-5a36-9137-6ebdfefbcbd4
+    name: orders-webapp-a3ee89bbcd
+    uid: 29bc219f-efef-508e-a578-e5c306f69eb5
+  uid: 07574edc-6ca8-5fbb-86ab-5b1c02cd292f
 spec:
   containers:
   - env:
@@ -11752,8 +11752,8 @@ metadata:
     camunda.io/cluster: orders
     camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
     camunda.io/component: zeebe
-    camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
-    controller-revision-hash: orders-zeebe-a7ea0d1bce
+    camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
+    controller-revision-hash: orders-zeebe-bd0b0d72f6
     statefulset.kubernetes.io/pod-name: orders-zeebe-0
   managedFields:
   - apiVersion: v1

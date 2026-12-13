@@ -258,7 +258,7 @@ status:
       reason: StorageAlreadyAttached
       message: >-
         CamundaCluster "my-cluster-ns/my-other-cluster" already holds the
-        backend "elasticsearch|https://es-http.my-cluster-ns.svc:9200". One
+        backend "search|https://es-http.my-cluster-ns.svc:9200". One
         CamundaCluster holds one backend, so this cluster stays suspended
         until that cluster moves to another backend or is deleted
 ```
@@ -284,7 +284,7 @@ status:
       message: >-
         Pods of another cluster, or of its Optimize instance, or workloads
         that start one, still write the backend
-        "elasticsearch|https://es-http.my-cluster-ns.svc:9200":
+        "search|https://es-http.my-cluster-ns.svc:9200":
         my-cluster-ns/my-other-cluster-zeebe-0. This cluster starts when they
         are gone
 ```
@@ -295,7 +295,7 @@ The pods that the operator runs on a backend carry the label `camunda.io/storage
 
 ```bash
 kubectl get pods -n my-cluster-ns -L camunda.io/storage-claim
-kubectl get pods -A -l camunda.io/storage-claim=camunda-storage-8bd62d6c1f48cf988b142a51c9e7010d105e168c
+kubectl get pods -A -l camunda.io/storage-claim=camunda-storage-80453ab6cb75a501d29caa39301c01f47f6acacd
 ```
 
 ### Restores hold the backend

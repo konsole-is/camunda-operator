@@ -104,7 +104,7 @@ func goldenMinimalDatabaseServer() goldenFixture {
 					},
 				}},
 				Instances:            new(int32(2)),
-				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("64Gi"))},
+				Storage:              &v1.ServerStorage{Size: new(resource.MustParse("64Gi"))},
 				DatabaseServerConfig: "my-database-server",
 			},
 		},
@@ -138,11 +138,11 @@ func goldenRealisticDatabaseServer() goldenFixture {
 					Limits: &v1.CPUAndMemory{Memory: new(resource.MustParse("4Gi"))},
 				}},
 				Instances: new(int32(3)),
-				Storage: &v1.DatabaseServerStorage{
+				Storage: &v1.ServerStorage{
 					Size:      new(resource.MustParse("128Gi")),
 					ClassName: new("ssd"),
 				},
-				Identity: &v1.DatabaseServerIdentity{
+				Identity: &v1.ServerIdentity{
 					ServiceAccountAnnotations: map[string]string{
 						"eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/my-archive-role",
 					},
@@ -291,7 +291,7 @@ func archiveBucket(auth v1.S3StorageAuth) *v1.ObjectStorageConfig {
 // archive golden case uses, and returns f.
 func withArchive(f goldenFixture) goldenFixture {
 	f.server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 30}
-	f.server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: goldenBucketName}
+	f.server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: goldenBucketName}
 
 	return f
 }
@@ -555,7 +555,7 @@ func TestClusterRunsUnderTheResolvedAccountAndName(t *testing.T) {
 	t.Parallel()
 
 	f := goldenMinimalDatabaseServer()
-	f.server.Spec.Identity = &v1.DatabaseServerIdentity{ServiceAccountName: "orders-pg"}
+	f.server.Spec.Identity = &v1.ServerIdentity{ServiceAccountName: "orders-pg"}
 	server, values := f.resolve(t)
 	server.Cluster = "my-cluster-db-r1"
 

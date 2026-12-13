@@ -72,7 +72,7 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 			g.Expect(ownedObject(g, &v1.Database{}, claim, live)).To(BeTrue())
 			g.Expect(server.Spec.PITR).To(Equal(&v1.DatabaseServerPITR{RetentionDays: 7}))
 			g.Expect(server.Spec.BackupStorage).
-				To(Equal(&v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"}))
+				To(Equal(&v1.ServerBackupStorage{ObjectStorageRef: "orders-backup"}))
 		}, timeout, interval).Should(Succeed())
 		Expect(
 			server.Labels,

@@ -45,7 +45,7 @@ func serverAdmitted(mutate func(*v1.DatabaseServerSpec)) bool {
 		Spec: v1.DatabaseServerSpec{
 			Class:                "cloudnative-pg",
 			Version:              "17",
-			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
 			DatabaseServerConfig: "orders",
 		},
 	}
