@@ -2914,6 +2914,22 @@ export const fieldDocs: FieldDocs = {
         "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
         "anchor": "#releaseenvspec"
       },
+      "spec.searchServer": {
+        "description": "SearchServer holds the versions of the search servers of this release,\none for each search engine. A SearchServer takes the version of its\nengine through its releaseRef.",
+        "anchor": "#camundareleasespec"
+      },
+      "spec.searchServer.versions": {
+        "description": "Versions holds one version for each search engine, at most one entry\nfor an engine. A server that references the release reads the entry of\nits engine. Its own spec.version wins over this value.",
+        "anchor": "#releasesearchserverspec"
+      },
+      "spec.searchServer.versions.engine": {
+        "description": "Engine is the search engine of this entry. The only value is\nelasticsearch.",
+        "anchor": "#releasesearchserverversion"
+      },
+      "spec.searchServer.versions.version": {
+        "description": "Version is the version of the search engine, as a full semantic\nversion. It has its own patch line, so it does not follow the Camunda\nversion. A server refuses an effective version below the floor of its\nengine.",
+        "anchor": "#releasesearchserverversion"
+      },
       "spec.tasklist": {
         "description": "Tasklist holds the environment of Tasklist.",
         "anchor": "#camundareleasespec"
@@ -6651,6 +6667,10 @@ export const fieldDocs: FieldDocs = {
       "spec.releases.default": {
         "description": "Default is the release of a claim that names none. It is one of\nallowed.",
         "anchor": "#environmentreleases"
+      },
+      "spec.searchServerClasses": {
+        "description": "SearchServerClasses are the names of the SearchServerClasses that the\nbuilt-in search server of a claim can use. The claim controller checks\na new claim, and a class change of an existing claim, against the\ncurrent list. A list that is empty or not set allows no class. A class\nthat an existing claim already uses stays allowed when the list drops\nit.",
+        "anchor": "#environmentspec"
       },
       "spec.sections": {
         "description": "Sections holds the policy of each PluginSection, by section name. A\nclaim of the environment can select only a registration that the\npolicy of its section allows. A section that is not listed offers\nonly the empty option. A change applies to new claims only.",

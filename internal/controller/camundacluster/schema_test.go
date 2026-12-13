@@ -821,6 +821,58 @@ var _ = Describe("CamundaRelease schema", func() {
 			"spec.databaseServer.version",
 		),
 		Entry(
+			"accepts a search server version for each engine",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+					},
+				}
+			},
+			"",
+		),
+		Entry(
+			"rejects two search server versions for one engine",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.2"},
+					},
+				}
+			},
+			"Duplicate value",
+		),
+		Entry(
+			"rejects a search server version without a version",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{Engine: v1.SearchEngineElasticsearch}},
+				}
+			},
+			"spec.searchServer.versions[0].version",
+		),
+		Entry(
+			"rejects a search server version that is not x.y.z",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4"},
+					},
+				}
+			},
+			"spec.searchServer.versions[0].version",
+		),
+		Entry(
+			"rejects a search server engine outside the enum",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{Engine: "opensearch", Version: "3.1.0"}},
+				}
+			},
+			"spec.searchServer.versions[0].engine",
+		),
+		Entry(
 			"accepts empty storage blocks",
 			func(o *v1.CamundaRelease) {
 				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{}

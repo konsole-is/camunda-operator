@@ -26,6 +26,10 @@ spec:
       name: Elasticsearch
       priority: 1
       type: string
+    - jsonPath: .spec.searchServer.versions[0].version
+      name: Search
+      priority: 1
+      type: string
     - jsonPath: .spec.databaseServer.version
       name: PostgreSQL
       priority: 1
@@ -40,9 +44,11 @@ spec:
           CamundaRelease is a cluster-scoped description of what a platform runs: the
           versions, the pinned images, and the environment that a version needs. It
           has no controller, creates nothing, and reports no status. A
-          CamundaCluster, an ElasticsearchCluster, and a DatabaseServer each read it
-          through their releaseRef. They merge it over their preset and under their
-          own spec.
+          CamundaCluster, an ElasticsearchCluster, a SearchServer, and a
+          DatabaseServer each read it through their releaseRef. A CamundaCluster and
+          an ElasticsearchCluster merge it over their preset and under their own
+          spec. A SearchServer and a DatabaseServer take their version from it, and
+          their own version wins.
         properties:
           apiVersion:
             description: |-
@@ -1230,6 +1236,47 @@ spec:
                           x-kubernetes-map-type: atomic
                       type: object
                     type: array
+                type: object
+              searchServer:
+                description: |-
+                  SearchServer holds the versions of the search servers of this release,
+                  one for each search engine. A SearchServer takes the version of its
+                  engine through its releaseRef.
+                properties:
+                  versions:
+                    description: |-
+                      Versions holds one version for each search engine, at most one entry
+                      for an engine. A server that references the release reads the entry of
+                      its engine. Its own spec.version wins over this value.
+                    items:
+                      description: |-
+                        ReleaseSearchServerVersion is the version of one search engine in a
+                        release.
+                      properties:
+                        engine:
+                          description: |-
+                            Engine is the search engine of this entry. The only value is
+                            elasticsearch.
+                          enum:
+                          - elasticsearch
+                          type: string
+                        version:
+                          description: |-
+                            Version is the version of the search engine, as a full semantic
+                            version. It has its own patch line, so it does not follow the Camunda
+                            version. A server refuses an effective version below the floor of its
+                            engine.
+                          pattern: ^\d+\.\d+\.\d+$
+                          type: string
+                      required:
+                      - engine
+                      - version
+                      type: object
+                    maxItems: 8
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - engine
+                    x-kubernetes-list-type: map
                 type: object
               tasklist:
                 description: Tasklist holds the environment of Tasklist.

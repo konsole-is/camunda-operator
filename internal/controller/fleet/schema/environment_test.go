@@ -173,6 +173,21 @@ var _ = Describe("Environment schema", func() {
 			}, "spec.databaseServerClasses[0]",
 		),
 		Entry(
+			"admits a search server class list", func(e *fleetv1alpha1.Environment) {
+				e.Spec.SearchServerClasses = []string{"eck"}
+			}, "",
+		),
+		Entry(
+			"refuses an empty search server class name", func(e *fleetv1alpha1.Environment) {
+				e.Spec.SearchServerClasses = []string{""}
+			}, "spec.searchServerClasses[0]",
+		),
+		Entry(
+			"refuses a search server class named twice", func(e *fleetv1alpha1.Environment) {
+				e.Spec.SearchServerClasses = []string{"eck", "eck"}
+			}, "Duplicate value",
+		),
+		Entry(
 			"refuses an empty section name", func(e *fleetv1alpha1.Environment) {
 				e.Spec.Sections = map[string]fleetv1alpha1.SectionPolicy{"": {}}
 			}, "sections cannot have an empty section name",

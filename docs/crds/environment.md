@@ -2,7 +2,7 @@
 
 An `Environment` sets the policy for the claims in its namespaces. A claim is a request for a Camunda cluster or a management plane, in one namespace. The [fleet manager](../fleet-manager/install.md) is the web app that creates claims. A namespace belongs to the `Environment` that its label `fleet.camunda.io/environment` names. An `Environment` is cluster-scoped.
 
-The policy names the releases, the presets, and the database server classes that a claim can use. It also names the plugin options of each `PluginSection` of the create flow, for example "Backup storage". Each option is a `PluginRegistration`. The policy sets the parameter values of each option and the deletion default.
+The policy names the releases, the presets, the database server classes, and the search server classes that a claim can use. It also names the plugin options of each `PluginSection` of the create flow, for example "Backup storage". Each option is a `PluginRegistration`. The policy sets the parameter values of each option and the deletion default.
 
 !!! note
     `fleet.camunda.io/v1alpha1` is an alpha API. Its fields can change in a later release. The operator creates the cluster of a [CamundaClusterClaim](camundaclusterclaim.md) and the plane of a [CamundaManagementClusterClaim](camundamanagementclusterclaim.md).
@@ -138,11 +138,12 @@ spec:
   # ... the rest of your environment
 ```
 
-`spec.presets` lists the presets that a claim can use, with one list for each preset kind. `spec.databaseServerClasses` lists the database server classes:
+`spec.presets` lists the presets that a claim can use, with one list for each preset kind. `spec.databaseServerClasses` lists the database server classes. `spec.searchServerClasses` lists the search server classes:
 
 - `presets.camundaCluster` holds the presets that `spec.presetRef` of a cluster claim can name.
 - `presets.elasticsearchCluster` holds the presets of the built-in Elasticsearch, the registration `elasticsearch`.
 - `databaseServerClasses` holds the [DatabaseServerClasses](databaseserverclass.md) of the built-in PostgreSQL, the registrations `database-server` and `management-database-server`.
+- `searchServerClasses` holds the `SearchServerClasses` of the built-in search server.
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -159,6 +160,8 @@ spec:
       - large
   databaseServerClasses:
     - cloudnative-pg
+  searchServerClasses:
+    - eck
   parameters:
     elasticsearch:
       preset:
@@ -218,7 +221,8 @@ The API server refuses an environment when:
 - The name is longer than 63 characters: `metadata.name must be at most 63 characters, because it is used as a label value`.
 - `sections` has an empty key: `sections cannot have an empty section name`.
 - `parameters` has an empty key: `parameters cannot have an empty registration name`.
-- A name in `presets`, in `databaseServerClasses`, or in `releases.allowed` is empty.
+- A name in `presets`, in `databaseServerClasses`, in `searchServerClasses`, or in `releases.allowed` is empty.
+- `databaseServerClasses` or `searchServerClasses` names one class twice.
 - `releases.default` is set and is not in `releases.allowed`: `releases.default must be one of releases.allowed`.
 - The `default` of a section policy is set and is not in its `allowed`: `default must be one of allowed`.
 - A section policy has `required: true` and an empty `allowed`: `required needs at least one registration in allowed`.

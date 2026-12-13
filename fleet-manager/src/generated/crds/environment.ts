@@ -185,6 +185,17 @@ export interface EnvironmentSpec {
     default?: string;
   };
   /**
+   * SearchServerClasses are the names of the SearchServerClasses that the
+   * built-in search server of a claim can use. The claim controller checks
+   * a new claim, and a class change of an existing claim, against the
+   * current list. A list that is empty or not set allows no class. A class
+   * that an existing claim already uses stays allowed when the list drops
+   * it.
+   *
+   * @maxItems 64
+   */
+  searchServerClasses?: string[];
+  /**
    * Sections holds the policy of each PluginSection, by section name. A
    * claim of the environment can select only a registration that the
    * policy of its section allows. A section that is not listed offers

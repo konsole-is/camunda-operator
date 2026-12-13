@@ -7,9 +7,11 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
  * CamundaRelease is a cluster-scoped description of what a platform runs: the
  * versions, the pinned images, and the environment that a version needs. It
  * has no controller, creates nothing, and reports no status. A
- * CamundaCluster, an ElasticsearchCluster, and a DatabaseServer each read it
- * through their releaseRef. They merge it over their preset and under their
- * own spec.
+ * CamundaCluster, an ElasticsearchCluster, a SearchServer, and a
+ * DatabaseServer each read it through their releaseRef. A CamundaCluster and
+ * an ElasticsearchCluster merge it over their preset and under their own
+ * spec. A SearchServer and a DatabaseServer take their version from it, and
+ * their own version wins.
  */
 export interface CamundaRelease {
   apiVersion: "core.camunda.io/v1";
@@ -1015,6 +1017,37 @@ export interface CamundaReleaseSpec {
          */
         optional?: boolean;
       };
+    }[];
+  };
+  /**
+   * SearchServer holds the versions of the search servers of this release,
+   * one for each search engine. A SearchServer takes the version of its
+   * engine through its releaseRef.
+   */
+  searchServer?: {
+    /**
+     * Versions holds one version for each search engine, at most one entry
+     * for an engine. A server that references the release reads the entry of
+     * its engine. Its own spec.version wins over this value.
+     *
+     * @maxItems 8
+     *
+     * Items: ReleaseSearchServerVersion is the version of one search engine in a
+     * release.
+     */
+    versions?: {
+      /**
+       * Engine is the search engine of this entry. The only value is
+       * elasticsearch.
+       */
+      engine: "elasticsearch";
+      /**
+       * Version is the version of the search engine, as a full semantic
+       * version. It has its own patch line, so it does not follow the Camunda
+       * version. A server refuses an effective version below the floor of its
+       * engine.
+       */
+      version: string;
     }[];
   };
   /**

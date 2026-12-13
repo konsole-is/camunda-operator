@@ -773,9 +773,11 @@ _Appears in:_
 CamundaRelease is a cluster-scoped description of what a platform runs: the
 versions, the pinned images, and the environment that a version needs. It
 has no controller, creates nothing, and reports no status. A
-CamundaCluster, an ElasticsearchCluster, and a DatabaseServer each read it
-through their releaseRef. They merge it over their preset and under their
-own spec.
+CamundaCluster, an ElasticsearchCluster, a SearchServer, and a
+DatabaseServer each read it through their releaseRef. A CamundaCluster and
+an ElasticsearchCluster merge it over their preset and under their own
+spec. A SearchServer and a DatabaseServer take their version from it, and
+their own version wins.
 
 
 
@@ -808,6 +810,7 @@ _Appears in:_
 | `version` _string_ | Version is the Camunda version of the orchestration cluster processes,<br />as a full semantic version. A cluster that references the release<br />refuses an effective version whose minor the operator does not support.<br />Its own spec.version wins over this value. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Required: \{\} <br /> |
 | `connectors` _[ReleaseConnectorsSpec](#releaseconnectorsspec)_ | Connectors holds the version and the environment of the connectors<br />runtime. |  | Optional: \{\} <br /> |
 | `elasticsearch` _[ReleaseElasticsearchSpec](#releaseelasticsearchspec)_ | Elasticsearch holds the version of the Elasticsearch clusters of this<br />release. An ElasticsearchCluster takes it through its releaseRef. |  | Optional: \{\} <br /> |
+| `searchServer` _[ReleaseSearchServerSpec](#releasesearchserverspec)_ | SearchServer holds the versions of the search servers of this release,<br />one for each search engine. A SearchServer takes the version of its<br />engine through its releaseRef. |  | Optional: \{\} <br /> |
 | `databaseServer` _[ReleaseDatabaseServerSpec](#releasedatabaseserverspec)_ | DatabaseServer holds the version of the PostgreSQL servers of this<br />release. A DatabaseServer takes it through its releaseRef. |  | Optional: \{\} <br /> |
 | `images` _[ReleaseImagesSpec](#releaseimagesspec)_ | Images replaces the image reference of a process. The operator uses an<br />entry as it is, with its tag or digest. It changes only the image that<br />the operator pulls. The operator still uses the version above for the<br />version rules, the downgrade rule, and the environment that it<br />computes. |  | Optional: \{\} <br /> |
 | `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of every workload. The entries<br />merge by name over the preset entries and under the cluster entries. |  | Optional: \{\} <br /> |
@@ -3636,6 +3639,40 @@ _Appears in:_
 | `connectors` _string_ | Connectors is the image of the connectors runtime. Unset means the<br />connectors image of the platform config at connectors.version. |  | MinLength: 1 <br />Optional: \{\} <br /> |
 
 
+#### ReleaseSearchServerSpec
+
+
+
+ReleaseSearchServerSpec is the search server of a release.
+
+
+
+_Appears in:_
+- [CamundaReleaseSpec](#camundareleasespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `versions` _[ReleaseSearchServerVersion](#releasesearchserverversion) array_ | Versions holds one version for each search engine, at most one entry<br />for an engine. A server that references the release reads the entry of<br />its engine. Its own spec.version wins over this value. |  | MaxItems: 8 <br />Optional: \{\} <br /> |
+
+
+#### ReleaseSearchServerVersion
+
+
+
+ReleaseSearchServerVersion is the version of one search engine in a
+release.
+
+
+
+_Appears in:_
+- [ReleaseSearchServerSpec](#releasesearchserverspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `engine` _[SearchEngine](#searchengine)_ | Engine is the search engine of this entry. The only value is<br />elasticsearch. |  | Enum: [elasticsearch] <br />Required: \{\} <br /> |
+| `version` _string_ | Version is the version of the search engine, as a full semantic<br />version. It has its own patch line, so it does not follow the Camunda<br />version. A server refuses an effective version below the floor of its<br />engine. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Required: \{\} <br /> |
+
+
 #### RestoreProgress
 
 
@@ -3909,6 +3946,7 @@ _Validation:_
 - Enum: [elasticsearch]
 
 _Appears in:_
+- [ReleaseSearchServerVersion](#releasesearchserverversion)
 - [SearchConfigSpec](#searchconfigspec)
 - [SearchServerSpec](#searchserverspec)
 
@@ -4812,6 +4850,7 @@ _Appears in:_
 | `platformConfigRef` _string_ | PlatformConfigRef names the CamundaPlatformConfig of a claim of the<br />environment that names none itself. |  | Optional: \{\} <br /> |
 | `presets` _[EnvironmentPresets](#environmentpresets)_ | Presets lists, for each preset kind, the presets that a claim of the<br />environment can use. The claim controller checks a new claim, and a<br />preset change of an existing claim, against the current lists. A list<br />that is empty or not set allows no preset of its kind. A preset that<br />an existing claim already uses stays allowed when a list drops it. |  | Optional: \{\} <br /> |
 | `databaseServerClasses` _string array_ | DatabaseServerClasses are the names of the DatabaseServerClasses that<br />the built-in PostgreSQL of a claim can use: the parameter class of the<br />registrations database-server and management-database-server. The<br />claim controller checks a new claim, and a class change of an existing<br />claim, against the current list. A list that is empty or not set<br />allows no class. A class that an existing claim already uses stays<br />allowed when the list drops it. |  | MaxItems: 64 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
+| `searchServerClasses` _string array_ | SearchServerClasses are the names of the SearchServerClasses that the<br />built-in search server of a claim can use. The claim controller checks<br />a new claim, and a class change of an existing claim, against the<br />current list. A list that is empty or not set allows no class. A class<br />that an existing claim already uses stays allowed when the list drops<br />it. |  | MaxItems: 64 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `releases` _[EnvironmentReleases](#environmentreleases)_ | Releases lists the CamundaReleases that a claim of the environment can<br />use. The claim controller checks a new claim, and a release change of<br />an existing claim, against the current list. |  | Optional: \{\} <br /> |
 | `sections` _object (keys:string, values:[SectionPolicy](#sectionpolicy))_ | Sections holds the policy of each PluginSection, by section name. A<br />claim of the environment can select only a registration that the<br />policy of its section allows. A section that is not listed offers<br />only the empty option. A change applies to new claims only. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 | `parameters` _object (keys:string, values:[ParameterPolicies](#parameterpolicies))_ | Parameters holds the policy of the parameters of each<br />PluginRegistration, by registration name and then by parameter name.<br />A parameter without a policy keeps the value of its registration, and<br />a claim cannot change it. A change applies to new claims only. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
