@@ -37,16 +37,14 @@ const (
 	testRequeue    = 7 * time.Second
 )
 
-// finalizerCase is the class and the clients of one call of Finalize.
 type finalizerCase struct {
 	cache client.WithWatch
 	live  client.Reader
 	class *v1.DatabaseServerClass
 }
 
-// newFinalizerCase returns a class called orders with the given finalizers,
-// deleted when deleted is true, as the cache read it. The cache holds the
-// class and cached, and the live reader holds live.
+// newFinalizerCase reads a class called orders from a cache that holds it and
+// cached. The live reader holds live.
 func newFinalizerCase(
 	t *testing.T,
 	deleted bool,
@@ -73,7 +71,6 @@ func newFinalizerCase(
 	return finalizerCase{cache: cache, live: indexedClient(t, live...).Build(), class: &class}
 }
 
-// finalize calls Finalize of testController on the class of fc.
 func (fc finalizerCase) finalize(t *testing.T) (ctrl.Result, bool, error) {
 	t.Helper()
 
@@ -98,7 +95,6 @@ func (fc finalizerCase) staleRead() finalizerCase {
 	return fc
 }
 
-// failPatch is an interceptor whose patch fails with err.
 func failPatch(err error) interceptor.Funcs {
 	return interceptor.Funcs{
 		Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {

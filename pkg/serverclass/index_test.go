@@ -28,7 +28,6 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// recordingIndexer records the index functions registered on it, by field.
 type recordingIndexer struct {
 	indexes map[string][]client.IndexerFunc
 }
@@ -38,7 +37,6 @@ func (r *recordingIndexer) IndexField(_ context.Context, _ client.Object, field 
 	return nil
 }
 
-// indexManager is a manager that serves only its field indexer.
 type indexManager struct {
 	ctrl.Manager
 	indexer *recordingIndexer

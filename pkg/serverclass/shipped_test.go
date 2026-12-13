@@ -154,8 +154,6 @@ func TestApplyStopsAtAFailedRead(t *testing.T) {
 	assert.Zero(t, creates)
 }
 
-// A new object carries no kind of its own, and a client that does not know
-// its type cannot name the kind.
 func TestApplyNamesTheKindOfATypeThatTheSchemeLacks(t *testing.T) {
 	scheme := runtime.NewScheme()
 	require.NoError(t, v1.AddToScheme(scheme))

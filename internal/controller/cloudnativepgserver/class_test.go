@@ -75,7 +75,8 @@ func TestServedClassIgnoresAnotherController(t *testing.T) {
 		Spec:       v1.DatabaseServerClassSpec{Controller: "example.com/other"},
 	}
 
-	_, served, err := components.Controller.Served(t.Context(), classReader(t, other), serverOfClass("other").Spec.Class)
+	server := serverOfClass("other")
+	_, served, err := components.Controller.Served(t.Context(), classReader(t, other), server.Spec.Class)
 	require.NoError(t, err)
 	assert.False(t, served)
 }

@@ -37,8 +37,6 @@ const (
 
 var settingsKind = schema.GroupKind{Group: "providers.example.com", Kind: "ServerSettings"}
 
-// testController serves DatabaseServerClasses whose spec.controller is
-// controller, and their DatabaseServers.
 var testController = serverclass.Controller{
 	Name:     controller,
 	Settings: settingsKind,
@@ -80,8 +78,7 @@ func pointing() serverclass.Class {
 	}
 }
 
-// classObject returns a class called name of the controller called owner
-// whose parametersRef names the settings object called settings.
+// classObject returns a class called name of the controller called owner.
 func classObject(name, owner, settings string) *v1.DatabaseServerClass {
 	return &v1.DatabaseServerClass{
 		ObjectMeta: metav1.ObjectMeta{Name: name},

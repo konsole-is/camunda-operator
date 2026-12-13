@@ -53,9 +53,8 @@ func enqueued(t *testing.T, h handler.EventHandler, o client.Object) []reconcile
 	return requests
 }
 
-// settingsObject returns a settings object called name.
-func settingsObject(name string) client.Object {
-	return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: name}}
+func defaultSettings() client.Object {
+	return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 }
 
 // settingsClient returns a client that holds a class of testController and a
@@ -75,7 +74,6 @@ func settingsClient(t *testing.T, funcs interceptor.Funcs) client.Client {
 	).WithInterceptorFuncs(funcs).Build()
 }
 
-// failList is an interceptor whose list fails for the type of list.
 func failList(list client.ObjectList) interceptor.Funcs {
 	return interceptor.Funcs{
 		List: func(ctx context.Context, c client.WithWatch, l client.ObjectList, opts ...client.ListOption) error {
@@ -121,7 +119,7 @@ func TestEnqueueClassesOfSettingsEnqueuesEachOwnClassThatNamesThem(t *testing.T)
 
 	c := settingsClient(t, interceptor.Funcs{})
 
-	requests := enqueued(t, testController.EnqueueClassesOfSettings(c), settingsObject("default"))
+	requests := enqueued(t, testController.EnqueueClassesOfSettings(c), defaultSettings())
 
 	assert.Equal(t, []reconcile.Request{{NamespacedName: client.ObjectKey{Name: "orders"}}}, requests)
 }
@@ -131,7 +129,7 @@ func TestEnqueueClassesOfSettingsDropsTheEventWhenTheListFails(t *testing.T) {
 
 	c := settingsClient(t, failList(&v1.DatabaseServerClassList{}))
 
-	assert.Empty(t, enqueued(t, testController.EnqueueClassesOfSettings(c), settingsObject("default")))
+	assert.Empty(t, enqueued(t, testController.EnqueueClassesOfSettings(c), defaultSettings()))
 }
 
 func TestEnqueueServersOfSettingsEnqueuesEachServerOfAnOwnClassThatNamesThem(t *testing.T) {
@@ -139,7 +137,7 @@ func TestEnqueueServersOfSettingsEnqueuesEachServerOfAnOwnClassThatNamesThem(t *
 
 	c := settingsClient(t, interceptor.Funcs{})
 
-	requests := enqueued(t, testController.EnqueueServersOfSettings(c), settingsObject("default"))
+	requests := enqueued(t, testController.EnqueueServersOfSettings(c), defaultSettings())
 
 	assert.Equal(
 		t,
@@ -160,7 +158,7 @@ func TestEnqueueServersOfSettingsDropsTheEventWhenAListFails(t *testing.T) {
 
 			c := settingsClient(t, failList(list))
 
-			assert.Empty(t, enqueued(t, testController.EnqueueServersOfSettings(c), settingsObject("default")))
+			assert.Empty(t, enqueued(t, testController.EnqueueServersOfSettings(c), defaultSettings()))
 		})
 	}
 }
