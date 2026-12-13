@@ -827,17 +827,22 @@ func TestRenderExtraEnvWinsByName(t *testing.T) {
 func TestRenderOverrideComesAfterTheEntryItRefersTo(t *testing.T) {
 	t.Parallel()
 
-	in := newInput(t, func(in *Input) {
-		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{
-			{Name: "CUSTOM_NAME", Value: "x"},
-			{Name: "CAMUNDA_CLUSTER_NAME", Value: "$(CUSTOM_NAME)"},
-		}
-		in.Effective = NewEffective(in.Cluster.Spec)
-	})
-
-	for _, component := range []string{ComponentZeebe, ComponentConnectors} {
+	overridden := map[string]string{
+		ComponentZeebe:      camundaconfig.KeyClusterName.Env(),
+		ComponentConnectors: camundaconfig.KeyClientMode.Env(),
+	}
+	for component, name := range overridden {
+		in := newInput(t, func(in *Input) {
+			in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{
+				{Name: "CUSTOM_VALUE", Value: "x"},
+				{Name: name, Value: "$(CUSTOM_VALUE)"},
+			}
+			in.Effective = NewEffective(in.Cluster.Spec)
+		})
 		env := render(in, process(t, in, component)).env
+
 		assert.Equal(t, in.Cluster.Spec.ExtraEnv, env[len(env)-2:], component)
+		assert.Equal(t, 1, countEnv(env, name), component)
 	}
 }
 
