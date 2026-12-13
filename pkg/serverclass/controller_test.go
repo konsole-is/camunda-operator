@@ -23,12 +23,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
@@ -121,7 +121,7 @@ func TestReadSettingsOfAClassWithoutARef(t *testing.T) {
 	class.ParametersRef = nil
 
 	found, err := testController.ReadSettings(
-		t.Context(), settingsReader(t), class, &providersv1.CloudNativePGSettings{},
+		t.Context(), settingsReader(t), class, &corev1.ConfigMap{},
 	)
 	require.NoError(t, err)
 	assert.False(t, found)
@@ -130,16 +130,16 @@ func TestReadSettingsOfAClassWithoutARef(t *testing.T) {
 func TestReadSettingsReadsTheNamedObject(t *testing.T) {
 	t.Parallel()
 
-	stored := &providersv1.CloudNativePGSettings{
+	stored := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
-		Spec:       providersv1.CloudNativePGSettingsSpec{ImageRepository: "registry.example.com/postgresql"},
+		Data:       map[string]string{"size": "small"},
 	}
 
-	var settings providersv1.CloudNativePGSettings
+	var settings corev1.ConfigMap
 	found, err := testController.ReadSettings(t.Context(), settingsReader(t, stored), pointing(), &settings)
 	require.NoError(t, err)
 	assert.True(t, found)
-	assert.Equal(t, stored.Spec, settings.Spec)
+	assert.Equal(t, stored.Data, settings.Data)
 }
 
 func TestReadSettingsRefusesAnotherKind(t *testing.T) {
@@ -150,7 +150,7 @@ func TestReadSettingsRefusesAnotherKind(t *testing.T) {
 	class.ParametersRef.Kind = "OtherSettings"
 
 	found, err := testController.ReadSettings(
-		t.Context(), settingsReader(t), class, &providersv1.CloudNativePGSettings{},
+		t.Context(), settingsReader(t), class, &corev1.ConfigMap{},
 	)
 	assert.False(t, found)
 	var failure *conditions.PreCheckFailure
@@ -168,7 +168,7 @@ func TestReadSettingsOfMissingSettings(t *testing.T) {
 	t.Parallel()
 
 	found, err := testController.ReadSettings(
-		t.Context(), settingsReader(t), pointing(), &providersv1.CloudNativePGSettings{},
+		t.Context(), settingsReader(t), pointing(), &corev1.ConfigMap{},
 	)
 	assert.False(t, found)
 	var failure *conditions.PreCheckFailure
@@ -187,7 +187,7 @@ func TestReadSettingsReturnsAFailedRead(t *testing.T) {
 		},
 	}).Build()
 
-	found, err := testController.ReadSettings(t.Context(), r, pointing(), &providersv1.CloudNativePGSettings{})
+	found, err := testController.ReadSettings(t.Context(), r, pointing(), &corev1.ConfigMap{})
 	assert.False(t, found)
 	require.ErrorIs(t, err, failed)
 	var failure *conditions.PreCheckFailure

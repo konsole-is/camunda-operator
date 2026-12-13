@@ -20,13 +20,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
@@ -118,13 +118,13 @@ func indexedClient(t *testing.T, objects ...client.Object) *fake.ClientBuilder {
 		})
 }
 
-// settingsReader returns a client that holds objects. A
-// CloudNativePGSettings stands in for the settings of testController.
+// settingsReader returns a client that holds objects. A ConfigMap without a
+// namespace stands in for the settings of testController.
 func settingsReader(t *testing.T, objects ...client.Object) client.Client {
 	t.Helper()
 
 	scheme := runtime.NewScheme()
-	require.NoError(t, providersv1.AddToScheme(scheme))
+	require.NoError(t, corev1.AddToScheme(scheme))
 
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
 }
