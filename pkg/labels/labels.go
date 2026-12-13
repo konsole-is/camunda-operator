@@ -21,17 +21,18 @@ limitations under the License.
 //
 // Each owning kind has its own key: camunda.io/cluster names a
 // CamundaCluster, camunda.io/elasticsearch-cluster an ElasticsearchCluster,
-// camunda.io/database-server a DatabaseServer, camunda.io/database a
-// Database. One key per kind keeps two owners of different kinds with the same
-// name apart, and lets an extension select the resources of one kind without
-// knowing the component vocabulary of the other.
+// camunda.io/database-server a DatabaseServer, camunda.io/search-server a
+// SearchServer, camunda.io/database a Database. One key per kind keeps two
+// owners of different kinds with the same name apart, and lets an extension
+// select the resources of one kind without knowing the component vocabulary
+// of the other.
 //
-// ClusterKey, ElasticsearchClusterKey, DatabaseServerKey, DatabaseKey, and
-// ComponentKey are a stable promise to extensions and the fleet manager. The
-// section "Discovery labels" of docs/architecture.md lists their values and
-// the objects that carry them. The section after it lists the other keys that
-// the user docs tell users to select on. A change to a listed key is a
-// breaking change.
+// ClusterKey, ElasticsearchClusterKey, DatabaseServerKey, SearchServerKey,
+// DatabaseKey, and ComponentKey are a stable promise to extensions and the
+// fleet manager. The section "Discovery labels" of docs/architecture.md lists
+// their values and the objects that carry them. The section after it lists
+// the other keys that the user docs tell users to select on. A change to a
+// listed key is a breaking change.
 package labels
 
 import (
@@ -81,6 +82,8 @@ const (
 	ElasticsearchClusterKey = "camunda.io/elasticsearch-cluster"
 	// DatabaseServerKey names the owning DatabaseServer.
 	DatabaseServerKey = "camunda.io/database-server"
+	// SearchServerKey names the owning SearchServer.
+	SearchServerKey = "camunda.io/search-server"
 	// DatabaseKey names the owning Database.
 	DatabaseKey = "camunda.io/database"
 	// LogicalBackupElasticsearchKey names the owning
@@ -153,6 +156,12 @@ func ElasticsearchCluster(name string) Owner {
 // given name renders.
 func DatabaseServer(name string) Owner {
 	return Owner{Key: DatabaseServerKey, Name: OwnerName(name)}
+}
+
+// SearchServer returns the Owner of resources that a SearchServer with the
+// given name renders.
+func SearchServer(name string) Owner {
+	return Owner{Key: SearchServerKey, Name: OwnerName(name)}
 }
 
 // Database returns the Owner of resources that a Database with the given name

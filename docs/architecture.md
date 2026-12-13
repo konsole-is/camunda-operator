@@ -34,6 +34,7 @@ The tables list the objects and the values that the promise covers. Other object
 | `camunda.io/cluster` | The name of the `CamundaCluster`. | The pods, workloads, Services, Secrets, ServiceMonitors, and broker volume claims of the cluster. The pods, Deployments, Services, and Secrets of a `CamundaOptimize`, with the name in its `clusterRef`. |
 | `camunda.io/elasticsearch-cluster` | The name of the `ElasticsearchCluster`. | The ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database-server` | The name of the `DatabaseServer`. | For a server of the class `cloudnative-pg`: the CloudNativePG `Cluster` resource, the PostgreSQL instance pods, their volume claims, and their Services. |
+| `camunda.io/search-server` | The name of the `SearchServer`. | For a server of the class `eck`: the ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database` | The name of the `Database`. | The Secrets and the `DatabaseConfig` that the `Database` publishes. A `Database` runs no pods. |
 | `camunda.io/component` | The role of the object inside its owner. The next table lists the values. | Every object in the rows above. |
 

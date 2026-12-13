@@ -14,7 +14,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package eck holds the code that renders a search server on ECK: the
-// snapshot bucket of the nodes, and the file-realm user and role that Camunda
-// holds. Everything here is pure: input in, resources out, no API calls.
+// Package eck holds the code that resolves and renders a search server of
+// the class eck: the class controller value and its settings, the values a
+// server renders from, the derived names, the snapshot bucket of the nodes,
+// and the file-realm user and role that Camunda holds. Everything here is
+// pure except the settings read: input in, resources out, no other API
+// calls.
 package eck
