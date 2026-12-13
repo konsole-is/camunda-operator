@@ -43,7 +43,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
@@ -551,7 +550,7 @@ func usesServiceAccount(merged providersv1.ElasticsearchClusterSpec, storage *ec
 // registeredName is the snapshot repository that Elasticsearch last
 // confirmed, which the caller reads from status.snapshotRepository. The
 // contract carries it only when it is the repository this cluster needs: see
-// publishedRepositoryName.
+// eck.SnapshotStorage.PublishedRepositoryName.
 func StorageContractComponent(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
@@ -587,7 +586,7 @@ func StorageContractComponent(
 				Name: CACertSecretName(cluster),
 				Key:  CACertKey,
 			},
-			SnapshotRepository: publishedRepositoryName(cluster, storage, registeredName, suspended),
+			SnapshotRepository: storage.PublishedRepositoryName(cluster, registeredName, suspended),
 			// Suspension does not change the node count.
 			NodeCount: new(*merged.Replicas),
 		},
@@ -614,39 +613,4 @@ func HTTPEndpoint(cluster *providersv1.ElasticsearchCluster) string {
 // CA certificate of the cluster. CACertKey is the key inside it.
 func CACertSecretName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Name + certsSecretSuffix
-}
-
-// publishedRepositoryName returns the repository name to publish in the
-// contract, or the empty string when the cluster references no bucket or the
-// repository this cluster needs is not registered. The GoDoc of the contract
-// field promises a registered repository. A name published before the
-// registration converges would send the first snapshot of a consumer into a
-// repository that does not exist.
-//
-// registeredName is the repository that Elasticsearch last confirmed, which
-// the cluster records in its status. It is compared against the name this
-// cluster needs, not merely tested for emptiness: an operator version that
-// derives the name differently must publish nothing until the repository
-// under the new name exists.
-//
-// The record is the last observed convergence, not this reconcile's, so it
-// also holds through a suspension. A suspended cluster resolves no bucket
-// (storage is nil) and registers nothing, while the repository persists in
-// the cluster state that the data volumes retain. Only a cluster that dropped
-// its bucket reference while running clears the field.
-func publishedRepositoryName(
-	cluster *providersv1.ElasticsearchCluster,
-	storage *eck.SnapshotStorage,
-	registeredName string,
-	suspended bool,
-) string {
-	name := snapshotrepository.RepositoryName(cluster)
-	if registeredName != name {
-		return ""
-	}
-	if !storage.HasRepository() && !suspended {
-		return ""
-	}
-
-	return name
 }

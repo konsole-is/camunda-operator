@@ -44,6 +44,7 @@ The tables list the objects and the values that the promise covers. Other object
 | `CamundaOptimize` | `optimize-webapp`, `optimize-importer`. On its Secrets: `optimize-secrets` |
 | `ElasticsearchCluster` | `elasticsearch`, `elasticsearch-exporter` |
 | `DatabaseServer` | `postgres` |
+| `SearchServer` | For a server of the class `eck`: `elasticsearch`, `elasticsearch-exporter` |
 | `Database` | `database` |
 
 Select on the owner key, and add `camunda.io/component` to narrow the result to one role:

@@ -16,8 +16,10 @@ limitations under the License.
 
 // Package eck holds the code that resolves and renders a search server of
 // the class eck: the class controller value and its settings, the values a
-// server renders from, the derived names, the snapshot bucket of the nodes,
-// and the file-realm user and role that Camunda holds. Everything here is
-// pure except the settings read: input in, resources out, no other API
-// calls.
+// server renders from, the derived names and labels, the snapshot bucket of
+// the nodes, the file-realm user and role that Camunda holds, and the ocf
+// components of a server. The components are the credentials, the keystore,
+// the ECK Elasticsearch with its ServiceAccount, the SearchConfig, and the
+// metrics exporter. Everything here is pure except the settings read: input
+// in, resources out, no other API calls.
 package eck

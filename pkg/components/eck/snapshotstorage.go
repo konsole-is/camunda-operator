@@ -23,9 +23,12 @@ import (
 
 	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
@@ -286,6 +289,33 @@ func (s *SnapshotStorage) HasRepository() bool {
 	return s != nil && s.Config != nil
 }
 
+// PublishedRepositoryName returns the repository name that the contract of
+// the server owner publishes, or the empty string when the repository that
+// owner needs is not registered. The contract promises a registered
+// repository: a name published earlier sends the first snapshot of a
+// consumer into a repository that does not exist.
+//
+// registered is the repository that Elasticsearch last confirmed, as the
+// status of owner records it. A name other than the one that owner needs
+// publishes nothing, so a server that converged under an older naming rule
+// waits for the repository under the new name.
+//
+// The record is the last observed convergence, so it also holds through a
+// suspension: a suspended owner, with suspended true, resolves no bucket and
+// keeps the name, because the repository persists in the cluster state that
+// the data volumes retain. A running owner with no bucket publishes nothing.
+func (s *SnapshotStorage) PublishedRepositoryName(owner metav1.Object, registered string, suspended bool) string {
+	name := snapshotrepository.RepositoryName(owner)
+	if registered != name {
+		return ""
+	}
+	if !s.HasRepository() && !suspended {
+		return ""
+	}
+
+	return name
+}
+
 // resolve reduces the contract and its credentials to how the nodes reach the
 // bucket, or reports why the bucket cannot back a repository.
 //
@@ -372,4 +402,33 @@ func (s *SnapshotStorage) KeystoreEntries() map[string][]byte {
 // Keystore reports whether the nodes need a keystore Secret.
 func (s *SnapshotStorage) Keystore() bool {
 	return len(s.KeystoreEntries()) > 0
+}
+
+// KeystoreComponent builds the keystore component of server: the Secret whose
+// entries ECK loads into the keystore of every node. It holds the client
+// settings of the snapshot bucket that Elasticsearch takes from the keystore
+// alone, never from the settings of the repository. The Secret is rendered
+// only while storage needs keystore entries. Otherwise the component deletes
+// it when it carries the owner reference of server. A nil storage needs none.
+func KeystoreComponent(server *v1.SearchServer, storage *SnapshotStorage) (*component.Component, error) {
+	keystoreSecret, err := secret.NewBuilder(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      KeystoreSecretName(server),
+			Namespace: server.Namespace,
+			Labels:    managedLabels(server),
+		},
+		Type: corev1.SecretTypeOpaque,
+		Data: storage.KeystoreEntries(),
+	}).Build()
+	if err != nil {
+		return nil, err
+	}
+
+	return component.NewComponentBuilder().
+		WithName("keystore").
+		WithConditionType(v1.ConditionKeystoreReady).
+		WithResource(
+			keystoreSecret, component.GatedBy(feature.NewBooleanGate(storage.Keystore())), component.DeleteOnlyIfOwned(),
+		).
+		Build()
 }

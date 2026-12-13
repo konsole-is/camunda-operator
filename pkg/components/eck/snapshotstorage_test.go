@@ -401,3 +401,31 @@ func TestAMismatchedContractRendersNothing(t *testing.T) {
 	assert.Nil(t, keystoreData(t, storage))
 	assert.NotNil(t, elasticsearchOf(t, storage))
 }
+
+// The contract names a repository only once its registration converged: a
+// name published earlier sends the first snapshot of a consumer into a
+// repository that does not exist. Suspension keeps the last converged name,
+// because the registration persists in the cluster state that the data
+// volumes retain.
+func TestPublishedRepositoryName(t *testing.T) {
+	t.Parallel()
+
+	owner := &metav1.ObjectMeta{Name: "my-es", Namespace: "my-ns"}
+	storage := &SnapshotStorage{Config: s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity})}
+	var none *SnapshotStorage
+
+	assert.Empty(t, storage.PublishedRepositoryName(owner, "", false), "not yet registered")
+	assert.Equal(t, "my-ns.my-es", storage.PublishedRepositoryName(owner, "my-ns.my-es", false))
+	assert.Equal(
+		t, "my-ns.my-es", none.PublishedRepositoryName(owner, "my-ns.my-es", true),
+		"suspension resolves no bucket but keeps the registered name",
+	)
+	assert.Empty(t, none.PublishedRepositoryName(owner, "my-ns.my-es", false), "a dropped bucket clears the name")
+	// The record names the repository rather than counting it, so an owner
+	// that converged under an older naming rule publishes nothing until the
+	// repository it needs now exists.
+	assert.Empty(
+		t, storage.PublishedRepositoryName(owner, "my-es", false),
+		"another name converged, so the repository this owner needs is not registered",
+	)
+}

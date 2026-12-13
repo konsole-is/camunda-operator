@@ -16,6 +16,16 @@ limitations under the License.
 
 package eck
 
+import (
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/credentials"
+)
+
 // The file-realm user and the role that Camunda holds, and the keys of the
 // Secrets that carry them to ECK.
 const (
@@ -81,3 +91,52 @@ const CamundaRole = `camunda:
         - manage
         - manage_ilm
 `
+
+// CredentialsComponent builds the credentials component of server: the
+// file-realm Secret with the Camunda user, the given password, and the
+// Camunda role, plus the Secret that defines that role. ECK reads them
+// through spec.auth.fileRealm and spec.auth.roles.
+//
+// A reused password carries its apply precondition onto the user Secret, so a
+// delete of that Secret always rotates the password. The controller must
+// reconcile the component through credentials.NewApplyClient for the
+// precondition to hold.
+func CredentialsComponent(server *v1.SearchServer, password credentials.Password) (*component.Component, error) {
+	userSecret, err := secret.NewBuilder(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        UserSecretName(server),
+			Namespace:   server.Namespace,
+			Labels:      managedLabels(server),
+			Annotations: password.PreconditionAnnotations(),
+		},
+		Type: corev1.SecretTypeOpaque,
+		Data: map[string][]byte{
+			UsernameKey: []byte(Username),
+			PasswordKey: []byte(password.Value),
+			RolesKey:    []byte(UserRole),
+		},
+	}).Build()
+	if err != nil {
+		return nil, err
+	}
+
+	rolesSecret, err := secret.NewBuilder(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      RolesSecretName(server),
+			Namespace: server.Namespace,
+			Labels:    managedLabels(server),
+		},
+		Type: corev1.SecretTypeOpaque,
+		Data: map[string][]byte{RolesFileKey: []byte(CamundaRole)},
+	}).Build()
+	if err != nil {
+		return nil, err
+	}
+
+	return component.NewComponentBuilder().
+		WithName("credentials").
+		WithConditionType(v1.ConditionCredentialsReady).
+		WithResource(userSecret).
+		WithResource(rolesSecret).
+		Build()
+}

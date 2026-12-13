@@ -348,40 +348,6 @@ func TestForeignServiceAccountIsNamedButNotRendered(t *testing.T) {
 	assert.Equal(t, "platform-es", es.Spec.NodeSets[0].PodTemplate.Spec.ServiceAccountName)
 }
 
-// The contract names a repository only once its registration converged: a
-// name published earlier sends a consumer's first snapshot into a repository
-// that does not exist. Suspension keeps the last converged name, because the
-// registration persists in the cluster state that the data volumes retain.
-func TestPublishedRepositoryName(t *testing.T) {
-	t.Parallel()
-
-	cluster := &providersv1.ElasticsearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-es", Namespace: "my-ns"},
-	}
-	storage := &eck.SnapshotStorage{Config: snapshotBucket(v1.S3StorageAuth{
-		Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
-	})}
-
-	assert.Empty(t, publishedRepositoryName(cluster, storage, "", false), "not yet registered")
-	assert.Equal(t, "my-ns.my-es", publishedRepositoryName(cluster, storage, "my-ns.my-es", false))
-	assert.Equal(
-		t, "my-ns.my-es", publishedRepositoryName(cluster, nil, "my-ns.my-es", true),
-		"suspension resolves no bucket but keeps the registered name",
-	)
-	assert.Empty(
-		t, publishedRepositoryName(cluster, nil, "my-ns.my-es", false),
-		"a dropped bucket reference clears the name",
-	)
-	// The record names the repository rather than counting it, so a cluster
-	// that converged under an older naming rule publishes nothing until the
-	// repository it needs now exists. Publishing the new name over the old
-	// registration is the case the condition alone could not tell apart.
-	assert.Empty(
-		t, publishedRepositoryName(cluster, storage, "my-es", false),
-		"another name converged, so the repository this cluster needs is not registered",
-	)
-}
-
 func TestStorageContractComponentWritesASearchConfig(t *testing.T) {
 	t.Parallel()
 
