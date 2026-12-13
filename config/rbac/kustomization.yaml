@@ -25,6 +25,9 @@ resources:
 - providers_ecksettings_admin_role.yaml
 - providers_ecksettings_editor_role.yaml
 - providers_ecksettings_viewer_role.yaml
+- searchserver_admin_role.yaml
+- searchserver_editor_role.yaml
+- searchserver_viewer_role.yaml
 - searchserverclass_admin_role.yaml
 - searchserverclass_editor_role.yaml
 - searchserverclass_viewer_role.yaml

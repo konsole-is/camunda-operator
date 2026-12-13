@@ -34,4 +34,5 @@ resources:
 - core_v1_databaserestore.yaml
 - core_v1_searchserverclass.yaml
 - providers_v1_ecksettings.yaml
+- core_v1_searchserver.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

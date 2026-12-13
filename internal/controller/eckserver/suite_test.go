@@ -1,0 +1,134 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package eckserver
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	ocm "github.com/sourcehawk/go-crd-condition-metrics/pkg/crd-condition-metrics"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+
+	"github.com/konsole-is/camunda-operator/internal/controller/eckclass"
+	"github.com/konsole-is/camunda-operator/internal/observability"
+	"github.com/konsole-is/camunda-operator/pkg/grace"
+	"github.com/konsole-is/camunda-operator/test/envtest"
+)
+
+// timeout and interval bound the Eventually polling of every envtest assertion.
+const (
+	timeout  = envtest.Timeout
+	interval = envtest.Interval
+)
+
+var (
+	env       *envtest.Env
+	ctx       context.Context
+	k8sClient client.Client
+
+	// reconciler is the reconciler that the manager runs. A spec calls it
+	// directly to read the result of one reconcile.
+	reconciler *Reconciler
+
+	// series records the owners that the reconciler recorded a condition
+	// series for.
+	series *seriesRecorder
+)
+
+// suiteGracePeriods are longer than any spec, so no condition of the suite
+// reaches Degraded or Down. The two periods differ, so a spec can tell which
+// one a requeue comes from.
+var suiteGracePeriods = grace.Periods{Workload: time.Hour, Datastore: 2 * time.Hour}
+
+// seriesRecorder is the metrics recorder of the operator, with a record of
+// each owner that it got a condition series for.
+type seriesRecorder struct {
+	component.MetricsRecorder
+
+	mu     sync.Mutex
+	owners map[types.NamespacedName]bool
+}
+
+// RecordConditionFor records the owner and passes the series on.
+func (s *seriesRecorder) RecordConditionFor(
+	kind string,
+	object ocm.ObjectLike,
+	conditionType, conditionStatus, conditionReason string,
+	lastTransitionTime time.Time,
+	extraLabelValues ...string,
+) {
+	s.mu.Lock()
+	s.owners[types.NamespacedName{Namespace: object.GetNamespace(), Name: object.GetName()}] = true
+	s.mu.Unlock()
+
+	s.MetricsRecorder.RecordConditionFor(
+		kind, object, conditionType, conditionStatus, conditionReason, lastTransitionTime, extraLabelValues...,
+	)
+}
+
+// recorded reports whether a condition series names the owner at key.
+func (s *seriesRecorder) recorded(key types.NamespacedName) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.owners[key]
+}
+
+func TestSearchServerController(t *testing.T) {
+	RegisterFailHandler(Fail)
+
+	RunSpecs(t, "ECK Server Controller Suite")
+}
+
+var _ = BeforeSuite(func() {
+	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
+
+	env = envtest.Start(func(mgr ctrl.Manager) error {
+		series = &seriesRecorder{
+			MetricsRecorder: observability.Recorder(controllerName),
+			owners:          map[types.NamespacedName]bool{},
+		}
+		reconciler = &Reconciler{
+			Client:       mgr.GetClient(),
+			APIReader:    mgr.GetAPIReader(),
+			Scheme:       mgr.GetScheme(),
+			Metrics:      series,
+			GracePeriods: suiteGracePeriods,
+		}
+		return reconciler.SetupWithManager(mgr)
+	})
+
+	ctx, k8sClient = env.Ctx, env.Client
+
+	// Each server of the specs names the shipped class, unless a spec names a
+	// class of its own.
+	Expect(eckclass.NewShipped(k8sClient).Apply(ctx)).To(Succeed())
+})
+
+var _ = AfterSuite(func() {
+	By("tearing down the test environment")
+	Eventually(env.Stop, time.Minute, time.Second).Should(Succeed())
+})
