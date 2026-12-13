@@ -29,9 +29,9 @@ import (
 
 // Resolve reads the contract that cluster names and the chain behind it,
 // with one read of each object. A state that the user corrects comes back
-// as a *Failure: CauseNoReference, or CauseNotFound for any object of the
-// chain. An error is a transient read. A caller that decides a destructive
-// step passes the uncached API reader.
+// as a *Failure: CauseNoReference, CauseNotFound for any object of the
+// chain, or CauseUnknownEngine. An error is a transient read. A caller that
+// decides a destructive step passes the uncached API reader.
 func Resolve(ctx context.Context, reader client.Reader, cluster *v1.CamundaCluster) (*Storage, *Failure, error) {
 	ref, failure, err := Lookup(ctx, reader, cluster)
 	if failure != nil || err != nil {
@@ -80,8 +80,9 @@ func named(storage *v1.ClusterStorage) (Kind, string) {
 
 // ResolveContract is Resolve from the name of a contract of kind, with no
 // cluster: a SearchConfig for KindSearch, a DatabaseConfig for KindDatabase.
-// Its failures are CauseNotFound for any object of the chain. An error is a
-// transient read, or a kind that is neither KindSearch nor KindDatabase.
+// Its failures are CauseNotFound for any object of the chain and
+// CauseUnknownEngine. An error is a transient read, or a kind that is neither
+// KindSearch nor KindDatabase.
 func ResolveContract(
 	ctx context.Context,
 	reader client.Reader,
@@ -121,16 +122,15 @@ func readContract(
 
 // Resolve reads the chain behind the contract of r, not the contract again.
 // It checks no kind. A state that the user corrects comes back as a
-// *Failure: CauseNotFound for an object of the chain. An error is a transient
-// read, or a Ref that no read returned.
+// *Failure: CauseNotFound for an object of the chain, or CauseUnknownEngine
+// for a SearchConfig. An error is a transient read, or a Ref that no read
+// returned.
 func (r Ref) Resolve(ctx context.Context, reader client.Reader) (*Storage, *Failure, error) {
-	storage := &Storage{Ref: r}
-
 	switch contract := r.Object.(type) {
 	case *v1.SearchConfig:
-		storage.Search = contract.Spec.DeepCopy()
+		storage, failure := NewSearchStorage(contract)
 
-		return storage, nil, nil
+		return storage, failure, nil
 	case *v1.DatabaseConfig:
 		var server v1.DatabaseServerConfig
 		serverKey := types.NamespacedName{Namespace: r.Key.Namespace, Name: contract.Spec.ServerRef}
@@ -138,16 +138,17 @@ func (r Ref) Resolve(ctx context.Context, reader client.Reader) (*Storage, *Fail
 			return nil, failure, err
 		}
 
-		storage.Database = &Database{
-			Server:       serverKey,
-			Host:         server.Spec.Host,
-			Port:         server.Spec.Port,
-			DatabaseName: contract.Spec.DatabaseName,
-			Credentials:  contract.Spec.CredentialsSecretRef,
-		}
-		storage.Read = Objects{DatabaseConfig: contract, DatabaseServerConfig: &server}
-
-		return storage, nil, nil
+		return &Storage{
+			Ref: r,
+			Database: &Database{
+				Server:       serverKey,
+				Host:         server.Spec.Host,
+				Port:         server.Spec.Port,
+				DatabaseName: contract.Spec.DatabaseName,
+				Credentials:  contract.Spec.CredentialsSecretRef,
+			},
+			Read: Objects{DatabaseConfig: contract, DatabaseServerConfig: &server},
+		}, nil, nil
 	default:
 		return nil, nil, fmt.Errorf("the storage reference %s holds no contract that a read returned", r.Key)
 	}

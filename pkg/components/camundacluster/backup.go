@@ -117,7 +117,7 @@ func DerivedPodLabels(buckets ...*v1.ObjectStorageConfig) map[string]string {
 }
 
 // backupEnv is the backup layer of the configuration. Every unified process
-// gets the snapshot repository name on the Elasticsearch path, because any of
+// gets the snapshot repository name on the search path, because any of
 // them can host the web applications that take the history backups. Only the
 // brokers get the store of the referenced bucket, its credentials, and the
 // primary-storage scheduler: no other process takes primary-storage backups,
@@ -134,7 +134,7 @@ func backupEnv(in Input, p Process) rendered {
 	}
 
 	if es := in.Storage.SearchSpec(); es != nil {
-		r.env = append(r.env, camundaconfig.Var(camundaconfig.KeyBackupRepositoryName, es.SnapshotRepository))
+		r.env = append(r.env, camundaconfig.Var(in.Storage.Engine.Storage.BackupRepositoryName, es.SnapshotRepository))
 	}
 
 	relational := in.Storage.Kind == clusterstorage.KindDatabase

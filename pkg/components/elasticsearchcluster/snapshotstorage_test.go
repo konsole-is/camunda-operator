@@ -27,7 +27,6 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 
@@ -169,199 +168,6 @@ func TestNoKeystoreForAnS3OrGCSBucketUnderWorkloadIdentity(t *testing.T) {
 		Config: gcsBucket(v1.GCSStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}),
 	})
 	assert.Nil(t, gcs)
-}
-
-func TestRepositoryConfigOfEachStorageType(t *testing.T) {
-	t.Parallel()
-
-	cluster := &providersv1.ElasticsearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
-	}
-
-	s3 := RepositoryConfig(cluster, &SnapshotStorage{
-		Config: s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}),
-	})
-	assert.Equal(
-		t, esadmin.RepositoryConfig{
-			Type:     esadmin.RepositoryTypeS3,
-			Bucket:   "camunda-backups",
-			BasePath: "clusters/my-ns/my-cluster",
-			Region:   "eu-west-1",
-		}, s3,
-	)
-
-	gcs := RepositoryConfig(cluster, &SnapshotStorage{
-		Config: gcsBucket(v1.GCSStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}),
-	})
-	assert.Equal(
-		t, esadmin.RepositoryConfig{
-			Type:     esadmin.RepositoryTypeGCS,
-			Bucket:   "camunda-backups",
-			BasePath: "clusters/my-ns/my-cluster",
-		}, gcs,
-	)
-
-	// The blob container, never the storage account, is what an azure
-	// repository addresses.
-	azure := RepositoryConfig(cluster, &SnapshotStorage{
-		Config: azureBucket(v1.AzureBlobStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}, ""),
-	})
-	assert.Equal(
-		t, esadmin.RepositoryConfig{
-			Type:     esadmin.RepositoryTypeAzure,
-			Bucket:   "backups",
-			BasePath: "clusters/my-ns/my-cluster",
-		}, azure,
-	)
-}
-
-// The name of a repository and the base path of its registration are two
-// views of one identity, so the name reads back as the prefix that the
-// registration under it carries. That is what keeps two ElasticsearchClusters
-// of one name off one registration: the name belongs to one namespace, and
-// every controller that writes that name writes that one prefix.
-func TestRepositoryNameReadsBackAsTheBasePathOfItsRegistration(t *testing.T) {
-	t.Parallel()
-
-	bucket := s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity})
-	clusters := []*providersv1.ElasticsearchCluster{
-		{ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "first"}},
-		{ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "second"}},
-	}
-
-	assert.NotEqual(t, RepositoryName(clusters[0]), RepositoryName(clusters[1]))
-
-	for _, cluster := range clusters {
-		registered := RepositoryConfig(cluster, &SnapshotStorage{Config: bucket})
-
-		read, ok := RepositoryBasePath(bucket.BasePath(), RepositoryName(cluster))
-		assert.True(t, ok, cluster.Namespace)
-		assert.Equal(t, registered.BasePath, read)
-	}
-}
-
-// A namespace is a DNS-1123 label and holds no dot, so the first dot of a
-// repository name always splits it where RepositoryName joined it, even for a
-// cluster whose own name holds one. A name whose halves are not a namespace
-// and a cluster name is one that somebody registered by hand, and only that
-// registration knows its prefix.
-func TestRepositoryBasePathReadsOnlyTheNamesThisOperatorRegisters(t *testing.T) {
-	t.Parallel()
-
-	dotted := &providersv1.ElasticsearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "my.cluster", Namespace: "my-ns"},
-	}
-
-	path, ok := RepositoryBasePath("clusters", RepositoryName(dotted))
-	assert.True(t, ok)
-	assert.Equal(t, "clusters/my-ns/my.cluster", path)
-
-	handChosen := []string{
-		"my-cluster",
-		"",
-		".my-cluster",
-		"my-ns.",
-		"My-Ns.my-cluster",
-		"my_ns.my-cluster",
-		"my-ns.my_cluster",
-		"-my-ns.my-cluster",
-	}
-	for _, name := range handChosen {
-		_, ok := RepositoryBasePath("clusters", name)
-		assert.False(t, ok, name)
-	}
-}
-
-// A bucket that the contract addresses by endpoint and gives no region of
-// its own is registered with the placeholder region, which is what the
-// broker and the CLI send for the same bucket. Elasticsearch signs each
-// request for the region of the repository, so a repository that resolved a
-// different one would be rejected by a store that enforces the region.
-func TestRepositoryConfigOfAnEndpointWithoutARegion(t *testing.T) {
-	t.Parallel()
-
-	cluster := &providersv1.ElasticsearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
-	}
-
-	bucket := s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity})
-	bucket.Spec.S3.Region = ""
-	bucket.Spec.S3.Endpoint = "http://minio.minio.svc:9000"
-
-	config := RepositoryConfig(cluster, &SnapshotStorage{Config: bucket})
-	assert.Equal(t, v1.PlaceholderS3Region, config.Region)
-	assert.Equal(t, "http://minio.minio.svc:9000", config.Endpoint)
-}
-
-// Elasticsearch addresses an azure account as https://<account>.blob.<suffix>
-// and takes only the suffix, so an endpoint that does not reduce to one
-// cannot be served. Rejecting it is better than registering a repository
-// against the public Azure endpoint of the account, which is a different
-// store than the contract names.
-func TestValidateSnapshotStorageOnAzureEndpoints(t *testing.T) {
-	t.Parallel()
-
-	for name, endpoint := range map[string]string{
-		"the public endpoint of the account": "",
-		"a sovereign cloud":                  "https://camundabackups.blob.core.chinacloudapi.cn",
-		"a trailing slash":                   "https://camundabackups.blob.core.windows.net/",
-	} {
-		t.Run("accepts "+name, func(t *testing.T) {
-			auth := v1.AzureBlobStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}
-			assert.NoError(t, ValidateSnapshotStorage(azureBucket(auth, endpoint)))
-		})
-	}
-
-	for name, endpoint := range map[string]string{
-		"a path-addressed emulator": "http://azurite.azurite.svc:10000/devstoreaccount1",
-		"a plain host":              "https://blob.example.com",
-		"another account":           "https://other.blob.core.windows.net",
-		"an explicit port":          "https://camundabackups.blob.core.windows.net:8443",
-		"a query string":            "https://camundabackups.blob.core.windows.net?sv=2021-08-06&sig=abc",
-		"a fragment":                "https://camundabackups.blob.core.windows.net#frag",
-		"credentials in the URL":    "https://user:pass@camundabackups.blob.core.windows.net",
-	} {
-		t.Run("rejects "+name, func(t *testing.T) {
-			auth := v1.AzureBlobStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}
-			err := ValidateSnapshotStorage(azureBucket(auth, endpoint))
-			require.Error(t, err)
-			// The message reaches a status condition, which every reader of
-			// the cluster can see. An endpoint carries a shared access
-			// signature or a password often enough that none of it may be
-			// echoed back. The contract names the endpoint; the message names
-			// the contract.
-			assert.NotContains(t, err.Error(), endpoint)
-			assert.Contains(t, err.Error(), "bucket")
-		})
-	}
-}
-
-// A contract whose declared type and block disagree names no bucket at all.
-func TestValidateSnapshotStorageRejectsAMismatchedBlock(t *testing.T) {
-	t.Parallel()
-
-	config := &v1.ObjectStorageConfig{
-		ObjectMeta: metav1.ObjectMeta{Name: "bucket"},
-		Spec:       v1.ObjectStorageConfigSpec{Type: v1.ObjectStorageTypeGCS},
-	}
-
-	require.Error(t, ValidateSnapshotStorage(config))
-}
-
-// Every other type is accepted whole: the epic proved the s3 path end to end,
-// and gcs and azure register through the same call.
-func TestValidateSnapshotStorageAcceptsEveryStorageType(t *testing.T) {
-	t.Parallel()
-
-	assert.NoError(t, ValidateSnapshotStorage(s3Bucket(v1.S3StorageAuth{
-		Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
-	})))
-	assert.NoError(t, ValidateSnapshotStorage(gcsBucket(v1.GCSStorageAuth{
-		Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
-	})))
-	assert.NoError(t, ValidateSnapshotStorage(azureBucket(v1.AzureBlobStorageAuth{
-		Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
-	}, "")))
 }
 
 // elasticsearchOf renders the elasticsearch component for storage and returns
@@ -606,15 +412,11 @@ func TestAzurePublicEndpointConfiguresNothing(t *testing.T) {
 func TestAMismatchedContractRendersNothing(t *testing.T) {
 	t.Parallel()
 
-	cluster := &providersv1.ElasticsearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "my-ns"},
-	}
 	storage := &SnapshotStorage{Config: &v1.ObjectStorageConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "bucket"},
 		Spec:       v1.ObjectStorageConfigSpec{Type: v1.ObjectStorageTypeAzureBlob},
 	}}
 
 	assert.Nil(t, keystoreData(t, storage))
-	assert.Equal(t, esadmin.RepositoryConfig{}, RepositoryConfig(cluster, storage))
 	assert.NotNil(t, elasticsearchOf(t, storage))
 }

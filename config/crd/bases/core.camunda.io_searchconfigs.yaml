@@ -113,10 +113,14 @@ spec:
               engine:
                 description: |-
                   Engine is the search engine at the endpoint. The only value is
-                  elasticsearch.
+                  elasticsearch. It cannot change after the SearchConfig is created.
+                  To move to another engine, create a new SearchConfig.
                 enum:
                 - elasticsearch
                 type: string
+                x-kubernetes-validations:
+                - message: engine is immutable
+                  rule: self == oldSelf
               nodeCount:
                 description: |-
                   NodeCount is the number of data nodes of the Elasticsearch cluster. An

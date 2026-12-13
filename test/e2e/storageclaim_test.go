@@ -30,7 +30,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/selection"
-	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
@@ -72,13 +71,9 @@ func itHandsTheStorageBackendOver() {
 		By("reading the published contract and the backend it addresses")
 		var published v1.SearchConfig
 		Expect(utils.Get(searchResource, esStorageConfig, esNamespace, &published)).To(Succeed())
-		backend, unaddressed := (clusterstorage.Storage{
-			Ref: clusterstorage.Ref{
-				Kind: clusterstorage.KindSearch,
-				Key:  types.NamespacedName{Namespace: published.Namespace, Name: published.Name},
-			},
-			Search: &published.Spec,
-		}).ClaimKey()
+		storage, failure := clusterstorage.NewSearchStorage(&published)
+		Expect(failure).To(BeNil())
+		backend, unaddressed := storage.ClaimKey()
 		Expect(unaddressed).To(BeNil())
 		claim := components.StorageClaimSchema().LeaseName(backend)
 

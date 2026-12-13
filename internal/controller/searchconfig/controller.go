@@ -117,13 +117,13 @@ func (r *SearchConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request
 }
 
 // validate runs the documented checks of the contract and returns the Ready
-// condition and the time until the next check. If a Secret does not resolve,
-// the reason is MissingSecret. If the CA Secret holds no usable bundle, the
-// reason is InvalidReference. If the server does not answer, the reason is
-// ConnectionFailed, the next check is after connectionRetryInterval, and the
-// record of the last probe stays. When the server answers, the reason is
-// Healthy and validate records the version on cfg. It returns an error only
-// for transient API failures.
+// condition and the time until the next check. If the engine is unknown or
+// the CA Secret holds no usable bundle, the reason is InvalidReference. If a
+// Secret does not resolve, the reason is MissingSecret. If the server does
+// not answer, the reason is ConnectionFailed, the next check is after
+// connectionRetryInterval, and the record of the last probe stays. When the
+// server answers, the reason is Healthy and validate records the version on
+// cfg. It returns an error only for transient API failures.
 func (r *SearchConfigReconciler) validate(
 	ctx context.Context,
 	cfg *v1.SearchConfig,
@@ -137,14 +137,17 @@ func (r *SearchConfigReconciler) validate(
 		cfg.Status.ProbedEndpoint = ""
 	}
 
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, &clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind:   clusterstorage.KindSearch,
-			Key:    client.ObjectKeyFromObject(cfg),
-			Object: cfg,
-		},
-		Search: &cfg.Spec,
-	})
+	storage, unknown := clusterstorage.NewSearchStorage(cfg)
+	if unknown != nil {
+		return conditions.Ready(
+			metav1.ConditionFalse,
+			v1.ReasonInvalidReference,
+			unknown.Message,
+			cfg.Generation,
+		), 0, nil
+	}
+
+	admin, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return metav1.Condition{}, 0, err
 	}
@@ -170,7 +173,7 @@ func (r *SearchConfigReconciler) validate(
 	return conditions.Ready(
 		metav1.ConditionTrue,
 		v1.ReasonHealthy,
-		"Reached the server. It runs Elasticsearch "+version,
+		"Reached the server. It runs "+storage.Engine.DisplayName+" "+version,
 		cfg.Generation,
 	), probeInterval, nil
 }

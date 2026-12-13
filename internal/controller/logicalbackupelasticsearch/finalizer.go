@@ -275,9 +275,9 @@ func (r *Reconciler) sweepPinnedSnapshots(ctx context.Context, backup *v1.Logica
 	if err := r.pinnedBucketLocationCurrent(ctx, backup.Namespace, pinned); err != nil {
 		return err
 	}
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
-		return fmt.Errorf("building the Elasticsearch client: %w", err)
+		return fmt.Errorf("building the %s client: %w", storage.Engine.DisplayName, err)
 	}
 	if failure != nil {
 		return errors.New(failure.Message)
@@ -316,10 +316,11 @@ func mayHoldExportingPaused(backup *v1.LogicalBackupElasticsearch) bool {
 }
 
 // finalizerElasticsearch builds the Elasticsearch client for the finalizer. A
-// storage contract or a Secret that is gone releases the finalizer with an
-// event, because the artifacts are not reachable by construction. Every
-// failure to build the client either releases or returns an error. A nil
-// client with released=false and no error does not occur.
+// storage contract or a Secret that is gone, or a SearchConfig of an unknown
+// engine, releases the finalizer with an event, because the artifacts are not
+// reachable by construction. Every failure to build the client either
+// releases or returns an error. A nil client with released=false and no error
+// does not occur.
 func (r *Reconciler) finalizerElasticsearch(
 	ctx context.Context,
 	backup *v1.LogicalBackupElasticsearch,
@@ -340,9 +341,9 @@ func (r *Reconciler) finalizerElasticsearch(
 		return nil, false, fmt.Errorf("the pinned storage no longer matches: %w", err)
 	}
 
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
-		return nil, false, fmt.Errorf("building the Elasticsearch client: %w", err)
+		return nil, false, fmt.Errorf("building the %s client: %w", storage.Engine.DisplayName, err)
 	}
 	if failure != nil {
 		r.releaseWithoutCleanup(backup, failure.Message)

@@ -27,6 +27,7 @@ import (
 
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // sourceDirEnv names the local clone of camunda/camunda that the source scan
@@ -43,27 +44,31 @@ const serviceConfig = "optimize/util/optimize-commons/src/main/resources/service
 // Spring Boot properties rather than Optimize settings.
 const applicationProperties = "optimize/backend/src/main/resources/application.properties"
 
-// serviceConfigEnv lists every variable that this package sets and that
-// service-config.yaml declares.
-var serviceConfigEnv = []string{
-	envContextPath,
-	envElasticsearchHost,
-	envElasticsearchPort,
-	envElasticsearchUsername,
-	envElasticsearchPassword,
-	envElasticsearchSSLEnabled,
-	envElasticsearchCAs,
-	envElasticsearchSelfSigned,
-	envElasticsearchReplicas,
-	envZeebeEnabled,
-	envZeebeName,
-	envZeebePartitionCount,
-	envIdentityIssuerURL,
-	envIdentityIssuerBackendURL,
-	envIdentityBaseURL,
-	envIdentityClientID,
-	envIdentityClientSecret,
-	envIdentityAudience,
+// serviceConfigEnv lists every variable that this package sets for engine and
+// that service-config.yaml declares.
+func serviceConfigEnv(engine searchengine.Engine) []string {
+	names := engine.Optimize
+
+	return []string{
+		envContextPath,
+		names.Host,
+		names.Port,
+		names.Username,
+		names.Password,
+		names.SSLEnabled,
+		names.CertificateAuthorities,
+		names.SelfSigned,
+		names.IndexReplicas,
+		envZeebeEnabled,
+		envZeebeName,
+		envZeebePartitionCount,
+		envIdentityIssuerURL,
+		envIdentityIssuerBackendURL,
+		envIdentityBaseURL,
+		envIdentityClientID,
+		envIdentityClientSecret,
+		envIdentityAudience,
+	}
 }
 
 // securityEnv lists the variables of the camunda.security keys that this
@@ -155,8 +160,9 @@ func TestOptimizeEnvExistsInCamundaSource(t *testing.T) {
 func checkOptimizeSource(t *testing.T, read func(path string) string) {
 	t.Helper()
 
+	engine := searchEngine(t)
 	config := read(serviceConfig)
-	for _, name := range serviceConfigEnv {
+	for _, name := range serviceConfigEnv(engine) {
 		assert.Contains(t, config, "${"+name, "%s is not a placeholder of %s", name, serviceConfig)
 	}
 
@@ -167,6 +173,7 @@ func checkOptimizeSource(t *testing.T, read func(path string) string) {
 		"service/util/configuration/ConfigurationServiceConstants.java")
 	assert.Contains(t, constants, `CCSM_PROFILE = "`+profileCCSM+`"`)
 	assert.Contains(t, constants, envDatabase+` = "`+envDatabase+`"`)
+	assert.Contains(t, constants, `_DATABASE_PROPERTY = "`+engine.Optimize.Database+`"`)
 	assert.Contains(
 		t,
 		read("optimize/backend/src/main/java/io/camunda/optimize/rest/HealthRestService.java"),

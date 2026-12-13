@@ -32,7 +32,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	camundacluster "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -40,7 +39,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/management"
 )
 
-// errNoStorage marks a cluster that names no storage contract.
+// errNoStorage marks a storage contract that the cluster does not name or
+// that does not resolve.
 var errNoStorage = errors.New("no storage contract")
 
 // errBucketMoved marks a cluster whose backup store is no longer the bucket
@@ -233,13 +233,14 @@ func (r *Reconciler) zeebeRunsDestination(
 
 	declared := strings.TrimRight(storage.Search.Endpoint, "/")
 	running, ok := camundacluster.TemplateEnvValue(
-		&workload.Spec.Template, camundaconfig.KeyElasticsearchURL.Env(),
+		&workload.Spec.Template, storage.Engine.Storage.URL.Env(),
 	)
 	if !ok {
 		return "", &conditions.PreCheckFailure{
 			Reason: v1.ReasonProgressing,
 			Message: fmt.Sprintf(
-				"the Zeebe workload %s/%s carries no Elasticsearch endpoint yet", workload.Namespace, workload.Name,
+				"the Zeebe workload %s/%s carries no %s endpoint yet",
+				workload.Namespace, workload.Name, storage.Engine.DisplayName,
 			),
 		}, nil
 	}
@@ -247,9 +248,10 @@ func (r *Reconciler) zeebeRunsDestination(
 		return "", &conditions.PreCheckFailure{
 			Reason: v1.ReasonProgressing,
 			Message: fmt.Sprintf(
-				"Zeebe of CamundaCluster %s/%s runs the Elasticsearch endpoint %q, but %s "+
+				"Zeebe of CamundaCluster %s/%s runs the %s endpoint %q, but %s "+
 					"%s declares %q; the backup waits until Zeebe runs the endpoint that it backs up",
-				res.Cluster.Namespace, res.Cluster.Name, running, storage.ObjectKind(), storage.Key.Name, declared,
+				res.Cluster.Namespace, res.Cluster.Name, storage.Engine.DisplayName, running,
+				storage.ObjectKind(), storage.Key.Name, declared,
 			),
 		}, nil
 	}
@@ -269,7 +271,7 @@ func runsSnapshotRepository(
 	declared := storage.Search.SnapshotRepository
 	published := cluster.Status.Management.BackupRepository
 	running, _ := camundacluster.TemplateEnvValue(
-		&workload.Spec.Template, camundaconfig.KeyBackupRepositoryName.Env(),
+		&workload.Spec.Template, storage.Engine.Storage.BackupRepositoryName.Env(),
 	)
 	if published == declared && running == declared {
 		return nil
@@ -499,9 +501,9 @@ func (r *Reconciler) backfillStorageSizes(
 }
 
 // resolveStorage resolves the search contract that the cluster names. An
-// unset reference or a contract that is gone wraps errNoStorage. A cluster on
-// a database comes back with no Search, and nothing is read for it. Any other
-// error is a transient read.
+// unset reference, or a contract that is gone or does not resolve, wraps
+// errNoStorage. A cluster on a database comes back with no Search, and
+// nothing is read for it. Any other error is a transient read.
 func (r *Reconciler) resolveStorage(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
@@ -510,20 +512,12 @@ func (r *Reconciler) resolveStorage(
 		return &clusterstorage.Storage{Ref: clusterstorage.Ref{Kind: wrong.Got, Key: wrong.Key}}, nil
 	}
 
-	ref, failure, err := clusterstorage.Lookup(ctx, r.APIReader, cluster)
+	storage, failure, err := clusterstorage.Resolve(ctx, r.APIReader, cluster)
 	if err != nil {
 		return nil, err
 	}
 	if failure != nil {
 		return nil, fmt.Errorf("%w: %s", errNoStorage, failure.Message)
-	}
-
-	storage, failure, err := ref.Resolve(ctx, r.APIReader)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return &clusterstorage.Storage{Ref: ref}, nil
 	}
 
 	return storage, nil
@@ -535,7 +529,7 @@ func (r *Reconciler) elasticsearchSize(
 	ctx context.Context,
 	storage *clusterstorage.Storage,
 ) (*resource.Quantity, error) {
-	es, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	es, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
 		return nil, err
 	}
@@ -552,8 +546,9 @@ func (r *Reconciler) elasticsearchSize(
 }
 
 // storageMissing reports whether a resolveStorage error means that the
-// storage contract is gone: the cluster names none, or the named one does
-// not exist. Every other error is a transient read.
+// storage contract does not resolve: the cluster names none, or the named one
+// does not exist or names an unknown engine. Every other error is a transient
+// read.
 func storageMissing(err error) bool {
 	return errors.Is(err, errNoStorage) || apierrors.IsNotFound(err)
 }

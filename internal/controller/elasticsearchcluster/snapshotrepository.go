@@ -40,6 +40,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/secretref"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 const (
@@ -96,7 +97,7 @@ func (r *ElasticsearchClusterReconciler) resolveSnapshotStorage(
 	// whose settings Elasticsearch has no way to express, and that fails the
 	// reference rather than registering something that does not match the
 	// bucket.
-	if err := components.ValidateSnapshotStorage(&config); err != nil {
+	if _, err := snapshotrepository.Resolve(&config); err != nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: err.Error(),
@@ -192,8 +193,8 @@ func (r *ElasticsearchClusterReconciler) registerSnapshotRepository(
 		return metav1.Condition{}
 	}
 
-	name := components.RepositoryName(cluster)
-	config := components.RepositoryConfig(cluster, storage)
+	name := snapshotrepository.RepositoryName(cluster)
+	config := snapshotrepository.RepositoryConfig(cluster, storage.Config)
 
 	// The cache can hold the cluster from before the status write of the last
 	// registration, so the condition of this read does not tell whether it

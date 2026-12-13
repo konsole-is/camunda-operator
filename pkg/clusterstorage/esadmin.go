@@ -29,9 +29,9 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/secretref"
 )
 
-// ElasticsearchAdmin returns the Elasticsearch admin client of the search
-// storage s. It reads the credentials Secret, and the CA Secret when the
-// contract names one, in the namespace of the contract.
+// SearchAdmin returns the admin client of the search storage s. It reads the
+// credentials Secret, and the CA Secret when the contract names one, in the
+// namespace of the contract.
 //
 // A state that the user must correct comes back as a
 // *conditions.PreCheckFailure. ReasonInvalidReference means that s holds no
@@ -39,7 +39,7 @@ import (
 // ReasonMissingSecret means that a Secret or a key is absent. An error is a
 // transient read of a Secret. A caller retries an error and reports a
 // failure.
-func ElasticsearchAdmin(
+func SearchAdmin(
 	ctx context.Context,
 	reader client.Reader,
 	s *Storage,
@@ -61,7 +61,7 @@ func ElasticsearchAdmin(
 		creds.PasswordKey,
 	)
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading the Elasticsearch credentials: %w", err)
+		return nil, nil, fmt.Errorf("reading the search engine credentials: %w", err)
 	}
 	if message != "" {
 		return nil, &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: message}, nil
@@ -76,7 +76,7 @@ func ElasticsearchAdmin(
 			es.CASecretRef.Key,
 		)
 		if err != nil {
-			return nil, nil, fmt.Errorf("reading the Elasticsearch CA: %w", err)
+			return nil, nil, fmt.Errorf("reading the search engine CA: %w", err)
 		}
 		if message != "" {
 			return nil, &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: message}, nil

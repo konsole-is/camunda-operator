@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
@@ -127,6 +128,43 @@ var _ = Describe("LogicalRestoreElasticsearch of secondary storage", func() {
 			restore, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonInvalidReference,
 		)
 		Expect(readyMessage(held)).To(ContainSubstring(`"backups"`))
+		Expect(w.search.DeletedIndices()).To(BeEmpty(), "the destructive step never ran")
+	})
+
+	// Elasticsearch addresses an azure account only through an endpoint
+	// suffix. A path-addressed emulator has none, and a repository registered
+	// anyway reads the public endpoint of the account, a different store.
+	It("reports a backup bucket whose azure endpoint Elasticsearch cannot address", func() {
+		w := newWorld()
+		Eventually(func(g Gomega) {
+			var bucket v1.ObjectStorageConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w.bucket), &bucket)).To(Succeed())
+			bucket.Spec = v1.ObjectStorageConfigSpec{
+				Type: v1.ObjectStorageTypeAzureBlob,
+				AzureBlob: &v1.AzureBlobStorage{
+					AccountName: "devstoreaccount1",
+					Container:   "backups",
+					BasePath:    "clusters",
+					Endpoint:    "http://azurite.azurite.svc:10000/devstoreaccount1",
+					Auth:        v1.AzureBlobStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity},
+				},
+			}
+			g.Expect(k8sClient.Update(ctx, &bucket)).To(Succeed())
+			w.bucket = &bucket
+		}, timeout, interval).Should(Succeed())
+
+		backup := createBackup(w)
+		w.seedSnapshots(elasticsearchSnapshots...)
+		w.search.SetIndices(targetIndices...)
+
+		restore := createRestore(w, backup.Name)
+
+		held := expectReason(
+			restore, v1.LogicalRestoreRestoringSecondaryStorage, v1.ReasonInvalidReference,
+		)
+		Expect(readyMessage(held)).To(ContainSubstring(w.bucket.Name))
+		Expect(readyMessage(held)).NotTo(ContainSubstring("azurite.azurite.svc"))
+		Expect(w.search.RepositoryPuts(w.repository)).To(BeZero(), "the restore registered nothing")
 		Expect(w.search.DeletedIndices()).To(BeEmpty(), "the destructive step never ran")
 	})
 

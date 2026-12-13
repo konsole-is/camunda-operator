@@ -20,8 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/url"
-	"strings"
 
 	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
@@ -36,8 +34,8 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
 )
 
@@ -56,11 +54,6 @@ var (
 	accountKeystorePath         = "azure.client." + esadmin.DefaultClientName + ".account"
 	accountKeyKeystorePath      = "azure.client." + esadmin.DefaultClientName + ".key"
 )
-
-// defaultAzureEndpointSuffix is the endpoint suffix that an azure client
-// assumes, so a contract that names the public Azure endpoint needs no node
-// configuration at all.
-const defaultAzureEndpointSuffix = "core.windows.net"
 
 // SnapshotStorage is the resolved snapshot bucket of a cluster: the contract
 // that spec.snapshotStorageRef names, and the keys read from its Secret when
@@ -92,24 +85,11 @@ const (
 	identityFromFederatedToken
 )
 
-// snapshotRepository is the Elasticsearch side of the active storage block,
-// reduced to what every renderer in this file reads. One switch builds it, in
-// resolve; nothing else here dispatches on the storage type. Adding a storage
-// type is a case in that switch and nothing more.
-//
-// This mirrors the activeBlock of ObjectStorageConfig, which reduces the same
-// three blocks one layer down for the same reason.
+// snapshotRepository is how the nodes reach the bucket of the snapshot
+// repository, reduced to what every renderer in this file reads. One switch
+// builds it, in resolve. Nothing else here dispatches on the storage type.
+// The repository settings come from snapshotrepository.Resolve.
 type snapshotRepository struct {
-	// repositoryType is the type of the Elasticsearch repository.
-	repositoryType esadmin.RepositoryType
-	// bucket is the bucket of the repository, or the blob container of an
-	// azure one.
-	bucket string
-	// endpoint, region, and pathStyle are repository settings of the s3 type
-	// alone.
-	endpoint  string
-	region    string
-	pathStyle bool
 	// keystore holds the entries that the repository client reads, keyed by
 	// the setting each one carries.
 	keystore map[string][]byte
@@ -190,22 +170,6 @@ func KeystoreComponent(
 // credentials into the keystore of every node.
 func KeystoreSecretName(cluster *providersv1.ElasticsearchCluster) string {
 	return cluster.Name + keystoreSecretSuffix
-}
-
-// ValidateSnapshotStorage reports why a bucket cannot back the snapshot
-// repository of a cluster, or nil when it can. The caller turns the message
-// into a pre-check failure on the cluster.
-//
-// Every storage type of the contract is served. What can still fail is a
-// contract whose declared type and block disagree, and an azure container
-// whose endpoint Elasticsearch cannot express: see azureEndpointSuffix.
-//
-// It answers with resolve, so the pre-check can never accept a bucket that
-// the renderers cannot render.
-func ValidateSnapshotStorage(config *v1.ObjectStorageConfig) error {
-	_, err := (&SnapshotStorage{Config: config}).resolve()
-
-	return err
 }
 
 // snapshotStorageMutations returns the mutations that the snapshot bucket adds
@@ -363,19 +327,20 @@ func (s *SnapshotStorage) repository() bool {
 	return s != nil && s.Config != nil
 }
 
-// resolve reduces the contract and its credentials to the repository that
-// this cluster registers, or reports why it cannot.
+// resolve reduces the contract and its credentials to how the nodes reach the
+// bucket, or reports why the bucket cannot back a repository.
 //
-// It is the one place that dispatches on the storage type, and it is also
-// what ValidateSnapshotStorage answers with. A bucket the pre-check accepts
-// is therefore a bucket every renderer here can render, by construction
-// rather than by two switches agreeing.
+// A bucket that snapshotrepository.Resolve accepts also resolves here.
 func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 	if s == nil || s.Config == nil {
 		return nil, errors.New("the cluster references no bucket")
 	}
 
-	spec := s.Config.Spec
+	resolved, err := snapshotrepository.Resolve(s.Config)
+	if err != nil {
+		return nil, err
+	}
+
 	repo := &snapshotRepository{
 		keystore: map[string][]byte{},
 		identity: identityFromServiceAccountToken,
@@ -384,16 +349,8 @@ func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 		repo.identity = identityFromKeystore
 	}
 
-	switch spec.Type {
-	case v1.ObjectStorageTypeS3:
-		if spec.S3 == nil {
-			break
-		}
-		repo.repositoryType = esadmin.RepositoryTypeS3
-		repo.bucket = spec.S3.BucketName
-		repo.endpoint = spec.S3.Endpoint
-		repo.region = spec.S3.SigningRegion()
-		repo.pathStyle = spec.S3.ForcePathStyle
+	switch resolved.Type() {
+	case esadmin.RepositoryTypeS3:
 		if s.Credentials != nil {
 			repo.keystore[accessKeyKeystorePath] = []byte(s.Credentials.AccessKeyID)
 			repo.keystore[secretKeyKeystorePath] = []byte(s.Credentials.SecretAccessKey)
@@ -401,102 +358,32 @@ func (s *SnapshotStorage) resolve() (*snapshotRepository, error) {
 			repo.webIdentityToken = true
 		}
 
-		return repo, nil
-
-	case v1.ObjectStorageTypeGCS:
-		if spec.GCS == nil {
-			break
-		}
-		repo.repositoryType = esadmin.RepositoryTypeGCS
-		repo.bucket = spec.GCS.BucketName
+	case esadmin.RepositoryTypeGCS:
 		if s.Credentials != nil {
 			repo.keystore[credentialsFileKeystorePath] = s.Credentials.ServiceAccountJSON
 		}
 
-		return repo, nil
-
-	case v1.ObjectStorageTypeAzureBlob:
-		if spec.AzureBlob == nil {
-			break
-		}
-		repo.repositoryType = esadmin.RepositoryTypeAzure
-		repo.bucket = spec.AzureBlob.Container
-
+	case esadmin.RepositoryTypeAzure:
 		// The account is the one mandatory setting of an azure client, and
 		// the keystore is the only place that takes it, so it is there under
 		// every authentication choice. The key is what workload identity
 		// replaces: left out, the Azure SDK takes the identity of the pod.
-		repo.keystore[accountKeystorePath] = []byte(spec.AzureBlob.AccountName)
+		repo.keystore[accountKeystorePath] = []byte(s.Config.Spec.AzureBlob.AccountName)
 		if s.Credentials != nil {
 			repo.keystore[accountKeyKeystorePath] = []byte(s.Credentials.AccountKey)
 		} else {
 			repo.identity = identityFromFederatedToken
 		}
 
-		suffix, ok := azureEndpointSuffix(spec.AzureBlob)
-		if !ok {
-			// The endpoint itself is never echoed back. This message reaches
-			// a status condition of the cluster, which every reader of the
-			// cluster can see, and an endpoint carries a shared access
-			// signature or a password often enough that none of it may go
-			// there. Naming the contract is enough to find the field.
-			return nil, fmt.Errorf(
-				"the endpoint of ObjectStorageConfig %q is one that Elasticsearch cannot address: "+
-					"an azure repository takes an endpoint suffix of the form "+
-					"https://<account>.blob.<suffix>, with no port, path, query, fragment, "+
-					"or credentials",
-				s.Config.Name,
-			)
-		}
-		// The default suffix needs no setting at all.
-		if suffix != defaultAzureEndpointSuffix {
+		if suffix := resolved.AzureEndpointSuffix(); suffix != "" {
 			repo.nodeConfig = map[string]any{azureEndpointSuffixSetting: suffix}
 		}
 
-		return repo, nil
+	default:
+		return nil, fmt.Errorf("the snapshot repository type %q has no client settings", resolved.Type())
 	}
 
-	return nil, fmt.Errorf(
-		"ObjectStorageConfig %q declares type %s without the matching block",
-		s.Config.Name, spec.Type,
-	)
-}
-
-// azureEndpointSuffix reduces the service endpoint of an azure container to
-// the endpoint suffix that Elasticsearch takes, and reports whether it could.
-//
-// Elasticsearch addresses an account as https://<account>.blob.<suffix> and
-// configures only the suffix, so it serves the public Azure endpoint and the
-// sovereign clouds, and nothing else. An emulator that addresses the account
-// through a path, such as Azurite, has no suffix to give: it is rejected here
-// rather than silently registered against the public endpoint of the account,
-// which is a different store than the contract names.
-func azureEndpointSuffix(storage *v1.AzureBlobStorage) (string, bool) {
-	if storage.Endpoint == "" {
-		return defaultAzureEndpointSuffix, true
-	}
-
-	// Only the scheme and the host survive into the suffix, so an endpoint
-	// that carries anything else says something the suffix cannot. Dropping a
-	// port, a path, a query, a fragment, or credentials silently would leave
-	// the repository addressing a store the contract did not name.
-	endpoint, err := url.Parse(storage.ServiceEndpoint())
-	if err != nil ||
-		endpoint.Scheme != "https" ||
-		endpoint.Path != "" ||
-		endpoint.Port() != "" ||
-		endpoint.RawQuery != "" ||
-		endpoint.Fragment != "" ||
-		endpoint.User != nil {
-		return "", false
-	}
-
-	suffix, found := strings.CutPrefix(endpoint.Host, storage.AccountName+".blob.")
-	if !found || suffix == "" {
-		return "", false
-	}
-
-	return suffix, true
+	return repo, nil
 }
 
 // repositoryOrNil resolves the bucket and drops the reason it could not. The
@@ -525,47 +412,4 @@ func (s *SnapshotStorage) keystoreEntries() map[string][]byte {
 // keystore reports whether the nodes need a keystore Secret.
 func (s *SnapshotStorage) keystore() bool {
 	return len(s.keystoreEntries()) > 0
-}
-
-// RepositoryConfig returns the settings of the snapshot repository that the
-// operator registers for the cluster in Elasticsearch. Every
-// ElasticsearchCluster writes under its own namespace and name prefix of the
-// shared bucket. The credentials are not part of the settings: they reach the
-// nodes through the keystore.
-//
-// A bucket that does not resolve yields the zero value, which esadmin
-// rejects before it reaches Elasticsearch.
-func RepositoryConfig(
-	cluster *providersv1.ElasticsearchCluster,
-	storage *SnapshotStorage,
-) esadmin.RepositoryConfig {
-	return RepositoryConfigAt(
-		storage,
-		logicalbackup.ClusterPrefix(storage.Config.BasePath(), cluster.Namespace, cluster.Name),
-	)
-}
-
-// RepositoryConfigAt is RepositoryConfig with the prefix given by the caller.
-// A restore registers a repository over the prefix that the backup wrote
-// under, which is the prefix of the source cluster and not of the cluster the
-// repository is registered on. Everything else is the same: the type and the
-// bucket settings come from the contract, and the credentials reach the nodes
-// through the keystore.
-//
-// A bucket that does not resolve yields the zero value, which esadmin rejects
-// before it reaches Elasticsearch.
-func RepositoryConfigAt(storage *SnapshotStorage, basePath string) esadmin.RepositoryConfig {
-	repo := storage.repositoryOrNil()
-	if repo == nil {
-		return esadmin.RepositoryConfig{}
-	}
-
-	return esadmin.RepositoryConfig{
-		Type:            repo.repositoryType,
-		Bucket:          repo.bucket,
-		BasePath:        basePath,
-		Endpoint:        repo.endpoint,
-		Region:          repo.region,
-		PathStyleAccess: repo.pathStyle,
-	}
 }

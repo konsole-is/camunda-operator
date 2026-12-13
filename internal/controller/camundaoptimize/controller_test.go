@@ -86,10 +86,9 @@ func createSecret(namespace, name string, data map[string]string) {
 // storageKeyOf returns the claim key of the backend that search names.
 func storageKeyOf(search *v1.SearchConfig) string {
 	GinkgoHelper()
-	key, unaddressed := (clusterstorage.Storage{
-		Ref:    clusterstorage.Ref{Kind: clusterstorage.KindSearch},
-		Search: &search.Spec,
-	}).ClaimKey()
+	storage, failure := clusterstorage.NewSearchStorage(search)
+	Expect(failure).To(BeNil())
+	key, unaddressed := storage.ClaimKey()
 	Expect(unaddressed).To(BeNil())
 
 	return key

@@ -100,7 +100,7 @@ type resolver struct {
 // preCheck resolves every reference of optimize, in the documented order: the
 // referenced cluster, the attachment to it, its secondary storage, the claim of
 // the backend, the version gate, the Management Identity contract and its
-// client Secret, the platform config of the cluster, the Elasticsearch
+// client Secret, the platform config of the cluster, the search engine
 // credentials, and the exporter settings already on the cluster. A Secret
 // outside the CamundaOptimize namespace is copied into the returned mirrors,
 // and the input references the copy, so the renderer only ever names Secrets of
@@ -108,10 +108,11 @@ type resolver struct {
 //
 // A failed check returns a *conditions.PreCheckFailure: ClusterAlreadyAttached
 // when another CamundaOptimize holds the cluster, InvalidReference for a
-// dangling reference, StorageTypeMismatch for a cluster that is not on
-// Elasticsearch, UnsupportedVersion for a Camunda minor that the operator
-// does not support or a cluster with spec.secrets below 8.10, VersionMismatch for a minor that differs from the
-// cluster's, MissingSecret for a missing Secret or key, and ExporterConflict when an
+// dangling reference or an unknown search engine, StorageTypeMismatch for a
+// cluster that is not on a search engine, UnsupportedVersion for a Camunda
+// minor that the operator does not support or a cluster with spec.secrets
+// below 8.10, VersionMismatch for a minor that differs from the cluster's,
+// MissingSecret for a missing Secret or key, and ExporterConflict when an
 // exporter setting collides with an entry the user owns. Any other error is a
 // transient API failure.
 func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize) (resolved, error) {
@@ -217,7 +218,7 @@ func (r *Reconciler) preCheck(ctx context.Context, optimize *v1.CamundaOptimize)
 		return out, err
 	}
 
-	if err := res.resolveElasticsearch(ctx, storage, &out); err != nil {
+	if err := res.resolveSearch(ctx, storage, &out); err != nil {
 		return out, err
 	}
 
@@ -473,11 +474,12 @@ func (res *resolver) resolvePlatform(ctx context.Context, cluster *v1.CamundaClu
 	return nil
 }
 
-// resolveElasticsearch fills both storage views: the one the Optimize pods
-// read and the one the exporter patch carries. The contract lives in the
-// namespace of the Optimize instance and of its cluster, so both views name
-// the Secrets of that namespace and the two agree.
-func (res *resolver) resolveElasticsearch(
+// resolveSearch fills both storage views and the engine that names their
+// variables: the one the Optimize pods read and the one the exporter patch
+// carries. The contract lives in the namespace of the Optimize instance and of
+// its cluster, so both views name the Secrets of that namespace and the two
+// agree.
+func (res *resolver) resolveSearch(
 	ctx context.Context,
 	storage *clusterstorage.Storage,
 	out *resolved,
@@ -496,6 +498,7 @@ func (res *resolver) resolveElasticsearch(
 		}
 	}
 	out.Input.Storage = *search
+	out.Input.Engine = storage.Engine
 	out.ExporterStorage = *search
 
 	return nil

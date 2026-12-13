@@ -37,6 +37,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // updateGolden refreshes the golden manifests with the rendered output:
@@ -159,7 +160,7 @@ func assertElasticsearchClusterGoldens(
 	// with a bucket publishes the name.
 	var registeredName string
 	if storage != nil {
-		registeredName = RepositoryName(cluster)
+		registeredName = snapshotrepository.RepositoryName(cluster)
 	}
 
 	scheme := goldenScheme(t)
@@ -389,7 +390,7 @@ func TestStorageContractComponentWritesASearchConfig(t *testing.T) {
 		Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
 	})}
 
-	comp, err := StorageContractComponent(cluster, merged, storage, RepositoryName(cluster))
+	comp, err := StorageContractComponent(cluster, merged, storage, snapshotrepository.RepositoryName(cluster))
 	require.NoError(t, err)
 
 	objects, err := comp.Preview()

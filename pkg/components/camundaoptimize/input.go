@@ -23,6 +23,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/images"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // Input is everything the pure package needs to render one Optimize instance.
@@ -58,6 +59,9 @@ type Input struct {
 	// names, with every Secret reference already pointed at its copy in the
 	// CamundaOptimize namespace.
 	Storage v1.SearchConfigSpec
+	// Engine is the search engine of Storage. It names the Optimize
+	// environment variables of the connection.
+	Engine searchengine.Engine
 	// StorageClaim is the name of the storage claim Lease of the backend that
 	// the referenced cluster writes. It is the camunda.io/storage-claim label
 	// value of the pods, so a cluster that takes the backend over waits for

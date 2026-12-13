@@ -210,7 +210,7 @@ func (r *Reconciler) readRecovery(
 		return "", failure, nil
 	}
 
-	admin, failure, err := clusterstorage.ElasticsearchAdmin(ctx, r.APIReader, storage)
+	admin, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil || failure != nil {
 		return "", failure, err
 	}

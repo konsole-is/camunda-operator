@@ -36,6 +36,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -212,9 +213,11 @@ var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), 
 		Expect(utils.Get(searchResource, optimizeStorage, optimizeNamespace, &optimizeContract)).To(Succeed())
 		Expect(optimizeContract.Spec.Endpoint).To(HavePrefix("https://"))
 		Expect(optimizeContract.Spec.CASecretRef).NotTo(BeNil())
+		resolved, failure := clusterstorage.NewSearchStorage(&optimizeContract)
+		Expect(failure).To(BeNil())
 		// The Optimize of this flow sets no indexReplicas.
 		storage := optimizeContract.Spec
-		exporterEnv = components.ExporterEnv(storage, storage.IndexReplicas(nil))
+		exporterEnv = components.ExporterEnv(resolved.Engine, storage, storage.IndexReplicas(nil))
 
 		By("waiting for Elasticsearch to answer with the credentials of the contract")
 		Eventually(func(g Gomega) {

@@ -4737,7 +4737,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfigspec"
       },
       "spec.engine": {
-        "description": "Engine is the search engine at the endpoint. The only value is\nelasticsearch.",
+        "description": "Engine is the search engine at the endpoint. The only value is\nelasticsearch. It cannot change after the SearchConfig is created.\nTo move to another engine, create a new SearchConfig.",
         "anchor": "#searchconfigspec"
       },
       "spec.nodeCount": {

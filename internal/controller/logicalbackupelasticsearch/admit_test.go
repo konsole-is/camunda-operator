@@ -29,7 +29,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -135,18 +134,20 @@ func zeebeWorkload(hash, endpoint string) *appsv1.StatefulSet {
 
 // searchStorage is the search contract ns/storage at endpoint, which declares
 // the snapshot repository.
-func searchStorage(endpoint, repository string) *clusterstorage.Storage {
-	return &clusterstorage.Storage{
-		Ref: clusterstorage.Ref{
-			Kind: clusterstorage.KindSearch,
-			Key:  types.NamespacedName{Namespace: "ns", Name: "storage"},
-		},
-		Search: &v1.SearchConfigSpec{
+func searchStorage(t *testing.T, endpoint, repository string) *clusterstorage.Storage {
+	t.Helper()
+
+	storage, failure := clusterstorage.NewSearchStorage(&v1.SearchConfig{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "storage"},
+		Spec: v1.SearchConfigSpec{
 			Engine:             v1.SearchEngineElasticsearch,
 			Endpoint:           endpoint,
 			SnapshotRepository: repository,
 		},
-	}
+	})
+	require.Nil(t, failure)
+
+	return storage
 }
 
 // workloadReader is a fake API reader that holds objects.
@@ -158,7 +159,7 @@ func workloadReader(t *testing.T, objects ...client.Object) client.Reader {
 }
 
 func TestZeebeRunsDestinationPinsTheHashOnlyWhenZeebeRunsTheDeclaredEndpoint(t *testing.T) {
-	storage := searchStorage("https://es-new:9200/", "repo")
+	storage := searchStorage(t, "https://es-new:9200/", "repo")
 	res := &logicalbackup.PreCheckResult{
 		Cluster: &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "cc"},
@@ -278,7 +279,7 @@ func TestZeebeRunsDestinationPinsTheHashOnlyWhenZeebeRunsTheDeclaredEndpoint(t *
 // An in-place edit of snapshotRepository reaches the published binding later
 // than the contract. Until then the backup would pin the old repository.
 func TestZeebeRunsDestinationWaitsForTheBindingOfTheDeclaredRepository(t *testing.T) {
-	storage := searchStorage("https://es:9200", "repo")
+	storage := searchStorage(t, "https://es:9200", "repo")
 	res := &logicalbackup.PreCheckResult{
 		Cluster: &v1.CamundaCluster{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "cc"},
