@@ -165,13 +165,13 @@ func checkVersionFloor(version string) error {
 		return err
 	}
 
-	floor := engine.LowestFloor
-	if floor.AllowsVersion(version) {
+	if engine.AllowsLowestVersion(version) {
 		return nil
 	}
 
 	return fmt.Errorf( //nolint:staticcheck // the text is a condition message, and Camunda is a name
-		"Camunda needs Elasticsearch 8.%d or later, or 9.%d or later: the server version is %s",
-		floor.Major8Minor, floor.Major9Minor, version,
+		"Camunda needs %s: the server version is %s",
+		engine.LowestFloorText(),
+		version,
 	)
 }

@@ -35,7 +35,6 @@ func TestForElasticsearch(t *testing.T) {
 		Name:        v1.SearchEngineElasticsearch,
 		DisplayName: "Elasticsearch",
 		CamundaType: "elasticsearch",
-		LowestFloor: camundaversion.ESFloor{Major8Minor: 19, Major9Minor: 2},
 		Storage: StorageKeys{
 			URL:                     camundaconfig.KeyElasticsearchURL,
 			Username:                camundaconfig.KeyElasticsearchUsername,
@@ -107,22 +106,6 @@ func TestAllowsVersion(t *testing.T) {
 	}
 }
 
-func TestLowestFloorAcceptsEveryMinor(t *testing.T) {
-	engine, err := For(v1.SearchEngineElasticsearch)
-	require.NoError(t, err)
-
-	// 8.9 accepts 8.19 and 9.2, and 8.10 accepts 8.19 and 9.4, so the lowest
-	// floor is 8.19 and 9.2.
-	for version, want := range map[string]bool{
-		"8.19.0": true, "8.20.1": true, "8.18.9": false,
-		"9.0.0": false, "9.1.4": false, "9.2.0": true, "9.3.1": true, "9.4.0": true,
-		"10.0.0": true, "7.17.0": false,
-		"9.2": false, "v9.2.0": false, "": false,
-	} {
-		assert.Equal(t, want, engine.LowestFloor.AllowsVersion(version), version)
-	}
-}
-
 func TestFloorText(t *testing.T) {
 	engine, err := For(v1.SearchEngineElasticsearch)
 	require.NoError(t, err)
@@ -136,4 +119,27 @@ func TestFloorText(t *testing.T) {
 
 		assert.Equal(t, want, engine.FloorText(facts), minor)
 	}
+}
+
+func TestAllowsLowestVersion(t *testing.T) {
+	engine, err := For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
+
+	// 8.9 accepts 8.19 and 9.2, and 8.10 accepts 8.19 and 9.4, so the lowest
+	// floor is 8.19 and 9.2.
+	for version, want := range map[string]bool{
+		"8.19.0": true, "8.20.1": true, "8.18.9": false,
+		"9.0.0": false, "9.1.4": false, "9.2.0": true, "9.3.1": true, "9.4.0": true,
+		"10.0.0": true, "7.17.0": false,
+		"9.2": false, "v9.2.0": false, "": false,
+	} {
+		assert.Equal(t, want, engine.AllowsLowestVersion(version), version)
+	}
+}
+
+func TestLowestFloorText(t *testing.T) {
+	engine, err := For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
+
+	assert.Equal(t, "Elasticsearch 8.19 or later, or 9.2 or later", engine.LowestFloorText())
 }
