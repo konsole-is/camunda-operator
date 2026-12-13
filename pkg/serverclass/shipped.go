@@ -20,7 +20,6 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"slices"
 	"strings"
 	"time"
 
@@ -54,7 +53,11 @@ func NewShipped(c client.Client, name string, objects func() []client.Object) *S
 // or when ctx ends, so a failed write never stops the manager.
 func (s *Shipped) Start(ctx context.Context) error {
 	log := logf.FromContext(ctx).WithName(s.name)
-	kinds := s.kinds()
+	var names []string
+	for _, obj := range s.objects() {
+		names = append(names, s.kindOf(obj))
+	}
+	kinds := strings.Join(names, " and ")
 	delay := s.retryDelay
 
 	for {
@@ -74,18 +77,6 @@ func (s *Shipped) Start(ctx context.Context) error {
 	}
 }
 
-// kinds names the kinds of the objects, the last one first: the objects come
-// in the order they are created, and the class that names the others comes
-// last.
-func (s *Shipped) kinds() string {
-	var kinds []string
-	for _, obj := range slices.Backward(s.objects()) {
-		kinds = append(kinds, kindOf(obj))
-	}
-
-	return strings.Join(kinds, " and ")
-}
-
 // NeedLeaderElection reports true, so that only the leader replica creates
 // the objects.
 func (s *Shipped) NeedLeaderElection() bool {
@@ -98,7 +89,7 @@ func (s *Shipped) NeedLeaderElection() bool {
 func (s *Shipped) Apply(ctx context.Context) error {
 	for _, obj := range s.objects() {
 		if err := s.createIfAbsent(ctx, obj); err != nil {
-			return fmt.Errorf("creating %s %q: %w", kindOf(obj), obj.GetName(), err)
+			return fmt.Errorf("creating %s %q: %w", s.kindOf(obj), obj.GetName(), err)
 		}
 	}
 
@@ -121,8 +112,12 @@ func (s *Shipped) createIfAbsent(ctx context.Context, obj client.Object) error {
 	return nil
 }
 
-// kindOf names the kind of obj by its Go type, which is the name of the kind.
-// A new object carries no kind of its own.
-func kindOf(obj client.Object) string {
-	return reflect.Indirect(reflect.ValueOf(obj)).Type().Name()
+// kindOf asks the scheme, because a new object carries no kind of its own.
+func (s *Shipped) kindOf(obj client.Object) string {
+	gvk, err := s.client.GroupVersionKindFor(obj)
+	if err != nil {
+		return reflect.Indirect(reflect.ValueOf(obj)).Type().Name()
+	}
+
+	return gvk.Kind
 }

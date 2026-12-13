@@ -18,7 +18,9 @@ package serverclass_test
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -132,6 +134,73 @@ func TestApplyStopsAtTheFirstError(t *testing.T) {
 	assert.True(t, apierrors.IsForbidden(err))
 	assert.ErrorContains(t, err, `creating ConfigMap "settings"`)
 	assert.Equal(t, 1, creates)
+}
+
+func TestApplyStopsAtAFailedRead(t *testing.T) {
+	var creates int
+	c := shippedClient(t, interceptor.Funcs{
+		Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+			return apierrors.NewForbidden(schema.GroupResource{}, "settings", nil)
+		},
+		Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error {
+			creates++
+			return nil
+		},
+	})
+
+	err := serverclass.NewShipped(c, "shipped", shippedObjects).Apply(t.Context())
+
+	assert.True(t, apierrors.IsForbidden(err), "got %v", err)
+	assert.Zero(t, creates)
+}
+
+// A new object carries no kind of its own, and a client that does not know
+// its type cannot name the kind.
+func TestApplyNamesTheKindOfATypeThatTheSchemeLacks(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(scheme))
+	c := fake.NewClientBuilder().WithScheme(scheme).Build()
+
+	err := serverclass.NewShipped(c, "shipped", shippedObjects).Apply(t.Context())
+
+	assert.ErrorContains(t, err, `creating ConfigMap "settings"`)
+}
+
+func TestStartTriesAgainAfterAFailedApply(t *testing.T) {
+	var creates int
+	c := shippedClient(t, interceptor.Funcs{
+		Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+			creates++
+			if creates == 1 {
+				return errors.New("refused")
+			}
+			return c.Create(ctx, obj, opts...)
+		},
+	})
+	shipped := serverclass.NewShipped(c, "shipped", shippedObjects)
+	serverclass.SetRetryDelay(shipped, time.Millisecond)
+
+	require.NoError(t, shipped.Start(t.Context()))
+
+	assert.Equal(t, 1+len(shippedObjects()), creates)
+	require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: "shipped"}, &v1.DatabaseServerClass{}))
+}
+
+func TestStartReturnsWhenTheContextEnds(t *testing.T) {
+	var creates int
+	c := shippedClient(t, interceptor.Funcs{
+		Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error {
+			creates++
+			return errors.New("refused")
+		},
+	})
+	shipped := serverclass.NewShipped(c, "shipped", shippedObjects)
+	serverclass.SetRetryDelay(shipped, time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+
+	assert.NoError(t, shipped.Start(ctx))
+	assert.Greater(t, creates, 1, "Start tried only once")
 }
 
 func TestShippedNeedsLeaderElection(t *testing.T) {
