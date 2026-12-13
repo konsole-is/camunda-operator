@@ -20,24 +20,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The condition vocabulary of a DatabaseServerClass and a SearchServerClass.
-// A class controller outside this operator reports the same type and reasons.
-const (
-	// ConditionAccepted reports whether the controller that the class names
-	// can serve the class.
-	ConditionAccepted = "Accepted"
-	// ReasonAccepted is the Accepted reason when the controller serves the
-	// class.
-	ReasonAccepted = "Accepted"
-	// ReasonInvalidParameters is the Accepted reason when parametersRef names
-	// a settings object that is missing, of a kind that the controller does
-	// not read, or that holds a value the controller cannot use.
-	ReasonInvalidParameters = "InvalidParameters"
-	// ReasonInvalidSizes is the Accepted reason when a size offer of the
-	// class has a negative amount, or a limit that is less than its request.
-	ReasonInvalidSizes = "InvalidSizes"
-)
-
 // DatabaseServerClassSpec defines the desired state of DatabaseServerClass.
 type DatabaseServerClassSpec struct {
 	// Controller names the controller that serves the database servers of

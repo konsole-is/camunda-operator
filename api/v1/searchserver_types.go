@@ -97,6 +97,31 @@ type SearchServerSpec struct {
 	Suspend bool `json:"suspend,omitempty"`
 }
 
+// ReasonECKNotInstalled is the Ready reason of a SearchServer of the class
+// eck on an operator that started without the ECK CRDs.
+const ReasonECKNotInstalled = "ECKNotInstalled"
+
+// The component conditions of a SearchServer of the class eck.
+const (
+	// ConditionCredentialsReady reports whether the file-realm user Secret and
+	// the roles Secret of the server are applied.
+	ConditionCredentialsReady = "CredentialsReady"
+	// ConditionElasticsearchReady reports whether the ECK Elasticsearch
+	// resource is ready.
+	ConditionElasticsearchReady = "ElasticsearchReady"
+	// ConditionStorageContractReady reports whether the SearchConfig that
+	// the server publishes is applied and the user Secret behind it exists.
+	ConditionStorageContractReady = "StorageContractReady"
+	// ConditionKeystoreReady reports whether the keystore entries that the
+	// bucket of spec.backupStorage needs are applied.
+	ConditionKeystoreReady = "KeystoreReady"
+	// ConditionSnapshotRepositoryReady reports whether the snapshot
+	// repository of the server is registered in Elasticsearch.
+	ConditionSnapshotRepositoryReady = "SnapshotRepositoryReady"
+	// ConditionMetricsReady reports whether the exporter is ready.
+	ConditionMetricsReady = "MetricsReady"
+)
+
 // SearchServerStatus is the observed state of a SearchServer.
 type SearchServerStatus struct {
 	// ObservedGeneration is the last generation that the controller of the

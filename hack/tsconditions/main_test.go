@@ -202,6 +202,70 @@ func TestGenerateShowsANewConditionConstant(t *testing.T) {
 	assert.Contains(t, set(t, after, "exampleGadgetConditionTypes"), "SprocketReady")
 }
 
+// classConditions holds a marked block of condition types and a reason, in a
+// file that declares no kind.
+const classConditions = `package v1
+
+// +tsconditions:kinds=Widget,Gadget
+const (
+	ConditionAccepted = "Accepted"
+	ReasonAccepted = "Accepted"
+)
+`
+
+func TestAMarkedBlockBelongsToEachNamedKind(t *testing.T) {
+	api := writeAPI(t, map[string]map[string]string{
+		"v1": {
+			"groupversion_info.go": exampleGroupInfo,
+			"widget_types.go": widgetTypes +
+				"\n// +tsconditions:kinds=Gadget\nconst ConditionCrankReady = \"CrankReady\"\n",
+			"gadget_types.go": gadgetTypes,
+		},
+	})
+
+	out, err := generate(api)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"BeltReady", "GearsReady", "Ready"}, set(t, out, "exampleWidgetConditionTypes"))
+	assert.Equal(t, []string{"CrankReady", "Ready"}, set(t, out, "exampleGadgetConditionTypes"))
+	assert.Empty(t, set(t, out, "exampleSharedConditionTypes"))
+}
+
+func TestAMarkedBlockInAFileWithoutAKind(t *testing.T) {
+	api := writeAPI(t, map[string]map[string]string{
+		"v1": {
+			"groupversion_info.go": exampleGroupInfo,
+			"class_conditions.go":  classConditions,
+			"widget_types.go":      widgetTypes,
+			"gadget_types.go":      gadgetTypes,
+			"thingamajig_types.go": "package v1\n\n// +kubebuilder:object:root=true\ntype Thingamajig struct{}\n",
+		},
+	})
+
+	out, err := generate(api)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"Accepted", "BeltReady", "GearsReady", "Ready"},
+		set(t, out, "exampleWidgetConditionTypes"))
+	assert.Equal(t, []string{"Accepted", "Ready"}, set(t, out, "exampleGadgetConditionTypes"))
+	assert.Equal(t, []string{"Ready"}, set(t, out, "exampleThingamajigConditionTypes"))
+}
+
+func TestAMarkerThatNamesAnUnknownKindFails(t *testing.T) {
+	api := writeAPI(t, map[string]map[string]string{
+		"v1": {
+			"groupversion_info.go": exampleGroupInfo,
+			"class_conditions.go":  classConditions,
+			"widget_types.go":      widgetTypes,
+		},
+	})
+
+	_, err := generate(api)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(),
+		"+tsconditions:kinds names Gadget, which the group example.camunda.io does not declare")
+}
+
 func TestGenerateRefuses(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -268,4 +332,12 @@ func TestGenerateReadsTheConditionTypesOfTheRealAPI(t *testing.T) {
 	assert.Subset(t, set(t, out, "coreDatabaseServerConditionTypes"), []string{"ClusterReady"})
 	assert.Subset(t, set(t, out, "pluginsSharedConditionTypes"), []string{"Accepted", "Applied"})
 	assert.Contains(t, set(t, out, "fleetEnvironmentConditionTypes"), "Ready")
+
+	class := []string{"Accepted", "MirroredSecretsReady", "Ready"}
+	assert.Equal(t, class, set(t, out, "coreDatabaseServerClassConditionTypes"))
+	assert.Equal(t, class, set(t, out, "coreSearchServerClassConditionTypes"))
+	assert.Equal(t, []string{
+		"CredentialsReady", "ElasticsearchReady", "KeystoreReady", "MetricsReady",
+		"MirroredSecretsReady", "Ready", "SnapshotRepositoryReady", "StorageContractReady",
+	}, set(t, out, "coreSearchServerConditionTypes"))
 }
