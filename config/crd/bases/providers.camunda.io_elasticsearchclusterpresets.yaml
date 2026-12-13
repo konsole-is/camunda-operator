@@ -1124,8 +1124,9 @@ spec:
                             type: object
                           type: array
                         secretName:
-                          description: SecretName is the Secret, in the namespace
-                            of the ElasticsearchCluster.
+                          description: |-
+                            SecretName is the Secret, in the namespace of the ElasticsearchCluster
+                            or the SearchServer that loads it.
                           minLength: 1
                           type: string
                       required:

@@ -167,6 +167,18 @@ export const coreSearchConfigConditionTypes = [
 ] as const;
 export type CoreSearchConfigConditionType = (typeof coreSearchConfigConditionTypes)[number];
 
+export const coreSearchServerConditionTypes = [
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreSearchServerConditionType = (typeof coreSearchServerConditionTypes)[number];
+
+export const coreSearchServerClassConditionTypes = [
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreSearchServerClassConditionType = (typeof coreSearchServerClassConditionTypes)[number];
+
 export const fleetSharedConditionTypes = [
 ] as const;
 export type FleetSharedConditionType = (typeof fleetSharedConditionTypes)[number];
@@ -243,6 +255,11 @@ export const providersCloudNativePGSettingsConditionTypes = [
   "Ready",
 ] as const;
 export type ProvidersCloudNativePGSettingsConditionType = (typeof providersCloudNativePGSettingsConditionTypes)[number];
+
+export const providersECKSettingsConditionTypes = [
+  "Ready",
+] as const;
+export type ProvidersECKSettingsConditionType = (typeof providersECKSettingsConditionTypes)[number];
 
 export const providersElasticsearchClusterConditionTypes = [
   "CredentialsReady",

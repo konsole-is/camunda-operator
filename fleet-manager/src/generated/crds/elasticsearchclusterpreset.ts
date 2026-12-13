@@ -899,7 +899,8 @@ export interface ElasticsearchClusterPresetSpec {
         path: string;
       }[];
       /**
-       * SecretName is the Secret, in the namespace of the ElasticsearchCluster.
+       * SecretName is the Secret, in the namespace of the ElasticsearchCluster
+       * or the SearchServer that loads it.
        */
       secretName: string;
     }[];

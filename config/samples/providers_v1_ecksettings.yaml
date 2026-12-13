@@ -1,0 +1,11 @@
+apiVersion: providers.camunda.io/v1
+kind: ECKSettings
+metadata:
+  labels:
+    app.kubernetes.io/name: camunda-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: default
+spec:
+  storageClassName: standard
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain

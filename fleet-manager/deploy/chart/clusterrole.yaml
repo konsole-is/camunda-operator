@@ -51,12 +51,14 @@ rules:
       - camundaoptimizes
       - databaseservers
       - databaseserverclasses
+      - searchservers
+      - searchserverclasses
       - databases
       - databasebackups
       - databaserestores
     verbs: [get, list, watch]
   - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusters]
+    resources: [elasticsearchclusters, ecksettings]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]

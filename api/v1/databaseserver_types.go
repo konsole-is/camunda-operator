@@ -140,7 +140,8 @@ type DatabaseServerPITR struct {
 	RetentionDays int32 `json:"retentionDays"`
 }
 
-// The reasons of a DatabaseServer that each class controller reports.
+// The reasons of a DatabaseServer and a SearchServer that each class
+// controller reports.
 const (
 	// ReasonClassNotAccepted is the Ready reason of a server whose class the
 	// controller of the class cannot use, for example because the settings of
@@ -157,6 +158,9 @@ const (
 	// ReasonBackupStorageMissing is the Ready reason of a server that asks for
 	// pitr on a class that needs backupStorage for it, and sets none.
 	ReasonBackupStorageMissing = "BackupStorageMissing"
+	// ReasonEngineNotServed is the Ready reason of a SearchServer whose class
+	// does not serve the engine of the server.
+	ReasonEngineNotServed = "EngineNotServed"
 )
 
 // The per-component conditions of a DatabaseServer of the class

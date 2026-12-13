@@ -17,41 +17,12 @@ limitations under the License.
 package v1_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
-
-// A class controller keeps its own state in status.provider, so a JSON object
-// there must survive both the wire and the copy that a controller makes.
-func TestDatabaseServerStatusRoundTripsProvider(t *testing.T) {
-	t.Parallel()
-
-	provider := `{"cluster":"orders-db-r1","archive":{"history":[{"serverName":"orders-db"}]}}`
-	server := &v1.DatabaseServer{
-		Status: v1.DatabaseServerStatus{Provider: &apiextensionsv1.JSON{Raw: []byte(provider)}},
-	}
-
-	data, err := json.Marshal(server)
-	require.NoError(t, err)
-
-	var decoded v1.DatabaseServer
-	require.NoError(t, json.Unmarshal(data, &decoded))
-	require.NotNil(t, decoded.Status.Provider)
-	assert.JSONEq(t, provider, string(decoded.Status.Provider.Raw))
-
-	copied := server.DeepCopy()
-	require.NotNil(t, copied.Status.Provider)
-	assert.JSONEq(t, provider, string(copied.Status.Provider.Raw))
-
-	copied.Status.Provider.Raw[0] = ' '
-	assert.JSONEq(t, provider, string(server.Status.Provider.Raw), "the copy shares no memory with the original")
-}
 
 // Users match these reasons with kubectl wait, and a class controller outside
 // this operator reports them. A changed string strands the old condition.

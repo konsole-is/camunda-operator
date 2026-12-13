@@ -40,7 +40,8 @@ type SecureSettingEntry struct {
 // of every Elasticsearch node. Elasticsearch reads credentials only from the
 // keystore, never from the settings of a snapshot repository.
 type SecureSettingsSource struct {
-	// SecretName is the Secret, in the namespace of the ElasticsearchCluster.
+	// SecretName is the Secret, in the namespace of the ElasticsearchCluster
+	// or the SearchServer that loads it.
 	// +kubebuilder:validation:MinLength=1
 	SecretName string `json:"secretName"`
 	// Entries maps single keys to keystore entries. An empty list loads
