@@ -1592,12 +1592,12 @@ spec:
               name: orders-camunda-license
         - name: SPRING_PROFILES_ACTIVE
           value: broker,consolidated-auth
-        - name: JAVA_TOOL_OPTIONS
-          value: -XX:+ExitOnOutOfMemoryError -Xmx1g
         - name: ZEEBE_BROKER_GATEWAY_ENABLE
           value: "false"
         - name: CAMUNDA_FEATURE_FLAG
           value: "true"
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:+ExitOnOutOfMemoryError -Xmx1g
         image: registry.example.com/camunda/camunda:8.9.0
         imagePullPolicy: IfNotPresent
         livenessProbe:
@@ -1684,11 +1684,11 @@ spec:
 status:
   availableReplicas: 3
   currentReplicas: 3
-  currentRevision: orders-zeebe-34d8f1ce7d
+  currentRevision: orders-zeebe-57b4111b85
   observedGeneration: 1
   readyReplicas: 3
   replicas: 3
-  updateRevision: orders-zeebe-34d8f1ce7d
+  updateRevision: orders-zeebe-57b4111b85
   updatedReplicas: 3
 ---
 apiVersion: coordination.k8s.io/v1
@@ -6997,7 +6997,7 @@ metadata:
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
     company.com/team: automation-ops
-    controller-revision-hash: orders-zeebe-34d8f1ce7d
+    controller-revision-hash: orders-zeebe-57b4111b85
     statefulset.kubernetes.io/pod-name: orders-zeebe-0
   managedFields:
   - apiVersion: v1
@@ -7312,12 +7312,12 @@ spec:
           name: orders-camunda-license
     - name: SPRING_PROFILES_ACTIVE
       value: broker,consolidated-auth
-    - name: JAVA_TOOL_OPTIONS
-      value: -XX:+ExitOnOutOfMemoryError -Xmx1g
     - name: ZEEBE_BROKER_GATEWAY_ENABLE
       value: "false"
     - name: CAMUNDA_FEATURE_FLAG
       value: "true"
+    - name: JAVA_TOOL_OPTIONS
+      value: -XX:+ExitOnOutOfMemoryError -Xmx1g
     image: registry.example.com/camunda/camunda:8.9.0
     imagePullPolicy: IfNotPresent
     livenessProbe:
@@ -7446,7 +7446,7 @@ metadata:
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
     company.com/team: automation-ops
-    controller-revision-hash: orders-zeebe-34d8f1ce7d
+    controller-revision-hash: orders-zeebe-57b4111b85
     statefulset.kubernetes.io/pod-name: orders-zeebe-1
   managedFields:
   - apiVersion: v1
@@ -7761,12 +7761,12 @@ spec:
           name: orders-camunda-license
     - name: SPRING_PROFILES_ACTIVE
       value: broker,consolidated-auth
-    - name: JAVA_TOOL_OPTIONS
-      value: -XX:+ExitOnOutOfMemoryError -Xmx1g
     - name: ZEEBE_BROKER_GATEWAY_ENABLE
       value: "false"
     - name: CAMUNDA_FEATURE_FLAG
       value: "true"
+    - name: JAVA_TOOL_OPTIONS
+      value: -XX:+ExitOnOutOfMemoryError -Xmx1g
     image: registry.example.com/camunda/camunda:8.9.0
     imagePullPolicy: IfNotPresent
     livenessProbe:
@@ -7895,7 +7895,7 @@ metadata:
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-ae94f6f59ac2aa5fdb9944a5db3486c3c2315550
     company.com/team: automation-ops
-    controller-revision-hash: orders-zeebe-34d8f1ce7d
+    controller-revision-hash: orders-zeebe-57b4111b85
     statefulset.kubernetes.io/pod-name: orders-zeebe-2
   managedFields:
   - apiVersion: v1
@@ -8210,12 +8210,12 @@ spec:
           name: orders-camunda-license
     - name: SPRING_PROFILES_ACTIVE
       value: broker,consolidated-auth
-    - name: JAVA_TOOL_OPTIONS
-      value: -XX:+ExitOnOutOfMemoryError -Xmx1g
     - name: ZEEBE_BROKER_GATEWAY_ENABLE
       value: "false"
     - name: CAMUNDA_FEATURE_FLAG
       value: "true"
+    - name: JAVA_TOOL_OPTIONS
+      value: -XX:+ExitOnOutOfMemoryError -Xmx1g
     image: registry.example.com/camunda/camunda:8.9.0
     imagePullPolicy: IfNotPresent
     livenessProbe:

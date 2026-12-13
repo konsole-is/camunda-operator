@@ -822,6 +822,57 @@ func TestRenderExtraEnvWinsByName(t *testing.T) {
 	assert.Equal(t, []corev1.EnvFromSource{{Prefix: "GLOBAL_"}}, gateway.envFrom)
 }
 
+// An override of an operator setting sits in the user layer, after the entry
+// that it refers to, so that Kubernetes expands the reference.
+func TestRenderOverrideComesAfterTheEntryItRefersTo(t *testing.T) {
+	t.Parallel()
+
+	in := newInput(t, func(in *Input) {
+		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{
+			{Name: "CUSTOM_NAME", Value: "x"},
+			{Name: "CAMUNDA_CLUSTER_NAME", Value: "$(CUSTOM_NAME)"},
+		}
+		in.Effective = NewEffective(in.Cluster.Spec)
+	})
+
+	for _, component := range []string{ComponentZeebe, ComponentConnectors} {
+		env := render(in, process(t, in, component)).env
+		assert.Equal(t, in.Cluster.Spec.ExtraEnv, env[len(env)-2:], component)
+	}
+}
+
+// An override with a plain value leaves one entry of its name, at the
+// position of the user entry.
+func TestRenderOverrideTakesThePositionOfTheUserEntry(t *testing.T) {
+	t.Parallel()
+
+	in := newInput(t, func(in *Input) {
+		in.Cluster.Spec.ExtraEnv = []corev1.EnvVar{
+			{Name: "CAMUNDA_CLUSTER_NAME", Value: "x"},
+			{Name: "FOO", Value: "global"},
+		}
+		in.Cluster.Spec.Zeebe = &v1.ZeebeSpec{WorkloadSpec: v1.WorkloadSpec{
+			ExtraEnv: []corev1.EnvVar{{Name: "CAMUNDA_CLUSTER_NAME", Value: "y"}},
+		}}
+		in.Effective = NewEffective(in.Cluster.Spec)
+	})
+	env := render(in, process(t, in, ComponentZeebe)).env
+
+	want := []corev1.EnvVar{{Name: "CAMUNDA_CLUSTER_NAME", Value: "y"}, {Name: "FOO", Value: "global"}}
+	assert.Equal(t, want, env[len(env)-2:])
+	assert.Equal(t, 1, countEnv(env, "CAMUNDA_CLUSTER_NAME"))
+}
+
+func countEnv(env []corev1.EnvVar, name string) int {
+	count := 0
+	for _, e := range env {
+		if e.Name == name {
+			count++
+		}
+	}
+	return count
+}
+
 // An embedded web application's extraEnv applies to its host process; the
 // host's own entry wins over it.
 func TestRenderEmbeddedAppEnvAppliesToHost(t *testing.T) {

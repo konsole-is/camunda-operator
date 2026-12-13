@@ -575,7 +575,7 @@ The operator renders its own environment first. Then it adds your entries in thi
 3. The `extraEnv` of every embedded web application that the process hosts.
 4. The `extraEnv` of the process itself.
 
-A later entry with the same name wins, and your entry replaces an operator entry with the same name. `extraEnvFrom` sources are added in the same order. Connectors get the top-level entries and their own block only.
+A later entry with the same name wins, and your entry replaces an operator entry with the same name. Your entry keeps its place in your list, so it can refer to an earlier entry with `$(NAME)`. `extraEnvFrom` sources are added in the same order. Connectors get the top-level entries and their own block only.
 
 When two tools apply the cluster, for example your GitOps tool and the operator, each `extraEnv` list merges by name. Each tool owns the entries that it applies, and another tool can add entries next to them. An entry sets `value` or `valueFrom`, never both. A [CamundaManagementCluster](camundamanagementcluster.md) that serves the cluster owns four names, see [Management plane](#management-plane). `extraEnvFrom` and `spec.backup.dump.extraEnv` do not merge. A tool that applies one of these lists replaces the whole list.
 
