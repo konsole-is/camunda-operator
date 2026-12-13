@@ -53,7 +53,7 @@ func classWithSettings() *v1.DatabaseServerClass {
 		ObjectMeta: metav1.ObjectMeta{Name: "cloudnative-pg"},
 		Spec: v1.DatabaseServerClassSpec{
 			Controller: components.ControllerName,
-			ParametersRef: &v1.DatabaseServerClassParametersRef{
+			ParametersRef: &v1.ClassParametersRef{
 				Group: providersv1.GroupVersion.Group,
 				Kind:  components.SettingsKind,
 				Name:  "default",
@@ -117,7 +117,7 @@ func TestResolveSettingsWithoutReferenceHasNone(t *testing.T) {
 func TestResolveSettingsRefusesAnotherKind(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]v1.DatabaseServerClassParametersRef{
+	cases := map[string]v1.ClassParametersRef{
 		"another group": {Group: "example.com", Kind: components.SettingsKind, Name: "default"},
 		"another kind":  {Group: providersv1.GroupVersion.Group, Kind: "ConfigMap", Name: "default"},
 	}

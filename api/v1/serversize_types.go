@@ -20,15 +20,15 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
-// DatabaseServerSize is the size of a database server. It has two forms. A
+// ServerSize is the size of a server. It has two forms. A
 // class that runs the database in pods reads resources. A class that orders
 // a managed database from a cloud provider reads instanceClass. A size can
 // set both forms, so that one value suits each kind of class.
 // +kubebuilder:validation:XValidation:rule="has(self.resources) || has(self.instanceClass)",message="size needs resources, instanceClass, or both"
-type DatabaseServerSize struct {
+type ServerSize struct {
 	// Resources are the CPU and memory of each database instance.
 	// +optional
-	Resources *DatabaseServerResources `json:"resources,omitempty"`
+	Resources *ServerResources `json:"resources,omitempty"`
 	// InstanceClass is the instance type of a managed database, as the cloud
 	// provider names it, for example db.t4g.medium.
 	// +kubebuilder:validation:MaxLength=63
@@ -37,10 +37,10 @@ type DatabaseServerSize struct {
 	InstanceClass string `json:"instanceClass,omitempty"`
 }
 
-// DatabaseServerResources are the CPU and memory of each database instance.
+// ServerResources are the CPU and memory of each database instance.
 // An amount must not be negative, and a limit must not be less than its
 // request.
-type DatabaseServerResources struct {
+type ServerResources struct {
 	// Requests are the CPU and memory that the scheduler keeps free for each
 	// instance.
 	// +optional

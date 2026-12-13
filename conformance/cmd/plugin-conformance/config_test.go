@@ -143,7 +143,7 @@ func sampleClassConfig() conformance.ClassConfig {
 		Namespace: "conformance-managed-postgres",
 		Server: v1.DatabaseServerSpec{
 			Version:       "17",
-			Size:          &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"},
+			Size:          &v1.ServerSize{InstanceClass: "db.t4g.medium"},
 			Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
 			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "conformance-bucket"},

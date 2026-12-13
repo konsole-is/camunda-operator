@@ -201,7 +201,7 @@ var _ = Describe("DatabaseServer class", func() {
 			ObjectMeta: metav1.ObjectMeta{Name: className},
 			Spec: v1.DatabaseServerClassSpec{
 				Controller: components.ControllerName,
-				ParametersRef: &v1.DatabaseServerClassParametersRef{
+				ParametersRef: &v1.ClassParametersRef{
 					Group: providersv1.GroupVersion.Group,
 					Kind:  components.SettingsKind,
 					Name:  settings.Name,
@@ -251,9 +251,9 @@ var _ = Describe("DatabaseServer class", func() {
 		var class v1.DatabaseServerClass
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: server.Spec.Class}, &class)).To(Succeed())
 		original := class.DeepCopy()
-		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+		class.Spec.Sizes = []v1.ServerSizeOffer{{
 			Name: "small",
-			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{Memory: new(resource.MustParse("2Gi"))},
 				Limits:   &v1.CPUAndMemory{Memory: new(resource.MustParse("1Gi"))},
 			}},
@@ -278,7 +278,7 @@ var _ = Describe("DatabaseServer class", func() {
 
 	It("reports SizeFormMissing for a server with only size.instanceClass", func() {
 		server := serverInNewNamespace(components.ShippedClass, func(spec *v1.DatabaseServerSpec) {
-			spec.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
+			spec.Size = &v1.ServerSize{InstanceClass: "db.t4g.medium"}
 		})
 
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonSizeFormMissing)

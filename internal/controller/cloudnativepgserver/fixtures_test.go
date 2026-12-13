@@ -37,8 +37,8 @@ const (
 
 // serverSize is the size of the servers of the specs: the smallest one that
 // the class cloudnative-pg serves.
-func serverSize() *v1.DatabaseServerSize {
-	return &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+func serverSize() *v1.ServerSize {
+	return &v1.ServerSize{Resources: &v1.ServerResources{
 		Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
 	}}
 }

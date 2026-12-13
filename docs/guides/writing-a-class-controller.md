@@ -353,7 +353,7 @@ func TestClassConformance(t *testing.T) {
 		Namespace: "conformance-managed-postgres",
 		Server: v1.DatabaseServerSpec{
 			Version: "17",
-			Size:    &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"},
+			Size:    &v1.ServerSize{InstanceClass: "db.t4g.medium"},
 			Storage: &v1.DatabaseServerStorage{Size: &storage},
 			PITR:    &v1.DatabaseServerPITR{RetentionDays: 1},
 			BackupStorage: &v1.DatabaseServerBackupStorage{

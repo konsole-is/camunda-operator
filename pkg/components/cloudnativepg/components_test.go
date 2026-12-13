@@ -97,7 +97,7 @@ func goldenMinimalDatabaseServer() goldenFixture {
 			Spec: v1.DatabaseServerSpec{
 				Class:      ShippedClass,
 				ReleaseRef: "camunda-8-9",
-				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Size: &v1.ServerSize{Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{
 						CPU:    new(resource.MustParse("1")),
 						Memory: new(resource.MustParse("2Gi")),
@@ -130,7 +130,7 @@ func goldenRealisticDatabaseServer() goldenFixture {
 			Spec: v1.DatabaseServerSpec{
 				Class:   ShippedClass,
 				Version: "17",
-				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Size: &v1.ServerSize{Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{
 						CPU:    new(resource.MustParse("2")),
 						Memory: new(resource.MustParse("4Gi")),

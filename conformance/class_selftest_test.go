@@ -222,7 +222,7 @@ func installEchoClass() {
 		ObjectMeta: metav1.ObjectMeta{Name: echoClass},
 		Spec: v1.DatabaseServerClassSpec{
 			Controller: echoController,
-			ParametersRef: &v1.DatabaseServerClassParametersRef{
+			ParametersRef: &v1.ClassParametersRef{
 				Group: echoclass.SettingsGVK.Group,
 				Kind:  echoclass.SettingsGVK.Kind,
 				Name:  "default",
@@ -284,7 +284,7 @@ func classRun(opts echoclass.Options) ClassConfig {
 		Namespace: namespace,
 		Server: v1.DatabaseServerSpec{
 			Version: "17",
-			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: &v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{
 					CPU:    new(resource.MustParse("100m")),
 					Memory: new(resource.MustParse("256Mi")),

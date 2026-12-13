@@ -209,9 +209,9 @@ var _ = Describe("DatabaseServerClass finalizer", func() {
 		settings := newSettings()
 		create(settings)
 		class := newClass(settings.Name)
-		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+		class.Spec.Sizes = []v1.ServerSizeOffer{{
 			Name: "small",
-			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: quantity("-1")},
 			}},
 		}}

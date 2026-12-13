@@ -257,7 +257,7 @@ func parameterCause(name, value string) string {
 }
 
 // resourceRequirements maps size.resources to the resources of a container.
-func resourceRequirements(size *v1.DatabaseServerResources) *corev1.ResourceRequirements {
+func resourceRequirements(size *v1.ServerResources) *corev1.ResourceRequirements {
 	return &corev1.ResourceRequirements{
 		Requests: resourceList(size.Requests),
 		Limits:   resourceList(size.Limits),

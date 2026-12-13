@@ -105,7 +105,7 @@ func (s *Shipped) Apply(ctx context.Context) error {
 				ObjectMeta: metav1.ObjectMeta{Name: components.ShippedClass},
 				Spec: v1.DatabaseServerClassSpec{
 					Controller: components.ControllerName,
-					ParametersRef: &v1.DatabaseServerClassParametersRef{
+					ParametersRef: &v1.ClassParametersRef{
 						Group: providersv1.GroupVersion.Group,
 						Kind:  components.SettingsKind,
 						Name:  components.ShippedSettings,

@@ -35,7 +35,7 @@ func validClassConfig() ClassConfig {
 		Namespace: "conformance-managed-postgres",
 		Server: v1.DatabaseServerSpec{
 			Version: "17",
-			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: &v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
 			}},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
@@ -67,7 +67,7 @@ func TestClassConfigValidateRefusesEachBrokenField(t *testing.T) {
 		{"an empty version", func(c *ClassConfig) { c.Server.Version = "" }, "server.version is empty"},
 		{
 			"the size form resources without size.resources",
-			func(c *ClassConfig) { c.Server.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"} },
+			func(c *ClassConfig) { c.Server.Size = &v1.ServerSize{InstanceClass: "db.t4g.medium"} },
 			"server.size.resources is unset",
 		},
 		{

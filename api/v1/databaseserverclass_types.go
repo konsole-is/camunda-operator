@@ -57,7 +57,7 @@ type DatabaseServerClassSpec struct {
 	// the controller does not read, Accepted is False with the reason
 	// InvalidParameters.
 	// +optional
-	ParametersRef *DatabaseServerClassParametersRef `json:"parametersRef,omitempty"`
+	ParametersRef *ClassParametersRef `json:"parametersRef,omitempty"`
 	// Sizes are the sizes that the class offers. Each entry has a name, a
 	// description, and a size. A tool such as the fleet manager copies the
 	// values of an offer into a new server. A server does not keep the name
@@ -73,12 +73,12 @@ type DatabaseServerClassSpec struct {
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=32
 	// +optional
-	Sizes []DatabaseServerSizeOffer `json:"sizes,omitempty"`
+	Sizes []ServerSizeOffer `json:"sizes,omitempty"`
 }
 
-// DatabaseServerClassParametersRef names the cluster-scoped settings object of
+// ClassParametersRef names the cluster-scoped settings object of
 // a class.
-type DatabaseServerClassParametersRef struct {
+type ClassParametersRef struct {
 	// Group is the API group of the settings object, for example
 	// providers.camunda.io.
 	// +kubebuilder:validation:MinLength=1
@@ -98,8 +98,8 @@ type DatabaseServerClassParametersRef struct {
 	Name string `json:"name"`
 }
 
-// DatabaseServerSizeOffer is one size that a class offers.
-type DatabaseServerSizeOffer struct {
+// ServerSizeOffer is one size that a class offers.
+type ServerSizeOffer struct {
 	// Name identifies the offer in the class, for example small.
 	// +kubebuilder:validation:MaxLength=63
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
@@ -112,7 +112,7 @@ type DatabaseServerSizeOffer struct {
 	Description string `json:"description,omitempty"`
 	// Size is the size that the offer gives a server.
 	// +required
-	Size DatabaseServerSize `json:"size"`
+	Size ServerSize `json:"size"`
 }
 
 // DatabaseServerClassStatus is the observed state of a DatabaseServerClass.

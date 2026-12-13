@@ -110,7 +110,7 @@ var _ = Describe("The size rules of the database server options", func() {
 	DescribeTable(
 		"agree with the DatabaseServer schema on a size",
 		func(size string, valid bool) {
-			var parsed v1.DatabaseServerSize
+			var parsed v1.ServerSize
 			Expect(json.Unmarshal([]byte(size), &parsed)).To(Succeed())
 
 			admitted := serverAdmitted(func(spec *v1.DatabaseServerSpec) { spec.Size = &parsed })

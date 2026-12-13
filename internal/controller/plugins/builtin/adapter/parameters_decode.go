@@ -71,7 +71,7 @@ func DecodeStrict(raw *apiextensionsv1.JSON, target any) error {
 // checked then. A size that serversize.Check refuses returns a
 // *conditions.PreCheckFailure with reason InvalidParameters, whose message
 // names the parameter that the size came from. No size passes.
-func CheckServerSize(base, override *v1.DatabaseServerSize) error {
+func CheckServerSize(base, override *v1.ServerSize) error {
 	field, size := "spec.parameters.size", base
 	if override != nil {
 		field, size = "spec.parameters.overrides.size", override

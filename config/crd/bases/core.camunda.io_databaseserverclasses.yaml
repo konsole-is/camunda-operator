@@ -116,7 +116,7 @@ spec:
                   offer, the resource, and the amount. The servers of the class do not
                   read the offers, so they keep running.
                 items:
-                  description: DatabaseServerSizeOffer is one size that a class offers.
+                  description: ServerSizeOffer is one size that a class offers.
                   properties:
                     description:
                       description: |-

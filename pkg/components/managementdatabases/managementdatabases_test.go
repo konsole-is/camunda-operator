@@ -52,7 +52,7 @@ func TestServerSetsTheClassTheVersionTheSizeTheContractAndTheStorageClass(t *tes
 	v := goldenValues(planedatabases.Identity)
 	v.StorageClassName = new("encrypted")
 	v.Instances = new(int32(2))
-	v.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
+	v.Size = &v1.ServerSize{InstanceClass: "db.t4g.medium"}
 
 	server := Server(v)
 
@@ -93,7 +93,7 @@ func TestServerIsOneThatTheCloudNativePGClassServes(t *testing.T) {
 	t.Parallel()
 
 	v := goldenValues(planedatabases.Identity)
-	v.Size = &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+	v.Size = &v1.ServerSize{Resources: &v1.ServerResources{
 		Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 	}}
 

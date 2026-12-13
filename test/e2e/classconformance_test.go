@@ -53,7 +53,7 @@ var _ = Describe("Class conformance", Ordered, Label(utils.LabelClassConformance
 				Namespace: classRunNamespace,
 				Server: v1.DatabaseServerSpec{
 					Version: os.Getenv(envPostgresVersion),
-					Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Size: &v1.ServerSize{Resources: &v1.ServerResources{
 						Requests: &v1.CPUAndMemory{
 							CPU:    new(resource.MustParse("100m")),
 							Memory: new(resource.MustParse("256Mi")),

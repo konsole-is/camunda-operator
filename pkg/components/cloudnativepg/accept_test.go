@@ -37,7 +37,7 @@ func acceptClass(settings string) *v1.DatabaseServerClass {
 		ObjectMeta: metav1.ObjectMeta{Name: ShippedClass},
 		Spec: v1.DatabaseServerClassSpec{
 			Controller: ControllerName,
-			ParametersRef: &v1.DatabaseServerClassParametersRef{
+			ParametersRef: &v1.ClassParametersRef{
 				Group: providersv1.GroupVersion.Group, Kind: SettingsKind, Name: settings,
 			},
 		},
@@ -66,9 +66,9 @@ func TestAcceptClassRefusesAnInvalidSizeOffer(t *testing.T) {
 
 	class := acceptClass("")
 	class.Spec.ParametersRef = nil
-	class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+	class.Spec.Sizes = []v1.ServerSizeOffer{{
 		Name: "small",
-		Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+		Size: v1.ServerSize{Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{Memory: new(resource.MustParse("2Gi"))},
 			Limits:   &v1.CPUAndMemory{Memory: new(resource.MustParse("1Gi"))},
 		}},

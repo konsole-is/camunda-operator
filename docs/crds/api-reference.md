@@ -411,7 +411,7 @@ CPUAndMemory is an amount of CPU and of memory, as Kubernetes quantities.
 
 
 _Appears in:_
-- [DatabaseServerResources](#databaseserverresources)
+- [ServerResources](#serverresources)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -815,6 +815,25 @@ _Appears in:_
 | `operate` _[ReleaseEnvSpec](#releaseenvspec)_ | Operate holds the environment of Operate. |  | Optional: \{\} <br /> |
 | `tasklist` _[ReleaseEnvSpec](#releaseenvspec)_ | Tasklist holds the environment of Tasklist. |  | Optional: \{\} <br /> |
 | `admin` _[ReleaseEnvSpec](#releaseenvspec)_ | Admin holds the environment of the Admin web application. |  | Optional: \{\} <br /> |
+
+
+#### ClassParametersRef
+
+
+
+ClassParametersRef names the cluster-scoped settings object of
+a class.
+
+
+
+_Appears in:_
+- [DatabaseServerClassSpec](#databaseserverclassspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `group` _string_ | Group is the API group of the settings object, for example<br />providers.camunda.io. |  | MaxLength: 253 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `kind` _string_ | Kind is the kind of the settings object, for example<br />CloudNativePGSettings. |  | MaxLength: 63 <br />MinLength: 1 <br />Required: \{\} <br /> |
+| `name` _string_ | Name is the name of the settings object. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
 
 
 #### ClusterAdminSpec
@@ -1448,25 +1467,6 @@ CloudNativePGSettings at its start, when they do not exist.
 | `status` _[DatabaseServerClassStatus](#databaseserverclassstatus)_ | status defines the observed state of DatabaseServerClass |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerClassParametersRef
-
-
-
-DatabaseServerClassParametersRef names the cluster-scoped settings object of
-a class.
-
-
-
-_Appears in:_
-- [DatabaseServerClassSpec](#databaseserverclassspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `group` _string_ | Group is the API group of the settings object, for example<br />providers.camunda.io. |  | MaxLength: 253 <br />MinLength: 1 <br />Required: \{\} <br /> |
-| `kind` _string_ | Kind is the kind of the settings object, for example<br />CloudNativePGSettings. |  | MaxLength: 63 <br />MinLength: 1 <br />Required: \{\} <br /> |
-| `name` _string_ | Name is the name of the settings object. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
-
-
 #### DatabaseServerClassSpec
 
 
@@ -1481,8 +1481,8 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `controller` _string_ | Controller names the controller that serves the database servers of<br />this class, as a name with a domain prefix, for example<br />camunda.io/cloudnative-pg. The operator serves the class<br />camunda.io/cloudnative-pg. A class that no controller serves gets no<br />status. Controller cannot change after the class is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/[a-z0-9]([-a-z0-9._]*[a-z0-9])?$` <br />Required: \{\} <br /> |
-| `parametersRef` _[DatabaseServerClassParametersRef](#databaseserverclassparametersref)_ | ParametersRef names a cluster-scoped object that holds the settings of<br />the controller for this class. Its kind depends on the controller. The<br />class camunda.io/cloudnative-pg reads a CloudNativePGSettings of<br />providers.camunda.io. When the object is missing, or is of a kind that<br />the controller does not read, Accepted is False with the reason<br />InvalidParameters. |  | Optional: \{\} <br /> |
-| `sizes` _[DatabaseServerSizeOffer](#databaseserversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most 32 sizes.<br />An amount of an offer must not be negative, and a limit must not be<br />less than its request. When an offer breaks one of these rules,<br />Accepted is False with the reason InvalidSizes. The message names the<br />offer, the resource, and the amount. The servers of the class do not<br />read the offers, so they keep running. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
+| `parametersRef` _[ClassParametersRef](#classparametersref)_ | ParametersRef names a cluster-scoped object that holds the settings of<br />the controller for this class. Its kind depends on the controller. The<br />class camunda.io/cloudnative-pg reads a CloudNativePGSettings of<br />providers.camunda.io. When the object is missing, or is of a kind that<br />the controller does not read, Accepted is False with the reason<br />InvalidParameters. |  | Optional: \{\} <br /> |
+| `sizes` _[ServerSizeOffer](#serversizeoffer) array_ | Sizes are the sizes that the class offers. Each entry has a name, a<br />description, and a size. A tool such as the fleet manager copies the<br />values of an offer into a new server. A server does not keep the name<br />of the offer, so a change to an offer changes no server. A class<br />without sizes offers free input. A class offers at most 32 sizes.<br />An amount of an offer must not be negative, and a limit must not be<br />less than its request. When an offer breaks one of these rules,<br />Accepted is False with the reason InvalidSizes. The message names the<br />offer, the resource, and the amount. The servers of the class do not<br />read the offers, so they keep running. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 
 
 #### DatabaseServerClassStatus
@@ -1655,64 +1655,6 @@ _Appears in:_
 | `completedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletedAt is when the server answered the request. It is unset while<br />the recovery runs. |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerResources
-
-
-
-DatabaseServerResources are the CPU and memory of each database instance.
-An amount must not be negative, and a limit must not be less than its
-request.
-
-
-
-_Appears in:_
-- [DatabaseServerSize](#databaseserversize)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `requests` _[CPUAndMemory](#cpuandmemory)_ | Requests are the CPU and memory that the scheduler keeps free for each<br />instance. |  | Optional: \{\} <br /> |
-| `limits` _[CPUAndMemory](#cpuandmemory)_ | Limits are the most CPU and memory that each instance can use. |  | Optional: \{\} <br /> |
-
-
-#### DatabaseServerSize
-
-
-
-DatabaseServerSize is the size of a database server. It has two forms. A
-class that runs the database in pods reads resources. A class that orders
-a managed database from a cloud provider reads instanceClass. A size can
-set both forms, so that one value suits each kind of class.
-
-
-
-_Appears in:_
-- [DatabaseServerSizeOffer](#databaseserversizeoffer)
-- [DatabaseServerSpec](#databaseserverspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `resources` _[DatabaseServerResources](#databaseserverresources)_ | Resources are the CPU and memory of each database instance. |  | Optional: \{\} <br /> |
-| `instanceClass` _string_ | InstanceClass is the instance type of a managed database, as the cloud<br />provider names it, for example db.t4g.medium. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-
-
-#### DatabaseServerSizeOffer
-
-
-
-DatabaseServerSizeOffer is one size that a class offers.
-
-
-
-_Appears in:_
-- [DatabaseServerClassSpec](#databaseserverclassspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `name` _string_ | Name identifies the offer in the class, for example small. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
-| `description` _string_ | Description tells a person what the offer is for, for example "For<br />development". |  | MaxLength: 256 <br />Optional: \{\} <br /> |
-| `size` _[DatabaseServerSize](#databaseserversize)_ | Size is the size that the offer gives a server. |  | Required: \{\} <br /> |
-
-
 #### DatabaseServerSpec
 
 
@@ -1729,7 +1671,7 @@ _Appears in:_
 | `class` _string_ | Class names the cluster-scoped DatabaseServerClass of the server. The<br />controller that the class names provides the server. Class cannot<br />change after the server is created. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />PostgreSQL major version. A version on the server wins over the<br />release. |  | Optional: \{\} <br /> |
 | `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". The server refuses a version below 14, also when it comes from<br />the release. 14 is the lowest PostgreSQL major of the Camunda minors<br />that the operator supports. A CamundaCluster on a minor with a higher<br />floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL<br />15 or later. Required unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
-| `size` _[DatabaseServerSize](#databaseserversize)_ | Size is the size of each database instance. A class reads one form of<br />it. A class that runs the database in pods reads size.resources. A class<br />that orders a managed database reads size.instanceClass. A server that<br />lacks the form of its class is not Ready, with the reason<br />SizeFormMissing. An amount must not be negative, and a limit must not be<br />less than its request. |  | Optional: \{\} <br /> |
+| `size` _[ServerSize](#serversize)_ | Size is the size of each database instance. A class reads one form of<br />it. A class that runs the database in pods reads size.resources. A class<br />that orders a managed database reads size.instanceClass. A server that<br />lacks the form of its class is not Ready, with the reason<br />SizeFormMissing. An amount must not be negative, and a limit must not be<br />less than its request. |  | Optional: \{\} <br /> |
 | `instances` _integer_ | Instances is the number of database instances. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `storage` _[DatabaseServerStorage](#databaseserverstorage)_ | Storage is the storage of each database instance. A managed database<br />can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
 | `pitr` _[DatabaseServerPITR](#databaseserverpitr)_ | PITR asks for point-in-time recovery. Without it, no point-in-time<br />restore can reach the server, and its contract publishes<br />pitr.enabled false. |  | Optional: \{\} <br /> |
@@ -4131,6 +4073,64 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `store` _[SecretStoreSpec](#secretstorespec)_ | Store is the one store that the cluster reads secrets from. |  |  |
 | `cache` _[SecretCacheSpec](#secretcachespec)_ | Cache configures the cache of resolved secrets. When it is not set,<br />Camunda keeps its defaults: a ttl of 20m and a maxSize of 1000. |  | Optional: \{\} <br /> |
+
+
+#### ServerResources
+
+
+
+ServerResources are the CPU and memory of each database instance.
+An amount must not be negative, and a limit must not be less than its
+request.
+
+
+
+_Appears in:_
+- [ServerSize](#serversize)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `requests` _[CPUAndMemory](#cpuandmemory)_ | Requests are the CPU and memory that the scheduler keeps free for each<br />instance. |  | Optional: \{\} <br /> |
+| `limits` _[CPUAndMemory](#cpuandmemory)_ | Limits are the most CPU and memory that each instance can use. |  | Optional: \{\} <br /> |
+
+
+#### ServerSize
+
+
+
+ServerSize is the size of a server. It has two forms. A
+class that runs the database in pods reads resources. A class that orders
+a managed database from a cloud provider reads instanceClass. A size can
+set both forms, so that one value suits each kind of class.
+
+
+
+_Appears in:_
+- [DatabaseServerSpec](#databaseserverspec)
+- [ServerSizeOffer](#serversizeoffer)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `resources` _[ServerResources](#serverresources)_ | Resources are the CPU and memory of each database instance. |  | Optional: \{\} <br /> |
+| `instanceClass` _string_ | InstanceClass is the instance type of a managed database, as the cloud<br />provider names it, for example db.t4g.medium. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+
+
+#### ServerSizeOffer
+
+
+
+ServerSizeOffer is one size that a class offers.
+
+
+
+_Appears in:_
+- [DatabaseServerClassSpec](#databaseserverclassspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | Name identifies the offer in the class, for example small. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+| `description` _string_ | Description tells a person what the offer is for, for example "For<br />development". |  | MaxLength: 256 <br />Optional: \{\} <br /> |
+| `size` _[ServerSize](#serversize)_ | Size is the size that the offer gives a server. |  | Required: \{\} <br /> |
 
 
 #### ServiceAccountSpec

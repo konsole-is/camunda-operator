@@ -36,7 +36,7 @@ func newClass(settings string) *v1.DatabaseServerClass {
 		ObjectMeta: metav1.ObjectMeta{Name: "class-" + utilrand.String(8)},
 		Spec: v1.DatabaseServerClassSpec{
 			Controller: components.ControllerName,
-			ParametersRef: &v1.DatabaseServerClassParametersRef{
+			ParametersRef: &v1.ClassParametersRef{
 				Group: providersv1.GroupVersion.Group,
 				Kind:  components.SettingsKind,
 				Name:  settings,

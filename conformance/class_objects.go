@@ -209,7 +209,7 @@ func otherSizeForm(spec v1.DatabaseServerSpec, form SizeForm) v1.DatabaseServerS
 	out := *spec.DeepCopy()
 	keep := out.Size
 	if keep == nil {
-		keep = &v1.DatabaseServerSize{}
+		keep = &v1.ServerSize{}
 	}
 
 	switch form {
@@ -218,16 +218,16 @@ func otherSizeForm(spec v1.DatabaseServerSpec, form SizeForm) v1.DatabaseServerS
 		if instanceClass == "" {
 			instanceClass = "conformance.small"
 		}
-		out.Size = &v1.DatabaseServerSize{InstanceClass: instanceClass}
+		out.Size = &v1.ServerSize{InstanceClass: instanceClass}
 	default:
 		resources := keep.Resources
 		if resources == nil {
-			resources = &v1.DatabaseServerResources{Requests: &v1.CPUAndMemory{
+			resources = &v1.ServerResources{Requests: &v1.CPUAndMemory{
 				CPU:    new(resource.MustParse("100m")),
 				Memory: new(resource.MustParse("128Mi")),
 			}}
 		}
-		out.Size = &v1.DatabaseServerSize{Resources: resources}
+		out.Size = &v1.ServerSize{Resources: resources}
 	}
 
 	return out

@@ -3442,15 +3442,15 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.size.instanceClass": {
         "description": "InstanceClass is the instance type of a managed database, as the cloud\nprovider names it, for example db.t4g.medium.",
-        "anchor": "#databaseserversize"
+        "anchor": "#serversize"
       },
       "spec.size.resources": {
         "description": "Resources are the CPU and memory of each database instance.",
-        "anchor": "#databaseserversize"
+        "anchor": "#serversize"
       },
       "spec.size.resources.limits": {
         "description": "Limits are the most CPU and memory that each instance can use.",
-        "anchor": "#databaseserverresources"
+        "anchor": "#serverresources"
       },
       "spec.size.resources.limits.cpu": {
         "description": "CPU is an amount of CPU, for example 500m or 2.",
@@ -3462,7 +3462,7 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.size.resources.requests": {
         "description": "Requests are the CPU and memory that the scheduler keeps free for each\ninstance.",
-        "anchor": "#databaseserverresources"
+        "anchor": "#serverresources"
       },
       "spec.size.resources.requests.cpu": {
         "description": "CPU is an amount of CPU, for example 500m or 2.",
@@ -3592,15 +3592,15 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.parametersRef.group": {
         "description": "Group is the API group of the settings object, for example\nproviders.camunda.io.",
-        "anchor": "#databaseserverclassparametersref"
+        "anchor": "#classparametersref"
       },
       "spec.parametersRef.kind": {
         "description": "Kind is the kind of the settings object, for example\nCloudNativePGSettings.",
-        "anchor": "#databaseserverclassparametersref"
+        "anchor": "#classparametersref"
       },
       "spec.parametersRef.name": {
         "description": "Name is the name of the settings object.",
-        "anchor": "#databaseserverclassparametersref"
+        "anchor": "#classparametersref"
       },
       "spec.sizes": {
         "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most 32 sizes.\n\nAn amount of an offer must not be negative, and a limit must not be\nless than its request. When an offer breaks one of these rules,\nAccepted is False with the reason InvalidSizes. The message names the\noffer, the resource, and the amount. The servers of the class do not\nread the offers, so they keep running.",
@@ -3608,27 +3608,27 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.sizes.description": {
         "description": "Description tells a person what the offer is for, for example \"For\ndevelopment\".",
-        "anchor": "#databaseserversizeoffer"
+        "anchor": "#serversizeoffer"
       },
       "spec.sizes.name": {
         "description": "Name identifies the offer in the class, for example small.",
-        "anchor": "#databaseserversizeoffer"
+        "anchor": "#serversizeoffer"
       },
       "spec.sizes.size": {
         "description": "Size is the size that the offer gives a server.",
-        "anchor": "#databaseserversizeoffer"
+        "anchor": "#serversizeoffer"
       },
       "spec.sizes.size.instanceClass": {
         "description": "InstanceClass is the instance type of a managed database, as the cloud\nprovider names it, for example db.t4g.medium.",
-        "anchor": "#databaseserversize"
+        "anchor": "#serversize"
       },
       "spec.sizes.size.resources": {
         "description": "Resources are the CPU and memory of each database instance.",
-        "anchor": "#databaseserversize"
+        "anchor": "#serversize"
       },
       "spec.sizes.size.resources.limits": {
         "description": "Limits are the most CPU and memory that each instance can use.",
-        "anchor": "#databaseserverresources"
+        "anchor": "#serverresources"
       },
       "spec.sizes.size.resources.limits.cpu": {
         "description": "CPU is an amount of CPU, for example 500m or 2.",
@@ -3640,7 +3640,7 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.sizes.size.resources.requests": {
         "description": "Requests are the CPU and memory that the scheduler keeps free for each\ninstance.",
-        "anchor": "#databaseserverresources"
+        "anchor": "#serverresources"
       },
       "spec.sizes.size.resources.requests.cpu": {
         "description": "CPU is an amount of CPU, for example 500m or 2.",

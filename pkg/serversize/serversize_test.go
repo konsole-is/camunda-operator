@@ -37,25 +37,25 @@ func amount(s string) *resource.Quantity {
 func TestCheckPassesAValidSize(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]v1.DatabaseServerSize{
+	cases := map[string]v1.ServerSize{
 		"no resources":                       {InstanceClass: "db.t4g.medium"},
-		"resources without amounts":          {Resources: &v1.DatabaseServerResources{}},
+		"resources without amounts":          {Resources: &v1.ServerResources{}},
 		"an instance class of 63 characters": {InstanceClass: strings.Repeat("a", 63)},
-		"requests only": {Resources: &v1.DatabaseServerResources{
+		"requests only": {Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
 		}},
-		"limits only": {Resources: &v1.DatabaseServerResources{
+		"limits only": {Resources: &v1.ServerResources{
 			Limits: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
 		}},
-		"a limit equal to its request": {Resources: &v1.DatabaseServerResources{
+		"a limit equal to its request": {Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
 			Limits:   &v1.CPUAndMemory{CPU: amount("1000m"), Memory: amount("2048Mi")},
 		}},
-		"a memory request without a memory limit": {Resources: &v1.DatabaseServerResources{
+		"a memory request without a memory limit": {Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
 			Limits:   &v1.CPUAndMemory{CPU: amount("2")},
 		}},
-		"zero amounts": {Resources: &v1.DatabaseServerResources{
+		"zero amounts": {Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{CPU: amount("0"), Memory: amount("0")},
 			Limits:   &v1.CPUAndMemory{CPU: amount("0"), Memory: amount("0")},
 		}},
@@ -74,25 +74,25 @@ func TestCheckNamesEachWrongAmount(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
-		size v1.DatabaseServerSize
+		size v1.ServerSize
 		want string
 	}{
 		"cpu": {
-			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: amount("2")},
 				Limits:   &v1.CPUAndMemory{CPU: amount("500m")},
 			}},
 			want: "the CPU limit 500m is less than the CPU request 2",
 		},
 		"memory": {
-			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{Memory: amount("2Gi")},
 				Limits:   &v1.CPUAndMemory{Memory: amount("1Gi")},
 			}},
 			want: "the memory limit 1Gi is less than the memory request 2Gi",
 		},
 		"both": {
-			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: amount("2"), Memory: amount("2Gi")},
 				Limits:   &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("1Gi")},
 			}},
@@ -100,35 +100,35 @@ func TestCheckNamesEachWrongAmount(t *testing.T) {
 				"and the memory limit 1Gi is less than the memory request 2Gi",
 		},
 		"no form": {
-			size: v1.DatabaseServerSize{},
+			size: v1.ServerSize{},
 			want: "size needs resources, instanceClass, or both",
 		},
 		"an instance class with a character the pattern refuses": {
-			size: v1.DatabaseServerSize{InstanceClass: "db_t4g"},
+			size: v1.ServerSize{InstanceClass: "db_t4g"},
 			want: `instanceClass "db_t4g" does not match ` + serversize.InstanceClassPattern,
 		},
 		"an uppercase instance class": {
-			size: v1.DatabaseServerSize{InstanceClass: "DB.T4G.MEDIUM"},
+			size: v1.ServerSize{InstanceClass: "DB.T4G.MEDIUM"},
 			want: `instanceClass "DB.T4G.MEDIUM" does not match ` + serversize.InstanceClassPattern,
 		},
 		"an instance class of 64 characters": {
-			size: v1.DatabaseServerSize{InstanceClass: strings.Repeat("a", 64)},
+			size: v1.ServerSize{InstanceClass: strings.Repeat("a", 64)},
 			want: "instanceClass is 64 characters long, and the most is 63",
 		},
 		"a negative request alone": {
-			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: amount("-1")},
 			}},
 			want: "the CPU request -1 is negative",
 		},
 		"a negative limit alone": {
-			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			size: v1.ServerSize{Resources: &v1.ServerResources{
 				Limits: &v1.CPUAndMemory{Memory: amount("-1Gi")},
 			}},
 			want: "the memory limit -1Gi is negative",
 		},
 		"a negative request and a negative limit": {
-			size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{Memory: amount("-2Gi")},
 				Limits:   &v1.CPUAndMemory{CPU: amount("-500m")},
 			}},

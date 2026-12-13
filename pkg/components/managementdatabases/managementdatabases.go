@@ -39,7 +39,7 @@ type Values struct {
 	// Version is the PostgreSQL major version of the server.
 	Version string
 	// Size is the size of each instance of the server.
-	Size *v1.DatabaseServerSize
+	Size *v1.ServerSize
 	// Instances is the number of instances. Nil leaves the choice to the
 	// class.
 	Instances *int32

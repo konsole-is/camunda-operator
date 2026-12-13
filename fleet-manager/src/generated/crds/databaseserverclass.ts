@@ -67,7 +67,7 @@ export interface DatabaseServerClassSpec {
    *
    * @maxItems 32
    *
-   * Items: DatabaseServerSizeOffer is one size that a class offers.
+   * Items: ServerSizeOffer is one size that a class offers.
    */
   sizes?: {
     /**

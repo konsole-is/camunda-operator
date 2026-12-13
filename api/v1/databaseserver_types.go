@@ -63,7 +63,7 @@ type DatabaseServerSpec struct {
 	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits) || !has(self.resources.requests.cpu) || !has(self.resources.limits.cpu) || !quantity(string(self.resources.limits.cpu)).isLessThan(quantity(string(self.resources.requests.cpu)))",message="size.resources.limits.cpu must not be less than size.resources.requests.cpu"
 	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits) || !has(self.resources.requests.memory) || !has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity(string(self.resources.requests.memory)))",message="size.resources.limits.memory must not be less than size.resources.requests.memory"
 	// +optional
-	Size *DatabaseServerSize `json:"size,omitempty"`
+	Size *ServerSize `json:"size,omitempty"`
 	// Instances is the number of database instances. Defaults to 1. One
 	// instance has no failover. If its node goes away, the server is down
 	// until the volume is attached again.
