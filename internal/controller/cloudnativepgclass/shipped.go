@@ -29,9 +29,8 @@ import (
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverclasses,verbs=get;create
 // +kubebuilder:rbac:groups=providers.camunda.io,resources=cloudnativepgsettings,verbs=get;create
 
-// NewShipped returns a Shipped that creates the shipped settings
-// components.ShippedSettings and the shipped class components.ShippedClass,
-// each time the manager starts. It reads and creates through c.
+// NewShipped returns a Shipped that creates the settings components.ShippedSettings
+// and the class components.ShippedClass each time the manager starts.
 func NewShipped(c client.Client) *serverclass.Shipped {
 	return serverclass.NewShipped(c, "cloudnativepgclass-shipped", shippedObjects)
 }

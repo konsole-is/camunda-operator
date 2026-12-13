@@ -26,6 +26,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
 type recordingIndexer struct {
@@ -57,4 +58,34 @@ func TestIndexKeysEachServerByItsClassOnce(t *testing.T) {
 	assert.Equal(t, []string{"orders"}, index(serverOf("camunda", "orders")))
 	assert.Empty(t, index(serverOf("camunda", "")), "a server that names no class")
 	assert.Empty(t, index(&v1.DatabaseServerClass{}), "an object of another kind")
+}
+
+func TestIndexRefusesAnIncompleteController(t *testing.T) {
+	t.Parallel()
+
+	for name, change := range map[string]func(*serverclass.Controller){
+		"no name":          func(k *serverclass.Controller) { k.Name = "" },
+		"no settings kind": func(k *serverclass.Controller) { k.Settings.Kind = "" },
+		"no Classes.New":   func(k *serverclass.Controller) { k.Classes.New = nil },
+		"no Classes.List":  func(k *serverclass.Controller) { k.Classes.List = nil },
+		"no Classes.Of":    func(k *serverclass.Controller) { k.Classes.Of = nil },
+		"no Servers.New":   func(k *serverclass.Controller) { k.Servers.New = nil },
+		"no Servers.List":  func(k *serverclass.Controller) { k.Servers.List = nil },
+		"no Servers.Field": func(k *serverclass.Controller) { k.Servers.Field = "" },
+		"no ClassOf":       func(k *serverclass.Controller) { k.Servers.ClassOf = nil },
+		"Of refuses New": func(k *serverclass.Controller) {
+			k.Classes.New = func() client.Object { return &v1.DatabaseServer{} }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			mgr := &indexManager{indexer: &recordingIndexer{indexes: map[string][]client.IndexerFunc{}}}
+			k := testController
+			change(&k)
+
+			require.Error(t, k.Index(mgr))
+			assert.Empty(t, mgr.indexer.indexes)
+		})
+	}
 }

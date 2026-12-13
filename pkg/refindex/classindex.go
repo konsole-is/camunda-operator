@@ -32,7 +32,6 @@ type classIndex struct {
 	field  string
 }
 
-// ensuredClassIndexes records which class indexes are already registered.
 var ensuredClassIndexes = map[classIndex]bool{}
 
 // EnsureClassIndex registers on mgr, once for each type of server and field,

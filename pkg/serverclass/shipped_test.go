@@ -37,8 +37,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
-// shippedObjects returns a settings object and a class that names it, in the
-// order that a class controller creates them.
+// shippedObjects returns a settings object and a class, in the order that a
+// class controller creates them.
 func shippedObjects() []client.Object {
 	return []client.Object{
 		&corev1.ConfigMap{
@@ -162,6 +162,21 @@ func TestApplyNamesTheKindOfATypeThatTheSchemeLacks(t *testing.T) {
 	err := serverclass.NewShipped(c, "shipped", shippedObjects).Apply(t.Context())
 
 	assert.ErrorContains(t, err, `creating ConfigMap "settings"`)
+}
+
+func TestApplyNamesTheKindOfTheScheme(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(scheme))
+	scheme.AddKnownTypeWithName(corev1.SchemeGroupVersion.WithKind("Settings"), &corev1.ConfigMap{})
+	c := fake.NewClientBuilder().WithScheme(scheme).WithInterceptorFuncs(interceptor.Funcs{
+		Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error {
+			return errors.New("refused")
+		},
+	}).Build()
+
+	err := serverclass.NewShipped(c, "shipped", shippedObjects).Apply(t.Context())
+
+	assert.ErrorContains(t, err, `creating Settings "settings"`)
 }
 
 func TestStartTriesAgainAfterAFailedApply(t *testing.T) {

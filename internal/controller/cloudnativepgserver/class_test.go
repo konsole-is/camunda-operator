@@ -51,36 +51,6 @@ func classReader(t *testing.T, objects ...client.Object) client.Reader {
 	return fake.NewClientBuilder().WithScheme(s).WithObjects(objects...).Build()
 }
 
-// serverOfClass returns a server that names class.
-func serverOfClass(class string) *v1.DatabaseServer {
-	return &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"},
-		Spec:       v1.DatabaseServerSpec{Class: class},
-	}
-}
-
-func TestServedClassIgnoresAMissingClass(t *testing.T) {
-	t.Parallel()
-
-	_, served, err := components.Controller.Served(t.Context(), classReader(t), serverOfClass("missing").Spec.Class)
-	require.NoError(t, err)
-	assert.False(t, served)
-}
-
-func TestServedClassIgnoresAnotherController(t *testing.T) {
-	t.Parallel()
-
-	other := &v1.DatabaseServerClass{
-		ObjectMeta: metav1.ObjectMeta{Name: "other"},
-		Spec:       v1.DatabaseServerClassSpec{Controller: "example.com/other"},
-	}
-
-	server := serverOfClass("other")
-	_, served, err := components.Controller.Served(t.Context(), classReader(t, other), server.Spec.Class)
-	require.NoError(t, err)
-	assert.False(t, served)
-}
-
 func TestServedClassServesItsOwn(t *testing.T) {
 	t.Parallel()
 
@@ -89,8 +59,7 @@ func TestServedClassServesItsOwn(t *testing.T) {
 		Spec:       v1.DatabaseServerClassSpec{Controller: components.ControllerName},
 	}
 
-	server := serverOfClass(components.ShippedClass)
-	class, served, err := components.Controller.Served(t.Context(), classReader(t, own), server.Spec.Class)
+	class, served, err := components.Controller.Served(t.Context(), classReader(t, own), components.ShippedClass)
 	require.NoError(t, err)
 	require.True(t, served)
 	assert.Equal(t, components.ClassOf(own), class)

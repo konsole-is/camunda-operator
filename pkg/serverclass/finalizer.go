@@ -30,10 +30,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// Finalize keeps the finalizer k.Name on a class that k serves while a
-// server names it, read through c and then live. done reports that the pass
-// ends with res and err, and a write that loses a conflict ends it with a
-// requeue after requeue. class carries the written object afterwards.
+// Finalize adds the finalizer k.Name to a live class, and removes it from a
+// deleted class that no server names, read through c and then live. done
+// reports that the pass ends with res and err. A write that loses a conflict
+// ends it with a requeue after requeue. class carries the written object
+// afterwards.
 func (k Controller) Finalize(
 	ctx context.Context,
 	c client.Client,

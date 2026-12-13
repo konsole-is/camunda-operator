@@ -78,7 +78,8 @@ func pointing() serverclass.Class {
 	}
 }
 
-// classObject returns a class called name of the controller called owner.
+// classObject returns a class called name of the controller called owner
+// whose parametersRef names the settings object called settings.
 func classObject(name, owner, settings string) *v1.DatabaseServerClass {
 	return &v1.DatabaseServerClass{
 		ObjectMeta: metav1.ObjectMeta{Name: name},

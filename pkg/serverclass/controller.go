@@ -61,7 +61,7 @@ type Servers struct {
 	ClassOf func(client.Object) string
 }
 
-// Serves reports whether k serves the class.
+// Serves reports whether the spec.controller of the class is k.Name.
 func (k Controller) Serves(c Class) bool {
 	return c.Controller == k.Name
 }
@@ -119,9 +119,37 @@ func (k Controller) Served(ctx context.Context, r client.Reader, name string) (C
 	return class, true, nil
 }
 
-// Index registers the index k.Servers.Field on mgr, once for each manager,
-// server type, and field. Each controller that lists the servers of a class
-// calls it in its SetupWithManager.
+// Index checks k and registers the index k.Servers.Field on mgr, once for each
+// manager. Call it in the SetupWithManager of each controller that lists the
+// servers of a class.
 func (k Controller) Index(mgr ctrl.Manager) error {
+	if err := k.check(); err != nil {
+		return err
+	}
+
 	return refindex.EnsureClassIndex(mgr, k.Servers.New(), k.Servers.Field, k.Servers.ClassOf)
+}
+
+func (k Controller) check() error {
+	for field, missing := range map[string]bool{
+		"Name":            k.Name == "",
+		"Settings.Kind":   k.Settings.Kind == "",
+		"Classes.New":     k.Classes.New == nil,
+		"Classes.List":    k.Classes.List == nil,
+		"Classes.Of":      k.Classes.Of == nil,
+		"Servers.New":     k.Servers.New == nil,
+		"Servers.List":    k.Servers.List == nil,
+		"Servers.Field":   k.Servers.Field == "",
+		"Servers.ClassOf": k.Servers.ClassOf == nil,
+	} {
+		if missing {
+			return fmt.Errorf("class controller %q: %s is not set", k.Name, field)
+		}
+	}
+
+	if _, ok := k.Classes.Of(k.Classes.New()); !ok {
+		return fmt.Errorf("class controller %q: Classes.Of refuses the object of Classes.New", k.Name)
+	}
+
+	return nil
 }
