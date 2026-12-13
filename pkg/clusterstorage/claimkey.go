@@ -35,7 +35,7 @@ import (
 // claim. Two contracts that name one address give one key, and a contract
 // that is edited to another address gives another key.
 //
-// A search key is "elasticsearch|" and the scheme, the host, and the port of
+// A search key is "search|" and the scheme, the host, and the port of
 // the endpoint, without its path. A database key is "rdbms|" and the host,
 // the port, and the database name. A bare Service name takes the namespace
 // of the contract.

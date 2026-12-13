@@ -34,8 +34,8 @@ const (
 	// a database, which also starts its claim key and its contract string.
 	camundaTypeRDBMS = "rdbms"
 	// searchClaimPrefix starts the claim key and the contract string of a
-	// search storage.
-	searchClaimPrefix = "elasticsearch"
+	// search storage. It names the storage kind, not the Camunda type.
+	searchClaimPrefix = "search"
 )
 
 // scheme names the kind of an object that a typed read returned, whose
