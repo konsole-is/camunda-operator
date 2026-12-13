@@ -743,12 +743,11 @@ func deployProcess(cluster *v1.CamundaCluster, file, id string) {
 	bpmn, err := os.ReadFile(filepath.Join(dir, "test", "e2e", "testdata", file))
 	Expect(err).NotTo(HaveOccurred())
 
-	resp, err := camundaREST(
+	resp := camundaRESTUntilDelivered(
 		cluster, "deploy", http.MethodPost, pathDeployments,
 		map[string]string{file: string(bpmn)},
 		"-F", "resources=@/tmp/"+file,
 	)
-	Expect(err).NotTo(HaveOccurred())
 	Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
 	Expect(resp.Body).To(ContainSubstring(`"processDefinitionId":"` + id + `"`))
 }
@@ -762,11 +761,10 @@ func startInstance(cluster *v1.CamundaCluster) string {
 // startInstanceOf starts one instance of the process with id through the
 // gateway and returns its process instance key.
 func startInstanceOf(cluster *v1.CamundaCluster, id string) string {
-	resp, err := camundaREST(
+	resp := camundaRESTUntilDelivered(
 		cluster, "start", http.MethodPost, pathProcessInstances, nil,
 		"-H", "Content-Type: application/json", "-d", `{"processDefinitionId":"`+id+`"}`,
 	)
-	Expect(err).NotTo(HaveOccurred())
 	Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
 
 	var started struct {
@@ -776,6 +774,27 @@ func startInstanceOf(cluster *v1.CamundaCluster, id string) string {
 	Expect(started.ProcessInstanceKey).NotTo(BeEmpty(), resp.Body)
 
 	return started.ProcessInstanceKey
+}
+
+// camundaRESTUntilDelivered is camundaREST, repeated while the gateway answers
+// 503. A cluster reports Ready before its broker leads a partition, and until
+// then the gateway cannot deliver a command. A 503 means that the broker never
+// saw the command, so a repeat does not deploy or start anything twice.
+func camundaRESTUntilDelivered(
+	cluster *v1.CamundaCluster,
+	name, method, path string,
+	files map[string]string,
+	args ...string,
+) utils.CamundaResponse {
+	var resp utils.CamundaResponse
+	Eventually(func(g Gomega) {
+		var err error
+		resp, err = camundaREST(cluster, name, method, path, files, args...)
+		g.Expect(err).NotTo(HaveOccurred())
+		g.Expect(resp.Status).NotTo(Equal(http.StatusServiceUnavailable), resp.Body)
+	}, ccAPITimeout).Should(Succeed())
+
+	return resp
 }
 
 // expectInstanceSearchable waits until the process instance search returns
