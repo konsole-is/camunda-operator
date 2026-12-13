@@ -28,6 +28,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 )
 
 // nodePodTemplate returns the pod template of the node set that the
@@ -35,7 +36,7 @@ import (
 func nodePodTemplate(
 	t *testing.T,
 	cluster *providersv1.ElasticsearchCluster,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) corev1.PodTemplateSpec {
 	t.Helper()
 
@@ -64,8 +65,8 @@ func annotatedCluster(annotations map[string]string) *providersv1.ElasticsearchC
 }
 
 // identityBucket returns a snapshot bucket whose workload identity is role.
-func identityBucket(role string) *SnapshotStorage {
-	return &SnapshotStorage{Config: snapshotBucket(v1.S3StorageAuth{
+func identityBucket(role string) *eck.SnapshotStorage {
+	return &eck.SnapshotStorage{Config: snapshotBucket(v1.S3StorageAuth{
 		Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
 		WorkloadIdentity: &v1.S3WorkloadIdentity{RoleARN: role},
 	})}
@@ -145,7 +146,7 @@ func TestNoServiceAccountHashWithoutRenderedAnnotations(t *testing.T) {
 	tests := []struct {
 		name    string
 		account *v1.ServiceAccountSpec
-		storage *SnapshotStorage
+		storage *eck.SnapshotStorage
 	}{
 		{name: "no account"},
 		{name: "an account without annotations", account: &v1.ServiceAccountSpec{}},

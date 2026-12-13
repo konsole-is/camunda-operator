@@ -52,6 +52,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -303,7 +304,7 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 func (r *ElasticsearchClusterReconciler) preCheck(
 	ctx context.Context,
 	cluster *providersv1.ElasticsearchCluster,
-) (providersv1.ElasticsearchClusterSpec, *components.SnapshotStorage, error) {
+) (providersv1.ElasticsearchClusterSpec, *eck.SnapshotStorage, error) {
 	merged := cluster.Spec
 
 	if !r.eckInstalled {
@@ -536,7 +537,7 @@ func (r *ElasticsearchClusterReconciler) buildComponents(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
 	requested components.RequestedStorage,
-	storage *components.SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) (core []*component.Component, metrics *component.Component, err error) {
 	// The contract publishes the repository name only once a registration has
 	// converged: a consumer that read the name earlier would snapshot against
@@ -550,7 +551,7 @@ func (r *ElasticsearchClusterReconciler) buildComponents(
 	password, err := credentials.LookupOrNew(
 		ctx, r.APIReader, client.ObjectKey{
 			Namespace: cluster.Namespace, Name: components.UserSecretName(cluster),
-		}, components.PasswordKey,
+		}, eck.PasswordKey,
 	)
 	if err != nil {
 		return nil, nil, err

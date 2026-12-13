@@ -45,8 +45,11 @@ var mayNameAnEngine = []string{
 	"pkg/searchengine/",
 	"pkg/camundaconfig/",
 	"pkg/components/elasticsearchcluster/",
+	"pkg/components/eck/",
 	"pkg/wrappers/eckelasticsearch/",
 	"internal/controller/elasticsearchcluster/",
+	"internal/controller/eckserver/",
+	"internal/controller/eckclass/",
 }
 
 // A reader of a SearchConfig reads the keys from an Engine. A reader that

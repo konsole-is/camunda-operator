@@ -30,6 +30,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/servicemonitor"
 )
@@ -162,8 +163,8 @@ func exporterDeployment(
 							"--es.timeout=30s",
 						},
 						Env: []corev1.EnvVar{
-							secretEnv(exporterUsernameEnv, usernameKey),
-							secretEnv(exporterPasswordEnv, PasswordKey),
+							secretEnv(exporterUsernameEnv, eck.UsernameKey),
+							secretEnv(exporterPasswordEnv, eck.PasswordKey),
 						},
 						Ports: []corev1.ContainerPort{{
 							Name:          metricsPortName,

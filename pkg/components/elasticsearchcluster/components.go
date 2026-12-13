@@ -40,6 +40,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
@@ -69,7 +70,7 @@ const (
 	// caCertKey is the key of the CA certificate inside the ECK certs Secret.
 	caCertKey = "ca.crt"
 	// nodeSetName names the single node set that the operator renders.
-	nodeSetName = "default"
+	nodeSetName = eck.NodeSetName
 	// DataVolumeClaimName is the fixed claim name of ECK for the data volume.
 	// A volumeClaimTemplate under this name overrides the default claim of
 	// ECK.
@@ -84,71 +85,10 @@ const (
 	// absent when the merged spec sets no class. The claim keeps the class of
 	// the applied CR, so this is where the requested class is visible.
 	RequestedStorageClassAnnotation = "camunda.io/requested-storage-class"
-	// username is the file-realm user that the operator provisions for
-	// Camunda.
-	username = "camunda"
-	// userRole is the role that the Camunda user holds. It is the custom role
-	// that rolesSecretSuffix defines, not a built-in one: no built-in role
-	// covers the Camunda privileges and the snapshot privileges together, and
-	// superuser grants far more than either.
-	userRole = "camunda"
 	// rolesSecretSuffix appended to the CR name yields the name of the Secret
 	// that holds the definition of the Camunda role.
 	rolesSecretSuffix = "-es-roles"
-	// rolesFileKey is the key that ECK reads role definitions from.
-	rolesFileKey = "roles.yml"
-	// usernameKey is the key of the username in the user Secret.
-	usernameKey = "username"
-	// PasswordKey is the key of the password in the user Secret.
-	PasswordKey = "password"
-	// rolesKey is the key of the roles in the user Secret.
-	rolesKey = "roles"
 )
-
-// camundaRole is the definition of the role that the Camunda user holds, in
-// the file-based format that ECK loads through spec.auth.roles.
-//
-// Every privilege is one that Camunda documents as required, except manage:
-// see below. The cluster privileges: monitor for the cluster health check, the
-// node statistics that size a restore, and the version that the SearchConfig
-// reports; manage_index_templates and manage_ilm to create the index templates
-// and lifecycle policies on first start and on an upgrade; manage_pipeline for
-// the data migration of an upgrade; create_snapshot and monitor_snapshot for
-// taking a backup and reading its status.
-//
-// manage is here for one reason only: deleting a snapshot, which the backup
-// finalizer does. create_snapshot's own definition is "create snapshots for
-// existing repositories. Can also list and view details on existing
-// repositories and snapshots" — creation and viewing, not deletion. The
-// Delete Snapshot API documents its requirement as the manage cluster
-// privilege, and no narrower named privilege for delete exists. manage grants
-// more than deletion alone (it "builds on monitor and adds cluster operations
-// that change values in the cluster"), but it is the documented way to get
-// this one operation, so it stands as a deliberate, wider-than-ideal grant
-// rather than an unverified raw action name.
-//
-// Registering the repository is deliberately absent: it needs
-// cluster:admin/repository, and the operator does it with the elastic user of
-// ECK instead.
-const camundaRole = `camunda:
-  cluster:
-    - monitor
-    - manage_index_templates
-    - manage_ilm
-    - manage_pipeline
-    - create_snapshot
-    - monitor_snapshot
-    - manage
-  indices:
-    - names: [ "*" ]
-      privileges:
-        - create_index
-        - delete_index
-        - read
-        - write
-        - manage
-        - manage_ilm
-`
 
 // CACertKey is the key of the CA certificate inside the Secret that
 // CACertSecretName names.
@@ -200,9 +140,9 @@ func CredentialsComponent(
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
-			usernameKey: []byte(username),
-			PasswordKey: []byte(password.Value),
-			rolesKey:    []byte(userRole),
+			eck.UsernameKey: []byte(eck.Username),
+			eck.PasswordKey: []byte(password.Value),
+			eck.RolesKey:    []byte(eck.UserRole),
 		},
 	}).Build()
 	if err != nil {
@@ -216,7 +156,7 @@ func CredentialsComponent(
 			Labels:    managedLabels(cluster),
 		},
 		Type: corev1.SecretTypeOpaque,
-		Data: map[string][]byte{rolesFileKey: []byte(camundaRole)},
+		Data: map[string][]byte{eck.RolesFileKey: []byte(eck.CamundaRole)},
 	}).Build()
 	if err != nil {
 		return nil, err
@@ -261,7 +201,7 @@ func ElasticsearchComponent(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
 	requested RequestedStorage,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 	gracePeriod time.Duration,
 ) (*component.Component, error) {
 	account, err := serviceaccount.NewBuilder(serviceAccount(cluster, merged, storage)).Build()
@@ -310,7 +250,7 @@ func accountOptions(account *v1.ServiceAccountSpec, used bool) []component.Resou
 func serviceAccount(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) *corev1.ServiceAccount {
 	var user map[string]string
 	if merged.ServiceAccount != nil {
@@ -321,7 +261,7 @@ func serviceAccount(
 	// depend on operator labels. Here the user wins, so an identity stated on
 	// the cluster overrides the one derived from the bucket.
 	var annotations map[string]string
-	if derived := storage.identityAnnotations(); len(derived) > 0 || len(user) > 0 {
+	if derived := storage.IdentityAnnotations(); len(derived) > 0 || len(user) > 0 {
 		annotations = make(map[string]string, len(derived)+len(user))
 		maps.Copy(annotations, derived)
 		maps.Copy(annotations, user)
@@ -415,7 +355,7 @@ func discoveryLabels(cluster *providersv1.ElasticsearchCluster) map[string]strin
 func elasticsearchMutations(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) []eckelasticsearch.Mutation {
 	secureSettings := secureSettings(cluster, merged, storage)
 	// A user value would keep an old hash on the template when the
@@ -534,7 +474,7 @@ func elasticsearchMutations(
 		},
 	}
 
-	return append(mutations, snapshotStorageMutations(storage)...)
+	return append(mutations, storage.Mutations()...)
 }
 
 // secureSettings returns the keystore sources of the cluster: the Secret with
@@ -543,10 +483,10 @@ func elasticsearchMutations(
 func secureSettings(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) []commonv1.SecretSource {
 	var sources []commonv1.SecretSource
-	if storage.keystore() {
+	if storage.Keystore() {
 		// No entries: the keys of the Secret are already the keystore entry
 		// names, so ECK projects each one under its own name.
 		sources = append(sources, commonv1.SecretSource{SecretName: KeystoreSecretName(cluster)})
@@ -575,7 +515,7 @@ func secureSettings(
 func serviceAccountHash(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) string {
 	if !merged.ServiceAccount.Creates() || !usesServiceAccount(merged, storage) {
 		return ""
@@ -597,8 +537,8 @@ func retainsVolumes(merged providersv1.ElasticsearchClusterSpec) bool {
 // ServiceAccount by name on the cloud side. The name the pods use is the
 // documented principal, so it must exist and be referenced whenever a
 // workload-identity bucket is.
-func usesServiceAccount(merged providersv1.ElasticsearchClusterSpec, storage *SnapshotStorage) bool {
-	return merged.ServiceAccount != nil || storage.workloadIdentity()
+func usesServiceAccount(merged providersv1.ElasticsearchClusterSpec, storage *eck.SnapshotStorage) bool {
+	return merged.ServiceAccount != nil || storage.WorkloadIdentity()
 }
 
 // StorageContractComponent builds the storage-contract component: the
@@ -615,7 +555,7 @@ func usesServiceAccount(merged providersv1.ElasticsearchClusterSpec, storage *Sn
 func StorageContractComponent(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 	registeredName string,
 ) (*component.Component, error) {
 	suspended := merged.Suspend
@@ -640,8 +580,8 @@ func StorageContractComponent(
 			Endpoint: HTTPEndpoint(cluster),
 			CredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name:        UserSecretName(cluster),
-				UsernameKey: usernameKey,
-				PasswordKey: PasswordKey,
+				UsernameKey: eck.UsernameKey,
+				PasswordKey: eck.PasswordKey,
 			},
 			CASecretRef: &v1.LocalSecretKeyRef{
 				Name: CACertSecretName(cluster),
@@ -696,7 +636,7 @@ func CACertSecretName(cluster *providersv1.ElasticsearchCluster) string {
 // its bucket reference while running clears the field.
 func publishedRepositoryName(
 	cluster *providersv1.ElasticsearchCluster,
-	storage *SnapshotStorage,
+	storage *eck.SnapshotStorage,
 	registeredName string,
 	suspended bool,
 ) string {
@@ -704,7 +644,7 @@ func publishedRepositoryName(
 	if registeredName != name {
 		return ""
 	}
-	if !storage.repository() && !suspended {
+	if !storage.HasRepository() && !suspended {
 		return ""
 	}
 
