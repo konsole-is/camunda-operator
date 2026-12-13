@@ -63,9 +63,9 @@ type ECKSettingsSpec struct {
 	ExtraEnvFrom []corev1.EnvFromSource `json:"extraEnvFrom,omitempty"`
 	// SecureSettings are Secrets that ECK loads into the keystore of every
 	// node. Each Secret must exist in the namespace of every server of each
-	// class that points to these settings. The operator adds the credentials of the backupStorage
-	// of a server to the keystore itself. Use this field for all other
-	// keystore entries.
+	// class that points to these settings. The operator adds the credentials
+	// of the backupStorage of a server to the keystore itself. Use this field
+	// for all other keystore entries.
 	// +optional
 	SecureSettings []SecureSettingsSource `json:"secureSettings,omitempty"`
 	// PersistentVolumeClaimRetentionPolicy says what happens to the data

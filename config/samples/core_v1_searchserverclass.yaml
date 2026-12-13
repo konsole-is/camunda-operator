@@ -4,13 +4,13 @@ metadata:
   labels:
     app.kubernetes.io/name: camunda-operator
     app.kubernetes.io/managed-by: kustomize
-  name: eck
+  name: searchserverclass-sample
 spec:
   controller: camunda.io/eck
   parametersRef:
     group: providers.camunda.io
     kind: ECKSettings
-    name: default
+    name: ecksettings-sample
   sizes:
     - name: small
       description: For development.

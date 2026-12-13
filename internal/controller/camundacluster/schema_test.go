@@ -844,13 +844,13 @@ var _ = Describe("CamundaRelease schema", func() {
 			"Duplicate value",
 		),
 		Entry(
-			"rejects a search server version without a version",
+			"rejects a search server entry with an empty version",
 			func(o *v1.CamundaRelease) {
 				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
-					Versions: []v1.ReleaseSearchServerVersion{{Engine: v1.SearchEngineElasticsearch}},
+					Versions: []v1.ReleaseSearchServerVersion{{Engine: v1.SearchEngineElasticsearch, Version: ""}},
 				}
 			},
-			"spec.searchServer.versions[0].version",
+			"spec.searchServer.versions[0].version in body should match",
 		),
 		Entry(
 			"rejects a search server version that is not x.y.z",
@@ -877,6 +877,7 @@ var _ = Describe("CamundaRelease schema", func() {
 			func(o *v1.CamundaRelease) {
 				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{}
 				o.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{}
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{}
 			},
 			"",
 		),

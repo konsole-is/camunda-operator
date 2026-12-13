@@ -4,7 +4,7 @@ metadata:
   labels:
     app.kubernetes.io/name: camunda-operator
     app.kubernetes.io/managed-by: kustomize
-  name: default
+  name: ecksettings-sample
 spec:
   storageClassName: standard
   persistentVolumeClaimRetentionPolicy:

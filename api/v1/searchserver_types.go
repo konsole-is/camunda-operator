@@ -46,8 +46,8 @@ type SearchServerSpec struct {
 	// Version is the version of the engine to run, as a full semantic
 	// version. For elasticsearch, the server refuses a version below 8.19,
 	// and 9.0 and 9.1, also from the release, with Ready reason
-	// UnsupportedVersion. Camunda 8.10 needs 8.19 or later, or 9.4 or later.
-	// Required unless the release provides it.
+	// UnsupportedVersion. Camunda 8.10 needs Elasticsearch 8.19 or later, or
+	// 9.4 or later. Required unless the release provides it.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	// +optional
 	Version string `json:"version,omitempty"`
@@ -75,8 +75,8 @@ type SearchServerSpec struct {
 	// BackupStorage names the bucket for the backups of the server. The class
 	// registers a snapshot repository in that bucket and publishes its name
 	// in the SearchConfig. A CamundaCluster on this server needs it for
-	// backups. A class that keeps its own backups lists this field in
-	// status.ignoredFields.
+	// backups. The CamundaCluster must reference the same bucket. A class
+	// that keeps its own backups lists this field in status.ignoredFields.
 	// +optional
 	BackupStorage *ServerBackupStorage `json:"backupStorage,omitempty"`
 	// Identity is the identity of the workloads of the server.

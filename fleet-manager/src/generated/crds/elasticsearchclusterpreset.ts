@@ -288,8 +288,8 @@ export interface ElasticsearchClusterPresetSpec {
         };
         /**
          * Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
-         * or the servers of an ECKSettings, the exporter) when true. Defaults to
-         * false.
+         * or a SearchServer of the class eck, the exporter) when true. Defaults
+         * to false.
          */
         enabled?: boolean;
         /**

@@ -348,8 +348,8 @@ spec:
                       enabled:
                         description: |-
                           Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
-                          or the servers of an ECKSettings, the exporter) when true. Defaults to
-                          false.
+                          or a SearchServer of the class eck, the exporter) when true. Defaults
+                          to false.
                         type: boolean
                       labels:
                         additionalProperties:
@@ -989,9 +989,9 @@ spec:
                 description: |-
                   SecureSettings are Secrets that ECK loads into the keystore of every
                   node. Each Secret must exist in the namespace of every server of each
-                  class that points to these settings. The operator adds the credentials of the backupStorage
-                  of a server to the keystore itself. Use this field for all other
-                  keystore entries.
+                  class that points to these settings. The operator adds the credentials
+                  of the backupStorage of a server to the keystore itself. Use this field
+                  for all other keystore entries.
                 items:
                   description: |-
                     SecureSettingsSource references a Secret that ECK loads into the keystore

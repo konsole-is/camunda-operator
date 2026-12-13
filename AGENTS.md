@@ -89,12 +89,15 @@ If one is needed, move the scaffolded files to `api/v1` and fix the path.
 - `fleet-manager/src/generated/**` - from `make fleet-generate`
 - `fleet-manager/e2e/scenarios/*/*.yaml` except the hand-written `scenario.yaml` and `observe.yaml` - from `make fleet-scenarios`
 
-**Two exceptions: the path of a new core kind, and removing a kind.** Fix 4 above sets the `path`
-of a new core kind in `PROJECT` by hand. Kubebuilder v4 scaffolds an API but never removes one. There is
-no `kubebuilder delete api`. To remove a kind, delete its `resource:` block from `PROJECT` by hand,
-together with the types file, the controller, the CRD base, the RBAC role files, the sample, and the
-three `config/{crd,rbac,samples}/kustomization.yaml` entries. Say in the pull request body that
-`PROJECT` was hand-edited, and why. Adding a kind still goes through `kubebuilder create api`.
+**Two exceptions.** These are the two cases in which `PROJECT` is edited by hand. Say in the
+pull request body that `PROJECT` was hand-edited, and why.
+
+1. The path of a new core kind. Fix 4 above sets the `path` of a new core kind in `PROJECT` by hand.
+2. Removing a kind. Kubebuilder v4 scaffolds an API but never removes one. There is no
+   `kubebuilder delete api`. To remove a kind, delete its `resource:` block from `PROJECT` by
+   hand, together with the types file, the controller, the CRD base, the RBAC role files, the
+   sample, and the three `config/{crd,rbac,samples}/kustomization.yaml` entries. Adding a kind
+   still goes through `kubebuilder create api`.
 
 ### Never Remove Scaffold Markers
 Do NOT delete `// +kubebuilder:scaffold:*` comments. CLI injects code at these markers.

@@ -4055,11 +4055,11 @@ _Appears in:_
 | `class` _string_ | Class names the cluster-scoped SearchServerClass of the server. The<br />controller that the class names provides the server. Class cannot<br />change after the server is created. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
 | `engine` _[SearchEngine](#searchengine)_ | Engine is the search engine that the server runs. The only value is<br />elasticsearch. A server whose class does not serve its engine is not<br />Ready, with the reason EngineNotServed. Engine cannot change after the<br />server is created. To move to another engine, create a new server. |  | Enum: [elasticsearch] <br />Required: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />version of the engine. A version on the server wins over the release. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the version of the engine to run, as a full semantic<br />version. For elasticsearch, the server refuses a version below 8.19,<br />and 9.0 and 9.1, also from the release, with Ready reason<br />UnsupportedVersion. Camunda 8.10 needs 8.19 or later, or 9.4 or later.<br />Required unless the release provides it. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `version` _string_ | Version is the version of the engine to run, as a full semantic<br />version. For elasticsearch, the server refuses a version below 8.19,<br />and 9.0 and 9.1, also from the release, with Ready reason<br />UnsupportedVersion. Camunda 8.10 needs Elasticsearch 8.19 or later, or<br />9.4 or later. Required unless the release provides it. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `size` _[ServerSize](#serversize)_ | Size is the size of each instance of the server. A class reads one form<br />of it. A class that runs the search engine in pods reads<br />size.resources. A class that orders a managed search service reads<br />size.instanceClass. A server that lacks the form of its class is not<br />Ready, with the reason SizeFormMissing. An amount must not be negative,<br />and a limit must not be less than its request. |  | Optional: \{\} <br /> |
 | `instances` _integer_ | Instances is the number of instances of the server. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `storage` _[ServerStorage](#serverstorage)_ | Storage is the storage of each instance of the server. A managed search<br />service can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
-| `backupStorage` _[ServerBackupStorage](#serverbackupstorage)_ | BackupStorage names the bucket for the backups of the server. The class<br />registers a snapshot repository in that bucket and publishes its name<br />in the SearchConfig. A CamundaCluster on this server needs it for<br />backups. A class that keeps its own backups lists this field in<br />status.ignoredFields. |  | Optional: \{\} <br /> |
+| `backupStorage` _[ServerBackupStorage](#serverbackupstorage)_ | BackupStorage names the bucket for the backups of the server. The class<br />registers a snapshot repository in that bucket and publishes its name<br />in the SearchConfig. A CamundaCluster on this server needs it for<br />backups. The CamundaCluster must reference the same bucket. A class<br />that keeps its own backups lists this field in status.ignoredFields. |  | Optional: \{\} <br /> |
 | `identity` _[ServerIdentity](#serveridentity)_ | Identity is the identity of the workloads of the server. |  | Optional: \{\} <br /> |
 | `searchConfig` _string_ | SearchConfig names the SearchConfig that the server publishes in its<br />namespace. It holds the endpoint and the generated credentials of the<br />server. A CamundaCluster names it in spec.storage.search. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `suspend` _boolean_ | Suspend stops the instances of the server and keeps their data.<br />Defaults to false. When you set the field back to false, the instances<br />start again on the same data. |  | Optional: \{\} <br /> |
@@ -4345,10 +4345,11 @@ _Appears in:_
 
 ServiceMonitorSpec configures the Prometheus ServiceMonitors of a resource
 that runs workloads. The kind of the resource sets what Prometheus scrapes.
-Elasticsearch serves no Prometheus endpoint, so an ElasticsearchCluster
-deploys the prometheus-community elasticsearch_exporter and scrapes it. A
-CamundaCluster scrapes /actuator/prometheus of every process. The operator
-creates the ServiceMonitor only when the Kubernetes cluster serves the kind.
+Elasticsearch serves no Prometheus endpoint, so an ElasticsearchCluster or
+a SearchServer of the class eck deploys the prometheus-community
+elasticsearch_exporter and scrapes it. A CamundaCluster scrapes
+/actuator/prometheus of every process. The operator creates the
+ServiceMonitor only when the Kubernetes cluster serves the kind.
 
 
 
@@ -4359,7 +4360,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `enabled` _boolean_ | Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster<br />or the servers of an ECKSettings, the exporter) when true. Defaults to<br />false. |  | Optional: \{\} <br /> |
+| `enabled` _boolean_ | Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster<br />or a SearchServer of the class eck, the exporter) when true. Defaults<br />to false. |  | Optional: \{\} <br /> |
 | `labels` _object (keys:string, values:string)_ | Labels are extra labels applied to the ServiceMonitor. |  | Optional: \{\} <br /> |
 | `annotations` _object (keys:string, values:string)_ | Annotations are extra annotations applied to the ServiceMonitor. |  | Optional: \{\} <br /> |
 
@@ -6062,7 +6063,7 @@ _Appears in:_
 | `monitoring` _[MonitoringSpec](#monitoringspec)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
 | `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables for every Elasticsearch node.<br />A ConfigMap or a Secret that a variable reads must exist in the<br />namespace of every server of each class that points to these settings. |  | Optional: \{\} <br /> |
 | `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for<br />every Elasticsearch node. Each source must exist in the namespace of<br />every server of each class that points to these settings. |  | Optional: \{\} <br /> |
-| `secureSettings` _[SecureSettingsSource](#securesettingssource) array_ | SecureSettings are Secrets that ECK loads into the keystore of every<br />node. Each Secret must exist in the namespace of every server of each<br />class that points to these settings. The operator adds the credentials of the backupStorage<br />of a server to the keystore itself. Use this field for all other<br />keystore entries. |  | Optional: \{\} <br /> |
+| `secureSettings` _[SecureSettingsSource](#securesettingssource) array_ | SecureSettings are Secrets that ECK loads into the keystore of every<br />node. Each Secret must exist in the namespace of every server of each<br />class that points to these settings. The operator adds the credentials<br />of the backupStorage of a server to the keystore itself. Use this field<br />for all other keystore entries. |  | Optional: \{\} <br /> |
 | `persistentVolumeClaimRetentionPolicy` _[PersistentVolumeClaimRetentionPolicy](#persistentvolumeclaimretentionpolicy)_ | PersistentVolumeClaimRetentionPolicy says what happens to the data<br />volumes when a SearchServer is deleted. Suspension always keeps them. |  | Optional: \{\} <br /> |
 
 

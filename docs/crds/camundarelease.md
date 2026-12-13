@@ -42,7 +42,7 @@ Each version in the table below moves on its own. The connectors, Elasticsearch,
 | `spec.version` | The orchestration cluster processes | [CamundaCluster](camundacluster.md) |
 | `spec.connectors.version` | The connectors bundle image | [CamundaCluster](camundacluster.md) |
 | `spec.elasticsearch.version` | The Elasticsearch nodes | [ElasticsearchCluster](elasticsearchcluster.md) |
-| `spec.searchServer.versions` | The search server of each engine, one entry for each engine | `SearchServer` |
+| `spec.searchServer.versions` | The search servers, one version for each engine | `SearchServer` |
 | `spec.databaseServer.version` | The PostgreSQL instances, as a major such as `17` | [DatabaseServer](databaseserver.md) |
 
 `spec.searchServer.versions` holds one entry for each search engine. The only engine is `elasticsearch`. A `SearchServer` reads the entry of its own engine.
@@ -65,7 +65,7 @@ spec:
   searchServer:
     versions:
       - engine: elasticsearch
-        version: "9.4.1"
+        version: "9.2.8"
   databaseServer:
     version: "17"
 ```
@@ -97,7 +97,7 @@ A pinned image changes only what is pulled. The version gates, the downgrade rul
 
 A pin belongs to the version of the release. A cluster that runs another version does not pull it. When `spec.version` on the cluster wins over the release, or a restore sets the version, the cluster pulls the normal repository at that version. The `connectors` pin follows `connectors.version` the same way.
 
-A release pins no Elasticsearch or PostgreSQL image. Those take their tag from `elasticsearch.version` and `databaseServer.version`.
+A release pins no Elasticsearch, search server, or PostgreSQL image. Those take their tag from `elasticsearch.version`, `searchServer.versions`, and `databaseServer.version`.
 
 To pin an image for a few clusters only, create a second release with the pin. Then point the `releaseRef` of those clusters at it.
 
@@ -129,7 +129,7 @@ A release owns nothing, so a delete removes nothing else. A resource that still 
 
 ## Status
 
-A release reports no status. `kubectl get camundarelease` shows the Camunda version and the age. `kubectl get camundarelease -o wide` adds the connectors, Elasticsearch, and PostgreSQL versions. Its column `Search` shows the version of the first entry of `spec.searchServer.versions`.
+A release reports no status. `kubectl get camundarelease` shows the Camunda version and the age. `kubectl get camundarelease -o wide` adds the connectors, Elasticsearch, search, and PostgreSQL versions. The column `Search` shows the version of the first entry of `spec.searchServer.versions`.
 
 Problems appear on the resource that references the release. A missing release gives `Ready: False` with reason `InvalidReference`.
 
@@ -142,7 +142,7 @@ The [API reference](api-reference.md#camundarelease) lists every field of `Camun
 - `spec.version` is required and must be of the form `x.y.z`. A referencing cluster refuses a merged version whose minor the operator does not support, with reason `UnsupportedVersion`.
 - `spec.connectors.version` and `spec.elasticsearch.version` must be of the form `x.y.z`.
 - `spec.databaseServer.version` must be a bare number.
-- An entry of `spec.searchServer.versions` needs `engine` and `version`. `version` must be of the form `x.y.z`. Two entries cannot have the same `engine`.
+- An entry of `spec.searchServer.versions` needs `engine` and `version`. `engine` is `elasticsearch`. `version` must be of the form `x.y.z`. Two entries cannot have the same `engine`.
 - An `extraEnv` entry sets `value` or `valueFrom`, never both.
 
 ## A production-shaped example
