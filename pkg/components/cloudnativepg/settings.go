@@ -21,7 +21,6 @@ import (
 	"fmt"
 
 	"github.com/robfig/cron/v3"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -124,31 +123,17 @@ func ResolveSettings(
 	r client.Reader,
 	class serverclass.Class,
 ) (*providersv1.CloudNativePGSettingsSpec, error) {
-	name, failure := Controller.SettingsName(class)
-	if failure != nil {
-		return nil, failure
-	}
-	if name == "" {
-		return nil, nil
-	}
-
 	var settings providersv1.CloudNativePGSettings
-	if err := r.Get(ctx, client.ObjectKey{Name: name}, &settings); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, &conditions.PreCheckFailure{
-				Reason:  v1.ReasonInvalidParameters,
-				Message: fmt.Sprintf("%s %q not found", SettingsKind, name),
-			}
-		}
-
-		return nil, fmt.Errorf("reading %s %q: %w", SettingsKind, name, err)
+	found, err := Controller.ReadSettings(ctx, r, class, &settings)
+	if err != nil || !found {
+		return nil, err
 	}
 
 	if archive := settings.Spec.Archive; archive != nil && archive.BaseBackupSchedule != "" {
 		if err := checkBaseBackupSchedule(archive.BaseBackupSchedule); err != nil {
 			return nil, &conditions.PreCheckFailure{
 				Reason:  v1.ReasonInvalidParameters,
-				Message: fmt.Sprintf("%s %q: %v", SettingsKind, name, err),
+				Message: fmt.Sprintf("%s %q: %v", SettingsKind, settings.Name, err),
 			}
 		}
 	}

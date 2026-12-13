@@ -98,6 +98,34 @@ func (k Controller) SettingsName(c Class) (string, *conditions.PreCheckFailure) 
 	return ref.Name, nil
 }
 
+// ReadSettings reads the settings object of class c into settings. It
+// returns false for a class with no parametersRef. A ref of another group or
+// kind than k.Settings, and a settings object that does not exist, return a
+// *conditions.PreCheckFailure with reason v1.ReasonInvalidParameters. Any
+// other error is a failed read.
+func (k Controller) ReadSettings(ctx context.Context, r client.Reader, c Class, settings client.Object) (bool, error) {
+	name, failure := k.SettingsName(c)
+	if failure != nil {
+		return false, failure
+	}
+	if name == "" {
+		return false, nil
+	}
+
+	if err := r.Get(ctx, client.ObjectKey{Name: name}, settings); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidParameters,
+				Message: fmt.Sprintf("%s %q not found", k.Settings.Kind, name),
+			}
+		}
+
+		return false, fmt.Errorf("reading %s %q: %w", k.Settings.Kind, name, err)
+	}
+
+	return true, nil
+}
+
 // Served reads the class called name and returns it with true when k serves
 // it. A class that does not exist, or that another controller serves, returns
 // false. Any error is a failed read.

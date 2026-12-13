@@ -26,6 +26,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
@@ -115,4 +116,15 @@ func indexedClient(t *testing.T, objects ...client.Object) *fake.ClientBuilder {
 		WithIndex(&v1.DatabaseServer{}, testClassField, func(o client.Object) []string {
 			return []string{testController.Servers.ClassOf(o)}
 		})
+}
+
+// settingsReader returns a client that holds objects. A
+// CloudNativePGSettings stands in for the settings of testController.
+func settingsReader(t *testing.T, objects ...client.Object) client.Client {
+	t.Helper()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, providersv1.AddToScheme(scheme))
+
+	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
 }
