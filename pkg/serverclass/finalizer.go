@@ -19,13 +19,12 @@ package serverclass
 import (
 	"context"
 	"fmt"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-
-	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 )
 
 // SetFinalizer adds the finalizer called finalizer to class when keep is true,
@@ -56,11 +55,11 @@ func SetFinalizer(ctx context.Context, c client.Client, class client.Object, fin
 }
 
 // SettleFinalizer returns the result of a pass that ends on the error err of
-// SetFinalizer. A conflict asks for a new pass after
-// ownerstatus.ConflictRequeue with no error. Any other error comes back.
-func SettleFinalizer(err error) (ctrl.Result, error) {
+// SetFinalizer. requeue is the wait before the new pass that a conflict asks
+// for, with no error. Any other error comes back.
+func SettleFinalizer(err error, requeue time.Duration) (ctrl.Result, error) {
 	if apierrors.IsConflict(err) {
-		return ctrl.Result{RequeueAfter: ownerstatus.ConflictRequeue}, nil
+		return ctrl.Result{RequeueAfter: requeue}, nil
 	}
 
 	return ctrl.Result{}, err

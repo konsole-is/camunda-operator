@@ -100,10 +100,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if !inUse {
 			return serverclass.SettleFinalizer(
 				serverclass.SetFinalizer(ctx, r.Client, &class, components.ControllerName, false),
+				ownerstatus.ConflictRequeue,
 			)
 		}
 	} else if err := serverclass.SetFinalizer(ctx, r.Client, &class, components.ControllerName, true); err != nil {
-		return serverclass.SettleFinalizer(err)
+		return serverclass.SettleFinalizer(err, ownerstatus.ConflictRequeue)
 	}
 
 	conditions.Stage(&class, accepted)

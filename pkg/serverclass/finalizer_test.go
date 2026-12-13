@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,11 +34,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
-const testFinalizer = "example.com/server"
+const (
+	testFinalizer = "example.com/server"
+	testRequeue   = 7 * time.Second
+)
 
 // classClient returns a client that holds a class called orders with the
 // given finalizers, and that class as the client read it.
@@ -113,9 +116,9 @@ func TestSettleFinalizerRequeuesOnAConflict(t *testing.T) {
 
 	conflict := apierrors.NewConflict(schema.GroupResource{Resource: "classes"}, "orders", errors.New("changed"))
 
-	res, err := serverclass.SettleFinalizer(conflict)
+	res, err := serverclass.SettleFinalizer(conflict, testRequeue)
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{RequeueAfter: ownerstatus.ConflictRequeue}, res)
+	assert.Equal(t, ctrl.Result{RequeueAfter: testRequeue}, res)
 }
 
 func TestSettleFinalizerReturnsAnyOtherError(t *testing.T) {
@@ -123,7 +126,7 @@ func TestSettleFinalizerReturnsAnyOtherError(t *testing.T) {
 
 	failed := errors.New("failed")
 
-	res, err := serverclass.SettleFinalizer(failed)
+	res, err := serverclass.SettleFinalizer(failed, testRequeue)
 	require.ErrorIs(t, err, failed)
 	assert.Equal(t, ctrl.Result{}, res)
 }
@@ -131,7 +134,7 @@ func TestSettleFinalizerReturnsAnyOtherError(t *testing.T) {
 func TestSettleFinalizerOfNoError(t *testing.T) {
 	t.Parallel()
 
-	res, err := serverclass.SettleFinalizer(nil)
+	res, err := serverclass.SettleFinalizer(nil, testRequeue)
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, res)
 }

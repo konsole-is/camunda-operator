@@ -27,7 +27,8 @@ import (
 )
 
 // EnqueueClass returns an event handler that enqueues the class that a
-// server names. A server that names no class enqueues nothing.
+// server names. A server that names no class enqueues nothing. The request
+// carries only the name, because a class is cluster-scoped.
 func (s Servers) EnqueueClass() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
 		class := s.ClassOf(o)
