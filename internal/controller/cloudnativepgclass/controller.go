@@ -41,6 +41,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
+	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
 // controllerName is the name the controller registers with controller-runtime.
@@ -86,7 +87,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, err
 	}
 
-	if class.Spec.Controller != components.ControllerName {
+	if !components.ClassOf(&class).Serves(components.ControllerName) {
 		return ctrl.Result{}, nil
 	}
 
@@ -118,26 +119,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 }
 
 func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass) (metav1.Condition, error) {
-	condition := metav1.Condition{
-		Type:               v1.ConditionAccepted,
-		Status:             metav1.ConditionTrue,
-		Reason:             v1.ReasonAccepted,
-		Message:            "The controller " + components.ControllerName + " serves the class",
-		ObservedGeneration: class.Generation,
-	}
-
 	_, err := components.AcceptClass(ctx, r.Client, class)
 	var failure *conditions.PreCheckFailure
-	switch {
-	case errors.As(err, &failure):
-		condition.Status = metav1.ConditionFalse
-		condition.Reason = failure.Reason
-		condition.Message = failure.Message
-	case err != nil:
+	if err != nil && !errors.As(err, &failure) {
 		return metav1.Condition{}, err
 	}
 
-	return condition, nil
+	return serverclass.Accepted(components.ControllerName, class.Generation, failure), nil
 }
 
 // inUse reports whether a DatabaseServer names class. It answers no only

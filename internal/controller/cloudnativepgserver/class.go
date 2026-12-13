@@ -45,7 +45,7 @@ func servedClass(
 		return nil, fmt.Errorf("reading DatabaseServerClass %q: %w", server.Spec.Class, err)
 	}
 
-	if class.Spec.Controller != components.ControllerName {
+	if !components.ClassOf(&class).Serves(components.ControllerName) {
 		return nil, nil
 	}
 

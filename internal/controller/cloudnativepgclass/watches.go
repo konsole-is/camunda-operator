@@ -58,7 +58,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 // served reports whether o is a class of the CloudNativePG controller.
 func served(o client.Object) bool {
 	class, ok := o.(*v1.DatabaseServerClass)
-	return ok && class.Spec.Controller == components.ControllerName
+	return ok && components.ClassOf(class).Serves(components.ControllerName)
 }
 
 // classesOf returns a request for each class of the CloudNativePG controller
