@@ -779,7 +779,9 @@ func startInstanceOf(cluster *v1.CamundaCluster, id string) string {
 // camundaRESTUntilDelivered is camundaREST, repeated while the gateway answers
 // 503. A cluster reports Ready before its broker leads a partition, and until
 // then the gateway cannot deliver a command. A 503 means that the broker never
-// saw the command, so a repeat does not deploy or start anything twice.
+// saw the command, so a repeat does not deploy or start anything twice. An
+// error stops at once: the request can have reached the broker before the
+// helper Pod failed, and a repeat could start a second instance.
 func camundaRESTUntilDelivered(
 	cluster *v1.CamundaCluster,
 	name, method, path string,
@@ -790,7 +792,9 @@ func camundaRESTUntilDelivered(
 	Eventually(func(g Gomega) {
 		var err error
 		resp, err = camundaREST(cluster, name, method, path, files, args...)
-		g.Expect(err).NotTo(HaveOccurred())
+		if err != nil {
+			StopTrying(fmt.Sprintf("%s %s", method, path)).Wrap(err).Now()
+		}
 		g.Expect(resp.Status).NotTo(Equal(http.StatusServiceUnavailable), resp.Body)
 	}, ccAPITimeout).Should(Succeed())
 
