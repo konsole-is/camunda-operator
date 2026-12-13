@@ -59,8 +59,7 @@ func TestMinorsReturnsACopy(t *testing.T) {
 	assert.Equal(t, []Minor{Minor89, Minor810}, Minors())
 }
 
-func TestLowestFloorsAcrossMinors(t *testing.T) {
-	assert.Equal(t, ESFloor{Major8Minor: 19, Major9Minor: 2}, LowestElasticsearchFloor())
+func TestLowestPostgresMajorAcrossMinors(t *testing.T) {
 	assert.Equal(t, PostgresFloor(14), LowestPostgresMajor())
 }
 

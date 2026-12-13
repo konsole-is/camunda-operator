@@ -188,19 +188,6 @@ func Minors() []Minor {
 	return minors
 }
 
-// LowestElasticsearchFloor returns the lowest Elasticsearch floor of all
-// supported minors, per Elasticsearch major. A server that can serve a
-// cluster of any supported minor must meet it.
-func LowestElasticsearchFloor() ESFloor {
-	lowest := table[0].Elasticsearch
-	for _, f := range table[1:] {
-		lowest.Major8Minor = min(lowest.Major8Minor, f.Elasticsearch.Major8Minor)
-		lowest.Major9Minor = min(lowest.Major9Minor, f.Elasticsearch.Major9Minor)
-	}
-
-	return lowest
-}
-
 // LowestPostgresMajor returns the lowest PostgreSQL major of all supported
 // minors. A server that can serve a cluster of any supported minor must meet
 // it.

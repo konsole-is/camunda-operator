@@ -22,8 +22,8 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
-	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 )
 
 // MergeSpec resolves an ElasticsearchCluster spec against its baselines: the
@@ -160,7 +160,12 @@ func ValidateMerged(spec providersv1.ElasticsearchClusterSpec) error {
 // of the supported Camunda minors. A server can serve clusters of each minor,
 // and a cluster checks the floor of its own minor. A later major passes.
 func checkVersionFloor(version string) error {
-	floor := camundaversion.LowestElasticsearchFloor()
+	engine, err := searchengine.For(v1.SearchEngineElasticsearch)
+	if err != nil {
+		return err
+	}
+
+	floor := engine.LowestFloor
 	if floor.AllowsVersion(version) {
 		return nil
 	}

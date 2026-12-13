@@ -32,6 +32,9 @@ type Engine struct {
 	DisplayName string
 	// CamundaType is the value of camunda.data.secondary-storage.type.
 	CamundaType string
+	// LowestFloor is the lowest server version that any supported Camunda
+	// minor accepts. A server that serves clusters of every minor meets it.
+	LowestFloor camundaversion.ESFloor
 	Storage     StorageKeys
 	Exporter    Exporter
 	Optimize    OptimizeEnv
@@ -93,6 +96,7 @@ func For(engine v1.SearchEngine) (Engine, error) {
 			Name:        engine,
 			DisplayName: "Elasticsearch",
 			CamundaType: "elasticsearch",
+			LowestFloor: lowestElasticsearchFloor(),
 			Storage: StorageKeys{
 				URL:                     camundaconfig.KeyElasticsearchURL,
 				Username:                camundaconfig.KeyElasticsearchUsername,
@@ -147,6 +151,22 @@ func For(engine v1.SearchEngine) (Engine, error) {
 	default:
 		return Engine{}, fmt.Errorf("unknown search engine %q", string(engine))
 	}
+}
+
+func lowestElasticsearchFloor() camundaversion.ESFloor {
+	var lowest camundaversion.ESFloor
+	for i, minor := range camundaversion.Minors() {
+		facts, _ := camundaversion.FactsFor(minor)
+		if i == 0 {
+			lowest = facts.Elasticsearch
+			continue
+		}
+
+		lowest.Major8Minor = min(lowest.Major8Minor, facts.Elasticsearch.Major8Minor)
+		lowest.Major9Minor = min(lowest.Major9Minor, facts.Elasticsearch.Major9Minor)
+	}
+
+	return lowest
 }
 
 // AllowsVersion reports whether a server version of the engine, such as
