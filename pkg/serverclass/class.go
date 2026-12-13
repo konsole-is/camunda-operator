@@ -20,8 +20,6 @@ import (
 	"fmt"
 	"strings"
 
-	"k8s.io/apimachinery/pkg/runtime/schema"
-
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/serversize"
@@ -29,48 +27,9 @@ import (
 
 // Class is what a class controller reads of a class, whatever its kind.
 type Class struct {
-	Name          string
 	Controller    string
 	ParametersRef *v1.ClassParametersRef
 	Sizes         []v1.ServerSizeOffer
-}
-
-// Serves reports whether the controller called controller serves the class.
-func (c Class) Serves(controller string) bool {
-	return c.Controller == controller
-}
-
-// PointsTo reports whether the class is served by controller and its
-// parametersRef names the settings object called name, of the kind settings.
-func (c Class) PointsTo(controller string, settings schema.GroupKind, name string) bool {
-	ref := c.ParametersRef
-
-	return c.Serves(controller) && ref != nil &&
-		ref.Group == settings.Group && ref.Kind == settings.Kind && ref.Name == name
-}
-
-// SettingsName returns the name of the settings object of the class. It
-// returns "" for a class with no parametersRef. A ref of another group or kind
-// than settings returns a failure with reason v1.ReasonInvalidParameters,
-// whose message says that the controller called controller reads only
-// settings.
-func (c Class) SettingsName(controller string, settings schema.GroupKind) (string, *conditions.PreCheckFailure) {
-	ref := c.ParametersRef
-	if ref == nil {
-		return "", nil
-	}
-
-	if ref.Group != settings.Group || ref.Kind != settings.Kind {
-		return "", &conditions.PreCheckFailure{
-			Reason: v1.ReasonInvalidParameters,
-			Message: fmt.Sprintf(
-				"parametersRef names kind %s of group %s. The controller %s reads only %s of group %s",
-				ref.Kind, ref.Group, controller, settings.Kind, settings.Group,
-			),
-		}
-	}
-
-	return ref.Name, nil
 }
 
 // CheckSizes returns a failure with reason v1.ReasonInvalidSizes that names

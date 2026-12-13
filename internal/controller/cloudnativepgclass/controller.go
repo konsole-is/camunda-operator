@@ -23,11 +23,9 @@ package cloudnativepgclass
 
 import (
 	"context"
-	"errors"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -37,7 +35,6 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
-	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
 // controllerName is the name the controller registers with controller-runtime.
@@ -68,10 +65,10 @@ type Reconciler struct {
 // components.ControllerName, from components.AcceptClass. Every such class
 // gets the finalizer components.ControllerName, whatever Accepted says,
 // because the servers of a class that is not accepted can still run on it. A
-// deleted class keeps the finalizer while a DatabaseServer names the class. A class of another controller gets
-// no write. A finalizer write that loses a conflict asks for a new pass after
-// ownerstatus.ConflictRequeue. Reconcile returns an error only when a read or
-// a write fails.
+// deleted class keeps the finalizer while a DatabaseServer names the class. A
+// class of another controller gets no write. A finalizer write that loses a
+// conflict asks for a new pass after ownerstatus.ConflictRequeue. Reconcile
+// returns an error only when a read or a write fails.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var class v1.DatabaseServerClass
 	if err := r.Get(ctx, req.NamespacedName, &class); err != nil {
@@ -83,28 +80,20 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, err
 	}
 
-	if !components.ClassOf(&class).Serves(components.ControllerName) {
+	served := components.ClassOf(&class)
+	if !components.Controller.Serves(served) {
 		return ctrl.Result{}, nil
 	}
 
-	accepted, err := r.accepted(ctx, &class)
+	_, err := components.AcceptClass(ctx, r.Client, served)
+	accepted, err := components.Controller.Accepted(class.Generation, err)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
-	if !class.DeletionTimestamp.IsZero() {
-		inUse, err := components.DatabaseServers.InUse(ctx, r.Client, r.APIReader, class.Name)
-		if err != nil {
-			return ctrl.Result{}, err
-		}
-		if !inUse {
-			return serverclass.SettleFinalizer(
-				serverclass.SetFinalizer(ctx, r.Client, &class, components.ControllerName, false),
-				ownerstatus.ConflictRequeue,
-			)
-		}
-	} else if err := serverclass.SetFinalizer(ctx, r.Client, &class, components.ControllerName, true); err != nil {
-		return serverclass.SettleFinalizer(err, ownerstatus.ConflictRequeue)
+	res, done, err := components.Controller.Finalize(ctx, r.Client, r.APIReader, &class, ownerstatus.ConflictRequeue)
+	if done {
+		return res, err
 	}
 
 	conditions.Stage(&class, accepted)
@@ -115,14 +104,4 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		ctrl.Result{},
 		nil,
 	)
-}
-
-func (r *Reconciler) accepted(ctx context.Context, class *v1.DatabaseServerClass) (metav1.Condition, error) {
-	_, err := components.AcceptClass(ctx, r.Client, class)
-	var failure *conditions.PreCheckFailure
-	if err != nil && !errors.As(err, &failure) {
-		return metav1.Condition{}, err
-	}
-
-	return serverclass.Accepted(components.ControllerName, class.Generation, failure), nil
 }

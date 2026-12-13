@@ -17,17 +17,24 @@ limitations under the License.
 package serverclass
 
 import (
+	"errors"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
-// Accepted returns the Accepted condition of a class at the given generation.
-// A nil failure gives True, with the message that the controller called
-// controller serves the class. A failure gives False with its reason and
-// message.
-func Accepted(controller string, generation int64, failure *conditions.PreCheckFailure) metav1.Condition {
+// Accepted returns the Accepted condition of a class at the given generation
+// from err, the result of the check that accepts it. A nil err gives True and
+// a *conditions.PreCheckFailure gives False with its reason and message. Any
+// other error comes back.
+func (k Controller) Accepted(generation int64, err error) (metav1.Condition, error) {
+	var failure *conditions.PreCheckFailure
+	if err != nil && !errors.As(err, &failure) {
+		return metav1.Condition{}, err
+	}
+
 	if failure != nil {
 		return metav1.Condition{
 			Type:               v1.ConditionAccepted,
@@ -35,14 +42,14 @@ func Accepted(controller string, generation int64, failure *conditions.PreCheckF
 			Reason:             failure.Reason,
 			Message:            failure.Message,
 			ObservedGeneration: generation,
-		}
+		}, nil
 	}
 
 	return metav1.Condition{
 		Type:               v1.ConditionAccepted,
 		Status:             metav1.ConditionTrue,
 		Reason:             v1.ReasonAccepted,
-		Message:            "The controller " + controller + " serves the class",
+		Message:            "The controller " + k.Name + " serves the class",
 		ObservedGeneration: generation,
-	}
+	}, nil
 }

@@ -17,17 +17,19 @@ limitations under the License.
 package serverclass_test
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
-	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
-func TestAcceptedOfNoFailure(t *testing.T) {
+func TestAcceptedOfNoError(t *testing.T) {
 	t.Parallel()
 
 	want := metav1.Condition{
@@ -38,7 +40,9 @@ func TestAcceptedOfNoFailure(t *testing.T) {
 		ObservedGeneration: 3,
 	}
 
-	assert.Equal(t, want, serverclass.Accepted("example.com/server", 3, nil))
+	got, err := testController.Accepted(3, nil)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
 }
 
 func TestAcceptedOfAFailure(t *testing.T) {
@@ -54,5 +58,16 @@ func TestAcceptedOfAFailure(t *testing.T) {
 		ObservedGeneration: 3,
 	}
 
-	assert.Equal(t, want, serverclass.Accepted("example.com/server", 3, failure))
+	got, err := testController.Accepted(3, fmt.Errorf("resolving: %w", failure))
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+}
+
+func TestAcceptedReturnsAnyOtherError(t *testing.T) {
+	t.Parallel()
+
+	failed := errors.New("connection refused")
+
+	_, err := testController.Accepted(3, failed)
+	require.ErrorIs(t, err, failed)
 }

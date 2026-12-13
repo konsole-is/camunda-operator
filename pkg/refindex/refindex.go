@@ -49,7 +49,7 @@ func ObjectName(o client.Object) string { return o.GetName() }
 // resync re-delivers missed transitions only on its own schedule (default
 // SyncPeriod is ~10 hours), so the log line is the operational signal.
 func Enqueue(
-	c client.Client,
+	c client.Reader,
 	list client.ObjectList,
 	field string,
 	keyOf func(client.Object) string,

@@ -19,19 +19,51 @@ package serverclass
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// SetFinalizer adds the finalizer called finalizer to class when keep is true,
-// or removes it, and writes the change when there is one. class carries the
-// written object afterwards. When the class changed since class was read, the
-// write fails with a conflict and changes nothing.
-func SetFinalizer(ctx context.Context, c client.Client, class client.Object, finalizer string, keep bool) error {
+// Finalize keeps the finalizer k.Name on a class that k serves while a
+// server names it, read through c and then live. done reports that the pass
+// ends with res and err, and a write that loses a conflict ends it with a
+// requeue after requeue. class carries the written object afterwards.
+func (k Controller) Finalize(
+	ctx context.Context,
+	c client.Client,
+	live client.Reader,
+	class client.Object,
+	requeue time.Duration,
+) (res ctrl.Result, done bool, err error) {
+	if class.GetDeletionTimestamp().IsZero() {
+		if err := setFinalizer(ctx, c, class, k.Name, true); err != nil {
+			res, err := settle(err, requeue)
+			return res, true, err
+		}
+
+		return ctrl.Result{}, false, nil
+	}
+
+	inUse, err := k.Servers.inUse(ctx, c, live, class.GetName())
+	if err != nil {
+		return ctrl.Result{}, true, err
+	}
+	if inUse {
+		return ctrl.Result{}, false, nil
+	}
+
+	res, err = settle(setFinalizer(ctx, c, class, k.Name, false), requeue)
+
+	return res, true, err
+}
+
+func setFinalizer(ctx context.Context, c client.Client, class client.Object, finalizer string, keep bool) error {
 	original := class.DeepCopyObject().(client.Object)
 
 	var changed bool
@@ -54,13 +86,37 @@ func SetFinalizer(ctx context.Context, c client.Client, class client.Object, fin
 	return nil
 }
 
-// SettleFinalizer returns the result of a pass that ends on the error err of
-// SetFinalizer. requeue is the wait before the new pass that a conflict asks
-// for, with no error. Any other error comes back.
-func SettleFinalizer(err error, requeue time.Duration) (ctrl.Result, error) {
+func settle(err error, requeue time.Duration) (ctrl.Result, error) {
 	if apierrors.IsConflict(err) {
 		return ctrl.Result{RequeueAfter: requeue}, nil
 	}
 
 	return ctrl.Result{}, err
+}
+
+// inUse reads the cache by the index first and then every server live,
+// because the API server has no field selector for the class of a server.
+func (s Servers) inUse(ctx context.Context, cached, live client.Reader, class string) (bool, error) {
+	indexed := s.List()
+	if err := cached.List(ctx, indexed, client.MatchingFields{s.Field: class}, client.Limit(1)); err != nil {
+		return false, fmt.Errorf("listing the servers of class %q: %w", class, err)
+	}
+	if meta.LenList(indexed) > 0 {
+		return true, nil
+	}
+
+	all := s.List()
+	if err := live.List(ctx, all); err != nil {
+		return false, fmt.Errorf("listing the servers of class %q live: %w", class, err)
+	}
+
+	items, err := meta.ExtractList(all)
+	if err != nil {
+		return false, fmt.Errorf("reading the servers of class %q: %w", class, err)
+	}
+
+	return slices.ContainsFunc(items, func(o runtime.Object) bool {
+		server, ok := o.(client.Object)
+		return ok && s.ClassOf(server) == class
+	}), nil
 }

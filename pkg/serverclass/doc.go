@@ -14,10 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package serverclass holds what a class controller of any server kind
-// shares: whether it serves a class, which settings object the class names,
-// whether it accepts the size offers of the class, the finalizer that keeps a
-// class while a server names it, and the watches between classes and servers.
-// A controller reduces its class object to one Class value and its server
-// kind to one Servers value, and calls the methods of those values.
+// Package serverclass holds what the class controllers of every server kind
+// share. A controller describes itself with one Controller value and calls
+// its methods to accept, finalize, and watch its classes and their servers.
+// Shipped creates the class and the settings that the operator ships.
 package serverclass

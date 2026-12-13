@@ -55,7 +55,7 @@ func TestAcceptClassReturnsTheSettings(t *testing.T) {
 	}
 	reader := fake.NewClientBuilder().WithScheme(s).WithObjects(settings).Build()
 
-	spec, err := AcceptClass(t.Context(), reader, acceptClass(ShippedSettings))
+	spec, err := AcceptClass(t.Context(), reader, ClassOf(acceptClass(ShippedSettings)))
 	require.NoError(t, err)
 	require.NotNil(t, spec)
 	assert.Equal(t, "mirror.example.com/postgresql", spec.ImageRepository)
@@ -74,7 +74,7 @@ func TestAcceptClassRefusesAnInvalidSizeOffer(t *testing.T) {
 		}},
 	}}
 
-	_, err := AcceptClass(t.Context(), nil, class)
+	_, err := AcceptClass(t.Context(), nil, ClassOf(class))
 	message := requireRefusal(t, err, v1.ReasonInvalidSizes)
 	assert.Contains(t, message, `"small"`)
 }
@@ -82,18 +82,18 @@ func TestAcceptClassRefusesAnInvalidSizeOffer(t *testing.T) {
 func TestPointsTo(t *testing.T) {
 	t.Parallel()
 
-	assert.True(t, PointsTo(acceptClass("default"), "default"))
-	assert.False(t, PointsTo(acceptClass("default"), "other"))
+	assert.True(t, Controller.PointsTo(ClassOf(acceptClass("default")), "default"))
+	assert.False(t, Controller.PointsTo(ClassOf(acceptClass("default")), "other"))
 
 	foreign := acceptClass("default")
 	foreign.Spec.Controller = "example.com/other"
-	assert.False(t, PointsTo(foreign, "default"), "a class of another controller")
+	assert.False(t, Controller.PointsTo(ClassOf(foreign), "default"), "a class of another controller")
 
 	otherKind := acceptClass("default")
 	otherKind.Spec.ParametersRef.Kind = "OtherSettings"
-	assert.False(t, PointsTo(otherKind, "default"))
+	assert.False(t, Controller.PointsTo(ClassOf(otherKind), "default"))
 
 	none := acceptClass("default")
 	none.Spec.ParametersRef = nil
-	assert.False(t, PointsTo(none, "default"))
+	assert.False(t, Controller.PointsTo(ClassOf(none), "default"))
 }

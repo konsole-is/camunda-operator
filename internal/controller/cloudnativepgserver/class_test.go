@@ -62,9 +62,9 @@ func serverOfClass(class string) *v1.DatabaseServer {
 func TestServedClassIgnoresAMissingClass(t *testing.T) {
 	t.Parallel()
 
-	class, err := servedClass(t.Context(), classReader(t), serverOfClass("missing"))
+	_, served, err := components.Controller.Served(t.Context(), classReader(t), serverOfClass("missing").Spec.Class)
 	require.NoError(t, err)
-	assert.Nil(t, class)
+	assert.False(t, served)
 }
 
 func TestServedClassIgnoresAnotherController(t *testing.T) {
@@ -75,9 +75,9 @@ func TestServedClassIgnoresAnotherController(t *testing.T) {
 		Spec:       v1.DatabaseServerClassSpec{Controller: "example.com/other"},
 	}
 
-	class, err := servedClass(t.Context(), classReader(t, other), serverOfClass("other"))
+	_, served, err := components.Controller.Served(t.Context(), classReader(t, other), serverOfClass("other").Spec.Class)
 	require.NoError(t, err)
-	assert.Nil(t, class)
+	assert.False(t, served)
 }
 
 func TestServedClassServesItsOwn(t *testing.T) {
@@ -88,10 +88,11 @@ func TestServedClassServesItsOwn(t *testing.T) {
 		Spec:       v1.DatabaseServerClassSpec{Controller: components.ControllerName},
 	}
 
-	class, err := servedClass(t.Context(), classReader(t, own), serverOfClass(components.ShippedClass))
+	server := serverOfClass(components.ShippedClass)
+	class, served, err := components.Controller.Served(t.Context(), classReader(t, own), server.Spec.Class)
 	require.NoError(t, err)
-	require.NotNil(t, class)
-	assert.Equal(t, components.ShippedClass, class.Name)
+	require.True(t, served)
+	assert.Equal(t, components.ClassOf(own), class)
 }
 
 // serverInNewNamespace creates a namespace and a server of class in it, and
@@ -260,7 +261,7 @@ var _ = Describe("DatabaseServer class", func() {
 		}}
 		Expect(k8sClient.Patch(ctx, &class, client.MergeFrom(original))).To(Succeed())
 
-		_, err := components.AcceptClass(ctx, k8sClient, &class)
+		_, err := components.AcceptClass(ctx, k8sClient, components.ClassOf(&class))
 		var refused *conditions.PreCheckFailure
 		Expect(errors.As(err, &refused)).To(BeTrue(), "the class accepts the invalid offer")
 		Expect(refused.Reason).To(Equal(v1.ReasonInvalidSizes))

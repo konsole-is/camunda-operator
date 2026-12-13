@@ -47,14 +47,29 @@ const (
 	SettingsKind = "CloudNativePGSettings"
 )
 
-var settingsGroupKind = schema.GroupKind{Group: providersv1.GroupVersion.Group, Kind: SettingsKind}
-
-// DatabaseServers names DatabaseServer as the server kind of a
-// DatabaseServerClass, with the index of refindex.EnsureDatabaseServerClassIndex.
-var DatabaseServers = serverclass.Servers{
-	List:    func() client.ObjectList { return &v1.DatabaseServerList{} },
-	Field:   refindex.DatabaseServerClassField,
-	ClassOf: refindex.DatabaseServerClass,
+// Controller is the class controller of CloudNativePG: it serves
+// DatabaseServerClasses whose spec.controller is ControllerName, with
+// CloudNativePGSettings, and their DatabaseServers.
+var Controller = serverclass.Controller{
+	Name:     ControllerName,
+	Settings: schema.GroupKind{Group: providersv1.GroupVersion.Group, Kind: SettingsKind},
+	Classes: serverclass.Classes{
+		New:  func() client.Object { return &v1.DatabaseServerClass{} },
+		List: func() client.ObjectList { return &v1.DatabaseServerClassList{} },
+		Of: func(o client.Object) (serverclass.Class, bool) {
+			class, ok := o.(*v1.DatabaseServerClass)
+			if !ok {
+				return serverclass.Class{}, false
+			}
+			return ClassOf(class), true
+		},
+	},
+	Servers: serverclass.Servers{
+		New:     func() client.Object { return &v1.DatabaseServer{} },
+		List:    func() client.ObjectList { return &v1.DatabaseServerList{} },
+		Field:   refindex.DatabaseServerClassField,
+		ClassOf: refindex.DatabaseServerClass,
+	},
 }
 
 // baseBackupScheduleParser reads a base backup schedule with the field set
@@ -76,14 +91,14 @@ var baseBackupScheduleParser = cron.NewParser(
 func AcceptClass(
 	ctx context.Context,
 	r client.Reader,
-	class *v1.DatabaseServerClass,
+	class serverclass.Class,
 ) (*providersv1.CloudNativePGSettingsSpec, error) {
 	settings, err := ResolveSettings(ctx, r, class)
 	if err != nil {
 		return nil, err
 	}
 
-	if failure := ClassOf(class).CheckSizes(); failure != nil {
+	if failure := class.CheckSizes(); failure != nil {
 		return nil, failure
 	}
 
@@ -93,17 +108,10 @@ func AcceptClass(
 // ClassOf returns what a class controller reads of class.
 func ClassOf(class *v1.DatabaseServerClass) serverclass.Class {
 	return serverclass.Class{
-		Name:          class.Name,
 		Controller:    class.Spec.Controller,
 		ParametersRef: class.Spec.ParametersRef,
 		Sizes:         class.Spec.Sizes,
 	}
-}
-
-// PointsTo reports whether class is a class of the CloudNativePG controller
-// whose parametersRef names the CloudNativePGSettings settings.
-func PointsTo(class *v1.DatabaseServerClass, settings string) bool {
-	return ClassOf(class).PointsTo(ControllerName, settingsGroupKind, settings)
 }
 
 // ResolveSettings returns the settings that class points to. A class with no
@@ -114,9 +122,9 @@ func PointsTo(class *v1.DatabaseServerClass, settings string) bool {
 func ResolveSettings(
 	ctx context.Context,
 	r client.Reader,
-	class *v1.DatabaseServerClass,
+	class serverclass.Class,
 ) (*providersv1.CloudNativePGSettingsSpec, error) {
-	name, failure := ClassOf(class).SettingsName(ControllerName, settingsGroupKind)
+	name, failure := Controller.SettingsName(class)
 	if failure != nil {
 		return nil, failure
 	}

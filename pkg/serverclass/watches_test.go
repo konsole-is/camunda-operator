@@ -17,15 +17,17 @@ limitations under the License.
 package serverclass_test
 
 import (
+	"context"
+	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -51,10 +53,44 @@ func enqueued(t *testing.T, h handler.EventHandler, o client.Object) []reconcile
 	return requests
 }
 
+// settingsObject returns a settings object called name.
+func settingsObject(name string) client.Object {
+	return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: name}}
+}
+
+// settingsClient returns a client that holds a class of testController and a
+// server of it for each of the settings default and other, a class of another
+// controller that points to default, and a server of that class.
+func settingsClient(t *testing.T, funcs interceptor.Funcs) client.Client {
+	t.Helper()
+
+	return indexedClient(
+		t,
+		classObject("orders", controller, "default"),
+		classObject("payments", controller, "other"),
+		classObject("foreign", "example.com/other", "default"),
+		serverOf("camunda", "orders"),
+		serverOf("billing", "payments"),
+		serverOf("alien", "foreign"),
+	).WithInterceptorFuncs(funcs).Build()
+}
+
+// failList is an interceptor whose list fails for the type of list.
+func failList(list client.ObjectList) interceptor.Funcs {
+	return interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, l client.ObjectList, opts ...client.ListOption) error {
+			if reflect.TypeOf(l) == reflect.TypeOf(list) {
+				return errors.New("list failed")
+			}
+			return c.List(ctx, l, opts...)
+		},
+	}
+}
+
 func TestEnqueueClassOfAServer(t *testing.T) {
 	t.Parallel()
 
-	requests := enqueued(t, testServers.EnqueueClass(), serverOf("camunda", "orders"))
+	requests := enqueued(t, testController.EnqueueClass(), serverOf("camunda", "orders"))
 
 	assert.Equal(t, []reconcile.Request{{NamespacedName: client.ObjectKey{Name: "orders"}}}, requests)
 }
@@ -62,28 +98,79 @@ func TestEnqueueClassOfAServer(t *testing.T) {
 func TestEnqueueClassOfAServerWithoutAClass(t *testing.T) {
 	t.Parallel()
 
-	assert.Empty(t, enqueued(t, testServers.EnqueueClass(), serverOf("camunda", "")))
+	assert.Empty(t, enqueued(t, testController.EnqueueClass(), serverOf("camunda", "")))
 }
 
 func TestEnqueueServersOfAClass(t *testing.T) {
 	t.Parallel()
 
-	scheme := runtime.NewScheme()
-	require.NoError(t, v1.AddToScheme(scheme))
-	c := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(serverOf("camunda", "orders"), serverOf("billing", "payments")).
-		WithIndex(&v1.DatabaseServer{}, testClassField, func(o client.Object) []string {
-			return []string{testServers.ClassOf(o)}
-		}).
-		Build()
+	c := indexedClient(t, serverOf("camunda", "orders"), serverOf("billing", "payments")).Build()
 	class := &v1.DatabaseServerClass{ObjectMeta: metav1.ObjectMeta{Name: "orders"}}
 
-	requests := enqueued(t, testServers.EnqueueServers(c), class)
+	requests := enqueued(t, testController.EnqueueServers(c), class)
 
 	assert.Equal(
 		t,
 		[]reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: "team-a", Name: "camunda"}}},
 		requests,
 	)
+}
+
+func TestEnqueueClassesOfSettingsEnqueuesEachOwnClassThatNamesThem(t *testing.T) {
+	t.Parallel()
+
+	c := settingsClient(t, interceptor.Funcs{})
+
+	requests := enqueued(t, testController.EnqueueClassesOfSettings(c), settingsObject("default"))
+
+	assert.Equal(t, []reconcile.Request{{NamespacedName: client.ObjectKey{Name: "orders"}}}, requests)
+}
+
+func TestEnqueueClassesOfSettingsDropsTheEventWhenTheListFails(t *testing.T) {
+	t.Parallel()
+
+	c := settingsClient(t, failList(&v1.DatabaseServerClassList{}))
+
+	assert.Empty(t, enqueued(t, testController.EnqueueClassesOfSettings(c), settingsObject("default")))
+}
+
+func TestEnqueueServersOfSettingsEnqueuesEachServerOfAnOwnClassThatNamesThem(t *testing.T) {
+	t.Parallel()
+
+	c := settingsClient(t, interceptor.Funcs{})
+
+	requests := enqueued(t, testController.EnqueueServersOfSettings(c), settingsObject("default"))
+
+	assert.Equal(
+		t,
+		[]reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: "team-a", Name: "camunda"}}},
+		requests,
+	)
+}
+
+func TestEnqueueServersOfSettingsDropsTheEventWhenAListFails(t *testing.T) {
+	t.Parallel()
+
+	for name, list := range map[string]client.ObjectList{
+		"classes": &v1.DatabaseServerClassList{},
+		"servers": &v1.DatabaseServerList{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := settingsClient(t, failList(list))
+
+			assert.Empty(t, enqueued(t, testController.EnqueueServersOfSettings(c), settingsObject("default")))
+		})
+	}
+}
+
+func TestServedClassesPassesOnlyOwnClasses(t *testing.T) {
+	t.Parallel()
+
+	served := testController.ServedClasses()
+
+	assert.True(t, served.Generic(event.GenericEvent{Object: classObject("orders", controller, "default")}))
+	assert.False(t, served.Generic(event.GenericEvent{Object: classObject("foreign", "example.com/other", "default")}))
+	assert.False(t, served.Generic(event.GenericEvent{Object: serverOf("camunda", "orders")}), "a server")
 }
