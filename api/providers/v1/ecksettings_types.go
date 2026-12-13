@@ -29,11 +29,12 @@ type ECKSettingsSpec struct {
 	// StorageClassName is the StorageClass of the data volumes. A server that
 	// names a StorageClass of its own uses that one. When both are unset, the
 	// volumes use the default StorageClass of the Kubernetes cluster. The
-	// class of a server cannot change after its ECK Elasticsearch resource
-	// exists. A server whose ECK resource exists keeps its class and records
-	// a StorageClassChangeIgnored event. A server without an ECK resource
-	// takes the new class, also a suspended server when it resumes. Volumes
-	// that a suspension or whenDeleted Retain kept keep their class.
+	// StorageClass of a server cannot change after its ECK Elasticsearch
+	// resource exists. A server whose ECK resource exists keeps its
+	// StorageClass and records a StorageClassChangeIgnored event. A server
+	// without an ECK resource takes the new StorageClass, also a suspended
+	// server when it resumes. Volumes that a suspension or whenDeleted Retain
+	// kept keep their StorageClass.
 	// +optional
 	StorageClassName *string `json:"storageClassName,omitempty"`
 	// Scheduling holds the scheduling constraints of the Elasticsearch pods.
@@ -51,20 +52,18 @@ type ECKSettingsSpec struct {
 	// +optional
 	Monitoring *MonitoringSpec `json:"monitoring,omitempty"`
 	// ExtraEnv are extra environment variables for every Elasticsearch node.
-	// Each server reads a ConfigMap or a Secret of a variable in its own
-	// namespace.
+	// A ConfigMap or a Secret that a variable reads must exist in the
+	// namespace of every server of each class that points to these settings.
 	// +optional
 	ExtraEnv []corev1.EnvVar `json:"extraEnv,omitempty"`
 	// ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for
-	// every Elasticsearch node. Each server reads a source in its own
-	// namespace. The source must exist in the namespace of every server of
-	// each class that points to these settings.
+	// every Elasticsearch node. Each source must exist in the namespace of
+	// every server of each class that points to these settings.
 	// +optional
 	ExtraEnvFrom []corev1.EnvFromSource `json:"extraEnvFrom,omitempty"`
 	// SecureSettings are Secrets that ECK loads into the keystore of every
-	// node. Each server reads a Secret in its own namespace. The Secret must
-	// exist in the namespace of every server of each class that points to
-	// these settings. The operator adds the credentials of the backupStorage
+	// node. Each Secret must exist in the namespace of every server of each
+	// class that points to these settings. The operator adds the credentials of the backupStorage
 	// of a server to the keystore itself. Use this field for all other
 	// keystore entries.
 	// +optional
@@ -82,8 +81,9 @@ type ECKSettingsSpec struct {
 // ECKSettings is a cluster-scoped kind that holds the settings of the ECK
 // controller. A SearchServerClass points to it with parametersRef. It has no
 // status. A change reaches each server of each class that points to it at the
-// next reconcile of the server. The operator creates the settings default at
-// its start when they do not exist.
+// next reconcile of the server. A server whose namespace lacks a Secret or a
+// ConfigMap that the settings name is not Ready. The operator creates the
+// settings default at its start when they do not exist.
 type ECKSettings struct {
 	metav1.TypeMeta `json:",inline"`
 

@@ -40,15 +40,14 @@ type SearchServerSpec struct {
 	// +required
 	Engine SearchEngine `json:"engine"`
 	// ReleaseRef names a cluster-scoped CamundaRelease that provides the
-	// Elasticsearch version. A version on the server wins over the release.
+	// version of the engine. A version on the server wins over the release.
 	// +optional
 	ReleaseRef string `json:"releaseRef,omitempty"`
-	// Version is the Elasticsearch version to run, as a full semantic
-	// version. The server refuses a version below 8.19, and 9.0 and 9.1,
-	// also when it comes from the release, with Ready reason
-	// UnsupportedVersion. These are the lowest floors of the Camunda minors
-	// that the operator supports. Camunda 8.10 needs 8.19 or later, or 9.4 or
-	// later. Required unless the release provides it.
+	// Version is the version of the engine to run, as a full semantic
+	// version. For elasticsearch, the server refuses a version below 8.19,
+	// and 9.0 and 9.1, also from the release, with Ready reason
+	// UnsupportedVersion. Camunda 8.10 needs 8.19 or later, or 9.4 or later.
+	// Required unless the release provides it.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	// +optional
 	Version string `json:"version,omitempty"`
@@ -63,9 +62,9 @@ type SearchServerSpec struct {
 	// +kubebuilder:validation:XValidation:rule="!has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits) || !has(self.resources.requests.memory) || !has(self.resources.limits.memory) || !quantity(string(self.resources.limits.memory)).isLessThan(quantity(string(self.resources.requests.memory)))",message="size.resources.limits.memory must not be less than size.resources.requests.memory"
 	// +optional
 	Size *ServerSize `json:"size,omitempty"`
-	// Instances is the number of Elasticsearch nodes. Defaults to 1. One node
-	// has no failover. If the node goes away, the server is down until its
-	// volume is attached again.
+	// Instances is the number of instances of the server. Defaults to 1. One
+	// instance has no failover. If its node goes away, the server is down
+	// until the volume is attached again.
 	// +kubebuilder:validation:Minimum=1
 	// +optional
 	Instances *int32 `json:"instances,omitempty"`
@@ -73,12 +72,11 @@ type SearchServerSpec struct {
 	// service can run without it. Storage cannot be removed once set.
 	// +optional
 	Storage *ServerStorage `json:"storage,omitempty"`
-	// BackupStorage names the bucket of the snapshot repository of the
-	// server. When it is set, the server gives the nodes their credentials,
-	// registers the repository, and publishes the repository name in the
-	// SearchConfig. A CamundaCluster on this server needs it for backups. The
-	// CamundaCluster must reference the same bucket. A class that keeps its
-	// own backups lists this field in status.ignoredFields.
+	// BackupStorage names the bucket for the backups of the server. The class
+	// registers a snapshot repository in that bucket and publishes its name
+	// in the SearchConfig. A CamundaCluster on this server needs it for
+	// backups. A class that keeps its own backups lists this field in
+	// status.ignoredFields.
 	// +optional
 	BackupStorage *ServerBackupStorage `json:"backupStorage,omitempty"`
 	// Identity is the identity of the workloads of the server.
@@ -92,8 +90,8 @@ type SearchServerSpec struct {
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	// +required
 	SearchConfig string `json:"searchConfig"`
-	// Suspend stops the Elasticsearch nodes and keeps their data volumes.
-	// Defaults to false. When you set the field back to false, the nodes
+	// Suspend stops the instances of the server and keeps their data.
+	// Defaults to false. When you set the field back to false, the instances
 	// start again on the same data.
 	// +optional
 	Suspend bool `json:"suspend,omitempty"`
@@ -105,8 +103,8 @@ type SearchServerStatus struct {
 	// class processed.
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
-	// Version is the Elasticsearch version of the server, as a full semantic
-	// version. It comes from the server or from its release. During an
+	// Version is the version of the engine that the server runs, as a full
+	// semantic version. It comes from the server or from its release. During an
 	// upgrade, or when the class cannot apply the change, the old version can
 	// still run. It is empty until the controller of the class resolves the
 	// references of the server for the first time.
@@ -119,7 +117,7 @@ type SearchServerStatus struct {
 	// +optional
 	IgnoredFields []string `json:"ignoredFields,omitempty"`
 	// SnapshotRepository is the snapshot repository that the controller of
-	// the class registered in Elasticsearch for this server. The published
+	// the class registered in the search engine for this server. The published
 	// SearchConfig holds the same name. It is empty until the first
 	// registration succeeds. It shows the last registration that succeeded,
 	// not a new check that the repository still exists.
@@ -159,7 +157,7 @@ type SearchServerStatus struct {
 // +kubebuilder:printcolumn:name="Engine",type=string,JSONPath=`.spec.engine`,priority=1
 // +kubebuilder:printcolumn:name="Version",type=string,JSONPath=`.status.version`,priority=1
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:validation:XValidation:rule="oldSelf.hasValue() || (self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$') && self.metadata.name.size() <= 46)",message="metadata.name must be a DNS-1035 label of at most 46 characters",optionalOldSelf=true
+// +kubebuilder:validation:XValidation:rule="oldSelf.hasValue() || (self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$') && self.metadata.name.size() <= 36)",message="metadata.name must be a DNS-1035 label of at most 36 characters",optionalOldSelf=true
 
 // SearchServer is one search server. The controller that its
 // SearchServerClass names provides it, and only that controller writes its
@@ -167,7 +165,7 @@ type SearchServerStatus struct {
 // server publishes its connection details as a SearchConfig, which a
 // CamundaCluster names in spec.storage.search.
 //
-// On create, the name must be a DNS-1035 label of at most 46 characters, so
+// On create, the name must be a DNS-1035 label of at most 36 characters, so
 // that each class can name its resources after the server.
 type SearchServer struct {
 	metav1.TypeMeta `json:",inline"`

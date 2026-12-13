@@ -10,7 +10,7 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
  * server publishes its connection details as a SearchConfig, which a
  * CamundaCluster names in spec.storage.search.
  *
- * On create, the name must be a DNS-1035 label of at most 46 characters, so
+ * On create, the name must be a DNS-1035 label of at most 36 characters, so
  * that each class can name its resources after the server.
  */
 export interface SearchServer {
@@ -25,12 +25,11 @@ export interface SearchServer {
  */
 export interface SearchServerSpec {
   /**
-   * BackupStorage names the bucket of the snapshot repository of the
-   * server. When it is set, the server gives the nodes their credentials,
-   * registers the repository, and publishes the repository name in the
-   * SearchConfig. A CamundaCluster on this server needs it for backups. The
-   * CamundaCluster must reference the same bucket. A class that keeps its
-   * own backups lists this field in status.ignoredFields.
+   * BackupStorage names the bucket for the backups of the server. The class
+   * registers a snapshot repository in that bucket and publishes its name
+   * in the SearchConfig. A CamundaCluster on this server needs it for
+   * backups. A class that keeps its own backups lists this field in
+   * status.ignoredFields.
    */
   backupStorage?: {
     /**
@@ -75,14 +74,14 @@ export interface SearchServerSpec {
     serviceAccountName?: string;
   };
   /**
-   * Instances is the number of Elasticsearch nodes. Defaults to 1. One node
-   * has no failover. If the node goes away, the server is down until its
-   * volume is attached again.
+   * Instances is the number of instances of the server. Defaults to 1. One
+   * instance has no failover. If its node goes away, the server is down
+   * until the volume is attached again.
    */
   instances?: number;
   /**
    * ReleaseRef names a cluster-scoped CamundaRelease that provides the
-   * Elasticsearch version. A version on the server wins over the release.
+   * version of the engine. A version on the server wins over the release.
    */
   releaseRef?: string;
   /**
@@ -171,18 +170,17 @@ export interface SearchServerSpec {
     size?: number | string;
   };
   /**
-   * Suspend stops the Elasticsearch nodes and keeps their data volumes.
-   * Defaults to false. When you set the field back to false, the nodes
+   * Suspend stops the instances of the server and keeps their data.
+   * Defaults to false. When you set the field back to false, the instances
    * start again on the same data.
    */
   suspend?: boolean;
   /**
-   * Version is the Elasticsearch version to run, as a full semantic
-   * version. The server refuses a version below 8.19, and 9.0 and 9.1,
-   * also when it comes from the release, with Ready reason
-   * UnsupportedVersion. These are the lowest floors of the Camunda minors
-   * that the operator supports. Camunda 8.10 needs 8.19 or later, or 9.4 or
-   * later. Required unless the release provides it.
+   * Version is the version of the engine to run, as a full semantic
+   * version. For elasticsearch, the server refuses a version below 8.19,
+   * and 9.0 and 9.1, also from the release, with Ready reason
+   * UnsupportedVersion. Camunda 8.10 needs 8.19 or later, or 9.4 or later.
+   * Required unless the release provides it.
    */
   version?: string;
 }
@@ -256,15 +254,15 @@ export interface SearchServerStatus {
   };
   /**
    * SnapshotRepository is the snapshot repository that the controller of
-   * the class registered in Elasticsearch for this server. The published
+   * the class registered in the search engine for this server. The published
    * SearchConfig holds the same name. It is empty until the first
    * registration succeeds. It shows the last registration that succeeded,
    * not a new check that the repository still exists.
    */
   snapshotRepository?: string;
   /**
-   * Version is the Elasticsearch version of the server, as a full semantic
-   * version. It comes from the server or from its release. During an
+   * Version is the version of the engine that the server runs, as a full
+   * semantic version. It comes from the server or from its release. During an
    * upgrade, or when the class cannot apply the change, the old version can
    * still run. It is empty until the controller of the class resolves the
    * references of the server for the first time.

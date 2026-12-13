@@ -87,8 +87,9 @@ type SchedulingSpec struct {
 // CamundaCluster scrapes /actuator/prometheus of every process. The operator
 // creates the ServiceMonitor only when the Kubernetes cluster serves the kind.
 type ServiceMonitorSpec struct {
-	// Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,
-	// the exporter) when true. Defaults to false.
+	// Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
+	// or the servers of an ECKSettings, the exporter) when true. Defaults to
+	// false.
 	// +optional
 	Enabled bool `json:"enabled,omitempty"`
 	// Labels are extra labels applied to the ServiceMonitor.

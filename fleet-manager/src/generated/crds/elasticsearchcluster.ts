@@ -274,8 +274,9 @@ export interface ElasticsearchClusterSpec {
         [k: string]: string;
       };
       /**
-       * Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,
-       * the exporter) when true. Defaults to false.
+       * Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
+       * or the servers of an ECKSettings, the exporter) when true. Defaults to
+       * false.
        */
       enabled?: boolean;
       /**

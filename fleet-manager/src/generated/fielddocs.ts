@@ -429,7 +429,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -1247,7 +1247,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.labels": {
@@ -2451,7 +2451,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -4795,7 +4795,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchserver"
       },
       "spec.backupStorage": {
-        "description": "BackupStorage names the bucket of the snapshot repository of the\nserver. When it is set, the server gives the nodes their credentials,\nregisters the repository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this server needs it for backups. The\nCamundaCluster must reference the same bucket. A class that keeps its\nown backups lists this field in status.ignoredFields.",
+        "description": "BackupStorage names the bucket for the backups of the server. The class\nregisters a snapshot repository in that bucket and publishes its name\nin the SearchConfig. A CamundaCluster on this server needs it for\nbackups. A class that keeps its own backups lists this field in\nstatus.ignoredFields.",
         "anchor": "#searchserverspec"
       },
       "spec.backupStorage.objectStorageRef": {
@@ -4823,11 +4823,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serveridentity"
       },
       "spec.instances": {
-        "description": "Instances is the number of Elasticsearch nodes. Defaults to 1. One node\nhas no failover. If the node goes away, the server is down until its\nvolume is attached again.",
+        "description": "Instances is the number of instances of the server. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
         "anchor": "#searchserverspec"
       },
       "spec.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. A version on the server wins over the release.",
+        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nversion of the engine. A version on the server wins over the release.",
         "anchor": "#searchserverspec"
       },
       "spec.searchConfig": {
@@ -4891,11 +4891,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serverstorage"
       },
       "spec.suspend": {
-        "description": "Suspend stops the Elasticsearch nodes and keeps their data volumes.\nDefaults to false. When you set the field back to false, the nodes\nstart again on the same data.",
+        "description": "Suspend stops the instances of the server and keeps their data.\nDefaults to false. When you set the field back to false, the instances\nstart again on the same data.",
         "anchor": "#searchserverspec"
       },
       "spec.version": {
-        "description": "Version is the Elasticsearch version to run, as a full semantic\nversion. The server refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason\nUnsupportedVersion. These are the lowest floors of the Camunda minors\nthat the operator supports. Camunda 8.10 needs 8.19 or later, or 9.4 or\nlater. Required unless the release provides it.",
+        "description": "Version is the version of the engine to run, as a full semantic\nversion. For elasticsearch, the server refuses a version below 8.19,\nand 9.0 and 9.1, also from the release, with Ready reason\nUnsupportedVersion. Camunda 8.10 needs 8.19 or later, or 9.4 or later.\nRequired unless the release provides it.",
         "anchor": "#searchserverspec"
       },
       "status": {
@@ -4919,11 +4919,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchserverstatus"
       },
       "status.snapshotRepository": {
-        "description": "SnapshotRepository is the snapshot repository that the controller of\nthe class registered in Elasticsearch for this server. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
+        "description": "SnapshotRepository is the snapshot repository that the controller of\nthe class registered in the search engine for this server. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
         "anchor": "#searchserverstatus"
       },
       "status.version": {
-        "description": "Version is the Elasticsearch version of the server, as a full semantic\nversion. It comes from the server or from its release. During an\nupgrade, or when the class cannot apply the change, the old version can\nstill run. It is empty until the controller of the class resolves the\nreferences of the server for the first time.",
+        "description": "Version is the version of the engine that the server runs, as a full\nsemantic version. It comes from the server or from its release. During an\nupgrade, or when the class cannot apply the change, the old version can\nstill run. It is empty until the controller of the class resolves the\nreferences of the server for the first time.",
         "anchor": "#searchserverstatus"
       },
       "status.volumes": {
@@ -5133,7 +5133,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.attachments.optimize.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.attachments.optimize.monitoring.serviceMonitor.labels": {
@@ -5545,7 +5545,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.labels": {
@@ -7197,11 +7197,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#ecksettings"
       },
       "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nEach server reads a ConfigMap or a Secret of a variable in its own\nnamespace.",
+        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nA ConfigMap or a Secret that a variable reads must exist in the\nnamespace of every server of each class that points to these settings.",
         "anchor": "#ecksettingsspec"
       },
       "spec.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each server reads a source in its own\nnamespace. The source must exist in the namespace of every server of\neach class that points to these settings.",
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each source must exist in the namespace of\nevery server of each class that points to these settings.",
         "anchor": "#ecksettingsspec"
       },
       "spec.monitoring": {
@@ -7229,7 +7229,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -7269,7 +7269,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.secureSettings": {
-        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. Each server reads a Secret in its own namespace. The Secret must\nexist in the namespace of every server of each class that points to\nthese settings. The operator adds the credentials of the backupStorage\nof a server to the keystore itself. Use this field for all other\nkeystore entries.",
+        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. Each Secret must exist in the namespace of every server of each\nclass that points to these settings. The operator adds the credentials of the backupStorage\nof a server to the keystore itself. Use this field for all other\nkeystore entries.",
         "anchor": "#ecksettingsspec"
       },
       "spec.secureSettings.entries": {
@@ -7289,7 +7289,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingssource"
       },
       "spec.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. A server that\nnames a StorageClass of its own uses that one. When both are unset, the\nvolumes use the default StorageClass of the Kubernetes cluster. The\nclass of a server cannot change after its ECK Elasticsearch resource\nexists. A server whose ECK resource exists keeps its class and records\na StorageClassChangeIgnored event. A server without an ECK resource\ntakes the new class, also a suspended server when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
+        "description": "StorageClassName is the StorageClass of the data volumes. A server that\nnames a StorageClass of its own uses that one. When both are unset, the\nvolumes use the default StorageClass of the Kubernetes cluster. The\nStorageClass of a server cannot change after its ECK Elasticsearch\nresource exists. A server whose ECK resource exists keeps its\nStorageClass and records a StorageClassChangeIgnored event. A server\nwithout an ECK resource takes the new StorageClass, also a suspended\nserver when it resumes. Volumes that a suspension or whenDeleted Retain\nkept keep their StorageClass.",
         "anchor": "#ecksettingsspec"
       }
     },
@@ -7331,7 +7331,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -7521,7 +7521,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster\nor the servers of an ECKSettings, the exporter) when true. Defaults to\nfalse.",
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.labels": {
