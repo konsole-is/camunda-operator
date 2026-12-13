@@ -131,19 +131,22 @@ func (k Controller) Index(mgr ctrl.Manager) error {
 }
 
 func (k Controller) check() error {
-	for field, missing := range map[string]bool{
-		"Name":            k.Name == "",
-		"Settings.Kind":   k.Settings.Kind == "",
-		"Classes.New":     k.Classes.New == nil,
-		"Classes.List":    k.Classes.List == nil,
-		"Classes.Of":      k.Classes.Of == nil,
-		"Servers.New":     k.Servers.New == nil,
-		"Servers.List":    k.Servers.List == nil,
-		"Servers.Field":   k.Servers.Field == "",
-		"Servers.ClassOf": k.Servers.ClassOf == nil,
+	for _, f := range []struct {
+		field   string
+		missing bool
+	}{
+		{"Name", k.Name == ""},
+		{"Settings.Kind", k.Settings.Kind == ""},
+		{"Classes.New", k.Classes.New == nil},
+		{"Classes.List", k.Classes.List == nil},
+		{"Classes.Of", k.Classes.Of == nil},
+		{"Servers.New", k.Servers.New == nil},
+		{"Servers.List", k.Servers.List == nil},
+		{"Servers.Field", k.Servers.Field == ""},
+		{"Servers.ClassOf", k.Servers.ClassOf == nil},
 	} {
-		if missing {
-			return fmt.Errorf("class controller %q: %s is not set", k.Name, field)
+		if f.missing {
+			return fmt.Errorf("class controller %q: %s is not set", k.Name, f.field)
 		}
 	}
 

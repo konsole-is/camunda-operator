@@ -89,3 +89,16 @@ func TestIndexRefusesAnIncompleteController(t *testing.T) {
 		})
 	}
 }
+
+func TestIndexNamesTheFirstUnsetFieldInDeclaredOrder(t *testing.T) {
+	t.Parallel()
+
+	mgr := &indexManager{indexer: &recordingIndexer{indexes: map[string][]client.IndexerFunc{}}}
+	k := testController
+	k.Servers.Field = ""
+	k.Classes.List = nil
+
+	for range 10 {
+		assert.ErrorContains(t, k.Index(mgr), "Classes.List is not set")
+	}
+}
