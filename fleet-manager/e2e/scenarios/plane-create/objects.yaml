@@ -380,6 +380,76 @@ status:
     type: Ready
   observedGeneration: 1
 ---
+apiVersion: core.camunda.io/v1
+kind: SearchServerClass
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  finalizers:
+  - camunda.io/eck
+  generation: 1
+  managedFields:
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        .: {}
+        f:controller: {}
+        f:parametersRef:
+          .: {}
+          f:group: {}
+          f:kind: {}
+          f:name: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:finalizers:
+          .: {}
+          v:"camunda.io/eck": {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: eck
+  uid: a3e5e430-0d3e-5e63-8912-2b11fe5de922
+spec:
+  controller: camunda.io/eck
+  parametersRef:
+    group: providers.camunda.io
+    kind: ECKSettings
+    name: default
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The controller camunda.io/eck serves the class
+    observedGeneration: 1
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 1
+---
 apiVersion: fleet.camunda.io/v1alpha1
 kind: Environment
 metadata:
@@ -2558,6 +2628,23 @@ spec:
   archive:
     baseBackupSchedule: 0 0 2 * * *
   imageRepository: ghcr.io/cloudnative-pg/postgresql
+---
+apiVersion: providers.camunda.io/v1
+kind: ECKSettings
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: providers.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: default
+  uid: 1d3e51a8-4f3d-5230-bca0-ba9d5b96f624
+spec: {}
 ---
 apiVersion: v1
 kind: Namespace

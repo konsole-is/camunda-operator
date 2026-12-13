@@ -32,4 +32,6 @@ resources:
 - providers_v1_cloudnativepgsettings.yaml
 - core_v1_databasebackup.yaml
 - core_v1_databaserestore.yaml
+- core_v1_searchserverclass.yaml
+- providers_v1_ecksettings.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

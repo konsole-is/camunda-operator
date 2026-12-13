@@ -158,6 +158,7 @@ rules:
   - objectstorageconfigs/status
   - pointintimerestores/status
   - searchconfigs/status
+  - searchserverclasses/status
   verbs:
   - get
   - patch
@@ -169,6 +170,7 @@ rules:
   - camundaplatformconfigs
   - camundareleases
   - objectstorageconfigs
+  - searchservers
   verbs:
   - get
   - list
@@ -189,12 +191,14 @@ rules:
   - logicalrestoreelasticsearches/finalizers
   - logicalrestorerdbmses/finalizers
   - pointintimerestores/finalizers
+  - searchserverclasses/finalizers
   verbs:
   - update
 - apiGroups:
   - core.camunda.io
   resources:
   - databaseserverclasses
+  - searchserverclasses
   verbs:
   - create
   - get
@@ -358,6 +362,7 @@ rules:
   - providers.camunda.io
   resources:
   - cloudnativepgsettings
+  - ecksettings
   verbs:
   - create
   - get
