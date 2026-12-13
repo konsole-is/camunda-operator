@@ -59,8 +59,8 @@ func realisticDatabaseServer() *v1.DatabaseServer {
 		Spec: v1.DatabaseServerSpec{
 			Class:   schemaTestClass,
 			Version: "17",
-			Size: &v1.DatabaseServerSize{
-				Resources: &v1.DatabaseServerResources{
+			Size: &v1.ServerSize{
+				Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{
 						CPU:    new(resource.MustParse("2")),
 						Memory: new(resource.MustParse("4Gi")),
@@ -199,13 +199,13 @@ var _ = Describe("DatabaseServer schema", func() {
 		Entry(
 			"rejects a size with no form",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Size = &v1.DatabaseServerSize{}
+				o.Spec.Size = &v1.ServerSize{}
 			}, "size needs resources, instanceClass, or both",
 		),
 		Entry(
 			"accepts a size with only an instance class",
 			realisticDatabaseServer, func(o *v1.DatabaseServer) {
-				o.Spec.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
+				o.Spec.Size = &v1.ServerSize{InstanceClass: "db.t4g.medium"}
 			}, "",
 		),
 		Entry(

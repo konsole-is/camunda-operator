@@ -253,8 +253,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, err
 	}
 
-	class, err := servedClass(ctx, r.Client, &object)
-	if err != nil || class == nil {
+	class, served, err := components.Controller.Served(ctx, r.Client, object.Spec.Class)
+	if err != nil || !served {
 		return ctrl.Result{}, err
 	}
 

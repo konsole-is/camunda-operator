@@ -53,7 +53,7 @@ func classWithSettings() *v1.DatabaseServerClass {
 		ObjectMeta: metav1.ObjectMeta{Name: "cloudnative-pg"},
 		Spec: v1.DatabaseServerClassSpec{
 			Controller: components.ControllerName,
-			ParametersRef: &v1.DatabaseServerClassParametersRef{
+			ParametersRef: &v1.ClassParametersRef{
 				Group: providersv1.GroupVersion.Group,
 				Kind:  components.SettingsKind,
 				Name:  "default",
@@ -95,7 +95,7 @@ func TestResolveSettingsReturnsTheSpecOfTheNamedObject(t *testing.T) {
 	}
 	reader := fake.NewClientBuilder().WithScheme(settingsScheme(t)).WithObjects(settings).Build()
 
-	got, err := components.ResolveSettings(context.Background(), reader, classWithSettings())
+	got, err := components.ResolveSettings(context.Background(), reader, components.ClassOf(classWithSettings()))
 
 	require.NoError(t, err)
 	assert.Equal(t, &settings.Spec, got)
@@ -108,7 +108,7 @@ func TestResolveSettingsWithoutReferenceHasNone(t *testing.T) {
 	class.Spec.ParametersRef = nil
 	reader := fake.NewClientBuilder().WithScheme(settingsScheme(t)).Build()
 
-	got, err := components.ResolveSettings(context.Background(), reader, class)
+	got, err := components.ResolveSettings(context.Background(), reader, components.ClassOf(class))
 
 	require.NoError(t, err)
 	assert.Nil(t, got)
@@ -117,7 +117,7 @@ func TestResolveSettingsWithoutReferenceHasNone(t *testing.T) {
 func TestResolveSettingsRefusesAnotherKind(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]v1.DatabaseServerClassParametersRef{
+	cases := map[string]v1.ClassParametersRef{
 		"another group": {Group: "example.com", Kind: components.SettingsKind, Name: "default"},
 		"another kind":  {Group: providersv1.GroupVersion.Group, Kind: "ConfigMap", Name: "default"},
 	}
@@ -130,7 +130,7 @@ func TestResolveSettingsRefusesAnotherKind(t *testing.T) {
 			class.Spec.ParametersRef = &ref
 			reader := fake.NewClientBuilder().WithScheme(settingsScheme(t)).Build()
 
-			got, err := components.ResolveSettings(context.Background(), reader, class)
+			got, err := components.ResolveSettings(context.Background(), reader, components.ClassOf(class))
 
 			assert.Nil(t, got)
 			message := requireInvalidParameters(t, err)
@@ -145,7 +145,7 @@ func TestResolveSettingsRefusesAMissingObject(t *testing.T) {
 
 	reader := fake.NewClientBuilder().WithScheme(settingsScheme(t)).Build()
 
-	got, err := components.ResolveSettings(context.Background(), reader, classWithSettings())
+	got, err := components.ResolveSettings(context.Background(), reader, components.ClassOf(classWithSettings()))
 
 	assert.Nil(t, got)
 	assert.Contains(t, requireInvalidParameters(t, err), `CloudNativePGSettings "default"`)
@@ -164,7 +164,7 @@ func TestResolveSettingsRefusesADownwardRange(t *testing.T) {
 	}
 	reader := fake.NewClientBuilder().WithScheme(settingsScheme(t)).WithObjects(settings).Build()
 
-	got, err := components.ResolveSettings(context.Background(), reader, classWithSettings())
+	got, err := components.ResolveSettings(context.Background(), reader, components.ClassOf(classWithSettings()))
 
 	assert.Nil(t, got)
 	message := requireInvalidParameters(t, err)
@@ -185,7 +185,7 @@ func TestResolveSettingsReturnsAFailedRead(t *testing.T) {
 		}).
 		Build()
 
-	got, err := components.ResolveSettings(context.Background(), reader, classWithSettings())
+	got, err := components.ResolveSettings(context.Background(), reader, components.ClassOf(classWithSettings()))
 
 	assert.Nil(t, got)
 	require.ErrorIs(t, err, failed)

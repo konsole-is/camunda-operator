@@ -43,7 +43,7 @@ var _ = Describe("Shipped", Ordered, func() {
 		}, timeout, interval).Should(Succeed())
 		Expect(class.Spec).To(Equal(v1.DatabaseServerClassSpec{
 			Controller: components.ControllerName,
-			ParametersRef: &v1.DatabaseServerClassParametersRef{
+			ParametersRef: &v1.ClassParametersRef{
 				Group: providersv1.GroupVersion.Group,
 				Kind:  components.SettingsKind,
 				Name:  components.ShippedSettings,
@@ -70,9 +70,9 @@ var _ = Describe("Shipped", Ordered, func() {
 		var class v1.DatabaseServerClass
 		Expect(k8sClient.Get(ctx, shippedClass, &class)).To(Succeed())
 		originalClass := class.DeepCopy()
-		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+		class.Spec.Sizes = []v1.ServerSizeOffer{{
 			Name: "small",
-			Size: v1.DatabaseServerSize{InstanceClass: "db.t4g.small"},
+			Size: v1.ServerSize{InstanceClass: "db.t4g.small"},
 		}}
 		Expect(k8sClient.Patch(ctx, &class, client.MergeFrom(originalClass))).To(Succeed())
 

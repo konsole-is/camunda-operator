@@ -116,7 +116,7 @@ spec:
                   offer, the resource, and the amount. The servers of the class do not
                   read the offers, so they keep running.
                 items:
-                  description: DatabaseServerSizeOffer is one size that a class offers.
+                  description: ServerSizeOffer is one size that a class offers.
                   properties:
                     description:
                       description: |-
@@ -135,14 +135,14 @@ spec:
                       properties:
                         instanceClass:
                           description: |-
-                            InstanceClass is the instance type of a managed database, as the cloud
+                            InstanceClass is the instance type of a managed service, as the cloud
                             provider names it, for example db.t4g.medium.
                           maxLength: 63
                           pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
                           type: string
                         resources:
-                          description: Resources are the CPU and memory of each database
-                            instance.
+                          description: Resources are the CPU and memory of each instance
+                            of the server.
                           properties:
                             limits:
                               description: Limits are the most CPU and memory that

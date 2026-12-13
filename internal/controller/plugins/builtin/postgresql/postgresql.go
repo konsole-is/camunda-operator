@@ -61,7 +61,7 @@ type postgresParameters struct {
 // postgresValues are the values that the registration sets and that a claim
 // replaces through overrides.
 type postgresValues struct {
-	Size          *v1.DatabaseServerSize
+	Size          *v1.ServerSize
 	Instances     *int32
 	StorageSize   *resource.Quantity
 	RetentionDays *int32

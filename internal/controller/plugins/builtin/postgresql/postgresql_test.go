@@ -469,7 +469,7 @@ func TestPostgreSQLChecksOnlyTheSizeThatTheServerGets(t *testing.T) {
 	require.NoError(t, err)
 
 	server, _ := renderedPostgres(t, s)
-	assert.Equal(t, &v1.DatabaseServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
+	assert.Equal(t, &v1.ServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
 }
 
 func TestPostgreSQLAcceptsASizeOfZero(t *testing.T) {

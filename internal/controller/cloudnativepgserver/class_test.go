@@ -51,35 +51,6 @@ func classReader(t *testing.T, objects ...client.Object) client.Reader {
 	return fake.NewClientBuilder().WithScheme(s).WithObjects(objects...).Build()
 }
 
-// serverOfClass returns a server that names class.
-func serverOfClass(class string) *v1.DatabaseServer {
-	return &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns"},
-		Spec:       v1.DatabaseServerSpec{Class: class},
-	}
-}
-
-func TestServedClassIgnoresAMissingClass(t *testing.T) {
-	t.Parallel()
-
-	class, err := servedClass(t.Context(), classReader(t), serverOfClass("missing"))
-	require.NoError(t, err)
-	assert.Nil(t, class)
-}
-
-func TestServedClassIgnoresAnotherController(t *testing.T) {
-	t.Parallel()
-
-	other := &v1.DatabaseServerClass{
-		ObjectMeta: metav1.ObjectMeta{Name: "other"},
-		Spec:       v1.DatabaseServerClassSpec{Controller: "example.com/other"},
-	}
-
-	class, err := servedClass(t.Context(), classReader(t, other), serverOfClass("other"))
-	require.NoError(t, err)
-	assert.Nil(t, class)
-}
-
 func TestServedClassServesItsOwn(t *testing.T) {
 	t.Parallel()
 
@@ -88,10 +59,10 @@ func TestServedClassServesItsOwn(t *testing.T) {
 		Spec:       v1.DatabaseServerClassSpec{Controller: components.ControllerName},
 	}
 
-	class, err := servedClass(t.Context(), classReader(t, own), serverOfClass(components.ShippedClass))
+	class, served, err := components.Controller.Served(t.Context(), classReader(t, own), components.ShippedClass)
 	require.NoError(t, err)
-	require.NotNil(t, class)
-	assert.Equal(t, components.ShippedClass, class.Name)
+	require.True(t, served)
+	assert.Equal(t, components.ClassOf(own), class)
 }
 
 // serverInNewNamespace creates a namespace and a server of class in it, and
@@ -201,7 +172,7 @@ var _ = Describe("DatabaseServer class", func() {
 			ObjectMeta: metav1.ObjectMeta{Name: className},
 			Spec: v1.DatabaseServerClassSpec{
 				Controller: components.ControllerName,
-				ParametersRef: &v1.DatabaseServerClassParametersRef{
+				ParametersRef: &v1.ClassParametersRef{
 					Group: providersv1.GroupVersion.Group,
 					Kind:  components.SettingsKind,
 					Name:  settings.Name,
@@ -251,16 +222,16 @@ var _ = Describe("DatabaseServer class", func() {
 		var class v1.DatabaseServerClass
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: server.Spec.Class}, &class)).To(Succeed())
 		original := class.DeepCopy()
-		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+		class.Spec.Sizes = []v1.ServerSizeOffer{{
 			Name: "small",
-			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{Memory: new(resource.MustParse("2Gi"))},
 				Limits:   &v1.CPUAndMemory{Memory: new(resource.MustParse("1Gi"))},
 			}},
 		}}
 		Expect(k8sClient.Patch(ctx, &class, client.MergeFrom(original))).To(Succeed())
 
-		_, err := components.AcceptClass(ctx, k8sClient, &class)
+		_, err := components.AcceptClass(ctx, k8sClient, components.ClassOf(&class))
 		var refused *conditions.PreCheckFailure
 		Expect(errors.As(err, &refused)).To(BeTrue(), "the class accepts the invalid offer")
 		Expect(refused.Reason).To(Equal(v1.ReasonInvalidSizes))
@@ -278,7 +249,7 @@ var _ = Describe("DatabaseServer class", func() {
 
 	It("reports SizeFormMissing for a server with only size.instanceClass", func() {
 		server := serverInNewNamespace(components.ShippedClass, func(spec *v1.DatabaseServerSpec) {
-			spec.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
+			spec.Size = &v1.ServerSize{InstanceClass: "db.t4g.medium"}
 		})
 
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonSizeFormMissing)

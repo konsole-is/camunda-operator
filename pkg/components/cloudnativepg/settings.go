@@ -19,16 +19,17 @@ package cloudnativepg
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/robfig/cron/v3"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
-	"github.com/konsole-is/camunda-operator/pkg/serversize"
+	"github.com/konsole-is/camunda-operator/pkg/refindex"
+	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
 const (
@@ -45,6 +46,31 @@ const (
 	// class names, in the group of providersv1.
 	SettingsKind = "CloudNativePGSettings"
 )
+
+// Controller is the class controller of CloudNativePG: it serves
+// DatabaseServerClasses whose spec.controller is ControllerName, with
+// CloudNativePGSettings, and their DatabaseServers.
+var Controller = serverclass.Controller{
+	Name:     ControllerName,
+	Settings: schema.GroupKind{Group: providersv1.GroupVersion.Group, Kind: SettingsKind},
+	Classes: serverclass.Classes{
+		New:  func() client.Object { return &v1.DatabaseServerClass{} },
+		List: func() client.ObjectList { return &v1.DatabaseServerClassList{} },
+		Of: func(o client.Object) (serverclass.Class, bool) {
+			class, ok := o.(*v1.DatabaseServerClass)
+			if !ok {
+				return serverclass.Class{}, false
+			}
+			return ClassOf(class), true
+		},
+	},
+	Servers: serverclass.Servers{
+		New:     func() client.Object { return &v1.DatabaseServer{} },
+		List:    func() client.ObjectList { return &v1.DatabaseServerList{} },
+		Field:   refindex.DatabaseServerClassField,
+		ClassOf: refindex.DatabaseServerClass,
+	},
+}
 
 // baseBackupScheduleParser reads a base backup schedule with the field set
 // that CloudNativePG gives its own parser: seconds, minutes, hours, day of
@@ -65,36 +91,27 @@ var baseBackupScheduleParser = cron.NewParser(
 func AcceptClass(
 	ctx context.Context,
 	r client.Reader,
-	class *v1.DatabaseServerClass,
+	class serverclass.Class,
 ) (*providersv1.CloudNativePGSettingsSpec, error) {
 	settings, err := ResolveSettings(ctx, r, class)
 	if err != nil {
 		return nil, err
 	}
 
-	var problems []string
-	for _, offer := range class.Spec.Sizes {
-		if err := serversize.Check(offer.Size); err != nil {
-			problems = append(problems, fmt.Sprintf("Size offer %q: %v.", offer.Name, err))
-		}
-	}
-	if len(problems) > 0 {
-		return nil, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonInvalidSizes,
-			Message: strings.Join(problems, " "),
-		}
+	if failure := class.CheckSizes(); failure != nil {
+		return nil, failure
 	}
 
 	return settings, nil
 }
 
-// PointsTo reports whether class is a class of the CloudNativePG controller
-// whose parametersRef names the CloudNativePGSettings settings.
-func PointsTo(class *v1.DatabaseServerClass, settings string) bool {
-	ref := class.Spec.ParametersRef
-
-	return class.Spec.Controller == ControllerName && ref != nil &&
-		ref.Group == providersv1.GroupVersion.Group && ref.Kind == SettingsKind && ref.Name == settings
+// ClassOf returns what a class controller reads of class.
+func ClassOf(class *v1.DatabaseServerClass) serverclass.Class {
+	return serverclass.Class{
+		Controller:    class.Spec.Controller,
+		ParametersRef: class.Spec.ParametersRef,
+		Sizes:         class.Spec.Sizes,
+	}
 }
 
 // ResolveSettings returns the settings that class points to. A class with no
@@ -105,40 +122,33 @@ func PointsTo(class *v1.DatabaseServerClass, settings string) bool {
 func ResolveSettings(
 	ctx context.Context,
 	r client.Reader,
-	class *v1.DatabaseServerClass,
+	class serverclass.Class,
 ) (*providersv1.CloudNativePGSettingsSpec, error) {
-	ref := class.Spec.ParametersRef
-	if ref == nil {
+	name, failure := Controller.SettingsName(class)
+	if failure != nil {
+		return nil, failure
+	}
+	if name == "" {
 		return nil, nil
 	}
 
-	if ref.Group != providersv1.GroupVersion.Group || ref.Kind != SettingsKind {
-		return nil, &conditions.PreCheckFailure{
-			Reason: v1.ReasonInvalidParameters,
-			Message: fmt.Sprintf(
-				"parametersRef names kind %s of group %s. The controller %s reads only %s of group %s",
-				ref.Kind, ref.Group, ControllerName, SettingsKind, providersv1.GroupVersion.Group,
-			),
-		}
-	}
-
 	var settings providersv1.CloudNativePGSettings
-	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &settings); err != nil {
+	if err := r.Get(ctx, client.ObjectKey{Name: name}, &settings); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, &conditions.PreCheckFailure{
 				Reason:  v1.ReasonInvalidParameters,
-				Message: fmt.Sprintf("%s %q not found", SettingsKind, ref.Name),
+				Message: fmt.Sprintf("%s %q not found", SettingsKind, name),
 			}
 		}
 
-		return nil, fmt.Errorf("reading %s %q: %w", SettingsKind, ref.Name, err)
+		return nil, fmt.Errorf("reading %s %q: %w", SettingsKind, name, err)
 	}
 
 	if archive := settings.Spec.Archive; archive != nil && archive.BaseBackupSchedule != "" {
 		if err := checkBaseBackupSchedule(archive.BaseBackupSchedule); err != nil {
 			return nil, &conditions.PreCheckFailure{
 				Reason:  v1.ReasonInvalidParameters,
-				Message: fmt.Sprintf("%s %q: %v", SettingsKind, ref.Name, err),
+				Message: fmt.Sprintf("%s %q: %v", SettingsKind, name, err),
 			}
 		}
 	}

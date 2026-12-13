@@ -14,8 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package serversize checks the size of a DatabaseServer by the rules that
-// its schema states, for every class.
+// Package serversize checks the size of a server of any class by the rules that
+// its schema states.
 package serversize
 
 import (
@@ -40,13 +40,13 @@ const InstanceClassMaxLength = 63
 
 var instanceClassFormat = regexp.MustCompile(InstanceClassPattern)
 
-// Check returns an error when the schema of a DatabaseServer refuses size: a
+// Check returns an error when the schema of a server refuses size: a
 // size with neither resources nor instanceClass, an instanceClass that is
 // longer than InstanceClassMaxLength or does not match InstanceClassPattern, a
 // negative CPU or memory amount, in a request or a limit, or a limit that is
 // less than the request of the same resource. The message names each problem.
 // Zero is a valid amount.
-func Check(size v1.DatabaseServerSize) error {
+func Check(size v1.ServerSize) error {
 	if size.Resources == nil && size.InstanceClass == "" {
 		return errors.New("size needs resources, instanceClass, or both")
 	}

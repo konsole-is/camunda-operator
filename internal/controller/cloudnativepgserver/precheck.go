@@ -32,6 +32,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 	"github.com/konsole-is/camunda-operator/pkg/secretref"
+	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
@@ -66,7 +67,7 @@ type derivedCluster struct {
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *components.Server,
-	class *v1.DatabaseServerClass,
+	class serverclass.Class,
 ) (resolvedSpec, error) {
 	var resolved resolvedSpec
 
@@ -84,7 +85,7 @@ func (r *Reconciler) preCheck(
 	if errors.As(err, &refused) {
 		return resolved, &conditions.PreCheckFailure{
 			Reason:  v1.ReasonClassNotAccepted,
-			Message: fmt.Sprintf("DatabaseServerClass %q is not accepted: %s", class.Name, refused.Message),
+			Message: fmt.Sprintf("DatabaseServerClass %q is not accepted: %s", server.Spec.Class, refused.Message),
 		}
 	}
 	if err != nil {

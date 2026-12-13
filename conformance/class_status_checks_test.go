@@ -31,7 +31,7 @@ import (
 
 func TestSetPathsNamesEachSetFieldAndTheObjectsThatHoldIt(t *testing.T) {
 	spec := v1.DatabaseServerSpec{
-		Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+		Size: &v1.ServerSize{Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 		}},
 		Storage: &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
@@ -52,14 +52,14 @@ func managedClass(withSettings bool) *v1.DatabaseServerClass {
 		ObjectMeta: metav1.ObjectMeta{Name: "managed-postgres"},
 		Spec: v1.DatabaseServerClassSpec{
 			Controller: "example.com/managed-postgres",
-			Sizes: []v1.DatabaseServerSizeOffer{{
+			Sizes: []v1.ServerSizeOffer{{
 				Name: "small",
-				Size: v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"},
+				Size: v1.ServerSize{InstanceClass: "db.t4g.medium"},
 			}},
 		},
 	}
 	if withSettings {
-		class.Spec.ParametersRef = &v1.DatabaseServerClassParametersRef{
+		class.Spec.ParametersRef = &v1.ClassParametersRef{
 			Group: "example.com",
 			Kind:  "ManagedPostgresSettings",
 			Name:  "production",
@@ -151,7 +151,7 @@ func TestNewClassObjectsCreatesNoSizeServerForAClassThatReadsEitherForm(t *testi
 func TestServerStatusProblemsReportsEachMissingField(t *testing.T) {
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Generation: 2},
-		Spec:       v1.DatabaseServerSpec{Version: "17", Size: &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}},
+		Spec:       v1.DatabaseServerSpec{Version: "17", Size: &v1.ServerSize{InstanceClass: "db.t4g.medium"}},
 		Status: v1.DatabaseServerStatus{
 			ObservedGeneration: 1,
 			Version:            "16",
@@ -179,7 +179,7 @@ func TestServerStatusProblemsReportsEachMissingField(t *testing.T) {
 func TestServerStatusProblemsAcceptsAServedServer(t *testing.T) {
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Generation: 2},
-		Spec:       v1.DatabaseServerSpec{Version: "17", Size: &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}},
+		Spec:       v1.DatabaseServerSpec{Version: "17", Size: &v1.ServerSize{InstanceClass: "db.t4g.medium"}},
 		Status: v1.DatabaseServerStatus{
 			ObservedGeneration: 2,
 			Version:            "17",

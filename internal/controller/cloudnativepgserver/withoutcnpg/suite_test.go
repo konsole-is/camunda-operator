@@ -79,7 +79,7 @@ var _ = Describe("DatabaseServer without the CloudNativePG CRDs", func() {
 			Spec: v1.DatabaseServerSpec{
 				Class:   components.ShippedClass,
 				Version: "17",
-				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Size: &v1.ServerSize{Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
 				}},
 				Instances:            new(int32(1)),

@@ -87,9 +87,9 @@ var _ = Describe("CloudNativePG class controller", func() {
 			settings := newSettings()
 			create(settings)
 			class := newClass(settings.Name)
-			class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+			class.Spec.Sizes = []v1.ServerSizeOffer{{
 				Name: "small",
-				Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Size: v1.ServerSize{Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{Memory: quantity("2Gi")},
 					Limits:   &v1.CPUAndMemory{Memory: quantity("1Gi")},
 				}},
@@ -113,9 +113,9 @@ var _ = Describe("CloudNativePG class controller", func() {
 		settings := newSettings()
 		create(settings)
 		class := newClass(settings.Name)
-		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+		class.Spec.Sizes = []v1.ServerSizeOffer{{
 			Name: "small",
-			Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: quantity("-1")},
 			}},
 		}}
@@ -135,9 +135,9 @@ var _ = Describe("CloudNativePG class controller", func() {
 		expectAccepted(class, metav1.ConditionTrue, v1.ReasonAccepted, "")
 
 		original := class.DeepCopy()
-		class.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+		class.Spec.Sizes = []v1.ServerSizeOffer{{
 			Name: "managed",
-			Size: v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"},
+			Size: v1.ServerSize{InstanceClass: "db.t4g.medium"},
 		}}
 		Expect(k8sClient.Patch(ctx, class, client.MergeFrom(original))).To(Succeed())
 

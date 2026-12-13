@@ -88,7 +88,7 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 			Spec: v1.DatabaseServerSpec{
 				Class:      cloudnativepg.ShippedClass,
 				ReleaseRef: dsRelease,
-				Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+				Size: &v1.ServerSize{Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{
 						CPU:    new(resource.MustParse("250m")),
 						Memory: new(resource.MustParse("512Mi")),

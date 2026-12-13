@@ -112,7 +112,7 @@ The operator validates every contract and reports the result on `Ready`. It chec
 
 A `DatabaseServer` does not say how it runs. It names a [DatabaseServerClass](crds/databaseserverclass.md), and the class names a controller in `spec.controller`. That controller provides the server. The operator brings the controller `camunda.io/cloudnative-pg` and creates its class `cloudnative-pg`. A plugin can bring a controller for another provider, for example a managed database of a cloud.
 
-No core controller of the operator serves a `DatabaseServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`.
+No core controller of the operator serves a `DatabaseServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`. The code that every class controller in this repository shares is in `pkg/serverclass`. It holds the class finalizer, the in-use check, the `Accepted` condition, and the creation of a shipped class.
 
 The class follows three rules:
 

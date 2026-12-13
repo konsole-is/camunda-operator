@@ -38,13 +38,13 @@ func quantity(s string) *resource.Quantity {
 }
 
 // offers returns n size offers with distinct names, each with both forms.
-func offers(n int) []v1.DatabaseServerSizeOffer {
-	out := make([]v1.DatabaseServerSizeOffer, 0, n)
+func offers(n int) []v1.ServerSizeOffer {
+	out := make([]v1.ServerSizeOffer, 0, n)
 	for i := range n {
-		out = append(out, v1.DatabaseServerSizeOffer{
+		out = append(out, v1.ServerSizeOffer{
 			Name: fmt.Sprintf("size-%d", i),
-			Size: v1.DatabaseServerSize{
-				Resources: &v1.DatabaseServerResources{
+			Size: v1.ServerSize{
+				Resources: &v1.ServerResources{
 					Requests: &v1.CPUAndMemory{CPU: quantity("1"), Memory: quantity("2Gi")},
 					Limits:   &v1.CPUAndMemory{CPU: quantity("2"), Memory: quantity("2Gi")},
 				},
@@ -82,10 +82,10 @@ var _ = Describe("DatabaseServerClass schema", func() {
 		},
 		Entry(
 			"accepts the example of the design", func(c *v1.DatabaseServerClass) {
-				c.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+				c.Spec.Sizes = []v1.ServerSizeOffer{{
 					Name:        "small",
 					Description: "For development.",
-					Size: v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+					Size: v1.ServerSize{Resources: &v1.ServerResources{
 						Requests: &v1.CPUAndMemory{CPU: quantity("1"), Memory: quantity("2Gi")},
 						Limits:   &v1.CPUAndMemory{Memory: quantity("2Gi")},
 					}},
@@ -104,7 +104,7 @@ var _ = Describe("DatabaseServerClass schema", func() {
 		),
 		Entry(
 			"refuses a size with no form", func(c *v1.DatabaseServerClass) {
-				c.Spec.Sizes = []v1.DatabaseServerSizeOffer{{Name: "small"}}
+				c.Spec.Sizes = []v1.ServerSizeOffer{{Name: "small"}}
 			}, "size needs resources, instanceClass, or both",
 		),
 		Entry(
@@ -119,8 +119,8 @@ var _ = Describe("DatabaseServerClass schema", func() {
 		),
 		Entry(
 			"refuses two offers of one name", func(c *v1.DatabaseServerClass) {
-				size := v1.DatabaseServerSize{InstanceClass: "db.t4g.small"}
-				c.Spec.Sizes = []v1.DatabaseServerSizeOffer{
+				size := v1.ServerSize{InstanceClass: "db.t4g.small"}
+				c.Spec.Sizes = []v1.ServerSizeOffer{
 					{Name: "small", Size: size},
 					{Name: "small", Size: size},
 				}
@@ -128,9 +128,9 @@ var _ = Describe("DatabaseServerClass schema", func() {
 		),
 		Entry(
 			"refuses an instance class with upper-case letters", func(c *v1.DatabaseServerClass) {
-				c.Spec.Sizes = []v1.DatabaseServerSizeOffer{{
+				c.Spec.Sizes = []v1.ServerSizeOffer{{
 					Name: "small",
-					Size: v1.DatabaseServerSize{InstanceClass: "DB.T4G.SMALL"},
+					Size: v1.ServerSize{InstanceClass: "DB.T4G.SMALL"},
 				}}
 			}, "instanceClass",
 		),

@@ -371,7 +371,7 @@ func TestManagementDatabasesCheckOnlyTheSizeThatTheServerGets(t *testing.T) {
 		`"overrides":{"size":{"instanceClass":"db.t4g.large"}}}`)
 
 	server := previewServer(t, buildFor(t, request))
-	assert.Equal(t, &v1.DatabaseServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
+	assert.Equal(t, &v1.ServerSize{InstanceClass: "db.t4g.large"}, server.Spec.Size)
 }
 
 func TestManagementDatabasesLabelEveryBackingObject(t *testing.T) {

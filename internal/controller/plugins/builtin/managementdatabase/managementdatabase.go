@@ -216,7 +216,7 @@ type managementParameters struct {
 // sizeValues are the values that the registration sets and that a claim
 // replaces through overrides.
 type sizeValues struct {
-	Size        *v1.DatabaseServerSize
+	Size        *v1.ServerSize
 	Instances   *int32
 	StorageSize *resource.Quantity
 	Parameters  map[string]string

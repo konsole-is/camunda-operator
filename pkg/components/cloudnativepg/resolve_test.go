@@ -41,7 +41,7 @@ func resolveServer() *v1.DatabaseServer {
 		Spec: v1.DatabaseServerSpec{
 			Class:   ShippedClass,
 			Version: "17",
-			Size: &v1.DatabaseServerSize{Resources: &v1.DatabaseServerResources{
+			Size: &v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 			}},
 			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
@@ -129,7 +129,7 @@ func TestResolveRefusesAServerWithoutResources(t *testing.T) {
 	t.Parallel()
 
 	server := resolveServer()
-	server.Spec.Size = &v1.DatabaseServerSize{InstanceClass: "db.t4g.medium"}
+	server.Spec.Size = &v1.ServerSize{InstanceClass: "db.t4g.medium"}
 
 	_, err := Resolve(server, nil, nil)
 	message := requireRefusal(t, err, v1.ReasonSizeFormMissing)

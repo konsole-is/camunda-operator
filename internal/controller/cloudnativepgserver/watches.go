@@ -58,7 +58,7 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		return err
 	}
 
-	if err := refindex.EnsureDatabaseServerClassIndex(mgr); err != nil {
+	if err := components.Controller.Index(mgr); err != nil {
 		return err
 	}
 
@@ -96,14 +96,8 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 	return controller.
 		Owns(&corev1.Secret{}, builder.OnlyMetadata).
 		Owns(&v1.DatabaseServerConfig{}).
-		Watches(
-			&v1.DatabaseServerClass{},
-			refindex.Enqueue(
-				mgr.GetClient(), &v1.DatabaseServerList{},
-				refindex.DatabaseServerClassField, refindex.ObjectName,
-			),
-		).
-		Watches(&providersv1.CloudNativePGSettings{}, r.enqueueForSettings()).
+		Watches(&v1.DatabaseServerClass{}, components.Controller.EnqueueServers(mgr.GetClient())).
+		Watches(&providersv1.CloudNativePGSettings{}, components.Controller.EnqueueServersOfSettings(r.Client)).
 		Watches(
 			&v1.CamundaRelease{},
 			refindex.Enqueue(
@@ -158,41 +152,6 @@ func (r *Reconciler) enqueueForServiceAccount() handler.EventHandler {
 		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
 			return components.ServiceAccountName(server.DatabaseServer) == o.GetName()
 		})
-	})
-}
-
-// enqueueForSettings maps a settings event to every server of each class that
-// points to those settings.
-func (r *Reconciler) enqueueForSettings() handler.EventHandler {
-	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		var classes v1.DatabaseServerClassList
-		if err := r.List(ctx, &classes); err != nil {
-			logf.FromContext(ctx).Error(err, "Could not list classes for a settings event", "settings", o.GetName())
-			return nil
-		}
-
-		var requests []reconcile.Request
-		for i := range classes.Items {
-			class := &classes.Items[i]
-			if !components.PointsTo(class, o.GetName()) {
-				continue
-			}
-
-			var servers v1.DatabaseServerList
-			if err := r.List(
-				ctx, &servers, client.MatchingFields{refindex.DatabaseServerClassField: class.Name},
-			); err != nil {
-				logf.FromContext(ctx).Error(err, "Could not list servers for a settings event", "class", class.Name)
-				return nil
-			}
-			for j := range servers.Items {
-				requests = append(requests, reconcile.Request{
-					NamespacedName: client.ObjectKeyFromObject(&servers.Items[j]),
-				})
-			}
-		}
-
-		return requests
 	})
 }
 
