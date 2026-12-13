@@ -29,22 +29,41 @@ import (
 // controller that finds the servers of a class lists with this field.
 const DatabaseServerClassField = "databaseserver.spec.class"
 
-// ensuredClassIndex records which managers already carry the class index.
-var ensuredClassIndex = map[ctrl.Manager]bool{}
+// classIndex is a class index of one manager.
+type classIndex struct {
+	mgr   ctrl.Manager
+	field string
+}
+
+// ensuredClassIndexes records which class indexes are already registered.
+var ensuredClassIndexes = map[classIndex]bool{}
 
 // EnsureDatabaseServerClassIndex registers the DatabaseServerClassField index
 // on mgr, once. Each caller of the field calls it in its SetupWithManager.
 func EnsureDatabaseServerClassIndex(mgr ctrl.Manager) error {
+	return EnsureClassIndex(mgr, &v1.DatabaseServer{}, DatabaseServerClassField, DatabaseServerClass)
+}
+
+// EnsureClassIndex registers on mgr, once for each field, an index called
+// field that keys each object of the kind of server by the class name that
+// classOf returns. An object whose classOf is the empty string gets no key.
+func EnsureClassIndex(
+	mgr ctrl.Manager,
+	server client.Object,
+	field string,
+	classOf func(client.Object) string,
+) error {
 	ensuredMu.Lock()
 	defer ensuredMu.Unlock()
-	if ensuredClassIndex[mgr] {
+	key := classIndex{mgr: mgr, field: field}
+	if ensuredClassIndexes[key] {
 		return nil
 	}
 
 	if err := mgr.GetFieldIndexer().IndexField(
-		context.Background(), &v1.DatabaseServer{},
-		DatabaseServerClassField, func(o client.Object) []string {
-			if class := o.(*v1.DatabaseServer).Spec.Class; class != "" {
+		context.Background(), server,
+		field, func(o client.Object) []string {
+			if class := classOf(o); class != "" {
 				return []string{class}
 			}
 			return nil
@@ -52,7 +71,18 @@ func EnsureDatabaseServerClassIndex(mgr ctrl.Manager) error {
 	); err != nil {
 		return err
 	}
-	ensuredClassIndex[mgr] = true
+	ensuredClassIndexes[key] = true
 
 	return nil
+}
+
+// DatabaseServerClass returns the spec.class of a DatabaseServer, or the
+// empty string when o is not a DatabaseServer.
+func DatabaseServerClass(o client.Object) string {
+	server, ok := o.(*v1.DatabaseServer)
+	if !ok {
+		return ""
+	}
+
+	return server.Spec.Class
 }

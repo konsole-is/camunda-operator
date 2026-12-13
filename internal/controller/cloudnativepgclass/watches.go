@@ -50,7 +50,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1.DatabaseServerClass{}, builder.WithPredicates(predicate.NewPredicateFuncs(served))).
 		Watches(&providersv1.CloudNativePGSettings{}, handler.EnqueueRequestsFromMapFunc(r.classesOf)).
-		Watches(&v1.DatabaseServer{}, handler.EnqueueRequestsFromMapFunc(classOf)).
+		Watches(&v1.DatabaseServer{}, components.DatabaseServers.EnqueueClass()).
 		Named(controllerName).
 		Complete(r)
 }
@@ -80,14 +80,4 @@ func (r *Reconciler) classesOf(ctx context.Context, settings client.Object) []re
 	}
 
 	return requests
-}
-
-// classOf returns a request for the class that a DatabaseServer names.
-func classOf(_ context.Context, o client.Object) []reconcile.Request {
-	server, ok := o.(*v1.DatabaseServer)
-	if !ok || server.Spec.Class == "" {
-		return nil
-	}
-
-	return []reconcile.Request{{NamespacedName: client.ObjectKey{Name: server.Spec.Class}}}
 }

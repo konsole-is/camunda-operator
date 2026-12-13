@@ -16,6 +16,8 @@ limitations under the License.
 
 // Package serverclass holds what a class controller of any server kind
 // shares: whether it serves a class, which settings object the class names,
-// and whether it accepts the size offers of the class. A controller reduces
-// its class object to one Class value and calls the methods of that value.
+// whether it accepts the size offers of the class, the finalizer that keeps a
+// class while a server names it, and the watches between classes and servers.
+// A controller reduces its class object to one Class value and its server
+// kind to one Servers value, and calls the methods of those values.
 package serverclass

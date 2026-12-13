@@ -28,6 +28,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
@@ -47,6 +48,14 @@ const (
 )
 
 var settingsGroupKind = schema.GroupKind{Group: providersv1.GroupVersion.Group, Kind: SettingsKind}
+
+// DatabaseServers names DatabaseServer as the server kind of a
+// DatabaseServerClass, with the index of refindex.EnsureDatabaseServerClassIndex.
+var DatabaseServers = serverclass.Servers{
+	List:    func() client.ObjectList { return &v1.DatabaseServerList{} },
+	Field:   refindex.DatabaseServerClassField,
+	ClassOf: refindex.DatabaseServerClass,
+}
 
 // baseBackupScheduleParser reads a base backup schedule with the field set
 // that CloudNativePG gives its own parser: seconds, minutes, hours, day of

@@ -96,13 +96,7 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 	return controller.
 		Owns(&corev1.Secret{}, builder.OnlyMetadata).
 		Owns(&v1.DatabaseServerConfig{}).
-		Watches(
-			&v1.DatabaseServerClass{},
-			refindex.Enqueue(
-				mgr.GetClient(), &v1.DatabaseServerList{},
-				refindex.DatabaseServerClassField, refindex.ObjectName,
-			),
-		).
+		Watches(&v1.DatabaseServerClass{}, components.DatabaseServers.EnqueueServers(mgr.GetClient())).
 		Watches(&providersv1.CloudNativePGSettings{}, r.enqueueForSettings()).
 		Watches(
 			&v1.CamundaRelease{},
