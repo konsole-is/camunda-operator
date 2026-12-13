@@ -3441,11 +3441,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.size.instanceClass": {
-        "description": "InstanceClass is the instance type of a managed database, as the cloud\nprovider names it, for example db.t4g.medium.",
+        "description": "InstanceClass is the instance type of a managed service, as the cloud\nprovider names it, for example db.t4g.medium.",
         "anchor": "#serversize"
       },
       "spec.size.resources": {
-        "description": "Resources are the CPU and memory of each database instance.",
+        "description": "Resources are the CPU and memory of each instance of the server.",
         "anchor": "#serversize"
       },
       "spec.size.resources.limits": {
@@ -3619,11 +3619,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serversizeoffer"
       },
       "spec.sizes.size.instanceClass": {
-        "description": "InstanceClass is the instance type of a managed database, as the cloud\nprovider names it, for example db.t4g.medium.",
+        "description": "InstanceClass is the instance type of a managed service, as the cloud\nprovider names it, for example db.t4g.medium.",
         "anchor": "#serversize"
       },
       "spec.sizes.size.resources": {
-        "description": "Resources are the CPU and memory of each database instance.",
+        "description": "Resources are the CPU and memory of each instance of the server.",
         "anchor": "#serversize"
       },
       "spec.sizes.size.resources.limits": {

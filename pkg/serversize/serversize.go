@@ -40,7 +40,7 @@ const InstanceClassMaxLength = 63
 
 var instanceClassFormat = regexp.MustCompile(InstanceClassPattern)
 
-// Check returns an error when the schema of a DatabaseServer refuses size: a
+// Check returns an error when the schema of a server refuses size: a
 // size with neither resources nor instanceClass, an instanceClass that is
 // longer than InstanceClassMaxLength or does not match InstanceClassPattern, a
 // negative CPU or memory amount, in a request or a limit, or a limit that is

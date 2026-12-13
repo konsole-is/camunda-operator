@@ -20,16 +20,16 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
-// ServerSize is the size of a server. It has two forms. A
-// class that runs the database in pods reads resources. A class that orders
-// a managed database from a cloud provider reads instanceClass. A size can
-// set both forms, so that one value suits each kind of class.
+// ServerSize is the size of a server. It has two forms. A class that runs the
+// server in pods reads resources. A class that orders a managed service from a
+// cloud provider reads instanceClass. A size can set both forms, so that one
+// value suits each kind of class.
 // +kubebuilder:validation:XValidation:rule="has(self.resources) || has(self.instanceClass)",message="size needs resources, instanceClass, or both"
 type ServerSize struct {
-	// Resources are the CPU and memory of each database instance.
+	// Resources are the CPU and memory of each instance of the server.
 	// +optional
 	Resources *ServerResources `json:"resources,omitempty"`
-	// InstanceClass is the instance type of a managed database, as the cloud
+	// InstanceClass is the instance type of a managed service, as the cloud
 	// provider names it, for example db.t4g.medium.
 	// +kubebuilder:validation:MaxLength=63
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`
@@ -37,9 +37,8 @@ type ServerSize struct {
 	InstanceClass string `json:"instanceClass,omitempty"`
 }
 
-// ServerResources are the CPU and memory of each database instance.
-// An amount must not be negative, and a limit must not be less than its
-// request.
+// ServerResources are the CPU and memory of each instance of a server. An
+// amount must not be negative, and a limit must not be less than its request.
 type ServerResources struct {
 	// Requests are the CPU and memory that the scheduler keeps free for each
 	// instance.

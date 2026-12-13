@@ -84,12 +84,12 @@ export interface DatabaseServerClassSpec {
      */
     size: {
       /**
-       * InstanceClass is the instance type of a managed database, as the cloud
+       * InstanceClass is the instance type of a managed service, as the cloud
        * provider names it, for example db.t4g.medium.
        */
       instanceClass?: string;
       /**
-       * Resources are the CPU and memory of each database instance.
+       * Resources are the CPU and memory of each instance of the server.
        */
       resources?: {
         /**

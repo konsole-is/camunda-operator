@@ -4079,9 +4079,8 @@ _Appears in:_
 
 
 
-ServerResources are the CPU and memory of each database instance.
-An amount must not be negative, and a limit must not be less than its
-request.
+ServerResources are the CPU and memory of each instance of a server. An
+amount must not be negative, and a limit must not be less than its request.
 
 
 
@@ -4098,10 +4097,10 @@ _Appears in:_
 
 
 
-ServerSize is the size of a server. It has two forms. A
-class that runs the database in pods reads resources. A class that orders
-a managed database from a cloud provider reads instanceClass. A size can
-set both forms, so that one value suits each kind of class.
+ServerSize is the size of a server. It has two forms. A class that runs the
+server in pods reads resources. A class that orders a managed service from a
+cloud provider reads instanceClass. A size can set both forms, so that one
+value suits each kind of class.
 
 
 
@@ -4111,8 +4110,8 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `resources` _[ServerResources](#serverresources)_ | Resources are the CPU and memory of each database instance. |  | Optional: \{\} <br /> |
-| `instanceClass` _string_ | InstanceClass is the instance type of a managed database, as the cloud<br />provider names it, for example db.t4g.medium. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
+| `resources` _[ServerResources](#serverresources)_ | Resources are the CPU and memory of each instance of the server. |  | Optional: \{\} <br /> |
+| `instanceClass` _string_ | InstanceClass is the instance type of a managed service, as the cloud<br />provider names it, for example db.t4g.medium. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 
 
 #### ServerSizeOffer
