@@ -60,9 +60,9 @@ var _ = Describe("Class conformance", Ordered, Label(utils.LabelClassConformance
 						},
 					}},
 					Instances:     new(int32(1)),
-					Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+					Storage:       &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
 					PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
-					BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: backupStorage},
+					BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: backupStorage},
 				},
 				SizeForm: conformance.SizeFormResources,
 				Timeouts: conformance.ClassTimeouts{

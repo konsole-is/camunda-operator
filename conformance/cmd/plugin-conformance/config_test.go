@@ -144,9 +144,9 @@ func sampleClassConfig() conformance.ClassConfig {
 		Server: v1.DatabaseServerSpec{
 			Version:       "17",
 			Size:          &v1.ServerSize{InstanceClass: "db.t4g.medium"},
-			Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
+			Storage:       &v1.ServerStorage{Size: new(resource.MustParse("20Gi"))},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
-			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
+			BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
 		},
 		SizeForm: conformance.SizeFormInstanceClass,
 		Timeouts: conformance.ClassTimeouts{Ready: 30 * time.Minute, Recovery: 45 * time.Minute},

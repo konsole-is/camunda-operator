@@ -1429,22 +1429,6 @@ that each class can name its resources after the server.
 | `status` _[DatabaseServerStatus](#databaseserverstatus)_ | status defines the observed state of DatabaseServer |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerBackupStorage
-
-
-
-DatabaseServerBackupStorage names the bucket for the backups of a server.
-
-
-
-_Appears in:_
-- [DatabaseServerSpec](#databaseserverspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `objectStorageRef` _string_ | ObjectStorageRef names an ObjectStorageConfig in the namespace of the<br />server. The server writes under a prefix of that bucket that only this<br />server uses. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
-
-
 #### DatabaseServerClass
 
 
@@ -1576,40 +1560,6 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, or ConnectionFailed. |  | Optional: \{\} <br /> |
 
 
-#### DatabaseServerEncryption
-
-
-
-DatabaseServerEncryption names the key that encrypts the data of a server
-at rest.
-
-
-
-_Appears in:_
-- [DatabaseServerStorage](#databaseserverstorage)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `keyRef` _string_ | KeyRef names the key, as the class of the server reads it, for example<br />the ARN of a key in AWS KMS. |  | MaxLength: 2048 <br />MinLength: 1 <br />Required: \{\} <br /> |
-
-
-#### DatabaseServerIdentity
-
-
-
-DatabaseServerIdentity is the identity of the workloads of a server.
-
-
-
-_Appears in:_
-- [DatabaseServerSpec](#databaseserverspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. When<br />unset, the class cloudnative-pg uses &lt;server name&gt;-postgres. It cannot<br />be added, changed, or removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
-| `serviceAccountAnnotations` _object (keys:string, values:string)_ | ServiceAccountAnnotations are set on that ServiceAccount. Usually these<br />are workload-identity annotations (IRSA, GCP Workload Identity, and<br />more) that give the workloads access to cloud resources. An annotation<br />set here wins over an annotation that the server adds with the same key. |  | Optional: \{\} <br /> |
-
-
 #### DatabaseServerPITR
 
 
@@ -1673,10 +1623,10 @@ _Appears in:_
 | `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". The server refuses a version below 14, also when it comes from<br />the release. 14 is the lowest PostgreSQL major of the Camunda minors<br />that the operator supports. A CamundaCluster on a minor with a higher<br />floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL<br />15 or later. Required unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
 | `size` _[ServerSize](#serversize)_ | Size is the size of each database instance. A class reads one form of<br />it. A class that runs the database in pods reads size.resources. A class<br />that orders a managed database reads size.instanceClass. A server that<br />lacks the form of its class is not Ready, with the reason<br />SizeFormMissing. An amount must not be negative, and a limit must not be<br />less than its request. |  | Optional: \{\} <br /> |
 | `instances` _integer_ | Instances is the number of database instances. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
-| `storage` _[DatabaseServerStorage](#databaseserverstorage)_ | Storage is the storage of each database instance. A managed database<br />can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
+| `storage` _[ServerStorage](#serverstorage)_ | Storage is the storage of each database instance. A managed database<br />can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
 | `pitr` _[DatabaseServerPITR](#databaseserverpitr)_ | PITR asks for point-in-time recovery. Without it, no point-in-time<br />restore can reach the server, and its contract publishes<br />pitr.enabled false. |  | Optional: \{\} <br /> |
-| `backupStorage` _[DatabaseServerBackupStorage](#databaseserverbackupstorage)_ | BackupStorage names the bucket that a class uses for the backups of the<br />server. A class that keeps its own backups lists this field in<br />status.ignoredFields. The class cloudnative-pg needs it for pitr: a<br />server with pitr and no backupStorage is not Ready, with the reason<br />BackupStorageMissing. |  | Optional: \{\} <br /> |
-| `identity` _[DatabaseServerIdentity](#databaseserveridentity)_ | Identity is the identity of the workloads of the server. |  | Optional: \{\} <br /> |
+| `backupStorage` _[ServerBackupStorage](#serverbackupstorage)_ | BackupStorage names the bucket that a class uses for the backups of the<br />server. A class that keeps its own backups lists this field in<br />status.ignoredFields. The class cloudnative-pg needs it for pitr: a<br />server with pitr and no backupStorage is not Ready, with the reason<br />BackupStorageMissing. |  | Optional: \{\} <br /> |
+| `identity` _[ServerIdentity](#serveridentity)_ | Identity is the identity of the workloads of the server. |  | Optional: \{\} <br /> |
 | `parameters` _object (keys:string, values:string)_ | Parameters are PostgreSQL parameters, by name, such as max_connections<br />or work_mem. The settings of the class can give defaults. A value here<br />wins over the class default of the same name, one parameter at a time.<br />The API server refuses a name that the operator or the provider sets<br />itself, such as port, wal_level, archive_mode, or the recovery_target<br />names. It also refuses each name that starts with cnpg. The limit of 64<br />is for this field, and the class defaults have a limit of their own.<br />A name holds only lower-case letters, digits, and _, with at most one<br />dot, and starts with a letter or _, also after the dot. A value must not<br />hold a control character, such as a line break, or a backslash. The server runs without a parameter that breaks<br />these rules, and without one that the provider or PostgreSQL refuses.<br />ParametersReady reports each of these parameters, and the other<br />parameters still apply.<br />A change of some parameters restarts the instances. A server with one<br />instance is down during the restart. A class that cannot set parameters<br />lists this field in status.ignoredFields. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 | `databaseServerConfig` _string_ | DatabaseServerConfig names the DatabaseServerConfig that the server<br />publishes in its namespace. It holds the endpoint, the admin<br />credentials, and the point-in-time recovery capability of the server. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `suspend` _boolean_ | Suspend stops the database instances and keeps their data. Defaults to<br />false. When you set the field back to false, the instances start again<br />on the same data. |  | Optional: \{\} <br /> |
@@ -1705,24 +1655,6 @@ _Appears in:_
 | `recovery` _[DatabaseServerRecoveryStatus](#databaseserverrecoverystatus)_ | Recovery is the recovery request that the server works on now, or the<br />last one it answered. The answer itself is published on the contract,<br />in spec.pitr.lastRecovery. |  | Optional: \{\} <br /> |
 | `provider` _[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#json-v1-apiextensions-k8s-io)_ | Provider is the state that the controller of the class keeps for the<br />server. Only that controller writes and reads it. Its keys are not part<br />of the API, and no other reader can depend on them. |  | Type: object <br />Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,<br />BackupStorageMissing, InvalidReference, and more), or the state of the<br />server. A class controller can report more condition types. The class<br />cloudnative-pg reports ClusterReady, ArchiveReady, ContractReady,<br />MonitoringReady, and ParametersReady. |  | Optional: \{\} <br /> |
-
-
-#### DatabaseServerStorage
-
-
-
-DatabaseServerStorage is the storage of each database instance.
-
-
-
-_Appears in:_
-- [DatabaseServerSpec](#databaseserverspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `size` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Size is the size of the data volume of each instance. A class that runs<br />the database in pods needs it. A server of the class cloudnative-pg<br />without it is not Ready, with the reason StorageSizeMissing.<br />Size can be added later. Once set, it cannot decrease and cannot be<br />removed, because a data volume of PostgreSQL cannot become smaller in<br />place. |  | Optional: \{\} <br /> |
-| `className` _string_ | ClassName is the StorageClass of the data volumes. When unset, the class<br />of the server chooses the StorageClass. ClassName cannot change once<br />set. |  | MaxLength: 253 <br />MinLength: 1 <br />Optional: \{\} <br /> |
-| `encryption` _[DatabaseServerEncryption](#databaseserverencryption)_ | Encryption is the key that encrypts the data at rest, for a class that<br />can use a key of its own. Encryption cannot change once set. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseSpec
@@ -4075,6 +4007,39 @@ _Appears in:_
 | `cache` _[SecretCacheSpec](#secretcachespec)_ | Cache configures the cache of resolved secrets. When it is not set,<br />Camunda keeps its defaults: a ttl of 20m and a maxSize of 1000. |  | Optional: \{\} <br /> |
 
 
+#### ServerBackupStorage
+
+
+
+ServerBackupStorage names the bucket for the backups of a server.
+
+
+
+_Appears in:_
+- [DatabaseServerSpec](#databaseserverspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `objectStorageRef` _string_ | ObjectStorageRef names an ObjectStorageConfig in the namespace of the<br />server. The server writes under a prefix of that bucket that only this<br />server uses. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+
+
+#### ServerIdentity
+
+
+
+ServerIdentity is the identity of the workloads of a server.
+
+
+
+_Appears in:_
+- [DatabaseServerSpec](#databaseserverspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. When<br />unset, the class chooses the name. It cannot be added, changed, or<br />removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
+| `serviceAccountAnnotations` _object (keys:string, values:string)_ | ServiceAccountAnnotations are set on that ServiceAccount. Usually these<br />are workload-identity annotations (IRSA, GCP Workload Identity, and<br />more) that give the workloads access to cloud resources. An annotation<br />set here wins over an annotation that the server adds with the same key. |  | Optional: \{\} <br /> |
+
+
 #### ServerResources
 
 
@@ -4130,6 +4095,41 @@ _Appears in:_
 | `name` _string_ | Name identifies the offer in the class, for example small. |  | MaxLength: 63 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `description` _string_ | Description tells a person what the offer is for, for example "For<br />development". |  | MaxLength: 256 <br />Optional: \{\} <br /> |
 | `size` _[ServerSize](#serversize)_ | Size is the size that the offer gives a server. |  | Required: \{\} <br /> |
+
+
+#### ServerStorage
+
+
+
+ServerStorage is the storage of each instance of a server.
+
+
+
+_Appears in:_
+- [DatabaseServerSpec](#databaseserverspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `size` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Size is the size of the data volume of each instance. A class that runs<br />the server in pods needs it. A server of such a class without it is not<br />Ready, with the reason StorageSizeMissing.<br />Size can be added later. Once set, it cannot decrease and cannot be<br />removed, because a data volume cannot become smaller in place. |  | Optional: \{\} <br /> |
+| `className` _string_ | ClassName is the StorageClass of the data volumes. When unset, the class<br />of the server chooses the StorageClass. ClassName cannot change once<br />set. |  | MaxLength: 253 <br />MinLength: 1 <br />Optional: \{\} <br /> |
+| `encryption` _[ServerStorageEncryption](#serverstorageencryption)_ | Encryption is the key that encrypts the data at rest, for a class that<br />can use a key of its own. Encryption cannot change once set. |  | Optional: \{\} <br /> |
+
+
+#### ServerStorageEncryption
+
+
+
+ServerStorageEncryption names the key that encrypts the data of a server
+at rest.
+
+
+
+_Appears in:_
+- [ServerStorage](#serverstorage)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `keyRef` _string_ | KeyRef names the key, as the class of the server reads it, for example<br />the ARN of a key in AWS KMS. |  | MaxLength: 2048 <br />MinLength: 1 <br />Required: \{\} <br /> |
 
 
 #### ServiceAccountSpec

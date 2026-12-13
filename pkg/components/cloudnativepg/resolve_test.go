@@ -44,7 +44,7 @@ func resolveServer() *v1.DatabaseServer {
 			Size: &v1.ServerSize{Resources: &v1.ServerResources{
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 			}},
-			Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("20Gi"))},
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("20Gi"))},
 			DatabaseServerConfig: "orders-db",
 		},
 	}
@@ -99,7 +99,7 @@ func TestResolveDefaultsTheServiceAccountName(t *testing.T) {
 	assert.Equal(t, "orders-db-postgres", values.ServiceAccountName)
 
 	server := resolveServer()
-	server.Spec.Identity = &v1.DatabaseServerIdentity{
+	server.Spec.Identity = &v1.ServerIdentity{
 		ServiceAccountName:        "orders-pg",
 		ServiceAccountAnnotations: map[string]string{"eks.amazonaws.com/role-arn": "arn"},
 	}
@@ -180,7 +180,7 @@ func TestResolveArchivesOnlyWithPITRAndBackupStorage(t *testing.T) {
 	t.Parallel()
 
 	server := resolveServer()
-	server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backups"}
+	server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: "orders-backups"}
 
 	values, err := Resolve(server, nil, nil)
 	require.NoError(t, err)
@@ -203,7 +203,7 @@ func TestResolveTakesTheBaseBackupScheduleOfTheSettings(t *testing.T) {
 
 	server := resolveServer()
 	server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 7}
-	server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backups"}
+	server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: "orders-backups"}
 	settings := &providersv1.CloudNativePGSettingsSpec{
 		Archive: &providersv1.CloudNativePGArchive{BaseBackupSchedule: "0 30 3 * * *"},
 	}

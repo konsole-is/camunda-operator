@@ -290,9 +290,9 @@ func classRun(opts echoclass.Options) ClassConfig {
 					Memory: new(resource.MustParse("256Mi")),
 				},
 			}},
-			Storage:       &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+			Storage:       &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
-			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: classSelfTestBucket},
+			BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: classSelfTestBucket},
 		},
 		SizeForm: SizeFormResources,
 		Timeouts: ClassTimeouts{

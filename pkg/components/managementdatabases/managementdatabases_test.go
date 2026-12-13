@@ -83,7 +83,7 @@ func TestServerWithoutStorageSizeOrClassSetsNoStorage(t *testing.T) {
 	assert.Nil(t, Server(v).Spec.Storage)
 
 	v.StorageClassName = new("encrypted")
-	assert.Equal(t, &v1.DatabaseServerStorage{ClassName: new("encrypted")}, Server(v).Spec.Storage)
+	assert.Equal(t, &v1.ServerStorage{ClassName: new("encrypted")}, Server(v).Spec.Storage)
 }
 
 // The class cloudnative-pg refuses a server that Resolve refuses. The server

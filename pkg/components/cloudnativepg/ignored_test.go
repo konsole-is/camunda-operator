@@ -29,7 +29,7 @@ func TestIgnoredFieldsListsTheFormsTheClassDoesNotRead(t *testing.T) {
 
 	spec := resolveServer().Spec
 	spec.Size.InstanceClass = "db.t4g.medium"
-	spec.Storage.Encryption = &v1.DatabaseServerEncryption{KeyRef: "arn:aws:kms:eu-west-1:1:key/orders"}
+	spec.Storage.Encryption = &v1.ServerStorageEncryption{KeyRef: "arn:aws:kms:eu-west-1:1:key/orders"}
 
 	assert.Equal(t, []string{"size.instanceClass", "storage.encryption"}, IgnoredFields(spec))
 }
@@ -38,7 +38,7 @@ func TestIgnoredFieldsListsBackupStorageWithoutPITR(t *testing.T) {
 	t.Parallel()
 
 	spec := resolveServer().Spec
-	spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backups"}
+	spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: "orders-backups"}
 	assert.Equal(t, []string{"backupStorage"}, IgnoredFields(spec))
 
 	spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 7}

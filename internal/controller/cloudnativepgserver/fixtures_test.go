@@ -53,7 +53,7 @@ func applyArchive(spec *v1.DatabaseServerSpec, archive *components.Archive) {
 	}
 
 	spec.PITR = &v1.DatabaseServerPITR{RetentionDays: archive.RetentionPeriodDays}
-	spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: archive.ObjectStorageRef}
+	spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: archive.ObjectStorageRef}
 }
 
 // providerState returns server with the state that the controller keeps in

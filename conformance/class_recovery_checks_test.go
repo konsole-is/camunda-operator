@@ -184,7 +184,7 @@ func TestAnswerProblemsReportsEachBrokenRule(t *testing.T) {
 func spanServer(now time.Time) *v1.DatabaseServer {
 	return &v1.DatabaseServer{
 		Spec: v1.DatabaseServerSpec{
-			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "orders-backup"},
+			BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: "orders-backup"},
 		},
 		Status: v1.DatabaseServerStatus{
 			ReachableFrom:     new(metav1.NewTime(now.Add(-time.Hour))),

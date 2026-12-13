@@ -34,7 +34,7 @@ func TestSetPathsNamesEachSetFieldAndTheObjectsThatHoldIt(t *testing.T) {
 		Size: &v1.ServerSize{Resources: &v1.ServerResources{
 			Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 		}},
-		Storage: &v1.DatabaseServerStorage{Size: new(resource.MustParse("1Gi"))},
+		Storage: &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
 		PITR:    &v1.DatabaseServerPITR{RetentionDays: 1},
 	}
 

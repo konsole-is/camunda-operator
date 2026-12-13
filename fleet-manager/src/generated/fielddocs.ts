@@ -3394,7 +3394,7 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.backupStorage.objectStorageRef": {
         "description": "ObjectStorageRef names an ObjectStorageConfig in the namespace of the\nserver. The server writes under a prefix of that bucket that only this\nserver uses.",
-        "anchor": "#databaseserverbackupstorage"
+        "anchor": "#serverbackupstorage"
       },
       "spec.class": {
         "description": "Class names the cluster-scoped DatabaseServerClass of the server. The\ncontroller that the class names provides the server. Class cannot\nchange after the server is created.",
@@ -3410,11 +3410,11 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.identity.serviceAccountAnnotations": {
         "description": "ServiceAccountAnnotations are set on that ServiceAccount. Usually these\nare workload-identity annotations (IRSA, GCP Workload Identity, and\nmore) that give the workloads access to cloud resources. An annotation\nset here wins over an annotation that the server adds with the same key.",
-        "anchor": "#databaseserveridentity"
+        "anchor": "#serveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class cloudnative-pg uses <server name>-postgres. It cannot\nbe added, changed, or removed after the server is created.",
-        "anchor": "#databaseserveridentity"
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
+        "anchor": "#serveridentity"
       },
       "spec.instances": {
         "description": "Instances is the number of database instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
@@ -3478,19 +3478,19 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.storage.className": {
         "description": "ClassName is the StorageClass of the data volumes. When unset, the class\nof the server chooses the StorageClass. ClassName cannot change once\nset.",
-        "anchor": "#databaseserverstorage"
+        "anchor": "#serverstorage"
       },
       "spec.storage.encryption": {
         "description": "Encryption is the key that encrypts the data at rest, for a class that\ncan use a key of its own. Encryption cannot change once set.",
-        "anchor": "#databaseserverstorage"
+        "anchor": "#serverstorage"
       },
       "spec.storage.encryption.keyRef": {
         "description": "KeyRef names the key, as the class of the server reads it, for example\nthe ARN of a key in AWS KMS.",
-        "anchor": "#databaseserverencryption"
+        "anchor": "#serverstorageencryption"
       },
       "spec.storage.size": {
-        "description": "Size is the size of the data volume of each instance. A class that runs\nthe database in pods needs it. A server of the class cloudnative-pg\nwithout it is not Ready, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume of PostgreSQL cannot become smaller in\nplace.",
-        "anchor": "#databaseserverstorage"
+        "description": "Size is the size of the data volume of each instance. A class that runs\nthe server in pods needs it. A server of such a class without it is not\nReady, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume cannot become smaller in place.",
+        "anchor": "#serverstorage"
       },
       "spec.suspend": {
         "description": "Suspend stops the database instances and keeps their data. Defaults to\nfalse. When you set the field back to false, the instances start again\non the same data.",

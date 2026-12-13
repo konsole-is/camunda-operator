@@ -39,7 +39,7 @@ func validClassConfig() ClassConfig {
 				Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("100m"))},
 			}},
 			PITR:          &v1.DatabaseServerPITR{RetentionDays: 1},
-			BackupStorage: &v1.DatabaseServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
+			BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
 		},
 		SizeForm: SizeFormResources,
 	}

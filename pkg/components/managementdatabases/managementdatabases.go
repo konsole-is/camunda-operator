@@ -73,7 +73,7 @@ func Server(v Values) *v1.DatabaseServer {
 		},
 	}
 	if v.StorageSize != nil || v.StorageClassName != nil {
-		server.Spec.Storage = &v1.DatabaseServerStorage{Size: v.StorageSize, ClassName: v.StorageClassName}
+		server.Spec.Storage = &v1.ServerStorage{Size: v.StorageSize, ClassName: v.StorageClassName}
 	}
 
 	return server

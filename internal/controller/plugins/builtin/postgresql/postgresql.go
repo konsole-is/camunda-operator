@@ -206,14 +206,14 @@ func postgresServer(
 			Size:       values.Size,
 			Instances:  values.Instances,
 			Parameters: values.Parameters,
-			Identity: &v1.DatabaseServerIdentity{
+			Identity: &v1.ServerIdentity{
 				ServiceAccountName: name + pluginstartup.SuffixDatabaseServerAccount,
 			},
 			DatabaseServerConfig: name,
 		},
 	}
 
-	storage := &v1.DatabaseServerStorage{Size: values.StorageSize}
+	storage := &v1.ServerStorage{Size: values.StorageSize}
 	if class := request.Spec.Inputs[pluginstartup.OutputStorageClassName]; class != "" {
 		storage.ClassName = &class
 	}
@@ -257,7 +257,7 @@ func keepLive(server, current *v1.DatabaseServer) []pluginsv1alpha1.SummaryItem 
 		warnings = append(warnings, *kept)
 	}
 
-	storage := &v1.DatabaseServerStorage{}
+	storage := &v1.ServerStorage{}
 	if server.Spec.Storage != nil {
 		storage = server.Spec.Storage
 	}
@@ -291,7 +291,7 @@ func postgresServerName(request *pluginsv1alpha1.PluginRequest) string {
 func postgresPITR(
 	bucket string,
 	retentionDays *int32,
-) (*v1.DatabaseServerPITR, *v1.DatabaseServerBackupStorage, *pluginsv1alpha1.SummaryItem) {
+) (*v1.DatabaseServerPITR, *v1.ServerBackupStorage, *pluginsv1alpha1.SummaryItem) {
 	skipped := &pluginsv1alpha1.SummaryItem{
 		Label:    "Backup storage",
 		Severity: pluginsv1alpha1.SeverityWarning,
@@ -308,7 +308,7 @@ func postgresPITR(
 	}
 
 	return &v1.DatabaseServerPITR{RetentionDays: *retentionDays},
-		&v1.DatabaseServerBackupStorage{ObjectStorageRef: bucket},
+		&v1.ServerBackupStorage{ObjectStorageRef: bucket},
 		nil
 }
 
