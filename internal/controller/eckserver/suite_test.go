@@ -64,8 +64,6 @@ var (
 	// series for.
 	series *seriesRecorder
 
-	// absentElasticsearch runs the step of a spec inside the reconcile that
-	// reads an ECK resource as absent, before that reconcile applies it.
 	absentElasticsearch = &onAbsentElasticsearch{steps: map[client.ObjectKey]func(){}}
 
 	// elasticsearch fakes the admin API of every server of the suite. A
@@ -169,7 +167,6 @@ type onAbsentElasticsearch struct {
 	steps map[client.ObjectKey]func()
 }
 
-// once registers step for the ECK resource of key.
 func (o *onAbsentElasticsearch) once(key client.ObjectKey, step func()) {
 	o.mu.Lock()
 	defer o.mu.Unlock()

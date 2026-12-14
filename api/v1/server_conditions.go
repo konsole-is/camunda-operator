@@ -32,9 +32,12 @@ const (
 	// ReasonClusterTaken is the reason of a server that derives the name of an
 	// existing cluster of the external operator that it does not control: a
 	// CloudNativePG cluster on ClusterReady of a DatabaseServer, and an ECK
-	// Elasticsearch on ElasticsearchReady of a SearchServer and on each other
-	// condition of a component that the cluster stops. Ready reports it too.
-	// The server does not write to that cluster and runs nothing itself, so the
+	// Elasticsearch on a SearchServer. A SearchServer reports it on
+	// ElasticsearchReady, CredentialsReady, and StorageContractReady, on
+	// KeystoreReady while the bucket needs a keystore, and on MetricsReady
+	// while monitoring is on. StorageContractReady reports ContractTaken
+	// instead while the SearchConfig is taken too. Ready reports it too. The
+	// server does not write to that cluster and runs nothing itself, so the
 	// data of the other owner stays unchanged. The server publishes no contract
 	// for that cluster and sets up no backup of it. A DatabaseServer keeps the
 	// archive that it wrote before and its history. The message names the

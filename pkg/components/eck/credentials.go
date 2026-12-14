@@ -138,7 +138,8 @@ func CredentialsComponent(
 		Build()
 }
 
-// userSecret is also the render that the exporter digest reads.
+// userSecret renders the Secret that CredentialsComponent applies and that the
+// exporter digest reads.
 func userSecret(server *v1.SearchServer, password credentials.Password) *corev1.Secret {
 	return &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{

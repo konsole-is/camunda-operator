@@ -163,9 +163,9 @@ func TestClusterTakenRefusesAnElasticsearchTheServerDoesNotControl(t *testing.T)
 	}
 }
 
-// A taken name shows on the condition of the component that writes the
-// object, with the reason that a DatabaseServer reports for the same case and
-// the message that names the holder. A free name leaves the condition as the
+// A taken name shows on the condition of the component that the name stops,
+// with the reason that a DatabaseServer reports for the same case and the
+// message that names the holder. A free name leaves the condition as the
 // component reported it.
 func TestStageTakenNamesReportsTheHolder(t *testing.T) {
 	t.Parallel()
@@ -203,10 +203,9 @@ func TestStageTakenNamesReportsTheHolder(t *testing.T) {
 	}
 }
 
-// A taken ECK resource stops every component that writes an object that its
-// cluster reads, so each of their conditions names it. A component that is
-// off for its own reason keeps that reason, and a taken SearchConfig keeps
-// its own reason.
+// A taken ECK resource stops every component of the server, so each of their
+// conditions names it. A component that is off for its own reason keeps that
+// reason, and a taken SearchConfig keeps its own reason.
 func TestStageTakenNamesNamesTheClusterOnEveryComponentThatItStops(t *testing.T) {
 	t.Parallel()
 
@@ -293,8 +292,7 @@ func TestStageTakenNamesNamesTheClusterOnEveryComponentThatItStops(t *testing.T)
 	}
 }
 
-// Ready names a taken name whatever the components report. A taken ECK
-// resource wins over a taken SearchConfig.
+// A taken ECK resource wins over a taken SearchConfig.
 func TestTakenFailureNamesTheNameThatIsHeld(t *testing.T) {
 	t.Parallel()
 
