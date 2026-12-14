@@ -481,6 +481,27 @@ describe("builtinOption", () => {
       });
     });
 
+    it("keys the size offers by the choice names of an allowed class list", () => {
+      const env = environment({
+        sections: { "secondary-storage": { allowed: ["database-server"] } },
+        databaseServerClasses: ["cloudnative-pg"],
+        parameters: {
+          "database-server": {
+            class: {
+              claimEditable: true,
+              allowed: [
+                { name: "fast", label: "Fast", value: "cloudnative-pg" },
+              ],
+            },
+            overrides: { claimEditable: true },
+          },
+        },
+      });
+      expect(optionIn(env).serverSize?.offers).toEqual({
+        fast: [SMALL_SIZE],
+      });
+    });
+
     it("gives no retention to an overrides schema without retentionDays", () => {
       const plane = builtin("management-database-server", {
         parameters: {
@@ -574,6 +595,27 @@ describe("builtinOption", () => {
       });
 
       expect(option.disabledReason).toBe("No SearchServerClass is offered");
+    });
+
+    it("search-server keys the size offers by the choice names of an allowed class list", () => {
+      const env = environment({
+        sections: { "secondary-storage": { allowed: ["search-server"] } },
+        searchServerClasses: ["eck"],
+        parameters: {
+          "search-server": {
+            class: {
+              claimEditable: true,
+              allowed: [{ name: "fast", label: "Fast", value: "eck" }],
+            },
+            overrides: { claimEditable: true },
+          },
+        },
+      });
+      const option = optionIn(env, {
+        SearchServerClass: [searchClass("eck", [SMALL_SIZE])],
+      });
+
+      expect(option.serverSize?.offers).toEqual({ fast: [SMALL_SIZE] });
     });
 
     it("search-server gets the size offers of SearchServerClass", () => {

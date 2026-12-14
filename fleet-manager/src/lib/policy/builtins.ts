@@ -159,7 +159,8 @@ export function builtinEntry(
  * already keeps its reason. A locked parameter, or one with an allowed list
  * from the Environment, does not change. An option with a class parameter and a
  * claim-editable overrides parameter gets serverSize, with the size offers of
- * each class of that kind that context.objects holds.
+ * each class of that kind that context.objects holds, by the name that a
+ * claim stores for the class.
  */
 export function builtinOption(
   option: OptionView,
@@ -327,17 +328,41 @@ function serverSizeOf(
       typeof properties === "object" &&
       properties !== null &&
       Object.hasOwn(properties, "retentionDays"),
-    offers: Object.fromEntries(
-      classes.map((cls) => [
-        cls.metadata.name ?? "",
-        (cls.spec.sizes ?? []).map((offer): SizeOffer => ({
-          name: offer.name,
-          ...(offer.description && { description: offer.description }),
-          size: offer.size,
-        })),
-      ]),
+    offers: offersOf(
+      classes,
+      classRule?.claimEditable
+        ? own(policy, classParameter)?.allowed
+        : undefined,
     ),
   };
+}
+
+// A claim stores the choice name of an allowed list, and the claim
+// controller puts the class that the choice names in the request.
+function offersOf(
+  classes: readonly ServerClass[],
+  allowed: readonly { name: string; value?: unknown }[] | undefined,
+): Record<string, SizeOffer[]> {
+  const byClass = new Map(
+    classes.map((cls) => [
+      cls.metadata.name ?? "",
+      (cls.spec.sizes ?? []).map((offer): SizeOffer => ({
+        name: offer.name,
+        ...(offer.description && { description: offer.description }),
+        size: offer.size,
+      })),
+    ]),
+  );
+  if (!allowed) return Object.fromEntries(byClass);
+  return Object.fromEntries(
+    allowed.flatMap((choice) => {
+      const offers =
+        typeof choice.value === "string"
+          ? byClass.get(choice.value)
+          : undefined;
+      return offers ? [[choice.name, offers]] : [];
+    }),
+  );
 }
 
 function factsOf(facts: [string, unknown][]): Fact[] {
