@@ -84,6 +84,7 @@ type rendered struct {
 // extraEnv, then the extraEnv of the embedded gateway and web applications
 // the process hosts, then the extraEnv of the process's own component).
 // Connectors get only the client layer, the license, and the user overrides.
+// See overlayUserEnv for where an override sits.
 //
 // The trust store options of the JVM come after the layering. They are
 // appended to JAVA_TOOL_OPTIONS, so the tuning of a user stands and the
@@ -92,7 +93,7 @@ type rendered struct {
 func render(in Input, p Process) rendered {
 	if p.Component == ComponentConnectors {
 		return rendered{
-			env:     dedupeEnv(append(connectorsEnv(in), userEnv(in, p)...)),
+			env:     overlayUserEnv(connectorsEnv(in), userEnv(in, p)),
 			envFrom: userEnvFrom(in, p),
 		}
 	}
@@ -108,8 +109,7 @@ func render(in Input, p Process) rendered {
 	env = append(env, authEnv(in)...)
 	env = append(env, roleEnv(p)...)
 	env = append(env, secretsLayer(in, p)...)
-	env = append(env, userEnv(in, p)...)
-	r.env = dedupeEnv(env)
+	r.env = overlayUserEnv(env, userEnv(in, p))
 	if usesTrustStore(in, p) {
 		appendTrustStoreOptions(r.env)
 	}
@@ -120,6 +120,24 @@ func render(in Input, p Process) rendered {
 	}
 
 	return r
+}
+
+// overlayUserEnv puts the user entries after the operator entries and drops
+// each operator entry that a user entry names. An override sits in the user
+// layer, not at the place of the operator entry, because Kubernetes expands
+// $(VAR) only from entries that come earlier in the list: an override can
+// then refer to another user entry.
+func overlayUserEnv(operator, user []corev1.EnvVar) []corev1.EnvVar {
+	user = dedupeEnv(user)
+	overridden := make(map[string]bool, len(user))
+	for _, e := range user {
+		overridden[e.Name] = true
+	}
+
+	env := slices.DeleteFunc(dedupeEnv(operator), func(e corev1.EnvVar) bool {
+		return overridden[e.Name]
+	})
+	return append(env, user...)
 }
 
 // dedupeEnv keeps the last occurrence of every name and preserves the order
