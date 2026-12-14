@@ -325,6 +325,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		withdrawn := map[client.ObjectKey]client.Object{
 			{Namespace: namespace, Name: server.Spec.SearchConfig}:       &v1.SearchConfig{},
 			{Namespace: namespace, Name: server.Name + "-es-exporter"}:   &appsv1.Deployment{},
+			{Namespace: namespace, Name: server.Name + "-es-metrics"}:    &corev1.Service{},
 			{Namespace: namespace, Name: eck.ServiceAccountName(server)}: &corev1.ServiceAccount{},
 		}
 		Eventually(func(g Gomega) {

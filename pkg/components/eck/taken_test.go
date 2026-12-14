@@ -130,6 +130,39 @@ func TestATakenClusterLeavesNoServiceAccountOfTheServer(t *testing.T) {
 	}
 }
 
+// An account that identity.serviceAccountName names is the user's, and other
+// workloads can run under it. A taken ECK name leaves it as it is, also when
+// the server took it over.
+func TestATakenClusterKeepsTheServiceAccountThatTheUserNamed(t *testing.T) {
+	f := goldenMinimal()
+	f.server.UID = "server-uid"
+	f.server.Spec.Identity = &v1.ServerIdentity{ServiceAccountName: "shared-identity"}
+	values := f.resolve(t)
+	require.Equal(t, "shared-identity", values.ServiceAccountName)
+	message := ClusterTakenMessage(ElasticsearchName(f.server), nil)
+
+	account := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{
+		Name:      values.ServiceAccountName,
+		Namespace: f.server.Namespace,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: v1.GroupVersion.String(), Kind: "SearchServer",
+			Name: f.server.Name, UID: f.server.UID, Controller: new(true),
+		}},
+		Annotations: map[string]string{"example.com/identity": "before"},
+	}}
+	comp, err := ElasticsearchComponent(f.server, values, RequestedStorage{}, nil, message, 0)
+	require.NoError(t, err)
+
+	c, cond := reconcileWith(t, f.server, comp, account)
+
+	assert.Equal(t, string(component.GuardBlocked), cond.Reason)
+	var live corev1.ServiceAccount
+	require.NoError(t, c.Get(context.Background(), client.ObjectKeyFromObject(account), &live))
+	assert.Equal(t, account.OwnerReferences, live.OwnerReferences)
+	assert.Equal(t, account.Annotations, live.Annotations)
+	assert.Equal(t, account.Labels, live.Labels)
+}
+
 // The file realm, the roles, and the keystore of the server carry the names
 // that the cluster of the holder reads, so none of them is written.
 func TestATakenClusterWritesNoSecretThatTheClusterReads(t *testing.T) {

@@ -91,18 +91,18 @@ func (r RequestedStorage) annotations() map[string]string {
 // values.Suspend suspends the component, which deletes the ECK resource and
 // keeps its data volumes. A nil storage names no bucket.
 //
-// The ServiceAccount is always rendered, and the pods always run under it.
-// When another owner controls an account of that name, the component reports
-// Blocked and applies neither resource. An account of that name that no owner
-// controls gets the owner reference of server, so it is deleted with server.
+// Unless clusterTaken is set, the ServiceAccount is always rendered, and the
+// pods always run under it. When another owner controls an account of that
+// name, the component reports Blocked and applies neither resource. An
+// account of that name that no owner controls gets the owner reference of
+// server, so it is deleted with server.
 //
 // The clusterTaken message is the ClusterTakenMessage while an ECK resource of
 // that name exists and server does not control it, and empty otherwise. While
-// it is set, the component reports Blocked and leaves that resource as it is,
-// and the caller reports v1.ReasonClusterTaken over the block. The component
-// then deletes the ServiceAccount when it carries the owner reference of
-// server, and leaves any other account of that name as it is. It is then
-// never suspended.
+// it is set, the component reports Blocked, leaves that resource as it is,
+// deletes a derived ServiceAccount that carries an owner reference of server,
+// and is never suspended. An account that identity.serviceAccountName names
+// stays as it is. The caller reports v1.ReasonClusterTaken over the block.
 //
 // The ECK resource carries requested in RequestedStorageSizeAnnotation and
 // RequestedStorageClassAnnotation, and no annotation for a nil field.
@@ -117,7 +117,17 @@ func ElasticsearchComponent(
 	clusterTaken string,
 	gracePeriod time.Duration,
 ) (*component.Component, error) {
-	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, storage)).Build()
+	// The pods of the holder can run under the derived name, so an account of
+	// that name loses the identity of the server. An account that the user
+	// named serves other workloads too, and it stays.
+	userNamed := server.Spec.Identity != nil && server.Spec.Identity.ServiceAccountName != ""
+	var accountTaken string
+	if userNamed {
+		accountTaken = clusterTaken
+	}
+	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, storage)).
+		WithGuard(takenGuard[corev1.ServiceAccount](accountTaken)).
+		Build()
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +148,7 @@ func ElasticsearchComponent(
 		WithConditionType(v1.ConditionElasticsearchReady).
 		WithResource(
 			account,
-			component.GatedBy(feature.NewBooleanGate(clusterTaken == "")),
+			component.GatedBy(feature.NewBooleanGate(clusterTaken == "" || userNamed)),
 			component.BlockOnForeignController(),
 			component.DeleteOnlyIfOwned(),
 		).
