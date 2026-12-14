@@ -25,6 +25,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -149,5 +150,15 @@ var _ = Describe("SearchServer ServiceAccount", func() {
 		Consistently(func() bool {
 			return apierrors.IsNotFound(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &esv1.Elasticsearch{}))
 		}, 3*time.Second, interval).Should(BeTrue())
+
+		By("deleting the account of the other owner")
+		Expect(k8sClient.Delete(ctx, occupant)).To(Succeed())
+
+		fetchElasticsearch(server, anyElasticsearch)
+		Eventually(func(g Gomega) {
+			ready := meta.FindStatusCondition(latestServer(g, server).Status.Conditions, v1.ConditionElasticsearchReady)
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.Reason).NotTo(Equal(string(component.GuardBlocked)))
+		}, timeout, interval).Should(Succeed())
 	})
 })

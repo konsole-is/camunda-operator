@@ -25,6 +25,9 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -80,6 +83,35 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 				searchServerReleaseRefField, refindex.ObjectName,
 			),
 		).
+		Watches(&corev1.ServiceAccount{}, r.enqueueForServiceAccount(), builder.OnlyMetadata).
 		Named(controllerName).
 		Complete(r)
+}
+
+// enqueueForServiceAccount maps a ServiceAccount event to each server of its
+// namespace that runs its pods under that account name, whoever controls the
+// account. A server blocked on an account that another owner holds hears of
+// its removal only this way.
+func (r *Reconciler) enqueueForServiceAccount() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		var servers v1.SearchServerList
+		if err := r.List(ctx, &servers, client.InNamespace(o.GetNamespace())); err != nil {
+			logf.FromContext(ctx).Error(
+				err, "Could not list SearchServers for a ServiceAccount event",
+				"serviceAccount", client.ObjectKeyFromObject(o),
+			)
+			return nil
+		}
+
+		var requests []reconcile.Request
+		for i := range servers.Items {
+			if eck.ServiceAccountName(&servers.Items[i]) == o.GetName() {
+				requests = append(requests, reconcile.Request{
+					NamespacedName: client.ObjectKeyFromObject(&servers.Items[i]),
+				})
+			}
+		}
+
+		return requests
+	})
 }
