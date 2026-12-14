@@ -147,13 +147,12 @@ export function builtinEntry(
  * also without its object, with the facts of the object when objects holds
  * it. A claim-editable config parameter without an allowed list gets
  * allowed: the objects of its kind in namespace, by name, with the name as
- * the label. An
- * empty list disables the option: "No <kind> in <namespace>", or for
- * presets and classes "No <kind> is offered". An option that is disabled
- * already keeps its reason. A locked parameter, or one with an allowed list
- * from the Environment, does not change. An option with a class parameter
- * and a claim-editable overrides parameter gets serverSize, with the size
- * offers of each class that context.objects holds.
+ * the label. An empty list disables the option: "No <kind> in <namespace>",
+ * or for presets and classes "No <kind> is offered". An option that is
+ * disabled already keeps its reason. A locked parameter, or one with an
+ * allowed list from the Environment, does not change. An option with a class
+ * parameter and a claim-editable overrides parameter gets serverSize, with
+ * the size offers of each class that context.objects holds.
  */
 export function builtinOption(
   option: OptionView,
@@ -252,6 +251,7 @@ function presetItems<P extends { metadata: { name?: string } }>(
   }));
 }
 
+// The claim policy accepts each class that the Environment lists, also one with no loaded object.
 function listedItems(
   classes: readonly SearchServerClass[],
   listed: readonly string[] | undefined,
