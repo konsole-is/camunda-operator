@@ -265,19 +265,15 @@ spec:
 
 The operator applies the [SearchServer](searchserver.md) `<claim>-search`, here `orders-search`, in the namespace of the request. The server is of the [SearchServerClass](searchserverclass.md) that `class` names, and takes the version of its engine from the release. Without `engine`, the engine is `elasticsearch`. `size`, `instances`, and `storageSize` set `spec.size`, `spec.instances`, and `spec.storage.size` of the server. Each field in `overrides` replaces the parameter of the same name. The server publishes the `SearchConfig` `<claim>-search`, and the output `storage` names it as `{"search":"<claim>-search"}`. The server has the [labels of a built-in request](#built-in-requests).
 
-The inputs come from other sections of the claim. Each input is optional:
+The inputs come from other sections of the claim:
 
 - `storageClassName` sets `spec.storage.className` of the server.
 - `objectStorageConfig` names the bucket of the [snapshot repository](searchserver.md#snapshot-repository), in `spec.backupStorage.objectStorageRef`.
 - `serviceAccountAnnotations` is a JSON object of strings. The ServiceAccount `<claim>-search-es` of the server gets these annotations, for workload identity to the bucket.
 
-The ServiceAccount of the server is always `<claim>-search-es`. If a parameter does not fit its field, `Ready` is `False` with reason `InvalidParameters`, and the message is `spec.parameters.<key> does not decode: ...`. A size that the server refuses gives the same reason.
+If a parameter does not fit its field, `Ready` is `False` with reason `InvalidParameters`, and the message is `spec.parameters.<key> does not decode: ...`. A size that the server refuses gives the same reason.
 
-The name of the claim has at most 29 characters, because the name of a `SearchServer` has at most 36. A longer name gives `Ready` `False` with reason `InvalidParameters`:
-
-```text
-the claim name "<name>" has <n> characters, and search-server allows at most 29, because the SearchServer "<name>-search" has a limit of 36 characters
-```
+A claim name of more than 29 characters gives `InvalidParameters` too. See [Plugin requests](camundaclusterclaim.md#plugin-requests) of the claim.
 
 `status.resources` lists the server, and `status.podSelector` selects its pods:
 
@@ -301,7 +297,15 @@ status:
       camunda.io/search-server: orders-search
 ```
 
-While the server is not `Ready`, the first item is `orders-search, not Ready (<reason>)`, or `orders-search, not Ready` when the server reports no reason. While the server has not reported on its current spec, the item is `orders-search, updating`. Right after the request is created, it is `orders-search, waiting`.
+The first item takes one of these values:
+
+| Value | When |
+| --- | --- |
+| `orders-search, Elasticsearch 9.4.10, Ready` | The server is `Ready` and reports its version. |
+| `orders-search, Ready` | The server is `Ready` and reports no version. |
+| `orders-search, updating` | The server has not reported on its current spec. |
+| `orders-search, not Ready (<reason>)` | The server is not `Ready`. Without a reason, the value is `orders-search, not Ready`. |
+| `orders-search, waiting` | The server does not exist. |
 
 The class and the StorageClass of a server cannot change, and its storage size only grows. When the request asks for another value, the server keeps its value, and the summary has a `Warning` item. The item of a class reads `class large is not used: the server keeps the class eck, which cannot change`.
 

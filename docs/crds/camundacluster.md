@@ -354,7 +354,7 @@ spec:
   # ... the rest of your cluster
 ```
 
-When you do not set it, the node count of the [SearchConfig](searchconfig.md#node-count) gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of a [SearchServer](searchserver.md) always carries the node count. A contract without a node count leaves the count to Camunda.
+When you do not set it, the node count of the [SearchConfig](searchconfig.md#node-count) gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of a [SearchServer](searchserver.md) of the class `eck` always carries the node count. A contract without a node count leaves the count to Camunda.
 
 Elasticsearch never puts a replica on the node that holds its primary. An index with more replicas than the other nodes can hold stays at yellow health, and the `SearchServer` is then not `Ready`. If you set a count that the nodes cannot place, the cluster runs with it and records the Warning event `IndexReplicasExceedNodes`.
 

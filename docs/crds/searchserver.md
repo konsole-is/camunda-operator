@@ -173,7 +173,7 @@ spec:
   # ... the rest of your server
 ```
 
-The class `eck` registers the snapshot repository `my-cluster-ns.my-cluster-es` in Elasticsearch. The snapshots go under a path of the bucket that only this server uses, so one bucket can hold the snapshots of many servers. If the bucket holds static credentials, the operator copies them into the keystore of each node. If the bucket uses workload identity, the nodes authenticate as their ServiceAccount. See [ServiceAccount](#serviceaccount).
+The class `eck` registers the snapshot repository `my-cluster-ns.my-cluster-es` in Elasticsearch. The snapshots go under a path of the bucket that only this server uses, so one bucket can hold the snapshots of many servers. If the bucket holds static credentials, the operator copies them into the keystore of each node. If the bucket uses workload identity, the nodes authenticate as their ServiceAccount. See [ServiceAccount](#serviceaccount). The [Elastic S3 repository docs](https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/s3-repository#iam-kubernetes-service-accounts) mark EKS Pod Identity as planned for self-managed Elasticsearch. So for an `S3` bucket, use static credentials or IRSA, through the `roleArn` of the bucket or `identity.serviceAccountAnnotations`.
 
 `SnapshotRepositoryReady` reports the registration. After it succeeds, `status.snapshotRepository` and the `snapshotRepository` field of the `SearchConfig` carry the name. Until then, both are empty, and the `CamundaCluster` cannot take backups. While the registration fails, `Ready` is `False` with the reason of `SnapshotRepositoryReady`.
 
