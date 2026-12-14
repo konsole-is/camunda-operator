@@ -30,9 +30,10 @@ limitations under the License.
 // It reads the block style of these files: one key per line, nesting by
 // indentation, and no flow mapping. In a Markdown file it reads the fenced
 // yaml blocks. A version inside a sequence takes the path of the key that
-// holds the sequence, with version behind it, for example spec.images.version.
-// No entry holds such a path, so the check fails on it instead of passing it
-// unseen.
+// holds the sequence, with version behind it, for example
+// spec.searchServer.versions.version. A sequence with two entries puts the
+// same path on two versions, and the check fails on an entry whose path
+// stands more than once.
 package main
 
 import (
@@ -100,7 +101,7 @@ var pins = []pin{
 	},
 	{
 		file:   "releases/camunda-release.yaml",
-		path:   "spec.elasticsearch.version",
+		path:   "spec.searchServer.versions.version",
 		env:    "ELASTICSEARCH_VERSION",
 		marker: elasticsearchMarker,
 	},
@@ -128,13 +129,13 @@ var pins = []pin{
 	},
 	{
 		file:   "releases/README.md",
-		path:   "spec.elasticsearch.version",
+		path:   "spec.searchServer.versions.version",
 		env:    "ELASTICSEARCH_VERSION",
 		marker: elasticsearchMarker,
 	},
 	{file: "releases/README.md", path: "spec.databaseServer.version", env: "POSTGRES_VERSION"},
 	{
-		file:   "camunda-cluster/elasticsearch/02-elasticsearch-cluster.yaml",
+		file:   "camunda-cluster/elasticsearch/02-search-server.yaml",
 		path:   "spec.version",
 		env:    "ELASTICSEARCH_VERSION",
 		marker: elasticsearchMarker,

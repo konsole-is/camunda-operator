@@ -8,7 +8,7 @@ environment that a version needs.
 
 | File | Kind | Name | Inherited through |
 | --- | --- | --- | --- |
-| `camunda-release.yaml` | `CamundaRelease` | `camunda-8-10` | `CamundaCluster.spec.releaseRef`, `ElasticsearchCluster.spec.releaseRef`, `DatabaseServer.spec.releaseRef` |
+| `camunda-release.yaml` | `CamundaRelease` | `camunda-8-10` | `CamundaCluster.spec.releaseRef`, `SearchServer.spec.releaseRef`, `DatabaseServer.spec.releaseRef` |
 
 `CamundaRelease` is cluster scoped and passive. No controller reconciles it,
 it creates nothing, and it reports no status. The file carries no number,
@@ -42,9 +42,11 @@ spec:
   connectors:
     # renovate: datasource=docker depName=camunda/connectors-bundle
     version: "8.10.11"
-  elasticsearch:
-    # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
-    version: "9.4.10"
+  searchServer:
+    versions:
+      - engine: elasticsearch
+        # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
+        version: "9.4.10"
   databaseServer:
     version: "17"
 ```
@@ -58,9 +60,10 @@ version below each one.
   bundle uses the same minor as `version`, with a patch of its own. No
   inventory here enables connectors, and a cluster that turns them on in a
   preset gets the bundle version from here.
-- **`elasticsearch.version`** is the Elasticsearch version. An
-  `ElasticsearchCluster` that names this release runs it and leaves
-  `spec.version` unset.
+- **`searchServer.versions`** holds one version for each search engine. The
+  entry of `elasticsearch` is the Elasticsearch version. A `SearchServer` that
+  names this release runs the version of its engine and leaves `spec.version`
+  unset.
 - **`databaseServer.version`** is the PostgreSQL major version. A
   `DatabaseServer` that names this release runs it and leaves `spec.version`
   unset.
@@ -116,5 +119,5 @@ pages state each rule.
 - [CamundaRelease](https://konsole-is.github.io/camunda-operator/dev/crds/camundarelease/)
 - [Presets](https://konsole-is.github.io/camunda-operator/dev/guides/presets/)
 - [CamundaCluster](https://konsole-is.github.io/camunda-operator/dev/crds/camundacluster/)
-- [ElasticsearchCluster](https://konsole-is.github.io/camunda-operator/dev/crds/elasticsearchcluster/)
+- [SearchServer](https://konsole-is.github.io/camunda-operator/dev/crds/searchserver/)
 - [DatabaseServer](https://konsole-is.github.io/camunda-operator/dev/crds/databaseserver/)

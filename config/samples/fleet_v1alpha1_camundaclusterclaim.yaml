@@ -9,9 +9,9 @@ spec:
     - section: backup-storage
       registration: s3-backups
     - section: secondary-storage
-      registration: elasticsearch
+      registration: search-server
       parameters:
-        preset: small
+        class: eck
   cluster:
     zeebe:
       replicas: 3
