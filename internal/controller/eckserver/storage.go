@@ -147,7 +147,9 @@ func (r *Reconciler) dataVolumes(ctx context.Context, server *v1.SearchServer) (
 // keepAppliedStorageSize keeps in values the size of the largest data volume
 // in volumes when values.StorageSize is below it, because Elasticsearch data
 // volumes cannot be reduced in place. Admission refuses a lower storage.size,
-// so this covers a volume that grew outside the spec. It records a Warning
+// so this covers a volume that grew outside the spec, and a new server of the
+// same name on retained volumes that are larger than its storage.size. It
+// records a Warning
 // event while the applied ECK resource does not carry the request, except
 // while the server is suspended or the resource has another owner. It returns
 // the size for the requested size annotation.
@@ -192,8 +194,9 @@ func (r *Reconciler) keepAppliedStorageSize(
 }
 
 // keepAppliedStorageClass keeps in values the class of the data volume claim
-// of the applied ECK resource. storage.className cannot change, but the
-// storageClassName of the settings can. It records a Warning event while that
+// of the applied ECK resource. storage.className can be set once while it is
+// unset and cannot change after that, but the storageClassName of the
+// settings can change at any time. It records a Warning event while that
 // resource does not carry the request, except while the server is suspended
 // or the resource has another owner. It returns the class for the requested
 // class annotation.
@@ -228,19 +231,34 @@ func (r *Reconciler) keepAppliedStorageClass(
 		corev1.EventTypeWarning,
 		eventReasonStorageClassChangeIgnored,
 		eventActionApply,
-		"The StorageClass %s is not applied. The data volume claim of the Elasticsearch resource keeps the "+
-			"StorageClass %s, because ECK cannot change it",
-		className(requested),
-		className(volumes.applied.StorageClassName),
+		"%s %s",
+		classNotApplied(requested),
+		classKept(volumes.applied.StorageClassName),
 	)
 
 	return requested
 }
 
-func className(class *string) string {
-	if class == nil {
-		return "(none, so the default StorageClass)"
+// classNotApplied says that the data volumes do not get the StorageClass
+// requested, where nil requests the default StorageClass.
+func classNotApplied(requested *string) string {
+	if requested == nil {
+		return "The change to the default StorageClass is not applied."
 	}
 
-	return fmt.Sprintf("%q", *class)
+	return fmt.Sprintf("The StorageClass %q is not applied.", *requested)
+}
+
+// classKept says which StorageClass the data volumes keep, from the class
+// applied on the claim of the ECK resource, where nil names no class.
+func classKept(applied *string) string {
+	if applied == nil {
+		return "The data volumes keep the default StorageClass that they got when they were created, " +
+			"because ECK cannot change it"
+	}
+
+	return fmt.Sprintf(
+		"The data volume claim of the Elasticsearch resource keeps the StorageClass %q, because ECK cannot change it",
+		*applied,
+	)
 }

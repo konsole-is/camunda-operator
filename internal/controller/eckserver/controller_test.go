@@ -494,6 +494,11 @@ var _ = Describe("SearchServer data volumes", func() {
 
 		By("removing the class from the settings: the annotation goes, with one more event")
 		updateSettings(settings, func(s *providersv1.ECKSettings) { s.Spec.StorageClassName = nil })
+		expectWarning(
+			server, eventReasonStorageClassChangeIgnored,
+			`The change to the default StorageClass is not applied. The data volume claim of the Elasticsearch `+
+				`resource keeps the StorageClass "class-a", because ECK cannot change it`,
+		)
 		expectRequestedStorageClass(server, nil)
 		reconcileAgain(server)
 		expectKeptClass(2)
@@ -534,6 +539,7 @@ var _ = Describe("SearchServer data volumes", func() {
 			g.Expect(ready.Message).To(HavePrefix("elasticsearch: "))
 		}, timeout, interval).Should(Succeed())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(claim), &corev1.PersistentVolumeClaim{})).To(Succeed())
+		Expect(latestServer(Default, server).Status.Volumes).To(ContainElement(HaveField("Name", claim.Name)))
 
 		setSuspend(server, false)
 

@@ -20,6 +20,7 @@ import (
 	"context"
 
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -32,6 +33,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 )
@@ -91,6 +93,14 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 			"ECK Elasticsearch CRD not found, every SearchServer of an ECK class reports ECKNotInstalled " +
 				"until ECK is installed and the operator restarts",
 		)
+	}
+
+	serviceMonitorServed, err := apikind.Served(r.restMapper, serviceMonitorKind)
+	if err != nil {
+		return err
+	}
+	if serviceMonitorServed {
+		controller = controller.Owns(&monitoringv1.ServiceMonitor{})
 	}
 
 	return controller.
@@ -174,7 +184,9 @@ func (r *Reconciler) serversReferencingBuckets(
 
 	var servers v1.SearchServerList
 	if err := r.List(ctx, &servers, client.InNamespace(namespace)); err != nil {
-		logf.FromContext(ctx).Error(err, "Could not list SearchServers for an ObjectStorageConfig event")
+		logf.FromContext(ctx).Error(
+			err, "Could not list SearchServers for an ObjectStorageConfig or Secret event", "namespace", namespace,
+		)
 		return nil
 	}
 

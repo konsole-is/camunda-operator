@@ -27,6 +27,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -91,6 +93,28 @@ func TestRegisterSnapshotRepositoryRegistersAgainAfterTheRecordIsForgotten(t *te
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
 	assert.Equal(t, 2, search.RepositoryPuts(snapshotrepository.RepositoryName(server)))
+}
+
+// The record of a deleted server goes with it, so the records of the
+// reconciler do not grow with every server that was ever deleted.
+func TestReconcileForgetsTheRepositoryOfADeletedServer(t *testing.T) {
+	t.Parallel()
+
+	r, _ := repositoryRig(t)
+	server := repositoryServer("server-uid")
+	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), repositoryStorage())
+	require.Equal(t, metav1.ConditionTrue, first.Status, first.Message)
+
+	s := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(s))
+	r.Client = fake.NewClientBuilder().WithScheme(s).Build()
+	key := client.ObjectKeyFromObject(server)
+
+	_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+
+	_, kept := r.registeredRepositories.Load(key)
+	assert.False(t, kept)
 }
 
 // A server with no bucket reports no repository and publishes no name, also

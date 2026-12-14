@@ -227,7 +227,9 @@ func TestKeepAppliedStorageClass(t *testing.T) {
 		suspend   bool
 		requested *string
 		wantClass *string
-		wantEvent bool
+		// wantEvent is the message of the event that the call records, or
+		// empty for no event.
+		wantEvent string
 		// keepsRequest expects the request that the applied resource carries in
 		// place of the requested class.
 		keepsRequest bool
@@ -249,7 +251,8 @@ func TestKeepAppliedStorageClass(t *testing.T) {
 			volumes:   applied(new("class-a"), new("class-a")),
 			requested: new("class-b"),
 			wantClass: new("class-a"),
-			wantEvent: true,
+			wantEvent: `The StorageClass "class-b" is not applied. The data volume claim of the Elasticsearch ` +
+				`resource keeps the StorageClass "class-a", because ECK cannot change it`,
 		},
 		{
 			name:      "another class, already asked for",
@@ -261,14 +264,16 @@ func TestKeepAppliedStorageClass(t *testing.T) {
 			name:      "a class on a claim without one",
 			volumes:   applied(nil, nil),
 			requested: new("class-b"),
-			wantEvent: true,
+			wantEvent: `The StorageClass "class-b" is not applied. The data volumes keep the default ` +
+				`StorageClass that they got when they were created, because ECK cannot change it`,
 		},
 		{
 			name:      "no class on a claim with one",
 			volumes:   applied(new("class-a"), new("class-a")),
 			requested: nil,
 			wantClass: new("class-a"),
-			wantEvent: true,
+			wantEvent: `The change to the default StorageClass is not applied. The data volume claim of the ` +
+				`Elasticsearch resource keeps the StorageClass "class-a", because ECK cannot change it`,
 		},
 		{
 			name:      "no class, already asked for",
@@ -313,12 +318,14 @@ func TestKeepAppliedStorageClass(t *testing.T) {
 			}
 			assert.Equal(t, wantRequested, requested)
 			assert.Equal(t, tt.wantClass, values.StorageClassName)
-			if !tt.wantEvent {
+			if tt.wantEvent == "" {
 				assert.Empty(t, recorder.Events)
 				return
 			}
 			require.Len(t, recorder.Events, 1)
-			assert.Contains(t, <-recorder.Events, eventReasonStorageClassChangeIgnored)
+			event := <-recorder.Events
+			assert.Contains(t, event, eventReasonStorageClassChangeIgnored)
+			assert.Contains(t, event, tt.wantEvent)
 		})
 	}
 }

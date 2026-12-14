@@ -153,7 +153,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=persistentvolumeclaims,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
+// +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges a SearchServer of a class that this controller serves.
@@ -175,6 +175,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err := r.Get(ctx, req.NamespacedName, &server); err != nil {
 		if apierrors.IsNotFound(err) {
 			observability.Forget(r.Metrics, new(v1.SearchServer).GetKind(), req.NamespacedName)
+			r.registeredRepositories.Delete(req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
 
@@ -356,7 +357,7 @@ func reconcileComponents(ctx context.Context, recCtx component.ReconcileContext,
 // serve fails the cache sync and stops the manager, and the operator must
 // start on a cluster that runs no ECK. Without it the controller still runs
 // and reports ECKNotInstalled. The decision is made once: install ECK, then
-// restart the operator.
+// restart the operator. The ServiceMonitor watch follows the same rule.
 // A discovery failure that does not say the kind is absent fails the setup.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.EventRecorder == nil {
