@@ -76,6 +76,57 @@ type ECKSettingsSpec struct {
 	PersistentVolumeClaimRetentionPolicy *camundav1.PersistentVolumeClaimRetentionPolicy `json:"persistentVolumeClaimRetentionPolicy,omitempty"`
 }
 
+// SecureSettingEntry projects one key of a Secret to a named entry of the
+// Elasticsearch keystore.
+type SecureSettingEntry struct {
+	// Key in the Secret.
+	// +kubebuilder:validation:MinLength=1
+	Key string `json:"key"`
+	// Path is the keystore entry that the key becomes, for example
+	// s3.client.default.access_key.
+	// +kubebuilder:validation:MinLength=1
+	Path string `json:"path"`
+}
+
+// SecureSettingsSource references a Secret that ECK loads into the keystore
+// of every Elasticsearch node. Elasticsearch reads credentials only from the
+// keystore, never from the settings of a snapshot repository.
+type SecureSettingsSource struct {
+	// SecretName is the Secret, in the namespace of the SearchServer that
+	// loads it.
+	// +kubebuilder:validation:MinLength=1
+	SecretName string `json:"secretName"`
+	// Entries maps single keys to keystore entries. An empty list loads
+	// every key of the Secret under its own name.
+	// +optional
+	Entries []SecureSettingEntry `json:"entries,omitempty"`
+}
+
+// ExporterSpec tunes the elasticsearch_exporter Deployment that
+// ServiceMonitorSpec.Enabled deploys.
+type ExporterSpec struct {
+	// Image overrides the exporter image. Defaults to the pinned
+	// quay.io/prometheuscommunity/elasticsearch-exporter release of the
+	// operator.
+	// +optional
+	Image string `json:"image,omitempty"`
+	// Resources are the CPU and memory of the exporter container.
+	// +optional
+	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`
+}
+
+// MonitoringSpec groups the Prometheus scraping integration of the servers
+// of the settings.
+type MonitoringSpec struct {
+	// ServiceMonitor configures the exporter and the Prometheus
+	// ServiceMonitor.
+	// +optional
+	ServiceMonitor *camundav1.ServiceMonitorSpec `json:"serviceMonitor,omitempty"`
+	// Exporter tunes the exporter Deployment.
+	// +optional
+	Exporter *ExporterSpec `json:"exporter,omitempty"`
+}
+
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`

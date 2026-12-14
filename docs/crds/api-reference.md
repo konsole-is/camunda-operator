@@ -6210,8 +6210,8 @@ _Appears in:_
 
 
 
-MonitoringSpec groups the Prometheus scraping integration of the
-Elasticsearch cluster.
+MonitoringSpec groups the Prometheus scraping integration of the servers
+of the settings.
 
 
 
@@ -6259,7 +6259,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `secretName` _string_ | SecretName is the Secret, in the namespace of the ElasticsearchCluster<br />or the SearchServer that loads it. |  | MinLength: 1 <br /> |
+| `secretName` _string_ | SecretName is the Secret, in the namespace of the SearchServer that<br />loads it. |  | MinLength: 1 <br /> |
 | `entries` _[SecureSettingEntry](#securesettingentry) array_ | Entries maps single keys to keystore entries. An empty list loads<br />every key of the Secret under its own name. |  | Optional: \{\} <br /> |
 
 
