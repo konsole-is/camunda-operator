@@ -164,9 +164,9 @@ The [API reference](api-reference.md#searchconfig) lists every field of `SearchC
 - `spec.snapshotRepository` must match `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and must be at most 253 characters.
 - The other fields can change.
 
-## An ECK cluster with a self-signed certificate
+## A search server on ECK with a self-signed certificate
 
-A manifest for an ECK cluster with a self-signed certificate and a registered snapshot repository. The names are the ones that a `SearchServer` named `my-cluster-es` publishes:
+A manifest for a search server on ECK with a self-signed certificate and a registered snapshot repository. The names are the ones that a `SearchServer` named `my-cluster-es` publishes:
 
 ```yaml
 apiVersion: core.camunda.io/v1

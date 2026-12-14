@@ -57,7 +57,7 @@ graph LR
 
 ## The class
 
-`spec.class` names the class of the server, and `spec.engine` names its search engine. Neither can change after you create the server. To use another class or engine, create a new server. `kubectl get searchserver` shows the class, and `-o wide` adds the engine and the version:
+`spec.class` names the class of the server, and `spec.engine` names its search engine. Neither can change after you create the server. To use another class or engine, create a new server. `kubectl get searchserver` shows the class:
 
 ```
 NAME            READY   REASON    CLASS   AGE
@@ -239,7 +239,7 @@ spec:
   # ... the rest of your server
 ```
 
-Without a version, `Ready` is `False` with reason `InvalidReference`. The message says why:
+When the server finds no version, `Ready` is `False` with reason `InvalidReference`. The message says why:
 
 | Case | Message |
 | --- | --- |
@@ -259,8 +259,6 @@ status:
 ```
 
 A `CamundaCluster` on 8.10 refuses a server on 9.2 or 9.3 with reason `UnsupportedVersion`. See [Secondary storage](camundacluster.md#secondary-storage).
-
-`status.version` is the version that the server is set to run.
 
 ## Settings references
 

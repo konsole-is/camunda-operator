@@ -333,7 +333,7 @@ The waiting cluster starts a short time after the last Lease is gone.
 
 ## Secondary storage over TLS
 
-When the [SearchConfig](searchconfig.md) names a certificate authority under `caSecretRef`, the brokers, the gateway, and the web applications trust that authority. A cluster on a [SearchServer](searchserver.md) gets this without a step from you, because that kind fills `caSecretRef` itself. For an Elasticsearch of your own behind a private authority, set `caSecretRef` on the contract.
+When the [SearchConfig](searchconfig.md) names a certificate authority under `caSecretRef`, the brokers, the gateway, and the web applications trust that authority. A cluster on a [SearchServer](searchserver.md) of the class `eck` gets this without a step from you, because that class fills `caSecretRef`. For an Elasticsearch of your own behind a private authority, set `caSecretRef` on the contract.
 
 The Zeebe Elasticsearch exporter needs this trust. It has no TLS setting of its own ([camunda/camunda#9839](https://github.com/camunda/camunda/issues/9839)). Without `caSecretRef` it writes no records, and [CamundaOptimize](camundaoptimize.md) stays empty. Every TLS client in those processes then trusts the authority, not only the exporter.
 

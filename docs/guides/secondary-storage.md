@@ -8,7 +8,7 @@ This guide tells you which backend to pick, which resources to create for each b
 
 | | Elasticsearch | PostgreSQL |
 | --- | --- | --- |
-| Who runs the backend | The controller of a search server class, such as `eck`, which runs Elasticsearch with the ECK operator. Or you. | The controller of a database server class, such as CloudNativePG, or you. See [PostgreSQL](#postgresql). |
+| Who runs the backend | The controller of a search server class. The class `eck` runs Elasticsearch with the ECK operator. Or you. | The controller of a database server class, such as CloudNativePG, or you. See [PostgreSQL](#postgresql). |
 | What you create | One `SearchServer`, or a `SearchConfig` for your own server. | One `DatabaseServer` and one `Database`, or a `DatabaseServerConfig` for your own server and one `Database`. |
 | Versions | Camunda 8.9: Elasticsearch 8.19 or later, or 9.2 or later. Camunda 8.10: Elasticsearch 8.19 or later, or 9.4 or later. See [Secondary storage](../crds/camundacluster.md#secondary-storage). | See [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version). |
 | Backup | Elasticsearch snapshots, through [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md). | A `pg_dump` of the database plus a Zeebe backup of primary storage, through [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md). |
