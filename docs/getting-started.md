@@ -1,7 +1,7 @@
 # Getting started
 
 This guide takes you from an empty Kubernetes cluster to a running Camunda orchestration cluster that you can log in to.
-You create a namespace and three resources: an `ElasticsearchCluster` for secondary storage, a `CamundaPlatformConfig` for authentication, and a `CamundaCluster`.
+You create a namespace and three resources: a `SearchServer` for secondary storage, a `CamundaPlatformConfig` for authentication, and a `CamundaCluster`.
 
 The sizes in this guide fit a local [kind](https://kind.sigs.k8s.io/) cluster. They are not production sizes.
 
@@ -59,29 +59,35 @@ The [installation guide](installation.md) has the other install options.
 kubectl create namespace my-cluster-ns
 ```
 
-## 4. Create the Elasticsearch cluster
+## 4. Create the search server
 
-Apply an `ElasticsearchCluster`. The operator creates an ECK `Elasticsearch` resource, a user for Camunda, and a [SearchConfig](crds/searchconfig.md) with the connection details. The field `searchConfig` sets the name of that `SearchConfig`, here `my-storage-config`.
+Apply a [SearchServer](crds/searchserver.md) of the class `eck`, which the operator creates when it starts. The server runs Elasticsearch through ECK and publishes a [SearchConfig](crds/searchconfig.md) with the connection details. The field `searchConfig` sets the name of that `SearchConfig`, here `my-storage-config`.
 
 ```yaml
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchCluster
+apiVersion: core.camunda.io/v1
+kind: SearchServer
 metadata:
   name: my-cluster-es
   namespace: my-cluster-ns
 spec:
+  class: eck
+  engine: elasticsearch
   version: "9.4.10"
-  replicas: 1
-  storageSize: 16Gi
-  resources:
-    requests: { cpu: 500m, memory: 1Gi }
+  instances: 1
+  size:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+  storage:
+    size: 16Gi
   searchConfig: my-storage-config
 ```
 
 Wait until it is ready. The first start pulls the Elasticsearch image and can take a few minutes.
 
 ```bash
-kubectl wait elasticsearchcluster/my-cluster-es -n my-cluster-ns \
+kubectl wait searchserver/my-cluster-es -n my-cluster-ns \
   --for=condition=Ready --timeout=15m
 ```
 
@@ -179,7 +185,7 @@ curl -u admin:<password> http://localhost:8080/v2/topology
 
 ```bash
 kubectl delete camundacluster my-cluster -n my-cluster-ns
-kubectl delete elasticsearchcluster my-cluster-es -n my-cluster-ns
+kubectl delete searchserver my-cluster-es -n my-cluster-ns
 kubectl delete camundaplatformconfig my-platform-config
 kubectl delete namespace my-cluster-ns
 ```

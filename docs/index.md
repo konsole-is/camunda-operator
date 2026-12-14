@@ -32,6 +32,6 @@ It runs the management plane too, over as many orchestration clusters as you giv
 
 ## Requirements
 
-[Installation](installation.md#requirements) lists the supported Kubernetes versions. Some features are optional and need another operator, for example ECK for an `ElasticsearchCluster`. The requirements list these operators too.
+[Installation](installation.md#requirements) lists the supported Kubernetes versions. Some features are optional and need another operator, for example ECK for a `SearchServer` of the class `eck`. The requirements list these operators too.
 
 The source is at [github.com/konsole-is/camunda-operator](https://github.com/konsole-is/camunda-operator).

@@ -8,8 +8,8 @@ This guide tells you which backend to pick, which resources to create for each b
 
 | | Elasticsearch | PostgreSQL |
 | --- | --- | --- |
-| Who runs the backend | The ECK operator, in your Kubernetes cluster. You install ECK first. | The controller of a database server class, such as CloudNativePG, or you. See [PostgreSQL](#postgresql). |
-| What you create | One `ElasticsearchCluster`. | One `DatabaseServer` and one `Database`, or a `DatabaseServerConfig` for your own server and one `Database`. |
+| Who runs the backend | The controller of a search server class, such as `eck`, which runs Elasticsearch with the ECK operator. Or you. | The controller of a database server class, such as CloudNativePG, or you. See [PostgreSQL](#postgresql). |
+| What you create | One `SearchServer`, or a `SearchConfig` for your own server. | One `DatabaseServer` and one `Database`, or a `DatabaseServerConfig` for your own server and one `Database`. |
 | Versions | Camunda 8.9: Elasticsearch 8.19 or later, or 9.2 or later. Camunda 8.10: Elasticsearch 8.19 or later, or 9.4 or later. See [Secondary storage](../crds/camundacluster.md#secondary-storage). | See [The PostgreSQL version](../crds/databaseserver.md#the-postgresql-version). |
 | Backup | Elasticsearch snapshots, through [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md). | A `pg_dump` of the database plus a Zeebe backup of primary storage, through [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md). |
 | Optimize | Supported. | Not supported. Camunda Optimize needs Elasticsearch or OpenSearch. |
@@ -19,37 +19,43 @@ If you need Optimize, pick Elasticsearch. If you already run PostgreSQL and do n
 
 ## One cluster per backend
 
-A backend belongs to one `CamundaCluster`. Camunda fixes the index names in Elasticsearch and the tables in a database, so two clusters on one backend write each other's data. Give every cluster its own `ElasticsearchCluster` or its own `Database`, each with its own contract. Two clusters can share one PostgreSQL server, each with its own database, see [One server per orchestration cluster](#one-server-per-orchestration-cluster).
+A backend belongs to one `CamundaCluster`. Camunda fixes the index names in Elasticsearch and the tables in a database, so two clusters on one backend write each other's data. Give every cluster its own `SearchServer` or its own `Database`, each with its own contract. Two clusters can share one PostgreSQL server, each with its own database, see [One server per orchestration cluster](#one-server-per-orchestration-cluster).
 
 If a second cluster names a backend that another cluster holds, the operator keeps the second cluster suspended. Its `Ready` condition reads `False` with reason `StorageAlreadyAttached`. The [CamundaCluster reference](../crds/camundacluster.md#secondary-storage) has the rule in full.
 
 ## Elasticsearch
 
-Prerequisite: the ECK operator is installed in the Kubernetes cluster, and the camunda-operator started after the ECK CRDs were installed. The operator does not run Elasticsearch nodes itself. It creates an ECK `Elasticsearch` resource, and ECK runs the nodes.
+Prerequisite: the ECK operator is installed in the Kubernetes cluster, and the camunda-operator started after the ECK CRDs were installed. A `SearchServer` of the class `eck` runs Elasticsearch through ECK. The operator creates that class when it starts.
 
 This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/camunda-cluster/elasticsearch). The link opens the main branch. For a release, open the same path under the tag of the release.
 
-1. Create an `ElasticsearchCluster`. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. [Node count](../crds/searchconfig.md#node-count) has the rule.
+1. Create a `SearchServer` of the class `eck`. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. [Node count](../crds/searchconfig.md#node-count) has the rule.
 
     ```yaml
-    apiVersion: providers.camunda.io/v1
-    kind: ElasticsearchCluster
+    apiVersion: core.camunda.io/v1
+    kind: SearchServer
     metadata:
       name: my-cluster-es
       namespace: my-cluster-ns
     spec:
-      version: "9.2.4"
-      replicas: 1
-      storageSize: "16Gi"
-      resources:
-        requests: { cpu: "500m", memory: "1Gi" }
-      searchConfig: "my-storage-config"
+      class: eck
+      engine: elasticsearch
+      version: "9.4.10"
+      instances: 1
+      size:
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+      storage:
+        size: 16Gi
+      searchConfig: my-storage-config
     ```
 
-2. Wait until the `ElasticsearchCluster` is `Ready` with reason `Healthy`.
+2. Wait until the `SearchServer` is `Ready` with reason `Healthy`.
 
     ```bash
-    kubectl wait elasticsearchcluster/my-cluster-es -n my-cluster-ns --for=condition=Ready --timeout=15m
+    kubectl wait searchserver/my-cluster-es -n my-cluster-ns --for=condition=Ready --timeout=15m
     ```
 
     The first start takes some minutes while ECK pulls the image and forms the cluster. When it is done, the status reads:
@@ -62,7 +68,7 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
           reason: Healthy
     ```
 
-    If `Ready` stays `False`, read the message of the `Ready` condition with `kubectl get elasticsearchcluster my-cluster-es -n my-cluster-ns -o yaml`.
+    If `Ready` stays `False`, read the message of the `Ready` condition with `kubectl get searchserver my-cluster-es -n my-cluster-ns -o yaml`.
 
 3. Make sure that the `SearchConfig` `my-storage-config` exists in the same namespace and is `Ready` with reason `Healthy`. The operator created it for you. `VERSION` is the version that the Elasticsearch server reports.
 
@@ -72,7 +78,7 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
 
     ```
     NAME                READY   REASON    VERSION   AGE
-    my-storage-config   True    Healthy   9.2.4     2m
+    my-storage-config   True    Healthy   9.4.10    2m
     ```
 
 4. Name the `SearchConfig` in `spec.storage.search` of the `CamundaCluster`. The `CamundaCluster` must be in the same namespace as the `SearchConfig`, because `spec.storage` holds a name without a namespace.
@@ -92,13 +98,13 @@ This chain is ready to apply in [`config/example/camunda-cluster/elasticsearch`]
 
 ```mermaid
 graph LR
-    ESC[ElasticsearchCluster] -->|creates| ECK["Elasticsearch (ECK operator, external)"]
-    ESC -->|creates| SEC["Secret my-cluster-es-es-user"]
-    ESC -->|creates| SC[SearchConfig]
+    SS[SearchServer] -.->|class| CLS[SearchServerClass eck]
+    SS -->|creates| ECK["Elasticsearch (ECK operator, external)"]
+    SS -->|publishes| SC[SearchConfig]
     CC[CamundaCluster] -.->|storage.search| SC
 ```
 
-The contract carries the endpoint, the user Secret `my-cluster-es-es-user`, and the CA of the self-signed certificate. For backups, also set `spec.snapshotStorageRef`, see [Backup](./backup.md). [ElasticsearchCluster](../crds/elasticsearchcluster.md) has the credentials and the status, and links every field.
+The contract carries the endpoint, the user Secret `my-cluster-es-es-user`, and the CA of the self-signed certificate. For backups, also set `spec.backupStorage.objectStorageRef`, see [Backup](./backup.md). [SearchServer](../crds/searchserver.md) has the credentials and the status, and links every field.
 
 ## PostgreSQL
 
@@ -365,7 +371,8 @@ The reference pages describe each contract: [SearchConfig](../crds/searchconfig.
 - [Getting started](../getting-started.md): the full path from an empty namespace to a running orchestration cluster.
 - [Backup](./backup.md): how backups work on each backend, and which bucket both sides must share.
 - [SearchConfig](../crds/searchconfig.md): the contract that a `CamundaCluster` on Elasticsearch names in `spec.storage.search`.
-- [ElasticsearchCluster](../crds/elasticsearchcluster.md): the kind that runs Elasticsearch through ECK and creates the contract.
+- [SearchServer](../crds/searchserver.md): the kind that asks for a search server of a class and creates the contract.
+- [SearchServerClass](../crds/searchserverclass.md): the class that names who provides the server.
 - [DatabaseServer](../crds/databaseserver.md): the kind that asks for a PostgreSQL server of a class and creates the contract.
 - [DatabaseServerClass](../crds/databaseserverclass.md): the class that names who provides the server.
 - [DatabaseServerConfig](../crds/databaseserverconfig.md): the contract that describes a PostgreSQL server and its admin credentials.

@@ -67,7 +67,7 @@ A label that you set in a `podLabels` field never replaces a discovery label. No
 
 The operator does not create the Elasticsearch and PostgreSQL pods itself. ECK creates each Elasticsearch pod from the pod template of the node set, and copies its labels onto the pod. The data volume claims get the labels of the volume claim template. CloudNativePG copies the `inheritedMetadata` of its `Cluster` onto the instance pods, the volume claims, and the Services. The operator puts the discovery labels into both templates, so these objects carry them.
 
-The keys name the `ElasticsearchCluster` or the `DatabaseServer`, not the `CamundaCluster` that uses it. To go from a cluster to its storage pods, find the storage resource that the cluster uses. Then select its pods by the key of that resource.
+The keys name the `SearchServer` or the `DatabaseServer`, not the `CamundaCluster` that uses it. To go from a cluster to its storage pods, find the storage resource that the cluster uses. Then select its pods by the key of that resource.
 
 ### Other labels on the reference pages
 
@@ -100,11 +100,11 @@ The annotation `camunda.io/keep-claim` on a backup or a restore means that its `
 The kinds pass connection details to each other through contract kinds, never through direct references. The [CRD reference](crds/index.md#contracts) lists the contract kinds.
 
 The resource that provides a backend writes the contract. The resource that uses the backend reads the contract by name.
-An `ElasticsearchCluster` writes a `SearchConfig`. A `Database` writes a `DatabaseConfig`. A `CamundaManagementCluster` writes a `ManagementAuthConfig`. A `CamundaCluster` reads the `SearchConfig` or the `DatabaseConfig` that `spec.storage` names, and does not know who wrote it.
+A `SearchServer` writes a `SearchConfig`. A `Database` writes a `DatabaseConfig`. A `CamundaManagementCluster` writes a `ManagementAuthConfig`. A `CamundaCluster` reads the `SearchConfig` or the `DatabaseConfig` that `spec.storage` names, and does not know who wrote it.
 
 You can also write a contract by hand, or let another tool write it. An Elasticsearch cluster that the operator does not manage, or a bucket that another tool provisions, looks the same to the consumer.
 
-The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ElasticsearchCluster`, which runs Elasticsearch through ECK, its preset, and `CloudNativePGSettings`, the settings of the servers that run on CloudNativePG. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
+The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ECKSettings` and `CloudNativePGSettings`, the settings of the servers that run on ECK and on CloudNativePG, and `ElasticsearchCluster` with its preset. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
 
 The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig` and a `SearchConfig`, it also connects to the server and reads its version. It provisions nothing from a contract.
 
@@ -234,4 +234,4 @@ To use the custom resources from Go, see [Use the API types from Go](go-api.md).
 
 - **Camunda 8.9 and 8.10.** The operator runs Camunda 8.9 and 8.10. A `CamundaCluster`, `CamundaOptimize`, or `CamundaManagementCluster` on another minor reports `UnsupportedVersion`. The message contains `is not supported: the operator supports 8.9 and 8.10`.
 - **Minor releases are the test matrix.** Each release of the operator is tested against the newest patch of each supported Camunda minor.
-- **Elasticsearch through ECK, PostgreSQL through CloudNativePG.** `ElasticsearchCluster` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. `Database` creates a logical database on any PostgreSQL server, whether a `DatabaseServer` runs it or you do. See [Installation](installation.md#requirements).
+- **Elasticsearch through ECK, PostgreSQL through CloudNativePG.** A `SearchServer` of the class `eck` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. `Database` creates a logical database on any PostgreSQL server, whether a `DatabaseServer` runs it or you do. See [Installation](installation.md#requirements).
