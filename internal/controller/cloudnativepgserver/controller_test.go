@@ -1371,6 +1371,13 @@ var _ = Describe("CloudNativePG server controller", func() {
 		taken := expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
 		Expect(taken.Message).To(ContainSubstring("no owner controls it"))
 
+		By("naming the holder on Ready while the cluster still converges")
+		Expect(conditionOf(server, v1.ConditionClusterReady).Reason).To(BeElementOf(
+			string(component.AliveCreating), string(component.AliveUpdating),
+		))
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+		Expect(ready.Message).To(Equal(taken.Message))
+
 		key := client.ObjectKeyFromObject(external)
 		Consistently(func(g Gomega) {
 			var live v1.DatabaseServerConfig
@@ -1417,7 +1424,12 @@ var _ = Describe("CloudNativePG server controller", func() {
 		server := serverNamed(namespace, "camunda", "camunda", nil)
 		writeSuperuserSecret(server)
 
-		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		taken := expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+
+		By("naming the taken cluster on Ready, which wins over the taken contract")
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		Expect(ready.Message).To(Equal(taken.Message))
 
 		Consistently(func(g Gomega) {
 			var live v1.DatabaseServerConfig
@@ -1819,6 +1831,13 @@ var _ = Describe("CloudNativePG server controller", func() {
 		taken := expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionFalse, v1.ReasonArchiveTaken)
 		Expect(taken.Message).To(ContainSubstring(`DatabaseServer "holder"`))
 		Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
+
+		By("naming the holder on Ready while the cluster still converges")
+		Expect(conditionOf(server, v1.ConditionClusterReady).Reason).To(BeElementOf(
+			string(component.AliveCreating), string(component.AliveUpdating),
+		))
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonArchiveTaken)
+		Expect(ready.Message).To(Equal(taken.Message))
 
 		key := client.ObjectKey{Namespace: namespace, Name: "camunda"}
 		Consistently(func(g Gomega) {

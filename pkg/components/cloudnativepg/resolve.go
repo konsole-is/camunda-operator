@@ -28,6 +28,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
 // DefaultImageRepository is the PostgreSQL image repository of a class that
@@ -167,7 +168,7 @@ func Resolve(
 		ImageRepository:      strings.TrimSuffix(settings.ImageRepository, "/"),
 		DatabaseServerConfig: spec.DatabaseServerConfig,
 		Instances:            1,
-		Resources:            resourceRequirements(spec.Size.Resources),
+		Resources:            serversize.Requirements(spec.Size.Resources),
 		StorageSize:          spec.Storage.Size.DeepCopy(),
 		StorageClassName:     settings.StorageClassName,
 		WALStorageSize:       settings.WALStorageSize,
@@ -254,32 +255,6 @@ func parameterCause(name, value string) string {
 	}
 
 	return ""
-}
-
-// resourceRequirements maps size.resources to the resources of a container.
-func resourceRequirements(size *v1.ServerResources) *corev1.ResourceRequirements {
-	return &corev1.ResourceRequirements{
-		Requests: resourceList(size.Requests),
-		Limits:   resourceList(size.Limits),
-	}
-}
-
-// resourceList returns the CPU and memory of amounts, or nil when it sets
-// neither.
-func resourceList(amounts *v1.CPUAndMemory) corev1.ResourceList {
-	if amounts == nil || (amounts.CPU == nil && amounts.Memory == nil) {
-		return nil
-	}
-
-	list := corev1.ResourceList{}
-	if amounts.CPU != nil {
-		list[corev1.ResourceCPU] = amounts.CPU.DeepCopy()
-	}
-	if amounts.Memory != nil {
-		list[corev1.ResourceMemory] = amounts.Memory.DeepCopy()
-	}
-
-	return list
 }
 
 // checkVersion refuses a missing PostgreSQL major with

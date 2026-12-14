@@ -85,6 +85,10 @@ type SearchServerSpec struct {
 	// SearchConfig names the SearchConfig that the server publishes in its
 	// namespace. It holds the endpoint and the generated credentials of the
 	// server. A CamundaCluster names it in spec.storage.search.
+	// When a SearchConfig of that name exists and the server does not control
+	// it, the server does not change it, and StorageContractReady reports
+	// ContractTaken. Set another name in spec.searchConfig, or delete that
+	// SearchConfig.
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
@@ -96,6 +100,31 @@ type SearchServerSpec struct {
 	// +optional
 	Suspend bool `json:"suspend,omitempty"`
 }
+
+// ReasonECKNotInstalled is the Ready reason of a SearchServer of the class
+// eck on an operator that started without the ECK CRDs.
+const ReasonECKNotInstalled = "ECKNotInstalled"
+
+// The component conditions of a SearchServer of the class eck.
+const (
+	// ConditionCredentialsReady reports whether the file-realm user Secret and
+	// the roles Secret of the server are applied.
+	ConditionCredentialsReady = "CredentialsReady"
+	// ConditionElasticsearchReady reports whether the ECK Elasticsearch
+	// resource is ready.
+	ConditionElasticsearchReady = "ElasticsearchReady"
+	// ConditionStorageContractReady reports whether the SearchConfig that
+	// the server publishes is applied and the user Secret behind it exists.
+	ConditionStorageContractReady = "StorageContractReady"
+	// ConditionKeystoreReady reports whether the keystore entries that the
+	// bucket of spec.backupStorage needs are applied.
+	ConditionKeystoreReady = "KeystoreReady"
+	// ConditionSnapshotRepositoryReady reports whether the snapshot
+	// repository of the server is registered in Elasticsearch.
+	ConditionSnapshotRepositoryReady = "SnapshotRepositoryReady"
+	// ConditionMetricsReady reports whether the exporter is ready.
+	ConditionMetricsReady = "MetricsReady"
+)
 
 // SearchServerStatus is the observed state of a SearchServer.
 type SearchServerStatus struct {

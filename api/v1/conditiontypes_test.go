@@ -29,9 +29,20 @@ import (
 func TestComponentConditionTypesKeepTheirStoredStrings(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{v1.ConditionBindingsReady, "BindingsReady"},
+		{v1.ConditionCredentialsReady, "CredentialsReady"},
+		{v1.ConditionElasticsearchReady, "ElasticsearchReady"},
+		{v1.ConditionStorageContractReady, "StorageContractReady"},
+		{v1.ConditionKeystoreReady, "KeystoreReady"},
+		{v1.ConditionSnapshotRepositoryReady, "SnapshotRepositoryReady"},
+		{v1.ConditionMetricsReady, "MetricsReady"},
 	}
 
 	for _, c := range cases {
 		assert.Equal(t, c.want, c.got)
 	}
+}
+
+// A Ready reason is stored the same way, and users match it the same way.
+func TestReadyReasonsKeepTheirStoredStrings(t *testing.T) {
+	assert.Equal(t, "ECKNotInstalled", v1.ReasonECKNotInstalled)
 }

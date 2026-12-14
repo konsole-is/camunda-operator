@@ -24,8 +24,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -52,6 +50,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -256,7 +255,7 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 		conditions.Stage(&cluster, conditions.Aggregate(&cluster, core...))
 	} else {
 		repository := r.registerSnapshotRepository(ctx, &cluster, storage)
-		conditions.Stage(&cluster, readyWithRepository(&cluster, repository, core))
+		conditions.Stage(&cluster, eck.ReadyWithRepository(&cluster, repository, core))
 		// Nothing reports that registration became possible, so a failed
 		// registration retries until it succeeds. The two failures it can
 		// report are both unwatched. MissingSecret waits on the Secrets
@@ -303,7 +302,7 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 func (r *ElasticsearchClusterReconciler) preCheck(
 	ctx context.Context,
 	cluster *providersv1.ElasticsearchCluster,
-) (providersv1.ElasticsearchClusterSpec, *components.SnapshotStorage, error) {
+) (providersv1.ElasticsearchClusterSpec, *eck.SnapshotStorage, error) {
 	merged := cluster.Spec
 
 	if !r.eckInstalled {
@@ -536,7 +535,7 @@ func (r *ElasticsearchClusterReconciler) buildComponents(
 	cluster *providersv1.ElasticsearchCluster,
 	merged providersv1.ElasticsearchClusterSpec,
 	requested components.RequestedStorage,
-	storage *components.SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) (core []*component.Component, metrics *component.Component, err error) {
 	// The contract publishes the repository name only once a registration has
 	// converged: a consumer that read the name earlier would snapshot against
@@ -550,7 +549,7 @@ func (r *ElasticsearchClusterReconciler) buildComponents(
 	password, err := credentials.LookupOrNew(
 		ctx, r.APIReader, client.ObjectKey{
 			Namespace: cluster.Namespace, Name: components.UserSecretName(cluster),
-		}, components.PasswordKey,
+		}, eck.PasswordKey,
 	)
 	if err != nil {
 		return nil, nil, err
@@ -605,35 +604,8 @@ func (r *ElasticsearchClusterReconciler) serviceMonitorSupported() bool {
 	return err == nil
 }
 
-// readyWithRepository derives Ready from the components and lets a failed
-// snapshot-repository registration override a True result. The repository is
-// not a component, so conditions.Aggregate cannot see it, and a cluster whose
-// backups cannot be written is not ready.
-func readyWithRepository(
-	cluster *providersv1.ElasticsearchCluster,
-	repository metav1.Condition,
-	core []*component.Component,
-) metav1.Condition {
-	ready := conditions.Aggregate(cluster, core...)
-	if repository.Type == "" {
-		// The cluster has no repository, now or any more. Drop a condition
-		// left over from a bucket that the spec used to reference, so status
-		// never asserts something the spec no longer asks for.
-		meta.RemoveStatusCondition(cluster.GetStatusConditions(), providersv1.ConditionSnapshotRepositoryReady)
-		return ready
-	}
-
-	meta.SetStatusCondition(cluster.GetStatusConditions(), repository)
-	if repository.Status == metav1.ConditionTrue || ready.Status != metav1.ConditionTrue {
-		return ready
-	}
-
-	return conditions.Ready(metav1.ConditionFalse, repository.Reason, repository.Message, cluster.Generation)
-}
-
 // dataVolumes lists the data volumes of cluster. ECK labels the claims with
-// the cluster name, and the data claims carry the data volume claim name as
-// prefix.
+// the cluster name.
 func (r *ElasticsearchClusterReconciler) dataVolumes(
 	ctx context.Context,
 	cluster *providersv1.ElasticsearchCluster,
@@ -647,17 +619,7 @@ func (r *ElasticsearchClusterReconciler) dataVolumes(
 		return dataVolumes{}, fmt.Errorf("listing data volume claims of %q: %w", cluster.Name, err)
 	}
 
-	var volumes dataVolumes
-	for i := range claims.Items {
-		claim := &claims.Items[i]
-		if !strings.HasPrefix(claim.Name, components.DataVolumeClaimName+"-") {
-			continue
-		}
-		if capacity, ok := claim.Status.Capacity[corev1.ResourceStorage]; ok {
-			volumes.volumes = append(volumes.volumes, v1.VolumeStatus{Name: claim.Name, Capacity: capacity})
-		}
-	}
-	slices.SortFunc(volumes.volumes, func(a, b v1.VolumeStatus) int { return strings.Compare(a.Name, b.Name) })
+	volumes := dataVolumes{volumes: eck.DataVolumes(claims.Items)}
 
 	// Read live: a cache that missed the last apply holds an old request, and
 	// the clamp reports the same shrink again.
@@ -670,7 +632,7 @@ func (r *ElasticsearchClusterReconciler) dataVolumes(
 		}
 		return dataVolumes{}, fmt.Errorf("reading applied Elasticsearch %q: %w", cluster.Name, err)
 	}
-	volumes.applied = appliedDataClaim(&es)
+	volumes.applied = eck.AppliedDataClaim(&es)
 	volumes.requested = es.Annotations[components.RequestedStorageSizeAnnotation]
 	if class, ok := es.Annotations[components.RequestedStorageClassAnnotation]; ok {
 		volumes.requestedClass = &class
@@ -678,20 +640,6 @@ func (r *ElasticsearchClusterReconciler) dataVolumes(
 	volumes.foreign = metav1.GetControllerOf(&es) != nil && !metav1.IsControlledBy(&es, cluster)
 
 	return volumes, nil
-}
-
-// appliedDataClaim returns the spec of the data volume claim of the applied
-// ECK CR, or nil when the CR has none.
-func appliedDataClaim(es *esv1.Elasticsearch) *corev1.PersistentVolumeClaimSpec {
-	for _, nodeSet := range es.Spec.NodeSets {
-		for _, claim := range nodeSet.VolumeClaimTemplates {
-			if claim.Name == components.DataVolumeClaimName {
-				return &claim.Spec
-			}
-		}
-	}
-
-	return nil
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing

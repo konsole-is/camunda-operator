@@ -227,27 +227,6 @@ const ReasonCNPGNotInstalled = "CNPGNotInstalled"
 // A server without pitr is unaffected.
 const ReasonBarmanPluginNotInstalled = "BarmanPluginNotInstalled"
 
-// ReasonContractTaken is the ContractReady reason of a DatabaseServer whose
-// spec.databaseServerConfig names a DatabaseServerConfig that already exists
-// and that this server did not publish. The server does not write to it, so
-// its consumers keep the endpoint and the credentials that they read. The
-// server also refuses a contract with no owner. Such a contract is the
-// bring-your-own-server API: a person wrote it for a server that the operator
-// does not run.
-// The message names the owner, or says that no owner controls it. Give this
-// server a name of its own, or remove that contract.
-const ReasonContractTaken = "ContractTaken"
-
-// ReasonClusterTaken is the ClusterReady reason of a DatabaseServer that
-// derives the name of an existing CloudNativePG cluster that it does not
-// control. The server does not write to that cluster and runs nothing
-// itself, so the database of the other owner stays unchanged. The server
-// publishes no contract and takes no base backup of that cluster. The
-// archive that it wrote before and its history stay. The message names the
-// holder, or says that no owner controls it. Remove that cluster, or give
-// this server a name of its own.
-const ReasonClusterTaken = "ClusterTaken"
-
 // ReasonArchiveTaken is the ArchiveReady reason of a DatabaseServer that
 // derives the name of a Barman Cloud ObjectStore that another owner controls.
 // The cluster archives its write-ahead log through the ObjectStore of that

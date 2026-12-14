@@ -4061,7 +4061,7 @@ _Appears in:_
 | `storage` _[ServerStorage](#serverstorage)_ | Storage is the storage of each instance of the server. A managed search<br />service can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
 | `backupStorage` _[ServerBackupStorage](#serverbackupstorage)_ | BackupStorage names the bucket for the backups of the server. The class<br />registers a snapshot repository in that bucket and publishes its name<br />in the SearchConfig. A CamundaCluster on this server needs it for<br />backups. The CamundaCluster must reference the same bucket. A class<br />that keeps its own backups lists this field in status.ignoredFields. |  | Optional: \{\} <br /> |
 | `identity` _[ServerIdentity](#serveridentity)_ | Identity is the identity of the workloads of the server. |  | Optional: \{\} <br /> |
-| `searchConfig` _string_ | SearchConfig names the SearchConfig that the server publishes in its<br />namespace. It holds the endpoint and the generated credentials of the<br />server. A CamundaCluster names it in spec.storage.search. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
+| `searchConfig` _string_ | SearchConfig names the SearchConfig that the server publishes in its<br />namespace. It holds the endpoint and the generated credentials of the<br />server. A CamundaCluster names it in spec.storage.search.<br />When a SearchConfig of that name exists and the server does not control<br />it, the server does not change it, and StorageContractReady reports<br />ContractTaken. Set another name in spec.searchConfig, or delete that<br />SearchConfig. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Required: \{\} <br /> |
 | `suspend` _boolean_ | Suspend stops the instances of the server and keeps their data.<br />Defaults to false. When you set the field back to false, the instances<br />start again on the same data. |  | Optional: \{\} <br /> |
 
 
@@ -4214,7 +4214,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. When<br />unset, the class chooses the name. It cannot be added, changed, or<br />removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. The<br />server takes over an existing ServiceAccount of that name that no other<br />owner controls, and Kubernetes deletes the account with the server. When<br />unset, the class chooses the name. It cannot be added, changed, or<br />removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
 | `serviceAccountAnnotations` _object (keys:string, values:string)_ | ServiceAccountAnnotations are set on that ServiceAccount. Usually these<br />are workload-identity annotations (IRSA, GCP Workload Identity, and<br />more) that give the workloads access to cloud resources. An annotation<br />set here wins over an annotation that the server adds with the same key. |  | Optional: \{\} <br /> |
 
 
@@ -6026,9 +6026,10 @@ _Appears in:_
 ECKSettings is a cluster-scoped kind that holds the settings of the ECK
 controller. A SearchServerClass points to it with parametersRef. It has no
 status. A change reaches each server of each class that points to it at the
-next reconcile of the server. A server whose namespace lacks a Secret or a
-ConfigMap that the settings name is not Ready. The operator creates the
-settings default at its start when they do not exist.
+next reconcile of the server. A server is not Ready while its namespace
+lacks a Secret, a ConfigMap, or a key that the settings need. A reference
+with optional set to true is not needed. The operator creates the settings
+default at its start when they do not exist.
 
 
 
@@ -6061,8 +6062,8 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels applied to the Elasticsearch pods. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the Elasticsearch pods.<br />The key camunda.io/service-account-hash belongs to the operator, and a<br />value for it does not reach the pods. |  | Optional: \{\} <br /> |
 | `monitoring` _[MonitoringSpec](#monitoringspec)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
-| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables for every Elasticsearch node.<br />A ConfigMap or a Secret that a variable reads must exist in the<br />namespace of every server of each class that points to these settings. |  | Optional: \{\} <br /> |
-| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for<br />every Elasticsearch node. Each source must exist in the namespace of<br />every server of each class that points to these settings. |  | Optional: \{\} <br /> |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables for every Elasticsearch node.<br />Each ConfigMap and Secret that a variable reads must exist in the<br />namespace of every server of each class that points to these settings.<br />A reference with optional set to true can be missing. |  | Optional: \{\} <br /> |
+| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for<br />every Elasticsearch node. Each source without optional set to true must<br />exist in the namespace of every server of each class that points to<br />these settings. |  | Optional: \{\} <br /> |
 | `secureSettings` _[SecureSettingsSource](#securesettingssource) array_ | SecureSettings are Secrets that ECK loads into the keystore of every<br />node. Each Secret must exist in the namespace of every server of each<br />class that points to these settings. The operator adds the credentials<br />of the backupStorage of a server to the keystore itself. Use this field<br />for all other keystore entries. |  | Optional: \{\} <br /> |
 | `persistentVolumeClaimRetentionPolicy` _[PersistentVolumeClaimRetentionPolicy](#persistentvolumeclaimretentionpolicy)_ | PersistentVolumeClaimRetentionPolicy says what happens to the data<br />volumes when a SearchServer is deleted. Suspension always keeps them. |  | Optional: \{\} <br /> |
 

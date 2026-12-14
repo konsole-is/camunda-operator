@@ -893,6 +893,27 @@ var _ = Describe("CamundaRelease schema", func() {
 			"value or valueFrom",
 		),
 	)
+
+	// A typed client always sends the version key, so this spec sends the
+	// object raw.
+	It("rejects a searchServer.versions entry without the version key", func() {
+		obj := &unstructured.Unstructured{Object: map[string]any{
+			"apiVersion": v1.GroupVersion.String(),
+			"kind":       "CamundaRelease",
+			"metadata":   map[string]any{"name": "cr-" + utilrand.String(8)},
+			"spec": map[string]any{
+				"version": "8.9.4",
+				"searchServer": map[string]any{
+					"versions": []any{map[string]any{"engine": "elasticsearch"}},
+				},
+			},
+		}}
+
+		Expect(k8sClient.Create(ctx, obj)).To(MatchError(SatisfyAll(
+			ContainSubstring("spec.searchServer.versions[0].version"),
+			ContainSubstring("Required value"),
+		)))
+	})
 })
 
 var _ = Describe("CamundaClusterPreset schema", func() {

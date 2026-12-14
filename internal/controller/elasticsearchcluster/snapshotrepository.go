@@ -34,6 +34,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
@@ -71,7 +72,7 @@ func (r *ElasticsearchClusterReconciler) resolveSnapshotStorage(
 	ctx context.Context,
 	namespace string,
 	merged providersv1.ElasticsearchClusterSpec,
-) (*components.SnapshotStorage, error) {
+) (*eck.SnapshotStorage, error) {
 	if merged.SnapshotStorageRef == "" {
 		return nil, nil
 	}
@@ -104,7 +105,7 @@ func (r *ElasticsearchClusterReconciler) resolveSnapshotStorage(
 		}
 	}
 
-	storage := &components.SnapshotStorage{Config: &config}
+	storage := &eck.SnapshotStorage{Config: &config}
 
 	credentialsSecret := config.CredentialsSecret()
 	if credentialsSecret == nil {
@@ -184,7 +185,7 @@ func (r *ElasticsearchClusterReconciler) checkServiceAccount(
 func (r *ElasticsearchClusterReconciler) registerSnapshotRepository(
 	ctx context.Context,
 	cluster *providersv1.ElasticsearchCluster,
-	storage *components.SnapshotStorage,
+	storage *eck.SnapshotStorage,
 ) metav1.Condition {
 	if storage == nil || storage.Config == nil {
 		r.forgetSnapshotRepository(cluster)
@@ -198,9 +199,8 @@ func (r *ElasticsearchClusterReconciler) registerSnapshotRepository(
 
 	// The cache can hold the cluster from before the status write of the last
 	// registration, so the condition of this read does not tell whether it
-	// converged. The UID tells apart a cluster that was created again under the
-	// same name.
-	fingerprint := fmt.Sprintf("%s|%s|%+v", cluster.UID, name, config)
+	// converged.
+	fingerprint := snapshotrepository.Fingerprint(cluster, config)
 	key := client.ObjectKeyFromObject(cluster)
 	if previous, ok := r.registeredRepositories.Load(key); ok && previous == fingerprint {
 		cluster.Status.SnapshotRepository = name

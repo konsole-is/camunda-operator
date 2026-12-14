@@ -39,6 +39,7 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
+	"github.com/konsole-is/camunda-operator/internal/controller/eckclass"
 	"github.com/konsole-is/camunda-operator/internal/manager"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/internal/reconcilers"
@@ -121,10 +122,13 @@ func generate(ctx context.Context, sc *scenario) (_ map[string][]unstructured.Un
 	if err := pluginstartup.New(c, version.Version(), operatorAccount).Apply(ctx); err != nil {
 		return nil, fmt.Errorf("applying the built-in plugin objects: %w", err)
 	}
-	// The shipped class and its settings also exist before the seed, so the
-	// class reports Accepted in the same order in each run.
+	// The shipped classes and their settings also exist before the seed, so
+	// each class reports Accepted in the same order in each run.
 	if err := cloudnativepgclass.NewShipped(c).Apply(ctx); err != nil {
 		return nil, fmt.Errorf("creating the shipped database server class: %w", err)
+	}
+	if err := eckclass.NewShipped(c).Apply(ctx); err != nil {
+		return nil, fmt.Errorf("creating the shipped search server class: %w", err)
 	}
 
 	namespace := &unstructured.Unstructured{}

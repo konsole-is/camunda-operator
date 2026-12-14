@@ -31,6 +31,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	components "github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
 	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
@@ -127,8 +128,8 @@ func repositoryCluster(uid types.UID) *providersv1.ElasticsearchCluster {
 	return &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: uid}}
 }
 
-func repositoryStorage() *components.SnapshotStorage {
-	return &components.SnapshotStorage{Config: &v1.ObjectStorageConfig{
+func repositoryStorage() *eck.SnapshotStorage {
+	return &eck.SnapshotStorage{Config: &v1.ObjectStorageConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "bucket", Namespace: "ns"},
 		Spec: v1.ObjectStorageConfigSpec{
 			Type: v1.ObjectStorageTypeS3,

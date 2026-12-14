@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -115,4 +116,15 @@ func indexedClient(t *testing.T, objects ...client.Object) *fake.ClientBuilder {
 		WithIndex(&v1.DatabaseServer{}, testClassField, func(o client.Object) []string {
 			return []string{testController.Servers.ClassOf(o)}
 		})
+}
+
+// settingsReader returns a client that holds objects. A ConfigMap without a
+// namespace stands in for the settings of testController.
+func settingsReader(t *testing.T, objects ...client.Object) client.Client {
+	t.Helper()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+
+	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
 }

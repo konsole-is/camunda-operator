@@ -52,13 +52,15 @@ type ECKSettingsSpec struct {
 	// +optional
 	Monitoring *MonitoringSpec `json:"monitoring,omitempty"`
 	// ExtraEnv are extra environment variables for every Elasticsearch node.
-	// A ConfigMap or a Secret that a variable reads must exist in the
+	// Each ConfigMap and Secret that a variable reads must exist in the
 	// namespace of every server of each class that points to these settings.
+	// A reference with optional set to true can be missing.
 	// +optional
 	ExtraEnv []corev1.EnvVar `json:"extraEnv,omitempty"`
 	// ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for
-	// every Elasticsearch node. Each source must exist in the namespace of
-	// every server of each class that points to these settings.
+	// every Elasticsearch node. Each source without optional set to true must
+	// exist in the namespace of every server of each class that points to
+	// these settings.
 	// +optional
 	ExtraEnvFrom []corev1.EnvFromSource `json:"extraEnvFrom,omitempty"`
 	// SecureSettings are Secrets that ECK loads into the keystore of every
@@ -81,9 +83,10 @@ type ECKSettingsSpec struct {
 // ECKSettings is a cluster-scoped kind that holds the settings of the ECK
 // controller. A SearchServerClass points to it with parametersRef. It has no
 // status. A change reaches each server of each class that points to it at the
-// next reconcile of the server. A server whose namespace lacks a Secret or a
-// ConfigMap that the settings name is not Ready. The operator creates the
-// settings default at its start when they do not exist.
+// next reconcile of the server. A server is not Ready while its namespace
+// lacks a Secret, a ConfigMap, or a key that the settings need. A reference
+// with optional set to true is not needed. The operator creates the settings
+// default at its start when they do not exist.
 type ECKSettings struct {
 	metav1.TypeMeta `json:",inline"`
 

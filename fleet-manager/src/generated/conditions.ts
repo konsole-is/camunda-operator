@@ -168,12 +168,19 @@ export const coreSearchConfigConditionTypes = [
 export type CoreSearchConfigConditionType = (typeof coreSearchConfigConditionTypes)[number];
 
 export const coreSearchServerConditionTypes = [
+  "CredentialsReady",
+  "ElasticsearchReady",
+  "KeystoreReady",
+  "MetricsReady",
   "MirroredSecretsReady",
   "Ready",
+  "SnapshotRepositoryReady",
+  "StorageContractReady",
 ] as const;
 export type CoreSearchServerConditionType = (typeof coreSearchServerConditionTypes)[number];
 
 export const coreSearchServerClassConditionTypes = [
+  "Accepted",
   "MirroredSecretsReady",
   "Ready",
 ] as const;

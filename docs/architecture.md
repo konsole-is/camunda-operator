@@ -34,6 +34,7 @@ The tables list the objects and the values that the promise covers. Other object
 | `camunda.io/cluster` | The name of the `CamundaCluster`. | The pods, workloads, Services, Secrets, ServiceMonitors, and broker volume claims of the cluster. The pods, Deployments, Services, and Secrets of a `CamundaOptimize`, with the name in its `clusterRef`. |
 | `camunda.io/elasticsearch-cluster` | The name of the `ElasticsearchCluster`. | The ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database-server` | The name of the `DatabaseServer`. | For a server of the class `cloudnative-pg`: the CloudNativePG `Cluster` resource, the PostgreSQL instance pods, their volume claims, and their Services. |
+| `camunda.io/search-server` | The name of the `SearchServer`. | For a server of the class `eck`: the ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database` | The name of the `Database`. | The Secrets and the `DatabaseConfig` that the `Database` publishes. A `Database` runs no pods. |
 | `camunda.io/component` | The role of the object inside its owner. The next table lists the values. | Every object in the rows above. |
 
@@ -43,6 +44,7 @@ The tables list the objects and the values that the promise covers. Other object
 | `CamundaOptimize` | `optimize-webapp`, `optimize-importer`. On its Secrets: `optimize-secrets` |
 | `ElasticsearchCluster` | `elasticsearch`, `elasticsearch-exporter` |
 | `DatabaseServer` | `postgres` |
+| `SearchServer` | For a server of the class `eck`: `elasticsearch`, `elasticsearch-exporter` |
 | `Database` | `database` |
 
 Select on the owner key, and add `camunda.io/component` to narrow the result to one role:
@@ -169,7 +171,7 @@ The reasons that you see most:
 
 The page of each kind in the [CRD reference](crds/index.md) lists all its reasons and the step for each.
 
-A workload gets a grace period to become ready. The grace period starts when the condition first reports a not-ready reason, such as `Creating` or `Blocked`, or when it changes from `True` to `False`. It starts again when the workload leaves `PrerequisiteNotMet`, `Disabled`, a suspension, or the `ClusterTaken` reason of a `DatabaseServer`. A change from `Creating` to `Updating` does not start it again. Until the grace period ends, the condition reports its progress or its wait: `Creating`, `Updating`, `Scaling`, `Failing`, or `Blocked`. After it ends, the condition reports `Degraded` or `Down` until the workload is ready again. By default, every grace period is 30 minutes. To change the values, see [Grace periods](installation.md#grace-periods).
+A workload gets a grace period to become ready. The grace period starts when the condition first reports a not-ready reason, such as `Creating` or `Blocked`, or when it changes from `True` to `False`. It starts again when the workload leaves `PrerequisiteNotMet`, `Disabled`, a suspension, or the `ClusterTaken` reason of a `DatabaseServer` or `SearchServer`. A change from `Creating` to `Updating` does not start it again. Until the grace period ends, the condition reports its progress or its wait: `Creating`, `Updating`, `Scaling`, `Failing`, or `Blocked`. After it ends, the condition reports `Degraded` or `Down` until the workload is ready again. By default, every grace period is 30 minutes. To change the values, see [Grace periods](installation.md#grace-periods).
 
 The API server accepts a resource that names something you did not create yet, so you can create resources in any order. A resource waits with `InvalidReference` or `MissingSecret` until its references exist.
 

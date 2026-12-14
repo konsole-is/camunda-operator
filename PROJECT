@@ -286,6 +286,7 @@ resources:
 - api:
     crdVersion: v1
     namespaced: true
+  controller: true
   domain: camunda.io
   group: core
   kind: SearchServer
@@ -293,6 +294,7 @@ resources:
   version: v1
 - api:
     crdVersion: v1
+  controller: true
   domain: camunda.io
   group: core
   kind: SearchServerClass

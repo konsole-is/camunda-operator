@@ -42,6 +42,8 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaserestore"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverconfig"
+	"github.com/konsole-is/camunda-operator/internal/controller/eckclass"
+	"github.com/konsole-is/camunda-operator/internal/controller/eckserver"
 	"github.com/konsole-is/camunda-operator/internal/controller/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundamanagementclusterclaim"
@@ -91,9 +93,10 @@ type Options struct {
 // first reconciler that cannot register, and its error names the kind of
 // that reconciler. It also adds the Writer of internal/pluginstartup, which
 // writes the core PluginSections and the built-in PluginRegistrations at
-// each start, and the start task of internal/controller/cloudnativepgclass,
-// which creates the shipped DatabaseServerClass and its settings when they
-// are absent. Setup refuses an opts.ServiceAccount with an empty namespace
+// each start, and the start tasks of internal/controller/cloudnativepgclass
+// and internal/controller/eckclass, which create the shipped
+// DatabaseServerClass and SearchServerClass and their settings when they are
+// absent. Setup refuses an opts.ServiceAccount with an empty namespace
 // or name.
 func Setup(mgr ctrl.Manager, opts Options) error {
 	if opts.ServiceAccount.Namespace == "" || opts.ServiceAccount.Name == "" {
@@ -162,6 +165,21 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 		}},
 		{"DatabaseServerClass", func() error {
 			return (&cloudnativepgclass.Reconciler{
+				Client:    c,
+				APIReader: reader,
+				Scheme:    scheme,
+			}).SetupWithManager(mgr)
+		}},
+		{"SearchServer", func() error {
+			return (&eckserver.Reconciler{
+				Client:       c,
+				APIReader:    reader,
+				Scheme:       scheme,
+				GracePeriods: opts.GracePeriods,
+			}).SetupWithManager(mgr)
+		}},
+		{"SearchServerClass", func() error {
+			return (&eckclass.Reconciler{
 				Client:    c,
 				APIReader: reader,
 				Scheme:    scheme,
@@ -303,6 +321,10 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 
 	if err := mgr.Add(cloudnativepgclass.NewShipped(c)); err != nil {
 		return fmt.Errorf("setting up the shipped database server class: %w", err)
+	}
+
+	if err := mgr.Add(eckclass.NewShipped(c)); err != nil {
+		return fmt.Errorf("setting up the shipped search server class: %w", err)
 	}
 
 	return nil

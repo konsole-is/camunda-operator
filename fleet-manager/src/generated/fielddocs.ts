@@ -3429,7 +3429,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
         "anchor": "#serveridentity"
       },
       "spec.instances": {
@@ -4819,7 +4819,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
         "anchor": "#serveridentity"
       },
       "spec.instances": {
@@ -4831,7 +4831,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchserverspec"
       },
       "spec.searchConfig": {
-        "description": "SearchConfig names the SearchConfig that the server publishes in its\nnamespace. It holds the endpoint and the generated credentials of the\nserver. A CamundaCluster names it in spec.storage.search.",
+        "description": "SearchConfig names the SearchConfig that the server publishes in its\nnamespace. It holds the endpoint and the generated credentials of the\nserver. A CamundaCluster names it in spec.storage.search.\nWhen a SearchConfig of that name exists and the server does not control\nit, the server does not change it, and StorageContractReady reports\nContractTaken. Set another name in spec.searchConfig, or delete that\nSearchConfig.",
         "anchor": "#searchserverspec"
       },
       "spec.size": {
@@ -7197,11 +7197,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#ecksettings"
       },
       "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nA ConfigMap or a Secret that a variable reads must exist in the\nnamespace of every server of each class that points to these settings.",
+        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nEach ConfigMap and Secret that a variable reads must exist in the\nnamespace of every server of each class that points to these settings.\nA reference with optional set to true can be missing.",
         "anchor": "#ecksettingsspec"
       },
       "spec.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each source must exist in the namespace of\nevery server of each class that points to these settings.",
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each source without optional set to true must\nexist in the namespace of every server of each class that points to\nthese settings.",
         "anchor": "#ecksettingsspec"
       },
       "spec.monitoring": {

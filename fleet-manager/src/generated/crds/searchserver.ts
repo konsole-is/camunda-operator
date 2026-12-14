@@ -67,7 +67,9 @@ export interface SearchServerSpec {
     };
     /**
      * ServiceAccountName is the ServiceAccount of the workloads of the server.
-     * A class that runs pods creates it and runs each pod under it. When
+     * A class that runs pods creates it and runs each pod under it. The
+     * server takes over an existing ServiceAccount of that name that no other
+     * owner controls, and Kubernetes deletes the account with the server. When
      * unset, the class chooses the name. It cannot be added, changed, or
      * removed after the server is created.
      */
@@ -88,6 +90,10 @@ export interface SearchServerSpec {
    * SearchConfig names the SearchConfig that the server publishes in its
    * namespace. It holds the endpoint and the generated credentials of the
    * server. A CamundaCluster names it in spec.storage.search.
+   * When a SearchConfig of that name exists and the server does not control
+   * it, the server does not change it, and StorageContractReady reports
+   * ContractTaken. Set another name in spec.searchConfig, or delete that
+   * SearchConfig.
    */
   searchConfig: string;
   /**

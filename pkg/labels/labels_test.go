@@ -93,6 +93,10 @@ func TestDatabaseBackupAndRestoreOwners(t *testing.T) {
 	assert.Equal(t, OwnerName(long), DatabaseRestore(long).Name)
 }
 
+func TestSearchServerOwner(t *testing.T) {
+	assert.Equal(t, Owner{Key: SearchServerKey, Name: "s"}, SearchServer("s"))
+}
+
 func TestManagementClusterOwner(t *testing.T) {
 	assert.Equal(t, Owner{Key: ManagementClusterKey, Name: "m"}, ManagementCluster("m"))
 	assert.Equal(t, "camunda.io/management-cluster", ManagementClusterKey)
@@ -145,6 +149,7 @@ func TestALongOwnerNameFitsALabelValue(t *testing.T) {
 		ManagementCluster(strings.Repeat("m", 253)),
 		DatabaseBackup(strings.Repeat("b", 253)),
 		DatabaseRestore(strings.Repeat("z", 253)),
+		SearchServer(strings.Repeat("q", 253)),
 	}
 
 	for _, owner := range owners {
@@ -216,6 +221,7 @@ func TestDiscoveryKeysAreStable(t *testing.T) {
 	assert.Equal(t, "camunda.io/component", ComponentKey)
 	assert.Equal(t, "camunda.io/elasticsearch-cluster", ElasticsearchClusterKey)
 	assert.Equal(t, "camunda.io/database-server", DatabaseServerKey)
+	assert.Equal(t, "camunda.io/search-server", SearchServerKey)
 	assert.Equal(t, "camunda.io/database", DatabaseKey)
 }
 
