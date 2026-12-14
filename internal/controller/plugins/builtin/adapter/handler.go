@@ -53,6 +53,9 @@ const (
 // KindElasticsearchCluster is the kind of the backing object of elasticsearch.
 const KindElasticsearchCluster = "ElasticsearchCluster"
 
+// KindSearchServer is the kind of the backing object of search-server.
+const KindSearchServer = "SearchServer"
+
 // Handler serves the requests of one built-in registration. It reads no
 // cluster state: the controller gives it the live backing objects of the
 // request, and reconciles what it returns.
