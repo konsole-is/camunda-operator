@@ -47,11 +47,11 @@ func TestRegisterSnapshotRepositoryKeepsARegistrationThatTheReadDoesNotShowYet(t
 	server := repositoryServer("server-uid")
 	storage := repositoryStorage()
 
-	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage)
+	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage, repositoryElasticsearch)
 	require.Equal(t, metav1.ConditionTrue, first.Status, first.Message)
 
 	stale := server.DeepCopy()
-	second := r.registerSnapshotRepository(t.Context(), stale, storage)
+	second := r.registerSnapshotRepository(t.Context(), stale, storage, repositoryElasticsearch)
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
 	assert.Equal(t, snapshotrepository.RepositoryName(server), stale.Status.SnapshotRepository)
@@ -66,14 +66,32 @@ func TestRegisterSnapshotRepositoryRegistersARecreatedServer(t *testing.T) {
 	r, search := repositoryRig(t)
 	storage := repositoryStorage()
 
-	first := r.registerSnapshotRepository(t.Context(), repositoryServer("first-uid"), storage)
+	first := r.registerSnapshotRepository(t.Context(), repositoryServer("first-uid"), storage, repositoryElasticsearch)
 	require.Equal(t, metav1.ConditionTrue, first.Status, first.Message)
 
 	recreated := repositoryServer("second-uid")
-	second := r.registerSnapshotRepository(t.Context(), recreated, storage)
+	second := r.registerSnapshotRepository(t.Context(), recreated, storage, repositoryElasticsearch)
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
 	assert.Equal(t, 2, search.RepositoryPuts(snapshotrepository.RepositoryName(recreated)))
+}
+
+// A replaced ECK resource is a new Elasticsearch, which holds no repository,
+// under a server and a bucket that stay the same.
+func TestRegisterSnapshotRepositoryRegistersAReplacedElasticsearch(t *testing.T) {
+	t.Parallel()
+
+	r, search := repositoryRig(t)
+	server := repositoryServer("server-uid")
+	storage := repositoryStorage()
+
+	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage, "first-es-uid")
+	require.Equal(t, metav1.ConditionTrue, first.Status, first.Message)
+
+	second := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage, "second-es-uid")
+
+	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
+	assert.Equal(t, 2, search.RepositoryPuts(snapshotrepository.RepositoryName(server)))
 }
 
 // A server whose pre-check failed is registered again once the pre-check
@@ -85,11 +103,11 @@ func TestRegisterSnapshotRepositoryRegistersAgainAfterTheRecordIsForgotten(t *te
 	server := repositoryServer("server-uid")
 	storage := repositoryStorage()
 
-	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage)
+	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage, repositoryElasticsearch)
 	require.Equal(t, metav1.ConditionTrue, first.Status, first.Message)
 
 	r.forgetSnapshotRepository(server)
-	second := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage)
+	second := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), storage, repositoryElasticsearch)
 
 	assert.Equal(t, metav1.ConditionTrue, second.Status, second.Message)
 	assert.Equal(t, 2, search.RepositoryPuts(snapshotrepository.RepositoryName(server)))
@@ -102,7 +120,7 @@ func TestReconcileForgetsTheRepositoryOfADeletedServer(t *testing.T) {
 
 	r, _ := repositoryRig(t)
 	server := repositoryServer("server-uid")
-	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), repositoryStorage())
+	first := r.registerSnapshotRepository(t.Context(), server.DeepCopy(), repositoryStorage(), repositoryElasticsearch)
 	require.Equal(t, metav1.ConditionTrue, first.Status, first.Message)
 
 	s := runtime.NewScheme()
@@ -126,7 +144,7 @@ func TestRegisterSnapshotRepositoryClearsTheRecordWithoutABucket(t *testing.T) {
 	server := repositoryServer("server-uid")
 	server.Status.SnapshotRepository = snapshotrepository.RepositoryName(server)
 
-	condition := r.registerSnapshotRepository(t.Context(), server, nil)
+	condition := r.registerSnapshotRepository(t.Context(), server, nil, repositoryElasticsearch)
 
 	assert.Equal(t, metav1.Condition{}, condition)
 	assert.Empty(t, server.Status.SnapshotRepository)
@@ -145,7 +163,7 @@ func TestRegisterSnapshotRepositoryReportsAMissingECKSecret(t *testing.T) {
 	require.NoError(t, scheme.AddToScheme(s))
 	r := &Reconciler{APIReader: fake.NewClientBuilder().WithScheme(s).Build()}
 
-	condition := r.registerSnapshotRepository(t.Context(), server, repositoryStorage())
+	condition := r.registerSnapshotRepository(t.Context(), server, repositoryStorage(), repositoryElasticsearch)
 
 	assert.Equal(t, v1.ConditionSnapshotRepositoryReady, condition.Type)
 	assert.Equal(t, metav1.ConditionFalse, condition.Status)
@@ -182,6 +200,10 @@ func repositoryRig(t *testing.T) (*Reconciler, *esadmintest.Server) {
 
 	return r, search
 }
+
+// repositoryElasticsearch is the UID of the ECK resource of the servers of
+// repositoryServer.
+const repositoryElasticsearch types.UID = "es-uid"
 
 func repositoryServer(uid types.UID) *v1.SearchServer {
 	return &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Name: "search", Namespace: "ns", UID: uid}}

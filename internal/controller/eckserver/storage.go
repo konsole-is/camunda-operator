@@ -24,6 +24,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -55,14 +56,15 @@ const (
 // PersistentVolumeClaim that reports a capacity, sorted by name, and the spec
 // of the data claim and the requested storage annotations of the applied ECK
 // resource when that resource exists. requestedClass is nil when the resource
-// has no requested class annotation. taken says why an ECK resource of the
-// name of the server is not the server's, and the volumes of that resource
-// are then not the server's either.
+// has no requested class annotation. uid is the UID of that resource. taken
+// says why an ECK resource of the name of the server is not the server's, and
+// the volumes of that resource are then not the server's either.
 type dataVolumes struct {
 	volumes        []v1.VolumeStatus
 	applied        *corev1.PersistentVolumeClaimSpec
 	requested      string
 	requestedClass *string
+	uid            types.UID
 	taken          string
 }
 
@@ -137,6 +139,7 @@ func (r *Reconciler) dataVolumes(ctx context.Context, server *v1.SearchServer) (
 	if taken := clusterTaken(server, &es); taken != "" {
 		return dataVolumes{taken: taken}, nil
 	}
+	volumes.uid = es.UID
 	volumes.applied = eck.AppliedDataClaim(&es)
 	volumes.requested = es.Annotations[eck.RequestedStorageSizeAnnotation]
 	if class, ok := es.Annotations[eck.RequestedStorageClassAnnotation]; ok {

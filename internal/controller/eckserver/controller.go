@@ -142,8 +142,8 @@ type Reconciler struct {
 	// kind when SetupWithManager ran. The watch on that kind is registered
 	// then or never, so the answer is fixed for the life of the process.
 	eckInstalled bool
-	// registeredRepositories holds, per server, the fingerprint of the last
-	// registration of its snapshot repository that converged, so an
+	// registeredRepositories holds, per server, the registration of its
+	// snapshot repository that last converged, so an
 	// unchanged repository is not verified on every reconcile. It is in
 	// memory on purpose: a restart verifies each repository once.
 	registeredRepositories sync.Map
@@ -261,6 +261,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// Elasticsearch, so the repository condition stays as the last known
 	// state. An Elasticsearch of another owner holds no repository of this
 	// server, and the elastic user is not the server's to use.
+	// Read after the components: the registration keys on the ECK resource
+	// that the elasticsearch component applies.
+	volumes, err := r.dataVolumes(ctx, &server)
+	if err != nil {
+		return ctrl.Result{}, errors.Join(reconcileErr, err)
+	}
+	server.Status.Volumes = volumes.volumes
+
 	retryRepository := false
 	switch {
 	case resolved.clusterTaken != "":
@@ -271,7 +279,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	case resolved.values.Suspend:
 		conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
 	default:
-		repository := r.registerSnapshotRepository(ctx, &server, resolved.storage)
+		repository := r.registerSnapshotRepository(ctx, &server, resolved.storage, volumes.uid)
 		conditions.Stage(&server, eck.ReadyWithRepository(&server, repository, built.ready))
 		// No watch reports that a registration became possible: MissingSecret
 		// waits on the Secrets that ECK owns, and ConnectionFailed waits on
@@ -284,12 +292,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if taken := takenFailure(resolved); taken != nil {
 		conditions.Stage(&server, conditions.Failed(&server, taken))
 	}
-
-	volumes, err := r.dataVolumes(ctx, &server)
-	if err != nil {
-		return ctrl.Result{}, errors.Join(reconcileErr, err)
-	}
-	server.Status.Volumes = volumes.volumes
 
 	if reconcileErr != nil {
 		return ctrl.Result{}, reconcileErr

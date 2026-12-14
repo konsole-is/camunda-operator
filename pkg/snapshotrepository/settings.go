@@ -76,10 +76,10 @@ func RepositoryConfig(server metav1.Object, bucket *v1.ObjectStorageConfig) esad
 }
 
 // Fingerprint returns a key of the registration of the repository of server
-// with the settings config. Two registrations get the same key only when
-// Elasticsearch holds the same repository after both. The key changes when
-// server is created again under its name, because the new server can sit on
-// a new Elasticsearch that holds no repository.
+// with the settings config. Two registrations in one Elasticsearch get the
+// same key only when it holds the same repository after both. The key changes
+// when server is created again under its name, because the new server can sit
+// on a new Elasticsearch that holds no repository.
 func Fingerprint(server metav1.Object, config esadmin.RepositoryConfig) string {
 	return fmt.Sprintf("%s|%s|%+v", server.GetUID(), RepositoryName(server), config)
 }

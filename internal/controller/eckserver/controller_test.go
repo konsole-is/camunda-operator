@@ -820,6 +820,25 @@ var _ = Describe("SearchServer snapshot repository", func() {
 		expectRepositoryRegistered(server)
 	})
 
+	// A replaced ECK resource is a new Elasticsearch, which holds no
+	// repository, under a server and a bucket that stay the same.
+	It("registers the snapshot repository again in a replaced Elasticsearch", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		name := snapshotrepository.RepositoryName(server)
+		Eventually(func() int { return elasticsearch.RepositoryPuts(name) }, timeout, interval).Should(Equal(1))
+
+		By("deleting the ECK resource")
+		replaced := fetchElasticsearch(server, anyElasticsearch)
+		Expect(k8sClient.Delete(ctx, replaced)).To(Succeed())
+		fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
+			g.Expect(es.UID).NotTo(Equal(replaced.UID))
+		})
+
+		Eventually(func() int { return elasticsearch.RepositoryPuts(name) }, timeout, interval).Should(Equal(2))
+	})
+
 	// One Elasticsearch behind every server is what a contract that names the
 	// Elasticsearch of another namespace produces. Two servers of one name
 	// must not meet on one registration there.

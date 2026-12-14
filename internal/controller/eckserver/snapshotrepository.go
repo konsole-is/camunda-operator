@@ -50,6 +50,14 @@ const (
 	registrationTimeout = 5 * time.Second
 )
 
+// registration is the record of a registration that converged. A replaced
+// ECK resource is a new Elasticsearch that holds no repository, and the
+// fingerprint does not see it.
+type registration struct {
+	fingerprint   string
+	elasticsearch types.UID
+}
+
 // registerSnapshotRepository registers the snapshot repository of server in
 // Elasticsearch and returns the SnapshotRepositoryReady condition of the
 // result. A nil storage, a server with no bucket, returns a zero condition and
@@ -58,14 +66,16 @@ const (
 // record as it is: Elasticsearch still holds the repository of an earlier
 // registration, and a consumer keeps a name it can use.
 //
-// A repository that converged is not registered again while the server and
-// the bucket stay the same, because Elasticsearch makes every data node write
-// a test blob per registration. The record is in memory, so a restart of the
-// operator registers each repository once more.
+// A repository that converged is not registered again while the server, the
+// bucket, and elasticsearch, the UID of the ECK resource, stay the same,
+// because Elasticsearch makes every data node write a test blob per
+// registration. The record is in memory, so a restart of the operator
+// registers each repository once more.
 func (r *Reconciler) registerSnapshotRepository(
 	ctx context.Context,
 	server *v1.SearchServer,
 	storage *eck.SnapshotStorage,
+	elasticsearch types.UID,
 ) metav1.Condition {
 	if storage == nil || storage.Config == nil {
 		r.forgetSnapshotRepository(server)
@@ -84,9 +94,12 @@ func (r *Reconciler) registerSnapshotRepository(
 	// The cache can hold the server from before the status write of the last
 	// registration, so the conditions of this read do not tell whether it
 	// converged.
-	fingerprint := snapshotrepository.Fingerprint(server, config)
+	converged := registration{
+		fingerprint:   snapshotrepository.Fingerprint(server, config),
+		elasticsearch: elasticsearch,
+	}
 	key := client.ObjectKeyFromObject(server)
-	if previous, ok := r.registeredRepositories.Load(key); ok && previous == fingerprint {
+	if previous, ok := r.registeredRepositories.Load(key); ok && previous == converged {
 		server.Status.SnapshotRepository = name
 		return registered
 	}
@@ -109,7 +122,7 @@ func (r *Reconciler) registerSnapshotRepository(
 			fmt.Sprintf("registering snapshot repository %q: %v", name, err),
 		)
 	}
-	r.registeredRepositories.Store(key, fingerprint)
+	r.registeredRepositories.Store(key, converged)
 	server.Status.SnapshotRepository = name
 
 	return registered
