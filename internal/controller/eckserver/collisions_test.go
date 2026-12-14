@@ -202,7 +202,7 @@ func TestStageTakenNamesReportsTheHolder(t *testing.T) {
 }
 
 // Ready names a taken name whatever the components report. A taken ECK
-// resource wins, because the server then runs nothing at all.
+// resource wins.
 func TestTakenFailureNamesTheNameThatIsHeld(t *testing.T) {
 	t.Parallel()
 

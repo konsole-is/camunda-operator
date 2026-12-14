@@ -42,9 +42,7 @@ const (
 	// overrides it.
 	DefaultExporterImage = "quay.io/prometheuscommunity/elasticsearch-exporter:v1.9.0"
 	// ConfigHashAnnotation is the annotation of the exporter pod template that
-	// carries a digest of the credentials that the exporter reads. A change to
-	// it rolls the exporter. It is the same annotation key that the
-	// CamundaCluster workloads carry.
+	// carries a digest of the credentials that the exporter reads.
 	ConfigHashAnnotation = "camunda.io/config-hash"
 
 	// exporterContainerName is the exporter container.
@@ -69,18 +67,16 @@ const (
 // port, and the ServiceMonitor that scrapes that Service. Elasticsearch serves
 // no Prometheus endpoint itself, so the exporter is what Prometheus scrapes.
 // The component follows MonitoringEnabled: disabled, it deletes its resources
-// and reports Disabled. password is the password of the user Secret that
-// CredentialsComponent publishes, and the exporter pod template carries a
-// digest of it under ConfigHashAnnotation. serviceMonitorSupported reports
-// whether the cluster serves the ServiceMonitor kind. When it is false, the ServiceMonitor is
-// omitted and the exporter still runs. gracePeriod is the time that the
-// exporter has to become ready before MetricsReady reports Degraded or Down.
-// Zero keeps the progress reason.
+// and reports Disabled. password must be the one that CredentialsComponent
+// gets, and the exporter restarts when it changes. serviceMonitorSupported
+// reports whether the cluster serves the ServiceMonitor kind. When it is
+// false, the ServiceMonitor is omitted and the exporter still runs.
+// gracePeriod is the time that the exporter has to become ready before
+// MetricsReady reports Degraded or Down. Zero keeps the progress reason.
 //
 // The clusterTaken message is the ClusterTakenMessage while the ECK resource of
 // server belongs to somebody else, and empty otherwise. While it is set, the
-// component is disabled as if monitoring were off, because the exporter reads
-// the cluster of the other owner.
+// component is disabled as if monitoring were off.
 func MetricsComponent(
 	server *v1.SearchServer,
 	values Resolved,

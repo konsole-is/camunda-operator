@@ -79,9 +79,7 @@ type resolvedSpec struct {
 	// clusterTaken says why the ECK resource of the name the server derives is
 	// not its own, and it is empty when the name is free or the server
 	// controls it. dataVolumes fills it in, not preCheck, because the clamp of
-	// the data volumes reads the same resource. Every component that writes an
-	// object the cluster of that resource reads holds off while it is set,
-	// and the server registers no snapshot repository.
+	// the data volumes reads the same resource.
 	clusterTaken string
 }
 
@@ -288,7 +286,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 	// ocf ranks a reason that it does not know below every reason it reports,
 	// so the aggregate hides a taken name behind a component that converges.
-	// The taken name is what the reader acts on, suspended or not.
 	if taken := takenFailure(resolved); taken != nil {
 		conditions.Stage(&server, conditions.Failed(&server, taken))
 	}

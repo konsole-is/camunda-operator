@@ -104,8 +104,7 @@ const CamundaRole = `camunda:
 //
 // The clusterTaken message is the ClusterTakenMessage while the ECK resource of
 // server belongs to somebody else, and empty otherwise. While it is set, a
-// guard keeps the apply off both Secrets, because the cluster of the other
-// owner can read them under these names.
+// guard keeps the apply off both Secrets.
 func CredentialsComponent(
 	server *v1.SearchServer,
 	password credentials.Password,

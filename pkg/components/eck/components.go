@@ -99,8 +99,7 @@ func (r RequestedStorage) annotations() map[string]string {
 // The clusterTaken message is the ClusterTakenMessage while an ECK resource of
 // that name exists and server does not control it, and empty otherwise. While
 // it is set, a guard keeps the apply off that resource, and the caller reports
-// v1.ReasonClusterTaken over the block. The component is then never suspended,
-// because a suspension deletes the ECK resource.
+// v1.ReasonClusterTaken over the block. The component is then never suspended.
 //
 // The ECK resource carries requested in RequestedStorageSizeAnnotation and
 // RequestedStorageClassAnnotation, and no annotation for a nil field.
@@ -388,8 +387,7 @@ func retainsVolumes(values Resolved) bool {
 // The clusterTaken message is the ClusterTakenMessage while the ECK resource of
 // server belongs to somebody else, and empty otherwise. While it is set and
 // contractTaken is not, the feature gate is off and the component deletes the
-// SearchConfig that server published, because its endpoint and its CA are
-// those of the cluster of the other owner.
+// SearchConfig that server published.
 func StorageContractComponent(
 	server *v1.SearchServer,
 	values Resolved,
@@ -485,10 +483,6 @@ func ContractTakenMessage(name string, holder *metav1.OwnerReference) string {
 // ClusterTakenMessage says that an ECK Elasticsearch of the name the server
 // derives exists and is not this server's, and what to do about it. holder is
 // the owner that controls it, and it is nil when nothing controls it.
-//
-// An Elasticsearch with no controller is refused rather than adopted. It holds
-// data that the server did not build, the apply rewrites its spec, and the
-// owner reference that the apply leaves behind deletes it with the server.
 func ClusterTakenMessage(name string, holder *metav1.OwnerReference) string {
 	return fmt.Sprintf(
 		"Elasticsearch %q already exists and %s. It holds data this server did not build, so "+

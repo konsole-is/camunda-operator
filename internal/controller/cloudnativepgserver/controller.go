@@ -460,10 +460,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	conditions.Stage(server, conditions.Aggregate(server, built.ready...))
 
-	// A refusal and a hold are the reasons the reader acts on, so each wins
-	// over whatever the components report. The hold goes last: a rollback that
-	// nobody answers holds whoever asked for good, while a refused version
-	// leaves a server that runs.
+	// A taken contract, a refusal, and a hold are the reasons the reader acts
+	// on, so each wins over whatever the components report. The hold goes
+	// last: a rollback that nobody answers holds whoever asked for good, while
+	// a refused version leaves a server that runs.
 	if resolved.contractTaken != "" {
 		conditions.Stage(server, conditions.Failed(server, &conditions.PreCheckFailure{
 			Reason:  v1.ReasonContractTaken,

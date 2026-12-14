@@ -414,8 +414,7 @@ func (s *SnapshotStorage) Keystore() bool {
 //
 // The clusterTaken message is the ClusterTakenMessage while the ECK resource of
 // server belongs to somebody else, and empty otherwise. While it is set, a
-// guard keeps the apply off the Secret, because the cluster of the other owner
-// can read it under this name.
+// guard keeps the apply off the Secret.
 func KeystoreComponent(
 	server *v1.SearchServer,
 	storage *SnapshotStorage,
