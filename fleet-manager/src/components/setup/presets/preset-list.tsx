@@ -11,7 +11,7 @@ import type { ReadError } from "@/lib/k8s/unread";
 import type { Change, WriteMode } from "@/lib/write/types";
 import { presetDeleteChange } from "./delete";
 import { FactsList } from "./facts-list";
-import { presetHref, presetLabel } from "./kinds";
+import { presetHref } from "./kinds";
 import { changedLabel, type PresetRow, presetRows, usedByLabel } from "./rows";
 import {
   type PresetActions,
@@ -94,63 +94,57 @@ export function PresetList({
         selection={{ applicableLabel: "unused", onChange: setSelected }}
         columns={[
           { key: "name", label: "Name", sortable: true },
-          { key: "kind", label: "Kind", sortable: true },
           { key: "facts", label: "Key facts" },
           { key: "allowed", label: "Allowed in" },
           { key: "users", label: "Used by", sortable: true },
           { key: "changed", label: "Last changed", sortable: true },
         ]}
-        rows={rows.map((row) => {
-          const kind = presetLabel(row.kind);
-          return {
-            id: row.id,
-            label: `${row.name} ${kind}`,
-            href: presetHref(row.kind, row.name),
-            search: `${row.name} ${kind} ${row.description ?? ""}`,
-            applicable: row.deletable,
-            sort: {
-              name: row.name,
-              kind,
-              users: row.users.length,
-              changed: row.lastChanged ?? "",
-            },
-            cells: {
-              // The cell is the content of an inline link, so a block in
-              // it would leave the link without a 24 px pointer target.
-              name: row.description ? (
-                <span className="inline-flex flex-col gap-0.5">
-                  <span>{row.name}</span>
-                  <span className="max-w-xs text-sm font-normal text-muted">
-                    {row.description}
-                  </span>
+        rows={rows.map((row) => ({
+          id: row.id,
+          label: row.name,
+          href: presetHref(row.kind, row.name),
+          search: `${row.name} ${row.description ?? ""}`,
+          applicable: row.deletable,
+          sort: {
+            name: row.name,
+            users: row.users.length,
+            changed: row.lastChanged ?? "",
+          },
+          cells: {
+            // The cell is the content of an inline link, so a block in
+            // it would leave the link without a 24 px pointer target.
+            name: row.description ? (
+              <span className="inline-flex flex-col gap-0.5">
+                <span>{row.name}</span>
+                <span className="max-w-xs text-sm font-normal text-muted">
+                  {row.description}
                 </span>
-              ) : (
-                row.name
-              ),
-              kind,
-              facts: <FactsList facts={row.facts} />,
-              allowed: row.allowedUnknown ? (
-                <span className="text-muted">Unknown</span>
-              ) : row.allowedIn.length > 0 ? (
-                row.allowedIn.join(", ")
-              ) : (
-                <span className="text-muted">Nowhere</span>
-              ),
-              users: row.usersUnknown ? (
-                <span className="text-muted">Unknown</span>
-              ) : (
-                usedByLabel(row.users)
-              ),
-              changed: row.lastChanged ? (
-                <time dateTime={row.lastChanged} className="tabular-nums">
-                  {changedLabel(row.lastChanged)}
-                </time>
-              ) : (
-                <span className="text-muted">Unknown</span>
-              ),
-            },
-          };
-        })}
+              </span>
+            ) : (
+              row.name
+            ),
+            facts: <FactsList facts={row.facts} />,
+            allowed: row.allowedUnknown ? (
+              <span className="text-muted">Unknown</span>
+            ) : row.allowedIn.length > 0 ? (
+              row.allowedIn.join(", ")
+            ) : (
+              <span className="text-muted">Nowhere</span>
+            ),
+            users: row.usersUnknown ? (
+              <span className="text-muted">Unknown</span>
+            ) : (
+              usedByLabel(row.users)
+            ),
+            changed: row.lastChanged ? (
+              <time dateTime={row.lastChanged} className="tabular-nums">
+                {changedLabel(row.lastChanged)}
+              </time>
+            ) : (
+              <span className="text-muted">Unknown</span>
+            ),
+          },
+        }))}
       />
       {reviewing && mode ? (
         <section

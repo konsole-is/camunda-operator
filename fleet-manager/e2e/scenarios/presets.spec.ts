@@ -12,7 +12,6 @@ test("the Presets page shows the preset of a claim as used and offers no delete"
 }) => {
   await page.goto("/setup/presets");
   const row = page.getByRole("row", { name: /medium/ });
-  await expect(row.getByText("Cluster", { exact: true })).toBeVisible();
   await expect(row.getByText("1 cluster, 1 claim")).toBeVisible();
   await expect(row.getByText("production", { exact: true })).toBeVisible();
   await expect(row.getByRole("checkbox")).toBeDisabled();

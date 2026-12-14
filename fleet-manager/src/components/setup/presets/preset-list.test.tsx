@@ -91,7 +91,7 @@ describe("PresetList", () => {
     ).toBe("/setup/new-preset");
   });
 
-  it("shows name, kind, key facts, Allowed in, Used by, and last changed of each preset", () => {
+  it("shows name, key facts, Allowed in, Used by, and last changed of each preset", () => {
     setup();
     const row = rowOf(/medium/);
     expect(
@@ -99,7 +99,6 @@ describe("PresetList", () => {
         "For production workloads with three brokers and replication.",
       ),
     ).toBeTruthy();
-    expect(within(row).getByText("Cluster")).toBeTruthy();
     expect(within(row).getByText("Brokers")).toBeTruthy();
     expect(within(row).getByText("32Gi")).toBeTruthy();
     expect(within(row).getByText("production")).toBeTruthy();
