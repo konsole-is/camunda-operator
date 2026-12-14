@@ -149,10 +149,9 @@ func (r *Reconciler) dataVolumes(ctx context.Context, server *v1.SearchServer) (
 // volumes cannot be reduced in place. Admission refuses a lower storage.size,
 // so this covers a volume that grew outside the spec, and a new server of the
 // same name on retained volumes that are larger than its storage.size. It
-// records a Warning
-// event while the applied ECK resource does not carry the request, except
-// while the server is suspended or the resource has another owner. It returns
-// the size for the requested size annotation.
+// records a Warning event while the applied ECK resource does not carry the
+// request, except while the server is suspended or the resource has another
+// owner. It returns the size for the requested size annotation.
 func (r *Reconciler) keepAppliedStorageSize(
 	server *v1.SearchServer,
 	values *eck.Resolved,

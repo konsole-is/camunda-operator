@@ -119,8 +119,7 @@ func (r *Reconciler) preCheck(
 	}
 
 	// A suspended server still resolves its bucket: without it the keystore
-	// Secret, the identity of the ServiceAccount, and the bucket parts of the
-	// node template go with the suspension.
+	// Secret and the bucket parts of the node template go with the suspension.
 	resolved.storage, err = r.resolveSnapshotStorage(ctx, server.Namespace, resolved.values)
 	var unresolved *conditions.PreCheckFailure
 	if resolved.values.Suspend && errors.As(err, &unresolved) {
