@@ -158,7 +158,7 @@ func goldenRealistic() goldenFixture {
 			},
 		},
 		settings: &providersv1.ECKSettingsSpec{
-			ExtraEnv:       []corev1.EnvVar{{Name: "ES_JAVA_OPTS", Value: "-Xms2g -Xmx2g"}},
+			ExtraEnv: []corev1.EnvVar{{Name: "ES_JAVA_OPTS", Value: "-Xms2g -Xmx2g"}},
 			ExtraEnvFrom: []corev1.EnvFromSource{{
 				Prefix: "EXTRA_",
 				ConfigMapRef: &corev1.ConfigMapEnvSource{
