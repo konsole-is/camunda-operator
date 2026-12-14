@@ -78,11 +78,11 @@ const (
 
 // The properties that the parameter schemas of the database server
 // registrations share. They describe the fields of a DatabaseServer that the
-// built-in sets.
+// built-in sets. serverCPUAndMemory is part of each size property.
 const (
 	databaseServerClassProperty = `{"type": "string", "minLength": 1, "title": "Class", "description": "The name of the DatabaseServerClass of the PostgreSQL server. The class cannot change once the server exists."}`
 
-	databaseServerCPUAndMemory = `{"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}`
+	serverCPUAndMemory = `{"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}`
 
 	databaseServerInstancesProperty = `{"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of PostgreSQL instances."}`
 
@@ -92,17 +92,26 @@ const (
 )
 
 // databaseServerSizeProperty is the size property of the database server
-// registrations. The shape of instanceClass comes from serversize, which
-// states the rule of the DatabaseServer schema.
-var databaseServerSizeProperty = `{
+// registrations.
+var databaseServerSizeProperty = sizeProperty(
+	"The size of each instance, as spec.size of a DatabaseServer. " +
+		"A class that runs pods reads resources, and a class that orders a managed database reads instanceClass.",
+)
+
+// sizeProperty returns the size property of the server registrations, with
+// the description given. The shape of instanceClass comes from serversize,
+// which states the rule of the ServerSize schema.
+func sizeProperty(description string) string {
+	return `{
       "type": "object",
       "title": "Size",
-      "description": "The size of each instance, as spec.size of a DatabaseServer. A class that runs pods reads resources, and a class that orders a managed database reads instanceClass.",
+      "description": ` + strconv.Quote(description) + `,
       "properties": {
-        "resources": {"type": "object", "description": "The CPU and memory of each instance.", "properties": {"requests": ` + databaseServerCPUAndMemory + `, "limits": ` + databaseServerCPUAndMemory + `}},
+        "resources": {"type": "object", "description": "The CPU and memory of each instance.", "properties": {"requests": ` + serverCPUAndMemory + `, "limits": ` + serverCPUAndMemory + `}},
         "instanceClass": {"type": "string", "pattern": ` + strconv.Quote(serversize.InstanceClassPattern) + `, "maxLength": ` + strconv.Itoa(serversize.InstanceClassMaxLength) + `, "description": "The instance type of a managed database, for example db.t4g.medium."}
       }
     }`
+}
 
 // databaseServerPostgresParameters returns the parameters property of the
 // database server registrations, with the description given. It refuses the
@@ -133,9 +142,47 @@ const (
 		"This map does not replace the parameters above as a whole."
 )
 
-// The parameter schemas of the management database registrations. They
-// list the components of planedatabases.All.
+// The properties that the parameter schema of search-server uses twice. They
+// describe the fields of a SearchServer that the built-in sets.
+const (
+	searchServerInstancesProperty = `{"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of search engine nodes."}`
+
+	searchServerStorageSizeProperty = `{"type": "string", "title": "Storage size", "description": "The volume size of each node, for example 50Gi. A class that runs pods needs it. The size only grows, and it is not removed once the server has one."}`
+)
+
+// searchServerSizeProperty is the size property of search-server.
+var searchServerSizeProperty = sizeProperty(
+	"The size of each node, as spec.size of a SearchServer. " +
+		"A class that runs pods reads resources, and a class of a managed service reads instanceClass.",
+)
+
+// The parameter schemas of the server registrations and of
+// existing-database-configs. The schemas of the management database
+// registrations list the components of planedatabases.All.
 var (
+	searchServerParameters = `{
+  "type": "object",
+  "required": ["class", "releaseRef"],
+  "properties": {
+    "class": {"type": "string", "minLength": 1, "title": "Class", "description": "The name of the SearchServerClass of the server. The class cannot change once the server exists."},
+    "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the version of the search engine. The claim controller sets it to the release of the claim."},
+    "engine": {"type": "string", "enum": [` + strconv.Quote(string(v1.SearchEngineElasticsearch)) + `], "default": ` + strconv.Quote(string(v1.SearchEngineElasticsearch)) + `, "title": "Engine", "description": "The search engine of the server. It cannot change once the server exists."},
+    "size": ` + searchServerSizeProperty + `,
+    "instances": ` + searchServerInstancesProperty + `,
+    "storageSize": ` + searchServerStorageSizeProperty + `,
+    "overrides": {
+      "type": "object",
+      "title": "Overrides",
+      "description": "The values of the claim that replace the values of the registration.",
+      "properties": {
+        "size": ` + searchServerSizeProperty + `,
+        "instances": ` + searchServerInstancesProperty + `,
+        "storageSize": ` + searchServerStorageSizeProperty + `
+      }
+    }
+  }
+}`
+
 	databaseServerParameters = `{
   "type": "object",
   "required": ["class", "releaseRef"],

@@ -38,6 +38,7 @@ const (
 // The names of the built-in PluginRegistrations.
 const (
 	RegistrationElasticsearch            = "elasticsearch"
+	RegistrationSearchServer             = "search-server"
 	RegistrationDatabaseServer           = "database-server"
 	RegistrationManagementDatabaseServer = "management-database-server"
 	RegistrationExistingSearch           = "existing-search"
@@ -50,6 +51,7 @@ const (
 // its backing resource (CL4).
 const (
 	BackingSuffixElasticsearch            = "-es"
+	BackingSuffixSearchServer             = "-search"
 	BackingSuffixDatabaseServer           = "-pg"
 	BackingSuffixManagementDatabaseServer = "-db"
 )
@@ -58,6 +60,15 @@ const (
 // adds to the name of its DatabaseServer to name the ServiceAccount of the
 // server, in spec.identity.serviceAccountName.
 const SuffixDatabaseServerAccount = "-postgres"
+
+// SuffixSearchServerAccount is the suffix that the built-in search-server adds
+// to the name of its SearchServer to name the ServiceAccount of the server, in
+// spec.identity.serviceAccountName.
+const SuffixSearchServerAccount = "-es"
+
+// SuffixElasticsearchAccount is the suffix of the ServiceAccount that an
+// ElasticsearchCluster derives from its name.
+const SuffixElasticsearchAccount = "-es"
 
 // ManagementDatabaseServerVersion is the PostgreSQL major version of the
 // server of management-database-server when its parameters set none. Management

@@ -68,13 +68,13 @@ var (
 )
 
 var _ = Describe("Writer", Ordered, func() {
-	It("writes exactly the eight core sections and the seven built-in registrations", func() {
+	It("writes exactly the eight core sections and the eight built-in registrations", func() {
 		Eventually(sectionNames, envtest.Timeout, envtest.Interval).Should(ConsistOf(
 			"cloud-identity", "encryption-key", "volume-encryption", "backup-storage",
 			"secondary-storage", "access", "connectors-permissions", "management-database",
 		))
 		Eventually(registrationNames, envtest.Timeout, envtest.Interval).Should(ConsistOf(
-			"elasticsearch", "database-server", "management-database-server",
+			"elasticsearch", "search-server", "database-server", "management-database-server",
 			"existing-search", "existing-database", "existing-object-storage", "existing-database-configs",
 		))
 	})
@@ -164,9 +164,16 @@ var _ = Describe("Writer", Ordered, func() {
 			}
 		},
 		Entry("elasticsearch", "elasticsearch", wantRegistration{
-			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeDefault,
+			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeOptional,
 			required: []string{"preset", "releaseRef"}, properties: []string{"preset", "releaseRef", "overrides"},
 			claimEditable: []string{"overrides"}, inputs: storageIn,
+			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
+		}),
+		Entry("search-server", "search-server", wantRegistration{
+			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeDefault,
+			required:      []string{"class", "releaseRef"},
+			properties:    []string{"class", "releaseRef", "engine", "size", "instances", "storageSize", "overrides"},
+			claimEditable: []string{"class", "overrides"}, inputs: storageIn,
 			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
 		}),
 		Entry("database-server", "database-server", wantRegistration{
