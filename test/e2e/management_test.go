@@ -36,7 +36,6 @@ import (
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	optimizecomponents "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
@@ -110,9 +109,12 @@ const (
 	// mcKeycloakWebModelerDB. Web Modeler runs on it up to 8.9, and Hub
 	// from 8.10.
 	mcKeycloakModelingDBName = "web_modeler"
-	// mcKeycloakStorage is the SearchConfig that the ElasticsearchCluster of
-	// the flow publishes. Optimize reads the exported records from it.
-	mcKeycloakStorage = "camunda-management-storage"
+	// mcKeycloakStorage is the SearchConfig that the search server of the
+	// flow publishes. Optimize reads the exported records from it.
+	// mcKeycloakSearchClass names the SearchServerClass of that server and
+	// the ECKSettings that the class reads.
+	mcKeycloakStorage     = "camunda-management-storage"
+	mcKeycloakSearchClass = "camunda-management-e2e-es"
 	// mcOptimizeName is the CamundaOptimize that attaches through the
 	// contract.
 	mcOptimizeName = "camunda-management-optimize"
@@ -197,16 +199,18 @@ func managementKeycloakNamespaceObject() *corev1.Namespace {
 
 var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.LabelManagementKeycloak), func() {
 	var (
-		mc            = keycloakManagementCluster()
-		elasticsearch = &providersv1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		mc              = keycloakManagementCluster()
+		settings, class = eckClass(mcKeycloakSearchClass)
+		server          = &v1.SearchServer{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: mcKeycloakNamespace},
-			Spec: providersv1.ElasticsearchClusterSpec{
+			Spec: v1.SearchServerSpec{
+				Class:        mcKeycloakSearchClass,
+				Engine:       v1.SearchEngineElasticsearch,
 				Version:      os.Getenv(envElasticsearchVersion),
-				Replicas:     new(int32(1)),
-				StorageSize:  new(resource.MustParse(esStorageSize)),
-				Resources:    capped("200m", "1Gi", "1536Mi"),
-				ExtraEnv:     esHeapEnv(),
+				Instances:    new(int32(1)),
+				Storage:      &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
+				Size:         cappedSize("200m", "1Gi", "1536Mi"),
 				SearchConfig: mcKeycloakStorage,
 			},
 		}
@@ -269,10 +273,14 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			}
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-		By("creating the ElasticsearchCluster and waiting for Ready Healthy")
-		Expect(apply(elasticsearch)).To(Succeed())
+		By("creating the search server class and its settings")
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
+		By("creating the SearchServer and waiting for Ready Healthy")
+		Expect(apply(server)).To(Succeed())
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, mcKeycloakNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, mcKeycloakNamespace, v1.ReasonHealthy)
 			expectReady(g, searchResource, mcKeycloakStorage, mcKeycloakNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -314,6 +322,16 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 		_, _ = utils.Kubectl(
 			"delete", dbServerResource, mcKeycloakServer, "-n", mcKeycloakNamespace, "--ignore-not-found",
 		)
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
+		)
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl(
+			"delete", searchServerClassResource, mcKeycloakSearchClass, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl(
+			"delete", eckSettingsResource, mcKeycloakSearchClass, "--ignore-not-found", "--wait=false",
+		)
 
 		// A Keycloak Operator that this flow installed goes with the
 		// namespace. One that was there before the flow keeps its namespace,
@@ -324,9 +342,6 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			_, _ = utils.Kubectl("delete", "ns", mcKeycloakNamespace, "--wait=false")
 			return
 		}
-		_, _ = utils.Kubectl(
-			"delete", esResource, esName, "-n", mcKeycloakNamespace, "--ignore-not-found", "--wait=false",
-		)
 		_, _ = utils.Kubectl(
 			"delete", "secret", mcClusterSecretName, mcMoveAPISecretName,
 			"-n", mcKeycloakNamespace, "--ignore-not-found",
