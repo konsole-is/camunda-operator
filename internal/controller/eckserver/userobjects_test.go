@@ -80,6 +80,7 @@ var _ = Describe("SearchServer objects of the user", func() {
 		createServer(server)
 
 		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 		expectKept(client.ObjectKeyFromObject(es), &esv1.Elasticsearch{}, es.UID)
 	})
 })

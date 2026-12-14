@@ -107,3 +107,18 @@ func stageTakenNames(server *v1.SearchServer, resolved resolvedSpec) {
 		})
 	}
 }
+
+// takenFailure returns the Ready failure of a derived name of the server that
+// somebody else holds, or nil when every name is the server's. A taken ECK
+// resource wins over a taken SearchConfig, because the server then runs
+// nothing at all.
+func takenFailure(resolved resolvedSpec) *conditions.PreCheckFailure {
+	switch {
+	case resolved.clusterTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: resolved.clusterTaken}
+	case resolved.contractTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
+	default:
+		return nil
+	}
+}

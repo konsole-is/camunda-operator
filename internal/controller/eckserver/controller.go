@@ -278,6 +278,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		// an Elasticsearch that answers.
 		retryRepository = repository.Type != "" && repository.Status != metav1.ConditionTrue
 	}
+	// ocf ranks a reason that it does not know below every reason it reports,
+	// so the aggregate hides a taken name behind a component that converges.
+	// The taken name is what the reader acts on, suspended or not.
+	if taken := takenFailure(resolved); taken != nil {
+		conditions.Stage(&server, conditions.Failed(&server, taken))
+	}
 
 	volumes, err := r.dataVolumes(ctx, &server)
 	if err != nil {

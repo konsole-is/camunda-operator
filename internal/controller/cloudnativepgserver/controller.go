@@ -464,6 +464,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// over whatever the components report. The hold goes last: a rollback that
 	// nobody answers holds whoever asked for good, while a refused version
 	// leaves a server that runs.
+	if resolved.contractTaken != "" {
+		conditions.Stage(server, conditions.Failed(server, &conditions.PreCheckFailure{
+			Reason:  v1.ReasonContractTaken,
+			Message: resolved.contractTaken,
+		}))
+	}
 	if refusedVersion != nil {
 		r.recordRefusedVersionChange(server, standingReady, refusedVersion)
 		conditions.Stage(server, conditions.Failed(server, refusedVersion))

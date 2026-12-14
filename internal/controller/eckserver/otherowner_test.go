@@ -150,6 +150,11 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		Expect(taken.Message).To(Equal(eck.ContractTakenMessage(external.Name, nil)))
 		expectUntouched(external, &v1.SearchConfig{})
 
+		By("naming the holder on Ready while the Elasticsearch still converges")
+		Expect(conditionOf(server, v1.ConditionElasticsearchReady).Reason).To(BeElementOf(converging))
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+		Expect(ready.Message).To(Equal(taken.Message))
+
 		By("deleting the SearchConfig that the person wrote")
 		Expect(k8sClient.Delete(ctx, external)).To(Succeed())
 
@@ -217,6 +222,8 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		)
 		Expect(taken.Message).To(Equal(eck.ClusterTakenMessage(external.Name, nil)))
 		expectUntouched(external, &esv1.Elasticsearch{})
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		Expect(ready.Message).To(Equal(taken.Message))
 
 		By("deleting the ECK resource that the person wrote")
 		Expect(k8sClient.Delete(ctx, external)).To(Succeed())

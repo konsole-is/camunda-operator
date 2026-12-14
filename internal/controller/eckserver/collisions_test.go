@@ -28,6 +28,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
 // A SearchConfig of the name the server publishes is the server's only while
@@ -198,4 +199,23 @@ func TestStageTakenNamesReportsTheHolder(t *testing.T) {
 		assert.Equal(t, want.message, condition.Message, conditionType)
 		assert.Equal(t, int64(3), condition.ObservedGeneration, conditionType)
 	}
+}
+
+// Ready names a taken name whatever the components report. A taken ECK
+// resource wins, because the server then runs nothing at all.
+func TestTakenFailureNamesTheNameThatIsHeld(t *testing.T) {
+	t.Parallel()
+
+	contract := eck.ContractTakenMessage("search-config", nil)
+	cluster := eck.ClusterTakenMessage("search", nil)
+
+	assert.Nil(t, takenFailure(resolvedSpec{}))
+	assert.Equal(
+		t, &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: contract},
+		takenFailure(resolvedSpec{contractTaken: contract}),
+	)
+	assert.Equal(
+		t, &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: cluster},
+		takenFailure(resolvedSpec{contractTaken: contract, clusterTaken: cluster}),
+	)
 }

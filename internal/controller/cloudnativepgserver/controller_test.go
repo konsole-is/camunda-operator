@@ -1371,6 +1371,13 @@ var _ = Describe("CloudNativePG server controller", func() {
 		taken := expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
 		Expect(taken.Message).To(ContainSubstring("no owner controls it"))
 
+		By("naming the holder on Ready while the cluster still converges")
+		Expect(conditionOf(server, v1.ConditionClusterReady).Reason).To(BeElementOf(
+			string(component.AliveCreating), string(component.AliveUpdating),
+		))
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+		Expect(ready.Message).To(Equal(taken.Message))
+
 		key := client.ObjectKeyFromObject(external)
 		Consistently(func(g Gomega) {
 			var live v1.DatabaseServerConfig
