@@ -133,6 +133,15 @@ describe("PresetDetail", () => {
     expect(screen.queryByLabelText("Type medium to confirm")).toBeNull();
   });
 
+  it("says that no cluster or claim uses an unused preset and no environment allows it", () => {
+    setup({ name: "spare" });
+    expect(
+      screen.getByText(
+        "No cluster or claim uses this preset, and no environment allows it.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("closes the delete review when another actor deletes the preset", () => {
     const { rerender } = setup({ name: "spare" });
     openDelete("spare");
