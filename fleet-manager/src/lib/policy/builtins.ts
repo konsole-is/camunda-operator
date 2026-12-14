@@ -8,7 +8,7 @@ import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
 import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
-import { classState } from "@/lib/serverclass/state";
+import { classState, type ServerClass } from "@/lib/serverclass/state";
 import { byCodeUnit, own } from "./json";
 import { parameterPolicies, resolve } from "./resolve";
 import type {
@@ -125,6 +125,11 @@ export type BuiltinContext = {
 
 type Fact = { label: string; value: string };
 
+const CLASS_LISTS = {
+  SearchServerClass: "searchServerClasses",
+  DatabaseServerClass: "databaseServerClasses",
+} as const satisfies Record<ServerClass["kind"], keyof Environment["spec"]>;
+
 /** builtinEntry returns the entry of registration when BUILTIN_CONTROLLER serves it and BUILTIN_OPTIONS has its name, else undefined. */
 export function builtinEntry(
   registration: PluginRegistration,
@@ -136,23 +141,22 @@ export function builtinEntry(
 }
 
 /**
- * builtinOption returns option with the data of its built-in entry, and
- * option itself for any other registration. It drops the hidden parameters.
- * A claim-editable preset or class parameter without an allowed list gets
- * choices: the objects that the Environment lists for its kind
- * (spec.presets.elasticsearchCluster or spec.databaseServerClasses), in that
- * order, else every object of the kind by name. A preset has its facts as
- * specs, and a class its controller and its state (classState). A search
- * server class gets the names of spec.searchServerClasses, in that order,
- * also without its object, with the facts of the object when objects holds
- * it. A claim-editable config parameter without an allowed list gets
- * allowed: the objects of its kind in namespace, by name, with the name as
- * the label. An empty list disables the option: "No <kind> in <namespace>",
- * or for presets and classes "No <kind> is offered". An option that is
- * disabled already keeps its reason. A locked parameter, or one with an
- * allowed list from the Environment, does not change. An option with a class
- * parameter and a claim-editable overrides parameter gets serverSize, with
- * the size offers of each class that context.objects holds.
+ * builtinOption returns option with the data of its built-in entry, and option
+ * itself for any other registration. It drops the hidden parameters. A
+ * claim-editable preset or class parameter without an allowed list gets
+ * choices: with an Environment, the objects of its kind that the Environment
+ * lists (spec.presets.elasticsearchCluster, spec.searchServerClasses, or
+ * spec.databaseServerClasses), in list order, and only those that
+ * context.objects holds. Without an Environment, every object of the kind by
+ * name. A preset has its facts as specs, and a class its controller and its
+ * state (classState). A claim-editable config parameter without an allowed list
+ * gets allowed: the objects of its kind in namespace, by name, with the name as
+ * the label. An empty list disables the option: "No <kind> in <namespace>", or
+ * for presets and classes "No <kind> is offered". An option that is disabled
+ * already keeps its reason. A locked parameter, or one with an allowed list
+ * from the Environment, does not change. An option with a class parameter and a
+ * claim-editable overrides parameter gets serverSize, with the size offers of
+ * each class of that kind that context.objects holds.
  */
 export function builtinOption(
   option: OptionView,
@@ -183,20 +187,11 @@ export function builtinOption(
         choices = { parameter: rule.name, items };
         return rule;
       }
-      if (source === "SearchServerClass") {
-        const items = listedItems(
-          context.objects.SearchServerClass ?? [],
-          context.environment?.spec.searchServerClasses,
-          context.environment !== undefined,
-        );
-        if (items.length === 0) empty.push(`No ${source} is offered`);
-        choices = { parameter: rule.name, items };
-        return rule;
-      }
-      if (source === "DatabaseServerClass") {
+      if (source === "SearchServerClass" || source === "DatabaseServerClass") {
+        const classes: readonly ServerClass[] = context.objects[source] ?? [];
         const items = presetItems(
-          context.objects.DatabaseServerClass ?? [],
-          context.environment?.spec.databaseServerClasses,
+          classes,
+          context.environment?.spec[CLASS_LISTS[source]],
           context.environment !== undefined,
           classFacts,
         );
@@ -230,8 +225,8 @@ export function builtinOption(
   };
 }
 
-// With an Environment, the cards show the preset list of the Environment for
-// the kind, because the claim controller refuses any other preset.
+// With an Environment, the cards show the list of the Environment for the
+// kind, because the claim controller refuses any other name.
 function presetItems<P extends { metadata: { name?: string } }>(
   presets: readonly P[],
   listed: readonly string[] | undefined,
@@ -251,20 +246,6 @@ function presetItems<P extends { metadata: { name?: string } }>(
   }));
 }
 
-// The claim policy accepts each class that the Environment lists, also one with no loaded object.
-function listedItems(
-  classes: readonly SearchServerClass[],
-  listed: readonly string[] | undefined,
-  withEnvironment: boolean,
-): { name: string; specs: Fact[] }[] {
-  if (!withEnvironment)
-    return presetItems(classes, undefined, false, classFacts);
-  return (listed ?? []).map((name) => {
-    const cls = classes.find((c) => c.metadata.name === name);
-    return { name, specs: cls ? classFacts(cls) : [] };
-  });
-}
-
 function elasticsearchFacts(preset: ElasticsearchClusterPreset): Fact[] {
   const { cluster } = preset.spec;
   return factsOf([
@@ -275,15 +256,15 @@ function elasticsearchFacts(preset: ElasticsearchClusterPreset): Fact[] {
   ]);
 }
 
-function classFacts(cls: DatabaseServerClass | SearchServerClass): Fact[] {
+function classFacts(cls: ServerClass): Fact[] {
   return factsOf([
     ["Controller", cls.spec.controller],
     ["State", classState(cls).text],
   ]);
 }
 
-// The parameters of a built-in database server whose values the overrides
-// of a claim replace.
+// The parameters of a built-in server whose values the overrides of a claim
+// replace.
 const SIZE_PARAMETERS = [
   "size",
   "instances",
@@ -291,19 +272,22 @@ const SIZE_PARAMETERS = [
   "retentionDays",
 ] as const;
 
-// The overrides parameter of a built-in database server takes the size
-// values of a claim.
+// The overrides parameter of a built-in server takes the size values of a
+// claim.
 function serverSizeOf(
   entry: BuiltinOption,
   registration: PluginRegistration,
   parameters: readonly ParameterRule[],
   context: BuiltinContext,
 ): OptionView["serverSize"] {
-  const classParameter = Object.entries(entry.lists).find(
-    ([, kind]) => kind === "DatabaseServerClass",
-  )?.[0];
+  const classEntry = Object.entries(entry.lists).find(
+    (pair): pair is [string, ServerClass["kind"]] =>
+      pair[1] === "DatabaseServerClass" || pair[1] === "SearchServerClass",
+  );
   const overrides = parameters.find((r) => r.name === "overrides");
-  if (!classParameter || !overrides?.claimEditable) return undefined;
+  if (!classEntry || !overrides?.claimEditable) return undefined;
+  const [classParameter, classKind] = classEntry;
+  const classes: readonly ServerClass[] = context.objects[classKind] ?? [];
   const properties = overrides.schema?.properties;
   const policies = parameterPolicies(registration, context.environment);
   const policy = "value" in policies ? policies.value : {};
@@ -341,7 +325,7 @@ function serverSizeOf(
       properties !== null &&
       Object.hasOwn(properties, "retentionDays"),
     offers: Object.fromEntries(
-      (context.objects.DatabaseServerClass ?? []).map((cls) => [
+      classes.map((cls) => [
         cls.metadata.name ?? "",
         (cls.spec.sizes ?? []).map((offer): SizeOffer => ({
           name: offer.name,
