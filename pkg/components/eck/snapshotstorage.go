@@ -412,9 +412,9 @@ func (s *SnapshotStorage) Keystore() bool {
 // only while storage needs keystore entries. Otherwise the component deletes
 // it when it carries the owner reference of server. A nil storage needs none.
 //
-// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
-// server belongs to somebody else, and empty otherwise. While it is set, a
-// guard keeps the apply off the Secret.
+// The clusterTaken message is the ClusterTakenMessage while an ECK resource of
+// the name of server exists that server does not control, and empty
+// otherwise. While it is set, the component writes no Secret.
 func KeystoreComponent(
 	server *v1.SearchServer,
 	storage *SnapshotStorage,

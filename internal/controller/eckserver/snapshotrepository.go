@@ -50,11 +50,10 @@ const (
 	registrationTimeout = 5 * time.Second
 )
 
-// registration is the record of a registration that converged. A replaced
-// ECK resource is a new Elasticsearch that holds no repository, and the
-// fingerprint does not see it.
 type registration struct {
-	fingerprint   string
+	fingerprint string
+	// A replaced ECK resource is a new Elasticsearch that holds no
+	// repository, and the fingerprint does not see it.
 	elasticsearch types.UID
 }
 
@@ -67,7 +66,7 @@ type registration struct {
 // registration, and a consumer keeps a name it can use.
 //
 // A repository that converged is not registered again while the server, the
-// bucket, and elasticsearch, the UID of the ECK resource, stay the same,
+// bucket, and the UID elasticsearch of the ECK resource, stay the same,
 // because Elasticsearch makes every data node write a test blob per
 // registration. The record is in memory, so a restart of the operator
 // registers each repository once more.

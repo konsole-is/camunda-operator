@@ -22,22 +22,23 @@ const (
 	// a contract that already exists and that this server does not control:
 	// spec.databaseServerConfig on ContractReady of a DatabaseServer, and
 	// spec.searchConfig on StorageContractReady of a SearchServer. Ready
-	// reports it too. The server does not write to it, so its consumers keep the endpoint and the
-	// credentials that they read. The server also refuses a contract with no
-	// owner. Such a contract is the bring-your-own-server API: a person wrote
-	// it for a server that the operator does not run.
-	// The message names the owner, or says that no owner controls it. Give this
+	// reports it too. The server does not write to it, so its consumers keep
+	// the endpoint and the credentials that they read. The server also refuses
+	// a contract with no owner. Such a contract is the bring-your-own-server
+	// API: a person wrote it for a server that the operator does not run. The
+	// message names the owner, or says that no owner controls it. Give this
 	// server a name of its own, or remove that contract.
 	ReasonContractTaken = "ContractTaken"
 	// ReasonClusterTaken is the reason of a server that derives the name of an
 	// existing cluster of the external operator that it does not control: a
 	// CloudNativePG cluster on ClusterReady of a DatabaseServer, and an ECK
-	// Elasticsearch on ElasticsearchReady of a SearchServer. Ready reports it
-	// too. The server does not write to that cluster and runs nothing itself, so the data of the
-	// other owner stays unchanged. The server publishes no contract for that
-	// cluster and sets up no backup of it. A DatabaseServer keeps the archive
-	// that it wrote before and its history. The message names the holder, or
-	// says that no owner controls it. Remove that cluster, or give this server
-	// a name of its own.
+	// Elasticsearch on ElasticsearchReady of a SearchServer and on each other
+	// condition of a component that the cluster stops. Ready reports it too.
+	// The server does not write to that cluster and runs nothing itself, so the
+	// data of the other owner stays unchanged. The server publishes no contract
+	// for that cluster and sets up no backup of it. A DatabaseServer keeps the
+	// archive that it wrote before and its history. The message names the
+	// holder, or says that no owner controls it. Remove that cluster, or give
+	// this server a name of its own.
 	ReasonClusterTaken = "ClusterTaken"
 )

@@ -224,11 +224,11 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionTrue, v1.ReasonHealthy)
 	})
 
-	// The names that the server derives are the names that the cluster of the
-	// ECK resource reads: its file realm, its keystore, its HTTPS Service, and
-	// the Secrets that ECK publishes for it. A server of a recreated name
-	// meets the ECK resource of its predecessor this way until the garbage
-	// collector removes it.
+	// The server derives the names that the cluster of the ECK resource reads,
+	// its file realm, roles, and keystore, and the names that ECK publishes
+	// for it, its HTTPS Service and Secrets. A server that is created again
+	// under its name meets the ECK resource of its predecessor until the
+	// garbage collector removes it.
 	It("writes nothing that the cluster of another owner reads", func() {
 		namespace := newNamespace()
 		settings := newSettings(providersv1.ECKSettingsSpec{

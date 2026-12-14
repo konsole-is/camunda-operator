@@ -294,7 +294,7 @@ func TestStageTakenNamesNamesTheClusterOnEveryComponentThatItStops(t *testing.T)
 }
 
 // Ready names a taken name whatever the components report. A taken ECK
-// resource wins.
+// resource wins over a taken SearchConfig.
 func TestTakenFailureNamesTheNameThatIsHeld(t *testing.T) {
 	t.Parallel()
 

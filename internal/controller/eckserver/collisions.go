@@ -66,8 +66,7 @@ func (r *Reconciler) contractTaken(
 
 // clusterTaken says why es, the ECK resource of the name the server derives,
 // is not this server's to write, and returns the empty string when this server
-// controls it. An ECK resource with no controller is taken: see
-// eck.ClusterTakenMessage.
+// controls it. An ECK resource that nothing controls is taken too.
 func clusterTaken(server *v1.SearchServer, es *esv1.Elasticsearch) string {
 	holder := metav1.GetControllerOf(es)
 	if holder != nil && holder.UID == server.UID {

@@ -102,9 +102,9 @@ const CamundaRole = `camunda:
 // reconcile the component through credentials.NewApplyClient for the
 // precondition to hold.
 //
-// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
-// server belongs to somebody else, and empty otherwise. While it is set, a
-// guard keeps the apply off both Secrets.
+// The clusterTaken message is the ClusterTakenMessage while an ECK resource of
+// the name of server exists that server does not control, and empty
+// otherwise. While it is set, the component writes neither Secret.
 func CredentialsComponent(
 	server *v1.SearchServer,
 	password credentials.Password,
@@ -138,8 +138,7 @@ func CredentialsComponent(
 		Build()
 }
 
-// userSecret renders the file-realm Secret with the Camunda user, password,
-// and the Camunda role.
+// userSecret is also the render that the exporter digest reads.
 func userSecret(server *v1.SearchServer, password credentials.Password) *corev1.Secret {
 	return &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{

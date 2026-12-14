@@ -78,8 +78,8 @@ type resolvedSpec struct {
 	contractTaken string
 	// clusterTaken says why the ECK resource of the name the server derives is
 	// not its own, and it is empty when the name is free or the server
-	// controls it. dataVolumes fills it in, not preCheck, because the clamp of
-	// the data volumes reads the same resource.
+	// controls it. Reconcile sets it from dataVolumes, not preCheck, because
+	// the clamp of the data volumes reads the same resource.
 	clusterTaken string
 }
 
@@ -141,9 +141,9 @@ type Reconciler struct {
 	// then or never, so the answer is fixed for the life of the process.
 	eckInstalled bool
 	// registeredRepositories holds, per server, the registration of its
-	// snapshot repository that last converged, so an
-	// unchanged repository is not verified on every reconcile. It is in
-	// memory on purpose: a restart verifies each repository once.
+	// snapshot repository that last converged, so an unchanged repository is
+	// not verified on every reconcile. It is in memory on purpose: a restart
+	// verifies each repository once.
 	registeredRepositories sync.Map
 }
 
@@ -178,9 +178,9 @@ type Reconciler struct {
 //
 // Status is written once per reconcile, by the deferred flush. A failed
 // pre-check applies nothing, so the resources of an earlier reconcile stay as
-// they are, and it removes the SnapshotRepositoryReady condition. So does a
-// taken ECK resource. A suspended server registers nothing and keeps that
-// condition as it is.
+// they are, and it removes the SnapshotRepositoryReady condition. A taken ECK
+// resource removes that condition too. A suspended server registers nothing
+// and keeps that condition as it is.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	var server v1.SearchServer
 	if err := r.Get(ctx, req.NamespacedName, &server); err != nil {

@@ -392,10 +392,10 @@ func retainsVolumes(values Resolved) bool {
 // leaves that SearchConfig as it is. The caller reports v1.ReasonContractTaken
 // over the block.
 //
-// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
-// server belongs to somebody else, and empty otherwise. While it is set and
-// contractTaken is not, the feature gate is off and the component deletes the
-// SearchConfig that server published.
+// The clusterTaken message is the ClusterTakenMessage while an ECK resource of
+// the name of server exists that server does not control, and empty
+// otherwise. While it is set and contractTaken is not, the component reports
+// Disabled and deletes the SearchConfig that server published.
 func StorageContractComponent(
 	server *v1.SearchServer,
 	values Resolved,
@@ -500,8 +500,6 @@ func ClusterTakenMessage(name string, holder *metav1.OwnerReference) string {
 	)
 }
 
-// controlledBy names holder, the controller of an object, or says that no
-// owner controls it.
 func controlledBy(holder *metav1.OwnerReference) string {
 	if holder == nil {
 		return "no owner controls it"

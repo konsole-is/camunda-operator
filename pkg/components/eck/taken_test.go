@@ -38,8 +38,8 @@ import (
 )
 
 // An ECK resource that nothing controls holds data that the server did not
-// build. The component applies nothing over it, suspended or not, because a
-// suspension deletes the ECK resource.
+// build. The component reports Blocked on it, suspended or not, and writes
+// nothing.
 func TestATakenClusterKeepsTheElasticsearchOfItsHolder(t *testing.T) {
 	for _, suspend := range []bool{false, true} {
 		t.Run(map[bool]string{false: "running", true: "suspended"}[suspend], func(t *testing.T) {

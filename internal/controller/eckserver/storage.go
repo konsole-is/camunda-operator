@@ -57,8 +57,8 @@ const (
 // of the data claim and the requested storage annotations of the applied ECK
 // resource when that resource exists. requestedClass is nil when the resource
 // has no requested class annotation. uid is the UID of that resource. taken
-// says why an ECK resource of the name of the server is not the server's, and
-// the volumes of that resource are then not the server's either.
+// says why an ECK resource of the name of the server is not the server's. The
+// other fields are then empty.
 type dataVolumes struct {
 	volumes        []v1.VolumeStatus
 	applied        *corev1.PersistentVolumeClaimSpec

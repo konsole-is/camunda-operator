@@ -74,9 +74,10 @@ const (
 // gracePeriod is the time that the exporter has to become ready before
 // MetricsReady reports Degraded or Down. Zero keeps the progress reason.
 //
-// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
-// server belongs to somebody else, and empty otherwise. While it is set, the
-// component is disabled as if monitoring were off.
+// The clusterTaken message is the ClusterTakenMessage while an ECK resource of
+// the name of server exists that server does not control, and empty
+// otherwise. While it is set, the component is disabled as if monitoring were
+// off.
 func MetricsComponent(
 	server *v1.SearchServer,
 	values Resolved,
