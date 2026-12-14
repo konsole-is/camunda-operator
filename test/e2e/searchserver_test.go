@@ -145,11 +145,15 @@ var _ = Describe("SearchServer", Ordered, Label(utils.LabelSearchServer), func()
 	})
 
 	AfterAll(func() {
-		By("removing the release, the class, its settings, and the test namespace")
+		By("removing the server, the release, the test namespace, the class, and its settings")
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", esNamespace, "--ignore-not-found", "--wait=false",
+		)
 		_, _ = utils.Kubectl("delete", ccReleaseResource, esRelease, "--ignore-not-found")
-		_, _ = utils.Kubectl("delete", searchServerClassResource, esClass, "--ignore-not-found")
-		_, _ = utils.Kubectl("delete", eckSettingsResource, esClass, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", esNamespace, "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl("delete", searchServerClassResource, esClass, "--ignore-not-found", "--wait=false")
+		_, _ = utils.Kubectl("delete", eckSettingsResource, esClass, "--ignore-not-found", "--wait=false")
 	})
 
 	// The AfterEach dumps before the AfterAll deletes the namespace. A
