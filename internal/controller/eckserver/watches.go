@@ -22,6 +22,7 @@ import (
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -84,6 +85,7 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 			),
 		).
 		Watches(&corev1.ServiceAccount{}, r.enqueueForServiceAccount(), builder.OnlyMetadata).
+		Watches(&corev1.PersistentVolumeClaim{}, enqueueForDataClaim()).
 		Named(controllerName).
 		Complete(r)
 }
@@ -113,5 +115,19 @@ func (r *Reconciler) enqueueForServiceAccount() handler.EventHandler {
 		}
 
 		return requests
+	})
+}
+
+// enqueueForDataClaim maps a PersistentVolumeClaim event to the server that
+// ECK labels it with, so a resize outside the spec updates status.volumes.
+// The ECK resource carries the name of its server.
+func enqueueForDataClaim() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
+		name, ok := o.GetLabels()[eck.ECKClusterNameLabel]
+		if !ok {
+			return nil
+		}
+
+		return []reconcile.Request{{NamespacedName: types.NamespacedName{Namespace: o.GetNamespace(), Name: name}}}
 	})
 }

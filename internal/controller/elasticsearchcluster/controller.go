@@ -24,8 +24,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -633,8 +631,7 @@ func readyWithRepository(
 }
 
 // dataVolumes lists the data volumes of cluster. ECK labels the claims with
-// the cluster name, and the data claims carry the data volume claim name as
-// prefix.
+// the cluster name.
 func (r *ElasticsearchClusterReconciler) dataVolumes(
 	ctx context.Context,
 	cluster *providersv1.ElasticsearchCluster,
@@ -648,17 +645,7 @@ func (r *ElasticsearchClusterReconciler) dataVolumes(
 		return dataVolumes{}, fmt.Errorf("listing data volume claims of %q: %w", cluster.Name, err)
 	}
 
-	var volumes dataVolumes
-	for i := range claims.Items {
-		claim := &claims.Items[i]
-		if !strings.HasPrefix(claim.Name, components.DataVolumeClaimName+"-") {
-			continue
-		}
-		if capacity, ok := claim.Status.Capacity[corev1.ResourceStorage]; ok {
-			volumes.volumes = append(volumes.volumes, v1.VolumeStatus{Name: claim.Name, Capacity: capacity})
-		}
-	}
-	slices.SortFunc(volumes.volumes, func(a, b v1.VolumeStatus) int { return strings.Compare(a.Name, b.Name) })
+	volumes := dataVolumes{volumes: eck.DataVolumes(claims.Items)}
 
 	// Read live: a cache that missed the last apply holds an old request, and
 	// the clamp reports the same shrink again.
@@ -671,7 +658,7 @@ func (r *ElasticsearchClusterReconciler) dataVolumes(
 		}
 		return dataVolumes{}, fmt.Errorf("reading applied Elasticsearch %q: %w", cluster.Name, err)
 	}
-	volumes.applied = appliedDataClaim(&es)
+	volumes.applied = eck.AppliedDataClaim(&es)
 	volumes.requested = es.Annotations[components.RequestedStorageSizeAnnotation]
 	if class, ok := es.Annotations[components.RequestedStorageClassAnnotation]; ok {
 		volumes.requestedClass = &class
@@ -679,20 +666,6 @@ func (r *ElasticsearchClusterReconciler) dataVolumes(
 	volumes.foreign = metav1.GetControllerOf(&es) != nil && !metav1.IsControlledBy(&es, cluster)
 
 	return volumes, nil
-}
-
-// appliedDataClaim returns the spec of the data volume claim of the applied
-// ECK CR, or nil when the CR has none.
-func appliedDataClaim(es *esv1.Elasticsearch) *corev1.PersistentVolumeClaimSpec {
-	for _, nodeSet := range es.Spec.NodeSets {
-		for _, claim := range nodeSet.VolumeClaimTemplates {
-			if claim.Name == components.DataVolumeClaimName {
-				return &claim.Spec
-			}
-		}
-	}
-
-	return nil
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing

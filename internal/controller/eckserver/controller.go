@@ -127,9 +127,10 @@ type Reconciler struct {
 // Reconcile converges a SearchServer of a class that this controller serves.
 // A server of any other class gets no write, no event, and no metrics series.
 // For a served server, it lists the fields that the class ignores, runs the
-// pre-checks, reconciles the credentials, keystore, elasticsearch,
-// storage-contract, and metrics components, and derives Ready from the first
-// four.
+// pre-checks, keeps the size and the class of the data volumes that are
+// already there, reconciles the credentials, keystore, elasticsearch,
+// storage-contract, and metrics components, derives Ready from the first
+// four, and lists the data volumes in status.volumes.
 //
 // Status is written once per reconcile, by the deferred flush. A failed
 // pre-check applies nothing, so the resources of an earlier reconcile stay as
@@ -176,13 +177,29 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	server.Status.Version = resolved.values.Version
 
-	built, err := r.buildComponents(ctx, &server, resolved.values)
+	existing, err := r.dataVolumes(ctx, &server)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	requested := eck.RequestedStorage{
+		Size:             r.keepAppliedStorageSize(&server, &resolved.values, existing),
+		StorageClassName: r.keepAppliedStorageClass(&server, &resolved.values, existing),
+	}
+
+	built, err := r.buildComponents(ctx, &server, resolved.values, requested)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.all())
 	conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
+
+	volumes, err := r.dataVolumes(ctx, &server)
+	if err != nil {
+		return ctrl.Result{}, errors.Join(reconcileErr, err)
+	}
+	server.Status.Volumes = volumes.volumes
+
 	if reconcileErr != nil {
 		return ctrl.Result{}, reconcileErr
 	}
@@ -194,12 +211,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 // buildComponents builds the components in dependency order: credentials,
 // keystore, elasticsearch, and storage contract, which make up Ready, and the
-// metrics component apart. The password comes from the user Secret that
+// metrics component apart. The ECK resource carries requested in its
+// requested storage annotations. The password comes from the user Secret that
 // exists, so it stays stable after creation. To rotate it, delete the Secret.
 func (r *Reconciler) buildComponents(
 	ctx context.Context,
 	server *v1.SearchServer,
 	values eck.Resolved,
+	requested eck.RequestedStorage,
 ) (serverComponents, error) {
 	password, err := credentials.LookupOrNew(
 		ctx, r.APIReader,
@@ -221,7 +240,7 @@ func (r *Reconciler) buildComponents(
 	}
 
 	elasticsearchComp, err := eck.ElasticsearchComponent(
-		server, values, eck.RequestedStorage{}, nil, r.GracePeriods.Datastore,
+		server, values, requested, nil, r.GracePeriods.Datastore,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building elasticsearch component: %w", err)
