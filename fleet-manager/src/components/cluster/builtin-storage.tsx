@@ -32,17 +32,16 @@ const CLASS_KINDS = {
  * state of the class, the version, the earliest restore point, the
  * recovery, the fields that the class does not use, and the PostgreSQL
  * parameters that the server runs, from status.parameters, with a note that
- * a change can restart the instances. Then the conditions, which for a
- * DatabaseServer hold ParametersReady. A field that the status does not
- * hold says "Not reported yet". unread holds the kinds that the page could
- * not read or that are out of date: while it holds the kind of storage, the
- * box names that kind, and for an object that it has, it shows the
- * conditions as Not known, gives Not known in place of "Not reported yet",
- * and says nothing of missing volumes. While it holds the class kind of the
- * server, SearchServerClass or DatabaseServerClass, the state of the class
- * is Not known. Only the class of a DatabaseServer links to its page. An
- * object that is not in the namespace shows nothing, unless its kind is
- * unread. now is the time that the ages count to.
+ * a change can restart the instances. Then the conditions. A field that the
+ * status does not hold says "Not reported yet". unread holds the kinds that
+ * the page could not read or that are out of date: while it holds the kind
+ * of storage, the box names that kind, and for an object that it has, it
+ * shows the conditions as Not known, gives Not known in place of "Not
+ * reported yet", and says nothing of missing volumes. While it holds the
+ * class kind of the server, SearchServerClass or DatabaseServerClass, the
+ * state of the class is Not known. An object that is not in the namespace
+ * shows nothing, unless its kind is unread. now is the time that the ages
+ * count to.
  */
 export function BuiltinStorage({
   storage,

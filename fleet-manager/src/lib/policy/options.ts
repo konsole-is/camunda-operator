@@ -23,9 +23,8 @@ import type {
  * of its choices, and allowedLists when every choice is a list. A value of a
  * choice, or a list of such values, is given as the names of the choices. A
  * locked parameter carries lockedSummary of its value and choices, and no value.
- * A locked parameter without a policy value shows the default of its schema,
- * the value that the server gets. A parameterValues that is not an object
- * counts as no values.
+ * A locked parameter without a policy value shows the default of its property
+ * in the schema. A parameterValues that is not an object counts as no values.
  */
 export function claimEditable(
   registration: PluginRegistration,
