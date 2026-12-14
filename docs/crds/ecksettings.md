@@ -1,6 +1,6 @@
 # ECKSettings
 
-`ECKSettings` is a cluster-scoped kind in the group `providers.camunda.io/v1`. It holds the settings that the operator applies to each [SearchServer](searchserver.md) that runs on ECK. A [SearchServerClass](searchserverclass.md) of the controller `camunda.io/eck` points to it with `parametersRef`. The settings apply to every server of each class that points to them.
+`ECKSettings` is a cluster-scoped kind in the group `providers.camunda.io`, version `v1`. It holds the settings that the operator applies to each [SearchServer](searchserver.md) that runs on ECK. A [SearchServerClass](searchserverclass.md) of the controller `camunda.io/eck` points to it with `parametersRef`. The settings apply to every server of each class that points to them.
 
 The operator creates the settings `default` when it starts and no object of that name exists. The class `eck` points to `default`. The operator never changes an existing object, so your edits stay. If you delete `default`, the operator creates it again at its next start.
 
@@ -40,7 +40,7 @@ spec:
   # ... the rest of your settings
 ```
 
-The StorageClass of a server cannot change after its Elasticsearch runs. If you change `storageClassName` later, a running server keeps its StorageClass and records a Warning event with reason `StorageClassChangeIgnored`. A new server takes the new StorageClass. A suspended server takes it when it resumes, and the volumes that the suspension kept keep their old StorageClass. See [Size and storage](searchserver.md#size-and-storage).
+The StorageClass of a server cannot change once the server runs. If you change `storageClassName` later, a running server keeps its StorageClass and records a Warning event with reason `StorageClassChangeIgnored`. A new server takes the new StorageClass. A suspended server takes it when it resumes, and the volumes that the suspension kept keep their old StorageClass.
 
 ## Data volumes on deletion
 
@@ -138,7 +138,7 @@ spec:
 
 ## Deletion
 
-The operator does not keep settings that a class points to. When they are gone, each class that points to them reports `Accepted` `False` with reason `InvalidParameters`. Its servers report `Ready` `False` with reason `ClassNotAccepted`, and their Elasticsearch keeps running. Create the settings again to clear both.
+The operator does not keep settings that a class points to. When they are gone, each class that points to them reports `Accepted` `False` with reason `InvalidParameters`. Its servers report `Ready` `False` with reason `ClassNotAccepted`, and the servers keep running. Create the settings again to clear both.
 
 ## Status
 

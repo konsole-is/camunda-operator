@@ -42,7 +42,7 @@ spec:
   # ... the rest of your cluster
 ```
 
-The name of the server must start with a lowercase letter, hold only lowercase letters, digits, and `-`, and be 36 characters or shorter. The class `eck` gives its ECK `Elasticsearch` resource the name of the server.
+When you create the server, its name must be a DNS-1035 label of 36 characters or fewer. It starts with a lowercase letter, holds only lowercase letters, digits, and `-`, and ends with a letter or a digit. The class `eck` gives its ECK `Elasticsearch` resource the name of the server.
 
 ```mermaid
 graph LR
@@ -64,9 +64,9 @@ NAME            READY   REASON    CLASS   AGE
 my-cluster-es   True    Healthy   eck     12m
 ```
 
-Only the controller that the class names writes the status of the server. A server of a class that does not exist has no status, and its `READY` column stays empty. The same is true for a class that names another controller, and for a class whose controller never ran. When the controller stops later, the server keeps its last status, and nothing updates it. Create the class, or install the plugin that serves it.
+A server gets its status only from the controller that its class names. A server without status has a class that does not exist, or that no running controller serves. Check the class.
 
-If the settings of the class do not resolve, the server reports `Ready` `False` with reason `ClassNotAccepted`. For example, the settings object is missing. The message names the class and the cause. The Elasticsearch that runs does not change. A class with an invalid size offer is not accepted either, but its servers keep running.
+If the settings of the class do not resolve, the server reports `Ready` `False` with reason `ClassNotAccepted`. For example, the settings object is missing. The message names the class and the cause. The server keeps running.
 
 ```yaml
 status:
@@ -78,8 +78,6 @@ status:
 ```
 
 Correct the class or its settings, as [SearchServerClass](searchserverclass.md#status) describes.
-
-A class that does not run the engine of the server reports `Ready` `False` with reason `EngineNotServed`. The class `eck` runs only `elasticsearch`.
 
 ### The fields that a class reads
 
@@ -110,7 +108,7 @@ The settings of the class hold the rest, such as the scheduling, extra environme
 
 ## Size and storage
 
-`spec.size.resources` is the CPU and memory of each node. `spec.instances` is the number of nodes, 1 by default. One node has no failover. If its node goes away, the server is down until the volume is attached again.
+`spec.size.resources` is the CPU and memory of each node. `spec.instances` is the number of nodes, 1 by default. One node has no failover. If its Kubernetes node goes away, the server is down until the volume is attached again.
 
 `spec.storage.size` is the size of the data volume of each node. `spec.storage.className` names its StorageClass.
 
@@ -137,11 +135,11 @@ spec:
 
 Without `size.resources`, the server reports `Ready` `False` with reason `SizeFormMissing`. Without `storage.size`, the reason is `StorageSizeMissing`.
 
-A volume cannot shrink. Once `storage.size` is set, the API server refuses a smaller value and refuses to remove it. If you raise the size, the volumes grow in place when the StorageClass allows volume expansion.
+A volume cannot shrink. Once `storage.size` is set, the API server refuses a smaller value and refuses to remove it. If you raise the size, the volumes grow when the StorageClass allows volume expansion.
 
-A volume that is already larger than `storage.size` keeps its size. The server then records a Warning event with reason `StorageShrinkIgnored`. This happens, for example, when a new server attaches the kept volumes of a deleted server of the same name. To get a smaller volume, delete the server and its volumes, and create it again.
+A volume that is already larger than `storage.size` keeps its size, and the server records a Warning event with reason `StorageShrinkIgnored`. See [Data volumes on deletion](ecksettings.md#data-volumes-on-deletion).
 
-`storage.className` cannot change once set. Without it, the volumes use the `storageClassName` of the settings of the class, else the default StorageClass of the Kubernetes cluster. The StorageClass of the volumes cannot change after Elasticsearch runs. If the settings name another StorageClass later, the server keeps its StorageClass and records a Warning event with reason `StorageClassChangeIgnored`. A suspended server takes the new StorageClass when it resumes. The volumes that the suspension kept keep their old StorageClass.
+`storage.className` cannot change once set. Without it, the volumes use the `storageClassName` of the settings of the class, else the default StorageClass of the Kubernetes cluster. A later change of the settings does not move a running server. See [Storage](ecksettings.md#storage).
 
 ## Endpoints and credentials
 
@@ -195,7 +193,7 @@ A bucket that does not exist, or whose settings Elasticsearch cannot use, gives 
 
 The Elasticsearch pods run under the ServiceAccount of `spec.identity.serviceAccountName`. Without it, the class `eck` uses the server name and `-es`, here `my-cluster-es-es`. The name cannot change after you create the server. The principal to bind in the cloud is `system:serviceaccount:my-cluster-ns:my-cluster-es-es`.
 
-The server creates the ServiceAccount and owns it. The account goes with the server when you delete it. This is also true for an account of that name that existed before and that no other owner controlled. So do not name a ServiceAccount that other workloads share. If another owner controls an account of that name, `ElasticsearchReady` reports `Blocked`, and the server does not write its Elasticsearch.
+The server creates the ServiceAccount and owns it. The account goes with the server when you delete it. This is also true for an account of that name that existed before and that no other owner controlled. So do not name a ServiceAccount that other workloads share. If another owner controls an account of that name, `ElasticsearchReady` reports `Blocked`, and the server does not start.
 
 If the bucket uses workload identity, the server puts its annotation on the ServiceAccount. Add your own annotations with `spec.identity.serviceAccountAnnotations`. A value that you set wins over the annotation of the same key that the class adds.
 
@@ -220,7 +218,7 @@ When the settings of the class turn on monitoring, each server runs the Promethe
 
 ## Suspend
 
-`spec.suspend: true` stops the Elasticsearch nodes and keeps their data volumes. The exporter stops too. `Ready` stays `True` with reason `Suspended`, and `MetricsReady` reports `Suspended`.
+`spec.suspend: true` stops the Elasticsearch nodes and keeps their data volumes. The exporter stops too. `Ready` stays `True` with reason `Suspended`.
 
 The published contract stays, but the server does not answer. Suspend a server only after every cluster that uses it is suspended.
 
@@ -241,16 +239,13 @@ spec:
   # ... the rest of your server
 ```
 
-A server with neither reports `Ready` `False` with reason `InvalidReference`. The message names the release and the engine:
+Without a version, `Ready` is `False` with reason `InvalidReference`. The message says why:
 
-```yaml
-status:
-  conditions:
-    - type: Ready
-      status: "False"
-      reason: InvalidReference
-      message: CamundaRelease "camunda-8-10" has no version for the engine elasticsearch, and the server sets none
-```
+| Case | Message |
+| --- | --- |
+| No `version` and no `releaseRef` | `the server sets no version for the engine elasticsearch and names no releaseRef` |
+| The release has no version for the engine | `CamundaRelease "camunda-8-10" has no version for the engine elasticsearch, and the server sets none` |
+| The release does not exist | `CamundaRelease "camunda-8-10" not found` |
 
 Camunda 8.9 supports Elasticsearch 8.19 or later, or 9.2 or later. Camunda 8.10 supports Elasticsearch 8.19 or later, or 9.4 or later. See [Supported environments](https://docs.camunda.io/docs/reference/supported-environments/#component-requirements). A server serves the clusters of each of these minors. It refuses a version below 8.19, and 9.0 and 9.1, with reason `UnsupportedVersion`:
 
@@ -265,31 +260,31 @@ status:
 
 A `CamundaCluster` on 8.10 refuses a server on 9.2 or 9.3 with reason `UnsupportedVersion`. See [Secondary storage](camundacluster.md#secondary-storage).
 
-`status.version` is the version that the server runs.
+`status.version` is the version that the server is set to run.
 
 ## Settings references
 
-The settings of the class can name Secrets and ConfigMaps, in `extraEnv`, `extraEnvFrom`, and `secureSettings`. Each one must exist in the namespace of the server. A missing Secret, or a Secret that lacks a key, gives `Ready` `False` with reason `MissingSecret`. A missing ConfigMap, or one that lacks a key, gives `InvalidReference`. The message names the settings and the object:
+The settings of the class can name Secrets and ConfigMaps, in `extraEnv`, `extraEnvFrom`, and `secureSettings`. Each one must exist in the namespace of the server. A missing ConfigMap, or one that lacks a key, gives `Ready` `False` with reason `InvalidReference`. A missing Secret, or a Secret that lacks a key, gives `MissingSecret`. The message names the settings and the object:
 
 ```yaml
 status:
   conditions:
     - type: Ready
       status: "False"
-      reason: MissingSecret
-      message: 'ECKSettings "default": Secret my-cluster-ns/es-extra-env not found'
+      reason: InvalidReference
+      message: 'ECKSettings "default": ConfigMap my-cluster-ns/es-extra-env not found'
 ```
 
-A reference with `optional: true` is not checked. Create the object in the namespace of the server, or remove it from the settings. See [Extra environment and keystore entries](ecksettings.md#extra-environment-and-keystore-entries).
+A reference in `extraEnv` or `extraEnvFrom` with `optional: true` is not checked. Each Secret of `secureSettings` is always checked. Create the object in the namespace of the server, or remove it from the settings. See [Extra environment and keystore entries](ecksettings.md#extra-environment-and-keystore-entries).
 
 ## Name collisions
 
 The server never writes on an object that another owner holds under a name that the server uses. Each case shows on a condition and on `Ready`, and the message names the owner, or says that no owner controls it:
 
-- A `SearchConfig` of the name in `spec.searchConfig` that this server does not control: `StorageContractReady` and `Ready` report `ContractTaken`. This includes a `SearchConfig` that a person wrote. The server publishes nothing, and the contract keeps its endpoint and credentials.
+- A `SearchConfig` of the name in `spec.searchConfig` that this server does not control: `StorageContractReady` and `Ready` report `ContractTaken`. This includes a `SearchConfig` that a person wrote. The existing `SearchConfig` stays as it is.
 - An ECK `Elasticsearch` of the server name that this server does not control: `Ready` reports `ClusterTaken`. So do `ElasticsearchReady`, `CredentialsReady`, and `StorageContractReady`. `KeystoreReady` reports it while the bucket needs keystore entries, and `MetricsReady` while monitoring is on. `StorageContractReady` reports `ContractTaken` instead while the `SearchConfig` is taken too.
 
-While the `Elasticsearch` name is taken, the server writes nothing that the other Elasticsearch reads. It removes its contract and its exporter, registers no snapshot repository, and clears `status.snapshotRepository`. `ClusterTaken` shows also on a suspended server, in place of `Suspended`. The server deletes the ServiceAccount `my-cluster-es-es` when it owns it, because the pods of the other Elasticsearch can run under that name. An account that `identity.serviceAccountName` names stays as it is.
+While the `Elasticsearch` name is taken, the server does not touch the other `Elasticsearch` or its data. The server has no contract, no exporter, and no snapshot repository, and `status.snapshotRepository` is empty. A suspended server shows `ClusterTaken` too. The server deletes its ServiceAccount `my-cluster-es-es` when it owns it, and leaves an account that `identity.serviceAccountName` names as it is.
 
 ```yaml
 status:
@@ -304,7 +299,7 @@ Remove the other object, or give this server a name of its own.
 
 ## Deletion
 
-Deleting a `SearchServer` of the class `eck` removes the ECK `Elasticsearch`, the Secrets of the user, and the exporter. It also removes the ServiceAccount of the pods and the published contract. The data volumes follow `persistentVolumeClaimRetentionPolicy.whenDeleted` of the settings of the class. With `Delete`, the default, they go with the server. With `Retain`, they stay, and a later server of the same name attaches them again. The snapshots in the bucket stay. If you no longer need them, remove them yourself.
+Deleting a `SearchServer` of the class `eck` removes the ECK `Elasticsearch`, the Secrets of the user, and the exporter. It also removes the ServiceAccount of the pods and the published contract. The data volumes follow `persistentVolumeClaimRetentionPolicy.whenDeleted` of the settings of the class. See [Data volumes on deletion](ecksettings.md#data-volumes-on-deletion). The snapshots in the bucket stay. If you no longer need them, remove them yourself.
 
 ## Status
 
@@ -327,7 +322,7 @@ status:
       reason: Healthy
     - type: KeystoreReady
       status: "True"
-      reason: Disabled
+      reason: Healthy
     - type: ElasticsearchReady
       status: "True"
       reason: Healthy
@@ -341,8 +336,6 @@ status:
       status: "True"
       reason: Disabled
 ```
-
-The reasons `ClassNotAccepted`, `EngineNotServed`, `SizeFormMissing`, `StorageSizeMissing`, `ContractTaken`, and `ClusterTaken` mean the same for every class. A class reports `StorageSizeMissing` only when it needs `storage.size`, and the class `eck` needs it. The other condition types and reasons below are those of the class `eck`.
 
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
@@ -358,7 +351,7 @@ The reasons `ClassNotAccepted`, `EngineNotServed`, `SizeFormMissing`, `StorageSi
 | `Ready` | `ECKNotInstalled` | The Kubernetes cluster did not serve the ECK kinds when the operator started. | Install ECK, then restart the operator. |
 | `Ready` | `Suspended` | `Ready` is `True`. `spec.suspend` is true and the nodes are stopped. | Nothing. To wait for a serving server, require `Ready=True` and a reason other than `Suspended`. |
 | `Ready` | `ContractTaken`, `ClusterTaken` | Another owner holds a name that the server uses. | See [Name collisions](#name-collisions). |
-| `Ready` | `Creating`, `Updating`, `Blocked`, `Failing`, `Degraded`, `Down`, `Error` | A condition below holds `Ready` back. The message names it. | Read the condition that is not `True`. |
+| `Ready` | `Creating`, `Updating`, `Blocked`, `Failing`, `Degraded`, `Down`, `Error` | A condition below holds `Ready` back. The message names it. `Error` means that a write of a resource of the server failed. | Read the condition that is not `True`. |
 | `ElasticsearchReady` | `Creating`, `Updating` | ECK is starting or changing the nodes, the health is yellow, or no pod is Ready yet. | Wait. |
 | `ElasticsearchReady` | `Healthy` | The health is green and at least one pod is Ready. | Nothing. |
 | `ElasticsearchReady` | `Failing` | The health is red, or ECK lost contact with Elasticsearch. | Read the ECK `Elasticsearch` `my-cluster-es` for the cause. |
@@ -367,8 +360,7 @@ The reasons `ClassNotAccepted`, `EngineNotServed`, `SizeFormMissing`, `StorageSi
 | `ElasticsearchReady` | `Suspending`, `Suspended` | `spec.suspend` is true. | Nothing. |
 | `ElasticsearchReady`, `CredentialsReady`, `KeystoreReady`, `StorageContractReady`, `MetricsReady` | `ClusterTaken` | An ECK `Elasticsearch` of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `CredentialsReady` | `Healthy` | The Secrets of the user `camunda` exist. | Nothing. |
-| `KeystoreReady` | `Disabled` | The bucket needs no keystore entries, or the server has no bucket. | Nothing. |
-| `KeystoreReady` | `Healthy` | The keystore entries of the bucket exist. | Nothing. |
+| `KeystoreReady` | `Healthy` | The keystore entries of the bucket exist, or the server needs none. | Nothing. |
 | `StorageContractReady` | `Blocked` | The user Secret does not exist yet. | Wait. |
 | `StorageContractReady` | `ContractTaken` | The `SearchConfig` name belongs to another owner, or to no owner. | See [Name collisions](#name-collisions). |
 | `StorageContractReady` | `Healthy` | The contract is published. | Nothing. |
@@ -376,13 +368,13 @@ The reasons `ClassNotAccepted`, `EngineNotServed`, `SizeFormMissing`, `StorageSi
 | `SnapshotRepositoryReady` | `ConnectionFailed` | Elasticsearch did not answer, or it refused the registration. | Make sure that the bucket, its credentials, and the identity of the pods are correct. The server tries again on its own. |
 | `SnapshotRepositoryReady` | `MissingSecret` | A Secret that ECK creates with the server does not exist yet. | Wait. |
 | `MetricsReady` | `Disabled` | Monitoring is off. | Nothing. |
-| `MetricsReady` | `Suspended` | `spec.suspend` is true. | Nothing. |
+| `MetricsReady` | `Suspended` | `spec.suspend` is true and monitoring is on. With monitoring off, the reason stays `Disabled`. | Nothing. |
 | `MetricsReady` | `Healthy` | The exporter is ready. | Nothing. |
 | `MetricsReady` | `Creating`, `Updating`, `Failing`, `Degraded`, `Down` | The exporter is not ready. After the grace period, 30 minutes by default, the reason is `Degraded` or `Down`. | Read the Deployment `my-cluster-es-es-exporter`. |
 
 `MetricsReady` never affects `Ready`. `SnapshotRepositoryReady` affects `Ready` only on a server with a bucket.
 
-`status.version` is the version that the server runs. It is empty until the server resolves its references for the first time. `status.snapshotRepository` is the registered snapshot repository. `status.volumes` lists the bound data volumes, sorted by name, each with `name` and `capacity`. `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads).
+`status.version` is the version that the server is set to run. It is empty until the server resolves its references for the first time. `status.snapshotRepository` is the registered snapshot repository. `status.volumes` lists the bound data volumes, sorted by name, each with `name` and `capacity`. `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads).
 
 `status.provider` is the state that the controller of the class keeps for the server. Its keys are not part of the API, and they can change in any release. Do not read them in a script or a tool.
 
@@ -394,7 +386,7 @@ The [API reference](api-reference.md#searchserver) lists every field of `SearchS
 
 ## Validation rules
 
-- `metadata.name` must be a DNS-1035 label of 36 characters or fewer: lowercase letters, digits, and `-`, starting with a letter.
+- On create, `metadata.name` must be a DNS-1035 label of 36 characters or fewer. It starts with a lowercase letter and ends with a letter or a digit.
 - `class`, `engine`, and `searchConfig` are required.
 - `class` cannot change: `class is immutable`. `engine` cannot change: `engine is immutable`.
 - `engine` is `elasticsearch`.

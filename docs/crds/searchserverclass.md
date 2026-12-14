@@ -54,7 +54,7 @@ spec:
     name: ssd
 ```
 
-If the settings object does not exist, or is of a kind that the controller does not read, `Accepted` is `False` with reason `InvalidParameters`. Each server of the class then reports `Ready` `False` with reason `ClassNotAccepted`. The Elasticsearch that runs does not change.
+If the settings object does not exist, or is of a kind that the controller does not read, `Accepted` is `False` with reason `InvalidParameters`. Each server of the class then reports `Ready` `False` with reason `ClassNotAccepted`. The servers keep running.
 
 ## Sizes
 
