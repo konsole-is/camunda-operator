@@ -101,14 +101,14 @@ same cluster-scoped name `my-platform-config`, with `method: basic`. An apply
 of it replaces the OIDC configuration here, and the management plane loses its
 identity provider.
 
-Take the namespace and the Elasticsearch cluster from it:
+Take the namespace and the search server from it:
 
 ```sh
 kubectl apply -f config/example/camunda-cluster/elasticsearch/01-namespace.yaml
-kubectl apply -f config/example/camunda-cluster/elasticsearch/02-elasticsearch-cluster.yaml
+kubectl apply -f config/example/camunda-cluster/elasticsearch/02-search-server.yaml
 ```
 
-That `ElasticsearchCluster` needs the prerequisites in
+That `SearchServer` needs the prerequisites in
 [its README](../../camunda-cluster/elasticsearch).
 
 Its `04-camunda-cluster.yaml` is written for basic authentication. Copy that

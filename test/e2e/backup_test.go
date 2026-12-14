@@ -32,7 +32,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/logicalbackup"
@@ -145,11 +144,11 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 	var backup v1.LogicalBackupElasticsearch
 
 	It("registers the snapshot repository and publishes it to the cluster", func() {
-		By("waiting for SnapshotRepositoryReady on the ElasticsearchCluster")
+		By("waiting for SnapshotRepositoryReady on the SearchServer")
 		Eventually(func(g Gomega) {
 			expectCondition(
-				g, esResource, elasticsearch, cluster.Namespace,
-				providersv1.ConditionSnapshotRepositoryReady, v1.ReasonHealthy,
+				g, searchServerResource, elasticsearch, cluster.Namespace,
+				v1.ConditionSnapshotRepositoryReady, v1.ReasonHealthy,
 			)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -245,11 +244,11 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 	})
 }
 
-// esRepository returns the snapshot repository that the ElasticsearchCluster
-// named elasticsearch registers. Both flows run their Elasticsearch in the
+// esRepository returns the snapshot repository that the SearchServer named
+// elasticsearch registers. Both flows run their search server in the
 // namespace of their cluster.
 func esRepository(cluster *v1.CamundaCluster, elasticsearch string) string {
-	return snapshotrepository.RepositoryName(&providersv1.ElasticsearchCluster{
+	return snapshotrepository.RepositoryName(&v1.SearchServer{
 		ObjectMeta: metav1.ObjectMeta{Name: elasticsearch, Namespace: cluster.Namespace},
 	})
 }

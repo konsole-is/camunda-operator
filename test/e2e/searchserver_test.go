@@ -41,10 +41,13 @@ import (
 const (
 	esNamespace = "elasticsearch-e2e"
 	esName      = "camunda-es"
+	// esClass names the SearchServerClass of this flow and the ECKSettings
+	// that the class reads.
+	esClass = "search-server-e2e"
 	// esRelease carries the Elasticsearch version of this flow, so the
-	// cluster runs the layered configuration that a fleet uses.
+	// server runs the layered configuration that a fleet uses.
 	esRelease = "elasticsearch-e2e-release"
-	// esStorageConfig is the SearchConfig that the cluster publishes.
+	// esStorageConfig is the SearchConfig that the server publishes.
 	esStorageConfig = "camunda-es-storage"
 	// esStorageSize is small: kind binds it from the local-path provisioner.
 	esStorageSize = "1Gi"
@@ -52,19 +55,19 @@ const (
 	// no replicas, so a single node stays green.
 	esIndex    = "documents"
 	esDocument = `{"message":"survives suspension"}`
-	// esResource and eckResource are the kubectl resource names of the CR
-	// under test and of the ECK CR it renders.
+	// esResource is the kubectl resource name of the ElasticsearchCluster
+	// kind, and eckResource the name of the ECK Elasticsearch kind.
 	esResource  = "elasticsearchclusters.providers.camunda.io"
 	eckResource = "elasticsearches.elasticsearch.k8s.elastic.co"
-	// esReadyTimeout covers the Elasticsearch image pull and the cluster
-	// bootstrap on a fresh kind node.
+	// esReadyTimeout covers the Elasticsearch image pull and the bootstrap
+	// of the server on a fresh kind node.
 	esReadyTimeout = 15 * time.Minute
 )
 
-// dataVolumeSelector selects the data volumes of the cluster through the
+// dataVolumeSelector selects the data volumes of the server through the
 // discovery labels that the operator puts on the ECK volume claim template.
 var dataVolumeSelector = k8slabels.SelectorFromSet(
-	labels.Discovery(labels.ElasticsearchCluster(esName), "elasticsearch"),
+	labels.Discovery(labels.SearchServer(esName), "elasticsearch"),
 ).String()
 
 // esHeapEnv pins the heap of an Elasticsearch node at 512 MB. Elasticsearch
@@ -75,33 +78,47 @@ func esHeapEnv() []corev1.EnvVar {
 	return []corev1.EnvVar{{Name: "ES_JAVA_OPTS", Value: "-Xms512m -Xmx512m"}}
 }
 
-var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearchCluster), func() {
+// cappedSize is the ServerSize twin of capped: requests of cpu and memory,
+// and a memory limit of memoryLimit.
+func cappedSize(cpu, memory, memoryLimit string) *v1.ServerSize {
+	return &v1.ServerSize{Resources: &v1.ServerResources{
+		Requests: &v1.CPUAndMemory{
+			CPU:    new(resource.MustParse(cpu)),
+			Memory: new(resource.MustParse(memory)),
+		},
+		Limits: &v1.CPUAndMemory{Memory: new(resource.MustParse(memoryLimit))},
+	}}
+}
+
+var _ = Describe("SearchServer", Ordered, Label(utils.LabelSearchServer), func() {
 	var (
-		release = &v1.CamundaRelease{
+		settings, class = eckClass(esClass)
+		release         = &v1.CamundaRelease{
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaRelease"},
 			ObjectMeta: metav1.ObjectMeta{Name: esRelease},
 			Spec: v1.CamundaReleaseSpec{
 				Version: os.Getenv(envCamundaVersion),
-				Elasticsearch: &v1.ReleaseElasticsearchSpec{
-					Version: os.Getenv(envElasticsearchVersion),
+				SearchServer: &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{
+						Engine:  v1.SearchEngineElasticsearch,
+						Version: os.Getenv(envElasticsearchVersion),
+					}},
 				},
 			},
 		}
-		cluster = &providersv1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		server = &v1.SearchServer{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: esNamespace},
-			Spec: providersv1.ElasticsearchClusterSpec{
-				ReleaseRef:  esRelease,
-				Replicas:    new(int32(1)),
-				StorageSize: new(resource.MustParse(esStorageSize)),
+			Spec: v1.SearchServerSpec{
+				Class:      esClass,
+				Engine:     v1.SearchEngineElasticsearch,
+				ReleaseRef: esRelease,
+				Instances:  new(int32(1)),
+				Storage:    &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
 				// This flow runs Elasticsearch alone, and it indexes one
 				// document, so the limit stays at the request.
-				Resources:    capped("500m", "1Gi", "1Gi"),
-				ExtraEnv:     esHeapEnv(),
+				Size:         cappedSize("500m", "1Gi", "1Gi"),
 				SearchConfig: esStorageConfig,
-				Monitoring: &providersv1.MonitoringSpec{
-					ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
-				},
 			},
 		}
 		// dataVolume is the data PersistentVolumeClaim of the single node,
@@ -114,14 +131,29 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 		_, err := utils.Kubectl("create", "ns", esNamespace)
 		Expect(err).NotTo(HaveOccurred())
 
+		By("creating the class and its settings, with the exporter on")
+		// The class runs the exporter only when its settings turn the
+		// ServiceMonitor on.
+		settings.Spec.Monitoring = &providersv1.MonitoringSpec{
+			ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
+		}
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
 		By("creating the release that names the Elasticsearch version")
 		Expect(apply(release)).To(Succeed())
 	})
 
 	AfterAll(func() {
-		By("removing the release and the test namespace")
+		By("removing the server, the release, the test namespace, the class, and its settings")
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", esNamespace, "--ignore-not-found", "--wait=false",
+		)
 		_, _ = utils.Kubectl("delete", ccReleaseResource, esRelease, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", esNamespace, "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl("delete", searchServerClassResource, esClass, "--ignore-not-found", "--wait=false")
+		_, _ = utils.Kubectl("delete", eckSettingsResource, esClass, "--ignore-not-found", "--wait=false")
 	})
 
 	// The AfterEach dumps before the AfterAll deletes the namespace. A
@@ -144,18 +176,18 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 	})
 
 	It("reaches Ready Healthy and reports the data volume", func() {
-		By("creating the ElasticsearchCluster")
-		Expect(apply(cluster)).To(Succeed())
+		By("creating the SearchServer")
+		Expect(apply(server)).To(Succeed())
 
 		By("waiting for Ready Healthy")
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, esNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, esNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("reading status.volumes")
 		Eventually(func(g Gomega) {
-			var got providersv1.ElasticsearchCluster
-			g.Expect(utils.Get(esResource, esName, esNamespace, &got)).To(Succeed())
+			var got v1.SearchServer
+			g.Expect(utils.Get(searchServerResource, esName, esNamespace, &got)).To(Succeed())
 			g.Expect(got.Status.Volumes).To(HaveLen(1))
 			g.Expect(got.Status.Volumes[0].Capacity.String()).To(Equal(esStorageSize))
 		}, 2*time.Minute, 5*time.Second).Should(Succeed())
@@ -207,7 +239,7 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 	It("serves Elasticsearch metrics through the exporter", func() {
 		By("waiting for the metrics component")
 		Eventually(func(g Gomega) {
-			cond, err := utils.Condition(esResource, esName, esNamespace, "MetricsReady")
+			cond, err := utils.Condition(searchServerResource, esName, esNamespace, "MetricsReady")
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(cond).NotTo(BeNil())
 			g.Expect(cond.Status).To(Equal(metav1.ConditionTrue), cond.Message)
@@ -244,14 +276,14 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 
 		By("setting spec.suspend")
 		_, err := utils.Kubectl(
-			"patch", esResource, esName, "-n", esNamespace,
+			"patch", searchServerResource, esName, "-n", esNamespace,
 			"--type=merge", "-p", `{"spec":{"suspend":true}}`,
 		)
 		Expect(err).NotTo(HaveOccurred())
 
 		By("waiting for Ready Suspended and the Elasticsearch resource to be gone")
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, esNamespace, "Suspended")
+			expectReady(g, searchServerResource, esName, esNamespace, "Suspended")
 			expectGone(g, eckResource, esName, esNamespace)
 		}, 5*time.Minute).Should(Succeed())
 
@@ -265,14 +297,14 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 	It("resumes against the same data volume with the data intact", func() {
 		By("clearing spec.suspend")
 		_, err := utils.Kubectl(
-			"patch", esResource, esName, "-n", esNamespace,
+			"patch", searchServerResource, esName, "-n", esNamespace,
 			"--type=merge", "-p", `{"spec":{"suspend":false}}`,
 		)
 		Expect(err).NotTo(HaveOccurred())
 
 		By("waiting for Ready Healthy")
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, esNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, esNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
 		By("checking that the node runs on the same data volume")
@@ -291,12 +323,12 @@ var _ = Describe("ElasticsearchCluster", Ordered, Label(utils.LabelElasticsearch
 	})
 
 	It("garbage-collects its bindings and, by default, the data volume on deletion", func() {
-		_, err := utils.Kubectl("delete", esResource, esName, "-n", esNamespace, "--wait=false")
+		_, err := utils.Kubectl("delete", searchServerResource, esName, "-n", esNamespace, "--wait=false")
 		Expect(err).NotTo(HaveOccurred())
 
 		By("waiting for the owned resources to be gone")
 		Eventually(func(g Gomega) {
-			expectGone(g, esResource, esName, esNamespace)
+			expectGone(g, searchServerResource, esName, esNamespace)
 			expectGone(g, eckResource, esName, esNamespace)
 			expectGone(g, searchResource, esStorageConfig, esNamespace)
 			expectGone(g, "secret", esName+"-es-user", esNamespace)

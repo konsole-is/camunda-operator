@@ -1,0 +1,28 @@
+# The search server that holds the secondary storage of my-cluster. The class
+# eck ships with the operator and runs Elasticsearch through the ECK operator.
+# The operator publishes the SearchConfig my-storage-config from the server,
+# with the endpoint and the generated credentials. Do not write that contract
+# by hand.
+#
+# This inventory sets every field inline, with no releaseRef. It is the one
+# example of the explicit shape. The search server of the keycloak inventory
+# takes its version from config/example/releases instead.
+apiVersion: core.camunda.io/v1
+kind: SearchServer
+metadata:
+  name: my-cluster-es
+  namespace: my-cluster-ns
+spec:
+  class: eck
+  engine: elasticsearch
+  # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
+  version: "9.4.10"
+  instances: 1
+  size:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+  storage:
+    size: 16Gi
+  searchConfig: my-storage-config

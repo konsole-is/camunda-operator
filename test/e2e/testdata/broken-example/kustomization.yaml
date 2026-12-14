@@ -1,7 +1,7 @@
 # The camunda-cluster/elasticsearch inventory with one reference broken: the
 # storage.search of the CamundaCluster names a SearchConfig that nothing
 # publishes. Everything else is the inventory as it ships, the
-# ElasticsearchCluster that publishes my-storage-config included.
+# SearchServer that publishes my-storage-config included.
 #
 # The example flow of the e2e suite applies this overlay and waits for the
 # CamundaCluster to report Ready=False InvalidReference. That is the answer the

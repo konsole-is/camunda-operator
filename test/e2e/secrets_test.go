@@ -30,7 +30,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
@@ -43,9 +42,11 @@ const (
 	secretsNamespace = "camunda-secrets-e2e"
 	// secretsPlatform is the cluster-scoped platform config of the flow.
 	secretsPlatform = "camunda-secrets-e2e"
-	// secretsStorageConfig is the SearchConfig that the ElasticsearchCluster
-	// of the flow publishes.
+	// secretsStorageConfig is the SearchConfig that the search server of the
+	// flow publishes. secretsSearchClass names the SearchServerClass of that
+	// server and the ECKSettings that the class reads.
 	secretsStorageConfig = "camunda-secrets-storage"
+	secretsSearchClass   = "camunda-secrets-e2e-es"
 	// processSecrets is the Secret that the file store of the cluster names.
 	// Its key secretName holds secretValue.
 	processSecrets = "process-secrets"
@@ -63,15 +64,17 @@ const (
 // the job that a worker activates carries the value of the secret.
 var _ = Describe("CamundaCluster secrets", Ordered, Label(utils.LabelCamundaCluster), func() {
 	var (
-		elasticsearch = &providersv1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		settings, class = eckClass(secretsSearchClass)
+		server          = &v1.SearchServer{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: secretsNamespace},
-			Spec: providersv1.ElasticsearchClusterSpec{
+			Spec: v1.SearchServerSpec{
+				Class:        secretsSearchClass,
+				Engine:       v1.SearchEngineElasticsearch,
 				Version:      os.Getenv(envElasticsearchVersion),
-				Replicas:     new(int32(1)),
-				StorageSize:  new(resource.MustParse(esStorageSize)),
-				Resources:    capped("500m", "1Gi", "1536Mi"),
-				ExtraEnv:     esHeapEnv(),
+				Instances:    new(int32(1)),
+				Storage:      &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
+				Size:         cappedSize("500m", "1Gi", "1536Mi"),
 				SearchConfig: secretsStorageConfig,
 			},
 		}
@@ -106,10 +109,14 @@ var _ = Describe("CamundaCluster secrets", Ordered, Label(utils.LabelCamundaClus
 		Expect(err).NotTo(HaveOccurred())
 		Expect(apply(secret)).To(Succeed())
 
-		By("creating the ElasticsearchCluster and waiting for Ready Healthy")
-		Expect(apply(elasticsearch)).To(Succeed())
+		By("creating the class and its settings")
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
+		By("creating the SearchServer and waiting for Ready Healthy")
+		Expect(apply(server)).To(Succeed())
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, secretsNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, secretsNamespace, v1.ReasonHealthy)
 			expectReady(g, searchResource, secretsStorageConfig, secretsNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -118,10 +125,18 @@ var _ = Describe("CamundaCluster secrets", Ordered, Label(utils.LabelCamundaClus
 	})
 
 	AfterAll(func() {
-		By("removing the cluster, the platform config, and the test namespace")
+		By("removing the cluster, the server, the platform config, the test namespace, the class, and its settings")
 		_, _ = utils.Kubectl("delete", ccResource, ccName, "-n", secretsNamespace, "--ignore-not-found", "--wait=false")
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", secretsNamespace, "--ignore-not-found", "--wait=false",
+		)
 		_, _ = utils.Kubectl("delete", ccPlatformResource, secretsPlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", secretsNamespace, "--ignore-not-found", "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl(
+			"delete", searchServerClassResource, secretsSearchClass, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl("delete", eckSettingsResource, secretsSearchClass, "--ignore-not-found", "--wait=false")
 	})
 
 	AfterEach(func() {
