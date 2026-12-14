@@ -222,7 +222,8 @@ export function deleteChange(releases: readonly CamundaRelease[]): Change {
 
 /**
  * saveEffects returns the effect lines of the save of draft for the users
- * of the release. Clusters always count. A search server or a database
+ * of the release. Clusters and claims count only when the save changes a
+ * field other than a storage version. A search server or a database
  * server counts only when the save changes the version of its engine and
  * the server does not set its own version (ownVersions lists those
  * servers), because the release gives it nothing else. Elasticsearch
@@ -244,8 +245,13 @@ export function saveEffects(
     changed.some((v) => v.users === users)
       ? usage[users].filter((ref) => !ownVersions[users].includes(ref))
       : [];
+  const clustersRead = !equalJSON(
+    clusterFields(specOf(draftOf(base))),
+    clusterFields(specOf(draft)),
+  );
   const rolling: ReleaseUsage = {
-    ...usage,
+    clusters: clustersRead ? usage.clusters : [],
+    claims: clustersRead ? usage.claims : [],
     elasticsearchClusters: [],
     searchServers: reached("searchServers"),
     databaseServers: reached("databaseServers"),
@@ -266,12 +272,14 @@ export function saveEffects(
     }
     return lines;
   }
-  const claims = usage.claims.length;
+  const claims = rolling.claims.length;
   if (claims > 0)
     return [
       `${usedByText({ ...rolling, searchServers: [], databaseServers: [] })} ${claims === 1 ? "names" : "name"} this release. Their clusters take the change when they are made.`,
     ];
   const users =
+    usage.clusters.length +
+    usage.claims.length +
     usage.elasticsearchClusters.length +
     usage.searchServers.length +
     usage.databaseServers.length;
@@ -342,6 +350,19 @@ function preconditionsOf(
     ),
   );
   return Object.keys(preconditions).length > 0 ? { preconditions } : {};
+}
+
+// A CamundaCluster reads none of these blocks of its release.
+const STORAGE_BLOCKS = new Set([
+  "elasticsearch",
+  "searchServer",
+  "databaseServer",
+]);
+
+function clusterFields(spec: CamundaReleaseSpec): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(spec).filter(([key]) => !STORAGE_BLOCKS.has(key)),
+  );
 }
 
 function compact(block: Record<string, unknown>): Record<string, unknown> {

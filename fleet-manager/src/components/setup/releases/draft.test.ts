@@ -580,6 +580,69 @@ describe("saveEffects", () => {
     ]);
   });
 
+  it("names no cluster or claim when only a server version changes", () => {
+    const base = release("r", {
+      version: "8.9.0",
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+      },
+      databaseServer: { version: "16" },
+    });
+    const usage = {
+      ...noUsers,
+      clusters: ["a/one"],
+      claims: ["a/claim"],
+      searchServers: ["a/search"],
+      databaseServers: ["a/db"],
+    };
+    expect(
+      saveEffects(
+        base,
+        {
+          name: "r",
+          spec: withSearchServerVersion(base.spec, "elasticsearch", "9.2.8"),
+        },
+        usage,
+        noOwnVersions,
+      ),
+    ).toEqual([
+      "1 search server uses this release. Their pods roll.",
+      "The Elasticsearch version changes from 9.2.4 to 9.2.8 for each search server that does not set its own.",
+    ]);
+    expect(
+      saveEffects(
+        base,
+        {
+          name: "r",
+          spec: { ...base.spec, databaseServer: { version: "17" } },
+        },
+        usage,
+        noOwnVersions,
+      ),
+    ).toEqual([
+      "1 database server uses this release. Their pods roll.",
+      "The PostgreSQL version changes from 16 to 17 for each database server that does not set its own.",
+    ]);
+  });
+
+  it("says no pods roll when only a server version changes for a release of clusters and claims", () => {
+    const base = release("r", {
+      version: "8.9.0",
+      databaseServer: { version: "16" },
+    });
+    expect(
+      saveEffects(
+        base,
+        {
+          name: "r",
+          spec: { ...base.spec, databaseServer: { version: "17" } },
+        },
+        { ...noUsers, clusters: ["a/one"], claims: ["a/claim"] },
+        noOwnVersions,
+      ),
+    ).toEqual([]);
+  });
+
   // The editor keeps spec.elasticsearch, the only field that an
   // ElasticsearchCluster reads from its release.
   it("says no pods roll for a release that only an Elasticsearch cluster uses", () => {
