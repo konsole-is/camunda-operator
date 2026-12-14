@@ -46,15 +46,15 @@ export function releaseUsage(
   };
 }
 
-/** OwnVersionServers holds the <namespace>/<name> of each server of one release that sets its own version, by kind, sorted by code unit. */
+/** OwnVersionServers holds the <namespace>/<name> of each search server and database server of one release that sets its own version. */
 export type OwnVersionServers = Pick<
   ReleaseUsage,
   "searchServers" | "databaseServers"
 >;
 
 /**
- * ownVersionServers returns the search servers and database servers of
- * release that set spec.version. Their own version wins over the release.
+ * ownVersionServers returns the servers of release whose spec.version is
+ * set. Their own version wins over the release.
  */
 export function ownVersionServers(
   release: string,

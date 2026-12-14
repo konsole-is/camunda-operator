@@ -159,8 +159,9 @@ export function builtinEntry(
  * already keeps its reason. A locked parameter, or one with an allowed list
  * from the Environment, does not change. An option with a class parameter and a
  * claim-editable overrides parameter gets serverSize, with the size offers of
- * each class of that kind that context.objects holds, by the name that a
- * claim stores for the class.
+ * each class of that kind that context.objects holds, by class name. When
+ * the policy gives the class parameter an allowed list, it holds only the
+ * classes that a choice names, by choice name.
  */
 export function builtinOption(
   option: OptionView,
@@ -337,8 +338,8 @@ function serverSizeOf(
   };
 }
 
-// A claim stores the choice name of an allowed list, and the claim
-// controller puts the class that the choice names in the request.
+// A claim stores the name of an allowed choice, and the operator maps the
+// name to its value.
 function offersOf(
   classes: readonly ServerClass[],
   allowed: readonly { name: string; value?: unknown }[] | undefined,

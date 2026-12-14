@@ -224,10 +224,11 @@ export function deleteChange(releases: readonly CamundaRelease[]): Change {
  * saveEffects returns the effect lines of the save of draft for the users
  * of the release. Clusters always count. A search server or a database
  * server counts only when the save changes the version of its engine and
- * it is not in ownVersions, because the release gives it nothing else.
- * Elasticsearch clusters never count, because no save changes what they
- * read. Each version that the save changes gets its own line. It returns
- * no line when only users that do not count use the release.
+ * the server does not set its own version (ownVersions lists those
+ * servers), because the release gives it nothing else. Elasticsearch
+ * clusters never count, because no save changes what they read. Each
+ * changed version that reaches a counting user gets its own line. It
+ * returns no line when only users that do not count use the release.
  */
 export function saveEffects(
   base: CamundaRelease | undefined,

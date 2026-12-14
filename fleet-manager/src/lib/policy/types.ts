@@ -54,7 +54,7 @@ export type OptionView = {
  * storageSize, and retentionDays, and covers names each of those parameters
  * that the option has, which the size inputs show in place of their own
  * rows. offers holds the size offers of each class of the kind of the class
- * parameter, by class name.
+ * parameter, by the value that a claim gives the class parameter.
  */
 export type ServerSize = {
   parameter: string;
