@@ -397,14 +397,14 @@ function OptionParameters({
           <legend className="mb-1 text-sm font-medium text-muted">
             {choiceRule?.label ?? "Preset"}
           </legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
             {choices.items.map((item) => {
               const current = values[choices.parameter];
               return (
                 <label
                   key={item.name}
                   className={cn(
-                    "flex gap-2 rounded-md border p-2 text-sm",
+                    "flex min-w-0 gap-2 rounded-md border p-2 text-sm",
                     current === item.name ? "border-accent" : "border-border",
                   )}
                 >
@@ -417,11 +417,13 @@ function OptionParameters({
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="font-medium text-text">{item.name}</span>
                     {item.specs && item.specs.length > 0 && (
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
+                      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs">
                         {item.specs.map((spec) => (
                           <Fragment key={spec.label}>
                             <dt className="text-muted">{spec.label}</dt>
-                            <dd className="text-text-2">{spec.value}</dd>
+                            <dd className="break-words text-text-2">
+                              {spec.value}
+                            </dd>
                           </Fragment>
                         ))}
                       </dl>

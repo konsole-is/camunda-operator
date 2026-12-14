@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import type { OptionView, SectionView } from "@/lib/policy/types";
 import { SectionCards } from "./section-cards";
@@ -455,4 +455,125 @@ export const DatabaseServerClassWithoutSizeOffers: Story = {
       },
     ],
   },
+};
+
+const searchServer: OptionView = {
+  registration: "search-server",
+  label: "New search server",
+  isDefault: true,
+  parameters: [
+    { name: "class", label: "Class", claimEditable: true },
+    {
+      name: "engine",
+      label: "Engine",
+      claimEditable: false,
+      summary: "elasticsearch",
+    },
+    {
+      name: "overrides",
+      label: "Overrides",
+      schema: { type: "object" },
+      claimEditable: true,
+    },
+  ],
+  choices: {
+    parameter: "class",
+    items: [
+      {
+        name: "eck",
+        specs: [
+          { label: "Controller", value: "camunda.io/eck" },
+          { label: "State", value: "Accepted" },
+        ],
+      },
+      {
+        name: "search-small",
+        specs: [
+          { label: "Controller", value: "camunda.io/eck" },
+          { label: "State", value: "Accepted" },
+        ],
+      },
+    ],
+  },
+  serverSize: {
+    parameter: "overrides",
+    classParameter: "class",
+    retention: false,
+    environment: {},
+    covers: ["size", "instances", "storageSize"],
+    offers: {
+      eck: [],
+      "search-small": [
+        {
+          name: "small",
+          size: { resources: { requests: { cpu: "500m", memory: "1Gi" } } },
+        },
+      ],
+    },
+  },
+};
+
+// Two option cards share this width, as in a column of the create flow.
+const optionColumn: Decorator = (Story) => (
+  <div style={{ maxWidth: 680 }}>
+    <Story />
+  </div>
+);
+
+async function expectClassFactsInsideCards(canvasElement: HTMLElement) {
+  const cards = within(canvasElement)
+    .getByRole("group", { name: "Class" })
+    .querySelectorAll("label");
+  await expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) {
+    const right = card.getBoundingClientRect().right;
+    for (const value of card.querySelectorAll("dd"))
+      await expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
+        right,
+      );
+  }
+}
+
+export const SearchServerClassesInAColumn: Story = {
+  name: "Search server classes in a column",
+  decorators: [optionColumn],
+  args: {
+    section: {
+      name: "secondary-storage",
+      label: "Secondary storage",
+      selection: "One",
+      required: true,
+      options: [searchServer],
+    },
+    defaultValue: [
+      {
+        section: "secondary-storage",
+        registration: "search-server",
+        parameters: { class: "search-small" },
+      },
+    ],
+  },
+  play: ({ canvasElement }) => expectClassFactsInsideCards(canvasElement),
+};
+
+export const DatabaseServerClassesInAColumn: Story = {
+  name: "Database server classes in a column",
+  decorators: [optionColumn],
+  args: {
+    section: {
+      name: "secondary-storage",
+      label: "Secondary storage",
+      selection: "One",
+      required: true,
+      options: [databaseServer],
+    },
+    defaultValue: [
+      {
+        section: "secondary-storage",
+        registration: "database-server",
+        parameters: { class: "cloudnative-pg" },
+      },
+    ],
+  },
+  play: ({ canvasElement }) => expectClassFactsInsideCards(canvasElement),
 };
