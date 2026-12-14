@@ -59,8 +59,10 @@ export function releaseUsage(
 /**
  * releaseSecretNamespaces returns the namespaces whose Secrets an env entry
  * of release can name, distinct and sorted. They are the namespaces of its
- * users. A release without a user gives the namespaces of the Environments
- * that allow it, which is empty when none allows it.
+ * clusters, Elasticsearch clusters, and claims. Search servers and database
+ * servers read no env entry, so their namespaces do not count. A release
+ * without such a user gives the namespaces of the Environments that allow
+ * it, which is empty when none allows it.
  */
 export function releaseSecretNamespaces(
   release: string,
@@ -73,8 +75,6 @@ export function releaseSecretNamespaces(
   let names = [
     ...usage.clusters,
     ...usage.elasticsearchClusters,
-    ...usage.searchServers,
-    ...usage.databaseServers,
     ...usage.claims,
   ].map((ref) => ref.slice(0, ref.indexOf("/")));
   if (names.length === 0) {

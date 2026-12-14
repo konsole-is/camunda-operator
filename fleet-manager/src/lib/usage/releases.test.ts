@@ -119,14 +119,19 @@ describe("releaseSecretNamespaces", () => {
     ).toEqual(["team-a", "team-b"]);
   });
 
-  it("gives the namespace of a SearchServer user as a Secret namespace", () => {
+  // A SearchServer and a DatabaseServer read only the version of their
+  // engine from the release, never an env entry.
+  it("gives no Secret namespace of a search server or a database server", () => {
     expect(
       releaseSecretNamespaces("r1", {
-        ...sources({ searchServers: [user("team-s", "search", "r1")] }),
+        ...sources({
+          searchServers: [user("team-s", "search", "r1")],
+          databaseServers: [user("team-d", "db", "r1")],
+        }),
         environments: [environment("production", ["r1"])],
         namespaces: [namespace("team-orders", "production")],
       }),
-    ).toEqual(["team-s"]);
+    ).toEqual(["team-orders"]);
   });
 
   it("gives the namespaces of the environments that allow an unused release", () => {
