@@ -1,5 +1,5 @@
 // This module runs in the browser and on the server.
-import type { PluginSelection } from "@/lib/policy";
+import { SEARCH_SERVER_REGISTRATION, type PluginSelection } from "@/lib/policy";
 
 /** MAX_CLAIM_NAME is the longest name that a claim of either kind can have. */
 export const MAX_CLAIM_NAME = 40;
@@ -54,7 +54,7 @@ export function searchServerNameErrors(
   const limit = SEARCH_SERVER_NAME_LIMIT - SEARCH_SERVER_SUFFIX.length;
   if (
     claim.length <= limit ||
-    !selections.some((s) => s.registration === "search-server")
+    !selections.some((s) => s.registration === SEARCH_SERVER_REGISTRATION)
   ) {
     return [];
   }

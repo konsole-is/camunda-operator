@@ -41,6 +41,9 @@ export type BuiltinOption = {
   storageType?: "elasticsearch" | "rdbms";
 };
 
+/** SEARCH_SERVER_REGISTRATION is the registration name of the search-server option. */
+export const SEARCH_SERVER_REGISTRATION = "search-server";
+
 /** BUILTIN_OPTIONS holds the entry of each built-in registration, by registration name. */
 export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
   elasticsearch: {
@@ -53,7 +56,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
     },
     storageType: "elasticsearch",
   },
-  "search-server": {
+  [SEARCH_SERVER_REGISTRATION]: {
     lists: { class: "SearchServerClass" },
     hidden: ["releaseRef"],
     bucket: {
