@@ -171,7 +171,7 @@ spec:
 
 ## Related
 
-- [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases): a ready-to-apply release that the example inventories name.
+- [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases): a ready-to-apply release. Every example inventory names it, except `camunda-cluster/elasticsearch`, which sets its versions inline.
 - [CamundaCluster](camundacluster.md): references this resource through `releaseRef` and runs what it names.
 - [ElasticsearchCluster](elasticsearchcluster.md): takes `elasticsearch.version` through `releaseRef`.
 - [SearchServer](searchserver.md): takes the entry of its engine in `searchServer.versions` through `releaseRef`.

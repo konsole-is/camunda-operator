@@ -123,6 +123,9 @@ spec:
   storage:
     search: my-storage-config
   zeebe:
+    replicas: 1
+    partitions: 1
+    replicationFactor: 1
     storageSize: 16Gi
     resources:
       requests: { cpu: "1", memory: 1.5Gi }
@@ -135,7 +138,7 @@ spec:
 
 By default, the Zeebe broker stops processing commands when its volume has less than 2GB free. Keep `zeebe.storageSize` well above that, also on kind. See [Disk space](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/operations/disk-space/) in the Camunda docs.
 
-This cluster runs the default topology of a `CamundaCluster`: one Zeebe broker, and one gateway that also serves Operate, Tasklist, and Admin.
+This cluster has one Zeebe broker with one partition and no copy of it, and one gateway that also serves Operate, Tasklist, and Admin. This is the default topology of a `CamundaCluster`.
 
 In a shared environment, the sizing comes from a `CamundaClusterPreset`, the version from a `CamundaRelease`, and a cluster sets only `presetRef`, `releaseRef`, and its references. See the [presets guide](guides/presets.md).
 

@@ -142,7 +142,7 @@ The backup policy of the preset takes effect on a cluster that sets `spec.backup
 
 The [CamundaClusterPreset](../crds/camundaclusterpreset.md) page gives the merge rules and the fields that a preset must not set.
 
-A ready-to-apply preset is in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets), and the release that the example clusters and their storage name is in [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases). The [example inventories](https://github.com/konsole-is/camunda-operator/tree/main/config/example) next to them name both. A `CamundaCluster` there keeps its references and the fields that belong to that one cluster. The example release is `camunda-8-10`, a release that you edit in place, see [Change a fleet](#change-a-fleet).
+A ready-to-apply preset is in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets), and the release that the example clusters and their storage name is in [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases). In the [example inventories](https://github.com/konsole-is/camunda-operator/tree/main/config/example) next to them, the `CamundaCluster` of `camunda-cluster/rdbms` and of `camunda-management-cluster/keycloak` names both. It keeps its references and the fields that belong to that one cluster. The inventory `camunda-cluster/elasticsearch` sets every field of its `CamundaCluster` and its `SearchServer` inline. The example release is `camunda-8-10`, a release that you edit in place, see [Change a fleet](#change-a-fleet).
 
 ## Override one field
 
