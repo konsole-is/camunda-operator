@@ -49,8 +49,8 @@ export type EnvironmentDefaultKind = "CamundaRelease" | "CamundaPlatformConfig";
 /**
  * allowedIn returns the names of the environments whose spec lists name for
  * kind: spec.presets.camundaCluster, spec.databaseServerClasses,
- * spec.searchServerClasses, or spec.releases.allowed. The names are sorted by code unit. An empty name
- * matches nothing.
+ * spec.searchServerClasses, or spec.releases.allowed. The names are sorted by
+ * code unit. An empty name matches nothing.
  */
 export function allowedIn(
   environments: readonly Environment[],

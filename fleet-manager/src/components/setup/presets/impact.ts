@@ -96,13 +96,13 @@ export function impactUnread(
 
 /**
  * presetImpact returns the impact of the change of the spec of the preset
- * name of kind from before to after on each resource that inherits it,
- * sorted by namespace, then name. A cluster gets "Pods roll" when the
- * preset fingerprint moves, whatever it sets itself. unread are the lists
- * of impactUnread. The notes
- * name, in this order, the restart of the brokers when a cluster rolls, the
- * restart of the Connectors pods, and the storage rule of a smaller size, a
- * new class, or a cleared size that the change touches.
+ * name of kind from before to after on each resource that inherits it, sorted
+ * by namespace, then name. A cluster gets "Pods roll" when the preset
+ * fingerprint moves, whatever it sets itself. unread are the lists of
+ * impactUnread. The notes name, in this order, the restart of the brokers
+ * when a cluster rolls, the restart of the Connectors pods, and the storage
+ * rule of a smaller size, a new class, or a cleared size that the change
+ * touches.
  */
 export function presetImpact(input: {
   kind: PresetKind;

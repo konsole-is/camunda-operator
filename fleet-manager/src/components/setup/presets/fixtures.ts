@@ -46,9 +46,9 @@ function section(
 /**
  * presetFixtures returns the sources of the preset pages for the stories and
  * the component tests. The cluster preset medium is used by the cluster
- * team-orders/orders and its claim and is allowed in production. The
- * cluster preset spare is unused and allowed nowhere. The cluster uses the release camunda-8-9-0 and the
- * platform config shared, which sets no auth method.
+ * team-orders/orders and its claim and is allowed in production. The cluster
+ * preset spare is unused and allowed nowhere. The cluster uses the release
+ * camunda-8-9-0 and the platform config shared, which sets no auth method.
  */
 export function presetFixtures(): PresetSources {
   return {

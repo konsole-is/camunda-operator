@@ -44,19 +44,19 @@ const GROUPS: Readonly<Record<PresetKind, readonly SettingsGroup[]>> = {
 };
 
 /**
- * PresetEditor edits draft, the body and the description of a preset of
- * kind. It edits each field that the preset can set with the field editors
- * of the cluster page, and each group shows the merge rules of the fields
- * that the draft sets. It edits the env lists of each scope with EnvScopes. secrets are the Secret refs of each namespace whose
- * Secrets the body can name, and a Secret key that one of them lacks shows
- * as missing there. The editor names each list of secretsUnread: the lists
- * that secrets needs and that were not read. onDraft gets a function that
- * applies each valid edit to a draft. onErrors gets every error that the
- * editors show, and an empty list once they show none. While an editor
- * shows an error, the draft keeps the last valid value of its field. The
- * editors read draft once, so a caller gives the component a new key when
- * it replaces the draft. noSecretsText replaces the text of a Secret
- * reference setting that has no Secret to pick.
+ * PresetEditor edits draft, the body and the description of a preset of kind.
+ * It edits each field that the preset can set with the field editors of the
+ * cluster page, and each group shows the merge rules of the fields that the
+ * draft sets. It edits the env lists of each scope with EnvScopes. secrets
+ * are the Secret refs of each namespace whose Secrets the body can name, and
+ * a Secret key that one of them lacks shows as missing there. The editor
+ * names each list of secretsUnread: the lists that secrets needs and that
+ * were not read. onDraft gets a function that applies each valid edit to a
+ * draft. onErrors gets every error that the editors show, and an empty list
+ * once they show none. While an editor shows an error, the draft keeps the
+ * last valid value of its field. The editors read draft once, so a caller
+ * gives the component a new key when it replaces the draft. noSecretsText
+ * replaces the text of a Secret reference setting that has no Secret to pick.
  */
 export function PresetEditor({
   kind,
