@@ -103,7 +103,7 @@ func TestMetricsGracePeriod(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := goldenMinimal()
 			f.settings.Monitoring = &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
-			comp, err := MetricsComponent(f.server, f.resolve(t), false, "", gracePeriod)
+			comp, err := MetricsComponent(f.server, f.resolve(t), goldenCredentials, false, "", gracePeriod)
 			require.NoError(t, err)
 
 			cond := reconcileCreating(t, f.server, comp, tt.since)

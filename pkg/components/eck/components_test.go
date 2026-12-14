@@ -49,6 +49,9 @@ var updateGolden = flag.Bool("update-golden", false, "update golden files")
 // stay deterministic.
 const goldenPassword = "golden-test-password"
 
+// goldenCredentials is the password of the user Secret of the golden cases.
+var goldenCredentials = credentials.Password{Value: goldenPassword}
+
 // goldenBucketName is the bucket contract that the golden cases reference.
 const goldenBucketName = "my-backup-config"
 
@@ -221,7 +224,7 @@ func assertGoldens(t *testing.T, dir string, f goldenFixture, storage *SnapshotS
 		)
 	}
 
-	credentialsComp, err := CredentialsComponent(server, credentials.Password{Value: goldenPassword}, "")
+	credentialsComp, err := CredentialsComponent(server, goldenCredentials, "")
 	assertComponent("credentials.yaml", credentialsComp, err)
 
 	keystore, err := KeystoreComponent(server, storage, "")
@@ -235,7 +238,7 @@ func assertGoldens(t *testing.T, dir string, f goldenFixture, storage *SnapshotS
 	assertComponent("storage-contract.yaml", contract, err)
 
 	if MonitoringEnabled(values) {
-		metrics, err := MetricsComponent(server, values, true, "", 0)
+		metrics, err := MetricsComponent(server, values, goldenCredentials, true, "", 0)
 		assertComponent("metrics.yaml", metrics, err)
 	}
 }

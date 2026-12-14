@@ -44,7 +44,7 @@ func TestExporterCarriesItsComponentLabel(t *testing.T) {
 	t.Parallel()
 
 	f := goldenRealistic()
-	comp, err := MetricsComponent(f.server, f.resolve(t), true, "", 0)
+	comp, err := MetricsComponent(f.server, f.resolve(t), goldenCredentials, true, "", 0)
 	exporter := findObject[*appsv1.Deployment](t, previewObjects(t, comp, err))
 
 	selector := map[string]string{

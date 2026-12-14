@@ -148,7 +148,8 @@ func TestATakenClusterTurnsTheExporterOff(t *testing.T) {
 	values := f.resolve(t)
 	require.True(t, MonitoringEnabled(values))
 
-	comp, err := MetricsComponent(f.server, values, true, ClusterTakenMessage(ElasticsearchName(f.server), nil), 0)
+	taken := ClusterTakenMessage(ElasticsearchName(f.server), nil)
+	comp, err := MetricsComponent(f.server, values, goldenCredentials, true, taken, 0)
 	require.NoError(t, err)
 
 	_, cond := reconcileWith(t, f.server, comp)

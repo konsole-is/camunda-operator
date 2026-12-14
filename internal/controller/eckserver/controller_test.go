@@ -40,6 +40,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/secretref"
 	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
@@ -179,6 +180,47 @@ var _ = Describe("SearchServer controller", func() {
 		}, timeout, interval).Should(Succeed())
 
 		Expect(fetchSearchConfig(server).Spec.CredentialsSecretRef.Name).To(Equal(key.Name))
+	})
+
+	// The exporter reads the password from the environment, which a pod takes
+	// once at its start.
+	It("rolls the exporter when the password of the user Secret rotates", func() {
+		server, _ := serverOnSettings(providersv1.ECKSettingsSpec{
+			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+		})
+		exporterKey := client.ObjectKey{Namespace: server.Namespace, Name: server.Name + "-es-exporter"}
+		secretKey := client.ObjectKey{Namespace: server.Namespace, Name: eck.UserSecretName(server)}
+
+		digestOf := func(secret *corev1.Secret) string {
+			return secretref.DataDigest(secret, eck.UsernameKey, eck.PasswordKey)
+		}
+		expectExporterDigest := func(secret *corev1.Secret) {
+			GinkgoHelper()
+
+			Eventually(func(g Gomega) {
+				var exporter appsv1.Deployment
+				g.Expect(k8sClient.Get(ctx, exporterKey, &exporter)).To(Succeed())
+				g.Expect(exporter.Spec.Template.Annotations).To(
+					HaveKeyWithValue(eck.ConfigHashAnnotation, digestOf(secret)),
+				)
+			}, timeout, interval).Should(Succeed())
+		}
+
+		var secret corev1.Secret
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, secretKey, &secret)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		expectExporterDigest(&secret)
+
+		Expect(k8sClient.Delete(ctx, &secret)).To(Succeed())
+
+		var rotated corev1.Secret
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, secretKey, &rotated)).To(Succeed())
+			g.Expect(rotated.UID).NotTo(Equal(secret.UID))
+		}, timeout, interval).Should(Succeed())
+		Expect(digestOf(&rotated)).NotTo(Equal(digestOf(&secret)))
+		expectExporterDigest(&rotated)
 	})
 
 	It("deploys the exporter while serviceMonitor.enabled is true in the settings and removes it when false", func() {

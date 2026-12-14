@@ -364,7 +364,7 @@ func (r *Reconciler) buildComponents(
 	}
 
 	metricsComp, err := eck.MetricsComponent(
-		server, values, serviceMonitorServed, resolved.clusterTaken, r.GracePeriods.Workload,
+		server, values, password, serviceMonitorServed, resolved.clusterTaken, r.GracePeriods.Workload,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building metrics component: %w", err)

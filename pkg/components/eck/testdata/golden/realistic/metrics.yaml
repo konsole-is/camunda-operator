@@ -16,6 +16,8 @@ spec:
   strategy: {}
   template:
     metadata:
+      annotations:
+        camunda.io/config-hash: de3aa59850b5efc4
       labels:
         app.kubernetes.io/managed-by: camunda-operator
         camunda.io/component: elasticsearch-exporter

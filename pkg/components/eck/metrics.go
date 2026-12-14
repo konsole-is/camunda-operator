@@ -30,7 +30,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/secretref"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/servicemonitor"
 )
 
@@ -39,6 +41,11 @@ const (
 	// operator deploys unless monitoring.exporter.image of the settings
 	// overrides it.
 	DefaultExporterImage = "quay.io/prometheuscommunity/elasticsearch-exporter:v1.9.0"
+	// ConfigHashAnnotation is the annotation of the exporter pod template that
+	// carries a digest of the credentials that the exporter reads. A change to
+	// it rolls the exporter. It is the same annotation key that the
+	// CamundaCluster workloads carry.
+	ConfigHashAnnotation = "camunda.io/config-hash"
 
 	// exporterContainerName is the exporter container.
 	exporterContainerName = "exporter"
@@ -62,8 +69,10 @@ const (
 // port, and the ServiceMonitor that scrapes that Service. Elasticsearch serves
 // no Prometheus endpoint itself, so the exporter is what Prometheus scrapes.
 // The component follows MonitoringEnabled: disabled, it deletes its resources
-// and reports Disabled. serviceMonitorSupported reports whether the cluster
-// serves the ServiceMonitor kind. When it is false, the ServiceMonitor is
+// and reports Disabled. password is the password of the user Secret that
+// CredentialsComponent publishes, and the exporter pod template carries a
+// digest of it under ConfigHashAnnotation. serviceMonitorSupported reports
+// whether the cluster serves the ServiceMonitor kind. When it is false, the ServiceMonitor is
 // omitted and the exporter still runs. gracePeriod is the time that the
 // exporter has to become ready before MetricsReady reports Degraded or Down.
 // Zero keeps the progress reason.
@@ -75,11 +84,12 @@ const (
 func MetricsComponent(
 	server *v1.SearchServer,
 	values Resolved,
+	password credentials.Password,
 	serviceMonitorSupported bool,
 	clusterTaken string,
 	gracePeriod time.Duration,
 ) (*component.Component, error) {
-	exporter, err := deployment.NewBuilder(exporterDeployment(server, values)).Build()
+	exporter, err := deployment.NewBuilder(exporterDeployment(server, values, password)).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +124,7 @@ func MetricsComponent(
 // to the ECK HTTPS service with the Camunda user from the file-realm Secret,
 // checks TLS against the CA that ECK publishes, and serves metrics in plain
 // HTTP on the metrics port.
-func exporterDeployment(server *v1.SearchServer, values Resolved) *appsv1.Deployment {
+func exporterDeployment(server *v1.SearchServer, values Resolved, password credentials.Password) *appsv1.Deployment {
 	image := DefaultExporterImage
 	var resources corev1.ResourceRequirements
 	if values.Monitoring != nil && values.Monitoring.Exporter != nil {
@@ -146,7 +156,14 @@ func exporterDeployment(server *v1.SearchServer, values Resolved) *appsv1.Deploy
 			Replicas: new(int32(1)),
 			Selector: &metav1.LabelSelector{MatchLabels: exporterSelector(server)},
 			Template: corev1.PodTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{Labels: exporterLabels(server)},
+				ObjectMeta: metav1.ObjectMeta{
+					Labels: exporterLabels(server),
+					// The exporter takes the password into its environment at
+					// the start of its pod.
+					Annotations: map[string]string{
+						ConfigHashAnnotation: secretref.DataDigest(userSecret(server, password), UsernameKey, PasswordKey),
+					},
+				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{{
 						Name:  exporterContainerName,

@@ -111,20 +111,9 @@ func CredentialsComponent(
 	password credentials.Password,
 	clusterTaken string,
 ) (*component.Component, error) {
-	userSecret, err := secret.NewBuilder(&corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        UserSecretName(server),
-			Namespace:   server.Namespace,
-			Labels:      managedLabels(server),
-			Annotations: password.PreconditionAnnotations(),
-		},
-		Type: corev1.SecretTypeOpaque,
-		Data: map[string][]byte{
-			UsernameKey: []byte(Username),
-			PasswordKey: []byte(password.Value),
-			RolesKey:    []byte(UserRole),
-		},
-	}).WithGuard(takenGuard[corev1.Secret](clusterTaken)).Build()
+	user, err := secret.NewBuilder(userSecret(server, password)).
+		WithGuard(takenGuard[corev1.Secret](clusterTaken)).
+		Build()
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +134,26 @@ func CredentialsComponent(
 	return component.NewComponentBuilder().
 		WithName("credentials").
 		WithConditionType(v1.ConditionCredentialsReady).
-		WithResource(userSecret).
+		WithResource(user).
 		WithResource(rolesSecret).
 		Build()
+}
+
+// userSecret renders the file-realm Secret with the Camunda user, password,
+// and the Camunda role.
+func userSecret(server *v1.SearchServer, password credentials.Password) *corev1.Secret {
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        UserSecretName(server),
+			Namespace:   server.Namespace,
+			Labels:      managedLabels(server),
+			Annotations: password.PreconditionAnnotations(),
+		},
+		Type: corev1.SecretTypeOpaque,
+		Data: map[string][]byte{
+			UsernameKey: []byte(Username),
+			PasswordKey: []byte(password.Value),
+			RolesKey:    []byte(UserRole),
+		},
+	}
 }
