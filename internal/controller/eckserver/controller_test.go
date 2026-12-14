@@ -926,14 +926,16 @@ var _ = Describe("SearchServer snapshot repository", func() {
 			g.Expect(k8sClient.Update(ctx, &changed)).To(Succeed())
 		}, timeout, interval).Should(Succeed())
 
-		Consistently(func(g Gomega) {
-			latest := latestServer(g, server)
-			condition := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
-			g.Expect(condition).NotTo(BeNil())
-			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
-			g.Expect(latest.Status.SnapshotRepository).To(Equal(name))
-			g.Expect(elasticsearch.RepositoryPuts(name)).To(Equal(1))
-		}, "2s", interval).Should(Succeed())
+		By("waiting for a reconcile that reads the changed bucket")
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.Instances = new(int32(1)) })
+		expectObservedGeneration(server)
+
+		latest := latestServer(Default, server)
+		condition := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+		Expect(condition).NotTo(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(latest.Status.SnapshotRepository).To(Equal(name))
+		Expect(elasticsearch.RepositoryPuts(name)).To(Equal(1))
 	})
 
 	It("drops the repository condition when the bucket reference is removed", func() {
@@ -969,12 +971,14 @@ var _ = Describe("SearchServer snapshot repository", func() {
 
 		Expect(k8sClient.Delete(ctx, credentials)).To(Succeed())
 
-		Consistently(func(g Gomega) {
-			ready := meta.FindStatusCondition(latestServer(g, server).Status.Conditions, v1.ConditionReady)
-			g.Expect(ready).NotTo(BeNil())
-			g.Expect(ready.Status).To(Equal(metav1.ConditionTrue))
-			g.Expect(ready.Reason).To(Equal(string(component.Suspended)))
-		}, "2s", interval).Should(Succeed())
+		By("waiting for a reconcile that reads the deleted Secret")
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.Instances = new(int32(1)) })
+		expectObservedGeneration(server)
+
+		ready := conditionOf(server, v1.ConditionReady)
+		Expect(ready).NotTo(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionTrue))
+		Expect(ready.Reason).To(Equal(string(component.Suspended)))
 	})
 
 	// A True repository condition does not outlive the bucket that it
