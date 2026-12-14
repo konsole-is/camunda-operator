@@ -9341,8 +9341,8 @@ spec:
               reads instanceClass.
             properties:
               instanceClass:
-                description: The instance type of a managed database, for example
-                  db.t4g.medium.
+                description: The instance type of a managed search service, for example
+                  m6g.large.search.
                 maxLength: 63
                 pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
                 type: string
@@ -9389,7 +9389,8 @@ spec:
           that runs pods reads resources, and a class of a managed service reads instanceClass.
         properties:
           instanceClass:
-            description: The instance type of a managed database, for example db.t4g.medium.
+            description: The instance type of a managed search service, for example
+              m6g.large.search.
             maxLength: 63
             pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
             type: string
