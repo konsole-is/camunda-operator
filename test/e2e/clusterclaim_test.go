@@ -123,8 +123,12 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		)
 		_, _ = utils.Kubectl("delete", environmentResource, clusterClaimEnvironment, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccPresetResource, clusterClaimPreset, "--ignore-not-found")
-		_, _ = utils.Kubectl("delete", searchServerClassResource, clusterClaimClass, "--ignore-not-found")
-		_, _ = utils.Kubectl("delete", eckSettingsResource, clusterClaimClass, "--ignore-not-found")
+		_, _ = utils.Kubectl(
+			"delete", searchServerClassResource, clusterClaimClass, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl(
+			"delete", eckSettingsResource, clusterClaimClass, "--ignore-not-found", "--wait=false",
+		)
 		_, _ = utils.Kubectl("delete", ccReleaseResource, clusterClaimRelease, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccPlatformResource, clusterClaimPlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", clusterClaimNamespace, "--ignore-not-found", "--wait=false")
