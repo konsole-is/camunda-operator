@@ -11,6 +11,8 @@ const EFFECTS: Record<ContractKind, Record<string, string>> = {
       "passes the change to its cluster, which restarts its pods.",
     ElasticsearchCluster:
       "registers its snapshot repository again. A change of the workload identity restarts its pods.",
+    SearchServer:
+      "registers its snapshot repository again when the bucket, base path, region, or endpoint changes. A change of the workload identity restarts its pods.",
     DatabaseServer:
       "applies its archive again. A new bucket, base path, region, or endpoint moves the archive: a backup from before the move no longer counts for a rollback.",
     LogicalBackupElasticsearch:

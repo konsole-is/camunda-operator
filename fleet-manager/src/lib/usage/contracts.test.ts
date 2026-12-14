@@ -19,6 +19,7 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import {
   ENVIRONMENT_LABEL,
   MANAGEMENT_CLUSTER_LABEL,
@@ -312,6 +313,7 @@ function sourcesWith(
     clusterClaims: [],
     elasticsearchClusters: [],
     elasticsearchPresets: [],
+    searchServers: [],
     databaseServers: [],
     databases: [],
     databaseConfigs: [],
@@ -502,6 +504,36 @@ describe("contractUsage", () => {
         fields: ["spec.backupStorage.objectStorageRef"],
       },
     ]);
+  });
+
+  it("a SearchServer uses the ObjectStorageConfig of spec.backupStorage.objectStorageRef", () => {
+    const sources = sourcesWith({
+      searchServers: [
+        object<SearchServer>("SearchServer", "team-a", "orders-search", {
+          class: "eck",
+          backupStorage: { objectStorageRef: "snapshots" },
+        }),
+      ],
+    });
+    expect(usersOf(sources, objectStorage("team-a", "snapshots"))).toEqual([
+      {
+        kind: "SearchServer",
+        namespace: "team-a",
+        name: "orders-search",
+        fields: ["spec.backupStorage.objectStorageRef"],
+      },
+    ]);
+  });
+
+  it("counts no bucket for a SearchServer without spec.backupStorage", () => {
+    const sources = sourcesWith({
+      searchServers: [
+        object<SearchServer>("SearchServer", "team-a", "orders-search", {
+          class: "eck",
+        }),
+      ],
+    });
+    expect(contractUsage(sources).size).toBe(0);
   });
 
   it("names no preset when the user sets the reference itself", () => {
@@ -1631,6 +1663,13 @@ describe("unreadUserKinds", () => {
     expect(unreadUserKinds("SearchConfig", unread)).toEqual([]);
   });
 
+  it("names an unread SearchServer only for a bucket", () => {
+    const unread = ["SearchServer"];
+    expect(unreadUserKinds("ObjectStorageConfig", unread)).toEqual(unread);
+    expect(unreadUserKinds("SearchConfig", unread)).toEqual([]);
+    expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual([]);
+  });
+
   it("names an unread point-in-time restore only for a database server contract", () => {
     const unread = ["PointInTimeRestore"];
     expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual(unread);
@@ -1661,6 +1700,12 @@ describe("unreadUserKinds", () => {
       elasticsearchClusters: [
         object<ElasticsearchCluster>("ElasticsearchCluster", "ns", "es", {
           snapshotStorageRef: "o",
+        }),
+      ],
+      searchServers: [
+        object<SearchServer>("SearchServer", "ns", "search", {
+          class: "eck",
+          backupStorage: { objectStorageRef: "o" },
         }),
       ],
       databaseServers: [

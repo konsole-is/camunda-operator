@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import { connectionFixtures } from "./fixtures";
 import { CONNECTION_SOURCE_KINDS } from "./source-kinds";
 import { useConnectionSources } from "./sources";
@@ -46,5 +47,23 @@ describe("useConnectionSources", () => {
       useConnectionSources(connectionFixtures()),
     );
     expect(result.current.stale).toEqual(["PluginRequest"]);
+  });
+
+  it("follows the list of SearchServers", () => {
+    const server = {
+      apiVersion: "core.camunda.io/v1",
+      kind: "SearchServer",
+      metadata: { namespace: "team-a", name: "orders-search" },
+      spec: { class: "eck", backupStorage: { objectStorageRef: "backups" } },
+    } as SearchServer;
+    watch.fresh = KINDS.filter((k) => k !== "SearchServer");
+    const { result } = renderHook(() =>
+      useConnectionSources({
+        ...connectionFixtures(),
+        searchServers: [server],
+      }),
+    );
+    expect(result.current.searchServers).toEqual([server]);
+    expect(result.current.stale).toEqual(["SearchServer"]);
   });
 });

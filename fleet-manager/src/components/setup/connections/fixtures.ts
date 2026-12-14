@@ -272,6 +272,7 @@ export function connectionFixtures(): ConnectionSources {
     clusterClaims: [],
     elasticsearchClusters: [],
     elasticsearchPresets: [],
+    searchServers: [],
     databaseServers: [],
     databases: [],
     databaseConfigs: [
