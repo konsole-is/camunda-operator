@@ -98,8 +98,11 @@ func (r RequestedStorage) annotations() map[string]string {
 //
 // The clusterTaken message is the ClusterTakenMessage while an ECK resource of
 // that name exists and server does not control it, and empty otherwise. While
-// it is set, a guard keeps the apply off that resource, and the caller reports
-// v1.ReasonClusterTaken over the block. The component is then never suspended.
+// it is set, the component reports Blocked and leaves that resource as it is,
+// and the caller reports v1.ReasonClusterTaken over the block. The component
+// then deletes the ServiceAccount when it carries the owner reference of
+// server, and leaves any other account of that name as it is. It is then
+// never suspended.
 //
 // The ECK resource carries requested in RequestedStorageSizeAnnotation and
 // RequestedStorageClassAnnotation, and no annotation for a nil field.
@@ -133,7 +136,12 @@ func ElasticsearchComponent(
 	return component.NewComponentBuilder().
 		WithName("elasticsearch").
 		WithConditionType(v1.ConditionElasticsearchReady).
-		WithResource(account, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
+		WithResource(
+			account,
+			component.GatedBy(feature.NewBooleanGate(clusterTaken == "")),
+			component.BlockOnForeignController(),
+			component.DeleteOnlyIfOwned(),
+		).
 		WithResource(elasticsearch, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		WithGracePeriod(gracePeriod).
 		Suspend(values.Suspend && clusterTaken == "").

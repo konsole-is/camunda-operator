@@ -66,6 +66,66 @@ func TestATakenClusterKeepsTheElasticsearchOfItsHolder(t *testing.T) {
 			require.NoError(t, c.Get(context.Background(), client.ObjectKeyFromObject(holder), &live))
 			assert.Empty(t, live.OwnerReferences)
 			assert.Equal(t, holder.Spec, live.Spec)
+
+			err = c.Get(
+				context.Background(),
+				client.ObjectKey{Namespace: f.server.Namespace, Name: ServiceAccountName(f.server)},
+				&corev1.ServiceAccount{},
+			)
+			assert.True(t, apierrors.IsNotFound(err), "%v", err)
+		})
+	}
+}
+
+// The pods of the holder can run under the ServiceAccount of the derived name,
+// and the annotations of the account give them a cloud identity. The account
+// that the server wrote goes, so the pods of the holder do not keep the
+// identity of the server. An account that the server does not control stays
+// as it is.
+func TestATakenClusterLeavesNoServiceAccountOfTheServer(t *testing.T) {
+	f := goldenMinimal()
+	f.server.UID = "server-uid"
+	values := f.resolve(t)
+	message := ClusterTakenMessage(ElasticsearchName(f.server), nil)
+
+	tests := []struct {
+		name   string
+		owners []metav1.OwnerReference
+		kept   bool
+	}{
+		{
+			name: "written by the server",
+			owners: []metav1.OwnerReference{{
+				APIVersion: v1.GroupVersion.String(), Kind: "SearchServer",
+				Name: f.server.Name, UID: f.server.UID, Controller: new(true),
+			}},
+		},
+		{name: "written by a person", kept: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			account := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{
+				Name:            values.ServiceAccountName,
+				Namespace:       f.server.Namespace,
+				OwnerReferences: tt.owners,
+				Annotations:     map[string]string{"example.com/identity": "before"},
+			}}
+			comp, err := ElasticsearchComponent(f.server, values, RequestedStorage{}, nil, message, 0)
+			require.NoError(t, err)
+
+			c, _ := reconcileWith(t, f.server, comp, account)
+
+			var live corev1.ServiceAccount
+			err = c.Get(context.Background(), client.ObjectKeyFromObject(account), &live)
+			if !tt.kept {
+				assert.True(t, apierrors.IsNotFound(err), "%v", err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Empty(t, live.OwnerReferences)
+			assert.Equal(t, account.Annotations, live.Annotations)
+			assert.Equal(t, account.Labels, live.Labels)
 		})
 	}
 }

@@ -256,10 +256,11 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 
 		derived := map[client.ObjectKey]client.Object{
-			{Namespace: namespace, Name: eck.UserSecretName(server)}:   &corev1.Secret{},
-			{Namespace: namespace, Name: eck.RolesSecretName(server)}:  &corev1.Secret{},
-			{Namespace: namespace, Name: server.Spec.SearchConfig}:     &v1.SearchConfig{},
-			{Namespace: namespace, Name: server.Name + "-es-exporter"}: &appsv1.Deployment{},
+			{Namespace: namespace, Name: eck.UserSecretName(server)}:     &corev1.Secret{},
+			{Namespace: namespace, Name: eck.RolesSecretName(server)}:    &corev1.Secret{},
+			{Namespace: namespace, Name: server.Spec.SearchConfig}:       &v1.SearchConfig{},
+			{Namespace: namespace, Name: server.Name + "-es-exporter"}:   &appsv1.Deployment{},
+			{Namespace: namespace, Name: eck.ServiceAccountName(server)}: &corev1.ServiceAccount{},
 		}
 		Consistently(func(g Gomega) {
 			g.Expect(elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(server))).To(BeZero())
