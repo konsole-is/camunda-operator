@@ -57,15 +57,15 @@ func expectUntouched(obj, fresh client.Object) {
 	}, 3*time.Second, interval).Should(Succeed())
 }
 
-// expectNotBlocked waits until the condition of server carries a reason other
-// than GuardBlocked.
-func expectNotBlocked(server *v1.SearchServer, conditionType string) {
+// expectReasonCleared waits until the condition of server carries a reason
+// other than reason.
+func expectReasonCleared(server *v1.SearchServer, conditionType, reason string) {
 	GinkgoHelper()
 
 	Eventually(func(g Gomega) {
 		condition := meta.FindStatusCondition(latestServer(g, server).Status.Conditions, conditionType)
 		g.Expect(condition).NotTo(BeNil())
-		g.Expect(condition.Reason).NotTo(Equal(string(component.GuardBlocked)))
+		g.Expect(condition.Reason).NotTo(Equal(reason))
 	}, timeout, interval).Should(Succeed())
 }
 
@@ -98,11 +98,10 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		server.Spec.SearchConfig = occupant.Name
 		createServer(server)
 
-		blocked := expectConditionReason(
-			server, v1.ConditionStorageContractReady, metav1.ConditionFalse, string(component.GuardBlocked),
+		taken := expectConditionReason(
+			server, v1.ConditionStorageContractReady, metav1.ConditionFalse, v1.ReasonContractTaken,
 		)
-		holder := &occupant.OwnerReferences[0]
-		Expect(blocked.Message).To(ContainSubstring(eck.ContractTakenMessage(occupant.Name, holder)))
+		Expect(taken.Message).To(Equal(eck.ContractTakenMessage(occupant.Name, &occupant.OwnerReferences[0])))
 		expectUntouched(occupant, &v1.SearchConfig{})
 
 		By("deleting the SearchConfig of the other owner")
@@ -114,7 +113,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 			g.Expect(metav1.IsControlledBy(&contract, latestServer(g, server))).To(BeTrue())
 			g.Expect(contract.Spec.Endpoint).To(Equal(eck.HTTPEndpoint(server)))
 		}, timeout, interval).Should(Succeed())
-		expectNotBlocked(server, v1.ConditionStorageContractReady)
+		expectReasonCleared(server, v1.ConditionStorageContractReady, v1.ReasonContractTaken)
 	})
 
 	// A SearchConfig that a person wrote names a search engine that the
@@ -141,10 +140,10 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		server.Spec.SearchConfig = external.Name
 		createServer(server)
 
-		blocked := expectConditionReason(
-			server, v1.ConditionStorageContractReady, metav1.ConditionFalse, string(component.GuardBlocked),
+		taken := expectConditionReason(
+			server, v1.ConditionStorageContractReady, metav1.ConditionFalse, v1.ReasonContractTaken,
 		)
-		Expect(blocked.Message).To(ContainSubstring(eck.ContractTakenMessage(external.Name, nil)))
+		Expect(taken.Message).To(Equal(eck.ContractTakenMessage(external.Name, nil)))
 		expectUntouched(external, &v1.SearchConfig{})
 
 		By("deleting the SearchConfig that the person wrote")
@@ -156,7 +155,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 			g.Expect(metav1.IsControlledBy(&contract, latestServer(g, server))).To(BeTrue())
 			g.Expect(contract.Spec.Endpoint).To(Equal(eck.HTTPEndpoint(server)))
 		}, timeout, interval).Should(Succeed())
-		expectNotBlocked(server, v1.ConditionStorageContractReady)
+		expectReasonCleared(server, v1.ConditionStorageContractReady, v1.ReasonContractTaken)
 	})
 
 	It("writes no ECK resource that another owner controls, and takes the name once it is free", func() {
@@ -189,6 +188,6 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
 			g.Expect(metav1.IsControlledBy(es, latestServer(g, server))).To(BeTrue())
 		})
-		expectNotBlocked(server, v1.ConditionElasticsearchReady)
+		expectReasonCleared(server, v1.ConditionElasticsearchReady, string(component.GuardBlocked))
 	})
 })

@@ -663,11 +663,8 @@ func TestStorageContractPublishesTheRepositoryOnlyOnceRegistered(t *testing.T) {
 	assert.Equal(t, name, renderContract(t, f, nil, name).Spec.SnapshotRepository, "suspension keeps the name")
 }
 
-// A SearchConfig name that already carries a contract is not this server's to
-// write. Two servers that both publish it rewrite the endpoint in turn, and a
-// consumer reads one that moves under it. A contract nobody controls is one
-// that a person wrote, and rewriting it sends every consumer of an external
-// server somewhere else. The message names both cases and the remedy.
+// The message names the SearchConfig, the holder or that no owner controls
+// it, and the field to change.
 func TestContractTakenMessageNamesTheHolderAndTheRemedy(t *testing.T) {
 	t.Parallel()
 

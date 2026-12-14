@@ -21,11 +21,13 @@ import (
 	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
 // contractTaken says why the SearchConfig that the resolved values name is not
@@ -59,4 +61,23 @@ func (r *Reconciler) contractTaken(
 	}
 
 	return eck.ContractTakenMessage(values.SearchConfig, holder), nil
+}
+
+// stageContractTaken puts ContractTaken and message on StorageContractReady,
+// over whatever ocf reported there, and does nothing when message is empty.
+// ocf answers the guard with Blocked, which also means that the user Secret
+// is not there yet, and a blocked user Secret hides the guard. The reason is
+// the one that a DatabaseServer reports for the same case.
+func stageContractTaken(server *v1.SearchServer, message string) {
+	if message == "" {
+		return
+	}
+
+	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+		Type:               v1.ConditionStorageContractReady,
+		Status:             metav1.ConditionFalse,
+		Reason:             v1.ReasonContractTaken,
+		Message:            conditions.BoundMessage(message),
+		ObservedGeneration: server.Generation,
+	})
 }

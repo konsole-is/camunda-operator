@@ -237,6 +237,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.all())
 
+	// Before Ready, which reads the component conditions off the server.
+	stageContractTaken(&server, resolved.contractTaken)
+
 	// After the components: the registration needs the Elasticsearch that
 	// the elasticsearch component applies. A suspended server has no
 	// Elasticsearch, so the repository condition stays as the last known

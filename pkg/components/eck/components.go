@@ -376,7 +376,8 @@ func retainsVolumes(values Resolved) bool {
 // The contractTaken message is the ContractTakenMessage while a SearchConfig
 // of that name exists and the server does not control it, and empty
 // otherwise. While it is set, the component reports Blocked with it and
-// leaves that SearchConfig as it is.
+// leaves that SearchConfig as it is. The caller reports v1.ReasonContractTaken
+// over the block.
 func StorageContractComponent(
 	server *v1.SearchServer,
 	values Resolved,

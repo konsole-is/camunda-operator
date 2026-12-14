@@ -4831,7 +4831,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchserverspec"
       },
       "spec.searchConfig": {
-        "description": "SearchConfig names the SearchConfig that the server publishes in its\nnamespace. It holds the endpoint and the generated credentials of the\nserver. A CamundaCluster names it in spec.storage.search.\nThe server does not change a SearchConfig of that name that it does\nnot own. This includes a SearchConfig that you wrote. StorageContractReady\nis then False with the reason Blocked until you give the server another\nname or remove that SearchConfig.",
+        "description": "SearchConfig names the SearchConfig that the server publishes in its\nnamespace. It holds the endpoint and the generated credentials of the\nserver. A CamundaCluster names it in spec.storage.search.\nWhen a SearchConfig of that name exists and the server does not control\nit, the server does not change it, and StorageContractReady reports\nContractTaken. Set another name in spec.searchConfig, or delete that\nSearchConfig.",
         "anchor": "#searchserverspec"
       },
       "spec.size": {

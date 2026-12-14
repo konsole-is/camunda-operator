@@ -21,6 +21,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -98,4 +99,34 @@ func TestContractTakenRefusesASearchConfigTheServerDoesNotControl(t *testing.T) 
 			assert.Equal(t, tt.want, taken)
 		})
 	}
+}
+
+// A taken name shows as ContractTaken on StorageContractReady, the reason a
+// DatabaseServer reports for the same case, with the message that names the
+// holder. A free name leaves the condition as the component reported it.
+func TestStageContractTakenReportsTheHolder(t *testing.T) {
+	t.Parallel()
+
+	blocked := metav1.Condition{
+		Type:   v1.ConditionStorageContractReady,
+		Status: metav1.ConditionFalse,
+		Reason: "Blocked",
+	}
+	message := eck.ContractTakenMessage("search-config", nil)
+
+	free := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
+	free.Status.Conditions = []metav1.Condition{blocked}
+	stageContractTaken(free, "")
+	assert.Equal(t, "Blocked", free.Status.Conditions[0].Reason)
+
+	taken := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
+	taken.Status.Conditions = []metav1.Condition{blocked}
+	stageContractTaken(taken, message)
+
+	condition := meta.FindStatusCondition(taken.Status.Conditions, v1.ConditionStorageContractReady)
+	require.NotNil(t, condition)
+	assert.Equal(t, metav1.ConditionFalse, condition.Status)
+	assert.Equal(t, v1.ReasonContractTaken, condition.Reason)
+	assert.Equal(t, message, condition.Message)
+	assert.Equal(t, int64(3), condition.ObservedGeneration)
 }
