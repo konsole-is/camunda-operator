@@ -46,7 +46,9 @@ import {
   draftOf,
   RELEASE_CHANGE_NOTICE,
   saveEffects,
+  searchServerVersion,
   updateChange,
+  withSearchServerVersion,
 } from "./draft";
 import { namedSecretRefs } from "./env";
 import { EnvScopes, OTHER_SOURCE_REASON } from "./env-scopes";
@@ -127,7 +129,7 @@ export function ReleaseSettings({
   const setSpec = (update: (spec: CamundaReleaseSpec) => CamundaReleaseSpec) =>
     editor.setDraft((d) => ({ ...d, spec: update(d.spec) }));
   const setVersion = (
-    block: "connectors" | "elasticsearch" | "databaseServer",
+    block: "connectors" | "databaseServer",
     version: string,
   ) => setSpec((spec) => ({ ...spec, [block]: { ...spec[block], version } }));
 
@@ -213,10 +215,14 @@ export function ReleaseSettings({
           />
           <TextField
             label="Elasticsearch version"
-            value={draft.spec.elasticsearch?.version ?? ""}
+            value={searchServerVersion(draft.spec, "elasticsearch") ?? ""}
             mono
-            error={errorAt("spec.elasticsearch.version")}
-            onChange={(v) => setVersion("elasticsearch", v)}
+            error={errorAt("spec.searchServer.versions.elasticsearch")}
+            onChange={(v) =>
+              setSpec((spec) =>
+                withSearchServerVersion(spec, "elasticsearch", v),
+              )
+            }
           />
           <TextField
             label="PostgreSQL version"

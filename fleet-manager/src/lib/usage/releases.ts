@@ -14,6 +14,7 @@ export type ReleaseUser = {
 export type ReleaseUsageSources = {
   clusters: readonly ReleaseUser[];
   elasticsearchClusters: readonly ReleaseUser[];
+  searchServers: readonly ReleaseUser[];
   databaseServers: readonly ReleaseUser[];
   claims: readonly ReleaseUser[];
 };
@@ -22,6 +23,7 @@ export type ReleaseUsageSources = {
 export type ReleaseUsage = {
   clusters: string[];
   elasticsearchClusters: string[];
+  searchServers: string[];
   databaseServers: string[];
   claims: string[];
 };
@@ -48,6 +50,7 @@ export function releaseUsage(
   return {
     clusters: users(sources.clusters),
     elasticsearchClusters: users(sources.elasticsearchClusters),
+    searchServers: users(sources.searchServers),
     databaseServers: users(sources.databaseServers),
     claims: users(sources.claims),
   };
@@ -70,6 +73,7 @@ export function releaseSecretNamespaces(
   let names = [
     ...usage.clusters,
     ...usage.elasticsearchClusters,
+    ...usage.searchServers,
     ...usage.databaseServers,
     ...usage.claims,
   ].map((ref) => ref.slice(0, ref.indexOf("/")));

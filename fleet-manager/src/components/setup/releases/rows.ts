@@ -7,6 +7,7 @@ import {
   type ReleaseUsage,
   releaseUsage,
 } from "@/lib/usage";
+import { searchServerVersion } from "./draft";
 import { environmentLabel } from "./environments";
 import type { ReleasesData } from "./sources";
 
@@ -48,6 +49,7 @@ export function releaseRows(sources: ReleasesData & SourceReads): ReleaseRow[] {
     .map((release) => {
       const name = release.metadata.name ?? "";
       const spec = release.spec;
+      const elasticsearch = searchServerVersion(spec, "elasticsearch");
       const usage = releaseUsage(name, sources);
       const defaults = names(
         defaultIn(sources.environments, "CamundaRelease", name),
@@ -61,9 +63,7 @@ export function releaseRows(sources: ReleasesData & SourceReads): ReleaseRow[] {
         ...(spec.connectors?.version && {
           connectors: spec.connectors.version,
         }),
-        ...(spec.elasticsearch?.version && {
-          elasticsearch: spec.elasticsearch.version,
-        }),
+        ...(elasticsearch && { elasticsearch }),
         ...(spec.databaseServer?.version && {
           postgres: spec.databaseServer.version,
         }),
@@ -79,14 +79,15 @@ export function releaseRows(sources: ReleasesData & SourceReads): ReleaseRow[] {
 }
 
 /**
- * usedByText counts the clusters, Elasticsearch clusters, and database
- * servers of usage. When none of them exists, it counts the claims, and
- * says "Unused" when there is no claim either.
+ * usedByText counts the clusters, Elasticsearch clusters, search servers,
+ * and database servers of usage. When none of them exists, it counts the
+ * claims, and says "Unused" when there is no claim either.
  */
 export function usedByText(usage: ReleaseUsage): string {
   const parts = [
     count(usage.clusters.length, "cluster"),
     count(usage.elasticsearchClusters.length, "Elasticsearch cluster"),
+    count(usage.searchServers.length, "search server"),
     count(usage.databaseServers.length, "database server"),
   ].filter((part) => part !== undefined);
   if (parts.length > 0) return parts.join(", ");

@@ -41,6 +41,7 @@ describe("useReleaseSources", () => {
       "Namespace",
       "CamundaCluster",
       "ElasticsearchCluster",
+      "SearchServer",
       "DatabaseServer",
       "CamundaClusterClaim",
     ]);
@@ -50,6 +51,7 @@ describe("useReleaseSources", () => {
       "Namespace",
       "CamundaCluster",
       "ElasticsearchCluster",
+      "SearchServer",
       "DatabaseServer",
     ];
     rerender();
@@ -64,6 +66,7 @@ describe("useReleaseSources", () => {
     expect(result.current.stale).toEqual([
       "CamundaCluster",
       "ElasticsearchCluster",
+      "SearchServer",
       "DatabaseServer",
       "CamundaClusterClaim",
     ]);

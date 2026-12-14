@@ -22,6 +22,7 @@ function sources(
   return {
     clusters: [],
     elasticsearchClusters: [],
+    searchServers: [],
     databaseServers: [],
     claims: [],
     ...partial,
@@ -49,6 +50,7 @@ function namespace(name: string, environment?: string): V1Namespace {
 const empty = {
   clusters: [],
   elasticsearchClusters: [],
+  searchServers: [],
   databaseServers: [],
   claims: [],
 };
@@ -71,6 +73,7 @@ describe("releaseUsage", () => {
     ).toEqual({
       clusters: ["team-a/orders", "team-b/billing"],
       elasticsearchClusters: ["team-a/search"],
+      searchServers: [],
       databaseServers: [],
       claims: ["team-a/orders"],
     });
@@ -83,6 +86,21 @@ describe("releaseUsage", () => {
     });
     expect(releaseUsage("", all)).toEqual(empty);
     expect(releaseUsage("r1", all)).toEqual(empty);
+  });
+
+  it("counts a SearchServer whose releaseRef names the release", () => {
+    expect(
+      releaseUsage(
+        "r1",
+        sources({
+          searchServers: [
+            user("team-b", "search", "r1"),
+            user("team-a", "search", "r1"),
+            user("team-a", "other", "r2"),
+          ],
+        }),
+      ),
+    ).toEqual({ ...empty, searchServers: ["team-a/search", "team-b/search"] });
   });
 });
 
@@ -99,6 +117,16 @@ describe("releaseSecretNamespaces", () => {
         namespaces: [namespace("team-orders", "production")],
       }),
     ).toEqual(["team-a", "team-b"]);
+  });
+
+  it("gives the namespace of a SearchServer user as a Secret namespace", () => {
+    expect(
+      releaseSecretNamespaces("r1", {
+        ...sources({ searchServers: [user("team-s", "search", "r1")] }),
+        environments: [environment("production", ["r1"])],
+        namespaces: [namespace("team-orders", "production")],
+      }),
+    ).toEqual(["team-s"]);
   });
 
   it("gives the namespaces of the environments that allow an unused release", () => {

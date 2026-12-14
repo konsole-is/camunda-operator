@@ -7,6 +7,7 @@ import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { Environment } from "@/generated/crds/environment";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
@@ -24,6 +25,7 @@ export type ReleasesData = {
   namespaces: V1Namespace[];
   clusters: CamundaCluster[];
   elasticsearchClusters: ElasticsearchCluster[];
+  searchServers: SearchServer[];
   databaseServers: DatabaseServer[];
   claims: CamundaClusterClaim[];
 };
@@ -54,6 +56,7 @@ export function useReleaseSources(initial: ReleasesSnapshot): ReleasesData & {
       "ElasticsearchCluster",
       initial.elasticsearchClusters,
     ),
+    searchServers: useLive("SearchServer", initial.searchServers),
     databaseServers: useLive("DatabaseServer", initial.databaseServers),
     claims: useLive("CamundaClusterClaim", initial.claims),
   };
@@ -74,6 +77,7 @@ export function useReleaseSources(initial: ReleasesSnapshot): ReleasesData & {
     namespaces: results.namespaces.items,
     clusters: results.clusters.items,
     elasticsearchClusters: results.elasticsearchClusters.items,
+    searchServers: results.searchServers.items,
     databaseServers: results.databaseServers.items,
     claims: results.claims.items,
     errors,

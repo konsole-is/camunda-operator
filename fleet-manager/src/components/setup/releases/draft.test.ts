@@ -16,14 +16,17 @@ import {
   RELEASE_CHANGE_NOTICE,
   type ReleaseDraft,
   saveEffects,
+  searchServerVersion,
   specOf,
   updateChange,
+  withSearchServerVersion,
 } from "./draft";
 import { release } from "./fixtures";
 
 const noUsers: ReleaseUsage = {
   clusters: [],
   elasticsearchClusters: [],
+  searchServers: [],
   databaseServers: [],
   claims: [],
 };
@@ -54,7 +57,6 @@ describe("draftErrors", () => {
       errorsOf({
         version: "8.9.0",
         connectors: { version: "8.9" },
-        elasticsearch: { version: "v9" },
         databaseServer: { version: "17.1" },
       }),
     ).toEqual([
@@ -63,14 +65,40 @@ describe("draftErrors", () => {
         message: "The Connectors version is a version such as 8.9.7.",
       },
       {
-        path: "spec.elasticsearch.version",
-        message: "The Elasticsearch version is a version such as 9.2.4.",
-      },
-      {
         path: "spec.databaseServer.version",
         message: "The PostgreSQL version is a major version such as 17.",
       },
     ]);
+  });
+
+  it("draftErrors refuses an Elasticsearch version that is no version", () => {
+    expect(
+      errorsOf({
+        version: "8.9.0",
+        searchServer: {
+          versions: [{ engine: "elasticsearch", version: "v9" }],
+        },
+      }),
+    ).toEqual([
+      {
+        path: "spec.searchServer.versions.elasticsearch",
+        message: "The Elasticsearch version is a version such as 9.2.4.",
+      },
+    ]);
+    for (const version of ["9.2.4", ""])
+      expect(
+        errorsOf({
+          version: "8.9.0",
+          searchServer: { versions: [{ engine: "elasticsearch", version }] },
+        }),
+        version,
+      ).toEqual([]);
+  });
+
+  it("refuses no spec.elasticsearch version, which the editor does not show", () => {
+    expect(
+      errorsOf({ version: "8.9.0", elasticsearch: { version: "v9" } }),
+    ).toEqual([]);
   });
 
   it("accepts optional versions that are unset or empty", () => {
@@ -162,6 +190,108 @@ describe("specOf", () => {
       databaseServer: { version: "17" },
       images: { connectors: "reg/c:1" },
       operate: { extraEnv: [{ name: "A", value: "1" }] },
+    });
+  });
+
+  it("specOf drops an empty search server entry and an empty block", () => {
+    expect(
+      specOf({
+        name: "r",
+        spec: {
+          version: "8.9.0",
+          searchServer: {
+            versions: [{ engine: "elasticsearch", version: "" }],
+          },
+        },
+      }),
+    ).toEqual({ version: "8.9.0" });
+    expect(
+      specOf({
+        name: "r",
+        spec: { version: "8.9.0", searchServer: { versions: [] } },
+      }),
+    ).toEqual({ version: "8.9.0" });
+    expect(
+      specOf({
+        name: "r",
+        spec: {
+          version: "8.9.0",
+          searchServer: {
+            versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+          },
+        },
+      }),
+    ).toEqual({
+      version: "8.9.0",
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+      },
+    });
+  });
+
+  it("specOf keeps spec.elasticsearch as the draft has it", () => {
+    const live = release("r", {
+      version: "8.9.0",
+      elasticsearch: { version: "9.2.4" },
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+      },
+    });
+    const draft = draftOf(live);
+    draft.spec = withSearchServerVersion(draft.spec, "elasticsearch", "9.2.8");
+    expect(specOf(draft)).toEqual({
+      version: "8.9.0",
+      elasticsearch: { version: "9.2.4" },
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.8" }],
+      },
+    });
+    expect(updateChange(live, draft).apply[0].spec).toEqual(specOf(draft));
+  });
+});
+
+describe("searchServerVersion and withSearchServerVersion", () => {
+  it("searchServerVersion reads the entry of an engine", () => {
+    expect(
+      searchServerVersion(
+        {
+          version: "8.9.0",
+          elasticsearch: { version: "9.1.0" },
+          searchServer: {
+            versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+          },
+        },
+        "elasticsearch",
+      ),
+    ).toBe("9.2.4");
+    expect(
+      searchServerVersion(
+        { version: "8.9.0", elasticsearch: { version: "9.1.0" } },
+        "elasticsearch",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("withSearchServerVersion adds, changes, and empties the entry of an engine", () => {
+    const base = { version: "8.9.0", connectors: { version: "8.9.7" } };
+    const added = withSearchServerVersion(base, "elasticsearch", "9.2.4");
+    expect(added).toEqual({
+      ...base,
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+      },
+    });
+    const changed = withSearchServerVersion(added, "elasticsearch", "9.2.8");
+    expect(changed.searchServer).toEqual({
+      versions: [{ engine: "elasticsearch", version: "9.2.8" }],
+    });
+    const emptied = withSearchServerVersion(changed, "elasticsearch", "");
+    expect(searchServerVersion(emptied, "elasticsearch")).toBe("");
+    expect(specOf({ name: "r", spec: emptied })).toEqual(base);
+    expect(added.searchServer?.versions?.[0].version).toBe("9.2.4");
+    expect(base).toEqual({
+      version: "8.9.0",
+      connectors: { version: "8.9.7" },
     });
   });
 });
@@ -350,7 +480,6 @@ describe("saveEffects", () => {
     const base = release("r", {
       version: "8.9.0",
       connectors: { version: "8.9.7" },
-      elasticsearch: { version: "9.2.4" },
       databaseServer: { version: "16" },
     });
     expect(
@@ -358,11 +487,7 @@ describe("saveEffects", () => {
         base,
         {
           name: "r",
-          spec: {
-            version: "8.9.0",
-            elasticsearch: { version: "9.2.8" },
-            databaseServer: { version: "17" },
-          },
+          spec: { version: "8.9.0", databaseServer: { version: "17" } },
         },
         {
           ...noUsers,
@@ -374,9 +499,36 @@ describe("saveEffects", () => {
     ).toEqual([
       "1 cluster, 1 Elasticsearch cluster, 1 database server use this release. Their pods roll.",
       "The Connectors version changes from 8.9.7 to none for each cluster that does not set its own.",
-      "The Elasticsearch version changes from 9.2.4 to 9.2.8 for each Elasticsearch cluster that does not set its own.",
       "The PostgreSQL version changes from 16 to 17 for each database server that does not set its own.",
     ]);
+  });
+
+  it("saveEffects names the search servers whose version changes", () => {
+    const base = release("r", {
+      version: "8.9.0",
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+      },
+    });
+    const draft = {
+      name: "r",
+      spec: withSearchServerVersion(base.spec, "elasticsearch", "9.2.8"),
+    };
+    expect(
+      saveEffects(base, draft, {
+        ...noUsers,
+        searchServers: ["a/search", "b/search"],
+      }),
+    ).toEqual([
+      "2 search servers use this release. Their pods roll.",
+      "The Elasticsearch version changes from 9.2.4 to 9.2.8 for each search server that does not set its own.",
+    ]);
+    expect(
+      saveEffects(base, draft, {
+        ...noUsers,
+        elasticsearchClusters: ["a/search"],
+      }),
+    ).toEqual(["1 Elasticsearch cluster uses this release. Their pods roll."]);
   });
 
   it("names no version change for a kind of user that the release does not have", () => {

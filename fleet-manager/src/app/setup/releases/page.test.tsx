@@ -74,6 +74,7 @@ describe("ReleasesPage", () => {
       "ElasticsearchCluster",
       "Environment",
       "Namespace",
+      "SearchServer",
     ]);
     expect(dynamic).toBe("force-dynamic");
   });

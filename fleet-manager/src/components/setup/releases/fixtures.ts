@@ -77,7 +77,9 @@ export function releaseFixtures(): ReleasesData {
       release("camunda-8-9-0", {
         version: "8.9.0",
         connectors: { version: "8.9.7" },
-        elasticsearch: { version: "9.2.4" },
+        searchServer: {
+          versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+        },
         databaseServer: { version: "17" },
         extraEnv: [
           { name: "CAMUNDA_FEATURE_FLAG", value: "true" },
@@ -125,6 +127,7 @@ export function releaseFixtures(): ReleasesData {
         spec: { releaseRef: "camunda-8-9-0" },
       } as ElasticsearchCluster,
     ],
+    searchServers: [],
     databaseServers: [],
     claims: [
       claim("team-orders", "orders", "camunda-8-9-0"),

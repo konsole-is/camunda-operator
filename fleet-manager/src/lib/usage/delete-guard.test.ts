@@ -13,6 +13,7 @@ import {
   pendingDeleteBlock,
   platformDeleteBlock,
   presetDeleteChecks,
+  RELEASE_DELETE_KINDS,
   RELEASE_IN_USE_TEXT,
   releaseDeleteBlock,
 } from "./delete-guard";
@@ -240,6 +241,30 @@ describe("releaseDeleteBlock", () => {
         "Environment staging",
       ],
     });
+  });
+
+  it("blocks a release that a SearchServer names, with the search server in the reason", () => {
+    const sources = releaseFixtures();
+    sources.searchServers = [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "SearchServer",
+        metadata: { namespace: "team-a", name: "orders-search" },
+        spec: { releaseRef: "camunda-8-9-1" },
+      } as (typeof sources.searchServers)[number],
+    ];
+    expect(releaseDeleteBlock("camunda-8-9-1", sources, [])).toEqual({
+      reason:
+        "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.",
+      users: ["SearchServer team-a/orders-search"],
+    });
+    expect(RELEASE_IN_USE_TEXT).toBe(
+      "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.",
+    );
+  });
+
+  it("needs the SearchServer list to delete a release", () => {
+    expect(RELEASE_DELETE_KINDS).toContain("SearchServer");
   });
 
   it("blocks a release that only a claim names", () => {

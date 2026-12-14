@@ -20,6 +20,39 @@ const API_VERSION = apiVersionOf(KindMap[KIND]);
 export const RELEASE_CHANGE_NOTICE =
   "A change reaches every resource that uses this release. Their pods roll. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.";
 
+/** SearchEngine is a search engine that spec.searchServer.versions holds a version for. */
+export type SearchEngine = NonNullable<
+  NonNullable<CamundaReleaseSpec["searchServer"]>["versions"]
+>[number]["engine"];
+
+/** searchServerVersion returns the version of the entry of engine in spec.searchServer.versions, or undefined without one. */
+export function searchServerVersion(
+  spec: CamundaReleaseSpec,
+  engine: SearchEngine,
+): string | undefined {
+  return spec.searchServer?.versions?.find((v) => v.engine === engine)?.version;
+}
+
+/**
+ * withSearchServerVersion returns a copy of spec whose entry of engine in
+ * spec.searchServer.versions has version. It adds the entry when spec has
+ * none, and keeps an entry with an empty version, which specOf drops.
+ */
+export function withSearchServerVersion(
+  spec: CamundaReleaseSpec,
+  engine: SearchEngine,
+  version: string,
+): CamundaReleaseSpec {
+  const versions = spec.searchServer?.versions ?? [];
+  const next = versions.some((v) => v.engine === engine)
+    ? versions.map((v) => (v.engine === engine ? { ...v, version } : v))
+    : [...versions, { engine, version }];
+  return {
+    ...spec,
+    searchServer: { ...spec.searchServer, versions: next },
+  };
+}
+
 /** ReleaseDraft is the form of one release: its name and the spec as the admin edits it. */
 export type ReleaseDraft = { name: string; spec: CamundaReleaseSpec };
 
@@ -55,13 +88,24 @@ const BLOCKS = new Set([
 
 /**
  * specOf drops each empty string and empty list of the draft spec and of
- * its blocks, and each block that ends up empty. It keeps every other field
- * as it is.
+ * its blocks, and each block that ends up empty. It drops each entry of
+ * spec.searchServer.versions with an empty version. It keeps every other
+ * field as it is.
  */
 export function specOf(draft: ReleaseDraft): CamundaReleaseSpec {
   const spec: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(structuredClone(draft.spec))) {
-    const kept = BLOCKS.has(key) && isObject(value) ? compact(value) : value;
+    const kept =
+      key === "searchServer" && isObject(value)
+        ? compact({
+            ...value,
+            versions: (
+              value as NonNullable<CamundaReleaseSpec["searchServer"]>
+            ).versions?.filter((v) => v.version !== ""),
+          })
+        : BLOCKS.has(key) && isObject(value)
+          ? compact(value)
+          : value;
     if (!isEmpty(kept)) spec[key] = kept;
   }
   return spec as unknown as CamundaReleaseSpec;
@@ -106,8 +150,8 @@ export function draftErrors(
     "The Connectors version is a version such as 8.9.7.",
   );
   optional(
-    "spec.elasticsearch.version",
-    spec.elasticsearch?.version,
+    "spec.searchServer.versions.elasticsearch",
+    searchServerVersion(spec, "elasticsearch"),
     VERSION,
     "The Elasticsearch version is a version such as 9.2.4.",
   );
@@ -222,6 +266,7 @@ export function saveEffects(
   const resources =
     usage.clusters.length +
     usage.elasticsearchClusters.length +
+    usage.searchServers.length +
     usage.databaseServers.length;
   if (resources > 0) {
     const lines = [
@@ -265,9 +310,9 @@ const VERSIONS: readonly {
   },
   {
     label: "Elasticsearch",
-    of: (spec) => spec.elasticsearch?.version,
-    users: "elasticsearchClusters",
-    user: "Elasticsearch cluster",
+    of: (spec) => searchServerVersion(spec, "elasticsearch"),
+    users: "searchServers",
+    user: "search server",
   },
   {
     label: "PostgreSQL",
