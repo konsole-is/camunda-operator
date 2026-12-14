@@ -5,8 +5,8 @@ import type {
   CamundaRelease,
   CamundaReleaseSpec,
 } from "@/generated/crds/camundarelease";
-import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
 import type { Environment } from "@/generated/crds/environment";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import { ENVIRONMENT_LABEL } from "@/lib/labels";
 import type { ImagesTable } from "@/startup/bundled-data";
 import type { RolloutLists } from "./rollout-sources";
@@ -67,7 +67,7 @@ export function claim(
 
 /**
  * releaseFixtures holds four releases: camunda-8-9-0 is the default of
- * Production and used by a cluster, its claim, and an Elasticsearch cluster;
+ * Production and used by a cluster, its claim, and a search server;
  * camunda-8-9-1 is unused and allowed nowhere; camunda-8-10-0 is named only
  * by a claim; camunda-8-8-5 is unused and allowed in Staging.
  */
@@ -119,15 +119,14 @@ export function releaseFixtures(): ReleasesData {
         spec: { releaseRef: "camunda-8-9-0" },
       } as CamundaCluster,
     ],
-    elasticsearchClusters: [
+    searchServers: [
       {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchCluster",
+        apiVersion: "core.camunda.io/v1",
+        kind: "SearchServer",
         metadata: { namespace: "team-orders", name: "orders-search" },
         spec: { releaseRef: "camunda-8-9-0" },
-      } as ElasticsearchCluster,
+      } as SearchServer,
     ],
-    searchServers: [],
     databaseServers: [],
     claims: [
       claim("team-orders", "orders", "camunda-8-9-0"),

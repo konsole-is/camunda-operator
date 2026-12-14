@@ -88,11 +88,6 @@ export function UsersTable({
                       {field}
                     </code>
                   ))}
-                  {user.preset && (
-                    <span className="text-xs text-muted">
-                      from preset {user.preset}
-                    </span>
-                  )}
                 </div>
               ),
               environment: user.environment ?? (

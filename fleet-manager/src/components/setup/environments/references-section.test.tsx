@@ -130,13 +130,8 @@ describe("ReferencesSection", () => {
     expect(list.textContent).toContain("At most 64 allowed releases.");
   });
 
-  it("says that an empty list allows no Elasticsearch preset and no database server class", () => {
+  it("says that an empty list allows no database server class", () => {
     renderEditor("production");
-    expect(
-      screen.getByText(
-        "No Elasticsearch preset is allowed, so the built-in Elasticsearch of a new claim can use none.",
-      ),
-    ).toBeTruthy();
     expect(
       screen.getByText(
         "No class is allowed, so the built-in PostgreSQL of a new claim can use none.",

@@ -83,7 +83,7 @@ describe("ReleaseList", () => {
       "17",
       "Default in Production",
       "Allowed in Production, Staging",
-      "1 cluster, 1 Elasticsearch cluster",
+      "1 cluster, 1 search server",
     ])
       expect(row.getByText(text)).toBeTruthy();
     expect(within(rowOf("camunda-8-10-0")).getByText("1 claim")).toBeTruthy();

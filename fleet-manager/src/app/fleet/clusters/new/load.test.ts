@@ -38,7 +38,6 @@ describe("loadCreateCluster", () => {
       "CamundaClusterPreset",
       "PluginSection",
       "PluginRegistration",
-      "ElasticsearchClusterPreset",
       "SearchServerClass",
       "DatabaseServerClass",
       "SearchConfig",
@@ -83,7 +82,6 @@ describe("loadCreateCluster", () => {
       "PluginSection",
       "PluginRegistration",
       "PluginRequest",
-      "ElasticsearchClusterPreset",
       "SearchServerClass",
       "DatabaseServerClass",
       "SearchConfig",
@@ -101,10 +99,9 @@ describe("loadCreateCluster", () => {
     }
   });
 
-  it("gives the presets and storage configs that step 2 lists", async () => {
+  it("gives the server classes and storage configs that step 2 lists", async () => {
     const data = await loadCreateCluster();
     expect([
-      data.elasticsearchPresets,
       data.searchServerClasses,
       data.databaseServerClasses,
       data.searchConfigs,
@@ -112,7 +109,6 @@ describe("loadCreateCluster", () => {
       data.objectStorageConfigs,
     ]).toEqual(
       [
-        "ElasticsearchClusterPreset",
         "SearchServerClass",
         "DatabaseServerClass",
         "SearchConfig",

@@ -336,7 +336,7 @@ const registrations = [
   registration("aws-s3", ["Delete", "Orphan"]),
   registration("ebs-plain", ["Delete"]),
   registration("existing-object-storage", ["Delete", "Orphan"]),
-  registration("elasticsearch", ["Delete", "Orphan"]),
+  registration("search-server", ["Delete", "Orphan"]),
 ];
 const key1: ResourceRow = {
   kind: "KMSKey",
@@ -436,20 +436,20 @@ describe("deletionGroups", () => {
     ).toEqual({ "aws-kms": false, "ebs-plain": true, "aws-s3": false });
   });
 
-  it("a built-in storage request keeps its ElasticsearchCluster under Orphan", () => {
+  it("a built-in storage request keeps its SearchServer under Orphan", () => {
     const c = claimOf(
-      [{ section: "secondary-storage", registration: "elasticsearch" }],
+      [{ section: "secondary-storage", registration: "search-server" }],
       { "secondary-storage": "orders-secondary-storage" },
     );
-    const es: ResourceRow = {
-      kind: "ElasticsearchCluster",
-      name: "orders-es",
+    const server: ResourceRow = {
+      kind: "SearchServer",
+      name: "orders-search",
       onOrphan: "Kept",
     };
     expect(
-      groupsOf("Orphan", [request("orders-secondary-storage", [es])], c)[0]
+      groupsOf("Orphan", [request("orders-secondary-storage", [server])], c)[0]
         .rows,
-    ).toEqual([{ ...es, fate: "Kept" }]);
+    ).toEqual([{ ...server, fate: "Kept" }]);
   });
 
   it("a selection without a request, or a request without rows, has no rows", () => {

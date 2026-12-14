@@ -132,7 +132,7 @@ describe("PluginsPage", () => {
     failing.kind = "PluginSection";
     served.lists = {
       PluginRegistration: [
-        pluginRegistration("elasticsearch", {
+        pluginRegistration("search-server", {
           sections: ["secondary-storage"],
         }),
       ],

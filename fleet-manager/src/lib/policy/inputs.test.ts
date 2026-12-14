@@ -4,7 +4,7 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import { missingInputs, readyOutputs, resolveInputs } from "./inputs";
 
 const esRegistration = {
-  metadata: { name: "elasticsearch" },
+  metadata: { name: "search-server" },
   spec: {
     sections: ["secondary-storage"],
     inputs: [
@@ -21,7 +21,7 @@ const esRegistration = {
   },
 } as PluginRegistration;
 
-const es = { section: "secondary-storage", registration: "elasticsearch" };
+const es = { section: "secondary-storage", registration: "search-server" };
 
 describe("missingInputs", () => {
   it("returns a required input whose section has no selection", () => {

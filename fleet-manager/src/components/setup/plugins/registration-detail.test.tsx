@@ -32,7 +32,7 @@ const detail = (
 ) =>
   render(
     <RegistrationDetail
-      data={detailData("elasticsearch")}
+      data={detailData("search-server")}
       errors={[]}
       stale={[]}
       tab={tab}
@@ -47,10 +47,10 @@ describe("RegistrationDetail", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "New Elasticsearch cluster",
+        name: "New search server",
       }),
     ).toBeTruthy();
-    expect(screen.getByText("elasticsearch", { selector: "p" })).toBeTruthy();
+    expect(screen.getByText("search-server", { selector: "p" })).toBeTruthy();
   });
 
   it("opens on the tab it is given", () => {
@@ -71,7 +71,7 @@ describe("RegistrationDetail", () => {
   });
 
   it("says when the registration no longer exists", () => {
-    const data = detailData("elasticsearch");
+    const data = detailData("search-server");
     detail({
       data: { ...data, sources: { ...data.sources, registrations: [] } },
     });
@@ -82,7 +82,7 @@ describe("RegistrationDetail", () => {
   });
 
   it("keeps the registration that the server read while PluginRegistration is not read", () => {
-    const data = detailData("elasticsearch");
+    const data = detailData("search-server");
     detail({
       data: { ...data, sources: { ...data.sources, registrations: [] } },
       stale: ["PluginRegistration"],
@@ -94,7 +94,7 @@ describe("RegistrationDetail", () => {
   });
 
   it("says only that the registration is not known while PluginRegistration was never read", () => {
-    const data = detailData("elasticsearch");
+    const data = detailData("search-server");
     detail({
       data: {
         ...data,
@@ -115,7 +115,7 @@ describe("RegistrationDetail", () => {
   });
 
   it("keeps saying that a registration is gone after its list is read again and fails", () => {
-    const data = detailData("elasticsearch");
+    const data = detailData("search-server");
     const gone = {
       ...data,
       sources: { ...data.sources, registrations: [] },
@@ -177,10 +177,10 @@ describe("RegistrationDetail", () => {
   });
 
   it("shows the label of the live registration", () => {
-    const data = detailData("elasticsearch");
+    const data = detailData("search-server");
     const live = data.sources.registrations.map((r) =>
-      r.metadata.name === "elasticsearch"
-        ? { ...r, spec: { ...r.spec, label: "Elasticsearch cluster" } }
+      r.metadata.name === "search-server"
+        ? { ...r, spec: { ...r.spec, label: "Search server" } }
         : r,
     );
     detail({
@@ -189,7 +189,7 @@ describe("RegistrationDetail", () => {
     expect(
       within(document.body).getByRole("heading", {
         level: 1,
-        name: "Elasticsearch cluster",
+        name: "Search server",
       }),
     ).toBeTruthy();
   });

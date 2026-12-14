@@ -35,7 +35,6 @@ export async function loadCreateCluster(): Promise<ClusterCreateData> {
     sections,
     registrations,
     accessRequests,
-    elasticsearchPresets,
     searchServerClasses,
     databaseServerClasses,
     searchConfigs,
@@ -55,7 +54,6 @@ export async function loadCreateCluster(): Promise<ClusterCreateData> {
     listOrRecord("PluginRequest", {
       labelSelector: `${SECTION_LABEL}=${ACCESS_SECTION}`,
     }),
-    listOrRecord("ElasticsearchClusterPreset"),
     listOrRecord("SearchServerClass"),
     listOrRecord("DatabaseServerClass"),
     listOrRecord("SearchConfig"),
@@ -74,7 +72,6 @@ export async function loadCreateCluster(): Promise<ClusterCreateData> {
     sections,
     registrations,
     accessRequests,
-    elasticsearchPresets,
     searchServerClasses,
     databaseServerClasses,
     searchConfigs,

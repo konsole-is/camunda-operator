@@ -58,24 +58,6 @@ describe("impactLines", () => {
     expect(line).not.toContain("refused");
   });
 
-  it("names the Elasticsearch preset in the warning", () => {
-    const [, line] = impactLines({
-      clusters: 0,
-      planes: 0,
-      warnings: [
-        {
-          claim: orders,
-          kind: "ElasticsearchClusterPreset",
-          name: "es-small",
-          removed: true,
-        },
-      ],
-    });
-    expect(line).toBe(
-      "orders in team-a uses Elasticsearch preset es-small, which this change no longer allows. The cluster keeps running. A later change of its preset must pick an allowed one.",
-    );
-  });
-
   it("says that a management plane keeps running when its database server class goes", () => {
     const [, line] = impactLines({
       clusters: 0,

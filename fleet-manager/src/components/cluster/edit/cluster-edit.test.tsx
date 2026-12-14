@@ -463,21 +463,21 @@ describe("ClusterEditProvider", () => {
     ).toBeTruthy();
   });
 
-  it("checks a storage preset of the claim against the requests of the context", () => {
+  it("checks a storage class of the claim against the requests of the context", () => {
     const storageClaim = {
       ...claim("41", {
         plugins: [
           {
             section: "secondary-storage",
-            registration: "elasticsearch",
-            parameters: { preset: "small" },
+            registration: "search-server",
+            parameters: { class: "small" },
           },
         ],
       }),
       status: {
         resolvedPolicy: {
-          sections: { "secondary-storage": { allowed: ["elasticsearch"] } },
-          parameters: { elasticsearch: { preset: { claimEditable: true } } },
+          sections: { "secondary-storage": { allowed: ["search-server"] } },
+          parameters: { "search-server": { class: { claimEditable: true } } },
         },
       },
     } as unknown as Resource<"CamundaClusterClaim">;
@@ -486,8 +486,8 @@ describe("ClusterEditProvider", () => {
       spec: {
         claimRef: { kind: "CamundaClusterClaim", name: "orders" },
         section: "secondary-storage",
-        registration: "elasticsearch",
-        parameters: { preset: "small" },
+        registration: "search-server",
+        parameters: { class: "small" },
       },
     } as unknown as Resource<"PluginRequest">;
     const sections = [
@@ -511,7 +511,7 @@ describe("ClusterEditProvider", () => {
     expect(errors()).toBe("");
     update(slotContext({ claim: storageClaim, sections, requests: [] }));
     expect(errors()).toContain(
-      'ElasticsearchClusterPreset "small" is not in spec.presets.elasticsearchCluster of Environment "prod"',
+      'SearchServerClass "small" is not in spec.searchServerClasses of Environment "prod"',
     );
   });
 

@@ -71,7 +71,6 @@ describe("ReleasesPage", () => {
       "CamundaClusterClaim",
       "CamundaRelease",
       "DatabaseServer",
-      "ElasticsearchCluster",
       "Environment",
       "Namespace",
       "SearchServer",

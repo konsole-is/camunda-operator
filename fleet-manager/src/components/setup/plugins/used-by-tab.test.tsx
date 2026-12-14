@@ -16,7 +16,7 @@ const esRequest = pluginRequest(
   "team-orders",
   "orders-secondary-storage",
   {
-    registration: "elasticsearch",
+    registration: "search-server",
     claimRef: { kind: "CamundaClusterClaim", name: "orders" },
     target: { kind: "CamundaCluster", name: "orders" },
     deletionPolicy: "Orphan",
@@ -29,8 +29,8 @@ const esRequest = pluginRequest(
     summary: [{ label: "Health", value: "green", severity: "Info" }],
     resources: [
       {
-        kind: "ElasticsearchCluster",
-        name: "orders-es",
+        kind: "SearchServer",
+        name: "orders-search",
         role: "Search",
         onOrphan: "Kept",
       },
@@ -76,7 +76,7 @@ const termOf = (panel: string, label: string) =>
 describe("UsedByTab", () => {
   it("shows the claim, the headline, the resources, and the deletion policy of a request", () => {
     const rows = usedByRows(
-      "elasticsearch",
+      "search-server",
       registrationSources({ requests: [esRequest] }),
       [],
     );
@@ -92,7 +92,7 @@ describe("UsedByTab", () => {
     expect(termOf(panel, "Ready").textContent).toBe("Ready: True");
     const resources = termOf(panel, "Resources");
     expect(
-      within(resources).getByText("ElasticsearchCluster orders-es"),
+      within(resources).getByText("SearchServer orders-search"),
     ).toBeTruthy();
     expect(within(resources).getByText("On delete: Kept")).toBeTruthy();
     expect(within(resources).getByText("On delete: Deleted")).toBeTruthy();
@@ -101,7 +101,7 @@ describe("UsedByTab", () => {
 
   it("says that the delete policy deletes a resource that Orphan keeps", () => {
     const rows = usedByRows(
-      "elasticsearch",
+      "search-server",
       registrationSources({
         requests: [
           {
@@ -182,7 +182,7 @@ describe("UsedByTab", () => {
   it("shows the conditions as not known while PluginRequest is not read", () => {
     const sources = registrationSources({ requests: [esRequest] });
     const rows = usedByRows(
-      "elasticsearch",
+      "search-server",
       { ...sources, stale: ["PluginRequest"] },
       [],
     );

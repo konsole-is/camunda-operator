@@ -313,7 +313,7 @@ describe("ReleaseSettings", () => {
     setup();
     expect(
       screen.getByText(
-        "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.",
+        "Delete is possible when no cluster, search server, database server, or claim names this release and no environment allows it.",
       ),
     ).toBeTruthy();
     expect(

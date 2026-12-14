@@ -23,10 +23,8 @@ const CLASS_KINDS = {
 } as const;
 
 /**
- * BuiltinStorage shows the ElasticsearchCluster, SearchServer, or
- * DatabaseServer of a request of built-in storage, with what its status
- * holds. For an ElasticsearchCluster: the version, the snapshot repository,
- * and the volumes. For a SearchServer: its class with the state of the
+ * BuiltinStorage shows the SearchServer or DatabaseServer of a request of
+ * built-in storage, with what its status holds. For a SearchServer: its class with the state of the
  * class, the version, the snapshot repository, the fields that the class
  * does not use, and the volumes. For a DatabaseServer: its class with the
  * state of the class, the version, the earliest restore point, the
@@ -80,8 +78,7 @@ export function BuiltinStorage({
                 ) : (
                   facts.serverClass.name
                 )}
-                {storage.kind !== "ElasticsearchCluster" &&
-                unread.includes(CLASS_KINDS[storage.kind]) ? (
+                {unread.includes(CLASS_KINDS[storage.kind]) ? (
                   <span className="block text-xs text-muted">Not known</span>
                 ) : (
                   !facts.serverClass.state.accepted && (

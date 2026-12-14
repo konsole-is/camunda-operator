@@ -117,37 +117,6 @@ describe("the delete guard of applyPresetChange", () => {
     expect(fakeWriter.applied).toEqual([]);
   });
 
-  it("refuses a delete of a preset that only a claim selection names", async () => {
-    cache.lists.CamundaClusterClaim = [
-      ...cache.lists.CamundaClusterClaim,
-      {
-        apiVersion: "fleet.camunda.io/v1alpha1",
-        kind: "CamundaClusterClaim",
-        metadata: { namespace: "team-orders", name: "search" },
-        spec: {
-          plugins: [
-            {
-              section: "secondary-storage",
-              registration: "elasticsearch",
-              parameters: { preset: "standard" },
-            },
-          ],
-        },
-      },
-    ];
-    const result = await applyPresetChange(
-      remove(["ElasticsearchClusterPreset", "standard"]),
-    );
-    expect(refusals(result)).toEqual([
-      {
-        code: "Forbidden",
-        message:
-          "Delete is possible when no resource, claim, or request uses the preset. Used by CamundaClusterClaim team-orders/search.",
-      },
-    ]);
-    expect(fakeWriter.applied).toEqual([]);
-  });
-
   it("refuses a bulk delete when one preset is in use, and deletes none of them", async () => {
     const result = await applyPresetChange(
       remove(

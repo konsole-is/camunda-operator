@@ -168,7 +168,7 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
     claims: [
       clusterClaim("team-orders", "orders", {
         plugins: [
-          { section: "secondary-storage", registration: "elasticsearch" },
+          { section: "secondary-storage", registration: "search-server" },
         ],
         attachments: { optimize: {} },
       }),
@@ -205,9 +205,9 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
       {
         apiVersion: "plugins.camunda.io/v1alpha1",
         kind: "PluginRegistration",
-        metadata: { name: "elasticsearch" },
+        metadata: { name: "search-server" },
         spec: {
-          label: "Elasticsearch",
+          label: "New search server",
           section: "secondary-storage",
           mode: "Default",
           deletionPolicies: ["Delete", "Orphan"],

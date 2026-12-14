@@ -1,6 +1,5 @@
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
@@ -10,7 +9,7 @@ import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
 import { classState, type ServerClass } from "@/lib/serverclass/state";
 import { byCodeUnit, own } from "./json";
-import { parameterPolicies, resolve } from "./resolve";
+import { parameterPolicies } from "./resolve";
 import type {
   OptionView,
   ParameterRule,
@@ -20,7 +19,6 @@ import type {
 
 /** BuiltinSource is a kind whose objects a parameter of a built-in registration names. */
 export type BuiltinSource =
-  | "ElasticsearchClusterPreset"
   | "SearchServerClass"
   | "DatabaseServerClass"
   | "SearchConfig"
@@ -46,16 +44,6 @@ export const SEARCH_SERVER_REGISTRATION = "search-server";
 
 /** BUILTIN_OPTIONS holds the entry of each built-in registration, by registration name. */
 export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
-  elasticsearch: {
-    lists: { preset: "ElasticsearchClusterPreset" },
-    hidden: ["releaseRef"],
-    bucket: {
-      input: "objectStorageConfig",
-      label: "Snapshots",
-      none: "No snapshots",
-    },
-    storageType: "elasticsearch",
-  },
   [SEARCH_SERVER_REGISTRATION]: {
     lists: { class: "SearchServerClass" },
     hidden: ["releaseRef"],
@@ -106,7 +94,6 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
 
 /** BuiltinObjects holds the objects of each source kind, in every namespace. A missing kind counts as no objects. */
 export type BuiltinObjects = Partial<{
-  ElasticsearchClusterPreset: readonly ElasticsearchClusterPreset[];
   SearchServerClass: readonly SearchServerClass[];
   DatabaseServerClass: readonly DatabaseServerClass[];
   SearchConfig: readonly SearchConfig[];
@@ -146,16 +133,15 @@ export function builtinEntry(
 /**
  * builtinOption returns option with the data of its built-in entry, and option
  * itself for any other registration. It drops the hidden parameters. A
- * claim-editable preset or class parameter without an allowed list gets
- * choices: with an Environment, the objects of its kind that the Environment
- * lists (spec.presets.elasticsearchCluster, spec.searchServerClasses, or
- * spec.databaseServerClasses), in list order, and only those that
- * context.objects holds. Without an Environment, every object of the kind by
- * name. A preset has its facts as specs, and a class its controller and its
- * state (classState). A claim-editable config parameter without an allowed list
- * gets allowed: the objects of its kind in namespace, by name, with the name as
- * the label. An empty list disables the option: "No <kind> in <namespace>", or
- * for presets and classes "No <kind> is offered". An option that is disabled
+ * claim-editable class parameter without an allowed list gets choices: with
+ * an Environment, the objects of its kind that the Environment lists
+ * (spec.searchServerClasses or spec.databaseServerClasses), in list order,
+ * and only those that context.objects holds. Without an Environment, every
+ * object of the kind by name. A class has its controller and its state
+ * (classState) as specs. A claim-editable config parameter without an allowed
+ * list gets allowed: the objects of its kind in namespace, by name, with the
+ * name as the label. An empty list disables the option: "No <kind> in
+ * <namespace>", or for classes "No <kind> is offered". An option that is disabled
  * already keeps its reason. A locked parameter, or one with an allowed list
  * from the Environment, does not change. An option with a class parameter and a
  * claim-editable overrides parameter gets serverSize, with the size offers of
@@ -181,24 +167,12 @@ export function builtinOption(
     .map((rule): ParameterRule => {
       const source = own(entry.lists, rule.name);
       if (!source || !rule.claimEditable || rule.allowed) return rule;
-      if (source === "ElasticsearchClusterPreset") {
-        const items = presetItems(
-          context.objects.ElasticsearchClusterPreset ?? [],
-          context.environment?.spec.presets?.elasticsearchCluster,
-          context.environment !== undefined,
-          elasticsearchFacts,
-        );
-        if (items.length === 0) empty.push(`No ${source} is offered`);
-        choices = { parameter: rule.name, items };
-        return rule;
-      }
       if (source === "SearchServerClass" || source === "DatabaseServerClass") {
         const classes: readonly ServerClass[] = context.objects[source] ?? [];
-        const items = presetItems(
+        const items = classItems(
           classes,
           context.environment?.spec[CLASS_LISTS[source]],
           context.environment !== undefined,
-          classFacts,
         );
         if (items.length === 0) empty.push(`No ${source} is offered`);
         choices = { parameter: rule.name, items };
@@ -232,33 +206,22 @@ export function builtinOption(
 
 // With an Environment, the cards show the list of the Environment for the
 // kind, because the claim controller refuses any other name.
-function presetItems<P extends { metadata: { name?: string } }>(
-  presets: readonly P[],
+function classItems(
+  classes: readonly ServerClass[],
   listed: readonly string[] | undefined,
   withEnvironment: boolean,
-  facts: (preset: P) => Fact[],
 ): { name: string; specs: Fact[] }[] {
   const ordered = withEnvironment
     ? (listed ?? []).flatMap((name) =>
-        presets.filter((p) => p.metadata.name === name).slice(0, 1),
+        classes.filter((c) => c.metadata.name === name).slice(0, 1),
       )
-    : [...presets].sort((a, b) =>
+    : [...classes].sort((a, b) =>
         byCodeUnit(a.metadata.name ?? "", b.metadata.name ?? ""),
       );
-  return ordered.map((preset) => ({
-    name: preset.metadata.name ?? "",
-    specs: facts(preset),
+  return ordered.map((cls) => ({
+    name: cls.metadata.name ?? "",
+    specs: classFacts(cls),
   }));
-}
-
-function elasticsearchFacts(preset: ElasticsearchClusterPreset): Fact[] {
-  const { cluster } = preset.spec;
-  return factsOf([
-    ["Nodes", cluster.replicas],
-    ["CPU", cluster.resources?.requests?.cpu],
-    ["Memory", cluster.resources?.requests?.memory],
-    ["Storage", cluster.storageSize],
-  ]);
 }
 
 function classFacts(cls: ServerClass): Fact[] {
@@ -375,19 +338,14 @@ function factsOf(facts: [string, unknown][]): Fact[] {
 /**
  * bucketNote returns the bucket line of a built-in registration that has a
  * bucket entry: "<label>: From <section label>" when the cluster or server
- * writes to the bucket of the section that its input reads. Else, for
- * elasticsearch, "<label>: From the preset" when it writes to the snapshot
- * bucket of its preset, and "<label>: <none>" otherwise. The preset is the
- * one that the selection of registration in selections resolves to under
- * context.environment, read from context.objects. It returns undefined for
- * any other registration, and when the line depends on a preset that is
- * not known.
+ * writes to the bucket of the section that its input reads, and
+ * "<label>: <none>" otherwise. It returns undefined for any other
+ * registration.
  */
 export function bucketNote(
   registration: PluginRegistration,
   selections: readonly PluginSelection[],
   sections: readonly PluginSection[],
-  context: BuiltinContext,
 ): string | undefined {
   const entry = builtinEntry(registration);
   const bucket = entry?.bucket;
@@ -401,36 +359,5 @@ export function bucketNote(
   const picked =
     section !== undefined && selections.some((s) => s.section === section);
   if (picked) return `${bucket.label}: From ${label}`;
-  const none = `${bucket.label}: ${bucket.none}`;
-  if (own(entry.lists, "preset") !== "ElasticsearchClusterPreset") return none;
-  const name = presetOf(registration, selections, context.environment);
-  const preset = context.objects.ElasticsearchClusterPreset?.find(
-    (p) => p.metadata.name === name,
-  );
-  if (!preset) return undefined;
-  return preset.spec.cluster.snapshotStorageRef
-    ? `${bucket.label}: From the preset`
-    : none;
-}
-
-function presetOf(
-  registration: PluginRegistration,
-  selections: readonly PluginSelection[],
-  environment: Environment | undefined,
-): unknown {
-  const name = registration.metadata.name ?? "";
-  const selection = selections.find((s) => s.registration === name);
-  const result = resolve({
-    environment,
-    registrations: [registration],
-    selections: [
-      {
-        section: selection?.section ?? registration.spec.sections[0] ?? "",
-        registration: name,
-        ...(selection?.parameters && { parameters: selection.parameters }),
-      },
-    ],
-  });
-  if (!("value" in result)) return undefined;
-  return result.value.requests?.[0]?.parameters?.preset;
+  return `${bucket.label}: ${bucket.none}`;
 }

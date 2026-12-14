@@ -35,7 +35,6 @@ describe("saveEffects", () => {
   it.each<[ContractKind, string]>([
     ["ObjectStorageConfig", "CamundaCluster"],
     ["ObjectStorageConfig", "CamundaClusterClaim"],
-    ["ObjectStorageConfig", "ElasticsearchCluster"],
     ["ObjectStorageConfig", "PluginRequest"],
     ["SearchConfig", "CamundaCluster"],
     ["SearchConfig", "CamundaClusterClaim"],

@@ -13,7 +13,6 @@ export type ReleaseUser = {
 /** ReleaseUsageSources holds the objects of each kind that can use a release. */
 export type ReleaseUsageSources = {
   clusters: readonly ReleaseUser[];
-  elasticsearchClusters: readonly ReleaseUser[];
   searchServers: readonly ReleaseUser[];
   databaseServers: readonly ReleaseUser[];
   claims: readonly ReleaseUser[];
@@ -22,7 +21,6 @@ export type ReleaseUsageSources = {
 /** ReleaseUsage holds the <namespace>/<name> of each user of one release, by kind, sorted by code unit. */
 export type ReleaseUsage = {
   clusters: string[];
-  elasticsearchClusters: string[];
   searchServers: string[];
   databaseServers: string[];
   claims: string[];
@@ -39,7 +37,6 @@ export function releaseUsage(
 ): ReleaseUsage {
   return {
     clusters: usersOf(release, sources.clusters),
-    elasticsearchClusters: usersOf(release, sources.elasticsearchClusters),
     searchServers: usersOf(release, sources.searchServers),
     databaseServers: usersOf(release, sources.databaseServers),
     claims: usersOf(release, sources.claims),
@@ -86,8 +83,8 @@ function usersOf(release: string, objects: readonly ReleaseUser[]): string[] {
 /**
  * releaseSecretNamespaces returns the namespaces whose Secrets an env entry
  * of release can name, distinct and sorted. They are the namespaces of its
- * clusters, Elasticsearch clusters, and claims. Search servers and database
- * servers read no env entry, so their namespaces do not count. A release
+ * clusters and claims. Search servers and database servers read no env
+ * entry, so their namespaces do not count. A release
  * without such a user gives the namespaces of the Environments that allow
  * it, which is empty when none allows it.
  */
@@ -99,11 +96,9 @@ export function releaseSecretNamespaces(
   },
 ): string[] {
   const usage = releaseUsage(release, sources);
-  let names = [
-    ...usage.clusters,
-    ...usage.elasticsearchClusters,
-    ...usage.claims,
-  ].map((ref) => ref.slice(0, ref.indexOf("/")));
+  let names = [...usage.clusters, ...usage.claims].map((ref) =>
+    ref.slice(0, ref.indexOf("/")),
+  );
   if (names.length === 0) {
     const allowing = new Set(
       allowedIn(sources.environments, "CamundaRelease", release),

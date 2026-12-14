@@ -267,7 +267,6 @@ function data(over: Partial<ClusterCreateData> = {}): ClusterCreateData {
     sections: [accessSection],
     registrations: [gateway, internal],
     accessRequests: [billingAccess],
-    elasticsearchPresets: [],
     searchServerClasses: [],
     databaseServerClasses: [],
     searchConfigs: [],
@@ -2342,7 +2341,7 @@ describe("ClusterCreateFlow write", () => {
   });
 });
 
-// attachmentData gives step 2 a backup storage option, Elasticsearch as
+// attachmentData gives step 2 a backup storage option, a search server as
 // secondary storage, and an access section whose Gateway option gives the
 // Optimize URL. Each section starts with its option picked.
 function attachmentData(): ClusterCreateData {
@@ -2376,17 +2375,17 @@ function attachmentData(): ClusterCreateData {
       parameterValues: {},
     },
   };
-  const elasticsearch: Resource<"PluginRegistration"> = {
+  const searchServer: Resource<"PluginRegistration"> = {
     ...gateway,
-    metadata: { name: "elasticsearch" },
+    metadata: { name: "search-server" },
     spec: {
       ...gateway.spec,
       sections: ["secondary-storage"],
-      label: "New Elasticsearch cluster",
+      label: "New search server",
       controller: { name: "camunda-operator", version: "0.0.0" },
       parameters: {
         type: "object",
-        properties: { preset: { type: "string", title: "Preset" } },
+        properties: { class: { type: "string", title: "Class" } },
       },
       parameterValues: {},
     },
@@ -2403,17 +2402,14 @@ function attachmentData(): ClusterCreateData {
     access: { allowed: ["gateway"], default: "gateway" },
     "backup-storage": { allowed: ["bucket"], default: "bucket" },
     "secondary-storage": {
-      allowed: ["elasticsearch"],
-      default: "elasticsearch",
+      allowed: ["search-server"],
+      default: "search-server",
       required: true,
     },
   };
-  environment.spec.presets = {
-    ...environment.spec.presets,
-    elasticsearchCluster: ["search-small"],
-  };
+  environment.spec.searchServerClasses = ["search-small"];
   environment.spec.parameters = {
-    elasticsearch: { preset: { value: "search-small" } },
+    "search-server": { class: { value: "search-small" } },
   };
   return data({
     environments: [environment],
@@ -2434,15 +2430,15 @@ function attachmentData(): ClusterCreateData {
         "No access from outside",
       ),
     ],
-    registrations: [access, bucket, elasticsearch],
+    registrations: [access, bucket, searchServer],
     accessRequests: [],
-    elasticsearchPresets: [
+    searchServerClasses: [
       {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchClusterPreset",
+        apiVersion: "core.camunda.io/v1",
+        kind: "SearchServerClass",
         metadata: { name: "search-small" },
-        spec: { cluster: { replicas: 1 } },
-      } as unknown as Resource<"ElasticsearchClusterPreset">,
+        spec: { controller: "camunda.io/eck" },
+      } as unknown as Resource<"SearchServerClass">,
     ],
   });
 }

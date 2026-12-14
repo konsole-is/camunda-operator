@@ -80,7 +80,6 @@ function sources(s: Partial<EnvironmentSources>): EnvironmentSources {
     registrations: [],
     requests: [],
     clusterPresets: [],
-    elasticsearchPresets: [],
     databaseServerClasses: [],
     searchServerClasses: [],
     releases: [],

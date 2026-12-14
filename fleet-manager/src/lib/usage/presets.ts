@@ -141,9 +141,13 @@ export function findPresetUsers(
   ];
   return (kind, name) => {
     if (name === "") return [];
-    const names = (registration: string, parameters: unknown) =>
-      own(BUILTIN_OPTIONS, registration)?.lists.preset === kind &&
-      nameOf(decodeObject(parameters)?.preset) === name;
+    const names = (registration: string, parameters: unknown) => {
+      const listed: string | undefined = own(BUILTIN_OPTIONS, registration)
+        ?.lists.preset;
+      return (
+        listed === kind && nameOf(decodeObject(parameters)?.preset) === name
+      );
+    };
     const users = presetResources(kind, name, sources);
     for (const claim of claims) {
       const byRef = kind === "CamundaClusterPreset" && claim.presetRef === name;

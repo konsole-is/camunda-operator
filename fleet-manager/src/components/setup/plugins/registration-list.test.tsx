@@ -169,7 +169,7 @@ describe("RegistrationList", () => {
         ...sources,
         requests: [
           pluginRequest("team-orders", "x", {
-            registration: "elasticsearch",
+            registration: "search-server",
           }),
         ],
       }),

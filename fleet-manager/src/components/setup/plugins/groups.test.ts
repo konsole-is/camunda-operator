@@ -156,7 +156,7 @@ describe("registrationRow", () => {
   it("shows the built-in controller, its version, and Orphan support", () => {
     const sources = registrationSources();
     const row = registrationRow(
-      sources.registrations.find((r) => r.metadata.name === "elasticsearch")!,
+      sources.registrations.find((r) => r.metadata.name === "search-server")!,
       sources,
     );
     expect(row.controller).toEqual({
@@ -208,13 +208,13 @@ describe("registrationRow", () => {
       ],
       requests: [
         pluginRequest("team-orders", "orders-secondary-storage", {
-          registration: "elasticsearch",
+          registration: "search-server",
         }),
         pluginRequest("team-orders", "billing-secondary-storage", {
-          registration: "elasticsearch",
+          registration: "search-server",
         }),
         pluginRequest("lab", "try-secondary-storage", {
-          registration: "elasticsearch",
+          registration: "search-server",
         }),
         pluginRequest("lab", "try-backup-storage", {
           registration: "existing-object-storage",
@@ -222,7 +222,7 @@ describe("registrationRow", () => {
       ],
     });
     const row = registrationRow(
-      sources.registrations.find((r) => r.metadata.name === "elasticsearch")!,
+      sources.registrations.find((r) => r.metadata.name === "search-server")!,
       sources,
     );
     expect(row.requests).toEqual({
@@ -237,10 +237,10 @@ describe("registrationRow", () => {
   it("counts a request in a namespace that is not listed under No environment", () => {
     const sources = registrationSources({
       namespaces: [],
-      requests: [pluginRequest("gone", "x", { registration: "elasticsearch" })],
+      requests: [pluginRequest("gone", "x", { registration: "search-server" })],
     });
     const row = registrationRow(
-      sources.registrations.find((r) => r.metadata.name === "elasticsearch")!,
+      sources.registrations.find((r) => r.metadata.name === "search-server")!,
       sources,
     );
     expect(row.requests?.byEnvironment).toEqual([
@@ -261,15 +261,15 @@ describe("registrationRow", () => {
         labelledNamespace("billing", "unset"),
       ],
       requests: [
-        pluginRequest("orders-eu", "x", { registration: "elasticsearch" }),
-        pluginRequest("orders-us", "x", { registration: "elasticsearch" }),
-        pluginRequest("orders-us", "y", { registration: "elasticsearch" }),
-        pluginRequest("billing", "x", { registration: "elasticsearch" }),
-        pluginRequest("gone", "x", { registration: "elasticsearch" }),
+        pluginRequest("orders-eu", "x", { registration: "search-server" }),
+        pluginRequest("orders-us", "x", { registration: "search-server" }),
+        pluginRequest("orders-us", "y", { registration: "search-server" }),
+        pluginRequest("billing", "x", { registration: "search-server" }),
+        pluginRequest("gone", "x", { registration: "search-server" }),
       ],
     });
     const row = registrationRow(
-      sources.registrations.find((r) => r.metadata.name === "elasticsearch")!,
+      sources.registrations.find((r) => r.metadata.name === "search-server")!,
       sources,
     );
     expect(row.requests?.byEnvironment).toEqual([
@@ -285,14 +285,14 @@ describe("registrationRow", () => {
       environments: [],
       namespaces: [labelledNamespace("team-orders", "production")],
       requests: [
-        pluginRequest("team-orders", "x", { registration: "elasticsearch" }),
+        pluginRequest("team-orders", "x", { registration: "search-server" }),
       ],
     });
     sources.environments = [
       { ...registrationSources().environments[0], spec: {} },
     ];
     const row = registrationRow(
-      sources.registrations.find((r) => r.metadata.name === "elasticsearch")!,
+      sources.registrations.find((r) => r.metadata.name === "search-server")!,
       sources,
     );
     expect(row.requests?.byEnvironment).toEqual([
@@ -354,7 +354,7 @@ describe("registrationSummary", () => {
           condition("Ready", "True", "Healthy"),
         ]),
       ]),
-    ).toEqual({ healthy: 8, notHealthy: 2 });
+    ).toEqual({ healthy: 7, notHealthy: 2 });
   });
 });
 

@@ -73,7 +73,6 @@ function sources(s: Partial<EnvironmentSources>): EnvironmentSources {
     registrations: [],
     requests: [],
     clusterPresets: [],
-    elasticsearchPresets: [],
     databaseServerClasses: [],
     searchServerClasses: [],
     releases: [],
@@ -617,10 +616,10 @@ describe("namespaceImpact", () => {
   });
 });
 
-describe("environmentImpact for the presets of the built-in storage", () => {
+describe("environmentImpact for the classes of the built-in storage", () => {
   const STORAGE = {
     section: "secondary-storage",
-    registration: "elasticsearch",
+    registration: "search-server",
   };
   const DATABASE = {
     section: "management-database",
@@ -638,29 +637,29 @@ describe("environmentImpact for the presets of the built-in storage", () => {
         deletionPolicies: ["Delete"],
         serviceAccount: { name: "sa", namespace: "ns" },
         controller: { name: "camunda-operator" },
-        claimEditable: ["preset"],
+        claimEditable: ["class"],
       },
     }) as unknown as EnvironmentSources["registrations"][number];
   const registrations = [
-    registration("elasticsearch"),
+    registration("search-server"),
     registration("management-database-server"),
   ];
-  const editable = (registrationName: string, preset?: string): Recorded => ({
+  const editable = (registrationName: string, value?: string): Recorded => ({
     deletionPolicy: "Delete",
     parameters: {
       [registrationName]: {
-        preset: { claimEditable: true, ...(preset && { value: preset }) },
+        class: { claimEditable: true, ...(value && { value }) },
       },
     },
   });
 
-  it("lists a claim whose Elasticsearch preset the edit removes", () => {
+  it("lists a claim whose search server class the edit removes", () => {
     expect(
       environmentImpact(
         environment({
-          presets: { elasticsearchCluster: ["es-small", "es-large"] },
+          searchServerClasses: ["es-small", "es-large"],
         }),
-        edit({ presets: { elasticsearchCluster: ["es-large"] } }),
+        edit({ searchServerClasses: ["es-large"] }),
         sources({
           registrations,
           clusterClaims: [
@@ -668,9 +667,9 @@ describe("environmentImpact for the presets of the built-in storage", () => {
               "orders",
               {
                 presetRef: undefined,
-                plugins: [{ ...STORAGE, parameters: { preset: "es-small" } }],
+                plugins: [{ ...STORAGE, parameters: { class: "es-small" } }],
               },
-              editable("elasticsearch"),
+              editable("search-server"),
             ),
           ],
         }),
@@ -682,7 +681,7 @@ describe("environmentImpact for the presets of the built-in storage", () => {
           namespace: "team-a",
           name: "orders",
         },
-        kind: "ElasticsearchClusterPreset",
+        kind: "SearchServerClass",
         name: "es-small",
         removed: true,
       },
@@ -728,10 +727,10 @@ describe("environmentImpact for the presets of the built-in storage", () => {
     ]);
   });
 
-  it("reads the preset of the recorded policy when the claim sets none", () => {
+  it("reads the class of the recorded policy when the claim sets none", () => {
     expect(
       environmentImpact(
-        environment({ presets: { elasticsearchCluster: ["es-small"] } }),
+        environment({ searchServerClasses: ["es-small"] }),
         edit({}),
         sources({
           registrations,
@@ -739,7 +738,7 @@ describe("environmentImpact for the presets of the built-in storage", () => {
             clusterClaim(
               "orders",
               { presetRef: undefined, plugins: [STORAGE] },
-              editable("elasticsearch", "es-small"),
+              editable("search-server", "es-small"),
             ),
           ],
         }),
@@ -747,8 +746,8 @@ describe("environmentImpact for the presets of the built-in storage", () => {
     ).toEqual(["es-small"]);
   });
 
-  it("reads the preset of the live request before the preset that the claim asks for", () => {
-    const request = (namespace: string, preset: string) =>
+  it("reads the class of the live request before the class that the claim asks for", () => {
+    const request = (namespace: string, name: string) =>
       ({
         apiVersion: "plugins.camunda.io/v1alpha1",
         kind: "PluginRequest",
@@ -758,12 +757,12 @@ describe("environmentImpact for the presets of the built-in storage", () => {
           ...STORAGE,
           deletionPolicy: "Delete",
           target: { kind: "CamundaCluster", name: "orders" },
-          parameters: { preset },
+          parameters: { class: name },
         },
       }) as unknown as EnvironmentSources["requests"][number];
     expect(
       environmentImpact(
-        environment({ presets: { elasticsearchCluster: ["es-small"] } }),
+        environment({ searchServerClasses: ["es-small"] }),
         edit({}),
         sources({
           registrations,
@@ -776,9 +775,9 @@ describe("environmentImpact for the presets of the built-in storage", () => {
               "orders",
               {
                 presetRef: undefined,
-                plugins: [{ ...STORAGE, parameters: { preset: "es-large" } }],
+                plugins: [{ ...STORAGE, parameters: { class: "es-large" } }],
               },
-              editable("elasticsearch"),
+              editable("search-server"),
             ),
           ],
         }),
@@ -786,7 +785,7 @@ describe("environmentImpact for the presets of the built-in storage", () => {
     ).toEqual(["es-small"]);
   });
 
-  it("lists the preset of a live request that the claim no longer selects", () => {
+  it("lists the class of a live request that the claim no longer selects", () => {
     const request = {
       apiVersion: "plugins.camunda.io/v1alpha1",
       kind: "PluginRequest",
@@ -796,12 +795,12 @@ describe("environmentImpact for the presets of the built-in storage", () => {
         ...STORAGE,
         deletionPolicy: "Delete",
         target: { kind: "CamundaCluster", name: "orders" },
-        parameters: { preset: "es-small" },
+        parameters: { class: "es-small" },
       },
     } as unknown as EnvironmentSources["requests"][number];
     expect(
       environmentImpact(
-        environment({ presets: { elasticsearchCluster: ["es-small"] } }),
+        environment({ searchServerClasses: ["es-small"] }),
         edit({}),
         sources({
           registrations,
@@ -818,7 +817,7 @@ describe("environmentImpact for the presets of the built-in storage", () => {
                   },
                 ],
               },
-              editable("elasticsearch"),
+              editable("search-server"),
             ),
           ],
         }),
@@ -826,10 +825,10 @@ describe("environmentImpact for the presets of the built-in storage", () => {
     ).toEqual(["es-small"]);
   });
 
-  it("does not list a preset that the live environment already did not allow", () => {
+  it("does not list a class that the live environment already did not allow", () => {
     expect(
       environmentImpact(
-        environment({ presets: { elasticsearchCluster: ["es-large"] } }),
+        environment({ searchServerClasses: ["es-large"] }),
         edit({}),
         sources({
           registrations,
@@ -838,9 +837,9 @@ describe("environmentImpact for the presets of the built-in storage", () => {
               "orders",
               {
                 presetRef: undefined,
-                plugins: [{ ...STORAGE, parameters: { preset: "es-small" } }],
+                plugins: [{ ...STORAGE, parameters: { class: "es-small" } }],
               },
-              editable("elasticsearch"),
+              editable("search-server"),
             ),
           ],
         }),
