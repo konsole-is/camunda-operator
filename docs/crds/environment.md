@@ -28,6 +28,7 @@ graph LR
     ENV -.->|presets| CCP[CamundaClusterPreset]
     ENV -.->|presets| ESCP[ElasticsearchClusterPreset]
     ENV -.->|databaseServerClasses| DBSC[DatabaseServerClass]
+    ENV -.->|searchServerClasses| SSC[SearchServerClass]
     ENV -.->|platformConfigRef| PFC[CamundaPlatformConfig]
     ENV -.->|sections| PS[PluginSection]
     ENV -.->|"sections, parameters"| PR[PluginRegistration]
@@ -58,6 +59,7 @@ The spec names cluster-scoped objects by their names:
 | `spec.presets.camundaCluster` | `CamundaClusterPreset` |
 | `spec.presets.elasticsearchCluster` | `ElasticsearchClusterPreset` |
 | `spec.databaseServerClasses` | `DatabaseServerClass` |
+| `spec.searchServerClasses` | `SearchServerClass` |
 | `spec.releases.allowed`, `spec.releases.default` | `CamundaRelease` |
 | the keys of `spec.sections` | `PluginSection` |
 | `spec.sections.<section>.allowed`, `spec.sections.<section>.default`, the keys of `spec.parameters` | `PluginRegistration` |
@@ -143,7 +145,7 @@ spec:
 - `presets.camundaCluster` holds the presets that `spec.presetRef` of a cluster claim can name.
 - `presets.elasticsearchCluster` holds the presets of the built-in Elasticsearch, the registration `elasticsearch`.
 - `databaseServerClasses` holds the [DatabaseServerClasses](databaseserverclass.md) of the built-in PostgreSQL, the registrations `database-server` and `management-database-server`.
-- `searchServerClasses` holds the `SearchServerClasses` of the built-in search server.
+- `searchServerClasses` holds the `SearchServerClasses` of the built-in search server, the registration `search-server`.
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -177,14 +179,25 @@ spec:
               memory: 2Gi
       storageSize:
         value: 20Gi
+    search-server:
+      class:
+        value: eck
+      size:
+        value:
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+      storageSize:
+        value: 50Gi
   # ... the rest of your environment
 ```
 
-A server of the class `cloudnative-pg` needs the parameters `size`, with `resources`, and `storageSize`.
+A server of the class `cloudnative-pg` or `eck` needs the parameters `size`, with `resources`, and `storageSize`.
 
-A claim that uses a preset or a class outside its list is refused with `NotAllowed`. A list that is empty or not set allows no preset of its kind, and no class. So an `Environment` that allows `elasticsearch` needs `presets.elasticsearchCluster`. An `Environment` that allows `database-server` or `management-database-server` needs `databaseServerClasses`.
+A claim that uses a preset or a class outside its list is refused with `NotAllowed`. A list that is empty or not set allows no preset of its kind, and no class. So an `Environment` that allows `elasticsearch` needs `presets.elasticsearchCluster`. An `Environment` that allows `database-server` or `management-database-server` needs `databaseServerClasses`. An `Environment` that allows `search-server` needs `searchServerClasses`.
 
-The preset of a built-in Elasticsearch is its parameter `preset`. The class of a built-in PostgreSQL is its parameter `class`. In the example above, a claim picks `small` or `large` for `elasticsearch`, and `database-server` gets `cloudnative-pg`. The claim sets the value when `spec.parameters` makes the parameter claim-editable. Otherwise the `value` of the parameter policy sets it. The list check applies to the claim value and to the policy value. A `value` outside the list refuses each new claim that selects the option, so keep the `value` in the list. A refused claim shows the value and the list. When the `value` of the policy sets it, the message also names `spec.parameters.<registration>.<parameter>`:
+The preset of a built-in Elasticsearch is its parameter `preset`. The class of a built-in PostgreSQL or of the built-in search server is its parameter `class`. In the example above, a claim picks `small` or `large` for `elasticsearch`. `database-server` gets `cloudnative-pg`, and `search-server` gets `eck`. The claim sets the value when `spec.parameters` makes the parameter claim-editable. Otherwise the `value` of the parameter policy sets it. The list check applies to the claim value and to the policy value. A `value` outside the list refuses each new claim that selects the option, so keep the `value` in the list. A refused claim shows the value and the list. When the `value` of the policy sets it, the message also names `spec.parameters.<registration>.<parameter>`:
 
 ```yaml
 status:
@@ -195,7 +208,7 @@ status:
       message: 'ElasticsearchClusterPreset "medium" is not in spec.presets.elasticsearchCluster of Environment "production"'
 ```
 
-If you remove `cloudnative-pg` from `databaseServerClasses` in the example above, a new claim that selects `database-server` shows `DatabaseServerClass "cloudnative-pg" of spec.parameters.database-server.class is not in spec.databaseServerClasses of Environment "production"`.
+If you remove `cloudnative-pg` from `databaseServerClasses` in the example above, a new claim that selects `database-server` shows `DatabaseServerClass "cloudnative-pg" of spec.parameters.database-server.class is not in spec.databaseServerClasses of Environment "production"`. If you remove `eck` from `searchServerClasses`, a new claim that selects `search-server` shows `SearchServerClass "eck" of spec.parameters.search-server.class is not in spec.searchServerClasses of Environment "production"`.
 
 A change of `sections`, `parameters`, or `deletionPolicy` applies to new claims only. An existing claim keeps the policy that it recorded at creation. The releases, the presets, and the classes are different. A new claim, and a change of an existing claim to another release, preset, or class, are checked against the current lists. A release, a preset, or a class that an existing claim already uses stays allowed when you remove it from its list.
 
@@ -280,6 +293,7 @@ spec:
 - [CamundaRelease](camundarelease.md): named in `spec.releases`.
 - [CamundaClusterPreset](camundaclusterpreset.md), [ElasticsearchClusterPreset](elasticsearchclusterpreset.md): named in `spec.presets`.
 - [DatabaseServerClass](databaseserverclass.md): named in `spec.databaseServerClasses`.
+- `SearchServerClass`: named in `spec.searchServerClasses`.
 - [CamundaPlatformConfig](camundaplatformconfig.md): named in `spec.platformConfigRef`.
 - [PluginSection](pluginsection.md): named by the keys of `spec.sections`.
 - [PluginRegistration](pluginregistration.md): named by the keys of `spec.parameters`, and in the `allowed` and `default` of each section.

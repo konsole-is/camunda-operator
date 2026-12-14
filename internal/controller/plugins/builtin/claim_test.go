@@ -56,6 +56,18 @@ var _ = Describe("Claims on the built-in storage", func() {
 		expectClaimStorage(claim, &v1.ClusterStorage{Search: name})
 	})
 
+	It("creates a cluster with spec.storage.search for a claim on search-server", func() {
+		namespace := newClaimNamespace("eck")
+		claim := createStorageClaim(namespace, pluginstartup.RegistrationSearchServer, `{"class":"eck"}`)
+		server := claim.Name + pluginstartup.BackingSuffixSearchServer
+
+		eventuallyExists(&v1.SearchServer{}, namespace, server)
+		createContract(searchConfigIn(namespace, server))
+		setReadyIn(&v1.SearchServer{}, namespace, server)
+
+		expectClaimStorage(claim, &v1.ClusterStorage{Search: server})
+	})
+
 	It("creates a cluster with spec.storage.database for a claim on database-server", func() {
 		namespace := newClaimNamespace("cloudnative-pg")
 		claim := createStorageClaim(
@@ -119,10 +131,10 @@ func createClaimFixtures() {
 	})).To(Succeed())
 }
 
-// newClaimNamespace creates an Environment that allows the four built-in
+// newClaimNamespace creates an Environment that allows the five built-in
 // storage registrations, with the claim-editable preset, class, or name, and
-// a namespace of it. It lists choice as the one Elasticsearch preset and the
-// one database server class. It deletes the Environment after the spec,
+// a namespace of it. It lists choice as the one Elasticsearch preset, the one
+// database server class, and the one search server class. It deletes the Environment after the spec,
 // because an Environment refuses each claim in a namespace without its label.
 func newClaimNamespace(choice string) string {
 	GinkgoHelper()
@@ -141,6 +153,7 @@ func newClaimNamespace(choice string) string {
 				ElasticsearchCluster: []string{choice},
 			},
 			DatabaseServerClasses: []string{choice},
+			SearchServerClasses:   []string{choice},
 			Releases: &fleetv1alpha1.EnvironmentReleases{
 				Allowed: []string{claimReleaseName},
 				Default: claimReleaseName,
@@ -148,6 +161,7 @@ func newClaimNamespace(choice string) string {
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionSecondaryStorage: {Allowed: []string{
 					pluginstartup.RegistrationElasticsearch,
+					pluginstartup.RegistrationSearchServer,
 					pluginstartup.RegistrationDatabaseServer,
 					pluginstartup.RegistrationExistingSearch,
 					pluginstartup.RegistrationExistingDatabase,
@@ -155,6 +169,7 @@ func newClaimNamespace(choice string) string {
 			},
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
 				pluginstartup.RegistrationElasticsearch:    editable,
+				pluginstartup.RegistrationSearchServer:     editableClass,
 				pluginstartup.RegistrationDatabaseServer:   editableClass,
 				pluginstartup.RegistrationExistingSearch:   editableName,
 				pluginstartup.RegistrationExistingDatabase: editableName,

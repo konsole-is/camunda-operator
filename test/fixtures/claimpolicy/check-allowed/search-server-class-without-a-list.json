@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "name": "An Environment without a list of search server classes allows no class",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "production"
+      },
+      "spec": {
+        "databaseServerClasses": [
+          "cloudnative-pg"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "elasticsearch",
+            "search-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "value": "eck"
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server"
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "SearchServerClass \"eck\" of spec.parameters.search-server.class is not in spec.searchServerClasses of Environment \"production\""
+    }
+  }
+}

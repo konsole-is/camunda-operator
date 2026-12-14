@@ -161,7 +161,7 @@ var _ = Describe("Manager", Ordered, Label(utils.LabelManager), func() {
 			By("checking that a built-in registration names the ServiceAccount of the manager")
 			verifyRegistration := func(g Gomega) {
 				cmd := exec.Command(
-					"kubectl", "get", "pluginregistration", "elasticsearch",
+					"kubectl", "get", "pluginregistration", "search-server",
 					"-o", "jsonpath={.spec.serviceAccount.namespace}/{.spec.serviceAccount.name}",
 				)
 				output, err := utils.Run(cmd)
@@ -173,7 +173,7 @@ var _ = Describe("Manager", Ordered, Label(utils.LabelManager), func() {
 			By("waiting for the operator to accept the built-in registration")
 			verifyAccepted := func(g Gomega) {
 				cmd := exec.Command(
-					"kubectl", "get", "pluginregistration", "elasticsearch",
+					"kubectl", "get", "pluginregistration", "search-server",
 					"-o", "jsonpath={.status.conditions[?(@.type=='Accepted')].status}",
 				)
 				output, err := utils.Run(cmd)

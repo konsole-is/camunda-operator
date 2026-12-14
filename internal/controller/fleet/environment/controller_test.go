@@ -34,6 +34,7 @@ var _ = Describe("Environment Ready", func() {
 		clusterPreset := create(newClusterPreset(uniqueName("ccp")))
 		esPreset := create(newElasticsearchPreset(uniqueName("escp")))
 		dbClass := create(newDatabaseServerClass(uniqueName("dbsc")))
+		searchClass := create(newSearchServerClass(uniqueName("ssc")))
 		release := create(newRelease(uniqueName("cr")))
 		section := create(newSection(uniqueName("section")))
 		registration := create(newRegistration(uniqueName("registration")))
@@ -45,6 +46,7 @@ var _ = Describe("Environment Ready", func() {
 				ElasticsearchCluster: []string{esPreset.GetName()},
 			},
 			DatabaseServerClasses: []string{dbClass.GetName()},
+			SearchServerClasses:   []string{searchClass.GetName()},
 			Releases: &fleetv1alpha1.EnvironmentReleases{
 				Allowed: []string{release.GetName()},
 				Default: release.GetName(),
@@ -106,6 +108,10 @@ var _ = Describe("Environment Ready", func() {
 		Entry(
 			"a database server class", "DatabaseServerClass", newDatabaseServerClass,
 			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.DatabaseServerClasses = []string{n} },
+		),
+		Entry(
+			"a search server class", "SearchServerClass", newSearchServerClass,
+			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.SearchServerClasses = []string{n} },
 		),
 		Entry(
 			"a platform config", "CamundaPlatformConfig", newPlatformConfig,

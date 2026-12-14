@@ -81,6 +81,13 @@ func newDatabaseServerClass(name string) client.Object {
 	}
 }
 
+func newSearchServerClass(name string) client.Object {
+	return &v1.SearchServerClass{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec:       v1.SearchServerClassSpec{Controller: "example.com/search"},
+	}
+}
+
 func newPlatformConfig(name string) client.Object {
 	return &v1.CamundaPlatformConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: name},

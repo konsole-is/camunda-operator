@@ -23,11 +23,9 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	"github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 )
 
 // ServiceAccountName returns the ServiceAccount of the cluster of claim: the
@@ -58,8 +56,9 @@ func BackupScheduleName(claim string) string {
 }
 
 // AdditionalServiceAccounts returns the ServiceAccounts of the built-in
-// storage that selections run for claim: the Elasticsearch account, then the
-// PostgreSQL account. It returns nil when the claim selects neither.
+// storage that selections run for claim: the Elasticsearch account, the
+// search server account, then the PostgreSQL account. It returns nil when the
+// claim selects none of them.
 func AdditionalServiceAccounts(
 	claim string,
 	selections []fleetv1alpha1.PluginSelection,
@@ -67,13 +66,10 @@ func AdditionalServiceAccounts(
 ) []string {
 	var accounts []string
 	if slices.ContainsFunc(selections, registered(storage.ElasticsearchRegistration)) {
-		backing := &providersv1.ElasticsearchCluster{
-			ObjectMeta: metav1.ObjectMeta{Name: claim + storage.ElasticsearchSuffix},
-		}
-		accounts = append(
-			accounts,
-			elasticsearchcluster.ServiceAccountName(backing, providersv1.ElasticsearchClusterSpec{}),
-		)
+		accounts = append(accounts, claim+storage.ElasticsearchSuffix+storage.ElasticsearchAccountSuffix)
+	}
+	if slices.ContainsFunc(selections, registered(storage.SearchServerRegistration)) {
+		accounts = append(accounts, claim+storage.SearchServerSuffix+storage.SearchServerAccountSuffix)
 	}
 	if slices.ContainsFunc(selections, registered(storage.DatabaseServerRegistration)) {
 		accounts = append(accounts, claim+storage.DatabaseServerSuffix+storage.DatabaseServerAccountSuffix)

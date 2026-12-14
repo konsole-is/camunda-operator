@@ -1,0 +1,12 @@
+apiVersion: core.camunda.io/v1
+kind: SearchServer
+metadata:
+  name: orders-search
+  namespace: team-a
+spec:
+  class: eck
+  engine: elasticsearch
+  instances: 2
+  searchConfig: orders-search
+  storage:
+    size: 20Gi

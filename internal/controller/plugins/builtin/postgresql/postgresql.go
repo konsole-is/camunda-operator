@@ -261,7 +261,7 @@ func keepLive(server, current *v1.DatabaseServer) []pluginsv1alpha1.SummaryItem 
 	if server.Spec.Storage != nil {
 		storage = server.Spec.Storage
 	}
-	live := adapter.LiveStorage(current)
+	live := adapter.LiveStorage(current.Spec.Storage)
 
 	storage.ClassName, kept = adapter.KeepLiveStorageClass(storage.ClassName, live.ClassName)
 	if kept != nil {

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "name": "A search server class that the request of the selection already carries passes after the Environment drops it",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "production"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "eck"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "elasticsearch",
+            "search-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "large"
+        }
+      }
+    ],
+    "requests": [
+      {
+        "metadata": {
+          "name": "orders-secondary-storage"
+        },
+        "spec": {
+          "section": "secondary-storage",
+          "registration": "search-server",
+          "parameters": {
+            "class": "large"
+          }
+        }
+      }
+    ]
+  },
+  "result": {
+    "value": {}
+  }
+}

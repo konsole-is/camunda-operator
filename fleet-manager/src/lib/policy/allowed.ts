@@ -46,13 +46,14 @@ export type AllowedInput = (
 
 /** StorageChoiceKind is a kind whose objects a parameter of a built-in storage option names, and that an Environment lists. */
 export type StorageChoiceKind =
-  "ElasticsearchClusterPreset" | "DatabaseServerClass";
+  "ElasticsearchClusterPreset" | "SearchServerClass" | "DatabaseServerClass";
 
 /** STORAGE_CHOICE_FIELDS is the field of an Environment that lists the objects of each kind that a claim can use. */
 export const STORAGE_CHOICE_FIELDS: Readonly<
   Record<StorageChoiceKind, string>
 > = {
   ElasticsearchClusterPreset: "spec.presets.elasticsearchCluster",
+  SearchServerClass: "spec.searchServerClasses",
   DatabaseServerClass: "spec.databaseServerClasses",
 };
 
@@ -61,9 +62,14 @@ export function storageChoicesOf(
   spec: Environment["spec"],
   kind: StorageChoiceKind,
 ): readonly string[] {
-  return kind === "ElasticsearchClusterPreset"
-    ? (spec.presets?.elasticsearchCluster ?? [])
-    : (spec.databaseServerClasses ?? []);
+  switch (kind) {
+    case "ElasticsearchClusterPreset":
+      return spec.presets?.elasticsearchCluster ?? [];
+    case "SearchServerClass":
+      return spec.searchServerClasses ?? [];
+    case "DatabaseServerClass":
+      return spec.databaseServerClasses ?? [];
+  }
 }
 
 /**
@@ -76,7 +82,11 @@ export function storageChoiceOf(
 ): { parameter: string; kind: StorageChoiceKind } | undefined {
   const lists = own(BUILTIN_OPTIONS, registration)?.lists ?? {};
   for (const [parameter, kind] of Object.entries(lists)) {
-    if (kind === "ElasticsearchClusterPreset" || kind === "DatabaseServerClass")
+    if (
+      kind === "ElasticsearchClusterPreset" ||
+      kind === "SearchServerClass" ||
+      kind === "DatabaseServerClass"
+    )
       return { parameter, kind };
   }
   return undefined;
@@ -92,7 +102,8 @@ export function storageChoiceOf(
  * selection in claim order.
  * The choice of a built-in storage selection is the parameter of its request
  * that storageChoiceOf names: the preset of elasticsearch, which must be in
- * spec.presets.elasticsearchCluster, and the class of database-server and
+ * spec.presets.elasticsearchCluster, the class of search-server, which must
+ * be in spec.searchServerClasses, and the class of database-server and
  * management-database-server, which must be in spec.databaseServerClasses. A
  * choice that the request in requests of the same section and registration
  * already carries passes. An empty list allows no choice.

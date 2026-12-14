@@ -450,6 +450,27 @@ describe("builtinOption", () => {
     });
   });
 
+  it("search-server offers the classes of spec.searchServerClasses", () => {
+    const search = builtin("search-server", {
+      parameters: SERVER_SCHEMA,
+      claimEditable: ["class", "overrides"],
+    });
+    const env = environment({
+      sections: { "secondary-storage": { allowed: ["search-server"] } },
+      parameters: { "search-server": { class: { claimEditable: true } } },
+      searchServerClasses: ["eck", "large"],
+    });
+
+    const option = builtinOption(optionOf(search, env), [search], {
+      environment: env,
+      objects: {},
+    });
+
+    expect(option.choices?.parameter).toBe("class");
+    expect(option.choices?.items.map((i) => i.name)).toEqual(["eck", "large"]);
+    expect(option.disabledReason).toBeUndefined();
+  });
+
   it("keeps a locked preset as it is", () => {
     const es = builtin("elasticsearch");
     const option = optionOf(es, undefined);
