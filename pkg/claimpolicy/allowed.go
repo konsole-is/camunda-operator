@@ -54,6 +54,7 @@ type AllowedInput struct {
 // object that an Environment lists, as pluginstartup names them.
 const (
 	registrationElasticsearch            = "elasticsearch"
+	registrationSearchServer             = "search-server"
 	registrationDatabaseServer           = "database-server"
 	registrationManagementDatabaseServer = "management-database-server"
 )
@@ -78,6 +79,12 @@ var (
 		field:     "spec.presets.elasticsearchCluster",
 		names:     func(s fleetv1alpha1.EnvironmentSpec) []string { return s.Presets.ElasticsearchCluster },
 	}
+	searchServerClasses = choiceList{
+		parameter: "class",
+		kind:      "SearchServerClass",
+		field:     "spec.searchServerClasses",
+		names:     func(s fleetv1alpha1.EnvironmentSpec) []string { return s.SearchServerClasses },
+	}
 	databaseServerClasses = choiceList{
 		parameter: "class",
 		kind:      "DatabaseServerClass",
@@ -90,6 +97,7 @@ var (
 // parameter that an Environment lists.
 var storageChoiceLists = map[string]choiceList{
 	registrationElasticsearch:            elasticsearchPresets,
+	registrationSearchServer:             searchServerClasses,
 	registrationDatabaseServer:           databaseServerClasses,
 	registrationManagementDatabaseServer: databaseServerClasses,
 }
@@ -113,9 +121,11 @@ var storageChoiceLists = map[string]choiceList{
 //     a choice or a list of such names.
 //  7. A preset of a selection of the built-in elasticsearch, in claim order,
 //     that the current Environment does not list in
-//     spec.presets.elasticsearchCluster, and a class of a selection of the
-//     built-in database-server or management-database-server that it does
-//     not list in spec.databaseServerClasses. The value is the parameter
+//     spec.presets.elasticsearchCluster, a class of a selection of the
+//     built-in search-server that it does not list in
+//     spec.searchServerClasses, and a class of a selection of the built-in
+//     database-server or management-database-server that it does not list
+//     in spec.databaseServerClasses. The value is the parameter
 //     preset or class that Resolve gives the request of the selection, from
 //     the claim or from the snapshot. A value that the request in Requests of
 //     the same section and registration already carries passes. An empty

@@ -35,8 +35,8 @@ func TestCheckAllowedFixtures(t *testing.T) {
 	runFixtures(t, "check-allowed", func(in AllowedInput) (any, error) { return struct{}{}, CheckAllowed(in) })
 }
 
-// Each built-in parameter that names a preset or a database server class is
-// one that an Environment lists, so no such parameter escapes the check.
+// Each built-in parameter that names a preset or a server class is one that
+// an Environment lists, so no such parameter escapes the check.
 func TestEveryBuiltinChoiceParameterHasAList(t *testing.T) {
 	t.Parallel()
 
