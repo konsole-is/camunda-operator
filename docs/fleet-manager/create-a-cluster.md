@@ -41,7 +41,7 @@ The options **New search server** and **New PostgreSQL server** ask for a class.
 - Type the **Storage size**, for example `20Gi`, and the number of **Instances**. The class `cloudnative-pg` needs a storage size, from the environment or from this field.
 - **Retention in days** shows only for **New PostgreSQL server**. It sets how far back a restore to a point in time can reach. It applies only with a bucket from **Backup storage**.
 
-Under each field, the page shows the value of the environment. An empty field takes the value of the environment. A change of the class removes the size that you picked or typed.
+Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. An empty CPU or memory request or limit stays unset in the size of the claim. A change of the class removes the size that you picked or typed.
 
 **When the cluster is deleted** says what happens to the resources of these options, for example a bucket. Pick **Keep the resources** or **Delete the resources**. The default comes from the environment.
 
