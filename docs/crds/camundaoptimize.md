@@ -451,4 +451,4 @@ spec:
 - [SearchConfig](searchconfig.md): the storage contract of the cluster. It carries the Elasticsearch endpoint and credentials.
 - [CamundaManagementCluster](camundamanagementcluster.md): writes the `ManagementAuthConfig` and registers the login callbacks in the Keycloak modes.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): backs up the cluster, with the `zeebe-record` indices. It does not back up the Optimize analytics indices.
-- [ElasticsearchCluster](elasticsearchcluster.md): an Elasticsearch that the operator runs for the storage contract.
+- [SearchServer](searchserver.md): a search server that the operator runs for the storage contract.

@@ -2,7 +2,7 @@
 
 `CamundaRelease` is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the Elasticsearch version, the search server versions, and the PostgreSQL version. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.
 
-A release separates what runs from the shape of a resource. The shape lives in a preset: [CamundaClusterPreset](camundaclusterpreset.md) or [ElasticsearchClusterPreset](elasticsearchclusterpreset.md). A [DatabaseServer](databaseserver.md) sets its own shape and names a class. A platform team keeps a handful of presets, such as `small` and `medium`, and one release per rollout, such as `camunda-8-9-4`. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one `releaseRef`.
+A release separates what runs from the shape of a resource. The shape lives in a preset: [CamundaClusterPreset](camundaclusterpreset.md) or [ElasticsearchClusterPreset](elasticsearchclusterpreset.md). A [DatabaseServer](databaseserver.md) or a [SearchServer](searchserver.md) sets its own shape and names a class. A platform team keeps a handful of presets, such as `small` and `medium`, and one release per rollout, such as `camunda-8-9-4`. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one `releaseRef`.
 
 A release creates nothing, and it reports no status. A resource that fits no release leaves `releaseRef` unset and sets `version` inline.
 
@@ -42,10 +42,10 @@ Each version in the table below moves on its own. The connectors, Elasticsearch,
 | `spec.version` | The orchestration cluster processes | [CamundaCluster](camundacluster.md) |
 | `spec.connectors.version` | The connectors bundle image | [CamundaCluster](camundacluster.md) |
 | `spec.elasticsearch.version` | The Elasticsearch nodes | [ElasticsearchCluster](elasticsearchcluster.md) |
-| `spec.searchServer.versions` | The search servers, one version for each engine | `SearchServer` |
+| `spec.searchServer.versions` | The search servers, one version for each engine | [SearchServer](searchserver.md) |
 | `spec.databaseServer.version` | The PostgreSQL instances, as a major such as `17` | [DatabaseServer](databaseserver.md) |
 
-`spec.searchServer.versions` holds one entry for each search engine. The only engine is `elasticsearch`. A `SearchServer` reads the entry of its own engine.
+`spec.searchServer.versions` holds one entry for each search engine. The only engine is `elasticsearch`. A `SearchServer` reads the entry of its own engine. See [The search engine version](searchserver.md#the-search-engine-version).
 
 A cluster that runs connectors needs the bundle version from the release or from its own spec. The bundle has the same minor as Camunda, but its own patch: a release can pair Camunda 8.9.23 with connectors 8.9.14.
 
@@ -174,7 +174,7 @@ spec:
 - [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases): a ready-to-apply release that the example inventories name.
 - [CamundaCluster](camundacluster.md): references this resource through `releaseRef` and runs what it names.
 - [ElasticsearchCluster](elasticsearchcluster.md): takes `elasticsearch.version` through `releaseRef`.
-- `SearchServer`: takes the entry of its engine in `searchServer.versions` through `releaseRef`.
+- [SearchServer](searchserver.md): takes the entry of its engine in `searchServer.versions` through `releaseRef`.
 - [DatabaseServer](databaseserver.md): takes `databaseServer.version` through `releaseRef`.
 - [CamundaClusterPreset](camundaclusterpreset.md): the shape of a cluster. The release sits between the preset and the cluster in the merge.
 - [CamundaPlatformConfig](camundaplatformconfig.md): renames image repositories for every cluster of an environment.

@@ -30,7 +30,7 @@ Some kinds need an operator that this operator does not install. `ElasticsearchC
 | [CloudNativePGSettings](cloudnativepgsettings.md) | Cluster | The settings of the servers that run on CloudNativePG. It has no status. A class reads it. |
 | [Database](database.md) | Namespaced | A logical database and its users on an existing PostgreSQL server, published as a `DatabaseConfig`. |
 
-`ElasticsearchCluster`, `ElasticsearchClusterPreset`, `ECKSettings`, and `CloudNativePGSettings` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. An `ElasticsearchCluster` runs Elasticsearch through ECK and publishes a `SearchConfig`.
+`ElasticsearchCluster`, `ElasticsearchClusterPreset`, `ECKSettings`, and `CloudNativePGSettings` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. For example, a `SearchServer` of the class `eck` runs Elasticsearch through ECK with the settings of an `ECKSettings`, and it publishes a `SearchConfig`.
 
 ## Contracts
 

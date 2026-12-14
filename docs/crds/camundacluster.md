@@ -333,7 +333,7 @@ The waiting cluster starts a short time after the last Lease is gone.
 
 ## Secondary storage over TLS
 
-When the [SearchConfig](searchconfig.md) names a certificate authority under `caSecretRef`, the brokers, the gateway, and the web applications trust that authority. A cluster on an [ElasticsearchCluster](elasticsearchcluster.md) gets this without a step from you, because that kind fills `caSecretRef` itself. For an Elasticsearch of your own behind a private authority, set `caSecretRef` on the contract.
+When the [SearchConfig](searchconfig.md) names a certificate authority under `caSecretRef`, the brokers, the gateway, and the web applications trust that authority. A cluster on a [SearchServer](searchserver.md) gets this without a step from you, because that kind fills `caSecretRef` itself. For an Elasticsearch of your own behind a private authority, set `caSecretRef` on the contract.
 
 The Zeebe Elasticsearch exporter needs this trust. It has no TLS setting of its own ([camunda/camunda#9839](https://github.com/camunda/camunda/issues/9839)). Without `caSecretRef` it writes no records, and [CamundaOptimize](camundaoptimize.md) stays empty. Every TLS client in those processes then trusts the authority, not only the exporter.
 
@@ -354,9 +354,9 @@ spec:
   # ... the rest of your cluster
 ```
 
-When you do not set it, the node count of the [SearchConfig](searchconfig.md#node-count) gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of an [ElasticsearchCluster](elasticsearchcluster.md) always carries the node count. A contract without a node count leaves the count to Camunda.
+When you do not set it, the node count of the [SearchConfig](searchconfig.md#node-count) gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of a [SearchServer](searchserver.md) always carries the node count. A contract without a node count leaves the count to Camunda.
 
-Elasticsearch never puts a replica on the node that holds its primary. An index with more replicas than the other nodes can hold stays at yellow health, and the `ElasticsearchCluster` is then not `Ready`. If you set a count that the nodes cannot place, the cluster runs with it and records the Warning event `IndexReplicasExceedNodes`.
+Elasticsearch never puts a replica on the node that holds its primary. An index with more replicas than the other nodes can hold stays at yellow health, and the `SearchServer` is then not `Ready`. If you set a count that the nodes cannot place, the cluster runs with it and records the Warning event `IndexReplicasExceedNodes`.
 
 The cluster applies the count to its existing indices each time it starts. A change of `indexReplicas` restarts the cluster, and so does a change of the storage contract. A relational secondary storage ignores the field.
 
@@ -723,7 +723,7 @@ CAUTION: Do not remove the hold of a restore that still runs. If `spec.suspend` 
 
 ## Deletion
 
-Deleting the cluster removes every resource that the operator created for it, and it releases the backend that the cluster held. Another cluster on that backend starts when the pods of the deleted one are gone. The broker volumes follow `spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted` (see [Storage](#storage)). The `ElasticsearchCluster`, the `Database`, and the contracts are separate resources and stay. A ServiceAccount with `create: false` stays too, also when the operator created it before the switch.
+Deleting the cluster removes every resource that the operator created for it, and it releases the backend that the cluster held. Another cluster on that backend starts when the pods of the deleted one are gone. The broker volumes follow `spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted` (see [Storage](#storage)). The `SearchServer`, the `Database`, and the contracts are separate resources and stay. A ServiceAccount with `create: false` stays too, also when the operator created it before the switch.
 
 ## Status
 
