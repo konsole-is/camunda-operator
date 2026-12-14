@@ -273,4 +273,37 @@ var _ = Describe("SearchServer objects of another owner", func() {
 			}
 		}, 3*time.Second, interval).Should(Succeed())
 	})
+
+	// The registration reads the ECK resource again after the components. An
+	// ECK resource that another owner creates between the two reads is not
+	// the server's, and its elastic user is not the server's to use.
+	It("registers no repository in an ECK resource that another owner creates during a reconcile", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := newServer(namespace, "search", eck.ShippedClass)
+		server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: bucket.Name}
+		createECKSecrets(server)
+
+		occupant := &esv1.Elasticsearch{
+			ObjectMeta: metav1.ObjectMeta{Name: "search", Namespace: namespace, OwnerReferences: heldBy("holder")},
+			Spec: esv1.ElasticsearchSpec{
+				Version:  serverVersion,
+				NodeSets: []esv1.NodeSet{{Name: "default", Count: 1}},
+			},
+		}
+		var created error
+		done := make(chan struct{})
+		absentElasticsearch.once(client.ObjectKeyFromObject(occupant), func() {
+			created = k8sClient.Create(ctx, occupant)
+			close(done)
+		})
+		createServer(server)
+
+		Eventually(done, timeout, interval).Should(BeClosed())
+		Expect(created).To(Succeed())
+		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		Consistently(func() int {
+			return elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(server))
+		}, 3*time.Second, interval).Should(BeZero())
+	})
 })

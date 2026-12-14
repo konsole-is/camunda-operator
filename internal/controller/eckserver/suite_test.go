@@ -22,10 +22,12 @@ import (
 	"testing"
 	"time"
 
+	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	ocm "github.com/sourcehawk/go-crd-condition-metrics/pkg/crd-condition-metrics"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -61,6 +63,10 @@ var (
 	// series records the owners that the reconciler recorded a condition
 	// series for.
 	series *seriesRecorder
+
+	// absentElasticsearch runs the step of a spec inside the reconcile that
+	// reads an ECK resource as absent, before that reconcile applies it.
+	absentElasticsearch = &onAbsentElasticsearch{steps: map[client.ObjectKey]func(){}}
 
 	// elasticsearch fakes the admin API of every server of the suite. A
 	// repository name holds the namespace and the name of its server, so one
@@ -129,7 +135,7 @@ var _ = BeforeSuite(func() {
 		cachedClient = mgr.GetClient()
 		reconciler = &Reconciler{
 			Client:       cachedClient,
-			APIReader:    mgr.GetAPIReader(),
+			APIReader:    absentElasticsearch.wrap(mgr.GetAPIReader()),
 			Scheme:       mgr.GetScheme(),
 			Metrics:      series,
 			GracePeriods: suiteGracePeriods,
@@ -153,3 +159,50 @@ var _ = AfterSuite(func() {
 	elasticsearch.Close()
 	Eventually(env.Stop, time.Minute, time.Second).Should(Succeed())
 })
+
+// onAbsentElasticsearch lets a spec play another writer at a known point of a
+// reconcile: a step registered for an ECK resource runs once, right after
+// the live read of the reconciler finds that resource absent. The reconciler
+// then applies the components over what the step wrote.
+type onAbsentElasticsearch struct {
+	mu    sync.Mutex
+	steps map[client.ObjectKey]func()
+}
+
+// once registers step for the ECK resource of key.
+func (o *onAbsentElasticsearch) once(key client.ObjectKey, step func()) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.steps[key] = step
+}
+
+func (o *onAbsentElasticsearch) wrap(reader client.Reader) client.Reader {
+	return &absentElasticsearchReader{Reader: reader, steps: o}
+}
+
+type absentElasticsearchReader struct {
+	client.Reader
+	steps *onAbsentElasticsearch
+}
+
+func (r *absentElasticsearchReader) Get(
+	ctx context.Context,
+	key client.ObjectKey,
+	obj client.Object,
+	opts ...client.GetOption,
+) error {
+	err := r.Reader.Get(ctx, key, obj, opts...)
+	if _, ok := obj.(*esv1.Elasticsearch); !ok || !apierrors.IsNotFound(err) {
+		return err
+	}
+
+	r.steps.mu.Lock()
+	step := r.steps.steps[key]
+	delete(r.steps.steps, key)
+	r.steps.mu.Unlock()
+	if step != nil {
+		step()
+	}
+
+	return err
+}

@@ -251,30 +251,34 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.all())
 
-	// Before Ready, which reads the component conditions off the server.
-	stageTakenNames(&server, resolved)
-
-	// After the components: the registration needs the Elasticsearch that
-	// the elasticsearch component applies. A suspended server has no
-	// Elasticsearch, so the repository condition stays as the last known
-	// state. An Elasticsearch of another owner holds no repository of this
-	// server, and the elastic user is not the server's to use.
-	// Read after the components: the registration keys on the ECK resource
-	// that the elasticsearch component applies.
+	// Read after the components: the registration keys on the UID of the ECK
+	// resource that the elasticsearch component applies.
 	volumes, err := r.dataVolumes(ctx, &server)
 	if err != nil {
 		return ctrl.Result{}, errors.Join(reconcileErr, err)
 	}
 	server.Status.Volumes = volumes.volumes
+	// Another owner can create the ECK resource between the two reads.
+	if resolved.clusterTaken == "" {
+		resolved.clusterTaken = volumes.taken
+	}
+
+	// Before Ready, which reads the component conditions off the server.
+	stageTakenNames(&server, resolved)
 
 	retryRepository := false
 	switch {
 	case resolved.clusterTaken != "":
+		// An Elasticsearch that the server does not control holds no
+		// repository of this server, and the elastic user is not the
+		// server's to use.
 		meta.RemoveStatusCondition(server.GetStatusConditions(), v1.ConditionSnapshotRepositoryReady)
 		r.forgetSnapshotRepository(&server)
 		server.Status.SnapshotRepository = ""
 		conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
 	case resolved.values.Suspend:
+		// A suspended server has no Elasticsearch, so the repository
+		// condition stays as the last known state.
 		conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
 	default:
 		repository := r.registerSnapshotRepository(ctx, &server, resolved.storage, volumes.uid)
