@@ -369,6 +369,8 @@ export function ClusterView({
     { kind: "PointInTimeRestore", opts: { namespace: ns } },
     { kind: "Database", opts: {} },
     { kind: "DatabaseServerConfig", opts: { namespace: ns } },
+    { kind: "DatabaseServerClass", opts: {} },
+    { kind: "SearchServerClass", opts: {} },
   ] as const;
   const listFresh = useWatchesFresh(followedLists);
   const listOverdue = useWatchesOverdue(followedLists);
@@ -387,8 +389,6 @@ export function ClusterView({
       kind: "Pod",
       opts: { namespace: ns, labelSelector: initial.podSelector },
     },
-    "DatabaseServerClass",
-    "SearchServerClass",
     { kind: "BackupSchedule", opts: { namespace: ns } },
     { kind: "CamundaOptimize", opts: { namespace: ns } },
     "CamundaPlatformConfig",

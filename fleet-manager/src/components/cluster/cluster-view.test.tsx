@@ -2237,26 +2237,26 @@ describe("The detail of a section", () => {
     expect(within(box).getByText("camunda")).toBeTruthy();
   });
 
-  it("shows the SearchServer of a built-in search server with its class", () => {
+  // builtinServer gives the page data of a secondary storage built as a
+  // server of kind, whose class has an Accepted condition that is False.
+  const builtinServer = (kind: "SearchServer" | "DatabaseServer") => {
     const selections = fixtureSelections.map((s) =>
       s.section === "secondary-storage"
         ? { section: s.section, registration: "search-server" }
         : s,
     );
     const request = fixtureRequest("secondary-storage", {
-      resources: [
-        { kind: "SearchServer", name: "orders-search", onOrphan: "Deleted" },
-      ],
+      resources: [{ kind, name: "orders-search", onOrphan: "Deleted" }],
     });
     request.spec.registration = "search-server";
     const server = {
-      kind: "SearchServer",
+      kind,
       metadata: { namespace: "team-a", name: "orders-search" },
       spec: { class: "eck", engine: "elasticsearch" },
       status: { version: "9.4.1", snapshotRepository: "orders-search" },
-    } as unknown as Resource<"SearchServer">;
-    const eck = {
-      kind: "SearchServerClass",
+    };
+    const serverClass = {
+      kind: `${kind}Class`,
       metadata: { name: "eck" },
       spec: { controller: "camunda.io/eck" },
       status: {
@@ -2270,24 +2270,51 @@ describe("The detail of a section", () => {
           },
         ],
       },
-    } as unknown as Resource<"SearchServerClass">;
+    };
+    return withClaim({
+      claims: [fixtureClaim(selections)],
+      requests: fixtureRequests.map((r) =>
+        r.spec.section === "secondary-storage" ? request : r,
+      ),
+      ...(kind === "SearchServer"
+        ? {
+            searchServers: [server as unknown as Resource<"SearchServer">],
+            searchServerClasses: [
+              serverClass as unknown as Resource<"SearchServerClass">,
+            ],
+          }
+        : {
+            backupStorage: {
+              ...noBackupStorage,
+              databaseServers: [
+                server as unknown as Resource<"DatabaseServer">,
+              ],
+              databaseServerClasses: [
+                serverClass as unknown as Resource<"DatabaseServerClass">,
+              ],
+            },
+          }),
+    });
+  };
+
+  it("shows the SearchServer of a built-in search server with its class", () => {
     open("section:secondary-storage");
-    render(
-      view({
-        initial: withClaim({
-          claims: [fixtureClaim(selections)],
-          requests: fixtureRequests.map((r) =>
-            r.spec.section === "secondary-storage" ? request : r,
-          ),
-          searchServers: [server],
-          searchServerClasses: [eck],
-        }),
-      }),
-    );
+    render(view({ initial: builtinServer("SearchServer") }));
     const box = detail("SearchServer");
     expect(within(box).getByText("9.4.1")).toBeTruthy();
     expect(within(box).getByText("ECK is not installed")).toBeTruthy();
   });
+
+  it.each(["SearchServer", "DatabaseServer"] as const)(
+    "shows the state of the class of a %s as Not known while the classes are out of date",
+    (kind) => {
+      open("section:secondary-storage");
+      renderOutOfDate(view({ initial: builtinServer(kind) }), [`${kind}Class`]);
+      const box = detail(kind);
+      expect(within(box).getByText("Not known")).toBeTruthy();
+      expect(within(box).queryByText("ECK is not installed")).toBeNull();
+    },
+  );
 
   it("shows the parameters of a section in its Settings tab", async () => {
     open("section:secondary-storage");
