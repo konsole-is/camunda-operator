@@ -5,7 +5,7 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 
 The [API reference](api-reference.md) lists every type and field of these API groups on one page, with its default and its validation. Each kind page links its entry there. The page is generated from the API types, so it matches the CRDs of the same release.
 
-Some kinds need an operator that this operator does not install. `ElasticsearchCluster` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and `spec.pitr` also needs the Barman Cloud plugin and cert-manager. `CamundaManagementCluster` with `spec.identityProvider.keycloak` needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See [Installation](../installation.md#requirements).
+Some kinds need an operator that this operator does not install. `ElasticsearchCluster` and a `SearchServer` of the class `eck` need the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and `spec.pitr` also needs the Barman Cloud plugin and cert-manager. `CamundaManagementCluster` with `spec.identityProvider.keycloak` needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See [Installation](../installation.md#requirements).
 
 ## Cluster
 
@@ -22,12 +22,15 @@ Some kinds need an operator that this operator does not install. `ElasticsearchC
 | --- | --- | --- |
 | [ElasticsearchCluster](elasticsearchcluster.md) | Namespaced | An Elasticsearch cluster run by ECK, published as a `SearchConfig`. |
 | [ElasticsearchClusterPreset](elasticsearchclusterpreset.md) | Cluster | A baseline spec that Elasticsearch clusters inherit. It has no status. Other kinds read it. |
+| [SearchServer](searchserver.md) | Namespaced | A search server of a class, published as a `SearchConfig`. It can register a snapshot repository for backups. |
+| [SearchServerClass](searchserverclass.md) | Cluster | Names the controller that provides a search server, its settings, and the sizes it offers. The operator creates the class `eck`. |
+| [ECKSettings](ecksettings.md) | Cluster | The settings of the search servers that run on ECK. It has no status. A class reads it. |
 | [DatabaseServer](databaseserver.md) | Namespaced | A PostgreSQL server of a class, published as a `DatabaseServerConfig`. It can keep an archive for point-in-time recovery. |
 | [DatabaseServerClass](databaseserverclass.md) | Cluster | Names the controller that provides a database server, its settings, and the sizes it offers. The operator creates the class `cloudnative-pg`. |
 | [CloudNativePGSettings](cloudnativepgsettings.md) | Cluster | The settings of the servers that run on CloudNativePG. It has no status. A class reads it. |
 | [Database](database.md) | Namespaced | A logical database and its users on an existing PostgreSQL server, published as a `DatabaseConfig`. |
 
-`ElasticsearchCluster`, `ElasticsearchClusterPreset`, and `CloudNativePGSettings` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. An `ElasticsearchCluster` runs Elasticsearch through ECK and publishes a `SearchConfig`.
+`ElasticsearchCluster`, `ElasticsearchClusterPreset`, `ECKSettings`, and `CloudNativePGSettings` are in the group `providers.camunda.io/v1`. The other kinds of this section are in `core.camunda.io/v1`. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a [contract](#contracts) of the core group. For example, a `SearchServer` of the class `eck` runs Elasticsearch through ECK with the settings of an `ECKSettings`, and it publishes a `SearchConfig`.
 
 ## Contracts
 
@@ -121,7 +124,27 @@ graph LR
     CC -.->|"backupStorageRef, documentStorageRef"| OSC
 ```
 
-A cluster names one of `SearchConfig` and `DatabaseConfig` in `spec.storage`. You can write either contract by hand. An `ElasticsearchCluster` creates a `SearchConfig`, and a `Database` creates a `DatabaseConfig`, as the next diagrams show.
+A cluster names one of `SearchConfig` and `DatabaseConfig` in `spec.storage`. You can write either contract by hand. A `SearchServer` or an `ElasticsearchCluster` creates a `SearchConfig`, and a `Database` creates a `DatabaseConfig`, as the next diagrams show.
+
+### Search server
+
+A `SearchServer` creates the `SearchConfig` that a `CamundaCluster` names in `spec.storage.search`. The controller that its class names provides the server.
+
+```mermaid
+graph LR
+    SS[SearchServer]
+    CLS[SearchServerClass]
+    SET[ECKSettings]
+    CR[CamundaRelease]
+    OSC[ObjectStorageConfig]
+    SC[SearchConfig]
+
+    SS -.->|class| CLS
+    CLS -.->|parametersRef| SET
+    SS -.->|releaseRef| CR
+    SS -.->|backupStorage.objectStorageRef| OSC
+    SS -->|creates| SC
+```
 
 ### Elasticsearch storage
 

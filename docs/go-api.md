@@ -46,11 +46,11 @@ func newScheme() (*runtime.Scheme, error) {
 ```
 
 `camundav1.AddToScheme` registers every kind of the `core.camunda.io/v1` group.
-`providersv1.AddToScheme` registers `ElasticsearchCluster` and
-`ElasticsearchClusterPreset`, the kinds of the `providers.camunda.io/v1` group.
-After that, a controller-runtime client or a typed client can read and write
-the resources. A program that does not read these two kinds needs only
-`camundav1`.
+`providersv1.AddToScheme` registers `ECKSettings`, `CloudNativePGSettings`,
+`ElasticsearchCluster`, and `ElasticsearchClusterPreset`, the kinds of the
+`providers.camunda.io/v1` group. After that, a controller-runtime client or a
+typed client can read and write the resources. A program that does not read
+these kinds needs only `camundav1`.
 
 ## The operator module
 

@@ -8,7 +8,7 @@ The manager never runs the CLI itself. The Jobs that the operator creates run it
 
 - Kubernetes 1.34 or later. The Helm chart refuses to install on an earlier version.
 - Helm 3.8 or later, for the OCI registry.
-- The [ECK operator](https://www.elastic.co/guide/en/cloud-on-k8s/current/k8s-deploy-eck.html), version 3.5 or later, if you use `ElasticsearchCluster`. The manager looks for the ECK CRDs when it starts. If it does not find them, every `ElasticsearchCluster` reports `Ready=False` with reason `ECKNotInstalled`. If you install ECK after the manager, restart the manager.
+- The [ECK operator](https://www.elastic.co/guide/en/cloud-on-k8s/current/k8s-deploy-eck.html), version 3.5 or later, if you use a `SearchServer` of a class of the controller `camunda.io/eck`, such as `eck`. The manager looks for the ECK CRDs when it starts. If it does not find them, every such `SearchServer` reports `Ready=False` with reason `ECKNotInstalled`. If you install ECK after the manager, restart the manager.
 - The [CloudNativePG operator](https://cloudnative-pg.io/documentation/current/installation_upgrade/), version 1.29 or later, if you use a `DatabaseServer` of the class `cloudnative-pg`. With an earlier version, the API server rejects the CloudNativePG cluster of a `DatabaseServer`, and `ClusterReady` reports `False`. The manager looks for the CloudNativePG CRDs when it starts. If it does not find them, every `DatabaseServer` of that class reports `Ready=False` with reason `CNPGNotInstalled`. If you install CloudNativePG after the manager, restart the manager.
 - The [Barman Cloud plugin](https://cloudnative-pg.io/plugin-barman-cloud/docs/installation/), version 0.16 or later, and [cert-manager](https://cert-manager.io/docs/installation/), if you use a `DatabaseServer` of the class `cloudnative-pg` with `spec.pitr`. Both install into the namespace of the CloudNativePG operator. With an earlier version of the plugin, the instance pods cannot read the archive settings, and the uploads of the write-ahead log fail. Without the plugin, a `DatabaseServer` with `spec.pitr` reports `Ready=False` with reason `BarmanPluginNotInstalled`. If you install the plugin after the manager, restart the manager.
 - A PostgreSQL server that a `DatabaseServerConfig` describes, if you use `Database` without a `DatabaseServer`. The operator runs PostgreSQL only through `DatabaseServer`.
@@ -110,12 +110,12 @@ A workload that is not ready reports `Creating`, `Updating`, `Scaling`, `Failing
 
 | Flag | Environment variable | Default | Applies to |
 | --- | --- | --- | --- |
-| `--workload-grace-period` | `CAMUNDA_OPERATOR_WORKLOAD_GRACE_PERIOD` | `30m` | The processes of a `CamundaCluster`. The webapp and importer of a `CamundaOptimize`. The Keycloak and the workloads of a `CamundaManagementCluster`. The exporter of an `ElasticsearchCluster`. |
-| `--datastore-grace-period` | `CAMUNDA_OPERATOR_DATASTORE_GRACE_PERIOD` | `30m` | The Elasticsearch cluster of an `ElasticsearchCluster` and the PostgreSQL cluster of a `DatabaseServer`. |
+| `--workload-grace-period` | `CAMUNDA_OPERATOR_WORKLOAD_GRACE_PERIOD` | `30m` | The processes of a `CamundaCluster`. The webapp and importer of a `CamundaOptimize`. The Keycloak and the workloads of a `CamundaManagementCluster`. The exporter of a `SearchServer`. |
+| `--datastore-grace-period` | `CAMUNDA_OPERATOR_DATASTORE_GRACE_PERIOD` | `30m` | The Elasticsearch of a `SearchServer` and the PostgreSQL cluster of a `DatabaseServer`. |
 
 A value is a Go duration, for example `20m` or `1h`. The flag wins over the environment variable. With `0`, the condition keeps its progress reason and never reports `Degraded` or `Down`. The manager does not start with a negative value. It also does not start with a value that is not a duration, unless a flag overrides that environment variable.
 
-Set a value that is longer than your slowest rollout. Keep the workload grace period at or above the datastore grace period. A cluster on Elasticsearch and its Optimize are not ready until that Elasticsearch is. A shorter workload period reports them `Down` while Elasticsearch still starts. A value that is too short reports `Degraded` or `Down` for a workload that starts slowly but correctly. A rolling update of many brokers, or the first start of a large Elasticsearch cluster, can take longer than the default.
+Set a value that is longer than your slowest rollout. Keep the workload grace period at or above the datastore grace period. A cluster on Elasticsearch and its Optimize are not ready until that Elasticsearch is. A shorter workload period reports them `Down` while Elasticsearch still starts. A value that is too short reports `Degraded` or `Down` for a workload that starts slowly but correctly. A rolling update of many brokers, or the first start of a search server with many nodes, can take longer than the default.
 
 With Helm, set the environment variables in `manager.envOverrides`:
 

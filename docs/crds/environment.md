@@ -145,7 +145,7 @@ spec:
 - `presets.camundaCluster` holds the presets that `spec.presetRef` of a cluster claim can name.
 - `presets.elasticsearchCluster` holds the presets of the built-in Elasticsearch, the registration `elasticsearch`.
 - `databaseServerClasses` holds the [DatabaseServerClasses](databaseserverclass.md) of the built-in PostgreSQL, the registrations `database-server` and `management-database-server`.
-- `searchServerClasses` holds the `SearchServerClasses` of the built-in search server, the registration `search-server`.
+- `searchServerClasses` holds the [SearchServerClasses](searchserverclass.md) of the built-in search server, the registration `search-server`.
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -293,7 +293,7 @@ spec:
 - [CamundaRelease](camundarelease.md): named in `spec.releases`.
 - [CamundaClusterPreset](camundaclusterpreset.md), [ElasticsearchClusterPreset](elasticsearchclusterpreset.md): named in `spec.presets`.
 - [DatabaseServerClass](databaseserverclass.md): named in `spec.databaseServerClasses`.
-- `SearchServerClass`: named in `spec.searchServerClasses`.
+- [SearchServerClass](searchserverclass.md): named in `spec.searchServerClasses`.
 - [CamundaPlatformConfig](camundaplatformconfig.md): named in `spec.platformConfigRef`.
 - [PluginSection](pluginsection.md): named by the keys of `spec.sections`.
 - [PluginRegistration](pluginregistration.md): named by the keys of `spec.parameters`, and in the `allowed` and `default` of each section.

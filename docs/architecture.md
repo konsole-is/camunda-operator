@@ -67,7 +67,7 @@ A label that you set in a `podLabels` field never replaces a discovery label. No
 
 The operator does not create the Elasticsearch and PostgreSQL pods itself. ECK creates each Elasticsearch pod from the pod template of the node set, and copies its labels onto the pod. The data volume claims get the labels of the volume claim template. CloudNativePG copies the `inheritedMetadata` of its `Cluster` onto the instance pods, the volume claims, and the Services. The operator puts the discovery labels into both templates, so these objects carry them.
 
-The keys name the `ElasticsearchCluster` or the `DatabaseServer`, not the `CamundaCluster` that uses it. To go from a cluster to its storage pods, find the storage resource that the cluster uses. Then select its pods by the key of that resource.
+The keys name the `SearchServer` or the `DatabaseServer`, not the `CamundaCluster` that uses it. To go from a cluster to its storage pods, find the storage resource that the cluster uses. Then select its pods by the key of that resource.
 
 ### Other labels on the reference pages
 
@@ -100,33 +100,33 @@ The annotation `camunda.io/keep-claim` on a backup or a restore means that its `
 The kinds pass connection details to each other through contract kinds, never through direct references. The [CRD reference](crds/index.md#contracts) lists the contract kinds.
 
 The resource that provides a backend writes the contract. The resource that uses the backend reads the contract by name.
-An `ElasticsearchCluster` writes a `SearchConfig`. A `Database` writes a `DatabaseConfig`. A `CamundaManagementCluster` writes a `ManagementAuthConfig`. A `CamundaCluster` reads the `SearchConfig` or the `DatabaseConfig` that `spec.storage` names, and does not know who wrote it.
+A `SearchServer` writes a `SearchConfig`. A `Database` writes a `DatabaseConfig`. A `CamundaManagementCluster` writes a `ManagementAuthConfig`. A `CamundaCluster` reads the `SearchConfig` or the `DatabaseConfig` that `spec.storage` names, and does not know who wrote it.
 
 You can also write a contract by hand, or let another tool write it. An Elasticsearch cluster that the operator does not manage, or a bucket that another tool provisions, looks the same to the consumer.
 
-The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ElasticsearchCluster`, which runs Elasticsearch through ECK, its preset, and `CloudNativePGSettings`, the settings of the servers that run on CloudNativePG. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
+The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ECKSettings` and `CloudNativePGSettings`, the settings of the servers that run on ECK and on CloudNativePG, and `ElasticsearchCluster` with its preset. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
 
 The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig` and a `SearchConfig`, it also connects to the server and reads its version. It provisions nothing from a contract.
 
 [How the kinds relate](crds/index.md#how-the-kinds-relate) shows which kind writes and reads each contract.
 
-## A class names who provides a database server
+## A class names who provides a server
 
-A `DatabaseServer` does not say how it runs. It names a [DatabaseServerClass](crds/databaseserverclass.md), and the class names a controller in `spec.controller`. That controller provides the server. The operator brings the controller `camunda.io/cloudnative-pg` and creates its class `cloudnative-pg`. A plugin can bring a controller for another provider, for example a managed database of a cloud.
+A `DatabaseServer` does not say how it runs. It names a [DatabaseServerClass](crds/databaseserverclass.md), and the class names a controller in `spec.controller`. That controller provides the server. The operator brings the controller `camunda.io/cloudnative-pg` and creates its class `cloudnative-pg`. A plugin can bring a controller for another provider, for example a managed database of a cloud. A `SearchServer` names a [SearchServerClass](crds/searchserverclass.md) in the same way. The operator brings the controller `camunda.io/eck`, its class `eck`, and its settings kind `ECKSettings`.
 
-No core controller of the operator serves a `DatabaseServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`. The code that every class controller in this repository shares is in `pkg/serverclass`. It holds the class finalizer, the in-use check, the `Accepted` condition, and the creation of a shipped class.
+No core controller of the operator serves a `DatabaseServer` or a `SearchServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`. The code of `camunda.io/eck` is in `internal/controller/eckserver`, `internal/controller/eckclass`, and `pkg/components/eck`. The code that every class controller in this repository shares is in `pkg/serverclass`. It holds the class finalizer, the in-use check, the `Accepted` condition, and the creation of a shipped class.
 
 The class follows three rules:
 
 - The controller that a class names is the one writer of the status of that class and of each server of the class. A server of a class that no controller serves has no status.
 - The settings of a controller are an object of its own kind, which the class names in `spec.parametersRef`. No core kind reads a settings object. Only the controller of the class reads it.
-- A server publishes a `DatabaseServerConfig` like any other producer of a contract. Its consumers do not know which class provides it.
+- A server publishes a `DatabaseServerConfig` or a `SearchConfig` like any other producer of a contract. Its consumers do not know which class provides it.
 
 [Write a class controller](guides/writing-a-class-controller.md) describes the duties of a controller.
 
 ## References and namespaces
 
-A reference by name points into the namespace of the resource that holds it. A `CamundaCluster` in `my-cluster-ns` reads the contract of `spec.storage` and the `ObjectStorageConfig` of `backupStorageRef` in `my-cluster-ns`. A reference to a cluster-scoped kind carries a plain name. `CamundaPlatformConfig`, `ManagementAuthConfig`, `CamundaRelease`, `DatabaseServerClass`, `CloudNativePGSettings`, and the two preset kinds are cluster-scoped.
+A reference by name points into the namespace of the resource that holds it. A `CamundaCluster` in `my-cluster-ns` reads the contract of `spec.storage` and the `ObjectStorageConfig` of `backupStorageRef` in `my-cluster-ns`. A reference to a cluster-scoped kind carries a plain name. `CamundaPlatformConfig`, `ManagementAuthConfig`, `CamundaRelease`, `DatabaseServerClass`, `CloudNativePGSettings`, `SearchServerClass`, `ECKSettings`, and the two preset kinds are cluster-scoped.
 
 The same rule holds for Secrets. A namespaced kind reads its Secrets from its own namespace, so its Secret references name a Secret and a key, and never a namespace. `CamundaPlatformConfig` and `ManagementAuthConfig` are cluster-scoped, so their Secret references also name a namespace. The operator copies those Secrets into each namespace that reads them. A preset names no namespace. A Secret reference on a preset resolves in the namespace of each cluster that inherits it.
 
@@ -189,7 +189,7 @@ The fields that a claim writes have a field manager that starts with `CamundaClu
 
 ## Plugins
 
-A plugin is a Helm chart that installs a plugin controller and one or more [PluginRegistrations](crds/pluginregistration.md). Each registration is an option of one or more [PluginSections](crds/pluginsection.md), for example "New S3 bucket" in the section `backup-storage`. The operator brings the core sections and seven [built-in registrations](crds/pluginregistration.md#built-in-registrations), and it serves the built-in registrations itself.
+A plugin is a Helm chart that installs a plugin controller and one or more [PluginRegistrations](crds/pluginregistration.md). Each registration is an option of one or more [PluginSections](crds/pluginsection.md), for example "New S3 bucket" in the section `backup-storage`. The operator brings the core sections and eight [built-in registrations](crds/pluginregistration.md#built-in-registrations), and it serves the built-in registrations itself.
 
 A claim selects at most one option in a section, or more than one in a section with `selection: Many`. For each option that it selects, the claim writes one [PluginRequest](crds/pluginrequest.md). The plugin controller of the registration answers the request with outputs in `status.outputs`. The claim fills fields of the `CamundaCluster` from these outputs, or of the `CamundaManagementCluster` for a management plane claim. It also gives the outputs of one section to the requests of other sections as inputs.
 
@@ -234,4 +234,4 @@ To use the custom resources from Go, see [Use the API types from Go](go-api.md).
 
 - **Camunda 8.9 and 8.10.** The operator runs Camunda 8.9 and 8.10. A `CamundaCluster`, `CamundaOptimize`, or `CamundaManagementCluster` on another minor reports `UnsupportedVersion`. The message contains `is not supported: the operator supports 8.9 and 8.10`.
 - **Minor releases are the test matrix.** Each release of the operator is tested against the newest patch of each supported Camunda minor.
-- **Elasticsearch through ECK, PostgreSQL through CloudNativePG.** `ElasticsearchCluster` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. `Database` creates a logical database on any PostgreSQL server, whether a `DatabaseServer` runs it or you do. See [Installation](installation.md#requirements).
+- **Elasticsearch through ECK, PostgreSQL through CloudNativePG.** A `SearchServer` of the class `eck` needs the ECK operator. A `DatabaseServer` of the class `cloudnative-pg` needs the CloudNativePG operator, and its point-in-time recovery also needs the Barman Cloud plugin and cert-manager. `Database` creates a logical database on any PostgreSQL server, whether a `DatabaseServer` runs it or you do. See [Installation](installation.md#requirements).

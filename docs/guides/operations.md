@@ -1,6 +1,6 @@
 # Operations
 
-This guide covers the day-2 tasks of a running orchestration cluster. It shows how to read its status, change its shape, suspend it, restore it, grow its storage, rotate its passwords, and delete it. It applies to `CamundaCluster`, and where it says so, to `ElasticsearchCluster` and `Database`.
+This guide covers the day-2 tasks of a running orchestration cluster. It shows how to read its status, change its shape, suspend it, restore it, grow its storage, rotate its passwords, and delete it. It applies to `CamundaCluster`, and where it says so, to `SearchServer` and `Database`.
 
 ## Read the status
 
@@ -141,7 +141,7 @@ The other status fields in the example above:
 
 When you set `spec.serviceAccount`, or a bucket uses workload identity, `serviceAccountName` names the ServiceAccount that the pods run under, except the connectors. When you set `spec.connectors.serviceAccount`, `connectorsServiceAccountName` names the ServiceAccount of the connectors.
 
-An `ElasticsearchCluster` uses the same reason vocabulary. Read the [ElasticsearchCluster](../crds/elasticsearchcluster.md) page for its condition types.
+A `SearchServer` uses the same reason vocabulary. Read the [SearchServer](../crds/searchserver.md#status) page for its condition types.
 
 ## Change the topology
 
@@ -221,7 +221,7 @@ status:
 
 Set `suspend: false` to start the cluster again. `Ready` reads `Updating` while the pods start, then `Healthy`. The brokers attach to the same volumes, and the process instances from before the suspension are still there.
 
-An `ElasticsearchCluster` suspends the same way. The operator deletes the ECK `Elasticsearch` resource and keeps the data volumes. `Ready` is `True` with reason `Suspended`. When monitoring is on, `MetricsReady` reports `Suspended` too. On resume the operator recreates the resource, and ECK attaches the same volumes with the data intact.
+A `SearchServer` suspends the same way. The Elasticsearch nodes stop, and the data volumes stay. `Ready` is `True` with reason `Suspended`. When monitoring is on, `MetricsReady` reports `Suspended` too. On resume the nodes start again on the same volumes with the data intact.
 
 A `DatabaseServer` suspends the same way. The instance pods go, the data volumes stay, and the instances come back on those volumes on resume. A suspended server refuses a rollback request, so unsuspend it before you create a point-in-time restore.
 
@@ -418,7 +418,7 @@ status:
 
 The API server rejects a smaller inline value that replaces an inline value. A preset can still lower the size, and a first inline value can be smaller than the current size. The operator then keeps the current size and records the Warning event `StorageShrinkIgnored`. To get a smaller volume, delete and recreate the cluster. With `whenDeleted: Retain`, also delete the kept volumes before you recreate it, because a cluster with the same name reattaches them.
 
-`storageSize` of an `ElasticsearchCluster` obeys the same rules. It grows in place, and a smaller value is rejected or ignored in the same way, with the same event. An `ElasticsearchCluster` records the event again after a resume.
+`storage.size` of a `SearchServer` grows in place too. The API server refuses a smaller value and refuses to remove it. When a volume is already larger, the server keeps that size and records `StorageShrinkIgnored`. See [Data volumes on deletion](../crds/ecksettings.md#data-volumes-on-deletion).
 
 `storage.size` of a `DatabaseServer` grows in place too. The API server refuses a smaller value and refuses to remove it. A server of the class `cloudnative-pg` takes the size of its write-ahead log volume from `walStorageSize` of the settings of its class. That volume grows in place, and a lower value records `StorageShrinkIgnored`. See [Size and storage](../crds/databaseserver.md#size-and-storage).
 
@@ -428,7 +428,7 @@ The operator generates each password once and keeps it stable. To rotate one, de
 
 | Password | Secret to delete | What happens next |
 | --- | --- | --- |
-| The Elasticsearch user of an `ElasticsearchCluster` | `<name>-es-user` | ECK updates the user. Every `CamundaCluster` that names the `SearchConfig` of this Elasticsearch rolls its pods. |
+| The Elasticsearch user of a `SearchServer` | `<name>-es-user` | ECK updates the user. Every `CamundaCluster` that names the `SearchConfig` of this Elasticsearch rolls its pods. |
 | A role of a `Database` | The application or backup credential Secret that the `Database` created | The operator sets the new password on the server before it publishes the Secret. For the application role, every `CamundaCluster` that references the `DatabaseConfig` rolls its pods. |
 | The admin user of a basic-authentication cluster | None. Set `spec.auth.basic.passwordRotation` instead. See below. | The operator sets the new password on the `admin` user and rolls the connectors Deployment. |
 
@@ -508,19 +508,18 @@ spec:
 
 The operator creates one ServiceMonitor per process, named like the workload. It scrapes `/actuator/prometheus` on port `9600` of a unified process and on port `8080` of connectors. On a Kubernetes cluster without the `ServiceMonitor` kind, the operator creates none and reports no error.
 
-An `ElasticsearchCluster` with the same block runs the Prometheus `elasticsearch_exporter` next to the cluster and a ServiceMonitor for it. The exporter reports its state in the `MetricsReady` condition. This condition is not part of `Ready`, so a broken exporter never marks the cluster not ready.
+For a `SearchServer` of the class `eck`, the same block goes in the [ECKSettings](../crds/ecksettings.md#monitoring) `default` of the class. It reaches every server of the class, and the operator never overwrites your edit. Each server then runs the Prometheus `elasticsearch_exporter` and a ServiceMonitor for it. The exporter reports its state in the `MetricsReady` condition of the server. This condition is not part of `Ready`, so a broken exporter never marks the server not ready.
 
 ```yaml
 apiVersion: providers.camunda.io/v1
-kind: ElasticsearchCluster
+kind: ECKSettings
 metadata:
-  name: my-cluster-es
-  namespace: my-cluster-ns
+  name: default
 spec:
-  # ... version, replicas, storageSize, searchConfig
   monitoring:
     serviceMonitor:
       enabled: true
+  # ... the rest of your settings
 ```
 
 ## Find the resources of a cluster
@@ -530,7 +529,7 @@ These labels name the owner and the role of an object:
 | Label | Value |
 | --- | --- |
 | `camunda.io/cluster` | The name of the owning `CamundaCluster`. |
-| `camunda.io/elasticsearch-cluster` | The name of the owning `ElasticsearchCluster`. |
+| `camunda.io/search-server` | The name of the owning `SearchServer`. |
 | `camunda.io/database` | The name of the owning `Database`. |
 | `camunda.io/database-server` | The name of the owning `DatabaseServer`. |
 | `camunda.io/component` | The role, for example `zeebe`, `gateway`, `operate`, `tasklist`, `admin`, `connectors`, `elasticsearch`, `elasticsearch-exporter`, or `postgres`. |
@@ -574,14 +573,14 @@ spec:
 
 A failed restore can hold the broker volumes, and the delete of the cluster then waits on them. Delete that restore first, as [A failed restore holds the broker volumes](#a-failed-restore-holds-the-broker-volumes) describes.
 
-The `ElasticsearchCluster`, the `DatabaseServer`, and the `Database` are separate resources with their own lifecycle. Deleting the `CamundaCluster` leaves them in place. Deleting an `ElasticsearchCluster` removes the ECK resource, its Secrets, and its `SearchConfig`, and its data volumes follow its own `persistentVolumeClaimRetentionPolicy`. Deleting a `Database` removes its `DatabaseConfig` and its credential Secrets, but it never drops the logical database or the SQL roles. Data removal on the server is a manual act.
+The `SearchServer`, the `DatabaseServer`, and the `Database` are separate resources with their own lifecycle. Deleting the `CamundaCluster` leaves them in place. Deleting a `SearchServer` removes its Elasticsearch, its Secrets, and its `SearchConfig`, and its data volumes follow the [settings of its class](../crds/ecksettings.md#data-volumes-on-deletion). Deleting a `Database` removes its `DatabaseConfig` and its credential Secrets, but it never drops the logical database or the SQL roles. Data removal on the server is a manual act.
 
 **CAUTION: Deleting a `DatabaseServer` removes its PostgreSQL instances and their data volumes.** The archive in the bucket stays, and nothing reads it once the server is gone. Take a [logical backup](./backup.md) before you delete a server whose data you still need.
 
 ## Related
 
 - [CamundaCluster](../crds/camundacluster.md): every condition and validation rule of the orchestration cluster, with a link to every field.
-- [ElasticsearchCluster](../crds/elasticsearchcluster.md): the Elasticsearch secondary storage, its conditions, and its snapshot repository.
+- [SearchServer](../crds/searchserver.md): the Elasticsearch secondary storage, its conditions, and its snapshot repository.
 - [DatabaseServer](../crds/databaseserver.md): the PostgreSQL server, its archive, and the rollback it performs.
 - [Database](../crds/database.md): the logical database and its credential Secrets.
 - [CamundaClusterPreset](../crds/camundaclusterpreset.md): the baseline that a cluster inherits, and how a preset change reaches every cluster.

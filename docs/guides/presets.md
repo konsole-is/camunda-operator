@@ -2,19 +2,18 @@
 
 A preset is a baseline that many resources inherit. You write the sizing, the topology, the backup policy, and the authentication defaults once. Each resource then names the preset and sets only what is its own. What runs on that shape, the versions and the pinned images, lives in a `CamundaRelease`. The result is a small manifest per resource, one place to change the shape of a fleet, and one place to roll its versions.
 
-The operator has two preset kinds and one release kind:
+A `CamundaClusterPreset` holds the shape of a cluster, and a `CamundaRelease` holds the versions:
 
 | Kind | Holds | Inherited by | Reference field |
 | --- | --- | --- | --- |
 | `CamundaClusterPreset` | The shape of a cluster | `CamundaCluster` | `spec.presetRef` |
-| `ElasticsearchClusterPreset` | The shape of an Elasticsearch cluster | `ElasticsearchCluster` | `spec.presetRef` |
-| `CamundaRelease` | Every version and the pinned images | `CamundaCluster`, `ElasticsearchCluster`, `DatabaseServer` | `spec.releaseRef` |
+| `CamundaRelease` | Every version and the pinned images | `CamundaCluster`, `SearchServer`, `DatabaseServer` | `spec.releaseRef` |
 
-All three are cluster-scoped. They create nothing, and they report no status. The resource that references them merges the preset first, then the release, then its own spec. A later layer wins. The preset baseline is `spec.cluster` on both presets.
+Both are cluster-scoped. They create nothing, and they report no status. A `CamundaCluster` merges the preset first, then the release, then its own spec. A later layer wins. A server takes only its version from the release. The preset baseline is `spec.cluster`.
 
-No preset holds a version. Both reject one, so a version roll never edits a preset.
+A preset holds no version. It rejects one, so a version roll never edits a preset.
 
-A `DatabaseServer` sets its size in its own spec. It names a [DatabaseServerClass](../crds/databaseserverclass.md), which can offer sizes. The settings that all servers of a class share, such as the scheduling and the base backup schedule, live in the settings of the class. See [CloudNativePGSettings](../crds/cloudnativepgsettings.md).
+A `SearchServer` and a `DatabaseServer` set their size in their own spec. Each names a class, a [SearchServerClass](../crds/searchserverclass.md) or a [DatabaseServerClass](../crds/databaseserverclass.md), which can offer sizes. The settings that all servers of a class share, such as the scheduling, live in the settings of the class. See [ECKSettings](../crds/ecksettings.md) and [CloudNativePGSettings](../crds/cloudnativepgsettings.md).
 
 ## The four layers of a Camunda cluster
 
@@ -60,21 +59,22 @@ The broker count, the partitions, the volumes, the connectors, the backup policy
 
 A cluster sets the fields that belong to it alone: the references, the URL, the ServiceAccount, `secrets`, monitoring, `suspend`, and `pause`. The name of the connectors ServiceAccount also belongs to the cluster alone. The API server rejects a preset that sets one of them, or that sets `version` or `connectors.version`. The [validation rules](../crds/camundaclusterpreset.md#validation-rules) list them. A preset can set the annotations of `connectors.serviceAccount`, so every cluster on it gives its connectors the same role settings.
 
-An `ElasticsearchCluster` works the same way. The instance-bound fields are `presetRef`, `releaseRef`, `searchConfig`, and `suspend`:
+A `SearchServer` reads the same release through `spec.releaseRef`. It takes the version of its engine from `spec.searchServer.versions` of that release, unless it sets `spec.version`:
 
 ```yaml
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchCluster
+apiVersion: core.camunda.io/v1
+kind: SearchServer
 metadata:
   name: orders-es
   namespace: orders
 spec:
-  presetRef: standard
+  class: eck
+  engine: elasticsearch
   releaseRef: camunda-8-9-4
-  searchConfig: orders-storage
+  # ... the rest of your server
 ```
 
-A `DatabaseServer` reads the same release through `spec.releaseRef`. It takes its PostgreSQL major from the `spec.databaseServer.version` of that release, unless it sets `spec.version`.
+A `DatabaseServer` takes its PostgreSQL major from the `spec.databaseServer.version` of that release in the same way.
 
 ## Write a preset
 
@@ -128,36 +128,21 @@ spec:
   version: "8.9.4"
   connectors:
     version: "8.9.7"
-  elasticsearch:
-    version: "9.2.8"
+  searchServer:
+    versions:
+      - engine: elasticsearch
+        version: "9.2.8"
   databaseServer:
     version: "17"
 ```
 
-One release names every version of the platform. The `ElasticsearchCluster` and the `DatabaseServer` that reference it take theirs from it.
-
-An `ElasticsearchClusterPreset` for the storage that goes with it:
-
-```yaml
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchClusterPreset
-metadata:
-  name: standard
-spec:
-  cluster:
-    replicas: 3
-    storageSize: "64Gi"
-    storageClassName: "ssd"
-    resources:
-      requests: { cpu: "1", memory: "2Gi" }
-      limits: { memory: "2Gi" }
-```
+One release names every version of the platform. The `SearchServer` and the `DatabaseServer` that reference it take theirs from it.
 
 The backup policy of the preset takes effect on a cluster that sets `spec.backupStorageRef`. A cluster without a bucket takes no backups and ignores the policy. See the [backup guide](backup.md).
 
-The [CamundaClusterPreset](../crds/camundaclusterpreset.md) and [ElasticsearchClusterPreset](../crds/elasticsearchclusterpreset.md) pages give the merge rules and the fields that a preset must not set.
+The [CamundaClusterPreset](../crds/camundaclusterpreset.md) page gives the merge rules and the fields that a preset must not set.
 
-Two ready-to-apply presets are in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets), and the release that the example clusters and their storage name is in [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases). The [example inventories](https://github.com/konsole-is/camunda-operator/tree/main/config/example) next to them name both. A `CamundaCluster` there keeps its references and the fields that belong to that one cluster. The example release is `camunda-8-10`, a release that you edit in place, see [Change a fleet](#change-a-fleet).
+A ready-to-apply preset is in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets), and the release that the example clusters and their storage name is in [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases). In the [example inventories](https://github.com/konsole-is/camunda-operator/tree/main/config/example) next to them, the `CamundaCluster` of `camunda-cluster/rdbms` and of `camunda-management-cluster/keycloak` names both. It keeps its references and the fields that belong to that one cluster. The inventory `camunda-cluster/elasticsearch` sets every field of its `CamundaCluster` and its `SearchServer` inline. The example release is `camunda-8-10`, a release that you edit in place, see [Change a fleet](#change-a-fleet).
 
 ## Override one field
 
@@ -207,5 +192,5 @@ A resource that references a preset or a release that does not exist reports `Re
 - [Operations](operations.md): how a preset change reaches the pods, and how storage grows.
 - [CamundaClusterPreset](../crds/camundaclusterpreset.md): the merge rules and the validation rules.
 - [CamundaRelease](../crds/camundarelease.md): the versions, the pinned images, and the environment of a rollout.
-- [ElasticsearchClusterPreset](../crds/elasticsearchclusterpreset.md): the merge rules and the validation rules.
+- [SearchServerClass](../crds/searchserverclass.md): the class and the sizes of a search server.
 - [DatabaseServerClass](../crds/databaseserverclass.md): the class and the sizes of a PostgreSQL server.

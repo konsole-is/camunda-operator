@@ -7,7 +7,7 @@ The operator never creates a bucket. This kind carries the location of a bucket 
 | Role | Who |
 | --- | --- |
 | Producers | You, by hand, or another tool that provisions the bucket and creates the contract for you |
-| Consumers | [CamundaCluster](camundacluster.md) (through `backupStorageRef` and `documentStorageRef`), [ElasticsearchCluster](elasticsearchcluster.md) (through `snapshotStorageRef`), [DatabaseServer](databaseserver.md) (through `backupStorage.objectStorageRef`), [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the `backupStorageRef` of the cluster they back up), [DatabaseBackup](databasebackup.md) (through `storageRef`), [DatabaseRestore](databaserestore.md) (through the bucket of its source) |
+| Consumers | [CamundaCluster](camundacluster.md) (through `backupStorageRef` and `documentStorageRef`), [SearchServer](searchserver.md) and [DatabaseServer](databaseserver.md) (through `backupStorage.objectStorageRef`), [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md) (through the `backupStorageRef` of the cluster they back up), [DatabaseBackup](databasebackup.md) (through `storageRef`), [DatabaseRestore](databaserestore.md) (through the bucket of its source) |
 
 A consumer names the contract and reads it in its own namespace. A `CamundaCluster` in `my-cluster-ns` with `backupStorageRef: my-backup-bucket` reads the contract `my-backup-bucket` of `my-cluster-ns`. A contract of the same name in another namespace is a different bucket. Two consumers in one namespace can share one contract. A consumer in another namespace needs a contract of its own, even when both point at one bucket.
 
@@ -37,7 +37,7 @@ graph LR
     EXT["Bucket provisioner (external)"] --> OSC[ObjectStorageConfig]
     OSC -.->|auth.credentials.secretRef| SEC[Secret]
     CC[CamundaCluster] -.->|backupStorageRef, documentStorageRef| OSC
-    EC[ElasticsearchCluster] -.->|snapshotStorageRef| OSC
+    SS[SearchServer] -.->|backupStorage.objectStorageRef| OSC
     DBS[DatabaseServer] -.->|backupStorage.objectStorageRef| OSC
     LBE[LogicalBackupElasticsearch] -.->|through the cluster backupStorageRef| OSC
     LBR[LogicalBackupRDBMS] -.->|through the cluster backupStorageRef| OSC
@@ -57,7 +57,11 @@ The operator writes the annotation only on a ServiceAccount that it creates. Wit
 
 On `AzureBlob` with `workloadIdentity`, the consumer also puts the label `azure.workload.identity/use: "true"` on its pods. The Azure webhook injects nothing into a pod without that label.
 
-An empty or absent `workloadIdentity` block means that the consumer adds no annotation. The cloud then trusts the ServiceAccount of the pods as it is. Use it for mechanisms that need no annotation, for example EKS Pod Identity and GKE Workload Identity Federation. There the binding lives on the cloud side and names the ServiceAccount. The principal to bind is `system:serviceaccount:<namespace>:<serviceAccount name>` of the consuming resource. By default, that ServiceAccount is `<name>-camunda` for a `CamundaCluster` and `<name>-es` for an `ElasticsearchCluster`. For a `DatabaseServer` of the class `cloudnative-pg`, it is `spec.identity.serviceAccountName`, else `<name>-postgres`, and a rollback does not change it. See [DatabaseServer](databaseserver.md#authentication-to-the-bucket). An `ElasticsearchCluster` cannot use EKS Pod Identity yet. See [ElasticsearchCluster](elasticsearchcluster.md#snapshot-repository).
+An empty or absent `workloadIdentity` block means that the consumer adds no annotation. The cloud then trusts the ServiceAccount of the pods as it is. Use it for mechanisms that need no annotation, for example EKS Pod Identity and GKE Workload Identity Federation. There the binding lives on the cloud side and names the ServiceAccount. The principal to bind is `system:serviceaccount:<namespace>:<serviceAccount name>` of the consuming resource. A `SearchServer` cannot use EKS Pod Identity yet, see [Snapshot repository](searchserver.md#snapshot-repository). By default, the ServiceAccount is:
+
+- `<name>-camunda` for a `CamundaCluster`.
+- `spec.identity.serviceAccountName`, else `<name>-es`, for a [SearchServer](searchserver.md#serviceaccount) of the class `eck`.
+- `spec.identity.serviceAccountName`, else `<name>-postgres`, for a [DatabaseServer](databaseserver.md#authentication-to-the-bucket) of the class `cloudnative-pg`. A rollback does not change it.
 
 `credentials` names a Secret of the namespace of the contract that holds a static key. Use it for S3-compatible storage such as MinIO or Ceph, and for a cloud bucket that you access with keys. The shape of the Secret differs per storage type. `S3` takes an access key pair, `GCS` a service-account JSON key, and `AzureBlob` an account key.
 
@@ -176,7 +180,7 @@ spec:
 ## Related
 
 - [CamundaCluster](camundacluster.md): consumes this contract through `backupStorageRef` for backups and `documentStorageRef` for document storage.
-- [ElasticsearchCluster](elasticsearchcluster.md): consumes this contract through `snapshotStorageRef` for its snapshot repository.
+- [SearchServer](searchserver.md) and [DatabaseServer](databaseserver.md): consume this contract through `backupStorage.objectStorageRef`, for the snapshot repository and for the backups of the server.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): write to the bucket that the `backupStorageRef` of the cluster names.
 - [DatabaseBackup](databasebackup.md) and [DatabaseRestore](databaserestore.md): write and read the dump of one database through this contract.
 - [Backup guide](../guides/backup.md): how to set up a backup bucket and take a backup.

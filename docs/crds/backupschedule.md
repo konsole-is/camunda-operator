@@ -151,7 +151,7 @@ Warning  RetentionWindowExceeded  the schedule keeps 14 completed backups at one
 
 To clear the warning, lower `retained.completed`, take the backups less often, or raise the retention window of the cluster.
 
-The operator records no such warning when `spec.backup.primaryStorage.retention.cleanupSchedule` of the cluster is `none`, because Zeebe then deletes no primary-storage backup. The check does not run for an Elasticsearch cluster.
+The operator records no such warning when `spec.backup.primaryStorage.retention.cleanupSchedule` of the cluster is `none`, because Zeebe then deletes no primary-storage backup. The check does not run for a cluster on Elasticsearch.
 
 ## Deletion
 
@@ -242,6 +242,6 @@ spec:
 
 - [CamundaCluster](camundacluster.md): the cluster that the schedule backs up. Its suspension gates the triggers, and its `spec.backup.primaryStorage.retention.window` bounds how long a dump stays restorable.
 - [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): the kind that `spec.storage` of the cluster names selects the backup kind that each trigger creates.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup kind for an Elasticsearch cluster.
+- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup kind for a cluster on Elasticsearch.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup kind for a relational cluster.
 - [Backup guide](../guides/backup.md): how to set up backup storage and take a backup.

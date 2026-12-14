@@ -70,7 +70,7 @@ With Podman, use `podman exec`.
 
 Each step shows a manifest. Save it to a file and apply it with `kubectl apply -f <file>`.
 
-The [fleet manager](fleet-manager/management-planes.md#planes-without-a-claim) shows the management plane of this guide, but does not change it, because no claim made it. You can change the presets, the release, and the platform config of this guide on the [Presets and releases](fleet-manager/presets-and-releases.md) and [Platform config](fleet-manager/platform-and-connections.md#platform-config) pages.
+The [fleet manager](fleet-manager/management-planes.md#planes-without-a-claim) shows the management plane of this guide, but does not change it, because no claim made it. You can change the preset, the release, and the platform config of this guide on the [Presets and releases](fleet-manager/presets-and-releases.md) and [Platform config](fleet-manager/platform-and-connections.md#platform-config) pages.
 
 ## 1. Create the namespaces
 
@@ -142,9 +142,9 @@ Replace `<version>` with a released version, without the `v`. Make sure that the
 kubectl get pods -n camunda-operator-system
 ```
 
-## 4. Create the presets and the release
+## 4. Create the preset and the release
 
-A preset holds the sizes of a resource. A release holds the versions. The `ElasticsearchCluster` and the `CamundaCluster` in the next steps each name one preset and the release, and set only their own values. The `DatabaseServer` names the release too. All three are cluster-scoped. The [presets guide](guides/presets.md) explains both kinds.
+A preset holds the sizes of a cluster. A release holds the versions. The `CamundaCluster` in the next steps names the preset and the release, and sets only its own values. The `SearchServer` and the `DatabaseServer` name the release too. The preset and the release are cluster-scoped. The [presets guide](guides/presets.md) explains them.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -168,19 +168,6 @@ spec:
           cpu: 500m
           memory: 512Mi
 ---
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchClusterPreset
-metadata:
-  name: standard
-spec:
-  cluster:
-    replicas: 1
-    storageSize: 16Gi
-    resources:
-      requests:
-        cpu: 500m
-        memory: 1Gi
----
 apiVersion: core.camunda.io/v1
 kind: CamundaRelease
 metadata:
@@ -189,8 +176,10 @@ spec:
   version: "8.10.13"
   connectors:
     version: "8.10.11"
-  elasticsearch:
-    version: "9.4.10"
+  searchServer:
+    versions:
+      - engine: elasticsearch
+        version: "9.4.10"
   databaseServer:
     version: "17"
 ```
@@ -374,17 +363,26 @@ If `Ready` stays `False`, the reason names the problem. [Status](crds/camundaman
 
 ## 7. Create the orchestration cluster
 
-The orchestration cluster stores its data in Elasticsearch. Create the `ElasticsearchCluster` first. It publishes the `SearchConfig` `my-storage-config`, which the cluster names in `spec.storage.search`.
+The orchestration cluster stores its data in Elasticsearch. Create the [SearchServer](crds/searchserver.md) first. It names the class `eck`, which the operator creates when it starts, and takes its version from the release. It publishes the `SearchConfig` `my-storage-config`, which the cluster names in `spec.storage.search`.
 
 ```yaml
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchCluster
+apiVersion: core.camunda.io/v1
+kind: SearchServer
 metadata:
   name: my-cluster-es
   namespace: my-cluster-ns
 spec:
-  presetRef: standard
+  class: eck
+  engine: elasticsearch
   releaseRef: camunda-8-10
+  instances: 1
+  size:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+  storage:
+    size: 16Gi
   searchConfig: my-storage-config
 ```
 
@@ -522,7 +520,7 @@ This local setup has one limit for Optimize. The Optimize pod calls Management I
 ```bash
 kubectl delete camundaoptimize my-cluster-optimize -n my-cluster-ns --ignore-not-found
 kubectl delete camundacluster my-cluster -n my-cluster-ns
-kubectl delete elasticsearchcluster my-cluster-es -n my-cluster-ns
+kubectl delete searchserver my-cluster-es -n my-cluster-ns
 kubectl delete camundamanagementcluster my-management -n my-management-ns
 kubectl delete database --all -n my-management-ns
 kubectl delete databaseserver my-db -n my-management-ns
@@ -530,11 +528,10 @@ kubectl delete camundaplatformconfig my-platform-config
 kubectl delete namespace my-management-ns my-cluster-ns
 ```
 
-Deleting the namespace `my-management-ns` also removes the Keycloak Operator. The presets and the release stay. Delete them when nothing else uses them:
+Deleting the namespace `my-management-ns` also removes the Keycloak Operator. The preset and the release stay. Delete them when nothing else uses them:
 
 ```bash
 kubectl delete camundaclusterpreset small
-kubectl delete elasticsearchclusterpreset standard
 kubectl delete camundarelease camunda-8-10
 ```
 
