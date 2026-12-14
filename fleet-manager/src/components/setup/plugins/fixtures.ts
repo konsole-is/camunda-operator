@@ -326,17 +326,6 @@ function builtin(
   );
 }
 
-/** searchServerRegistration returns the built-in search-server registration, which registrationSources leaves out. */
-export function searchServerRegistration(): PluginRegistration {
-  return builtin("search-server", "New search server", "secondary-storage", {
-    mode: "Default",
-    claimEditable: ["class", "overrides"],
-    inputs: STORAGE_INPUTS,
-    outputs: [STORAGE_OUTPUT],
-    parameters: SEARCH_SERVER_PARAMETERS,
-  });
-}
-
 // The core sections that the operator writes at startup, as the scenario
 // claim-ready holds them.
 const CORE_SECTIONS: PluginSection[] = [
@@ -391,7 +380,7 @@ const CORE_SECTIONS: PluginSection[] = [
 
 /**
  * registrationSources returns the sources of the Plugins page after a fresh
- * install: the core sections, the seven built-in registrations, the
+ * install: the core sections, the eight built-in registrations, the
  * Environment production with the namespace team-orders, and one request of
  * existing-search there. overrides replaces whole lists.
  */
@@ -406,13 +395,20 @@ export function registrationSources(
         "New Elasticsearch cluster",
         "secondary-storage",
         {
-          mode: "Default",
+          mode: "Optional",
           claimEditable: ["overrides"],
           inputs: STORAGE_INPUTS,
           outputs: [STORAGE_OUTPUT],
           parameters: ELASTICSEARCH_PARAMETERS,
         },
       ),
+      builtin("search-server", "New search server", "secondary-storage", {
+        mode: "Default",
+        claimEditable: ["class", "overrides"],
+        inputs: STORAGE_INPUTS,
+        outputs: [STORAGE_OUTPUT],
+        parameters: SEARCH_SERVER_PARAMETERS,
+      }),
       builtin("database-server", "New PostgreSQL server", "secondary-storage", {
         claimEditable: ["overrides"],
         outputs: [STORAGE_OUTPUT],

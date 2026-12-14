@@ -354,7 +354,7 @@ describe("registrationSummary", () => {
           condition("Ready", "True", "Healthy"),
         ]),
       ]),
-    ).toEqual({ healthy: 7, notHealthy: 2 });
+    ).toEqual({ healthy: 8, notHealthy: 2 });
   });
 });
 

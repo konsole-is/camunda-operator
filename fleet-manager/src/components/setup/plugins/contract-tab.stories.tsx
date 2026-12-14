@@ -1,19 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { contractOf } from "./contract";
 import { ContractTab } from "./contract-tab";
-import {
-  pluginRegistration,
-  registrationSources,
-  searchServerRegistration,
-} from "./fixtures";
+import { pluginRegistration, registrationSources } from "./fixtures";
 
 const sources = registrationSources();
+const searchServer = sources.registrations.find(
+  (r) => r.metadata.name === "search-server",
+)!;
 
 const meta = {
   title: "setup/plugins/ContractTab",
   component: ContractTab,
   args: {
-    contract: contractOf(searchServerRegistration(), sources.sections, []),
+    contract: contractOf(searchServer, sources.sections, []),
   },
 } satisfies Meta<typeof ContractTab>;
 export default meta;
