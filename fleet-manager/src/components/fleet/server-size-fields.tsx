@@ -267,8 +267,9 @@ export function ServerSizeFields({
         {offers.length > 0
           ? "The size of the environment applies until you pick an offer."
           : "The size fields start at the size that applies. A change sends the whole size with your change."}{" "}
-        An empty storage size, number of instances, or retention takes the value
-        of the environment.
+        {serverSize.retention
+          ? "An empty storage size, number of instances, or retention takes the value of the environment."
+          : "An empty storage size or number of instances takes the value of the environment."}
       </p>
     </fieldset>
   );
