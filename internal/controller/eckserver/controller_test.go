@@ -927,6 +927,14 @@ var _ = Describe("SearchServer snapshot repository", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("waiting for a reconcile that reads the changed bucket")
+		// The bucket is read from the cache, and an informer never goes back
+		// to an older object, so each reconcile after this point reads the
+		// change.
+		Eventually(func(g Gomega) {
+			var cached v1.ObjectStorageConfig
+			g.Expect(cachedClient.Get(ctx, client.ObjectKeyFromObject(bucket), &cached)).To(Succeed())
+			g.Expect(cached.Spec.S3.Endpoint).To(Equal("http://minio.minio.svc:9000"))
+		}, timeout, interval).Should(Succeed())
 		updateServer(server, func(s *v1.SearchServer) { s.Spec.Instances = new(int32(1)) })
 		expectObservedGeneration(server)
 

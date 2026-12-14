@@ -50,6 +50,9 @@ var (
 	env       *envtest.Env
 	ctx       context.Context
 	k8sClient client.Client
+	// cachedClient reads through the cache of the manager, the one that the
+	// reconciler reads, so a spec can wait until the reconciler sees a write.
+	cachedClient client.Client
 
 	// reconciler is the reconciler that the manager runs. A spec calls it
 	// directly to read the result of one reconcile.
@@ -123,8 +126,9 @@ var _ = BeforeSuite(func() {
 			MetricsRecorder: observability.Recorder(controllerName),
 			owners:          map[types.NamespacedName]bool{},
 		}
+		cachedClient = mgr.GetClient()
 		reconciler = &Reconciler{
-			Client:       mgr.GetClient(),
+			Client:       cachedClient,
 			APIReader:    mgr.GetAPIReader(),
 			Scheme:       mgr.GetScheme(),
 			Metrics:      series,
