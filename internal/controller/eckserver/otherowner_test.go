@@ -69,10 +69,10 @@ func expectNotBlocked(server *v1.SearchServer, conditionType string) {
 	}, timeout, interval).Should(Succeed())
 }
 
-// Two owners can name one object: two servers can name one SearchConfig, and
-// an ElasticsearchCluster uses the name of a server for its ECK resource. The
-// second owner reports the holder and writes nothing until the holder lets
-// go.
+// Two owners can name one object: two servers can name one SearchConfig, a
+// person can write the SearchConfig that a server names, and an
+// ElasticsearchCluster uses the name of a server for its ECK resource. The
+// server reports the holder and writes nothing until the holder lets go.
 var _ = Describe("SearchServer objects of another owner", func() {
 	It("writes no SearchConfig that another owner controls, and takes the name once it is free", func() {
 		namespace := newNamespace()
@@ -101,7 +101,8 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		blocked := expectConditionReason(
 			server, v1.ConditionStorageContractReady, metav1.ConditionFalse, string(component.GuardBlocked),
 		)
-		Expect(blocked.Message).To(ContainSubstring("SearchServer holder"))
+		holder := &occupant.OwnerReferences[0]
+		Expect(blocked.Message).To(ContainSubstring(eck.ContractTakenMessage(occupant.Name, holder)))
 		expectUntouched(occupant, &v1.SearchConfig{})
 
 		By("deleting the SearchConfig of the other owner")
@@ -110,6 +111,48 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		Eventually(func(g Gomega) {
 			var contract v1.SearchConfig
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(occupant), &contract)).To(Succeed())
+			g.Expect(metav1.IsControlledBy(&contract, latestServer(g, server))).To(BeTrue())
+			g.Expect(contract.Spec.Endpoint).To(Equal(eck.HTTPEndpoint(server)))
+		}, timeout, interval).Should(Succeed())
+		expectNotBlocked(server, v1.ConditionStorageContractReady)
+	})
+
+	// A SearchConfig that a person wrote names a search engine that the
+	// operator does not run. Taking it over rewrites that endpoint and those
+	// credentials for every cluster that reads it, and the owner reference
+	// that the apply leaves behind takes the contract with the server.
+	It("writes no SearchConfig that a person wrote, and takes the name once it is free", func() {
+		namespace := newNamespace()
+		external := &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "external-search", Namespace: namespace},
+			Spec: v1.SearchConfigSpec{
+				Engine:   v1.SearchEngineElasticsearch,
+				Endpoint: "https://search.example.com:9200",
+				CredentialsSecretRef: v1.LocalCredentialsSecretRef{
+					Name:        "external-search-user",
+					UsernameKey: eck.UsernameKey,
+					PasswordKey: eck.PasswordKey,
+				},
+			},
+		}
+		Expect(k8sClient.Create(ctx, external)).To(Succeed())
+
+		server := newServer(namespace, "search", eck.ShippedClass)
+		server.Spec.SearchConfig = external.Name
+		createServer(server)
+
+		blocked := expectConditionReason(
+			server, v1.ConditionStorageContractReady, metav1.ConditionFalse, string(component.GuardBlocked),
+		)
+		Expect(blocked.Message).To(ContainSubstring(eck.ContractTakenMessage(external.Name, nil)))
+		expectUntouched(external, &v1.SearchConfig{})
+
+		By("deleting the SearchConfig that the person wrote")
+		Expect(k8sClient.Delete(ctx, external)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			var contract v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(external), &contract)).To(Succeed())
 			g.Expect(metav1.IsControlledBy(&contract, latestServer(g, server))).To(BeTrue())
 			g.Expect(contract.Spec.Endpoint).To(Equal(eck.HTTPEndpoint(server)))
 		}, timeout, interval).Should(Succeed())

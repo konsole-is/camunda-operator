@@ -90,6 +90,10 @@ export interface SearchServerSpec {
    * SearchConfig names the SearchConfig that the server publishes in its
    * namespace. It holds the endpoint and the generated credentials of the
    * server. A CamundaCluster names it in spec.storage.search.
+   * The server does not change a SearchConfig of that name that it does
+   * not own. This includes a SearchConfig that you wrote. StorageContractReady
+   * is then False with the reason Blocked until you give the server another
+   * name or remove that SearchConfig.
    */
   searchConfig: string;
   /**

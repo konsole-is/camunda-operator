@@ -231,7 +231,7 @@ func assertGoldens(t *testing.T, dir string, f goldenFixture, storage *SnapshotS
 	elasticsearch, err := ElasticsearchComponent(server, values, requested, storage, 0)
 	assertComponent("elasticsearch.yaml", elasticsearch, err)
 
-	contract, err := StorageContractComponent(server, values, storage, registered)
+	contract, err := StorageContractComponent(server, values, storage, registered, "")
 	assertComponent("storage-contract.yaml", contract, err)
 
 	if MonitoringEnabled(values) {
@@ -594,7 +594,7 @@ func renderContract(
 ) *v1.SearchConfig {
 	t.Helper()
 
-	comp, err := StorageContractComponent(f.server, f.resolve(t), storage, registered)
+	comp, err := StorageContractComponent(f.server, f.resolve(t), storage, registered, "")
 
 	return findObject[*v1.SearchConfig](t, previewObjects(t, comp, err))
 }
@@ -630,7 +630,7 @@ func TestStorageContractCarriesTheResolvedEngine(t *testing.T) {
 	values := f.resolve(t)
 	values.Engine = "some-engine"
 
-	comp, err := StorageContractComponent(f.server, values, nil, "")
+	comp, err := StorageContractComponent(f.server, values, nil, "", "")
 	search := findObject[*v1.SearchConfig](t, previewObjects(t, comp, err))
 
 	assert.Equal(t, v1.SearchEngine("some-engine"), search.Spec.Engine)
@@ -661,6 +661,27 @@ func TestStorageContractPublishesTheRepositoryOnlyOnceRegistered(t *testing.T) {
 
 	f.server.Spec.Suspend = true
 	assert.Equal(t, name, renderContract(t, f, nil, name).Spec.SnapshotRepository, "suspension keeps the name")
+}
+
+// A SearchConfig name that already carries a contract is not this server's to
+// write. Two servers that both publish it rewrite the endpoint in turn, and a
+// consumer reads one that moves under it. A contract nobody controls is one
+// that a person wrote, and rewriting it sends every consumer of an external
+// server somewhere else. The message names both cases and the remedy.
+func TestContractTakenMessageNamesTheHolderAndTheRemedy(t *testing.T) {
+	t.Parallel()
+
+	message := ContractTakenMessage("my-storage-config", &metav1.OwnerReference{
+		Kind: "SearchServer", Name: "other",
+	})
+	assert.Contains(t, message, `SearchConfig "my-storage-config"`)
+	assert.Contains(t, message, `SearchServer "other"`)
+	assert.Contains(t, message, "spec.searchConfig")
+
+	unowned := ContractTakenMessage("my-storage-config", nil)
+	assert.Contains(t, unowned, `SearchConfig "my-storage-config"`)
+	assert.Contains(t, unowned, "no owner controls it")
+	assert.Contains(t, unowned, "spec.searchConfig")
 }
 
 // The generated password lands in the user Secret verbatim, under the

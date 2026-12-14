@@ -44,7 +44,8 @@ import (
 // the reasons of resolveSnapshotStorage. A suspended server skips the objects
 // that the settings name. It keeps the storage of a bucket that resolves, and
 // gets no storage and no failure for a bucket that does not. Any other error
-// is a transient API failure.
+// is a transient API failure. resolvedSpec.contractTaken says why the
+// SearchConfig that the server names is not its own, suspended or not.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *v1.SearchServer,
@@ -95,6 +96,13 @@ func (r *Reconciler) preCheck(
 	}
 
 	resolved.values, err = eck.Resolve(server, settings, release)
+	if err != nil {
+		return resolved, err
+	}
+
+	// Before the checks that a suspended server skips or forgives: the
+	// storage contract is applied during the suspension too.
+	resolved.contractTaken, err = r.contractTaken(ctx, server, resolved.values)
 	if err != nil {
 		return resolved, err
 	}

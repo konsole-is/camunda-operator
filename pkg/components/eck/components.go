@@ -17,12 +17,14 @@ limitations under the License.
 package eck
 
 import (
+	"fmt"
 	"maps"
 	"time"
 
 	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
@@ -364,19 +366,23 @@ func retainsVolumes(values Resolved) bool {
 // carries the engine of values, the in-cluster HTTPS endpoint, the user
 // Secret, the CA Secret of ECK, and the instance count, which suspension does
 // not change. A read-only registration of the user Secret blocks the
-// contract while that Secret is absent. When another owner controls a
-// SearchConfig of that name, the component reports Blocked and leaves it as it
-// is.
+// contract while that Secret is absent.
 //
 // registered is the snapshot repository that Elasticsearch last confirmed,
 // which the caller reads from status.snapshotRepository. The contract carries
 // it only when it is the repository that server needs. See
 // SnapshotStorage.PublishedRepositoryName.
+//
+// The contractTaken message is the ContractTakenMessage while a SearchConfig
+// of that name exists and the server does not control it, and empty
+// otherwise. While it is set, the component reports Blocked with it and
+// leaves that SearchConfig as it is.
 func StorageContractComponent(
 	server *v1.SearchServer,
 	values Resolved,
 	storage *SnapshotStorage,
 	registered string,
+	contractTaken string,
 ) (*component.Component, error) {
 	userSecret, err := secret.NewBuilder(&corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
@@ -409,7 +415,7 @@ func StorageContractComponent(
 			SnapshotRepository: storage.PublishedRepositoryName(server, registered, values.Suspend),
 			NodeCount:          new(values.Instances),
 		},
-	}).Build()
+	}).WithGuard(takenGuard[v1.SearchConfig](contractTaken)).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -420,4 +426,47 @@ func StorageContractComponent(
 		WithResource(userSecret, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
 		WithResource(contract, component.BlockOnForeignController()).
 		Build()
+}
+
+// takenGuard blocks a resource while the object of the name the server
+// publishes is not this component's to apply. reason says why, and it is
+// empty when the name is the component's.
+//
+// component.BlockOnForeignController covers an object that another owner
+// controls. This covers the one it does not: an object that nothing controls
+// at all, which the apply would otherwise rewrite and adopt.
+func takenGuard[T any](reason string) func(T) (concepts.GuardStatusWithReason, error) {
+	return func(T) (concepts.GuardStatusWithReason, error) {
+		if reason == "" {
+			return concepts.GuardStatusWithReason{Status: concepts.GuardStatusUnblocked}, nil
+		}
+
+		return concepts.GuardStatusWithReason{
+			Status: concepts.GuardStatusBlocked,
+			Reason: reason,
+		}, nil
+	}
+}
+
+// ContractTakenMessage says that a SearchConfig of the name that the resolved
+// values ask for exists and is not this server's, and what to do about it.
+// holder is the owner that controls it, and it is nil when nothing controls
+// it.
+//
+// A contract with no controller is refused rather than adopted. A person
+// writes one for a search engine the operator does not run, and the apply
+// would rewrite the endpoint and the credentials that every consumer of it
+// reads.
+func ContractTakenMessage(name string, holder *metav1.OwnerReference) string {
+	controller := "no owner controls it"
+	if holder != nil {
+		controller = fmt.Sprintf("%s %q controls it", holder.Kind, holder.Name)
+	}
+
+	return fmt.Sprintf(
+		"SearchConfig %q already exists and %s. This server publishes nothing on it, so "+
+			"the endpoint and the credentials its consumers read stay what they are. Give this "+
+			"server a name of its own in spec.searchConfig, or remove that contract.",
+		name, controller,
+	)
 }

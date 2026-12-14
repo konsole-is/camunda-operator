@@ -72,6 +72,10 @@ type resolvedSpec struct {
 	// storage is the bucket of the server, nil when the server names none or
 	// is suspended on a bucket that does not resolve.
 	storage *eck.SnapshotStorage
+	// contractTaken says why the SearchConfig that the server names is not
+	// its own, and it is empty when the name is free or the server controls
+	// it. The storage-contract component blocks while it is set.
+	contractTaken string
 }
 
 // serverComponents are the components of one reconcile. ready are the ones
@@ -314,7 +318,7 @@ func (r *Reconciler) buildComponents(
 	}
 
 	contractComp, err := eck.StorageContractComponent(
-		server, values, storage, server.Status.SnapshotRepository,
+		server, values, storage, server.Status.SnapshotRepository, resolved.contractTaken,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building storage-contract component: %w", err)
