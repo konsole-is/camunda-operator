@@ -23,17 +23,17 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// LiveStorage returns the storage of the live server current, or empty
-// storage when it has none. The result shares memory with current.
-func LiveStorage(current *v1.DatabaseServer) v1.ServerStorage {
-	if current.Spec.Storage == nil {
+// LiveStorage returns the storage of a live server, or empty storage when
+// storage is nil. The result shares memory with storage.
+func LiveStorage(storage *v1.ServerStorage) v1.ServerStorage {
+	if storage == nil {
 		return v1.ServerStorage{}
 	}
 
-	return *current.Spec.Storage
+	return *storage
 }
 
-// KeepLiveClass returns the class to apply for a DatabaseServer whose live
+// KeepLiveClass returns the class to apply for a server whose live
 // class is live, which cannot change. An empty live, or an asked class equal
 // to it, returns asked and no item. Otherwise it returns live and the summary
 // item that says why asked is not used.

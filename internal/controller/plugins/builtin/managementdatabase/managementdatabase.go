@@ -172,7 +172,7 @@ func keepLive(v *mdb.Values, live adapter.LiveObjects) []pluginsv1alpha1.Summary
 		warnings = append(warnings, *kept)
 	}
 
-	storage := adapter.LiveStorage(current)
+	storage := adapter.LiveStorage(current.Spec.Storage)
 	v.StorageClassName, kept = adapter.KeepLiveStorageClass(v.StorageClassName, storage.ClassName)
 	if kept != nil {
 		warnings = append(warnings, *kept)

@@ -6,6 +6,7 @@ import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { classState } from "@/lib/databaseservers/classes";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
 import { byCodeUnit, own } from "./json";
@@ -20,6 +21,7 @@ import type {
 /** BuiltinSource is a kind whose objects a parameter of a built-in registration names. */
 export type BuiltinSource =
   | "ElasticsearchClusterPreset"
+  | "SearchServerClass"
   | "DatabaseServerClass"
   | "SearchConfig"
   | "ObjectStorageConfig"
@@ -43,6 +45,16 @@ export type BuiltinOption = {
 export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
   elasticsearch: {
     lists: { preset: "ElasticsearchClusterPreset" },
+    hidden: ["releaseRef"],
+    bucket: {
+      input: "objectStorageConfig",
+      label: "Snapshots",
+      none: "No snapshots",
+    },
+    storageType: "elasticsearch",
+  },
+  "search-server": {
+    lists: { class: "SearchServerClass" },
     hidden: ["releaseRef"],
     bucket: {
       input: "objectStorageConfig",
@@ -92,6 +104,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
 /** BuiltinObjects holds the objects of each source kind, in every namespace. A missing kind counts as no objects. */
 export type BuiltinObjects = Partial<{
   ElasticsearchClusterPreset: readonly ElasticsearchClusterPreset[];
+  SearchServerClass: readonly SearchServerClass[];
   DatabaseServerClass: readonly DatabaseServerClass[];
   SearchConfig: readonly SearchConfig[];
   ObjectStorageConfig: readonly ObjectStorageConfig[];
@@ -129,15 +142,17 @@ export function builtinEntry(
  * choices: the objects that the Environment lists for its kind
  * (spec.presets.elasticsearchCluster or spec.databaseServerClasses), in that
  * order, else every object of the kind by name. A preset has its facts as
- * specs, and a class its controller and its state (classState). A
- * claim-editable config parameter without an allowed list gets allowed: the
- * objects of its kind in namespace, by name, with the name as the label. An
- * empty list disables the option: "No <kind> in <namespace>", or for
- * presets and classes "No <kind> is offered". An option that is disabled
- * already keeps its reason. A locked parameter, or one with an allowed list
- * from the Environment, does not change. An option with a class parameter
- * and a claim-editable overrides parameter gets serverSize, with the size
- * offers of each class that context.objects holds.
+ * specs, and a class its controller and its state (classState). A search
+ * server class gets the names of spec.searchServerClasses, in that order,
+ * also without its object, with the facts of the object when objects holds
+ * it. A claim-editable config parameter without an allowed list gets
+ * allowed: the objects of its kind in namespace, by name, with the name as
+ * the label. An empty list disables the option: "No <kind> in <namespace>",
+ * or for presets and classes "No <kind> is offered". An option that is
+ * disabled already keeps its reason. A locked parameter, or one with an
+ * allowed list from the Environment, does not change. An option with a class
+ * parameter and a claim-editable overrides parameter gets serverSize, with
+ * the size offers of each class that context.objects holds.
  */
 export function builtinOption(
   option: OptionView,
@@ -163,6 +178,16 @@ export function builtinOption(
           context.environment?.spec.presets?.elasticsearchCluster,
           context.environment !== undefined,
           elasticsearchFacts,
+        );
+        if (items.length === 0) empty.push(`No ${source} is offered`);
+        choices = { parameter: rule.name, items };
+        return rule;
+      }
+      if (source === "SearchServerClass") {
+        const items = listedItems(
+          context.objects.SearchServerClass ?? [],
+          context.environment?.spec.searchServerClasses,
+          context.environment !== undefined,
         );
         if (items.length === 0) empty.push(`No ${source} is offered`);
         choices = { parameter: rule.name, items };
@@ -226,6 +251,20 @@ function presetItems<P extends { metadata: { name?: string } }>(
   }));
 }
 
+// The claim policy accepts each class that the Environment lists, also one with no loaded object.
+function listedItems(
+  classes: readonly SearchServerClass[],
+  listed: readonly string[] | undefined,
+  withEnvironment: boolean,
+): { name: string; specs: Fact[] }[] {
+  if (!withEnvironment)
+    return presetItems(classes, undefined, false, classFacts);
+  return (listed ?? []).map((name) => {
+    const cls = classes.find((c) => c.metadata.name === name);
+    return { name, specs: cls ? classFacts(cls) : [] };
+  });
+}
+
 function elasticsearchFacts(preset: ElasticsearchClusterPreset): Fact[] {
   const { cluster } = preset.spec;
   return factsOf([
@@ -236,7 +275,7 @@ function elasticsearchFacts(preset: ElasticsearchClusterPreset): Fact[] {
   ]);
 }
 
-function classFacts(cls: DatabaseServerClass): Fact[] {
+function classFacts(cls: DatabaseServerClass | SearchServerClass): Fact[] {
   return factsOf([
     ["Controller", cls.spec.controller],
     ["State", classState(cls).text],

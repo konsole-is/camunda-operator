@@ -27,12 +27,16 @@ import (
 
 // BuiltinStorage names the built-in storage registrations whose pods the
 // cloud identity also trusts, and the suffix that each adds to the claim
-// name in the name of the resource it writes. DatabaseServerAccountSuffix is
-// what the built-in PostgreSQL adds to the name of its DatabaseServer to name
-// the ServiceAccount of the server.
+// name in the name of the resource it writes. An account suffix is what the
+// built-in registration adds to the name of its backing resource to name the
+// ServiceAccount of the server.
 type BuiltinStorage struct {
 	ElasticsearchRegistration   string
 	ElasticsearchSuffix         string
+	ElasticsearchAccountSuffix  string
+	SearchServerRegistration    string
+	SearchServerSuffix          string
+	SearchServerAccountSuffix   string
 	DatabaseServerRegistration  string
 	DatabaseServerSuffix        string
 	DatabaseServerAccountSuffix string

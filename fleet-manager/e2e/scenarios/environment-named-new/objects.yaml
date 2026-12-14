@@ -833,7 +833,7 @@ spec:
   - from: cloud-identity/serviceAccountAnnotations
     name: serviceAccountAnnotations
   label: New Elasticsearch cluster
-  mode: Default
+  mode: Optional
   outputs:
   - description: The storage contract of the cluster, as a JSON object with one key.
       The key search names a SearchConfig, and the key database names a DatabaseConfig.
@@ -1866,6 +1866,395 @@ spec:
     type: object
   sections:
   - management-database
+  serviceAccount:
+    name: camunda-operator-controller-manager
+    namespace: camunda-system
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: All checks passed
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: Accepted
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The operator serves the requests of this registration
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: Ready
+  observedGeneration: 1
+---
+apiVersion: plugins.camunda.io/v1alpha1
+kind: PluginRegistration
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: plugins.camunda.io/v1alpha1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        f:claimEditable: {}
+        f:controller:
+          f:name: {}
+          f:version: {}
+        f:deletionPolicies:
+          v:"Delete": {}
+          v:"Orphan": {}
+        f:description: {}
+        f:inputs:
+          k:{"name":"objectStorageConfig"}:
+            .: {}
+            f:from: {}
+            f:name: {}
+          k:{"name":"serviceAccountAnnotations"}:
+            .: {}
+            f:from: {}
+            f:name: {}
+          k:{"name":"storageClassName"}:
+            .: {}
+            f:from: {}
+            f:name: {}
+        f:label: {}
+        f:mode: {}
+        f:outputs:
+          k:{"key":"storage"}:
+            .: {}
+            f:description: {}
+            f:key: {}
+        f:parameters:
+          f:properties:
+            .: {}
+            f:class:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
+            f:engine:
+              .: {}
+              f:default: {}
+              f:description: {}
+              f:enum: {}
+              f:title: {}
+              f:type: {}
+            f:instances:
+              .: {}
+              f:description: {}
+              f:format: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
+            f:overrides:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instances:
+                  .: {}
+                  f:description: {}
+                  f:format: {}
+                  f:minimum: {}
+                  f:title: {}
+                  f:type: {}
+                f:size:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:instanceClass:
+                      .: {}
+                      f:description: {}
+                      f:maxLength: {}
+                      f:pattern: {}
+                      f:type: {}
+                    f:resources:
+                      .: {}
+                      f:description: {}
+                      f:properties:
+                        .: {}
+                        f:limits:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                        f:requests:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                      f:type: {}
+                  f:title: {}
+                  f:type: {}
+                f:storageSize:
+                  .: {}
+                  f:description: {}
+                  f:title: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:releaseRef:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
+            f:size:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instanceClass:
+                  .: {}
+                  f:description: {}
+                  f:maxLength: {}
+                  f:pattern: {}
+                  f:type: {}
+                f:resources:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:limits:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                    f:requests:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:storageSize:
+              .: {}
+              f:description: {}
+              f:title: {}
+              f:type: {}
+          f:required: {}
+          f:type: {}
+        f:sections: {}
+        f:serviceAccount:
+          f:name: {}
+          f:namespace: {}
+    manager: camunda-operator-builtins
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: plugins.camunda.io/v1alpha1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+          k:{"type":"Ready"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: search-server
+  uid: a9b11016-679d-5b95-8d54-7064c5ab5b97
+spec:
+  claimEditable:
+  - class
+  - overrides
+  controller:
+    name: camunda-operator
+    version: 0.0.0-dev
+  deletionPolicies:
+  - Delete
+  - Orphan
+  description: Runs a search server of a search server class for the cluster.
+  inputs:
+  - from: volume-encryption/storageClassName
+    name: storageClassName
+  - from: backup-storage/objectStorageConfig
+    name: objectStorageConfig
+  - from: cloud-identity/serviceAccountAnnotations
+    name: serviceAccountAnnotations
+  label: New search server
+  mode: Default
+  outputs:
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
+  parameters:
+    properties:
+      class:
+        description: The name of the SearchServerClass of the server. The class cannot
+          change once the server exists.
+        minLength: 1
+        title: Class
+        type: string
+      engine:
+        default: elasticsearch
+        description: The search engine of the server. It cannot change once the server
+          exists.
+        enum:
+        - elasticsearch
+        title: Engine
+        type: string
+      instances:
+        description: The number of search engine nodes.
+        format: int32
+        minimum: 1
+        title: Instances
+        type: integer
+      overrides:
+        description: The values of the claim that replace the values of the registration.
+        properties:
+          instances:
+            description: The number of search engine nodes.
+            format: int32
+            minimum: 1
+            title: Instances
+            type: integer
+          size:
+            description: The size of each node, as spec.size of a SearchServer. A
+              class that runs pods reads resources, and a class of a managed service
+              reads instanceClass.
+            properties:
+              instanceClass:
+                description: The instance type of a managed search service, for example
+                  m6g.large.search.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                type: string
+              resources:
+                description: The CPU and memory of each instance.
+                properties:
+                  limits:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                  requests:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                type: object
+            title: Size
+            type: object
+          storageSize:
+            description: The volume size of each node, for example 50Gi. A class that
+              runs pods needs it. The size only grows, and it is not removed once
+              the server has one.
+            title: Storage size
+            type: string
+        title: Overrides
+        type: object
+      releaseRef:
+        description: The name of the CamundaRelease that gives the version of the
+          search engine. The claim controller sets it to the release of the claim.
+        minLength: 1
+        title: Release
+        type: string
+      size:
+        description: The size of each node, as spec.size of a SearchServer. A class
+          that runs pods reads resources, and a class of a managed service reads instanceClass.
+        properties:
+          instanceClass:
+            description: The instance type of a managed search service, for example
+              m6g.large.search.
+            maxLength: 63
+            pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+            type: string
+          resources:
+            description: The CPU and memory of each instance.
+            properties:
+              limits:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+              requests:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+            type: object
+        title: Size
+        type: object
+      storageSize:
+        description: The volume size of each node, for example 50Gi. A class that
+          runs pods needs it. The size only grows, and it is not removed once the
+          server has one.
+        title: Storage size
+        type: string
+    required:
+    - class
+    - releaseRef
+    type: object
+  sections:
+  - secondary-storage
   serviceAccount:
     name: camunda-operator-controller-manager
     namespace: camunda-system

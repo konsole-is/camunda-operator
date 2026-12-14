@@ -1,0 +1,23 @@
+apiVersion: core.camunda.io/v1
+kind: SearchServer
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    plugins.camunda.io/registration: search-server
+    plugins.camunda.io/request: orders-secondary-storage
+  name: orders-search
+  namespace: team-a
+spec:
+  backupStorage:
+    objectStorageRef: orders-backup
+  class: eck
+  engine: elasticsearch
+  identity:
+    serviceAccountAnnotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::1:role/x
+    serviceAccountName: orders-search-es
+  releaseRef: camunda-8-10
+  searchConfig: orders-search
+  storage:
+    className: encrypted
+    size: 20Gi

@@ -101,10 +101,10 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginrequests/finalizers,verbs=update
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=get;list;watch
 // A new handler adds its registration here: REG-RBAC and the Grant admission policy check serve.
-// +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=serve,resourceNames=database-server;elasticsearch;existing-object-storage;existing-search;existing-database;existing-database-configs;management-database-server
+// +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=serve,resourceNames=database-server;elasticsearch;search-server;existing-object-storage;existing-search;existing-database;existing-database-configs;management-database-server
 // +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusters,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs;searchconfigs;databaseconfigs,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseservers;databases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=core.camunda.io,resources=databaseservers;databases;searchservers,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile serves a request whose registration label and
@@ -399,9 +399,9 @@ func (u uncachedReads) List(ctx context.Context, list client.ObjectList, opts ..
 // read. Then it registers the contractsField and registrationField indexes
 // and the controller. The controller runs for a request whose registration
 // label names a handler, for a request whose ElasticsearchCluster,
-// DatabaseServer, or Database changed, for every request that reads a
-// contract that changed, and for every request whose spec.registration names
-// a registration that changed.
+// SearchServer, DatabaseServer, or Database changed, for every request that
+// reads a contract that changed, and for every request whose
+// spec.registration names a registration that changed.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.Metrics == nil {
 		r.Metrics = observability.Recorder(controllerName)
@@ -463,6 +463,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return b.
+		Owns(&v1.SearchServer{}).
 		Owns(&v1.DatabaseServer{}).
 		Owns(&v1.Database{}).
 		Watches(

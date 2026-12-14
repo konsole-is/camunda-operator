@@ -127,6 +127,7 @@ rules:
   - managementauthconfigs
   - pointintimerestores
   - searchconfigs
+  - searchservers
   verbs:
   - create
   - delete
@@ -202,16 +203,6 @@ rules:
   - searchserverclasses
   verbs:
   - create
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - core.camunda.io
-  resources:
-  - searchservers
-  verbs:
   - get
   - list
   - patch
@@ -306,6 +297,7 @@ rules:
   - existing-object-storage
   - existing-search
   - management-database-server
+  - search-server
   resources:
   - pluginregistrations
   verbs:
