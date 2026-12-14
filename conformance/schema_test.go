@@ -28,6 +28,8 @@ import (
 
 // builtinShapedSchema is a copy of the parameter schema of the built-in
 // registration search-server of the operator, which this module cannot import.
+//
+//nolint:lll // The copy keeps the descriptions of the original on one line each.
 const builtinShapedSchema = `{
   "type": "object",
   "required": ["class", "releaseRef"],
