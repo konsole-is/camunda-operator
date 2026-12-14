@@ -78,6 +78,10 @@ var slotSections = []slotSection{
 var storage = BuiltinStorage{
 	ElasticsearchRegistration:   "elasticsearch",
 	ElasticsearchSuffix:         "-es",
+	ElasticsearchAccountSuffix:  "-es",
+	SearchServerRegistration:    "search-server",
+	SearchServerSuffix:          "-search",
+	SearchServerAccountSuffix:   "-es",
 	DatabaseServerRegistration:  "database-server",
 	DatabaseServerSuffix:        "-pg",
 	DatabaseServerAccountSuffix: "-postgres",

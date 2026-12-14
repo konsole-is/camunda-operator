@@ -58,6 +58,10 @@ const controllerName = "camundaclusterclaim"
 var builtinStorage = components.BuiltinStorage{
 	ElasticsearchRegistration:   pluginstartup.RegistrationElasticsearch,
 	ElasticsearchSuffix:         pluginstartup.BackingSuffixElasticsearch,
+	ElasticsearchAccountSuffix:  pluginstartup.SuffixElasticsearchAccount,
+	SearchServerRegistration:    pluginstartup.RegistrationSearchServer,
+	SearchServerSuffix:          pluginstartup.BackingSuffixSearchServer,
+	SearchServerAccountSuffix:   pluginstartup.SuffixSearchServerAccount,
 	DatabaseServerRegistration:  pluginstartup.RegistrationDatabaseServer,
 	DatabaseServerSuffix:        pluginstartup.BackingSuffixDatabaseServer,
 	DatabaseServerAccountSuffix: pluginstartup.SuffixDatabaseServerAccount,
