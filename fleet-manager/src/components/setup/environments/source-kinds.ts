@@ -15,6 +15,7 @@ export const SOURCE_KINDS = {
   clusterPresets: "CamundaClusterPreset",
   elasticsearchPresets: "ElasticsearchClusterPreset",
   databaseServerClasses: "DatabaseServerClass",
+  searchServerClasses: "SearchServerClass",
   releases: "CamundaRelease",
   platformConfigs: "CamundaPlatformConfig",
 } as const satisfies Record<keyof EnvironmentSources, KindName>;

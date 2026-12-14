@@ -174,6 +174,7 @@ function settingsOf(
           access &&
           (HOST_PATTERN_PARAMETERS as readonly string[]).includes(parameter),
         ...((choiceKind === "ElasticsearchClusterPreset" ||
+          choiceKind === "SearchServerClass" ||
           choiceKind === "DatabaseServerClass") && { choiceKind }),
         needsValue: missing !== undefined,
         ...(missing &&
@@ -302,9 +303,14 @@ export function settingErrors(
 
 /** choiceMessage is the error of a parameter that names the object name of kind, which the environment does not list. */
 export function choiceMessage(kind: StorageChoiceKind, name: string): string {
-  return kind === "DatabaseServerClass"
-    ? `The environment does not allow the class ${name}. Check it under Database server classes, or pick another.`
-    : `The environment does not allow the preset ${name}. Check it under Presets, or pick another.`;
+  switch (kind) {
+    case "DatabaseServerClass":
+      return `The environment does not allow the class ${name}. Check it under Database server classes, or pick another.`;
+    case "SearchServerClass":
+      return `The environment does not allow the class ${name}. Check it under Search server classes, or pick another.`;
+    case "ElasticsearchClusterPreset":
+      return `The environment does not allow the preset ${name}. Check it under Presets, or pick another.`;
+  }
 }
 
 /** unknownOptions returns the names of spec.parameters that no registration has, sorted. */

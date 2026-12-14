@@ -354,6 +354,25 @@ export function environmentFixtures(): EnvironmentSources {
         spec: { controller: "example.com/managed-postgres" },
       },
     ],
+    searchServerClasses: [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "SearchServerClass",
+        metadata: { name: "eck" },
+        spec: { controller: "camunda.io/eck" },
+        status: {
+          conditions: [
+            {
+              type: "Accepted",
+              status: "True",
+              reason: "Accepted",
+              message: "",
+              lastTransitionTime: SINCE,
+            },
+          ],
+        },
+      },
+    ],
     releases: ["8.9.22", "8.9.23"].map(
       (name): CamundaRelease =>
         ({

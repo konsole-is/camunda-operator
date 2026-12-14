@@ -99,6 +99,16 @@ describe("specOf", () => {
       parameters,
     });
   });
+
+  it("specOf drops an empty searchServerClasses and keeps a list", () => {
+    expect(specOf(draft({ searchServerClasses: [] }))).toEqual({
+      deletionPolicy: "Delete",
+    });
+    expect(specOf(draft({ searchServerClasses: ["eck"] }))).toEqual({
+      deletionPolicy: "Delete",
+      searchServerClasses: ["eck"],
+    });
+  });
 });
 
 describe("draftErrors", () => {
