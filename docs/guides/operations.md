@@ -418,7 +418,7 @@ status:
 
 The API server rejects a smaller inline value that replaces an inline value. A preset can still lower the size, and a first inline value can be smaller than the current size. The operator then keeps the current size and records the Warning event `StorageShrinkIgnored`. To get a smaller volume, delete and recreate the cluster. With `whenDeleted: Retain`, also delete the kept volumes before you recreate it, because a cluster with the same name reattaches them.
 
-`storage.size` of a `SearchServer` grows in place too. The API server refuses a smaller value and refuses to remove it. A volume that is already larger keeps its size and records `StorageShrinkIgnored`. See [Size and storage](../crds/searchserver.md#size-and-storage).
+`storage.size` of a `SearchServer` grows in place too. The API server refuses a smaller value and refuses to remove it. When a volume is already larger, the server keeps that size and records `StorageShrinkIgnored`. See [Data volumes on deletion](../crds/ecksettings.md#data-volumes-on-deletion).
 
 `storage.size` of a `DatabaseServer` grows in place too. The API server refuses a smaller value and refuses to remove it. A server of the class `cloudnative-pg` takes the size of its write-ahead log volume from `walStorageSize` of the settings of its class. That volume grows in place, and a lower value records `StorageShrinkIgnored`. See [Size and storage](../crds/databaseserver.md#size-and-storage).
 
@@ -508,7 +508,7 @@ spec:
 
 The operator creates one ServiceMonitor per process, named like the workload. It scrapes `/actuator/prometheus` on port `9600` of a unified process and on port `8080` of connectors. On a Kubernetes cluster without the `ServiceMonitor` kind, the operator creates none and reports no error.
 
-For a `SearchServer` of the class `eck`, the same block goes in the [ECKSettings](../crds/ecksettings.md#monitoring) of the class. Each server of the class then runs the Prometheus `elasticsearch_exporter` and a ServiceMonitor for it. The exporter reports its state in the `MetricsReady` condition of the server. This condition is not part of `Ready`, so a broken exporter never marks the server not ready.
+For a `SearchServer` of the class `eck`, the same block goes in the [ECKSettings](../crds/ecksettings.md#monitoring) `default` of the class. It reaches every server of the class, and the operator never overwrites your edit. Each server then runs the Prometheus `elasticsearch_exporter` and a ServiceMonitor for it. The exporter reports its state in the `MetricsReady` condition of the server. This condition is not part of `Ready`, so a broken exporter never marks the server not ready.
 
 ```yaml
 apiVersion: providers.camunda.io/v1

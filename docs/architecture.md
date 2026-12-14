@@ -110,23 +110,23 @@ The operator validates every contract and reports the result on `Ready`. It chec
 
 [How the kinds relate](crds/index.md#how-the-kinds-relate) shows which kind writes and reads each contract.
 
-## A class names who provides a database server
+## A class names who provides a server
 
-A `DatabaseServer` does not say how it runs. It names a [DatabaseServerClass](crds/databaseserverclass.md), and the class names a controller in `spec.controller`. That controller provides the server. The operator brings the controller `camunda.io/cloudnative-pg` and creates its class `cloudnative-pg`. A plugin can bring a controller for another provider, for example a managed database of a cloud.
+A `DatabaseServer` does not say how it runs. It names a [DatabaseServerClass](crds/databaseserverclass.md), and the class names a controller in `spec.controller`. That controller provides the server. The operator brings the controller `camunda.io/cloudnative-pg` and creates its class `cloudnative-pg`. A plugin can bring a controller for another provider, for example a managed database of a cloud. A `SearchServer` names a [SearchServerClass](crds/searchserverclass.md) in the same way. The operator brings the controller `camunda.io/eck`, its class `eck`, and its settings kind `ECKSettings`.
 
-No core controller of the operator serves a `DatabaseServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`. The code that every class controller in this repository shares is in `pkg/serverclass`. It holds the class finalizer, the in-use check, the `Accepted` condition, and the creation of a shipped class.
+No core controller of the operator serves a `DatabaseServer` or a `SearchServer`. The code of the controller `camunda.io/cloudnative-pg` is in `internal/controller/cloudnativepgserver`, `internal/controller/cloudnativepgclass`, and `pkg/components/cloudnativepg`. The code of `camunda.io/eck` is in `internal/controller/eckserver`, `internal/controller/eckclass`, and `pkg/components/eck`. The code that every class controller in this repository shares is in `pkg/serverclass`. It holds the class finalizer, the in-use check, the `Accepted` condition, and the creation of a shipped class.
 
 The class follows three rules:
 
 - The controller that a class names is the one writer of the status of that class and of each server of the class. A server of a class that no controller serves has no status.
 - The settings of a controller are an object of its own kind, which the class names in `spec.parametersRef`. No core kind reads a settings object. Only the controller of the class reads it.
-- A server publishes a `DatabaseServerConfig` like any other producer of a contract. Its consumers do not know which class provides it.
+- A server publishes a `DatabaseServerConfig` or a `SearchConfig` like any other producer of a contract. Its consumers do not know which class provides it.
 
 [Write a class controller](guides/writing-a-class-controller.md) describes the duties of a controller.
 
 ## References and namespaces
 
-A reference by name points into the namespace of the resource that holds it. A `CamundaCluster` in `my-cluster-ns` reads the contract of `spec.storage` and the `ObjectStorageConfig` of `backupStorageRef` in `my-cluster-ns`. A reference to a cluster-scoped kind carries a plain name. `CamundaPlatformConfig`, `ManagementAuthConfig`, `CamundaRelease`, `DatabaseServerClass`, `CloudNativePGSettings`, and the two preset kinds are cluster-scoped.
+A reference by name points into the namespace of the resource that holds it. A `CamundaCluster` in `my-cluster-ns` reads the contract of `spec.storage` and the `ObjectStorageConfig` of `backupStorageRef` in `my-cluster-ns`. A reference to a cluster-scoped kind carries a plain name. `CamundaPlatformConfig`, `ManagementAuthConfig`, `CamundaRelease`, `DatabaseServerClass`, `CloudNativePGSettings`, `SearchServerClass`, `ECKSettings`, and the two preset kinds are cluster-scoped.
 
 The same rule holds for Secrets. A namespaced kind reads its Secrets from its own namespace, so its Secret references name a Secret and a key, and never a namespace. `CamundaPlatformConfig` and `ManagementAuthConfig` are cluster-scoped, so their Secret references also name a namespace. The operator copies those Secrets into each namespace that reads them. A preset names no namespace. A Secret reference on a preset resolves in the namespace of each cluster that inherits it.
 

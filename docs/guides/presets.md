@@ -2,14 +2,14 @@
 
 A preset is a baseline that many resources inherit. You write the sizing, the topology, the backup policy, and the authentication defaults once. Each resource then names the preset and sets only what is its own. What runs on that shape, the versions and the pinned images, lives in a `CamundaRelease`. The result is a small manifest per resource, one place to change the shape of a fleet, and one place to roll its versions.
 
-The operator has one preset kind and one release kind:
+A `CamundaClusterPreset` holds the shape of a cluster, and a `CamundaRelease` holds the versions:
 
 | Kind | Holds | Inherited by | Reference field |
 | --- | --- | --- | --- |
 | `CamundaClusterPreset` | The shape of a cluster | `CamundaCluster` | `spec.presetRef` |
 | `CamundaRelease` | Every version and the pinned images | `CamundaCluster`, `SearchServer`, `DatabaseServer` | `spec.releaseRef` |
 
-Both are cluster-scoped. They create nothing, and they report no status. The resource that references them merges the preset first, then the release, then its own spec. A later layer wins. The preset baseline is `spec.cluster`.
+Both are cluster-scoped. They create nothing, and they report no status. A `CamundaCluster` merges the preset first, then the release, then its own spec. A later layer wins. A server takes only its version from the release. The preset baseline is `spec.cluster`.
 
 A preset holds no version. It rejects one, so a version roll never edits a preset.
 

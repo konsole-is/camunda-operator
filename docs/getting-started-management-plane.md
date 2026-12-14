@@ -144,7 +144,7 @@ kubectl get pods -n camunda-operator-system
 
 ## 4. Create the preset and the release
 
-A preset holds the sizes of a cluster. A release holds the versions. The `CamundaCluster` in the next steps names the preset and the release, and sets only its own values. The `SearchServer` and the `DatabaseServer` name the release too. Both kinds are cluster-scoped. The [presets guide](guides/presets.md) explains them.
+A preset holds the sizes of a cluster. A release holds the versions. The `CamundaCluster` in the next steps names the preset and the release, and sets only its own values. The `SearchServer` and the `DatabaseServer` name the release too. The preset and the release are cluster-scoped. The [presets guide](guides/presets.md) explains them.
 
 ```yaml
 apiVersion: core.camunda.io/v1

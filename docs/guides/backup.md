@@ -373,7 +373,7 @@ The Status section of [LogicalBackupElasticsearch](../crds/logicalbackupelastics
 
 ## Related
 
-- [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md): the backup kind of an Elasticsearch cluster, with every status field.
+- [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md): the backup of a `CamundaCluster` on Elasticsearch, with every status field.
 - [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md): the backup kind of a PostgreSQL cluster, with `spec.dump` and every status field.
 - [BackupSchedule](../crds/backupschedule.md): backups on a cron schedule, with retention.
 - [DatabaseBackup](../crds/databasebackup.md) and [DatabaseRestore](../crds/databaserestore.md): the backup and the restore of one database, with no cluster.
