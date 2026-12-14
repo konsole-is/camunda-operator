@@ -315,6 +315,7 @@ export function resolvedErrors(
 // in the namespace of the claim.
 const CLUSTER_KINDS: readonly string[] = [
   "ElasticsearchClusterPreset",
+  "SearchServerClass",
   "DatabaseServerClass",
 ];
 

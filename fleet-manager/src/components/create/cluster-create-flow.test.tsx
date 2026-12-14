@@ -268,6 +268,7 @@ function data(over: Partial<ClusterCreateData> = {}): ClusterCreateData {
     registrations: [gateway, internal],
     accessRequests: [billingAccess],
     elasticsearchPresets: [],
+    searchServerClasses: [],
     databaseServerClasses: [],
     searchConfigs: [],
     databaseConfigs: [],
@@ -1344,6 +1345,95 @@ describe("ClusterCreateFlow existing storage", () => {
       });
     },
   );
+});
+
+// searchServerData has no Environment and a Default search-server option
+// in secondary storage, with the classes fast and standard.
+function searchServerData(): ClusterCreateData {
+  const section: Resource<"PluginSection"> = {
+    ...backupSection,
+    metadata: { name: "secondary-storage" },
+    spec: {
+      ...backupSection.spec,
+      label: "Secondary storage",
+      order: 50,
+      slot: "secondaryStorage",
+      emptyOptionLabel: "No secondary storage",
+    },
+  };
+  const searchServer: Resource<"PluginRegistration"> = {
+    ...gateway,
+    metadata: { name: "search-server" },
+    spec: {
+      sections: ["secondary-storage"],
+      mode: "Default",
+      label: "New search server",
+      deletionPolicies: ["Delete", "Orphan"],
+      serviceAccount: { name: "camunda-operator", namespace: "system" },
+      controller: { name: "camunda-operator", version: "0.0.0" },
+      claimEditable: ["class"],
+      parameters: {
+        type: "object",
+        properties: { class: { type: "string", title: "Class" } },
+      },
+    },
+  };
+  const searchServerClass = (name: string) =>
+    ({
+      apiVersion: "core.camunda.io/v1",
+      kind: "SearchServerClass",
+      metadata: { name },
+      spec: { controller: "camunda.io/eck" },
+    }) as unknown as Resource<"SearchServerClass">;
+  return data({
+    environments: [],
+    sections: [accessSection, section],
+    registrations: [gateway, internal, searchServer],
+    accessRequests: [],
+    searchServerClasses: [
+      searchServerClass("standard"),
+      searchServerClass("fast"),
+    ],
+  });
+}
+
+// toSearchServerStep fills step 1 without an Environment and opens step 2.
+async function toSearchServerStep(user: UserEvent, name: string) {
+  show(searchServerData());
+  await user.type(screen.getByRole("textbox", { name: "Name" }), name);
+  await user.selectOptions(screen.getByRole("combobox"), "team-a");
+  await user.click(screen.getByRole("radio", { name: /^small/ }));
+  await user.click(next());
+  expect(heading("Storage and access")).toBeTruthy();
+}
+
+describe("ClusterCreateFlow search server", () => {
+  it("offers every loaded SearchServerClass without an Environment", async ({
+    user,
+  }) => {
+    await toSearchServerStep(user, "orders");
+    const storage = screen.getByRole("group", { name: "Secondary storage" });
+
+    expect(within(storage).getByRole("radio", { name: /^fast/ })).toBeTruthy();
+    expect(
+      within(storage).getByRole("radio", { name: /^standard/ }),
+    ).toBeTruthy();
+  });
+
+  it("the storage step blocks Next for a 30-character claim name with search-server", async ({
+    user,
+  }) => {
+    const name = "a".repeat(30);
+    await toSearchServerStep(user, name);
+    await user.click(screen.getByRole("radio", { name: /^fast/ }));
+
+    expect(
+      screen.getAllByText(
+        `The claim name "${name}" has 30 characters, and search-server allows at most 29, because the SearchServer "${name}-search" has a limit of 36 characters.`,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(next().disabled).toBe(true);
+  });
 });
 
 describe("ClusterCreateFlow write", () => {

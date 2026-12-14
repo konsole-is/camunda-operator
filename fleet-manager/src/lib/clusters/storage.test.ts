@@ -384,6 +384,32 @@ describe("storageErrors", () => {
     ).toEqual(["Choose an option for Secondary storage.", "The host is taken"]);
   });
 
+  it("storageErrors refuses a long claim name with search-server", () => {
+    const searchServer = registration("search-server", {
+      sections: ["secondary-storage"],
+      controller: { name: "camunda-operator", version: "0.0.0" },
+    });
+    const draft: ClusterDraft = {
+      ...draftWith({
+        "secondary-storage": [
+          { section: "secondary-storage", registration: "search-server" },
+        ],
+      }),
+      claim: { metadata: { name: "a".repeat(30) }, spec: {} },
+    };
+
+    expect(
+      storageErrors(
+        draft,
+        { ...DATA, registrations: [...REGISTRATIONS, searchServer] },
+        {},
+        [],
+      ),
+    ).toEqual([
+      `The claim name "${"a".repeat(30)}" has 30 characters, and search-server allows at most 29, because the SearchServer "${"a".repeat(30)}-search" has a limit of 36 characters.`,
+    ]);
+  });
+
   it("gives no error for a complete draft", () => {
     expect(
       errorsOf(

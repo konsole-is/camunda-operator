@@ -39,6 +39,7 @@ describe("loadCreateCluster", () => {
       "PluginSection",
       "PluginRegistration",
       "ElasticsearchClusterPreset",
+      "SearchServerClass",
       "DatabaseServerClass",
       "SearchConfig",
       "DatabaseConfig",
@@ -58,6 +59,15 @@ describe("loadCreateCluster", () => {
     expect(data.claims).toHaveLength(1);
   });
 
+  it("gives no SearchServerClass objects and a read error when their list fails", async () => {
+    k8s.failing = "SearchServerClass";
+    const data = await loadCreateCluster();
+    expect(data.searchServerClasses).toEqual([]);
+    expect(data.readErrors).toEqual([
+      { kind: "SearchServerClass", message: "SearchServerClass is forbidden" },
+    ]);
+  });
+
   it("gives no read errors when every list reads", async () => {
     const data = await loadCreateCluster();
     expect(data.readErrors).toEqual([]);
@@ -74,6 +84,7 @@ describe("loadCreateCluster", () => {
       "PluginRegistration",
       "PluginRequest",
       "ElasticsearchClusterPreset",
+      "SearchServerClass",
       "DatabaseServerClass",
       "SearchConfig",
       "DatabaseConfig",
@@ -94,6 +105,7 @@ describe("loadCreateCluster", () => {
     const data = await loadCreateCluster();
     expect([
       data.elasticsearchPresets,
+      data.searchServerClasses,
       data.databaseServerClasses,
       data.searchConfigs,
       data.databaseConfigs,
@@ -101,6 +113,7 @@ describe("loadCreateCluster", () => {
     ]).toEqual(
       [
         "ElasticsearchClusterPreset",
+        "SearchServerClass",
         "DatabaseServerClass",
         "SearchConfig",
         "DatabaseConfig",
