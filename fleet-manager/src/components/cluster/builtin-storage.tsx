@@ -17,24 +17,32 @@ import { type BuiltinStorage as Storage, storageFacts } from "./requests";
 
 const NOT_REPORTED = "Not reported yet";
 
+const CLASS_KINDS = {
+  SearchServer: "SearchServerClass",
+  DatabaseServer: "DatabaseServerClass",
+} as const;
+
 /**
- * BuiltinStorage shows the ElasticsearchCluster or DatabaseServer of a
- * request of built-in storage, with what its status holds. For an
- * ElasticsearchCluster: the version, the snapshot repository, and the
- * volumes. For a DatabaseServer: its class with the state of the class, the
- * version, the earliest restore point, the recovery, the fields that the
- * class does not use, and the PostgreSQL parameters that the server runs,
- * from status.parameters, with a note that a change can restart the
- * instances. Then the conditions, which
- * hold ParametersReady. A field that the status does
- * not hold says "Not reported yet". unread holds the kinds that the page
- * could not read or that are out of date: while it holds the kind of
- * storage, the box names that kind, and for an object that it has, it
- * shows the conditions as Not known, gives Not known in place of "Not
- * reported yet", and says nothing of missing volumes. While it holds
- * DatabaseServerClass, the state of the class is Not known. An object that
- * is not in the namespace shows nothing, unless its kind is unread. now is
- * the time that the ages count to.
+ * BuiltinStorage shows the ElasticsearchCluster, SearchServer, or
+ * DatabaseServer of a request of built-in storage, with what its status
+ * holds. For an ElasticsearchCluster: the version, the snapshot repository,
+ * and the volumes. For a SearchServer: its class with the state of the
+ * class, the version, the snapshot repository, the fields that the class
+ * does not use, and the volumes. For a DatabaseServer: its class with the
+ * state of the class, the version, the earliest restore point, the
+ * recovery, the fields that the class does not use, and the PostgreSQL
+ * parameters that the server runs, from status.parameters, with a note that
+ * a change can restart the instances. Then the conditions, which for a
+ * DatabaseServer hold ParametersReady. A field that the status does not
+ * hold says "Not reported yet". unread holds the kinds that the page could
+ * not read or that are out of date: while it holds the kind of storage, the
+ * box names that kind, and for an object that it has, it shows the
+ * conditions as Not known, gives Not known in place of "Not reported yet",
+ * and says nothing of missing volumes. While it holds the class kind of the
+ * server, SearchServerClass or DatabaseServerClass, the state of the class
+ * is Not known. Only the class of a DatabaseServer links to its page. An
+ * object that is not in the namespace shows nothing, unless its kind is
+ * unread. now is the time that the ages count to.
  */
 export function BuiltinStorage({
   storage,
@@ -73,7 +81,8 @@ export function BuiltinStorage({
                 ) : (
                   facts.serverClass.name
                 )}
-                {unread.includes("DatabaseServerClass") ? (
+                {storage.kind !== "ElasticsearchCluster" &&
+                unread.includes(CLASS_KINDS[storage.kind]) ? (
                   <span className="block text-xs text-muted">Not known</span>
                 ) : (
                   !facts.serverClass.state.accepted && (
@@ -85,11 +94,7 @@ export function BuiltinStorage({
               </Term>
             )}
             <Term label="Version">{facts.version ?? missing}</Term>
-            {storage.kind === "ElasticsearchCluster" ? (
-              <Term label="Snapshot repository">
-                {facts.snapshotRepository ?? missing}
-              </Term>
-            ) : (
+            {storage.kind === "DatabaseServer" ? (
               <>
                 <Term label="Earliest restore point">
                   {facts.reachableFrom ?? missing}
@@ -107,18 +112,22 @@ export function BuiltinStorage({
                     {facts.recovery.startedAt}
                   </Term>
                 )}
-                {facts.ignoredFields && (
-                  <Term label="Not used by the class">
-                    <ul aria-label="Fields that the class does not use">
-                      {facts.ignoredFields.map((field) => (
-                        <li key={field} className="font-mono text-xs">
-                          spec.{field}
-                        </li>
-                      ))}
-                    </ul>
-                  </Term>
-                )}
               </>
+            ) : (
+              <Term label="Snapshot repository">
+                {facts.snapshotRepository ?? missing}
+              </Term>
+            )}
+            {facts.ignoredFields && (
+              <Term label="Not used by the class">
+                <ul aria-label="Fields that the class does not use">
+                  {facts.ignoredFields.map((field) => (
+                    <li key={field} className="font-mono text-xs">
+                      spec.{field}
+                    </li>
+                  ))}
+                </ul>
+              </Term>
             )}
           </Terms>
           {facts.parameters && (

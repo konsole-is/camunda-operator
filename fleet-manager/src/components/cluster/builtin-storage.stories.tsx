@@ -140,6 +140,79 @@ export const DatabaseServerOfAClassThatNoControllerServes: Story = {
   },
 };
 
+const searchServerClass = (accepted: "True" | "False") =>
+  ({
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
+    metadata: { name: "eck" },
+    spec: { controller: "camunda.io/eck" },
+    status: {
+      conditions: [
+        fixtureCondition(
+          "Accepted",
+          accepted,
+          accepted === "True" ? "Accepted" : "ECKNotInstalled",
+        ),
+      ],
+    },
+  }) as unknown as Resource<"SearchServerClass">;
+
+const searchServer = (status?: object) =>
+  ({
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServer",
+    metadata: { namespace: "team-a", name: "orders-search" },
+    spec: { class: "eck", engine: "elasticsearch" },
+    ...(status && { status }),
+  }) as unknown as Resource<"SearchServer">;
+
+export const SearchServerReady: Story = {
+  name: "SearchServer ready",
+  args: {
+    storage: {
+      kind: "SearchServer",
+      name: "orders-search",
+      serverClass: searchServerClass("True"),
+      object: searchServer({
+        version: "9.4.1",
+        snapshotRepository: "orders-search",
+        ignoredFields: ["size.instanceClass"],
+        volumes: [
+          {
+            name: "elasticsearch-data-orders-search-es-default-0",
+            capacity: "50Gi",
+          },
+        ],
+        conditions: [fixtureCondition("Ready", "True", "Healthy")],
+      }),
+    },
+  },
+};
+
+export const SearchServerClassNotAccepted: Story = {
+  name: "SearchServer of a class that no controller accepted",
+  args: {
+    storage: {
+      kind: "SearchServer",
+      name: "orders-search",
+      serverClass: searchServerClass("False"),
+      object: searchServer(),
+    },
+  },
+};
+
+export const SearchServerClassUnread: Story = {
+  name: "SearchServer while its classes are not read",
+  args: {
+    storage: {
+      kind: "SearchServer",
+      name: "orders-search",
+      object: searchServer(),
+    },
+    unread: ["SearchServerClass"],
+  },
+};
+
 export const NotReadYet: Story = {
   name: "ElasticsearchCluster not read",
   args: {

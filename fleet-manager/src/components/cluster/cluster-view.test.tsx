@@ -207,6 +207,8 @@ function data(over: Partial<ClusterPageData> = {}): ClusterPageData {
     managementAuthConfigs: [],
     grants: [],
     elasticsearchClusters: [],
+    searchServers: [],
+    searchServerClasses: [],
     fieldDocs: {},
     ...over,
   };
@@ -491,6 +493,15 @@ describe("ClusterView", () => {
       kind: "ElasticsearchCluster",
       opts: { namespace: "team-a" },
     });
+  });
+
+  it("follows the SearchServers of the namespace and every SearchServerClass", () => {
+    render(view());
+    expect(live.calls).toContainEqual({
+      kind: "SearchServer",
+      opts: { namespace: "team-a" },
+    });
+    expect(live.calls).toContainEqual({ kind: "SearchServerClass", opts: {} });
   });
 
   it("names a failed read of the Grants", () => {
@@ -2224,6 +2235,58 @@ describe("The detail of a section", () => {
     const box = detail("ElasticsearchCluster");
     expect(within(box).getByText("8.19.2")).toBeTruthy();
     expect(within(box).getByText("camunda")).toBeTruthy();
+  });
+
+  it("shows the SearchServer of a built-in search server with its class", () => {
+    const selections = fixtureSelections.map((s) =>
+      s.section === "secondary-storage"
+        ? { section: s.section, registration: "search-server" }
+        : s,
+    );
+    const request = fixtureRequest("secondary-storage", {
+      resources: [
+        { kind: "SearchServer", name: "orders-search", onOrphan: "Deleted" },
+      ],
+    });
+    request.spec.registration = "search-server";
+    const server = {
+      kind: "SearchServer",
+      metadata: { namespace: "team-a", name: "orders-search" },
+      spec: { class: "eck", engine: "elasticsearch" },
+      status: { version: "9.4.1", snapshotRepository: "orders-search" },
+    } as unknown as Resource<"SearchServer">;
+    const eck = {
+      kind: "SearchServerClass",
+      metadata: { name: "eck" },
+      spec: { controller: "camunda.io/eck" },
+      status: {
+        conditions: [
+          {
+            type: "Accepted",
+            status: "False",
+            reason: "ECKNotInstalled",
+            message: "ECK is not installed",
+            lastTransitionTime: now,
+          },
+        ],
+      },
+    } as unknown as Resource<"SearchServerClass">;
+    open("section:secondary-storage");
+    render(
+      view({
+        initial: withClaim({
+          claims: [fixtureClaim(selections)],
+          requests: fixtureRequests.map((r) =>
+            r.spec.section === "secondary-storage" ? request : r,
+          ),
+          searchServers: [server],
+          searchServerClasses: [eck],
+        }),
+      }),
+    );
+    const box = detail("SearchServer");
+    expect(within(box).getByText("9.4.1")).toBeTruthy();
+    expect(within(box).getByText("ECK is not installed")).toBeTruthy();
   });
 
   it("shows the parameters of a section in its Settings tab", async () => {
