@@ -239,14 +239,20 @@ func stageTakenNames(server *components.Server, resolved resolvedSpec) {
 	}
 }
 
-// contractTakenFailure returns the Ready failure of a contract that somebody
-// else holds, or nil when the contract is the server's.
-func contractTakenFailure(resolved resolvedSpec) *conditions.PreCheckFailure {
-	if resolved.contractTaken == "" {
+// takenFailure returns the Ready failure of a derived name of the server that
+// somebody else holds, or nil when every name is the server's. A taken
+// cluster wins over a taken contract, and both win over a taken archive.
+func takenFailure(resolved resolvedSpec) *conditions.PreCheckFailure {
+	switch {
+	case resolved.clusterTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: resolved.clusterTaken}
+	case resolved.contractTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
+	case resolved.archiveTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonArchiveTaken, Message: resolved.archiveTaken}
+	default:
 		return nil
 	}
-
-	return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
 }
 
 // stageReadyFailure stages failure on Ready, over whatever the components
