@@ -41,11 +41,12 @@ func TestRegistrationsHaveOneDefaultPerSection(t *testing.T) {
 		}
 	}
 
-	for section, names := range defaults {
-		assert.Len(t, names, 1, "section %s has more than one default: %v", section, names)
-	}
-	assert.Equal(t, []string{RegistrationSearchServer}, defaults[SectionSecondaryStorage])
-	assert.Equal(t, []string{RegistrationManagementDatabaseServer}, defaults[SectionManagementDatabase])
+	assert.Equal(
+		t, map[string][]string{
+			"secondary-storage":   {"search-server"},
+			"management-database": {"management-database-server"},
+		}, defaults,
+	)
 }
 
 func TestSearchServerEngineMatchesTheEnumOfTheServer(t *testing.T) {
