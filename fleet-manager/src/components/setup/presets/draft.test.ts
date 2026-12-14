@@ -190,7 +190,7 @@ describe("nameErrors", () => {
   it.each([
     ["", "Give the preset a name."],
     ["team.a", NAME_RULE],
-    ["standard", "A preset of this kind with this name exists."],
+    ["standard", "A preset with this name exists."],
   ])("refuses the name %j", (name, message) => {
     expect(nameErrors(name, ["standard"])).toEqual([{ path: "name", message }]);
   });

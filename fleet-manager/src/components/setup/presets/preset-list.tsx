@@ -11,7 +11,7 @@ import type { ReadError } from "@/lib/k8s/unread";
 import type { Change, WriteMode } from "@/lib/write/types";
 import { presetDeleteChange } from "./delete";
 import { FactsList } from "./facts-list";
-import { PRESET_KINDS, presetHref, presetLabel } from "./kinds";
+import { presetHref, presetLabel } from "./kinds";
 import { changedLabel, type PresetRow, presetRows, usedByLabel } from "./rows";
 import {
   type PresetActions,
@@ -24,11 +24,10 @@ export const GIT_DELETE_EFFECT =
   "In Git mode the delete is a commit that removes the file of each preset. GitOps must prune the presets to delete them from the cluster.";
 
 /**
- * PresetList is the list page of the presets of the two kinds. Each of
- * errors shows above the table. The selected presets that can be deleted
- * go to one delete review. The review closes before its write starts when
- * a preset of it can no longer be deleted. Without mode nothing can be
- * deleted.
+ * PresetList is the list page of the presets. Each of errors shows above the
+ * table. The selected presets that can be deleted go to one delete review.
+ * The review closes before its write starts when a preset of it can no longer
+ * be deleted. Without mode nothing can be deleted.
  */
 export function PresetList({
   rows,
@@ -92,16 +91,6 @@ export function PresetList({
             ? "No preset yet. A cluster that fits no preset sets everything itself."
             : undefined
         }
-        filters={[
-          {
-            key: "kind",
-            label: "Kind",
-            options: PRESET_KINDS.map((k) => ({
-              value: k.slug,
-              label: k.label,
-            })),
-          },
-        ]}
         selection={{ applicableLabel: "unused", onChange: setSelected }}
         columns={[
           { key: "name", label: "Name", sortable: true },
@@ -118,7 +107,6 @@ export function PresetList({
             label: `${row.name} ${kind}`,
             href: presetHref(row.kind, row.name),
             search: `${row.name} ${kind} ${row.description ?? ""}`,
-            filters: { kind: row.id.split("/")[0] },
             applicable: row.deletable,
             sort: {
               name: row.name,

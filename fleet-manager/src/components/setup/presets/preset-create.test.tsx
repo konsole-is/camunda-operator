@@ -164,26 +164,22 @@ describe("PresetCreate", () => {
     ).toBeTruthy();
   });
 
-  it.each([["Cluster", "CamundaClusterPreset", "medium"]] as const)(
-    "creates a copy of a %s preset with the body of its source only",
-    async (label, kind, source) => {
-      const u = user();
-      setup();
-      await u.click(screen.getByRole("radio", { name: label }));
-      await u.selectOptions(copyFrom(), source);
-      await u.type(nameField(), `${source}-copy`);
-      await create(u);
-      const preset = presetsOf(kind, presetFixtures()).find(
-        (p) => p.metadata.name === source,
-      ) as PresetObject;
-      expect(fakeWriter.applied).toEqual([
-        createChange(kind, `${source}-copy`, {
-          body: presetBody(preset) ?? {},
-          description: "",
-        }),
-      ]);
-    },
-  );
+  it("creates a copy of a preset with the body of its source only", async () => {
+    const u = user();
+    setup();
+    await u.selectOptions(copyFrom(), "medium");
+    await u.type(nameField(), "medium-copy");
+    await create(u);
+    const preset = presetsOf("CamundaClusterPreset", presetFixtures()).find(
+      (p) => p.metadata.name === "medium",
+    ) as PresetObject;
+    expect(fakeWriter.applied).toEqual([
+      createChange("CamundaClusterPreset", "medium-copy", {
+        body: presetBody(preset) ?? {},
+        description: "",
+      }),
+    ]);
+  });
 
   it("keeps an empty string, an empty block, and a ConfigMap env entry of the copied body", async () => {
     const sources = presetFixtures();
@@ -281,19 +277,16 @@ describe("PresetCreate", () => {
     expect(spinbutton("Brokers settings", "replicas").value).toBe("3");
   });
 
-  it("checks the name against the presets of the chosen kind", async () => {
+  it("checks the name against the presets", async () => {
     const u = user();
     setup();
     await u.type(nameField(), "medium");
     expect(
-      screen.getAllByText("A preset of this kind with this name exists.")
-        .length,
+      screen.getAllByText("A preset with this name exists.").length,
     ).toBeGreaterThan(0);
     expect(reviewButton().disabled).toBe(true);
     await u.type(nameField(), "-two");
-    expect(
-      screen.queryByText("A preset of this kind with this name exists."),
-    ).toBeNull();
+    expect(screen.queryByText("A preset with this name exists.")).toBeNull();
     expect(reviewButton().disabled).toBe(false);
     await u.clear(nameField());
     await u.type(nameField(), "team.a");
@@ -350,9 +343,6 @@ describe("PresetCreate", () => {
   it("disables the form while changes are off", () => {
     setup({ mode: undefined });
     expect(screen.getByText(CHANGES_OFF)).toBeTruthy();
-    expect(
-      screen.getByRole("radio", { name: "Cluster" }).matches(":disabled"),
-    ).toBe(true);
     expect(copyFrom().matches(":disabled")).toBe(true);
     expect(nameField().matches(":disabled")).toBe(true);
     expect(screen.queryByRole("button", { name: "Review" })).toBeNull();

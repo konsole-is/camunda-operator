@@ -145,18 +145,6 @@ describe("PresetList", () => {
     );
   });
 
-  it("filters by kind", () => {
-    setup();
-    fireEvent.change(screen.getByLabelText("Kind"), {
-      target: { value: "cluster" },
-    });
-    const names = screen
-      .getAllByRole("row")
-      .slice(1)
-      .map((r) => within(r).getAllByRole("cell")[1]?.textContent);
-    expect(names).toEqual([expect.stringMatching(/^medium/), "spare"]);
-  });
-
   it("deletes the selected presets in one write and shows the result", async () => {
     const { actions } = setup();
     fireEvent.click(within(rowOf(/spare/)).getByRole("checkbox"));
