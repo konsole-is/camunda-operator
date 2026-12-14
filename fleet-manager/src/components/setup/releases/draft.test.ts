@@ -450,7 +450,7 @@ describe("saveEffects", () => {
         },
       ),
     ).toEqual([
-      "1 cluster, 1 Elasticsearch cluster, 1 database server use this release. Their pods roll.",
+      "1 cluster, 1 database server use this release. Their pods roll.",
       "The Connectors version changes from 8.9.7 to none for each cluster that does not set its own.",
       "The PostgreSQL version changes from 16 to 17 for each database server that does not set its own.",
     ]);
@@ -481,7 +481,7 @@ describe("saveEffects", () => {
         ...noUsers,
         elasticsearchClusters: ["a/search"],
       }),
-    ).toEqual(["1 Elasticsearch cluster uses this release. Their pods roll."]);
+    ).toEqual([]);
   });
 
   it("names no version change for a kind of user that the release does not have", () => {
@@ -489,9 +489,38 @@ describe("saveEffects", () => {
       saveEffects(
         live,
         { name: "r", spec: { version: "8.9.1" } },
+        { ...noUsers, databaseServers: ["a/db"] },
+      ),
+    ).toEqual(["1 database server uses this release. Their pods roll."]);
+  });
+
+  // The editor keeps spec.elasticsearch, the only field that an
+  // ElasticsearchCluster reads from its release.
+  it("says no pods roll for a release that only an Elasticsearch cluster uses", () => {
+    expect(
+      saveEffects(
+        live,
+        { name: "r", spec: { version: "8.9.1" } },
         { ...noUsers, elasticsearchClusters: ["a/search"] },
       ),
-    ).toEqual(["1 Elasticsearch cluster uses this release. Their pods roll."]);
+    ).toEqual([]);
+  });
+
+  it("names only the cluster when a cluster and an Elasticsearch cluster use the release", () => {
+    expect(
+      saveEffects(
+        live,
+        { name: "r", spec: { version: "8.9.1" } },
+        {
+          ...noUsers,
+          clusters: ["a/one"],
+          elasticsearchClusters: ["a/search"],
+        },
+      ),
+    ).toEqual([
+      "1 cluster uses this release. Their pods roll.",
+      "The Camunda version changes from 8.9.0 to 8.9.1 for each cluster that does not set its own.",
+    ]);
   });
 
   it("says that a claim takes the change when its cluster is made", () => {

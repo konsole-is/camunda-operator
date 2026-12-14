@@ -109,9 +109,7 @@ describe("ReleaseSettings", () => {
       screen.getByRole("region", { name: "Review the release" }),
     );
     expect(
-      review.getByText(
-        "1 cluster, 1 Elasticsearch cluster use this release. Their pods roll.",
-      ),
+      review.getByText("1 cluster uses this release. Their pods roll."),
     ).toBeTruthy();
     expect(
       review.getByText(
