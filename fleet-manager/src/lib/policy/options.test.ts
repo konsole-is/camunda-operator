@@ -304,6 +304,45 @@ describe("claimEditable", () => {
     ]);
   });
 
+  it("shows the schema default of a locked parameter that has no value", () => {
+    const [rule] = claimEditable(
+      reg({
+        parameters: {
+          type: "object",
+          properties: {
+            engine: {
+              type: "string",
+              title: "Engine",
+              default: "elasticsearch",
+            },
+          },
+        },
+      }),
+      undefined,
+    );
+
+    expect(rule).toMatchObject({
+      name: "engine",
+      claimEditable: false,
+      summary: "elasticsearch",
+    });
+  });
+
+  it("shows the value of a locked parameter over its schema default", () => {
+    const [rule] = claimEditable(
+      reg({
+        parameters: {
+          type: "object",
+          properties: { engine: { type: "string", default: "elasticsearch" } },
+        },
+        parameterValues: { engine: "opensearch" },
+      }),
+      undefined,
+    );
+
+    expect(rule).toMatchObject({ summary: "opensearch" });
+  });
+
   it("hides the ARN of a locked role parameter", () => {
     const existingRole = reg(
       {
