@@ -58,6 +58,22 @@ func TestReferencesListsEveryNameOfTheSpecInKindOrder(t *testing.T) {
 	)
 }
 
+func TestReferencesNamesTheSearchServerClasses(t *testing.T) {
+	spec := fleetv1alpha1.EnvironmentSpec{
+		DatabaseServerClasses: []string{"pg"},
+		SearchServerClasses:   []string{"eck"},
+		Releases:              &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"r"}},
+	}
+
+	assert.Equal(
+		t, []reference{
+			{kindDatabaseServerClass, "pg"},
+			{kindSearchServerClass, "eck"},
+			{kindRelease, "r"},
+		}, references(&spec),
+	)
+}
+
 func TestReferencesNamesEachObjectOnce(t *testing.T) {
 	spec := fleetv1alpha1.EnvironmentSpec{
 		Releases: &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"camunda-8-9"}, Default: "camunda-8-9"},
