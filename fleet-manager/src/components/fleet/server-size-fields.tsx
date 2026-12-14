@@ -35,7 +35,7 @@ type Parts = Record<SizeAmountField, string>;
 
 /**
  * ServerSizeFields edits value, the size values that a claim gives a
- * built-in database server. serverClass is the class that the server gets,
+ * built-in server. serverClass is the class that the server gets,
  * and serverSize.environment holds the values that apply without value.
  *
  * With size offers of the class, it offers the size of the environment and

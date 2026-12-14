@@ -102,7 +102,8 @@ import { TopologyView } from "./topology-view";
  * platformConfigs and managementAuthConfigs are cluster-scoped. grants,
  * elasticsearchClusters, and searchServers hold the Grants,
  * ElasticsearchClusters, and SearchServers of the namespace.
- * searchServerClasses are cluster-scoped. fieldDocs holds the help of the settings fields by field key.
+ * searchServerClasses are cluster-scoped. fieldDocs holds the help of the
+ * settings fields by field key.
  * readErrors names each kind whose first read failed: its list is then
  * empty.
  */

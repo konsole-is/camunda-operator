@@ -53,7 +53,7 @@ function parameterKey(registration: string, parameter: string): string {
  * is a field that is checked against its schema, or, with an allowed list, a
  * select or a checkbox group for an array that shows the labels and submits
  * the names. An array whose choices are whole lists is a select of one name.
- * The size values of a built-in database server (OptionView.serverSize) get
+ * The size values of a built-in server (OptionView.serverSize) get
  * ServerSizeFields, with the size offers of the class that the option picks,
  * in place of the rows of the values that they cover. A change of the
  * class removes the size of the size values, so the size of the
