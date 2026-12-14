@@ -127,13 +127,13 @@ func TestAccepted(t *testing.T) {
 			reg:             registrationOf(pluginsv1alpha1.ModeDefault, "", "secondary-storage", "backup-storage"),
 			operatorVersion: "0.3.0",
 			facts: facts{defaultPeers: map[string][]string{
-				"secondary-storage": {"elasticsearch", "opensearch"},
+				"secondary-storage": {"search-server", "opensearch"},
 				"backup-storage":    {"s3"},
 			}},
 			wantStatus: metav1.ConditionFalse,
 			wantReason: pluginsv1alpha1.ReasonDefaultConflict,
 			wantMessage: "In section secondary-storage, these registrations also have mode Default: " +
-				"elasticsearch, opensearch. In section backup-storage, these registrations also have mode Default: s3",
+				"search-server, opensearch. In section backup-storage, these registrations also have mode Default: s3",
 		},
 		{
 			name:            "an Optional registration ignores Default peers",
