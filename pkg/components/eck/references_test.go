@@ -146,3 +146,21 @@ func TestRequiredReferencesKeepsTheOrderAndMergesAnObjectNamedTwice(t *testing.T
 
 	assert.Equal(t, want, RequiredReferences(settings))
 }
+
+// An optional mention adds nothing, so a required mention of the same Secret
+// still asks for the Secret and its key.
+func TestRequiredReferencesKeepsARequiredMentionBesideAnOptionalOne(t *testing.T) {
+	t.Parallel()
+
+	settings := &providersv1.ECKSettingsSpec{
+		ExtraEnv: []corev1.EnvVar{{Name: "K", ValueFrom: secretKey("shared", "k", nil)}},
+		ExtraEnvFrom: []corev1.EnvFromSource{{SecretRef: &corev1.SecretEnvSource{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "shared"},
+			Optional:             new(true),
+		}}},
+	}
+
+	want := []Reference{{Kind: ReferenceKindSecret, Name: "shared", Keys: []string{"k"}}}
+
+	assert.Equal(t, want, RequiredReferences(settings))
+}
