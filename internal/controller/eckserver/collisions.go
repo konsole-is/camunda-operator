@@ -78,19 +78,36 @@ func clusterTaken(server *v1.SearchServer, es *esv1.Elasticsearch) string {
 }
 
 // stageTakenNames reports every derived name of the server that somebody else
-// holds, on the condition of the component that writes that object, over
-// whatever ocf reported there. ocf answers a guard with Blocked, which also
-// means that the user Secret is not there yet, and a blocked user Secret
-// hides the guard. The reasons are the ones that a DatabaseServer reports for
-// the same cases.
+// holds, on the condition of each component that the name stops, over
+// whatever ocf reported there. ocf answers a guard with Blocked and a
+// component that the name turns off with Disabled. For the contract, Blocked
+// also means that the user Secret is not there yet, and a blocked user Secret
+// hides the guard. A component that is off for its own reason keeps it. The
+// reasons are the ones that a DatabaseServer reports for the same cases.
 func stageTakenNames(server *v1.SearchServer, resolved resolvedSpec) {
+	cluster := resolved.clusterTaken
+	keystore, metrics, contract := "", "", cluster
+	if resolved.storage.Keystore() {
+		keystore = cluster
+	}
+	if eck.MonitoringEnabled(resolved.values) {
+		metrics = cluster
+	}
+	if resolved.contractTaken != "" {
+		contract = ""
+	}
+
 	taken := []struct {
 		conditionType string
 		reason        string
 		message       string
 	}{
 		{v1.ConditionStorageContractReady, v1.ReasonContractTaken, resolved.contractTaken},
-		{v1.ConditionElasticsearchReady, v1.ReasonClusterTaken, resolved.clusterTaken},
+		{v1.ConditionStorageContractReady, v1.ReasonClusterTaken, contract},
+		{v1.ConditionElasticsearchReady, v1.ReasonClusterTaken, cluster},
+		{v1.ConditionCredentialsReady, v1.ReasonClusterTaken, cluster},
+		{v1.ConditionKeystoreReady, v1.ReasonClusterTaken, keystore},
+		{v1.ConditionMetricsReady, v1.ReasonClusterTaken, metrics},
 	}
 
 	for _, held := range taken {

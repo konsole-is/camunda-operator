@@ -26,9 +26,11 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/objectstore"
 )
 
 // A SearchConfig of the name the server publishes is the server's only while
@@ -198,6 +200,96 @@ func TestStageTakenNamesReportsTheHolder(t *testing.T) {
 		assert.Equal(t, want.reason, condition.Reason, conditionType)
 		assert.Equal(t, want.message, condition.Message, conditionType)
 		assert.Equal(t, int64(3), condition.ObservedGeneration, conditionType)
+	}
+}
+
+// A taken ECK resource stops every component that writes an object that its
+// cluster reads, so each of their conditions names it. A component that is
+// off for its own reason keeps that reason, and a taken SearchConfig keeps
+// its own reason.
+func TestStageTakenNamesNamesTheClusterOnEveryComponentThatItStops(t *testing.T) {
+	t.Parallel()
+
+	cluster := eck.ClusterTakenMessage("search", nil)
+	contract := eck.ContractTakenMessage("search-config", nil)
+	monitoring := eck.Resolved{Monitoring: &providersv1.MonitoringSpec{
+		ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
+	}}
+	keystore := &eck.SnapshotStorage{
+		Config: &v1.ObjectStorageConfig{Spec: v1.ObjectStorageConfigSpec{
+			Type: v1.ObjectStorageTypeS3,
+			S3: &v1.S3Storage{
+				BucketName: "camunda-backups",
+				Auth:       v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeCredentials},
+			},
+		}},
+		Credentials: &objectstore.Credentials{AccessKeyID: "id", SecretAccessKey: "secret"},
+	}
+	require.True(t, keystore.Keystore())
+
+	all := []string{
+		v1.ConditionCredentialsReady, v1.ConditionKeystoreReady, v1.ConditionElasticsearchReady,
+		v1.ConditionStorageContractReady, v1.ConditionMetricsReady,
+	}
+	tests := []struct {
+		name     string
+		resolved resolvedSpec
+		want     map[string]string
+	}{
+		{
+			name:     "every component on",
+			resolved: resolvedSpec{values: monitoring, storage: keystore, clusterTaken: cluster},
+			want: map[string]string{
+				v1.ConditionCredentialsReady:     v1.ReasonClusterTaken,
+				v1.ConditionKeystoreReady:        v1.ReasonClusterTaken,
+				v1.ConditionElasticsearchReady:   v1.ReasonClusterTaken,
+				v1.ConditionStorageContractReady: v1.ReasonClusterTaken,
+				v1.ConditionMetricsReady:         v1.ReasonClusterTaken,
+			},
+		},
+		{
+			name:     "no keystore and no monitoring",
+			resolved: resolvedSpec{clusterTaken: cluster},
+			want: map[string]string{
+				v1.ConditionCredentialsReady:     v1.ReasonClusterTaken,
+				v1.ConditionKeystoreReady:        "Earlier",
+				v1.ConditionElasticsearchReady:   v1.ReasonClusterTaken,
+				v1.ConditionStorageContractReady: v1.ReasonClusterTaken,
+				v1.ConditionMetricsReady:         "Earlier",
+			},
+		},
+		{
+			name:     "the SearchConfig taken too",
+			resolved: resolvedSpec{clusterTaken: cluster, contractTaken: contract},
+			want: map[string]string{
+				v1.ConditionCredentialsReady:     v1.ReasonClusterTaken,
+				v1.ConditionKeystoreReady:        "Earlier",
+				v1.ConditionElasticsearchReady:   v1.ReasonClusterTaken,
+				v1.ConditionStorageContractReady: v1.ReasonContractTaken,
+				v1.ConditionMetricsReady:         "Earlier",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := &v1.SearchServer{}
+			for _, conditionType := range all {
+				server.Status.Conditions = append(server.Status.Conditions, metav1.Condition{
+					Type: conditionType, Status: metav1.ConditionFalse, Reason: "Earlier",
+				})
+			}
+
+			stageTakenNames(server, tt.resolved)
+
+			for conditionType, reason := range tt.want {
+				condition := meta.FindStatusCondition(server.Status.Conditions, conditionType)
+				require.NotNil(t, condition, conditionType)
+				assert.Equal(t, reason, condition.Reason, conditionType)
+			}
+		})
 	}
 }
 
