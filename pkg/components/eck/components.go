@@ -91,7 +91,8 @@ func (r RequestedStorage) annotations() map[string]string {
 //
 // The ServiceAccount is always rendered, and the pods always run under it.
 // When another owner controls an account of that name, the component reports
-// Blocked and applies neither resource. A deletion removes only an account
+// Blocked and applies neither resource. When another owner controls an ECK
+// resource of that name, the component reports Blocked and leaves it as it is. A deletion removes only an account
 // that carries the owner reference of server.
 //
 // The ECK resource carries requested in RequestedStorageSizeAnnotation and
@@ -125,7 +126,7 @@ func ElasticsearchComponent(
 		WithName("elasticsearch").
 		WithConditionType(v1.ConditionElasticsearchReady).
 		WithResource(account, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
-		WithResource(elasticsearch, component.DeleteOnlyIfOwned()).
+		WithResource(elasticsearch, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		WithGracePeriod(gracePeriod).
 		Suspend(values.Suspend).
 		Build()
@@ -362,7 +363,9 @@ func retainsVolumes(values Resolved) bool {
 // carries the engine of values, the in-cluster HTTPS endpoint, the user
 // Secret, the CA Secret of ECK, and the instance count, which suspension does
 // not change. A read-only registration of the user Secret blocks the
-// contract while that Secret is absent.
+// contract while that Secret is absent. When another owner controls a
+// SearchConfig of that name, the component reports Blocked and leaves it as it
+// is.
 //
 // registered is the snapshot repository that Elasticsearch last confirmed,
 // which the caller reads from status.snapshotRepository. The contract carries
@@ -414,6 +417,6 @@ func StorageContractComponent(
 		WithName("storage-contract").
 		WithConditionType(v1.ConditionStorageContractReady).
 		WithResource(userSecret, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
-		WithResource(contract).
+		WithResource(contract, component.BlockOnForeignController()).
 		Build()
 }

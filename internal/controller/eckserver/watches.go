@@ -85,7 +85,7 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		For(&v1.SearchServer{})
 
 	if r.eckInstalled {
-		controller = controller.Owns(&esv1.Elasticsearch{})
+		controller = controller.Watches(&esv1.Elasticsearch{}, enqueueForElasticsearch())
 	} else {
 		mgr.GetLogger().Info(
 			"ECK Elasticsearch CRD not found, every SearchServer of an ECK class reports ECKNotInstalled " +
@@ -95,7 +95,7 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 
 	return controller.
 		Owns(&corev1.Secret{}, builder.OnlyMetadata).
-		Owns(&v1.SearchConfig{}).
+		Watches(&v1.SearchConfig{}, r.enqueueForSearchConfig()).
 		Owns(&appsv1.Deployment{}).
 		Owns(&corev1.Service{}).
 		Watches(&v1.SearchServerClass{}, eck.Controller.EnqueueServers(mgr.GetClient())).
@@ -262,32 +262,65 @@ func (r *Reconciler) enqueueForConfigMap() handler.EventHandler {
 	})
 }
 
+// enqueueForElasticsearch maps an ECK resource event to the server of its
+// name, whoever controls the resource. A server blocked on a resource that
+// another owner holds hears of its removal only this way.
+func enqueueForElasticsearch() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
+		return []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(o)}}
+	})
+}
+
+// enqueueForSearchConfig maps a SearchConfig event to each server of its
+// namespace whose spec.searchConfig names it, whoever controls it. A server
+// blocked on a SearchConfig that another owner holds hears of its removal
+// only this way.
+func (r *Reconciler) enqueueForSearchConfig() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		return r.serversInNamespaceOf(ctx, "SearchConfig", o, func(server *v1.SearchServer) bool {
+			return server.Spec.SearchConfig == o.GetName()
+		})
+	})
+}
+
 // enqueueForServiceAccount maps a ServiceAccount event to each server of its
 // namespace that runs its pods under that account name, whoever controls the
 // account. A server blocked on an account that another owner holds hears of
 // its removal only this way.
 func (r *Reconciler) enqueueForServiceAccount() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		var servers v1.SearchServerList
-		if err := r.List(ctx, &servers, client.InNamespace(o.GetNamespace())); err != nil {
-			logf.FromContext(ctx).Error(
-				err, "Could not list SearchServers for a ServiceAccount event",
-				"serviceAccount", client.ObjectKeyFromObject(o),
-			)
-			return nil
-		}
-
-		var requests []reconcile.Request
-		for i := range servers.Items {
-			if eck.ServiceAccountName(&servers.Items[i]) == o.GetName() {
-				requests = append(requests, reconcile.Request{
-					NamespacedName: client.ObjectKeyFromObject(&servers.Items[i]),
-				})
-			}
-		}
-
-		return requests
+		return r.serversInNamespaceOf(ctx, "ServiceAccount", o, func(server *v1.SearchServer) bool {
+			return eck.ServiceAccountName(server) == o.GetName()
+		})
 	})
+}
+
+// serversInNamespaceOf returns a request for each server of the namespace of
+// obj, an object of the given kind, that match accepts.
+func (r *Reconciler) serversInNamespaceOf(
+	ctx context.Context,
+	kind string,
+	obj client.Object,
+	match func(*v1.SearchServer) bool,
+) []reconcile.Request {
+	var servers v1.SearchServerList
+	if err := r.List(ctx, &servers, client.InNamespace(obj.GetNamespace())); err != nil {
+		logf.FromContext(ctx).Error(
+			err, "Could not list SearchServers for an event", "kind", kind, "object", client.ObjectKeyFromObject(obj),
+		)
+		return nil
+	}
+
+	var requests []reconcile.Request
+	for i := range servers.Items {
+		if match(&servers.Items[i]) {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: client.ObjectKeyFromObject(&servers.Items[i]),
+			})
+		}
+	}
+
+	return requests
 }
 
 // enqueueForDataClaim maps a PersistentVolumeClaim event to the server that
