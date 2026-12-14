@@ -1,0 +1,163 @@
+{
+  "components": {
+    "setup-presets-presetlist": {
+      "id": "setup-presets-presetlist",
+      "path": "./src/components/setup/presets/preset-list.stories.tsx",
+      "name": "PresetList",
+      "description": "PresetList is the list page of the presets of the two kinds. Each of\nerrors shows above the table. The selected presets that can be deleted\ngo to one delete review. The review closes before its write starts when\na preset of it can no longer be deleted. Without mode nothing can be\ndeleted.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PresetList",
+        "exportName": "PresetList",
+        "filePath": "src/components/setup/presets/preset-list.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "PresetRow[]",
+              "element": {
+                "name": "PresetRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-list.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-list.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-list.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "PresetActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-list.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "PresetRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "PresetRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "PresetRow[]"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PresetActions"
+          },
+          "table": {
+            "type": {
+              "summary": "PresetActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}

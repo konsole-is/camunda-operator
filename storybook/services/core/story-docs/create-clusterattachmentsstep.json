@@ -1,0 +1,388 @@
+{
+  "components": {
+    "create-clusterattachmentsstep": {
+      "id": "create-clusterattachmentsstep",
+      "name": "ClusterAttachmentsStepHarness",
+      "path": "./src/components/create/cluster-attachments-step.stories.tsx",
+      "import": "import { ClusterAttachmentsStep } from './cluster-attachments-step';\nimport { WizardStepper } from '@/components/fleet/wizard-stepper';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "create-clusterattachmentsstep--optimize-with-access": {
+          "id": "create-clusterattachmentsstep--optimize-with-access",
+          "name": "Optimize with access",
+          "snippet": "const OptimizeWithAccess = (args) => <ClusterAttachmentsStepHarness\n  key={JSON.stringify(args)}\n  initial={{ optimize: { managementAuthConfigRef: \"central\" } }}\n  access\n  summary={summary({ optimizeUrl: true })}\n  managementAuthConfigs={[\"central\", \"keycloak\"]}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n/>;",
+          "template": [
+            "const OptimizeWithAccess = (args) => <ClusterAttachmentsStepHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "initial",
+              "text": "\n  initial={{ optimize: { managementAuthConfigRef: \"central\" } }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "access",
+              "text": "\n  access",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n  summary={summary({ optimizeUrl: true })}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "managementAuthConfigs",
+              "text": "\n  managementAuthConfigs={[\"central\", \"keycloak\"]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initial",
+                "access",
+                "summary",
+                "managementAuthConfigs",
+                "set",
+                "reset",
+                "invalid"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `summary` could not be resolved statically."
+        },
+        "create-clusterattachmentsstep--optimize-without-access": {
+          "id": "create-clusterattachmentsstep--optimize-without-access",
+          "name": "Optimize without access",
+          "snippet": "const OptimizeWithoutAccess = (args) => <ClusterAttachmentsStepHarness\n  key={JSON.stringify(args)}\n  initial={{\n    optimize: {\n      managementAuthConfigRef: \"central\",\n      externalUrl: \"https://optimize.orders.example.com\",\n    },\n    backupSchedule: {\n      schedule: \"0 2 * * *\",\n      retained: { completed: 7, failed: 2 },\n    },\n  }}\n  access={false}\n  summary={summary()}\n  managementAuthConfigs={[\"central\", \"keycloak\"]}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n/>;",
+          "template": [
+            "const OptimizeWithoutAccess = (args) => <ClusterAttachmentsStepHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "initial",
+              "text": "\n  initial={{\n    optimize: {\n      managementAuthConfigRef: \"central\",\n      externalUrl: \"https://optimize.orders.example.com\",\n    },\n    backupSchedule: {\n      schedule: \"0 2 * * *\",\n      retained: { completed: 7, failed: 2 },\n    },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "access",
+              "text": "\n  access={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n  summary={summary()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "managementAuthConfigs",
+              "text": "\n  managementAuthConfigs={[\"central\", \"keycloak\"]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initial",
+                "access",
+                "summary",
+                "managementAuthConfigs",
+                "set",
+                "reset",
+                "invalid"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `summary` could not be resolved statically."
+        },
+        "create-clusterattachmentsstep--postgre-sql-secondary-storage": {
+          "id": "create-clusterattachmentsstep--postgre-sql-secondary-storage",
+          "name": "PostgreSQL secondary storage",
+          "snippet": "const PostgreSQLSecondaryStorage = (args) => <ClusterAttachmentsStepHarness\n  key={JSON.stringify(args)}\n  initial={undefined}\n  access={false}\n  summary={summary({ secondaryStorageType: \"rdbms\" })}\n  managementAuthConfigs={[\"central\", \"keycloak\"]}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n/>;",
+          "template": [
+            "const PostgreSQLSecondaryStorage = (args) => <ClusterAttachmentsStepHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "initial",
+              "text": "\n  initial={undefined}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "access",
+              "text": "\n  access={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n  summary={summary({ secondaryStorageType: \"rdbms\" })}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "managementAuthConfigs",
+              "text": "\n  managementAuthConfigs={[\"central\", \"keycloak\"]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initial",
+                "access",
+                "summary",
+                "managementAuthConfigs",
+                "set",
+                "reset",
+                "invalid"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `summary` could not be resolved statically."
+        },
+        "create-clusterattachmentsstep--no-management-auth-config": {
+          "id": "create-clusterattachmentsstep--no-management-auth-config",
+          "name": "No ManagementAuthConfig",
+          "snippet": "const NoManagementAuthConfig = (args) => <ClusterAttachmentsStepHarness\n  key={JSON.stringify(args)}\n  initial={undefined}\n  access={false}\n  summary={summary()}\n  managementAuthConfigs={[]}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n/>;",
+          "template": [
+            "const NoManagementAuthConfig = (args) => <ClusterAttachmentsStepHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "initial",
+              "text": "\n  initial={undefined}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "access",
+              "text": "\n  access={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n  summary={summary()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "managementAuthConfigs",
+              "text": "\n  managementAuthConfigs={[]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initial",
+                "access",
+                "summary",
+                "managementAuthConfigs",
+                "set",
+                "reset",
+                "invalid"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `summary` could not be resolved statically."
+        },
+        "create-clusterattachmentsstep--schedule-without-backup-storage": {
+          "id": "create-clusterattachmentsstep--schedule-without-backup-storage",
+          "name": "Schedule without backup storage",
+          "snippet": "const ScheduleWithoutBackupStorage = (args) => <ClusterAttachmentsStepHarness\n  key={JSON.stringify(args)}\n  initial={undefined}\n  access={false}\n  summary={summary({ backupStorage: undefined })}\n  managementAuthConfigs={[\"central\", \"keycloak\"]}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n/>;",
+          "template": [
+            "const ScheduleWithoutBackupStorage = (args) => <ClusterAttachmentsStepHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "initial",
+              "text": "\n  initial={undefined}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "access",
+              "text": "\n  access={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "summary",
+              "text": "\n  summary={summary({ backupStorage: undefined })}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "managementAuthConfigs",
+              "text": "\n  managementAuthConfigs={[\"central\", \"keycloak\"]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initial",
+                "access",
+                "summary",
+                "managementAuthConfigs",
+                "set",
+                "reset",
+                "invalid"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `summary` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

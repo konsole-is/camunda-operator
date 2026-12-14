@@ -1,0 +1,90 @@
+{
+  "components": {
+    "cluster-endpointstab": {
+      "id": "cluster-endpointstab",
+      "name": "EndpointsTab",
+      "path": "./src/components/cluster/endpoints-tab.stories.tsx",
+      "import": "import { EndpointsTab } from './endpoints-tab';\nimport { endpointRows } from './endpoints';\nimport { planeEndpointRows } from '@/components/planes/plane-endpoints';",
+      "stories": {
+        "cluster-endpointstab--embedded-apps-and-an-optimize": {
+          "id": "cluster-endpointstab--embedded-apps-and-an-optimize",
+          "name": "Embedded apps and an Optimize",
+          "snippet": "const EmbeddedAppsAndAnOptimize = () => (\n  <EndpointsTab\n    rows={endpointRows({\n      cluster,\n      spec: { connectors: { enabled: true } } as CamundaClusterSpec,\n      optimizes: [optimize],\n      accessOutputs: { grpcHost: \"grpc.orders.example.com:443\" },\n    })}\n  />\n);",
+          "template": [
+            "const EmbeddedAppsAndAnOptimize = () => (\n  <EndpointsTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={endpointRows({\n      cluster,\n      spec: { connectors: { enabled: true } } as CamundaClusterSpec,\n      optimizes: [optimize],\n      accessOutputs: { grpcHost: \"grpc.orders.example.com:443\" },\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `cluster`, `CamundaClusterSpec`, `optimize` could not be resolved statically."
+        },
+        "cluster-endpointstab--no-endpoints-yet": {
+          "id": "cluster-endpointstab--no-endpoints-yet",
+          "name": "No endpoints yet",
+          "snippet": "const NoEndpointsYet = () => <EndpointsTab rows={[]} />;",
+          "template": [
+            "const NoEndpointsYet = () => <EndpointsTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "cluster-endpointstab--a-plane-without-console": {
+          "id": "cluster-endpointstab--a-plane-without-console",
+          "name": "A plane without Console",
+          "snippet": "const APlaneWithoutConsole = () => (\n  <EndpointsTab rows={planeEndpointRows(plane)} />\n);",
+          "template": [
+            "const APlaneWithoutConsole = () => (\n  <EndpointsTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={planeEndpointRows(plane)}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `plane` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

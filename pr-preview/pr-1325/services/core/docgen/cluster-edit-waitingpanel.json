@@ -1,0 +1,77 @@
+{
+  "components": {
+    "cluster-edit-waitingpanel": {
+      "id": "cluster-edit-waitingpanel",
+      "path": "./src/components/cluster/edit/waiting-panel.stories.tsx",
+      "name": "WaitingPanel",
+      "description": "WaitingPanel says that Review waits for GitOps, with text, and offers\nStop waiting.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "WaitingPanel",
+        "exportName": "WaitingPanel",
+        "filePath": "src/components/cluster/edit/waiting-panel.tsx",
+        "props": {
+          "text": {
+            "name": "text",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/edit/waiting-panel.tsx"
+              }
+            ]
+          },
+          "onStopWaiting": {
+            "name": "onStopWaiting",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/edit/waiting-panel.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "text": {
+          "name": "text",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onStopWaiting": {
+          "name": "onStopWaiting",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

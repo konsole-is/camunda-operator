@@ -1,0 +1,48 @@
+{
+  "components": {
+    "fleet-setupnav": {
+      "id": "fleet-setupnav",
+      "path": "./src/components/fleet/setup-nav.stories.tsx",
+      "name": "SetupNav",
+      "description": "SetupNav is the side navigation of the Setup pages. It marks the Setup page\nof the current path, on its list page and on its detail pages. pathname\nreplaces the route path, for a story.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "SetupNav",
+        "exportName": "SetupNav",
+        "filePath": "src/components/fleet/setup-nav.tsx",
+        "props": {
+          "pathname": {
+            "name": "pathname",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/setup-nav.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "pathname": {
+          "name": "pathname",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

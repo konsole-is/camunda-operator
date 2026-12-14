@@ -1,0 +1,79 @@
+{
+  "components": {
+    "ui-tabs": {
+      "id": "ui-tabs",
+      "name": "Tabs",
+      "path": "./src/components/ui/tabs.stories.tsx",
+      "import": "import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "ui-tabs--default": {
+          "id": "ui-tabs--default",
+          "name": "Default",
+          "snippet": "const Default = () => <Tabs defaultValue=\"overview\" onValueChange={fn()}>\n  <TabsList>\n    <TabsTrigger value=\"overview\">Overview</TabsTrigger>\n    <TabsTrigger value=\"logs\">Logs</TabsTrigger>\n  </TabsList>\n  <TabsContent value=\"overview\">Overview of the cluster</TabsContent>\n  <TabsContent value=\"logs\">Logs of the cluster</TabsContent>\n</Tabs>;",
+          "template": [
+            "const Default = () => <Tabs",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"overview\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onValueChange",
+              "text": " onValueChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "onValueChange",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">\n  <TabsList>\n    <TabsTrigger value=\"overview\">Overview</TabsTrigger>\n    <TabsTrigger value=\"logs\">Logs</TabsTrigger>\n  </TabsList>\n  <TabsContent value=\"overview\">Overview of the cluster</TabsContent>\n  <TabsContent value=\"logs\">Logs of the cluster</TabsContent>\n</Tabs>;"
+          ]
+        },
+        "ui-tabs--line": {
+          "id": "ui-tabs--line",
+          "name": "Line",
+          "snippet": "const Line = () => <Tabs defaultValue=\"overview\" onValueChange={fn()}>\n  <TabsList variant=\"line\">\n    <TabsTrigger value=\"overview\">Overview</TabsTrigger>\n    <TabsTrigger value=\"logs\">Logs</TabsTrigger>\n  </TabsList>\n  <TabsContent value=\"overview\">Overview of the cluster</TabsContent>\n  <TabsContent value=\"logs\">Logs of the cluster</TabsContent>\n</Tabs>;",
+          "template": [
+            "const Line = () => <Tabs",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"overview\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onValueChange",
+              "text": " onValueChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "onValueChange",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">\n  <TabsList variant=\"line\">\n    <TabsTrigger value=\"overview\">Overview</TabsTrigger>\n    <TabsTrigger value=\"logs\">Logs</TabsTrigger>\n  </TabsList>\n  <TabsContent value=\"overview\">Overview of the cluster</TabsContent>\n  <TabsContent value=\"logs\">Logs of the cluster</TabsContent>\n</Tabs>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

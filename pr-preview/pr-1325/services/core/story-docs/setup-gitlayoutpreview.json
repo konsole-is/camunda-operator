@@ -1,0 +1,130 @@
+{
+  "components": {
+    "setup-gitlayoutpreview": {
+      "id": "setup-gitlayoutpreview",
+      "name": "GitLayoutPreview",
+      "path": "./src/components/setup/git-layout-preview.stories.tsx",
+      "import": "import { GitLayoutPreview } from './git-layout-preview';\nimport { KindMap } from '@/lib/k8s/kinds';",
+      "stories": {
+        "setup-gitlayoutpreview--under-a-folder": {
+          "id": "setup-gitlayoutpreview--under-a-folder",
+          "name": "Under a folder",
+          "snippet": "const UnderAFolder = () => (\n  <GitLayoutPreview\n    path=\"clusters/prod\"\n    namespaced={KindMap.CamundaClusterClaim}\n    clusterScoped={KindMap.Environment}\n  />\n);",
+          "template": [
+            "const UnderAFolder = () => (\n  <GitLayoutPreview",
+            {
+              "kind": "attr",
+              "arg": "path",
+              "text": "\n    path=\"clusters/prod\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespaced",
+              "text": "\n    namespaced={KindMap.CamundaClusterClaim}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterScoped",
+              "text": "\n    clusterScoped={KindMap.Environment}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "path",
+                "namespaced",
+                "clusterScoped"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-gitlayoutpreview--at-the-root": {
+          "id": "setup-gitlayoutpreview--at-the-root",
+          "name": "At the root",
+          "snippet": "const AtTheRoot = () => (\n  <GitLayoutPreview\n    path=\"\"\n    namespaced={KindMap.CamundaClusterClaim}\n    clusterScoped={KindMap.Environment}\n  />\n);",
+          "template": [
+            "const AtTheRoot = () => (\n  <GitLayoutPreview",
+            {
+              "kind": "attr",
+              "arg": "path",
+              "text": "\n    path=\"\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespaced",
+              "text": "\n    namespaced={KindMap.CamundaClusterClaim}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterScoped",
+              "text": "\n    clusterScoped={KindMap.Environment}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "path",
+                "namespaced",
+                "clusterScoped"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-gitlayoutpreview--invalid-path": {
+          "id": "setup-gitlayoutpreview--invalid-path",
+          "name": "Invalid path",
+          "snippet": "const InvalidPath = () => (\n  <GitLayoutPreview\n    path=\"a/../b\"\n    namespaced={KindMap.CamundaClusterClaim}\n    clusterScoped={KindMap.Environment}\n  />\n);",
+          "template": [
+            "const InvalidPath = () => (\n  <GitLayoutPreview",
+            {
+              "kind": "attr",
+              "arg": "path",
+              "text": "\n    path=\"a/../b\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespaced",
+              "text": "\n    namespaced={KindMap.CamundaClusterClaim}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterScoped",
+              "text": "\n    clusterScoped={KindMap.Environment}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "path",
+                "namespaced",
+                "clusterScoped"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
