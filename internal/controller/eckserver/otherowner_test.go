@@ -61,18 +61,6 @@ func expectUntouched(obj, fresh client.Object) {
 	}, 3*time.Second, interval).Should(Succeed())
 }
 
-// expectReasonCleared waits until the condition of server carries a reason
-// other than reason.
-func expectReasonCleared(server *v1.SearchServer, conditionType, reason string) {
-	GinkgoHelper()
-
-	Eventually(func(g Gomega) {
-		condition := meta.FindStatusCondition(latestServer(g, server).Status.Conditions, conditionType)
-		g.Expect(condition).NotTo(BeNil())
-		g.Expect(condition.Reason).NotTo(Equal(reason))
-	}, timeout, interval).Should(Succeed())
-}
-
 // Two owners can name one object: two servers can name one SearchConfig, a
 // person can write the SearchConfig that a server names, and an
 // ElasticsearchCluster uses the name of a server for its ECK resource. The
@@ -117,7 +105,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 			g.Expect(metav1.IsControlledBy(&contract, latestServer(g, server))).To(BeTrue())
 			g.Expect(contract.Spec.Endpoint).To(Equal(eck.HTTPEndpoint(server)))
 		}, timeout, interval).Should(Succeed())
-		expectReasonCleared(server, v1.ConditionStorageContractReady, v1.ReasonContractTaken)
+		expectConditionReason(server, v1.ConditionStorageContractReady, metav1.ConditionTrue, v1.ReasonHealthy)
 	})
 
 	// A SearchConfig that a person wrote names a search engine that the
@@ -164,7 +152,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 			g.Expect(metav1.IsControlledBy(&contract, latestServer(g, server))).To(BeTrue())
 			g.Expect(contract.Spec.Endpoint).To(Equal(eck.HTTPEndpoint(server)))
 		}, timeout, interval).Should(Succeed())
-		expectReasonCleared(server, v1.ConditionStorageContractReady, v1.ReasonContractTaken)
+		expectConditionReason(server, v1.ConditionStorageContractReady, metav1.ConditionTrue, v1.ReasonHealthy)
 	})
 
 	It("writes no ECK resource that another owner controls, and takes the name once it is free", func() {
@@ -197,7 +185,8 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
 			g.Expect(metav1.IsControlledBy(es, latestServer(g, server))).To(BeTrue())
 		})
-		expectReasonCleared(server, v1.ConditionElasticsearchReady, v1.ReasonClusterTaken)
+		makeHealthy(server)
+		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionTrue, v1.ReasonHealthy)
 	})
 
 	// An ECK resource that a person wrote holds data that the server did not
