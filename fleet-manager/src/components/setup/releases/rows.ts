@@ -7,8 +7,8 @@ import {
   type ReleaseUsage,
   releaseUsage,
 } from "@/lib/usage";
-import { searchServerVersion } from "./draft";
 import { environmentLabel } from "./environments";
+import { searchServerVersion } from "./search-server-versions";
 import type { ReleasesData } from "./sources";
 
 /** EnvironmentName is the name of an environment and the label that the page shows. */

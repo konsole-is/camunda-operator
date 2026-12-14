@@ -46,15 +46,17 @@ import {
   draftOf,
   RELEASE_CHANGE_NOTICE,
   saveEffects,
-  searchServerVersion,
   updateChange,
-  withSearchServerVersion,
 } from "./draft";
 import { namedSecretRefs } from "./env";
 import { EnvScopes, OTHER_SOURCE_REASON } from "./env-scopes";
 import { releaseImages } from "./images";
 import { ImagesPanel } from "./images-panel";
 import type { ReleaseActions } from "./release-detail";
+import {
+  searchServerVersion,
+  withSearchServerVersion,
+} from "./search-server-versions";
 import type { ReleasesData } from "./sources";
 
 const LIST_HREF = "/setup/releases";

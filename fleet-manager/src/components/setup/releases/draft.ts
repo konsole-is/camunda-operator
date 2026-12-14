@@ -12,6 +12,7 @@ import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 import { usedByText } from "./rows";
+import { searchServerVersion } from "./search-server-versions";
 
 const KIND = "CamundaRelease";
 const API_VERSION = apiVersionOf(KindMap[KIND]);
@@ -19,39 +20,6 @@ const API_VERSION = apiVersionOf(KindMap[KIND]);
 /** RELEASE_CHANGE_NOTICE is the notice above the save of a release that exists. */
 export const RELEASE_CHANGE_NOTICE =
   "A change reaches every resource that uses this release. Their pods roll. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.";
-
-/** SearchEngine is a search engine that spec.searchServer.versions holds a version for. */
-export type SearchEngine = NonNullable<
-  NonNullable<CamundaReleaseSpec["searchServer"]>["versions"]
->[number]["engine"];
-
-/** searchServerVersion returns the version of the entry of engine in spec.searchServer.versions, or undefined without one. */
-export function searchServerVersion(
-  spec: CamundaReleaseSpec,
-  engine: SearchEngine,
-): string | undefined {
-  return spec.searchServer?.versions?.find((v) => v.engine === engine)?.version;
-}
-
-/**
- * withSearchServerVersion returns a copy of spec whose entry of engine in
- * spec.searchServer.versions has version. It adds the entry when spec has
- * none, and keeps an entry with an empty version, which specOf drops.
- */
-export function withSearchServerVersion(
-  spec: CamundaReleaseSpec,
-  engine: SearchEngine,
-  version: string,
-): CamundaReleaseSpec {
-  const versions = spec.searchServer?.versions ?? [];
-  const next = versions.some((v) => v.engine === engine)
-    ? versions.map((v) => (v.engine === engine ? { ...v, version } : v))
-    : [...versions, { engine, version }];
-  return {
-    ...spec,
-    searchServer: { ...spec.searchServer, versions: next },
-  };
-}
 
 /** ReleaseDraft is the form of one release: its name and the spec as the admin edits it. */
 export type ReleaseDraft = { name: string; spec: CamundaReleaseSpec };
