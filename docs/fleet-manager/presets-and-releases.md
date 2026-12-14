@@ -71,7 +71,7 @@ In Git mode, the button of the review is **Push the delete to Git**. GitOps must
 
 ## Releases
 
-Clusters, search servers, Elasticsearch clusters, and database servers name a release. The page **Setup > Releases** lists the releases with their Camunda, Connectors, Elasticsearch, and PostgreSQL versions, and these facts:
+Clusters, search servers, and database servers name a release. The page **Setup > Releases** lists the releases with their Camunda, Connectors, Elasticsearch, and PostgreSQL versions, and these facts:
 
 | Fact | Meaning |
 | --- | --- |
