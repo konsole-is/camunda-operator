@@ -1,4 +1,8 @@
 import type { CamundaClusterClaim } from "../../src/generated/crds/camundaclusterclaim";
+import type { Environment } from "../../src/generated/crds/environment";
+import type { PluginRegistration } from "../../src/generated/crds/pluginregistration";
+import { resolve } from "../../src/lib/policy/resolve";
+import type { PluginSelection } from "../../src/lib/policy/types";
 import { kubeRequest } from "../../test/scenarios/kube";
 import { docShot } from "./docs-shot";
 import { expect, test } from "./fixture";
@@ -119,6 +123,27 @@ test("creates a cluster with a new namespace and a new search server", async ({
   expect(claim.metadata.managedFields?.map((f) => f.manager)).toContain(
     "fleet-manager",
   );
+
+  // A search server of an ECK class without a storage size never gets ready.
+  const environment = await kubeRequest<Environment>(
+    scenario.admin,
+    "GET",
+    "/apis/fleet.camunda.io/v1alpha1/environments/apps",
+  );
+  const registrations = await kubeRequest<{ items: PluginRegistration[] }>(
+    scenario.admin,
+    "GET",
+    "/apis/plugins.camunda.io/v1alpha1/pluginregistrations",
+  );
+  expect(
+    resolve({
+      environment,
+      registrations: registrations.items,
+      selections: (claim.spec.plugins ?? []) as PluginSelection[],
+    }),
+  ).toMatchObject({
+    value: { requests: [{ parameters: { storageSize: "20Gi" } }] },
+  });
 });
 
 test("refuses a claim name over 29 characters for a search server", async ({

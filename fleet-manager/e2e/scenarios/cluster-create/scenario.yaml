@@ -3,7 +3,7 @@ description: >-
   An Environment Apps that lets a claim create its namespace with the
   label team, and that asks for a new search server as secondary storage.
   A claim picks the class eck or search-small of the search server and
-  its size. It also allows a new PostgreSQL server of the class
+  its size, and the Environment gives its storage size. It also allows a new PostgreSQL server of the class
   cloudnative-pg, whose class and size values a claim sets. One namespace, apps-existing, belongs to it. The cluster create flow writes a new namespace and a
   claim in it. No controller runs while the page test runs.
 seed:
@@ -94,6 +94,8 @@ seed:
         search-server:
           class:
             claimEditable: true
+          storageSize:
+            value: "20Gi"
           overrides:
             claimEditable: true
         database-server:

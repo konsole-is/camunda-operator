@@ -368,6 +368,9 @@ metadata:
             f:overrides:
               .: {}
               f:claimEditable: {}
+            f:storageSize:
+              .: {}
+              f:value: {}
         f:platformConfigRef: {}
         f:presets:
           f:camundaCluster:
@@ -435,6 +438,8 @@ spec:
         claimEditable: true
       overrides:
         claimEditable: true
+      storageSize:
+        value: 20Gi
   platformConfigRef: default-platform
   presets:
     camundaCluster:
