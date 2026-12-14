@@ -124,8 +124,8 @@ func ResolveSettings(
 }
 
 // CheckEngine returns a failure with reason v1.ReasonEngineNotServed when the
-// class of spec cannot run the engine of spec, or nil when it can. The class
-// eck runs only elasticsearch.
+// class of spec cannot run the engine of spec, or nil when it can. Every class
+// of the ECK controller runs only elasticsearch.
 func CheckEngine(spec v1.SearchServerSpec) *conditions.PreCheckFailure {
 	if spec.Engine == servedEngine {
 		return nil

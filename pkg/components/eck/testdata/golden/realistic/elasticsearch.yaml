@@ -56,7 +56,9 @@ spec:
           - name: ES_JAVA_OPTS
             value: -Xms2g -Xmx2g
           envFrom:
-          - prefix: EXTRA_
+          - configMapRef:
+              name: extra-env
+            prefix: EXTRA_
           name: elasticsearch
           resources:
             limits:

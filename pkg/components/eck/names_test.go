@@ -58,7 +58,7 @@ func TestServiceAccountNameTakesTheNameOfTheIdentity(t *testing.T) {
 
 // The schema admits a server name of at most 36 characters. ECK appends its
 // own suffixes to the name of the Elasticsearch resource, the longest of
-// which is -es-http-certs-public.
+// which is -es-transport-certs-public.
 func TestDerivedNamesFitAThirtySixCharacterServer(t *testing.T) {
 	t.Parallel()
 
@@ -73,6 +73,7 @@ func TestDerivedNamesFitAThirtySixCharacterServer(t *testing.T) {
 		RolesSecretName(server),
 		KeystoreSecretName(server),
 		CACertSecretName(server),
+		ElasticsearchName(server) + "-es-transport-certs-public",
 	} {
 		assert.LessOrEqual(t, len(name), validation.DNS1123LabelMaxLength, name)
 	}

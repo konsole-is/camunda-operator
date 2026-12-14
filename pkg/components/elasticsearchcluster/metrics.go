@@ -38,7 +38,7 @@ import (
 const (
 	// DefaultExporterImage is the elasticsearch_exporter release that the
 	// operator deploys unless spec.monitoring.exporter.image overrides it.
-	DefaultExporterImage = "quay.io/prometheuscommunity/elasticsearch-exporter:v1.9.0"
+	DefaultExporterImage = eck.DefaultExporterImage
 
 	// exporterComponentLabel is the labels.ComponentKey value on the exporter
 	// Deployment, its Service, and the ServiceMonitor that selects them.

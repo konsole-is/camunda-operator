@@ -91,7 +91,10 @@ func TestAppliedDataClaim(t *testing.T) {
 		}}
 	}
 
-	logs := corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: "logs"}, Spec: data}
+	logs := corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{Name: "logs"},
+		Spec:       corev1.PersistentVolumeClaimSpec{StorageClassName: new("class-b")},
+	}
 	dataClaim := corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: DataVolumeClaimName}, Spec: data}
 
 	assert.Nil(t, AppliedDataClaim(&esv1.Elasticsearch{}), "no node set")

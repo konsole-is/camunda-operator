@@ -35,6 +35,19 @@ import (
 func healthyComponent(t *testing.T, server *v1.SearchServer) *component.Component {
 	t.Helper()
 
+	return stagedComponent(t, server, metav1.ConditionTrue, "Healthy")
+}
+
+// stagedComponent returns a component whose condition is staged on server
+// with status and reason.
+func stagedComponent(
+	t *testing.T,
+	server *v1.SearchServer,
+	status metav1.ConditionStatus,
+	reason string,
+) *component.Component {
+	t.Helper()
+
 	resource, err := secret.NewBuilder(&corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default"},
 	}).Build()
@@ -48,7 +61,7 @@ func healthyComponent(t *testing.T, server *v1.SearchServer) *component.Componen
 	require.NoError(t, err)
 
 	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
-		Type: "TestReady", Status: metav1.ConditionTrue, Reason: "Healthy", Message: "test",
+		Type: "TestReady", Status: status, Reason: reason, Message: "test",
 	})
 
 	return comp
@@ -111,10 +124,12 @@ func TestReadyWithRepositoryKeepsTheReasonOfAFalseReady(t *testing.T) {
 	t.Parallel()
 
 	server := &v1.SearchServer{}
-	ready := ReadyWithRepository(server, repositoryFailure(server), nil)
+	comp := stagedComponent(t, server, metav1.ConditionFalse, string(component.Down))
+
+	ready := ReadyWithRepository(server, repositoryFailure(server), []*component.Component{comp})
 
 	assert.Equal(t, metav1.ConditionFalse, ready.Status)
-	assert.NotEqual(t, v1.ReasonConnectionFailed, ready.Reason)
+	assert.Equal(t, string(component.Down), ready.Reason)
 }
 
 // A zero repository condition means the server takes no part in backups, so

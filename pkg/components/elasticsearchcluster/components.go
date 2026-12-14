@@ -65,15 +65,15 @@ const (
 	certsSecretSuffix = "-es-http-certs-public"
 	// ECKClusterNameLabel is the label that ECK puts on every object of an
 	// Elasticsearch cluster, with the cluster name as its value.
-	ECKClusterNameLabel = "elasticsearch.k8s.elastic.co/cluster-name"
+	ECKClusterNameLabel = eck.ECKClusterNameLabel
 	// caCertKey is the key of the CA certificate inside the ECK certs Secret.
-	caCertKey = "ca.crt"
+	caCertKey = eck.CACertKey
 	// nodeSetName names the single node set that the operator renders.
 	nodeSetName = eck.NodeSetName
 	// DataVolumeClaimName is the fixed claim name of ECK for the data volume.
 	// A volumeClaimTemplate under this name overrides the default claim of
 	// ECK.
-	DataVolumeClaimName = "elasticsearch-data"
+	DataVolumeClaimName = eck.DataVolumeClaimName
 	// RequestedStorageSizeAnnotation is the annotation of the ECK CR that
 	// carries the storageSize that the merged spec asks for. The claim keeps
 	// a larger size that is already there, so this is where the requested

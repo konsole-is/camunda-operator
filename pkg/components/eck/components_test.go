@@ -159,7 +159,12 @@ func goldenRealistic() goldenFixture {
 		},
 		settings: &providersv1.ECKSettingsSpec{
 			ExtraEnv:       []corev1.EnvVar{{Name: "ES_JAVA_OPTS", Value: "-Xms2g -Xmx2g"}},
-			ExtraEnvFrom:   []corev1.EnvFromSource{{Prefix: "EXTRA_"}},
+			ExtraEnvFrom: []corev1.EnvFromSource{{
+				Prefix: "EXTRA_",
+				ConfigMapRef: &corev1.ConfigMapEnvSource{
+					LocalObjectReference: corev1.LocalObjectReference{Name: "extra-env"},
+				},
+			}},
 			PodLabels:      map[string]string{"team": "platform"},
 			PodAnnotations: map[string]string{"prometheus.io/scrape": "true"},
 			Scheduling: &v1.SchedulingSpec{
