@@ -115,7 +115,7 @@ describe("setupBreadcrumb", () => {
   });
 
   it("names the preset, not its kind, on a preset detail page", () => {
-    expect(setupBreadcrumb("/setup/presets/elasticsearch/standard")).toEqual({
+    expect(setupBreadcrumb("/setup/presets/cluster/standard")).toEqual({
       item: SETUP_ITEMS[1],
       name: "standard",
     });
